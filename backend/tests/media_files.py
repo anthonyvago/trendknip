@@ -64,3 +64,26 @@ def loudness_of(media: Path) -> float:
     )
     summary = text[text.rindex("Integrated loudness") :]
     return float(summary.split("I:")[1].split("LUFS")[0])
+
+
+def two_tracks(path: Path, *, default: int | None, duration_s: float = 4) -> Path:
+    """A video whose first track is 300 Hz in stereo and whose second is 1000 Hz in mono."""
+    marks = [
+        part
+        for track in (0, 1)
+        for part in (f"-disposition:a:{track}", "default" if track == default else "0")
+    ]
+    run_ffmpeg(
+        *("-f", "lavfi", "-i", "testsrc2=size=320x180:rate=30"),
+        *("-f", "lavfi", "-i", "sine=frequency=300,aformat=channel_layouts=stereo"),
+        *("-f", "lavfi", "-i", "sine=frequency=1000,aformat=channel_layouts=mono"),
+        *("-map", "0", "-map", "1", "-map", "2", "-t", str(duration_s), *marks),
+        *("-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac"),
+        str(path),
+    )
+    return path
+
+
+def pitch_of(samples: np.ndarray, *, rate: int = 48_000) -> float:
+    """The strongest frequency in Hz."""
+    return float(np.argmax(np.abs(np.fft.rfft(samples))) * rate / samples.size)

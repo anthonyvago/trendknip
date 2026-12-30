@@ -131,6 +131,8 @@ class PreviewMaker:
 
 
 def is_playable(info: ffmpeg.MediaInfo) -> bool:
+    if info.audio_count > 1:
+        return False  # the player might choose another track than the export
     containers = info.container.split(",")
     if not info.has_video:
         return ("mp4" in containers and info.audio_codec == "aac") or (
@@ -149,21 +151,26 @@ def _plays_audio(info: ffmpeg.MediaInfo) -> bool:
 
 def preview_args(info: ffmpeg.MediaInfo) -> list[str]:
     """ffmpeg arguments for the copy, without the output file."""
-    args = ["-i", str(info.path), "-map_metadata", "-1", "-movflags", "+faststart"]
-    if not info.has_video:
-        args += ["-vn"]
-    elif _plays_video(info):
-        args += ["-c:v", "copy"]
-    else:
-        size = (
-            f"scale='if(gt(iw,ih),-2,min(iw,{PREVIEW_SIZE}))'"
-            f":'if(gt(iw,ih),min(ih,{PREVIEW_SIZE}),-2)'"
-        )
-        colours = TONE_MAP if info.is_hdr else "format=yuv420p"
+    args = ["-i", str(info.path), "-map", f"0:{info.audio_index}"]
+    args += ["-map_metadata", "-1", "-movflags", "+faststart"]
+    if info.has_video:
+        args += ["-map", ffmpeg.MAIN_PICTURE, *_picture_args(info)]
+    return [*args, "-c:a", *(["copy"] if _plays_audio(info) else ["aac", "-ac", "2"])]
+
+
+def _picture_args(info: ffmpeg.MediaInfo) -> list[str]:
+    if _plays_video(info):
+        return ["-c:v", "copy"]
+    size = (
+        f"scale='if(gt(iw,ih),-2,min(iw,{PREVIEW_SIZE}))':'if(gt(iw,ih),min(ih,{PREVIEW_SIZE}),-2)'"
+    )
+    colours = TONE_MAP if info.is_hdr else "format=yuv420p"
+    return [
+        *("-vf", f"{size},setsar=1,{colours}"),
+        *("-c:v", "libx264", "-preset", "veryfast", "-crf", "26"),
         # Frequent key frames make dragging along the timeline smooth.
-        args += ["-vf", f"{size},setsar=1,{colours}", "-c:v", "libx264", "-preset", "veryfast"]
-        args += ["-crf", "26", "-force_key_frames", "expr:gte(t,n_forced*1)"]
-    return [*args, "-sn", "-dn", "-c:a", *(["copy"] if _plays_audio(info) else ["aac", "-ac", "2"])]
+        *("-force_key_frames", "expr:gte(t,n_forced*1)"),
+    ]
 
 
 def make_thumbnail(source: Source) -> Path | None:
@@ -179,6 +186,7 @@ def make_thumbnail(source: Source) -> Path | None:
             ffmpeg.run(
                 [
                     *("-ss", f"{source.duration_s * 0.1:.2f}", "-i", str(file)),
+                    *("-map", ffmpeg.MAIN_PICTURE),
                     *("-vf", f"scale={THUMBNAIL_WIDTH}:-2", "-frames:v", "1", "-q:v", "4"),
                     *("-update", "1", str(partial)),
                 ]

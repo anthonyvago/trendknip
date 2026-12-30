@@ -17,7 +17,6 @@ from pathlib import Path
 from .. import paths
 from ..db.models import new_id
 from ..errors import is_disk_full
-from ..files import remove_temporary
 from ..jobs.previews import PREVIEW_NAME, THUMBNAIL_NAME
 from ..pipeline import ffmpeg
 from .base import ImportFailed, ProgressFn
@@ -43,13 +42,6 @@ def staging_folder() -> Iterator[Path]:
         yield folder
     finally:
         shutil.rmtree(folder, ignore_errors=True)
-
-
-def remove_leftovers() -> None:
-    """Remove what a crash left behind in the media folder."""
-    for folder in paths.media_dir().glob(f"{STAGING_PREFIX}*"):
-        shutil.rmtree(folder, ignore_errors=True)
-    remove_temporary(paths.media_dir())
 
 
 def check_suffix(filename: str) -> str:
@@ -100,13 +92,31 @@ def store_media(
 def check_media(file: Path) -> ffmpeg.MediaInfo:
     try:
         info = ffmpeg.probe(file, formats=ACCEPTED_FORMATS)
+        if info.has_audio and info.duration_s <= 0:
+            _add_duration(file, info)
+            info = ffmpeg.probe(file, formats=ACCEPTED_FORMATS)
     except ffmpeg.FFmpegError as exc:
-        raise ImportFailed("unreadable_media", str(exc)) from exc
+        code = "disk_full" if exc.disk_full else "unreadable_media"
+        raise ImportFailed(code, str(exc)) from exc
     if not info.has_audio:
         raise ImportFailed("no_audio", "The file has no sound, so there is no speech to analyse.")
     if info.duration_s <= 0 or (info.has_video and not (info.width and info.height)):
         raise ImportFailed("unreadable_media", "The file has no length or picture size.")
     return info
+
+
+def _add_duration(file: Path, info: ffmpeg.MediaInfo) -> None:
+    """Write a recording again without changing its content.
+
+    Browsers and streaming programs write the length only when they finish properly,
+    or never. Copying the packets to a new file adds it, and an index for seeking.
+    """
+    check_space(file.parent, file.stat().st_size)
+    complete = file.with_name(f"complete{file.suffix}")
+    picture = ["-map", ffmpeg.MAIN_PICTURE] if info.has_video else []
+    sound = ["-map", f"0:{info.audio_index}"]
+    ffmpeg.run(["-i", str(file), *picture, *sound, "-c", "copy", str(complete)])
+    complete.replace(file)
 
 
 def _copy(original: Path, target: Path, progress: ProgressFn) -> None:
@@ -116,7 +126,8 @@ def _copy(original: Path, target: Path, progress: ProgressFn) -> None:
     check_space(target.parent, size)
     copied = 0
     with original.open("rb") as reader, target.open("wb") as writer:
-        while chunk := reader.read(CHUNK_BYTES):
+        # Not past the size that was checked, for a file that is still being recorded.
+        while chunk := reader.read(min(CHUNK_BYTES, size - copied)):
             writer.write(chunk)
             copied += len(chunk)
             progress(min(1.0, copied / size))
@@ -126,8 +137,12 @@ def _clone(original: Path, target: Path) -> bool:
     """Let APFS share the data between both files: instant, and it takes no space."""
     if sys.platform != "darwin":
         return False
-    clonefile = ctypes.CDLL(None).clonefile
-    return bool(clonefile(os.fsencode(original), os.fsencode(target), 0) == 0)
+    if ctypes.CDLL(None).clonefile(os.fsencode(original), os.fsencode(target), 0) != 0:
+        return False
+    # A clone is also locked or read-only like the original, and then cannot be moved.
+    os.chflags(target, 0)
+    target.chmod(0o644)
+    return True
 
 
 def _install(staged: Path, folder: Path) -> Path:
