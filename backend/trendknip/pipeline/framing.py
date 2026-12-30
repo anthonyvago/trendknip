@@ -1,0 +1,148 @@
+"""Which part of the picture a clip shows, for every framing mode and ratio.
+
+The one place that turns a clip and its framing into a :class:`CropPath`. The analysis,
+the preview, and the export all come here, so they always agree.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import logging
+import threading
+from collections.abc import Callable
+from pathlib import Path
+from typing import Literal, Protocol
+
+from ..db.models import Clip, Framing, Source
+from . import ffmpeg
+from .reframe import CropPath, FaceDetectionUnavailable, build_crop_path
+from .reframe.croppath import CropKeyframe, CropSegment, Strategy, centre_crop, target_crop_size
+from .transcript import Transcript
+
+log = logging.getLogger(__name__)
+
+Ratio = Literal["9:16", "1:1", "16:9"]
+
+#: Pixels of the exported video per ratio.
+RATIOS: dict[str, tuple[int, int]] = {
+    "9:16": (1080, 1920),
+    "1:1": (1080, 1080),
+    "16:9": (1920, 1080),
+}
+
+#: Raise this when the automatic framing changes, so old results are not reused.
+AUTO_VERSION = 1
+
+#: Looking for faces keeps the processor busy, so do it for one clip at a time. It also
+#: makes a second request for the same clip wait for the first result.
+_auto_lock = threading.Lock()
+
+
+class Workspace(Protocol):
+    @property
+    def root(self) -> Path: ...
+
+
+def crop_path_for(
+    clip: Clip,
+    source: Source,
+    transcript: Transcript | None,
+    *,
+    ratio: str,
+    framing: Framing,
+    workspace: Workspace,
+    cancelled: Callable[[], bool] | None = None,
+) -> CropPath:
+    """The crop path for the current range of a clip.
+
+    A source without a picture gives a path without segments. Raises
+    :class:`ffmpeg.Cancelled` when ``cancelled`` returns True.
+    """
+    if not source.has_video or not source.width or not source.height:
+        return CropPath(source_width=0, source_height=0)
+
+    size = (source.width, source.height)
+    if framing.mode == "auto":
+        return _auto(clip, source, transcript, size, ratio, workspace, cancelled)
+    if framing.mode == "fit":
+        return _single(size, clip.duration_s, size, (0.0, 0.0), fit=True)
+    if framing.mode == "center":
+        return _centred(size, clip.duration_s, ratio)
+
+    width, height = target_crop_size(*size, *RATIOS[ratio])
+    position = (framing.x * (size[0] - width), framing.y * (size[1] - height))
+    return _single(size, clip.duration_s, (width, height), position)
+
+
+def _centred(size: tuple[int, int], duration_s: float, ratio: str) -> CropPath:
+    aspect_w, aspect_h = RATIOS[ratio]
+    return centre_crop(*size, duration_s, aspect_w=aspect_w, aspect_h=aspect_h)
+
+
+def _single(
+    source_size: tuple[int, int],
+    duration_s: float,
+    window: tuple[int, int],
+    position: tuple[float, float],
+    *,
+    fit: bool = False,
+) -> CropPath:
+    segment = CropSegment(
+        start_s=0.0,
+        end_s=duration_s,
+        width=window[0],
+        height=window[1],
+        keyframes=[CropKeyframe(0.0, *position)],
+        strategy=Strategy.GENERAL,
+        fit=fit,
+    )
+    return CropPath(source_width=source_size[0], source_height=source_size[1], segments=[segment])
+
+
+def _auto(
+    clip: Clip,
+    source: Source,
+    transcript: Transcript | None,
+    size: tuple[int, int],
+    ratio: str,
+    workspace: Workspace,
+    cancelled: Callable[[], bool] | None,
+) -> CropPath:
+    cache = _cache_file(clip, source, ratio, workspace)
+    if (cached := _load(cache)) is not None:
+        return cached
+
+    with _auto_lock:
+        if (cached := _load(cache)) is not None:
+            return cached
+        try:
+            path = build_crop_path(
+                Path(source.path),
+                start_s=clip.start_s,
+                end_s=clip.end_s,
+                source_size=size,
+                aspect=RATIOS[ratio],
+                transcript=transcript,
+                cancelled=cancelled,
+            )
+        except (FaceDetectionUnavailable, ffmpeg.FFmpegError) as exc:
+            # Not cached: it works once the model is there.
+            log.warning("No automatic framing (%s); using the centre.", type(exc).__name__)
+            return _centred(size, clip.duration_s, ratio)
+        path.save(cache)
+        return path
+
+
+def _cache_file(clip: Clip, source: Source, ratio: str, workspace: Workspace) -> Path:
+    """The name covers everything the result depends on, so a trim never reuses an old path."""
+    key = [AUTO_VERSION, source.id, source.size_bytes, ratio, clip.start_s, clip.end_s]
+    digest = hashlib.sha256(json.dumps(key).encode()).hexdigest()[:16]
+    return workspace.root / "crops" / f"{clip.id}-{digest}.json"
+
+
+def _load(file: Path) -> CropPath | None:
+    try:
+        return CropPath.load(file)
+    except (OSError, ValueError, KeyError, TypeError):
+        return None

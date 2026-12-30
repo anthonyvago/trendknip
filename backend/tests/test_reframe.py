@@ -1,12 +1,12 @@
 """Crop path construction, smoothing, and tracking.
 
-These are the acceptance-bar mechanics from PRD 6.4 expressed as unit tests:
-jitter suppression, no interpolation across cuts, and correct crop geometry.
+Jitter suppression, no interpolation across cuts, and correct crop geometry.
 """
 
 from __future__ import annotations
 
 import math
+import re
 
 import pytest
 
@@ -15,10 +15,7 @@ from trendknip.pipeline.reframe.croppath import (
     CropKeyframe,
     CropSegment,
     Strategy,
-    axis_expression,
     centre_crop,
-    decimate,
-    segment_crop_filter,
     target_crop_size,
 )
 from trendknip.pipeline.reframe.faces import FaceObservation
@@ -128,142 +125,113 @@ class TestOneEuroFilter:
         assert first == second
 
 
-class TestAxisExpression:
-    def test_single_keyframe_is_a_constant(self) -> None:
-        assert axis_expression([CropKeyframe(0.0, 100.0, 50.0)], "x") == "100.0"
+def crop_segment(
+    start_s: float, end_s: float, *points: tuple[float, float, float], fit: bool = False
+) -> CropSegment:
+    return CropSegment(
+        start_s=start_s,
+        end_s=end_s,
+        width=606,
+        height=1080,
+        keyframes=[CropKeyframe(*point) for point in points],
+        fit=fit,
+    )
 
-    def test_two_keyframes_produce_a_ramp(self) -> None:
-        frames = [CropKeyframe(0.0, 0.0, 0.0), CropKeyframe(2.0, 200.0, 0.0)]
 
-        expression = axis_expression(frames, "x")
+def crop_path(*segments: CropSegment) -> croppath.CropPath:
+    return croppath.CropPath(source_width=1920, source_height=1080, segments=list(segments))
 
-        assert "if(lt(t,2.0)" in expression
-        assert "100.0" in expression  # slope: 200px over 2s
 
-    def test_offset_rebases_times(self) -> None:
-        frames = [CropKeyframe(10.0, 0.0, 0.0), CropKeyframe(12.0, 200.0, 0.0)]
+def evaluate(expression: str, t: float) -> float:
+    """Evaluate the small part of ffmpeg's language that these expressions use."""
+    code = re.sub(r"\bif\(", "if_(", expression)
+    names = {"if_": lambda c, a, b: a if c else b, "lt": lambda a, b: a < b, "t": t}
+    return float(eval(code, {"__builtins__": {}}, names))
 
-        expression = axis_expression(frames, "x", offset_s=10.0)
 
-        assert "t-0.0" in expression
-        assert "lt(t,2.0)" in expression
+class TestExpressions:
+    def test_a_still_shot_is_a_constant(self) -> None:
+        path = crop_path(crop_segment(0, 5, (0, 657, 0)))
 
-    def test_expression_evaluates_correctly_at_keyframes(self) -> None:
-        frames = [
-            CropKeyframe(0.0, 0.0, 0.0),
-            CropKeyframe(1.0, 100.0, 0.0),
-            CropKeyframe(2.0, 50.0, 0.0),
+        assert croppath.position_expression(path, "x") == "657.00"
+
+    def test_follows_the_keyframes(self) -> None:
+        path = crop_path(crop_segment(0, 4, (0, 100, 0), (2, 300, 0), (4, 200, 0)))
+        expression = croppath.position_expression(path, "x")
+
+        for t, x in ((0, 100), (1, 200), (2, 300), (3, 250), (4, 200)):
+            assert evaluate(expression, t) == pytest.approx(x, abs=0.1)
+
+    def test_holds_still_before_the_first_and_after_the_last_keyframe(self) -> None:
+        path = crop_path(crop_segment(0, 9, (2, 100, 0), (4, 300, 0)))
+        expression = croppath.position_expression(path, "x")
+
+        assert evaluate(expression, 0.5) == 100
+        assert evaluate(expression, 8) == 300
+
+    def test_jumps_at_a_cut(self) -> None:
+        path = crop_path(
+            crop_segment(0, 2, (0, 0, 0), (2, 100, 0)), crop_segment(2, 4, (2, 900, 50))
+        )
+
+        x = croppath.position_expression(path, "x")
+        assert evaluate(x, 2 - 1 / 30) == pytest.approx(98.3, abs=0.1)
+        assert evaluate(x, 2) == 900
+        assert evaluate(croppath.position_expression(path, "y"), 2) == 50
+
+    def test_scales_with_the_picture(self) -> None:
+        path = crop_path(crop_segment(0, 4, (0, 100, 0), (4, 300, 0)))
+
+        assert evaluate(croppath.position_expression(path, "x", scale=2), 2) == 400
+
+    def test_fit_is_on_only_during_its_shots(self) -> None:
+        path = crop_path(
+            crop_segment(0, 1, (0, 0, 0)),
+            crop_segment(1, 2, (1, 0, 0), fit=True),
+            crop_segment(2, 3, (2, 0, 0)),
+        )
+
+        assert [evaluate(croppath.fit_expression(path), t) for t in (0.5, 1, 1.9, 2)] == [
+            0,
+            1,
+            1,
+            0,
         ]
 
-        expression = axis_expression(frames, "x")
+    def test_nesting_stays_shallow(self) -> None:
+        # ffmpeg refuses an expression nested deeper than 100 levels.
+        path = crop_path(*(crop_segment(i, i + 1, (i, i * 7 % 100, 0)) for i in range(1000)))
 
-        assert _evaluate(expression, 0.0) == pytest.approx(0.0, abs=0.1)
-        assert _evaluate(expression, 0.5) == pytest.approx(50.0, abs=0.1)
-        assert _evaluate(expression, 1.5) == pytest.approx(75.0, abs=0.1)
+        expression = croppath.position_expression(path, "x")
 
-    def test_empty_keyframes_give_zero(self) -> None:
-        assert axis_expression([], "x") == "0"
+        depth = deepest = 0
+        for char in expression:
+            depth += {"(": 1, ")": -1}.get(char, 0)
+            deepest = max(deepest, depth)
+        assert deepest < 30
 
 
-class TestDecimate:
-    def test_collinear_keyframes_are_removed(self) -> None:
-        frames = [CropKeyframe(float(i), float(i * 10), 0.0) for i in range(20)]
+class TestDecimation:
+    def test_points_on_a_line_are_removed(self) -> None:
+        frames = [CropKeyframe(float(t), t * 10.0, 0.0) for t in range(20)]
 
-        assert len(decimate(frames)) == 2
+        assert croppath.decimate(frames) == [frames[0], frames[-1]]
 
     def test_direction_changes_are_kept(self) -> None:
-        frames = [
-            CropKeyframe(0.0, 0.0, 0.0),
-            CropKeyframe(1.0, 100.0, 0.0),
-            CropKeyframe(2.0, 0.0, 0.0),
-        ]
+        frames = [CropKeyframe(0, 0, 0), CropKeyframe(1, 100, 0), CropKeyframe(2, 0, 0)]
 
-        assert len(decimate(frames)) == 3
+        assert croppath.decimate(frames) == frames
 
-    def test_respects_the_limit(self) -> None:
-        frames = [CropKeyframe(float(i), float(i % 2) * 100, 0.0) for i in range(200)]
-
-        result = decimate(frames, limit=10)
-
-        assert len(result) <= 10
-
-    def test_endpoints_survive(self) -> None:
-        frames = [CropKeyframe(float(i), float(i % 3) * 60, 0.0) for i in range(100)]
-
-        result = decimate(frames, limit=8)
-
-        assert result[0].t == 0.0
-        assert result[-1].t == 99.0
-
-    def test_times_stay_strictly_increasing(self) -> None:
-        frames = [CropKeyframe(float(i), float(i % 5) * 40, 0.0) for i in range(150)]
-
-        result = decimate(frames, limit=12)
-
-        assert all(b.t > a.t for a, b in zip(result, result[1:], strict=False))
-
-
-class TestSegmentFilter:
-    def test_static_segment_uses_constants(self) -> None:
-        segment = CropSegment(
-            start_s=0.0,
-            end_s=5.0,
-            width=606,
-            height=1080,
-            keyframes=[CropKeyframe(0.0, 657.0, 0.0)],
+    def test_a_slow_curve_stays_within_a_pixel(self) -> None:
+        # Each point is within a pixel of its neighbours, the curve as a whole is not.
+        frames = [CropKeyframe(t / 5, 0.05 * t * t, 0.0) for t in range(100)]
+        path = crop_path(
+            crop_segment(0, 19.8, *((f.t, f.x, f.y) for f in croppath.decimate(frames)))
         )
 
-        assert segment_crop_filter(segment) == "crop=w=606:h=1080:x='657.0':y='0.0'"
-
-    def test_moving_segment_uses_expressions(self) -> None:
-        segment = CropSegment(
-            start_s=0.0,
-            end_s=4.0,
-            width=606,
-            height=1080,
-            keyframes=[
-                CropKeyframe(0.0, 100.0, 0.0),
-                CropKeyframe(2.0, 300.0, 0.0),
-                CropKeyframe(4.0, 200.0, 0.0),
-            ],
-        )
-
-        result = segment_crop_filter(segment)
-
-        # Commas are backslash-escaped for the filtergraph parser, which strips
-        # them before the expression parser sees the string.
-        assert "if(lt(t\\," in result
-
-    def test_commas_are_escaped_for_the_filtergraph(self) -> None:
-        segment = CropSegment(
-            start_s=0.0,
-            end_s=4.0,
-            width=606,
-            height=1080,
-            keyframes=[
-                CropKeyframe(0.0, 100.0, 0.0),
-                CropKeyframe(2.0, 300.0, 0.0),
-                CropKeyframe(4.0, 200.0, 0.0),
-            ],
-        )
-
-        result = segment_crop_filter(segment)
-
-        # An unescaped comma would terminate the filter and break the graph.
-        assert ",'" not in result.replace("\\,", "")
-
-    def test_near_static_path_collapses_to_a_constant(self) -> None:
-        # Sub-pixel drift is not movement.
-        segment = CropSegment(
-            start_s=0.0,
-            end_s=4.0,
-            width=606,
-            height=1080,
-            keyframes=[CropKeyframe(float(i), 100.0 + i * 0.1, 0.0) for i in range(5)],
-        )
-
-        assert segment.is_static
-        assert "if(" not in segment_crop_filter(segment)
+        assert len(path.segments[0].keyframes) < 50
+        expression = croppath.position_expression(path, "x")
+        assert all(abs(evaluate(expression, f.t) - f.x) < 1.2 for f in frames)
 
 
 class TestSerialisation:

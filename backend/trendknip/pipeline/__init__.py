@@ -20,7 +20,6 @@ class Stage(StrEnum):
     HIGHLIGHTS = "highlights"
     REFRAME = "reframe"
     CAPTIONS = "captions"
-    EXPORT = "export"
 
     @property
     def label(self) -> str:
@@ -30,7 +29,6 @@ class Stage(StrEnum):
             Stage.HIGHLIGHTS: "Finding highlights",
             Stage.REFRAME: "Reframing to vertical",
             Stage.CAPTIONS: "Generating captions",
-            Stage.EXPORT: "Exporting clips",
         }[self]
 
 

@@ -22,13 +22,12 @@ from .. import paths
 from ..config import Settings
 from ..config import load as load_settings
 from ..db import store
-from ..db.models import Clip, Export, Job, Source, new_id, utcnow
+from ..db.models import Clip, Framing, Job, Source, utcnow
 from ..db.models import Transcript as TranscriptRow
 from ..providers import build_provider, detection_config
-from . import Stage, captions, export, ffmpeg, highlights, prepare, transcribe
+from . import Stage, captions, ffmpeg, highlights, prepare, transcribe
+from .framing import crop_path_for
 from .prepare import Silence
-from .reframe import ReframeConfig, build_crop_path
-from .reframe.croppath import CropPath
 from .transcript import Transcript
 
 log = logging.getLogger(__name__)
@@ -39,9 +38,8 @@ STAGE_WEIGHTS: dict[Stage, float] = {
     Stage.PREPARE: 0.05,
     Stage.TRANSCRIBE: 0.35,
     Stage.HIGHLIGHTS: 0.15,
-    Stage.REFRAME: 0.20,
+    Stage.REFRAME: 0.43,
     Stage.CAPTIONS: 0.02,
-    Stage.EXPORT: 0.23,
 }
 
 
@@ -92,13 +90,6 @@ class JobWorkspace:
     @property
     def thumbnails(self) -> Path:
         return self.root / "thumbnails"
-
-    def crop_path(self, clip_id: str) -> Path:
-        return self.root / "crops" / f"{clip_id}.json"
-
-    @property
-    def captions_dir(self) -> Path:
-        return self.root / "captions"
 
 
 class PipelineRunner:
@@ -169,7 +160,7 @@ class PipelineRunner:
     # -- entry point -------------------------------------------------------
 
     async def run(self) -> list[Clip]:
-        """Run the full pipeline and return the exported clips."""
+        """Run the full pipeline and return the clips."""
         store.update_job(self.job.id, status="running", started_at=utcnow(), error=None)
 
         try:
@@ -177,12 +168,11 @@ class PipelineRunner:
             transcript = self._stage_transcribe(audio)
             silences = self._load_or_detect_silences(audio)
             clips = await self._stage_highlights(transcript, silences)
-            crop_paths = self._stage_reframe(clips, transcript)
+            self._stage_reframe(clips, transcript)
             self._stage_captions(clips, transcript)
-            self._stage_export(clips, transcript, crop_paths)
-        except JobCancelled:
+        except (JobCancelled, ffmpeg.Cancelled) as exc:
             store.update_job(self.job.id, status="cancelled", finished_at=utcnow(), progress=0.0)
-            raise
+            raise JobCancelled("Job cancelled.") from exc
         except Exception as exc:
             log.exception("Job %s failed.", self.job.id)
             store.update_job(self.job.id, status="failed", error=str(exc), finished_at=utcnow())
@@ -292,45 +282,22 @@ class PipelineRunner:
         self._finish_stage(stage)
         return clips
 
-    def _stage_reframe(self, clips: list[Clip], transcript: Transcript) -> dict[str, CropPath]:
+    def _stage_reframe(self, clips: list[Clip], transcript: Transcript) -> None:
         stage = Stage.REFRAME
         self._check_cancelled()
-        source_path = Path(self.source.path)
-
-        crop_paths: dict[str, CropPath] = {}
-
-        if not self.source.has_video:
-            # Audio-only sources render as captions on a solid background, so
-            # there is nothing to reframe.
-            self._finish_stage(stage)
-            return crop_paths
-
-        config = ReframeConfig(
-            aspect_w=9 if self.settings.export.ratio == "9:16" else 1,
-            aspect_h=16 if self.settings.export.ratio == "9:16" else 1,
-        )
-        if self.settings.export.ratio == "16:9":
-            config = ReframeConfig(aspect_w=16, aspect_h=9)
-
         for index, clip in enumerate(clips):
             self._check_cancelled()
-            cached = self.workspace.crop_path(clip.id)
-            if cached.exists():
-                crop_paths[clip.id] = CropPath.load(cached)
-            else:
-                crop_paths[clip.id] = build_crop_path(
-                    source_path,
-                    start_s=clip.start_s,
-                    end_s=clip.end_s,
-                    transcript=transcript,
-                    config=config,
-                )
-                crop_paths[clip.id].save(cached)
-
+            crop_path_for(
+                clip,
+                self.source,
+                transcript,
+                ratio=self.settings.export.ratio,
+                framing=Framing(),
+                workspace=self.workspace,
+                cancelled=self._is_cancelled,
+            )
             self._emit(stage, (index + 1) / len(clips), f"Reframing clip {index + 1}")
-
         self._finish_stage(stage)
-        return crop_paths
 
     def _stage_captions(self, clips: list[Clip], transcript: Transcript) -> None:
         stage = Stage.CAPTIONS
@@ -340,80 +307,6 @@ class PipelineRunner:
         # than after the reframe work is already done.
         captions.get_style(self.settings.export.caption_style)
         self._finish_stage(stage)
-
-    def _stage_export(
-        self,
-        clips: list[Clip],
-        transcript: Transcript,
-        crop_paths: dict[str, CropPath],
-    ) -> None:
-        stage = Stage.EXPORT
-        self._check_cancelled()
-
-        style = captions.get_style(self.settings.export.caption_style)
-        ratio = self.settings.export.ratio
-        source_path = Path(self.source.path)
-        destination_dir = paths.exports_dir() / self.job.id
-        destination_dir.mkdir(parents=True, exist_ok=True)
-
-        for index, clip in enumerate(clips):
-            self._check_cancelled()
-
-            crop_path = crop_paths.get(clip.id) or self._fallback_crop_path(clip, ratio)
-            words = transcript.slice(clip.start_word, clip.end_word)
-            destination = destination_dir / export.output_filename(
-                clip.title or f"clip-{clip.rank}", ratio
-            )
-
-            request = export.ExportRequest(
-                source=source_path,
-                destination=destination,
-                start_s=clip.start_s,
-                end_s=clip.end_s,
-                crop_path=crop_path,
-                words=words,
-                style=style,
-                ratio=ratio,
-            )
-
-            def clip_progress(fraction: float, i: int = index) -> None:
-                self._emit(stage, (i + fraction) / len(clips), f"Exporting clip {i + 1}")
-
-            export.export_clip(
-                request,
-                work_dir=self.workspace.captions_dir,
-                settings=self.settings.export,
-                on_progress=clip_progress,
-                cancelled=self._is_cancelled,
-            )
-
-            store.create_export(
-                Export(
-                    id=new_id(),
-                    clip_id=clip.id,
-                    path=str(destination),
-                    ratio=ratio,
-                    style=style.key,
-                    size_bytes=destination.stat().st_size,
-                )
-            )
-            store.update_clip(clip.id, status="exported")
-
-        self._finish_stage(stage)
-
-    def _fallback_crop_path(self, clip: Clip, ratio: str) -> CropPath:
-        """Centre crop for sources with no reframe data (audio-only, or a failure)."""
-        from .reframe.croppath import centre_crop
-
-        width, height = export.ratio_dimensions(ratio)
-        info = ffmpeg.probe(Path(self.source.path))
-        return centre_crop(
-            info.width or width,
-            info.height or height,
-            clip.end_s - clip.start_s,
-            aspect_w=9 if ratio == "9:16" else (1 if ratio == "1:1" else 16),
-            aspect_h=16 if ratio == "9:16" else (1 if ratio == "1:1" else 9),
-        )
 
 
 async def run_job(

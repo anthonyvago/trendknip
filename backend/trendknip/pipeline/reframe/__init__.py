@@ -1,4 +1,4 @@
-"""Reframe stage — 16:9 source to a 9:16 crop path that follows the speaker.
+"""Automatic framing: a crop path that follows the speaker.
 
 Pipeline for one clip:
 
@@ -18,10 +18,10 @@ frame that is always correct and always moving.
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass
+from collections.abc import Callable
+from dataclasses import dataclass, field
 from pathlib import Path
 
-from .. import ffmpeg
 from ..transcript import Transcript
 from .croppath import (
     CropKeyframe,
@@ -29,6 +29,7 @@ from .croppath import (
     CropSegment,
     Strategy,
     centre_crop,
+    decimate,
     target_crop_size,
 )
 from .faces import FaceDetectionUnavailable, FaceObservation, sample_faces
@@ -42,6 +43,7 @@ log = logging.getLogger(__name__)
 __all__ = [
     "CropPath",
     "CropSegment",
+    "FaceDetectionUnavailable",
     "ReframeConfig",
     "Strategy",
     "build_crop_path",
@@ -60,19 +62,14 @@ LOCK_IF_FACE_WIDER_THAN = 0.55
 #: hold them and we fall back to a fitted (blurred-background) frame.
 FIT_IF_SPREAD_EXCEEDS = 0.95
 
-#: Slow push-in applied to shots with no face at all, to stop a static wide from
-#: feeling like a still image. Off by default — see the note in export._zoom_filter.
-GENERAL_ZOOM = 0.0
+#: A crop that keeps this much of the source leaves nothing to choose.
+ALREADY_FITS = 0.98
 
 
 @dataclass
 class ReframeConfig:
-    aspect_w: int = 9
-    aspect_h: int = 16
     sample_fps: float = 5.0
-    smoothing: SmoothingConfig | None = None
-    #: Skip face detection entirely and centre-crop everything.
-    centre_only: bool = False
+    smoothing: SmoothingConfig = field(default_factory=SmoothingConfig)
 
 
 def build_crop_path(
@@ -80,60 +77,42 @@ def build_crop_path(
     *,
     start_s: float,
     end_s: float,
+    source_size: tuple[int, int],
+    aspect: tuple[int, int],
     transcript: Transcript | None = None,
     config: ReframeConfig | None = None,
+    cancelled: Callable[[], bool] | None = None,
 ) -> CropPath:
-    """Compute the crop path for one clip.
+    """Compute the crop path for one clip. Without faces it is a centred crop.
 
-    Falls back to a centred crop whenever face detection is unavailable or finds
-    nothing — a centre crop is an acceptable result, an exception is not.
+    Raises :class:`FaceDetectionUnavailable` when faces cannot be looked for.
 
     Preconditions:
         video exists; 0 <= start_s < end_s <= source duration.
     """
     config = config or ReframeConfig()
     duration = end_s - start_s
+    source_w, source_h = source_size
+    crop_w, crop_h = target_crop_size(source_w, source_h, *aspect)
+    centred = centre_crop(source_w, source_h, duration, aspect_w=aspect[0], aspect_h=aspect[1])
 
-    info = ffmpeg.probe(video)
-    if not info.has_video or not info.width or not info.height:
-        raise ValueError(f"{video.name} has no video stream to reframe.")
+    if crop_w * crop_h > ALREADY_FITS * source_w * source_h:
+        return centred
 
-    source_w, source_h = info.width, info.height
-    crop_w, crop_h = target_crop_size(source_w, source_h, config.aspect_w, config.aspect_h)
-
-    if config.centre_only:
-        return centre_crop(
-            source_w, source_h, duration, aspect_w=config.aspect_w, aspect_h=config.aspect_h
-        )
-
-    try:
-        observations = sample_faces(
-            video, start_s=start_s, end_s=end_s, sample_fps=config.sample_fps
-        )
-    except FaceDetectionUnavailable as exc:
-        log.warning("Face detection unavailable (%s); using a centre crop.", exc)
-        return centre_crop(
-            source_w,
-            source_h,
-            duration,
-            aspect_w=config.aspect_w,
-            aspect_h=config.aspect_h,
-            zoom=GENERAL_ZOOM,
-        )
-
+    observations = sample_faces(
+        video,
+        start_s=start_s,
+        end_s=end_s,
+        width=source_w,
+        height=source_h,
+        sample_fps=config.sample_fps,
+        cancelled=cancelled,
+    )
     if not observations:
-        log.info("No faces detected in %s; using a centre crop.", video.name)
-        return centre_crop(
-            source_w,
-            source_h,
-            duration,
-            aspect_w=config.aspect_w,
-            aspect_h=config.aspect_h,
-            zoom=GENERAL_ZOOM,
-        )
+        return centred
 
     tracks = build_tracks(observations)
-    shots = detect_shots(video, start_s=start_s, end_s=end_s)
+    shots = detect_shots(video, start_s=start_s, end_s=end_s, cancelled=cancelled)
 
     turns = _clip_relative_turns(transcript, start_s, end_s)
     speaker_map = map_tracks_to_speakers(tracks, turns) if turns else {}
@@ -153,27 +132,17 @@ def build_crop_path(
                 config=config,
             )
         )
-
     if not segments:
-        return centre_crop(
-            source_w, source_h, duration, aspect_w=config.aspect_w, aspect_h=config.aspect_h
-        )
+        return centred
 
-    # Guarantee the segments tile the clip exactly; a gap or overlap would
-    # desync the concatenated render from the audio.
+    # The segments must cover the clip exactly, without a gap or an overlap.
     segments[0].start_s = 0.0
     segments[-1].end_s = duration
     for index in range(len(segments) - 1):
         segments[index].end_s = segments[index + 1].start_s
 
     segments = [s for s in segments if s.duration_s > 0.01]
-
-    log.info(
-        "Reframed %s into %d segment(s): %s",
-        video.name,
-        len(segments),
-        ", ".join(s.strategy.value for s in segments),
-    )
+    log.info("Framed a clip in %d segment(s).", len(segments))
     return CropPath(source_width=source_w, source_height=source_h, segments=segments)
 
 
@@ -292,12 +261,14 @@ def _track_segment(
     ]
 
     mean_face_width = sum(o.width for o in observations) / len(observations)
-    spread_x = max(x for _, x, _ in raw) - min(x for _, x, _ in raw)
+    # Both directions: a wide crop out of a portrait video moves up and down.
+    travel = max(
+        max(item[axis] for item in raw) - min(item[axis] for item in raw) for axis in (1, 2)
+    )
 
     # A close-up, or a subject who barely moves, is better locked than tracked.
     should_lock = (
-        mean_face_width > crop_w * LOCK_IF_FACE_WIDER_THAN
-        or spread_x < (config.smoothing or SmoothingConfig()).dead_zone_px
+        mean_face_width > crop_w * LOCK_IF_FACE_WIDER_THAN or travel < config.smoothing.dead_zone_px
     )
 
     if should_lock or len(raw) < 3:
@@ -305,15 +276,15 @@ def _track_segment(
         y = sum(item[2] for item in raw) / len(raw)
         keyframes = [CropKeyframe(t=start_s, x=x, y=y)]
     else:
-        smoothing = config.smoothing or SmoothingConfig()
-        xs = smooth_series([(t, x) for t, x, _ in raw], smoothing)
-        ys = smooth_series([(t, y) for t, _, y in raw], smoothing)
+        xs = smooth_series([(t, x) for t, x, _ in raw], config.smoothing)
+        ys = smooth_series([(t, y) for t, _, y in raw], config.smoothing)
         keyframes = [CropKeyframe(t=t, x=x, y=y) for (t, x), (_, y) in zip(xs, ys, strict=True)]
         # Anchor the ends so the expression covers the whole segment.
         if keyframes[0].t > start_s:
             keyframes.insert(0, CropKeyframe(start_s, keyframes[0].x, keyframes[0].y))
         if keyframes[-1].t < end_s:
             keyframes.append(CropKeyframe(end_s, keyframes[-1].x, keyframes[-1].y))
+        keyframes = decimate(keyframes)
 
     return CropSegment(
         start_s=start_s,
@@ -356,9 +327,9 @@ def _wide_segment(
 
     left = min(o.left for o in observations)
     right = max(o.right for o in observations)
-    spread = right - left
+    height = max(o.bottom for o in observations) - min(o.top for o in observations)
 
-    if spread > crop_w * FIT_IF_SPREAD_EXCEEDS:
+    if right - left > crop_w * FIT_IF_SPREAD_EXCEEDS or height > crop_h * FIT_IF_SPREAD_EXCEEDS:
         return CropSegment(
             start_s=start_s,
             end_s=end_s,
@@ -405,7 +376,6 @@ def _general_segment(
         height=crop_h,
         keyframes=[CropKeyframe(t=start_s, x=(source_w - crop_w) / 2, y=(source_h - crop_h) / 2)],
         strategy=Strategy.GENERAL,
-        zoom=GENERAL_ZOOM,
     )
 
 

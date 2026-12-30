@@ -21,6 +21,7 @@ Use something short — a few minutes. Transcription dominates the runtime.
 
 from __future__ import annotations
 
+import asyncio
 import os
 from pathlib import Path
 
@@ -28,10 +29,10 @@ import pytest
 
 from trendknip.config import Settings
 from trendknip.db import store
-from trendknip.db.models import Job, new_id
-from trendknip.pipeline import Stage, ingest
-from trendknip.pipeline.export import ratio_dimensions
-from trendknip.pipeline.ffmpeg import probe
+from trendknip.db.models import Framing, Job, new_id
+from trendknip.importers import ImportRequest, run_import
+from trendknip.pipeline import Stage
+from trendknip.pipeline.framing import crop_path_for
 from trendknip.pipeline.reframe.croppath import CropPath
 from trendknip.pipeline.runner import JobWorkspace, PipelineRunner
 from trendknip.pipeline.transcript import Transcript
@@ -150,7 +151,7 @@ def pipeline_result(trendknip_home):
     source_file = media_path()
     db.init()
 
-    source = store.create_source(ingest.ingest_file(source_file, title="E2E source"))
+    source = asyncio.run(run_import(ImportRequest(path=source_file)))
 
     settings = Settings()
     settings.whisper.model = "tiny"  # keeps the run to a couple of minutes
@@ -169,8 +170,6 @@ def pipeline_result(trendknip_home):
     events: list = []
     try:
         pipeline_runner = PipelineRunner(job, source, settings=settings, on_progress=events.append)
-        import asyncio
-
         clips = asyncio.run(pipeline_runner.run())
     finally:
         runner_module.build_provider = original
@@ -272,18 +271,21 @@ class TestClipSelection:
             assert abs(clip.start_s - word_start) < 2.0
 
 
+def saved_crop_path(pipeline_result, clip) -> CropPath:
+    return crop_path_for(
+        clip,
+        pipeline_result["source"],
+        None,
+        ratio="9:16",
+        framing=Framing(),
+        workspace=pipeline_result["workspace"],
+    )
+
+
 class TestReframe:
-    def test_a_crop_path_exists_per_clip(self, pipeline_result) -> None:
-        workspace = pipeline_result["workspace"]
-
-        for clip in pipeline_result["clips"]:
-            assert workspace.crop_path(clip.id).exists()
-
     def test_segments_tile_the_clip_without_gaps(self, pipeline_result) -> None:
-        workspace = pipeline_result["workspace"]
-
         for clip in pipeline_result["clips"]:
-            path = CropPath.load(workspace.crop_path(clip.id))
+            path = saved_crop_path(pipeline_result, clip)
             segments = path.segments
 
             assert segments
@@ -294,10 +296,8 @@ class TestReframe:
                 assert earlier.end_s == pytest.approx(later.start_s, abs=0.01)
 
     def test_crops_stay_inside_the_frame(self, pipeline_result) -> None:
-        workspace = pipeline_result["workspace"]
-
         for clip in pipeline_result["clips"]:
-            path = CropPath.load(workspace.crop_path(clip.id))
+            path = saved_crop_path(pipeline_result, clip)
             for segment in path.segments:
                 assert segment.width <= path.source_width
                 assert segment.height <= path.source_height
@@ -307,10 +307,8 @@ class TestReframe:
 
     def test_crop_dimensions_are_even(self, pipeline_result) -> None:
         # Odd dimensions fail an h264 yuv420p encode.
-        workspace = pipeline_result["workspace"]
-
         for clip in pipeline_result["clips"]:
-            for segment in CropPath.load(workspace.crop_path(clip.id)).segments:
+            for segment in saved_crop_path(pipeline_result, clip).segments:
                 assert segment.width % 2 == 0
                 assert segment.height % 2 == 0
 
@@ -323,47 +321,16 @@ class TestReframe:
         """
         from trendknip.pipeline.reframe.croppath import Strategy
 
-        workspace = pipeline_result["workspace"]
         strategies = {
             segment.strategy
             for clip in pipeline_result["clips"]
-            for segment in CropPath.load(workspace.crop_path(clip.id)).segments
+            for segment in saved_crop_path(pipeline_result, clip).segments
         }
 
         assert strategies & {Strategy.TRACK, Strategy.WIDE}, (
             f"No subject was tracked in any clip (strategies: {strategies}). "
             "Face detection produced nothing on real talking-head footage."
         )
-
-
-class TestExports:
-    def test_one_export_per_clip(self, pipeline_result) -> None:
-        for clip in pipeline_result["clips"]:
-            assert len(store.list_exports(clip.id)) == 1
-
-    def test_exported_files_exist_and_are_not_empty(self, pipeline_result) -> None:
-        for clip in pipeline_result["clips"]:
-            path = Path(store.list_exports(clip.id)[0].path)
-            assert path.exists()
-            assert path.stat().st_size > 10_000
-
-    def test_exports_are_vertical_with_audio(self, pipeline_result) -> None:
-        expected = ratio_dimensions("9:16")
-
-        for clip in pipeline_result["clips"]:
-            info = probe(Path(store.list_exports(clip.id)[0].path))
-            assert (info.width, info.height) == expected
-            assert info.has_audio
-            assert info.video_codec == "h264"
-
-    def test_export_duration_matches_the_clip(self, pipeline_result) -> None:
-        for clip in pipeline_result["clips"]:
-            info = probe(Path(store.list_exports(clip.id)[0].path))
-            assert info.duration_s == pytest.approx(clip.duration_s, abs=0.6)
-
-    def test_clips_are_marked_exported(self, pipeline_result) -> None:
-        for clip in pipeline_result["clips"]:
-            assert store.get_clip(clip.id).status == "exported"
 
 
 class TestResume:
@@ -386,8 +353,6 @@ class TestResume:
         original = runner_module.build_provider
         runner_module.build_provider = lambda *args, **kwargs: provider
         try:
-            import asyncio
-
             runner = PipelineRunner(
                 job, pipeline_result["source"], settings=pipeline_result["settings"]
             )
