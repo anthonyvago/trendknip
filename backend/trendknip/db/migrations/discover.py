@@ -67,3 +67,15 @@ CREATE TABLE quota_usage (
 INSERT INTO feed_sources (id, kind, label, params_json, created_at)
 VALUES ('popular', 'popular', '', '{}', strftime('%Y-%m-%dT%H:%M:%f+00:00', 'now'));
 """
+
+#: Takes out what YouTube told us. The rules of YouTube allow keeping that for 30
+#: days, and a backup stays much longer. What the user chose stays. Without the
+#: times of the last sync, the feed fills itself again after restoring.
+REMOVE_API_DATA = (
+    "DELETE FROM feed_items",
+    "DELETE FROM feed_videos",
+    "UPDATE feed_hidden_channels SET channel_title = NULL",
+    "UPDATE feed_sources SET label = json_extract(params_json, '$.channel_id')"
+    " WHERE kind = 'channel'",
+    "UPDATE feed_sources SET last_attempt_at = NULL, last_synced_at = NULL, last_error = NULL",
+)

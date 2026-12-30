@@ -17,7 +17,8 @@ from dataclasses import dataclass, field, fields
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
-from . import connection
+from . import connection, schema
+from .migrations import discover
 
 #: YouTube API Services Developer Policies, III.E.4.d.
 MAX_AGE = timedelta(days=30)
@@ -294,19 +295,27 @@ def cleanup(now: datetime) -> None:
         )
 
 
+_DELETE_ALL = (
+    "DELETE FROM feed_videos",
+    "DELETE FROM feed_items",
+    "DELETE FROM feed_marks",
+    "DELETE FROM feed_hidden_channels",
+    "DELETE FROM feed_sources WHERE kind = 'channel'",
+)
+
+
 def delete_all(now: datetime) -> None:
-    """Delete all data from YouTube. The user's own topics stay, and fill again
-    after the normal interval or when the user asks for it."""
+    """Delete all data from YouTube, also from the backups of the database. The
+    user's own topics stay, and fill again after the normal interval or when the
+    user asks for it."""
     with connection() as conn:
-        conn.execute("DELETE FROM feed_videos")
-        conn.execute("DELETE FROM feed_items")
-        conn.execute("DELETE FROM feed_marks")
-        conn.execute("DELETE FROM feed_hidden_channels")
-        conn.execute("DELETE FROM feed_sources WHERE kind = 'channel'")
+        for statement in _DELETE_ALL:
+            conn.execute(statement)
         conn.execute(
             "UPDATE feed_sources SET last_synced_at = NULL, last_error = NULL, last_attempt_at = ?",
             (stamp(now),),
         )
+    schema.change_backups(discover.SQL, _DELETE_ALL)
 
 
 _VIDEO_FIELDS = [column.name for column in fields(FeedVideo)]
