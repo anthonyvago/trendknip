@@ -176,7 +176,17 @@ interface ParagraphProps {
  * paragraphs out of sight, so hours of speech stay fast.
  */
 const Paragraph = memo(
-  function Paragraph({ playback, words, offset, range, edits, selected, focusable, editing, onFinish }: ParagraphProps) {
+  function Paragraph({
+    playback,
+    words,
+    offset,
+    range,
+    edits,
+    selected,
+    focusable,
+    editing,
+    onFinish,
+  }: ParagraphProps) {
     const spoken = usePlayback(playback, ({ time }) => {
       const at = wordAt(words, time)
       return at >= 0 && time < words[at]!.end + 0.3 ? at + offset : -1

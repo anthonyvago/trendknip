@@ -214,12 +214,13 @@ test('stays quick with three hours of transcript', async ({ page }) => {
   // Only plain selectors from here: Playwright itself needs seconds to work out the
   // roles and names of so many elements.
   await page.locator('[data-at="5"]').waitFor()
+  await page.locator('[aria-label="Afspelen"]').click()
 
   const longest = await page.evaluate(async () => {
     let previous = performance.now()
     let worst = 0
     document.querySelector<HTMLElement>('[data-at="40"]')!.click()
-    for (let i = 0; i < 30; i++) {
+    for (let i = 0; i < 90; i++) {
       await new Promise(requestAnimationFrame)
       worst = Math.max(worst, performance.now() - previous)
       previous = performance.now()

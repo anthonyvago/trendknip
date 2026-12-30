@@ -293,14 +293,13 @@ function ClipEditor({
               framing={clip.framing}
               ratio={clip.ratio}
               source={source}
-              onFraming={(framing) =>
+              onFraming={(framing) => {
+                const shown = cropAt(clip, source, cropPath.data, playback.time)
                 edit({
                   framing:
-                    framing.mode === 'manual'
-                      ? manualFrom(cropAt(clip, source, cropPath.data, playback.time), source, clip.ratio)
-                      : framing,
+                    framing.mode === 'manual' ? manualFrom(shown, source, clip.ratio) : framing,
                 })
-              }
+              }}
               onRatio={(ratio) => edit({ ratio })}
             />
           )}

@@ -5,7 +5,12 @@ import { watchBackend } from '../src/api/bridge'
 import { connect, request } from '../src/api/client'
 import type { CaptionStyle } from '../src/api/clips'
 import { CaptionOverlay } from '../src/features/editor/captions/CaptionOverlay'
-import { captionAt, groupWords, type Frame, type TimedWord } from '../src/features/editor/captions/layout'
+import {
+  captionAt,
+  groupWords,
+  type Frame,
+  type TimedWord,
+} from '../src/features/editor/captions/layout'
 
 export interface CaptionScene {
   style: CaptionStyle

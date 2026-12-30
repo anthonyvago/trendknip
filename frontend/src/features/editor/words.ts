@@ -78,10 +78,9 @@ export const captionWords = (
  */
 export function timesOf(clip: Clip, saved: Clip, words: readonly TranscriptWord[]) {
   const find = (index: number) => words.find((word) => word.index === index)
-  return {
-    start: clip.start_word === saved.start_word ? saved.start_s : (find(clip.start_word)?.start ?? saved.start_s),
-    end: clip.end_word === saved.end_word ? saved.end_s : (find(clip.end_word)?.end ?? saved.end_s),
-  }
+  const first = clip.start_word === saved.start_word ? undefined : find(clip.start_word)
+  const last = clip.end_word === saved.end_word ? undefined : find(clip.end_word)
+  return { start: first?.start ?? saved.start_s, end: last?.end ?? saved.end_s }
 }
 
 /** Move one edge to a word, keeping at least one word. */
