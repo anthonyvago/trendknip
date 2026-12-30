@@ -18,9 +18,8 @@ from .. import ffmpeg
 #: YUV a cut between colours of the same brightness would go unnoticed.
 CUT_THRESHOLD = 8
 
-#: A cut this close to another one is ignored. A sub-second shot isn't worth its own
-#: framing decision, and re-framing across one looks frantic.
-MIN_SHOT_S = 0.8
+#: Cuts closer together than this are the same one, seen twice.
+SAME_CUT_S = 0.01
 
 _CUT = re.compile(r"lavfi\.scd\.time: ([\d.]+)")
 
@@ -65,10 +64,14 @@ def detect_shots(
 
 
 def split_at_cuts(cuts: list[float], duration_s: float) -> list[Shot]:
-    """Divide a clip at its cuts. Of cuts close together only the first one counts."""
+    """Divide a clip at its cuts.
+
+    Short shots count too. Framing a remnant of half a second with the shot after it would
+    show the wrong place in one of the two.
+    """
     edges = [0.0]
     for cut in cuts:
-        if cut - edges[-1] >= MIN_SHOT_S and duration_s - cut >= MIN_SHOT_S:
+        if cut - edges[-1] >= SAME_CUT_S and duration_s - cut >= SAME_CUT_S:
             edges.append(cut)
     edges.append(duration_s)
     return [Shot(a, b) for a, b in zip(edges, edges[1:], strict=False)]
