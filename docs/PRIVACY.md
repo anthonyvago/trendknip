@@ -2,12 +2,13 @@
 
 Versie van 30 december 2026. [English version](PRIVACY.en.md)
 
-> Dit is geen juridisch advies. Een jurist heeft deze tekst niet gecontroleerd. Laat dat doen voordat je TrendKnip openbaar aanbiedt.
+> Dit is geen juridisch advies. Een jurist heeft deze tekst niet gecontroleerd.
 
 ## Kort
 
 - TrendKnip draait op je eigen computer. Er is geen TrendKnip-account en geen TrendKnip-server.
-- De app houdt niet bij wat je doet. Er is geen telemetrie en de app verstuurt nooit vanzelf een foutrapport.
+- TrendKnip houdt niet bij wat je doet en verstuurt nooit vanzelf een foutrapport.
+- Twee onderdelen van andere makers sturen wel technische gebruiksgegevens naar Google en Microsoft. Daar zitten geen beeld, geluid of tekst van je video's in. Zie [Onderdelen van andere makers](#onderdelen-van-andere-makers).
 - Je video's blijven op je computer, tot je een clip via Postiz verstuurt.
 - Kies je een AI-dienst, dan gaat de tekst van wat er wordt gezegd naar die dienst. Beeld en geluid gaan niet mee.
 - De app zoekt gezichten om mensen in beeld te houden. Hij herkent niet wie iemand is.
@@ -22,7 +23,7 @@ De app vraagt geen toegang tot je Google- of YouTube-account. Hij gebruikt allee
 
 | Wat | Waarvoor | Hoelang |
 |---|---|---|
-| Kopieën van je video's | Clips maken | Standaard tot 14 dagen na je laatste export van die video. Exporteer je niets, dan tot je het project verwijdert. Je kunt dit wijzigen bij **Instellingen**, **Importeren**. |
+| Kopieën van je video's | Clips maken | Heb je een clip geëxporteerd, dan ruimt de app de kopie op als je de video 14 dagen niet hebt gebruikt. Exporteer je niets, dan blijft hij tot je het project verwijdert. Je kunt dit wijzigen bij **Instellingen**, **Importeren**. |
 | Transcript, clips, titels en posities van het kader | Bewerken | Tot je het project verwijdert |
 | Geëxporteerde clips | Voor jou | Tot je ze zelf verwijdert |
 | Je keuze per video: welk recht je hebt, je notitie en de bronvermelding | Terugzien waarom je de video mocht gebruiken | Tot je het project verwijdert |
@@ -51,32 +52,37 @@ Elke dienst waarmee de app verbinding maakt, ziet je IP-adres. In de tabel staat
 
 | Dienst | Wanneer | Wat |
 |---|---|---|
-| **YouTube Data API** (Google) | Alleen met een YouTube-sleutel. Bij het testen van je sleutel, bij het bijwerken van Ontdekken en bij het toevoegen van een kanaal. | Je sleutel, land, taal, categorie, je onderwerpen en de kanalen die je volgt. Ook de video's die je bewaart en de kanalen die je verbergt, om die gegevens te vernieuwen. |
+| **YouTube Data API** (Google) | Alleen met een YouTube-sleutel. Bij het testen van je sleutel, bij het bijwerken van Ontdekken, bij het toevoegen van een kanaal en voor de lijsten met landen en categorieën. | Je sleutel, het land, de taal, categorie, je onderwerpen en de kanalen die je volgt. Ook de video's die je bewaart en de kanalen die je verbergt, om die gegevens te vernieuwen. |
 | **Miniaturen van YouTube** (Google, `i.ytimg.com`) | Als er video's onder Ontdekken in beeld komen | Welke miniaturen de app laadt |
 | **YouTube-speler** (Google, `youtube-nocookie.com`) | Als je de pagina van een video opent | Welke video je opent, je taal en dat je TrendKnip gebruikt. Speel je de video af, dan verzamelt YouTube ook gegevens over het kijken. YouTube kan advertenties tonen en gegevens in het venster opslaan, bijvoorbeeld met cookies. |
 | **YouTube, via yt-dlp** | Alleen als je **Video's ophalen met yt-dlp** aanzet, een recht kiest en op **Highlights zoeken** klikt | Welke video je ophaalt. Je sleutel en je Google-account gaan niet mee. |
 | **AI-dienst**: [Anthropic](https://www.anthropic.com/legal/privacy), [OpenAI](https://openai.com/policies/privacy-policy/), [Google](https://policies.google.com/privacy) of een andere dienst waarvan jij het adres invult | De tekst gaat pas mee als je die dienst hebt gekozen, de melding hebt bevestigd en een analyse start. Heb je een sleutel bewaard, dan vraagt de app ook de lijst met modellen op. | Je sleutel, de tekst van het transcript, je eigen wensen en de gewenste lengte en het aantal clips. Geen beeld, geluid of titel van de video. |
-| **Ollama** | Als je dit kiest | Hetzelfde als bij een AI-dienst, maar dan naar het programma Ollama op je eigen computer. Let op: Ollama biedt ook [modellen in de cloud](https://docs.ollama.com/faq). Kies je zo'n model of vul je het adres van een andere computer in, dan verlaat de tekst je computer wel. |
+| **Ollama** | Als je dit kiest | Hetzelfde als bij een AI-dienst, maar dan naar het programma Ollama op je eigen computer. Ollama biedt ook [modellen in de cloud](https://docs.ollama.com/faq). TrendKnip gebruikt die niet. Vul je het adres van een andere computer in, dan gaat de tekst daarheen. De app waarschuwt je dan eerst. |
 | [**Hugging Face**](https://huggingface.co/privacy) | Als je een spraakmodel downloadt, of als dat nog ontbreekt bij een analyse | Welk model je downloadt |
 | **Google-opslag** (`storage.googleapis.com`) | Als de app het model downloadt dat gezichten vindt | Welk bestand je downloadt |
-| [**PyPI**](https://policies.python.org/pypi.org/Privacy-Notice/) | Alleen als ophalen met yt-dlp aanstaat: bij het controleren en bijwerken van yt-dlp, automatisch hooguit één keer per dag | Welke versie de app opvraagt |
+| [**PyPI**](https://policies.python.org/pypi.org/Privacy-Notice/) | Alleen als ophalen met yt-dlp aanstaat: bij het controleren en bijwerken van yt-dlp, automatisch hooguit één keer per dag. Je kunt het automatisch controleren uitzetten. | Welke versie de app opvraagt |
 | [**Postiz**](https://postiz.com/privacy-policy) of je eigen Postiz-server | Bij het testen van de verbinding, het ophalen van kanalen, het versturen van berichten en het verversen van de kalender | Je sleutel, de clip, tekst, titel, tijdstip en kanaalinstellingen, en een herkenningscode per bericht. De app haalt ook de status op van berichten in Postiz. Postiz stuurt je bericht door naar het kanaal dat je kiest, zoals TikTok of YouTube. |
-| [**GitHub**](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) | Bij het zoeken naar een nieuwe versie van TrendKnip: bij het starten en daarna dagelijks. Je kunt dit uitzetten. | Welk bestand de app opvraagt |
-
-<!-- controleren: de updateplek ligt nog niet vast (besluit B2). Klopt "GitHub" niet meer, pas dit dan aan in beide talen. -->
+| **Updates van TrendKnip**, via [GitHub](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) | Bij het starten en daarna dagelijks, en als je zelf controleert. Je kunt het automatisch controleren uitzetten. Meldt de app dat updates niet zijn ingesteld, dan maakt hij deze verbinding niet. | Welk bestand de app opvraagt |
 
 Klik je in de app op een link, dan opent die in je eigen browser. Daar gelden de regels van die website. Tijdens de installatie kan Windows een onderdeel van Microsoft downloaden, WebView2, als dat nog ontbreekt.
 
-De makers van TrendKnip krijgen niets van deze gegevens `[inference]`. Er is namelijk geen TrendKnip-server.
+De makers van TrendKnip krijgen niets van deze gegevens.
+
+### Onderdelen van andere makers
+
+| Onderdeel | Wanneer | Wat |
+|---|---|---|
+| **MediaPipe** van Google zoekt waar gezichten zijn | Als de app een kader kiest | Google krijgt gegevens over het gebruik en de snelheid van dit onderdeel, zoals het aantal keren dat het heeft gewerkt en het soort systeem. Google meldt dat beeld op je computer blijft. MediaPipe heeft geen schakelaar om dit uit te zetten. |
+| **ONNX Runtime** van Microsoft zoekt stiltes voordat spraak tekst wordt | Als de app spraak omzet in tekst | Dit onderdeel is standaard ingesteld om gebruiksgegevens naar Microsoft te sturen, met een willekeurig kenmerk van je computer. |
+
+Beeld, geluid, transcripten en titels gaan hierbij niet mee.
 
 ## Gegevens van YouTube
 
 - De app vernieuwt gegevens van YouTube, of verwijdert ze als dat binnen 30 dagen niet is gelukt.
 - Een project dat je van een YouTube-video maakt, houdt de titel, de link, je rechtenkeuze en de bronvermelding, tot je het project verwijdert.
 - Je eigen keuzes, zoals welke video je hebt verborgen, blijven staan met alleen het nummer van de video of het kanaal.
-- **Uitzondering:** in een reservekopie van de database kunnen oudere gegevens van YouTube staan. Zo'n kopie ontstaat alleen als een nieuwe versie van de app de database aanpast.
-
-<!-- controleren: reservekopieën bewaren YouTube-gegevens langer dan 30 dagen en "Alle YouTube-gegevens wissen" slaat ze over. Wordt dat opgelost, haal deze uitzondering dan weg in beide talen. -->
+- In de reservekopieën van de database laat de app deze gegevens weg.
 
 ## Gezichten, stemmen en toestemming
 
@@ -87,8 +93,8 @@ De makers van TrendKnip krijgen niets van deze gegevens `[inference]`. Er is nam
 
 Let extra op in deze gebieden:
 
-- **Illinois (VS)** heeft een aparte wet voor [biometrische gegevens](https://ilga.gov/legislation/ilcs/ilcs3.asp?ActID=3004), waaronder scans van de vorm van een gezicht. Er geldt ook een [wet voor het opnemen van privégesprekken](https://www.ilga.gov/Documents/legislation/ilcs/documents/072000050K14-2.htm), waarbij toestemming van alle deelnemers nodig kan zijn.
-- **De EU** beschermt biometrische gegevens extra als ze dienen om iemand te identificeren ([artikel 9 AVG](https://gdpr-info.eu/art-9-gdpr/)). Beeld en geluid van herkenbare mensen kunnen ook zonder identificatie persoonsgegevens zijn `[inference]`.
+- **Illinois (VS)** heeft een aparte wet voor [biometrische gegevens](https://ilga.gov/legislation/ilcs/ilcs3.asp?ActID=3004), waaronder scans van de vorm van een gezicht. Daar geldt ook een [wet voor het opnemen van privégesprekken](https://www.ilga.gov/Documents/legislation/ilcs/documents/072000050K14-2.htm), waarbij toestemming van alle deelnemers nodig kan zijn.
+- **De EU** beschermt biometrische gegevens extra als ze dienen om iemand te identificeren ([artikel 9 AVG](https://gdpr-info.eu/art-9-gdpr/)). Beeld en geluid van herkenbare mensen kunnen ook zonder identificatie persoonsgegevens zijn.
 
 Of deze wetten voor jouw video gelden, hangt af van je situatie. Vraag bij twijfel een jurist.
 
@@ -97,12 +103,10 @@ Of deze wetten voor jouw video gelden, hangt af van je situatie. Vraag bij twijf
 | Wat | Hoe |
 |---|---|
 | Een project | **Projecten**, **Verwijderen**. Geëxporteerde clips blijven staan. |
-| Gegevens van YouTube | **Instellingen**, **Trends**, **Alle YouTube-gegevens wissen**. Dit wist de lijst, bewaarde en verborgen video's en gevolgde kanalen. Je onderwerpen en projecten blijven staan. Aan YouTube zelf verandert niets. |
+| Gegevens van YouTube | **Instellingen**, **Trends**, **Alle YouTube-gegevens wissen**. Dit wist de lijst, bewaarde en verborgen video's en gevolgde en verborgen kanalen, ook uit de reservekopieën. Je onderwerpen, sleutel en projecten blijven staan. Aan YouTube zelf verandert niets. |
 | Een sleutel | **Instellingen**, bij de dienst, **Verwijderen**. Trek hem daarna ook in bij de dienst zelf. Voor YouTube doe je dat in [Google Cloud](https://console.cloud.google.com/apis/credentials). |
 | Een spraakmodel | **Instellingen**, **Transcriptie**, **Verwijderen** |
 | Alles | Volg [TrendKnip verwijderen](HANDLEIDING.md#trendknip-verwijderen) in de handleiding |
-
-<!-- controleren: de knop "Alle YouTube-gegevens wissen" staat nog niet in de instellingen (naam uit specificatie 13.3, route DELETE /discover/data). Klopt ook de plek onder Trends? -->
 
 TrendKnip gebruikt geen toestemming van je Google-account. Je vindt de app dus niet op de [Google-pagina met gekoppelde apps](https://security.google.com/settings/security/permissions).
 
@@ -112,10 +116,8 @@ Wat je naar een AI-dienst, Postiz of een kanaal hebt gestuurd, verwijder je daar
 
 Met **Foutrapport maken** slaat de app een tekstbestand op. Daarin staan versies, je systeem, instellingen en meldingen. Sleutels, transcripten, titels en mapnamen blijven weg. Lees het bestand voordat je het deelt. De app verstuurt het niet.
 
-## Wijzigingen en vragen
+## Wijzigingen
 
 Verandert de app wat hij opslaat of verstuurt, dan wijzigt deze tekst mee. De datum staat bovenaan.
 
-Er is nog geen contactadres voor vragen over privacy. Dat moet er staan voordat TrendKnip openbaar wordt.
-
-<!-- controleren: contactgegevens invullen vóór een openbare release, zie BESLUITEN.md -->
+<!-- EIGENAAR: vul hier het contactadres voor vragen over privacy in, vóór een openbare release. Zie BESLUITEN.md. -->
