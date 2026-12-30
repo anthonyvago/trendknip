@@ -461,7 +461,7 @@ De gebruiker kiest Postiz Cloud of een eigen server en plakt een API-sleutel. De
 |---|---|
 | Basisadres cloud | `https://api.postiz.com/public/v1` [25] |
 | Basisadres zelf gehost | `https://<server>/api/public/v1` [25]. Met een eigen adres voor de backend: `https://<backend>/public/v1` [10]. De Postiz-node voor n8n vraagt om het deel tot en met `/api` [26]. De app zoekt het juiste adres zelf op. |
-| Versleuteling | `https` is verplicht. Alleen op de eigen computer en in het thuisnetwerk mag `http`. |
+| Versleuteling | `https` is verplicht. Alleen op de eigen computer en in het thuisnetwerk mag `http`, en dan nooit via een proxy: die zou de sleutel kunnen lezen. IP-adressen in een andere schrijfwijze, zoals `127.1`, worden geweigerd. |
 | Inloggen | Sleutel in de header `Authorization`, zonder "Bearer" [25] |
 | Limiet | Alleen op `POST /posts`: 100 per uur in de cloud, 90 per uur zelf gehost [25]. Het meegeleverde `docker-compose.yaml` zet `API_LIMIT` op 30 [10]. De app volgt daarom de headers `X-RateLimit-Remaining`, `X-RateLimit-Reset` en `Retry-After`, en rekent niet met een vast getal. |
 | Uploaden | Alleen mp4, tot 1 GB per video [10] |
@@ -529,8 +529,9 @@ Andere kanalen toont de app als "niet ondersteund" `[inference]`. Elk heeft eige
 1. De gebruiker kiest een of meer goedgekeurde clips.
 2. De app stelt een titel, tekst en hashtags voor, per kanaal aanpasbaar.
 3. De gebruiker kiest **Concept** (standaard), **Inplannen** of **Nu plaatsen**. Voor "Nu plaatsen" is een extra bevestiging nodig.
-4. De app controleert tekenlimieten, rechten en bronvermelding vóór het uploaden.
+4. De app controleert tekenlimieten, rechten en bronvermelding vóór het uploaden. De bronvermelding die bij de rechtenkeuze is opgeslagen, moet letterlijk in de tekst staan. Een Instagram-story en TikTok met `UPLOAD` tonen de tekst niet en kunnen dan dus niet. Inplannen kan tot een jaar vooruit.
 5. Mislukt één kanaal, dan blijven de andere staan. Opnieuw proberen maakt geen dubbele berichten.
+6. Verwijderen haalt een concept of gepland bericht ook uit Postiz. Staat het bericht al online, dan verwijdert de app niets en meldt hij dat. "Alleen hier verwijderen" neemt geen contact op met Postiz.
 
 ### 9.5 Nooit dubbel plaatsen
 
@@ -543,8 +544,16 @@ Postiz heeft geen bescherming tegen dubbele berichten: twee keer `POST /posts` g
   2. ontbreekt dat, bijvoorbeeld na een wijziging in Postiz: op kanaal en het ID van de geüploade video.
   3. geeft een oudere server geen van beide terug: op kanaal, tekst en tijdstip.
 - Pas als het bericht zeker ontbreekt, maakt de app het opnieuw. Binnen 2 minuten na de afgebroken aanroep geldt "niet gevonden" niet als zeker, want de server kan nog bezig zijn `[inference]`. Ook als het kanaal niet meer in het account zit, is er geen zekerheid.
-- Blijft er twijfel, dan zegt de app dat en beslist de gebruiker. Dat geldt ook als Postiz meldt dat het platform de plaatsing niet bevestigde.
-- Na een herstart gaat niets vanzelf verder. "Nu plaatsen" van dagen geleden mag niet opeens alsnog online komen.
+- De app zoekt vanaf 2 dagen vóór het aanmaken tot ruim een jaar vooruit, want de gebruiker kan een bericht in Postiz verplaatsen.
+- Blijft er twijfel, dan zegt de app dat en beslist de gebruiker. Dat geldt ook als het platform de plaatsing niet bevestigde: Postiz geeft dan een fout zonder uitleg, of de tekst dat het kanaal opnieuw gekoppeld moet worden. Die tekst gebruikt Postiz ook als het platform het bericht al had aangenomen [10].
+- Elk risico is een eigen vraag. Wie accepteert dat een bericht misschien dubbel komt, heeft nog niet geaccepteerd dat het nu direct online gaat.
+- Staat dezelfde clip al op een andere manier klaar voor hetzelfde kanaal, dan kan de mislukte publicatie niet opnieuw.
+- Opnieuw proberen controleert de clip, de rechten en het kanaal nog een keer. Het verstuurt alleen de video die de gebruiker koos: is die weg, of is de clip sindsdien gewijzigd, dan weigert de app.
+- Na een herstart gaat niets vanzelf verder. "Nu plaatsen" van langer dan 10 minuten geleden vraagt een nieuwe bevestiging.
+
+### 9.6 Een trage of vreemde server
+
+Een aanroep duurt in totaal hooguit 30 seconden, of 60 bij het maken van een bericht. Uploaden mag langer, afhankelijk van de grootte. Een antwoord groter dan 16 MB wordt afgebroken. Aanroepen naar Postiz hebben eigen threads, zodat de rest van de app blijft werken `[inference]`.
 
 ---
 
@@ -726,7 +735,7 @@ CREATE TABLE publications (              -- geen verwijzingen: blijft bestaan al
   media_id TEXT, media_path TEXT,
   create_started_at TEXT,             -- gezet vóór het maken van het bericht, zie 9.5
   remote_post_id TEXT, remote_url TEXT,
-  error_code TEXT, error TEXT, retry_at TEXT,
+  error_code TEXT, error TEXT, retry_at TEXT, failed_at TEXT,
   created_at TEXT NOT NULL
 );
 ```
