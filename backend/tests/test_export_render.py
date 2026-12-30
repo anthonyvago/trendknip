@@ -180,6 +180,100 @@ class TestFormat:
         info = ffmpeg.probe(result)
         assert (info.pixel_format, info.is_hdr) == ("yuv420p", False)
 
+    @pytest.mark.parametrize("missing", ["color_primaries", "colorspace"])
+    def test_hdr_with_missing_labels(self, tmp_path: Path, missing: str) -> None:
+        labels = {
+            "color_primaries": "bt2020",
+            "color_trc": "arib-std-b67",
+            "colorspace": "bt2020nc",
+            missing: "unknown",
+        }
+        labelled = ":".join(f"{name}={value}" for name, value in labels.items())
+        hdr = make_video(
+            tmp_path / "hdr.mp4",
+            size="320x180",
+            duration_s=1,
+            options=(
+                *("-vf", f"format=yuv420p10le,setparams={labelled}", "-c:v", "libx264"),
+                *("-pix_fmt", "yuv420p10le", "-c:a", "aac"),
+            ),
+        )
+        assert ffmpeg.probe(hdr).is_hdr
+
+        result = render(hdr, tmp_path, start_s=0, end_s=0.5, crop_path=centred((320, 180), 0.5))
+
+        assert ffmpeg.probe(result).matrix == "bt709"
+
+    @pytest.mark.parametrize(
+        ("size", "pixels", "matrix", "span", "label"),
+        [
+            ("640x360", "yuv420p", "bt601", "tv", "unknown"),
+            ("640x360", "yuv420p", "bt601", "tv", "smpte170m"),
+            ("1280x720", "yuv420p", "bt709", "tv", "unknown"),
+            ("1280x720", "yuv420p", "bt709", "pc", "bt709"),
+            ("1280x720", "gbrp", None, None, None),
+        ],
+    )
+    @pytest.mark.parametrize("fit", [True, False])
+    def test_colours_stay_the_same(
+        self,
+        tmp_path: Path,
+        size: str,
+        pixels: str,
+        matrix: str | None,
+        span: str | None,
+        label: str | None,
+        fit: bool,
+    ) -> None:
+        colour = (200, 60, 90)
+        convert = f"scale=out_color_matrix={matrix}:out_range={span}," if matrix else ""
+        labels = (
+            f",setparams=colorspace={label}:color_primaries=unknown:color_trc=unknown:range={span}"
+            if matrix
+            else ""
+        )
+        video = tmp_path / "plain.mkv"
+        run_ffmpeg(
+            *("-f", "lavfi", "-i", f"color=c=0x{bytes(colour).hex()}:s={size}:r=30:d=1"),
+            *("-f", "lavfi", "-i", "sine=duration=1"),
+            *("-vf", f"format=gbrp,{convert}format={pixels}{labels}"),
+            *("-c:v", "libx264rgb" if pixels == "gbrp" else "libx264", "-qp", "0", str(video)),
+        )
+        width, height = (int(part) for part in size.split("x"))
+        whole = CropSegment(0, 1, width, height, [CropKeyframe(0, 0, 0)], fit=True)
+        path = CropPath(width, height, [whole]) if fit else centred((width, height), 1.0)
+
+        result = render(video, tmp_path, start_s=0, end_s=0.5, crop_path=path)
+
+        info = ffmpeg.probe(result)
+        assert (info.matrix, info.primaries, info.transfer) == ("bt709", "bt709", "bt709")
+        assert not info.full_range
+        shown = run_ffmpeg(
+            *("-i", str(result), "-frames:v", "1"),
+            *(
+                "-vf",
+                "crop=2:2,scale=in_color_matrix=bt709:in_range=tv"
+                ":flags=accurate_rnd+full_chroma_int,format=rgb24",
+            ),
+            *("-f", "rawvideo", "-"),
+        )
+        # The wrong matrix gives a difference of 10 to 15.
+        assert tuple(shown[:3]) == pytest.approx(colour, abs=7)
+
+    def test_noise_does_not_make_the_file_huge(self, tmp_path: Path, real_encoder: None) -> None:
+        video = make_video(
+            tmp_path / "noise.mp4",
+            size="640x360",
+            duration_s=4,
+            options=("-vf", "noise=alls=100:allf=t", "-c:v", "libx264", "-c:a", "aac"),
+        )
+
+        result = render(video, tmp_path, start_s=0, end_s=4, crop_path=centred((640, 360), 4.0))
+
+        megabits = result.stat().st_size * 8 / 4 / 1e6
+        # The buffer lets a short clip go over the average for a while.
+        assert megabits < 38
+
     def test_a_low_frame_rate_is_raised(self, tmp_path: Path) -> None:
         video = make_video(tmp_path / "slow.mp4", size="640x360", fps="10", duration_s=2)
 
@@ -219,6 +313,61 @@ class TestCaptions:
         bottom = 1920 * (1 - style.position)
         assert bottom - 1920 * style.size < rows.min() + 0.15 * 1920 * style.size
         assert rows.max() <= bottom + 0.13 * 1920 * style.size
+
+    def test_the_lines_stay_where_they_are(self, grey: Path, tmp_path: Path) -> None:
+        """This caption used to jump between one and two lines."""
+        texts = ["Alle", "teksten", "in", "vertaalbestanden"]
+        spoken = [Word(t, i * 0.5, i * 0.5 + 0.5) for i, t in enumerate(texts)]
+
+        result = render(
+            grey,
+            tmp_path,
+            start_s=0,
+            end_s=2,
+            words=spoken,
+            crop_path=centred((640, 360), 2.0),
+        )
+
+        rows = [self.rows(result, 0.25 + i * 0.5) for i in range(4)]
+        assert {r.max() - r.min() > 150 for r in rows} == {True}, "not always two lines"
+        assert max(r.max() for r in rows) - min(r.max() for r in rows) <= 2
+
+    def test_a_long_word_stays_inside_the_picture(self, grey: Path, tmp_path: Path) -> None:
+        result = render(
+            grey,
+            tmp_path,
+            start_s=0,
+            end_s=1,
+            words=[Word("arbeidsongeschiktheidsverzekering", 0, 1)],
+            crop_path=centred((640, 360), 1.0),
+        )
+
+        frame = frame_at(result, 0.5)
+        columns = np.flatnonzero((abs(frame - frame[5, 5]).max(axis=2) > 60).any(axis=0))
+        assert 45 < columns.min() < 70
+        assert 45 < 1080 - columns.max() < 70
+
+    @pytest.mark.skipif(
+        ffmpeg._graph_option() != "-/filter_complex",
+        reason="ffmpeg before version 7 always draws captions in BT.601",
+    )
+    def test_colours_are_exact(self, grey: Path, tmp_path: Path) -> None:
+        style = captions.get_style("bold_pop").model_copy(
+            update={"accent": "#FF4D4D", "outline_width": 0, "size": 0.2}
+        )
+        result = render(
+            grey,
+            tmp_path,
+            start_s=0,
+            end_s=1,
+            words=[Word("HH", 0, 1)],
+            style=style,
+            crop_path=centred((640, 360), 1.0),
+        )
+
+        frame = frame_at(result, 0.5)
+        letters = frame[frame[..., 0] > 200]
+        assert np.median(letters, axis=0) == pytest.approx([0xFF, 0x4D, 0x4D], abs=6)
 
     def test_position_and_time(self, grey: Path, tmp_path: Path) -> None:
         result = render(

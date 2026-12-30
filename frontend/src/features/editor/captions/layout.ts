@@ -1,6 +1,7 @@
 /**
- * Lays out captions the way libass does in the export, so the preview shows the
- * same lines in the same place (SPECIFICATION.md, 8.2). `e2e/captions.spec.ts`
+ * Lays out captions by the same rules as `pipeline/caption_layout.py` in the export,
+ * so the preview shows the same lines in the same place (SPECIFICATION.md, 8.2). The
+ * rules are in docs/API.md; change the three together. `e2e/captions.spec.ts`
  * compares both.
  */
 import type { CaptionStyle } from '../../../api/clips'
@@ -26,6 +27,15 @@ const MAX_GAP_S = 0.4
 const SIDE_MARGIN = 0.03
 /** Room around the text in the background box, as a fraction of the line height. */
 const BOX_PADDING = 0.12
+/** Whisper often gives a short word no length, but a caption stays at least this long. */
+const MIN_CAPTION_S = 0.3
+/** A long word makes its caption smaller, down to this part of the style, and is cut then. */
+const MIN_SIZE = 0.6
+/** Guessed widths for characters the caption fonts lack, as a fraction of the line height. */
+const OTHER_WIDTH = 0.5
+const WIDE_WIDTH = 0.95
+/** Lines are evened out only for a visible difference, in pixels. */
+const EVEN_ENOUGH = 0.5
 /** Outline and shadow are given in pixels for a frame of this height. */
 const REFERENCE_HEIGHT = 1920
 /**
@@ -64,6 +74,8 @@ export interface Caption {
   group: readonly TimedWord[]
   /** Position in the group of the word being spoken. */
   active: number
+  /** When it disappears, if that is not when its last word ends. */
+  end?: number
 }
 
 /** The caption on screen at `time`. */
@@ -76,23 +88,31 @@ export function captionAt(groups: readonly TimedWord[][], time: number): Caption
     else high = middle - 1
   }
   const group = groups[low]
-  if (!group || time < group[0]!.start || time >= group.at(-1)!.end) return null
-  return { group, active: group.filter((word) => word.start <= time).length - 1 }
+  if (!group || time < group[0]!.start) return null
+  const last = group.at(-1)!
+  const next = groups[low + 1]?.[0]?.start ?? Infinity
+  const end = Math.min(next, Math.max(last.end, last.start + MIN_CAPTION_S))
+  if (time >= end) return null
+  return { group, active: group.filter((word) => word.start <= time).length - 1, end }
 }
 
-export interface PlacedWord {
+/** A word on a line, or a part of one. */
+export interface PlacedPiece {
   text: string
-  /** Position in the group. */
+  /** Position of its word in the group. */
   position: number
   x: number
   width: number
   /** Font size in pixels. */
   em: number
   active: boolean
+  /** Which part of the word it is, 0..1, for filling it over time. */
+  from: number
+  to: number
 }
 
 export interface CaptionLine {
-  words: PlacedWord[]
+  pieces: PlacedPiece[]
   baseline: number
 }
 
@@ -103,16 +123,80 @@ export interface Box {
   height: number
 }
 
-/** Split into lines that fit, then even out neighbouring lines, as libass does. */
-function breakLines(widths: readonly number[], space: number, available: number): number[][] {
-  const lines: number[][] = [[]]
-  const widthOf = (line: readonly number[]) => lineWidth(line, widths, space)
+interface Piece {
+  text: string
+  position: number
+  /** By the rule, in pixels, without growing. */
+  width: number
+  from: number
+  to: number
+}
 
-  widths.forEach((_, index) => {
+const NO_WIDTH = /[\p{Mn}\p{Me}\p{Cf}]/u
+const RIGHT_TO_LEFT =
+  /[\p{Script=Hebrew}\p{Script=Arabic}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}]/u
+
+const isLatin = (code: number) =>
+  code < 0x250 || (code >= 0x1e00 && code < 0x1f00) || (code >= 0x2000 && code < 0x20d0)
+
+/**
+ * The width in em that decides where lines break. Other characters than Latin come from a
+ * font of the computer, so the preview and the export count with the same guess.
+ */
+function ruleWidth(
+  text: string,
+  lineHeight: number,
+  measureLatin: (text: string) => number,
+): number {
+  let latin = ''
+  let other = 0
+  for (const char of text) {
+    const code = char.codePointAt(0)!
+    if (NO_WIDTH.test(char)) continue
+    if (code >= 0x2e80) other += WIDE_WIDTH
+    else if (isLatin(code)) latin += char
+    else other += OTHER_WIDTH
+  }
+  return (latin ? measureLatin(latin) : 0) + other * lineHeight
+}
+
+/** Cut a word that is too long, as late as possible. */
+function cut(text: string, available: number, widthOf: (text: string) => number): string[] {
+  if (widthOf(text) <= available + 1e-6) return [text]
+  const chunks = ['']
+  for (const char of text) {
+    const current = chunks.at(-1)!
+    // An accent or the second half of a joined emoji stays with what is before it.
+    const joined = NO_WIDTH.test(char) || current.endsWith('\u200d')
+    if (current && !joined && widthOf(current + char) > available) chunks.push(char)
+    else chunks[chunks.length - 1] = current + char
+  }
+  return chunks
+}
+
+/** The most room a line takes: while its longest word is the spoken one. */
+function lineWidth(line: readonly Piece[], space: number, grow: number): number {
+  const words = new Map<number, number>()
+  for (const { position, width } of line) words.set(position, (words.get(position) ?? 0) + width)
+  const widths = [...words.values()]
+  const total = widths.reduce((sum, width) => sum + width, 0)
+  return total + space * (line.length - 1) + (grow - 1) * Math.max(0, ...widths)
+}
+
+/** Fill lines from the top, then even out neighbouring ones. */
+function breakLines(
+  pieces: readonly Piece[],
+  space: number,
+  grow: number,
+  available: number,
+): Piece[][] {
+  const lines: Piece[][] = [[]]
+  const widthOf = (line: readonly Piece[]) => lineWidth(line, space, grow)
+  for (const piece of pieces) {
     const line = lines.at(-1)!
-    if (line.length && widthOf([...line, index]) > available) lines.push([index])
-    else line.push(index)
-  })
+    if (line.length && widthOf([...line, piece]) > available) lines.push([piece])
+    else line.push(piece)
+  }
 
   for (let changed = true; changed; ) {
     changed = false
@@ -122,8 +206,9 @@ function breakLines(widths: readonly number[], space: number, available: number)
       if (upper.length < 2) continue
       const shorter = upper.slice(0, -1)
       const longer = [upper.at(-1)!, ...lower]
-      const difference = Math.abs(widthOf(shorter) - widthOf(longer))
-      if (difference < Math.abs(widthOf(upper) - widthOf(lower))) {
+      const before = Math.abs(widthOf(upper) - widthOf(lower))
+      const after = Math.abs(widthOf(shorter) - widthOf(longer))
+      if (widthOf(longer) <= available && after < before - EVEN_ENOUGH) {
         lines[i] = shorter
         lines[i + 1] = longer
         changed = true
@@ -133,9 +218,17 @@ function breakLines(widths: readonly number[], space: number, available: number)
   return lines
 }
 
-const lineWidth = (line: readonly number[], widths: readonly number[], space: number) =>
-  line.reduce((sum, index) => sum + widths[index]!, 0) + space * Math.max(0, line.length - 1)
+export interface CaptionLayout {
+  lines: CaptionLine[]
+  box: Box
+  /** Set when the caption has no effects per word, because its script runs to the left. */
+  direction: 'ltr' | 'rtl' | null
+}
 
+/**
+ * The lines are chosen once per caption, with room for the largest word, so nothing
+ * jumps while the words are spoken one by one.
+ */
 export function layoutCaption(
   texts: readonly string[],
   active: number,
@@ -143,70 +236,98 @@ export function layoutCaption(
   position: number | null,
   frame: Frame,
   measure: Measure,
-): { lines: CaptionLine[]; box: Box } {
-  const lineHeight = Math.round(frame.height * style.size)
-  const em = lineHeight * style.css_font_scale
-  const scaleOf = (index: number) =>
-    style.animation === 'scale' && index === active ? style.scale_percent / 100 : 1
-
+): CaptionLayout {
   const shown = texts.map((text) => {
     const clean = text.trim().replace(/\s+/g, ' ')
     return style.all_caps ? clean.toUpperCase() : clean
   })
-  const widths = shown.map((text, i) => measure(style.font, style.bold, text) * em * scaleOf(i))
-  const space = measure(style.font, style.bold, ' ') * em
-  const available = frame.width - 2 * Math.round(frame.height * SIDE_MARGIN)
+  const whole = shown.join(' ')
+  const direction = RIGHT_TO_LEFT.test(whole)
+    ? RIGHT_TO_LEFT.test(whole.match(/\p{L}/u)?.[0] ?? '')
+      ? 'rtl'
+      : 'ltr'
+    : null
+  const grow = style.animation === 'scale' && !direction ? style.scale_percent / 100 : 1
+  const measured = (text: string) => measure(style.font, style.bold, text)
+  const widthOf = (text: string) => ruleWidth(text, 1 / style.css_font_scale, measured)
 
-  const end = frame.height - Math.round(frame.height * (position ?? style.position))
-  let bottom = end
-  let widest = 0
-  const lines = breakLines(widths, space, available)
-    .reverse()
-    .map((indexes): CaptionLine => {
-      const width = lineWidth(indexes, widths, space)
-      widest = Math.max(widest, width)
-      let x = (frame.width - width) / 2
-      const words = indexes.map((index) => {
-        const word = {
-          text: shown[index]!,
-          position: index,
-          x,
-          width: widths[index]!,
-          em: em * scaleOf(index),
-          active: index === active,
-        }
-        x += word.width + space
-        return word
+  const available = frame.width - 2 * SIDE_MARGIN * frame.height
+  const words = shown.map((text) => text.split(' ').filter(Boolean))
+  let em = frame.height * style.size * style.css_font_scale
+  const longest = Math.max(0, ...words.flat().map(widthOf)) * em * grow
+  if (longest > available) em *= Math.max(MIN_SIZE, available / longest)
+
+  const pieces = words.flatMap((parts, index): Piece[] => {
+    const total = parts.reduce((sum, part) => sum + widthOf(part), 0) || 1
+    let done = 0
+    return parts
+      .flatMap((part) => cut(part, available / grow / em, widthOf))
+      .map((text) => {
+        const from = done / total
+        done += widthOf(text)
+        return { text, position: index, width: widthOf(text) * em, from, to: done / total }
       })
-      // The largest word sets the height of a line, so its neighbours move up with it.
-      const scale = Math.max(1, ...indexes.map(scaleOf))
-      const baseline = bottom - DESCENT[style.font] * em * scale
-      bottom -= lineHeight * scale
-      return { words, baseline }
-    })
-    .reverse()
+  })
+  const lines = breakLines(pieces, widthOf(' ') * em, grow, available)
 
+  const descent = DESCENT[style.font]
+  const lineHeight = em / style.css_font_scale
+  const above = (lineHeight - descent * em) * (grow - 1)
+  const block = lines.length * lineHeight + above
   const padding = BOX_PADDING * lineHeight
+  const room = Math.max(strokePixels(style.outline_width, frame), padding)
+  // Inside the picture, also when the position is at its very edge.
+  const wanted = frame.height * (1 - (position ?? style.position))
+  const bottom = Math.min(Math.max(wanted, block + room), frame.height - room)
+  const widest = Math.max(0, ...lines.map((line) => lineWidth(line, widthOf(' ') * em, grow)))
+
+  const place = (line: Piece[], index: number): CaptionLine => ({
+    pieces: placePieces(direction ? [joined(line)] : line),
+    baseline: bottom - (lines.length - 1 - index) * lineHeight - descent * em,
+  })
+  const placePieces = (line: Piece[]): PlacedPiece[] => {
+    // The real widths, also of characters from another font.
+    const space = measured(' ') * em
+    const placed = line.map((piece) => {
+      const size = piece.position === active ? em * grow : em
+      return { ...piece, em: size, width: measured(piece.text) * size, active: piece.position === active }
+    })
+    const total = placed.reduce((sum, { width }) => sum + width, space * (line.length - 1))
+    let x = (frame.width - total) / 2
+    return placed.map((piece) => {
+      const at = x
+      x += piece.width + space
+      return { ...piece, x: at }
+    })
+  }
+
   return {
-    lines,
+    lines: lines.map(place),
     box: {
       x: (frame.width - widest) / 2 - padding,
-      y: bottom - padding,
+      y: bottom - block - padding,
       width: widest + 2 * padding,
-      height: end - bottom + 2 * padding,
+      height: block + 2 * padding,
     },
+    direction,
   }
 }
+
+/** A line as one text: only then does the browser put the words in the right order. */
+const joined = (line: Piece[]): Piece => ({
+  ...line[0]!,
+  position: -1,
+  text: line.map(({ text }) => text).join(' '),
+})
 
 /** Outline and shadow in pixels of the frame. */
 export const strokePixels = (value: number, frame: Frame) =>
   (value * frame.height) / REFERENCE_HEIGHT
 
-/** How much of a word is filled at `time`, 0..1. A short pause after a word counts along. */
-export function karaokeFill(group: readonly TimedWord[], position: number, time: number): number {
-  const word = group[position]!
-  const next = group[position + 1]
-  const gap = next ? next.start - word.end : 0
-  const end = word.end + (gap > 0 && gap < 0.5 ? gap : 0)
-  return Math.min(1, Math.max(0, (time - word.start) / Math.max(0.01, end - word.start)))
+/** How much of a word is filled at `time`, 0..1: until the next word starts. */
+export function karaokeFill({ group, end }: Caption, position: number, time: number): number {
+  const word = group[position]
+  if (!word) return 0
+  const until = group[position + 1]?.start ?? end ?? word.end
+  return Math.min(1, Math.max(0, (time - word.start) / Math.max(0.01, until - word.start)))
 }
