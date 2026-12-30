@@ -8,10 +8,10 @@ Bijgewerkt bij elke fase. Het bouwplan staat in [SPECIFICATION.md, hoofdstuk 14]
 | 1. Installeerbare app | Klaar voor review, nog te testen op macOS en Windows | `claude/fase-1-installeerbare-app` |
 | 2. Clips uit eigen bestanden | Klaar voor review, nog te testen op macOS en Windows | `claude/fase-2-clips` |
 | 3. Ontdekken | Klaar voor review, nog te testen met een echte YouTube-sleutel | `claude/fase-3-ontdekken` |
-| 4. Van trend naar clip | Nog te doen | |
-| 5. Publiceren | Nog te doen | |
+| 4. Van trend naar clip | Klaar voor review, nog te testen met de echte YouTube | `claude/fase-4-van-trend-naar-clip` |
+| 5. Publiceren | Klaar voor review, nog te testen met een echt Postiz-account | `claude/fase-5-publiceren` |
 | 6. Aanpassen | Klaar voor review, nog te testen op macOS en Windows | `claude/fase-6-aanpassen` |
-| 7. Release 1.0 | Nog te doen | |
+| 7. Release 1.0 | Documenten klaar voor review. De release zelf wacht op tests op macOS en Windows. | `claude/fase-7-release` |
 
 ## Fase 0: basis
 
@@ -72,6 +72,39 @@ Bijgewerkt bij elke fase. Het bouwplan staat in [SPECIFICATION.md, hoofdstuk 14]
 
 **Niet getest:** de echte YouTube-dienst en speler, het systeemvak op macOS en Windows.
 
+## Fase 4: van trend naar clip
+
+**Af**
+
+- Verplichte rechtenkeuze voor elke video, ook voor eigen bestanden en ook via de API
+- Video ophalen met yt-dlp volgens hoofdstuk 7.2: na de rechtenkeuze, zonder cookies, en stoppen bij de eerste weigering
+- **Bestand kiezen** als YouTube weigert. Dezelfde analyse gaat daarna verder.
+- Bevestiging bij grote video's, met geschatte grootte en vrije ruimte
+- Bronvermelding: vast bij Creative Commons, zelf in te vullen bij toestemming
+- Bronbestanden verdwijnen standaard 14 dagen na het laatste gebruik. Clips, teksten en miniatuur blijven.
+- yt-dlp los bijwerken, met hashcontrole, zelftest en terugzetten
+
+**Getest op Linux:** met een nagebootste yt-dlp en YouTube, via de echte routes en schermen. De meegeleverde Python start yt-dlp en Deno.
+
+**Niet getest:** ophalen van de echte YouTube, macOS en Windows.
+
+## Fase 5: publiceren
+
+**Af**
+
+- Koppeling met Postiz, in de cloud of op een eigen server
+- Clips klaarzetten voor meerdere kanalen, met een voorstel voor titel, tekst en hashtags, per kanaal aan te passen
+- Concept, inplannen of nu plaatsen. "Nu plaatsen" vraagt eerst een bevestiging met de namen van de kanalen.
+- Veilige standaard: een concept, en bij YouTube en TikTok alleen voor jezelf zichtbaar
+- Controle op lengte, rechten en bronvermelding voordat er iets wordt verstuurd
+- Opnieuw proberen zonder dubbele berichten. Is de uitkomst onzeker, dan kijkt de app eerst in Postiz en beslist daarna de gebruiker.
+- Kalender met een maand- en weekweergave
+- Zonder Postiz blijft elke clip als bestand op te slaan
+
+**Getest op Linux:** met een nagebootste Postiz, van het scherm tot het bericht: concept, inplannen, nu plaatsen, één kanaal dat mislukt, de uurlimiet, een verkeerde sleutel en een verbinding die tijdens het versturen wegvalt.
+
+**Niet getest:** een echt Postiz-account en echte kanalen, macOS en Windows.
+
 ## Fase 6: aanpassen
 
 **Af**
@@ -87,13 +120,48 @@ Bijgewerkt bij elke fase. Het bouwplan staat in [SPECIFICATION.md, hoofdstuk 14]
 
 **Niet getest:** macOS en Windows, een echte app-update, en bijwerken vanaf de echte PyPI.
 
+## Fase 7: release 1.0
+
+**Af**
+
+- Handleiding in het Nederlands en Engels, met beelden uit de draaiende app
+- Privacybeleid in het Nederlands en Engels, nagelopen in de code. De app toont het volledig bij de eerste start en bij **Over**.
+- Testplan met stappen en verwacht resultaat voor een echte Mac en een echte Windows-pc
+- Overzicht van besluiten en van wat er vóór een openbare release moet gebeuren
+- Een test die controleert of elke vette tekst in de handleiding en het testplan letterlijk in de app staat
+
+**Nog niet af**
+
+- **Er is geen release 1.0.** Het versienummer blijft 0.1.0 tot het testplan op beide systemen is afgerond.
+- Twee meegeleverde onderdelen sturen gebruiksgegevens naar Google en Microsoft. Dat botst met hoofdstuk 13.3, zie [BESLUITEN.md](BESLUITEN.md#eerst-oplossen-in-de-app).
+- De app laat zich installeren vanaf macOS 13, maar de meegeleverde onderdelen zijn gemaakt voor macOS 14 en 15.
+
+**Niet getest:** macOS en Windows. Niemand heeft de handleiding nog gevolgd op een echte computer, en geen jurist heeft het privacybeleid gelezen.
+
 ## Wat de eigenaar moet doen
 
+**Nu**
+
 - [ ] Pull requests in volgorde beoordelen en samenvoegen, te beginnen met fase 0
-- [ ] Na het samenvoegen van fase 1: **Actions**, **Desktop installers**, **Run workflow**. Dit kost tegoed, zie [BOUWEN.md](BOUWEN.md#kosten).
-- [ ] De installers zelf proberen op een Mac en op Windows
-- [ ] Vóór de eerste release: sleutelpaar voor updates maken en een openbare plek voor releases kiezen, zie [BOUWEN.md](BOUWEN.md#eenmalig-instellen)
-- [ ] Een eigen Nederlandse video verwerken en de transcriptie en clips beoordelen
-- [ ] Een YouTube-sleutel maken (de app legt uit hoe) en een paar dagen kijken of de feed zichzelf bijwerkt
-- [ ] Controleren of de YouTube-speler op een Mac en op Windows werkt
-- [ ] Een eigen thema en een eigen ondertitelstijl maken op een Mac en op Windows, en kijken of de kleurkiezer opent
+- [ ] Installers laten bouwen: **Actions**, **Desktop installers**, **Run workflow**. Dit kost tegoed, zie [BOUWEN.md](BOUWEN.md#kosten).
+- [ ] Beslissen over de telemetrie van MediaPipe, zie [BESLUITEN.md](BESLUITEN.md#eerst-oplossen-in-de-app)
+
+**Testen op een Mac en een Windows-pc**
+
+- [ ] Het [testplan](TESTPLAN.md) helemaal nalopen op beide computers. Daarin zitten ook deze punten, waarvoor jouw accounts of oordeel nodig zijn:
+  - een eigen Nederlandse video verwerken, en de transcriptie, clips en het kader beoordelen
+  - een YouTube-sleutel maken, een paar dagen kijken of de feed zichzelf bijwerkt, en de speler proberen
+  - een eigen YouTube-video ophalen, of **Bestand kiezen** als YouTube weigert
+  - een Postiz-account koppelen, een concept versturen en daarna een bericht plaatsen dat alleen jij ziet. Controleer vooraf de prijs van Postiz.
+  - een eigen thema en ondertitelstijl maken, en kijken of de kleurkiezer opent
+- [ ] Iemand zonder technische kennis de handleiding laten volgen
+
+**Vóór de eerste release**
+
+- [ ] Sleutelpaar voor updates maken en een openbare plek voor releases kiezen, zie [BOUWEN.md](BOUWEN.md#eenmalig-instellen)
+- [ ] Een update vanuit de app testen, van de ene naar de volgende versie
+
+**Alleen als anderen de app krijgen**
+
+- [ ] Een contactadres invullen op de gemarkeerde plek in [PRIVACY.md](PRIVACY.md) en [PRIVACY.en.md](PRIVACY.en.md)
+- [ ] De overige punten in [BESLUITEN.md](BESLUITEN.md#regelen-voor-een-openbare-release) regelen, zoals yt-dlp, de vraag aan YouTube, ondertekening, merk en een jurist
