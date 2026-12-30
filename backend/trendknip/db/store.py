@@ -32,7 +32,7 @@ from .models import (
 _SOURCE_COLUMNS = (
     *("type", "url", "filename", "path", "title", "channel", "duration_s", "width", "height"),
     *("fps", "has_audio", "has_video", "created_at", "video_id", "size_bytes", "file_state"),
-    "subtitles_path",
+    *("subtitles_path", "file_changed_at"),
 )
 
 

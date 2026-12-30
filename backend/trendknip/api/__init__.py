@@ -12,9 +12,11 @@ from . import (
     jobs,
     media,
     models,
+    rights,
     settings,
     sources,
     storage,
+    updates,
 )
 
 __all__ = ["api_router"]
@@ -29,4 +31,6 @@ api_router.include_router(storage.router)
 api_router.include_router(settings.router)
 api_router.include_router(ai.router)
 api_router.include_router(models.router)
+api_router.include_router(rights.router)
+api_router.include_router(updates.router)
 api_router.include_router(discover.router)

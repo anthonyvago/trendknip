@@ -61,6 +61,7 @@ test('an analysis runs from video to clips, with and without AI', async ({ reque
   })
   const { id } = (await upload.json()) as { id: string }
   sourceId = id
+  await request.put(`${backend}/api/sources/${id}/rights`, { headers, data: { basis: 'own' } })
 
   // The speech model is not there yet, so the job fetches it first.
   await request.delete(`${backend}/api/models/small`, { headers })

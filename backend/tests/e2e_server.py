@@ -25,6 +25,7 @@ FAKES: list[Callable[[], None]] = [
     e2e_settings.install,
     fake_youtube.install,
     e2e_projects.install,
+    fake_youtube.install,
 ]
 
 

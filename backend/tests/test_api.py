@@ -14,7 +14,7 @@ from fastapi.testclient import TestClient
 from helpers import make_client
 
 from trendknip import app as app_module
-from trendknip import config
+from trendknip import config, rights
 from trendknip.db import store
 from trendknip.db.models import Source, new_id
 
@@ -31,7 +31,7 @@ def client(trendknip_home, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClie
 
 @pytest.fixture
 def source() -> Source:
-    return store.create_source(
+    source = store.create_source(
         Source(
             id=new_id(),
             type="upload",
@@ -43,6 +43,8 @@ def source() -> Source:
             fps=30.0,
         )
     )
+    rights.choose(source, "own")
+    return source
 
 
 class TestHealthAndSystem:

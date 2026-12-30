@@ -53,6 +53,8 @@ class Source:
     file_state: FileState = "present"
     #: An .srt supplied by the user, which replaces transcription.
     subtitles_path: str | None = None
+    #: When the file was chosen, downloaded, or removed. Decides when it is cleaned up.
+    file_changed_at: str = field(default_factory=utcnow)
 
     @classmethod
     def from_row(cls, row: sqlite3.Row) -> Source:
@@ -75,6 +77,7 @@ class Source:
             size_bytes=row["size_bytes"],
             file_state=row["file_state"],
             subtitles_path=row["subtitles_path"],
+            file_changed_at=row["file_changed_at"],
         )
 
 

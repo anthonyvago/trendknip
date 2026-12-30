@@ -68,7 +68,9 @@ class Backend:
 
     def upload(self, path: Path) -> str:
         with path.open("rb") as handle:
-            return self.api("POST", "/sources/upload", files={"file": (path.name, handle)})["id"]
+            source = self.api("POST", "/sources/upload", files={"file": (path.name, handle)})
+        self.api("PUT", f"/sources/{source['id']}/rights", json={"basis": "own"})
+        return source["id"]
 
     def analyse(self, source_id: str) -> str:
         return self.api("POST", "/jobs", json={"source_id": source_id})["id"]
