@@ -2,7 +2,7 @@
 
 Two networks from ``face_landmarker.task``. The first finds faces in a small copy of the
 image. The second looks at each face up close, turned upright, and gives 478 points on it.
-The steps around them follow MediaPipe's own, so the results are the same. MediaPipe itself
+The steps around them follow MediaPipe's own, so the results are nearly the same. MediaPipe itself
 is not used, because it reports to Google every time it runs, without a way to turn that off.
 """
 

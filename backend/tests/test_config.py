@@ -8,6 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
+from pydantic import ValidationError
 
 from trendknip import config, paths
 
@@ -216,3 +217,11 @@ def test_config_file_is_written_under_trendknip_home(trendknip_home: Path) -> No
 
     assert paths.config_path() == trendknip_home.resolve() / "config.json"
     assert paths.config_path().exists()
+
+
+@pytest.mark.parametrize(
+    "export", [{"crf": -1}, {"crf": 51}, {"loudness_lufs": 0}, {"loudness_lufs": -70}]
+)
+def test_impossible_export_settings_are_refused(export: dict[str, float]) -> None:
+    with pytest.raises(ValidationError):
+        config.ExportSettings(**export)

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 from dataclasses import replace
 from pathlib import Path
 
@@ -14,6 +15,11 @@ from .transcript import Transcript, Word
 #: Room before the first and after the last word, so no sound is cut off. Never into
 #: the words next to them.
 PADDING_S = 0.12
+
+
+#: Held while a clip is read, changed, and written. The interface saves while the user
+#: works, and an export can finish at any moment.
+lock = threading.Lock()
 
 
 class BadRange(ValueError):

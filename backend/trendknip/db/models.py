@@ -161,6 +161,11 @@ class Clip:
     created_at: str = field(default_factory=utcnow)
     #: What selected this clip: a provider name, or "quick" for no AI.
     provider: str = ""
+    #: Where the analysis cut the clip, whatever the user did since.
+    found_start_s: float | None = None
+    found_end_s: float | None = None
+    found_start_word: int | None = None
+    found_end_word: int | None = None
 
     @property
     def duration_s(self) -> float:
@@ -184,6 +189,10 @@ class Clip:
             user_trimmed=bool(row["user_trimmed"]),
             created_at=row["created_at"],
             provider=row["provider"],
+            found_start_s=row["found_start_s"],
+            found_end_s=row["found_end_s"],
+            found_start_word=row["found_start_word"],
+            found_end_word=row["found_end_word"],
         )
 
 

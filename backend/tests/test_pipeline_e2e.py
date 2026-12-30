@@ -1,4 +1,4 @@
-"""From a spoken video to ranked clips: real server, ffmpeg, Whisper, and MediaPipe.
+"""From a spoken video to ranked clips: real server, ffmpeg, Whisper, and face models.
 
 The speech comes from espeak-ng, so the test needs no media in the repository. It
 downloads the smallest speech model once and keeps it in the temporary directory

@@ -222,12 +222,28 @@ def _render(task: ExportTask, work_dir: Path) -> Export:
         style=order.style.id,
         size_bytes=path.stat().st_size,
         fingerprint=fingerprint(
-            clip, replace(edit, framing=framing_used(edit.framing, crop_path)), order.style
+            clip,
+            replace(edit, framing=framing_used(edit.framing, crop_path)),
+            order.style,
+            order.settings.loudness_lufs,
         ),
     )
     store.create_export(record)
-    store.update_clip(clip.id, status="exported")
+    _mark_exported(order)
     return record
+
+
+def _mark_exported(order: Order) -> None:
+    """Unless the user changed the clip or its status in the meantime: that choice stands."""
+    with editing.lock:
+        clip = store.get_clip(order.clip.id)
+        if clip is None or clip.status != order.clip.status:
+            return
+        edit = editing.edit_for(clip, store.get_job(clip.job_id))
+        loudness = order.settings.loudness_lufs
+        now = fingerprint(clip, edit, get_style(edit.caption_style), loudness)
+        if now == fingerprint(order.clip, order.edit, order.style, loudness):
+            store.update_clip(clip.id, status="exported")
 
 
 def _directory(settings: ExportSettings) -> Path:
@@ -247,7 +263,7 @@ def _name(order: Order) -> str:
     )
 
 
-def fingerprint(clip: Clip, edit: ClipEdit, style: CaptionStyle) -> str:
+def fingerprint(clip: Clip, edit: ClipEdit, style: CaptionStyle, loudness_lufs: float) -> str:
     """Identifies everything that is visible or audible in an export.
 
     Includes the fields of the style, because the user can change their own styles.
@@ -261,6 +277,7 @@ def fingerprint(clip: Clip, edit: ClipEdit, style: CaptionStyle) -> str:
         "style": style.model_dump(exclude={"id", "name"}),
         "position": edit.caption_position,
         "ratio": edit.ratio,
+        "loudness": float(loudness_lufs),
         "framing": asdict(edit.framing) if edit.framing.mode == "manual" else edit.framing.mode,
     }
     return hashlib.sha256(json.dumps(look, sort_keys=True).encode()).hexdigest()
@@ -268,7 +285,9 @@ def fingerprint(clip: Clip, edit: ClipEdit, style: CaptionStyle) -> str:
 
 def is_current(exported: Export, clip: Clip, edit: ClipEdit) -> bool:
     """Whether the export still shows the clip as it is now. Says nothing about the file."""
-    return exported.fingerprint == fingerprint(clip, edit, get_style(edit.caption_style))
+    return exported.fingerprint == fingerprint(
+        clip, edit, get_style(edit.caption_style), load_settings().export.loudness_lufs
+    )
 
 
 #: Process-wide queue.

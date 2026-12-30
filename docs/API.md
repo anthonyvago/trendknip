@@ -88,11 +88,16 @@ interface CaptionStyle { id: string; name: string; builtin: boolean; font: 'Anto
 
 How captions are drawn, in the preview and in the export (`H` is the frame height):
 
-- Line height is `size * H`. The bottom of the last line is `position * H` above the bottom of the frame. Text is centred, with a margin of `0.03 * H` left and right, and lines of a caption are about equally long.
+- Line height is `size * H`. The bottom of the last line is `position * H` above the bottom of the frame, but the caption always stays inside the picture, with the outline or `0.12` line height around it. Text is centred, with a margin of `0.03 * H` left and right.
 - `outline_width` and `shadow` are pixels at `H` = 1920. The outline grows outwards. The shadow is black at 50%.
-- `box` is one block behind all lines of a caption, `0.12 * size * H` larger than the text on every side. With a box there is no shadow.
-- A caption ends after `words_per_line` words, after a word that ends a sentence, and before a pause of more than 0.4 seconds.
-- `scale`: the spoken word gets the accent colour and is `scale_percent` as large, so its neighbours move. `karaoke`: words fill from the primary to the accent colour while they are spoken.
+- `box` is one block behind all lines of a caption, `0.12` line height larger than the text on every side. It keeps one size during a caption. With a box there is no shadow.
+- A caption ends after `words_per_line` words, after a word that ends a sentence, and before a pause of more than 0.4 seconds. It stays for at least 0.3 seconds after its last word starts, but never into the next caption.
+- `scale`: the spoken word gets the accent colour and is `scale_percent` as large, so its neighbours move sideways. `karaoke`: words fill from the primary to the accent colour until the next word starts.
+- **Lines are chosen once per caption**, so nothing jumps while it is spoken. The width of a line counts its longest word at the size it has when it is spoken. Fill lines from the top; then move the last word of a line down as long as that makes neighbouring lines more equal, by more than half a pixel.
+- **A word that does not fit** on a line makes the whole caption smaller, down to 60% of the size. If that is not enough, the word is cut after the last letter that fits.
+- Only Latin letters and punctuation are measured in the font. For other characters the fonts come from the computer, so both sides count with half a line height, `0.95` for Chinese, Japanese, Korean, and emoji, and nothing for accents.
+- A caption with Hebrew, Arabic, or another script that runs to the left has no effects per word, because they would put its words in the wrong order. It is shown in the primary colour.
+- The code is in `backend/trendknip/pipeline/caption_layout.py` and `frontend/src/features/editor/captions/layout.ts`; `frontend/e2e/captions.spec.ts` compares pictures of both.
 - Weights are 400 and 700 without kerning. Inter stays at optical size 14 (`font-optical-sizing: none`), and Anton has one weight.
 
 | Route | Purpose |
@@ -109,7 +114,7 @@ How captions are drawn, in the preview and in the export (`H` is the frame heigh
 | `GET /jobs/{id}/media` → `{video_url \| null, progress \| null}` | Signed path for the player. Not every webview plays mkv, webm, HEVC, or 10-bit video, so those get a copy in H.264 of at most 720p. `video_url` is null while it is being made: ask again. Because of that copy, place the crop with fractions of `source_width` and `source_height`. `404 media_missing` |
 | `/media/source/{id}`, `/media/thumbnail/{id}` | Signed. The id of a job or a source. Supports ranges. `404 media_missing`, `409 not_ready` while a playable copy is being made |
 | `GET /clips/{id}` | |
-| `PATCH /clips/{id}` | Any of `start_word`+`end_word`, `start_s`+`end_s`, `title`, `status`, `caption_style`, `caption_position`, `ratio`, `framing`, `word_edits` (replaces all edits; an empty text leaves the word out of the captions). `end_word` is the last word of the clip. Times snap to words. `422 bad_range`, `422 unknown_style` |
+| `PATCH /clips/{id}` | Any of `start_word`+`end_word`, `start_s`+`end_s`, `title`, `status`, `caption_style`, `caption_position`, `ratio`, `framing`, `word_edits` (replaces all edits; an empty text leaves the word out of the captions). `end_word` is the last word of the clip. Times snap to words. A clip that is trimmed back to the words the analysis chose gets its original cut again. `status` cannot be set to `exported`: an export does that, unless the clip or its status changed in the meantime. `422 bad_range`, `422 unknown_style` |
 | `GET /clips/{id}/words?context_s=30` → `TranscriptWord[]` | Words of the clip plus context on both sides, for trimming |
 | `GET /clips/{id}/crop-path` → `CropPath` | For the saved range, ratio, and framing. The first time takes a few seconds with `auto`. `409 media_missing` |
 | `POST /clips/{id}/export` → `202 ExportTask` | Renders the clip as it is saved now, in the background, one at a time. Asking again while the same export waits gives the same task. `409 media_missing`, `422 unknown_style` |

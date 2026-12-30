@@ -117,7 +117,7 @@ Exact versions are in `backend/uv.lock` `frontend/package-lock.json`, and
 | Whisper models in CTranslate2 format (Systran, dropbox-dash) | MIT | Speech models, downloaded by the app |
 | ONNX Runtime | MIT | Runs the face models and finds speech. Its usage reports are switched off |
 | MediaPipe Face Landmarker models (Google) | Apache-2.0 | Face landmarks, downloaded by the app and converted to ONNX on the computer of the user. MediaPipe itself is not shipped |
-| pysubs2 | MIT | Subtitles |
+| pysubs2, fontTools | MIT | Subtitles |
 | React, Vite, Tailwind CSS, TanStack Query | MIT | Interface |
 | Tauri and plugins | MIT or Apache-2.0 | Desktop shell |
 | python-build-standalone | MPL-2.0 (build), PSF-2.0 (Python) | Bundled Python |

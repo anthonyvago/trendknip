@@ -8,11 +8,13 @@ import {
   strokePixels,
   type Caption,
   type Frame,
-  type PlacedWord,
+  type PlacedPiece,
 } from './layout'
 
 const SHADOW = '#000000'
 const SHADOW_OPACITY = 0.5
+
+type Piece = PlacedPiece & { key: number }
 
 /**
  * One caption, drawn in the pixels of the exported frame. SVG places text exactly
@@ -39,36 +41,56 @@ export function CaptionOverlay({
 
   const { group, active } = caption
   const texts = group.map((word) => word.text)
-  const { lines, box } = layoutCaption(texts, active, style, position, frame, measureText)
-  const words = lines.flatMap((line) =>
-    line.words.map((word) => ({ ...word, y: line.baseline })),
-  )
-  const font = captionFont(style.font, style.bold)
+  const layout = layoutCaption(texts, active, style, position, frame, measureText)
+  const { box, direction } = layout
+  const pieces = layout.lines
+    .flatMap((line) => line.pieces.map((piece) => ({ ...piece, y: line.baseline })))
+    .map((piece, key) => ({ ...piece, key }))
+  const font: CSSProperties = {
+    ...captionFont(style.font, style.bold),
+    ...(direction ? { direction, textAnchor: 'middle' } : {}),
+  }
   const outline = strokePixels(style.outline_width, frame)
   const shadow = style.box ? 0 : strokePixels(style.shadow, frame)
   const accent = style.accent ?? style.primary
-  const karaoke = style.animation === 'karaoke'
+  const karaoke = style.animation === 'karaoke' && !direction
 
-  const fillOf = (word: PlacedWord) => {
-    if (karaoke) return `url(#${id}-${word.position})`
-    return style.animation === 'scale' && word.active ? accent : style.primary
+  // A line that runs to the left is one text, placed by its middle.
+  const xOf = (piece: PlacedPiece) => (direction ? piece.x + piece.width / 2 : piece.x)
+  const fillOf = (piece: Piece) => {
+    if (karaoke) return `url(#${id}-${piece.key})`
+    return style.animation === 'scale' && piece.active ? accent : style.primary
   }
-  const outlines = (color: string) => (
-    <Outlines words={words} color={color} width={outline} font={font} />
-  )
+  const outlines = (color: string) =>
+    pieces.map((piece) => (
+      <text
+        key={piece.key}
+        x={xOf(piece)}
+        y={piece.y}
+        fill={color}
+        stroke={color}
+        // Half of the stroke falls inside the letters.
+        strokeWidth={2 * outline}
+        strokeLinejoin="round"
+        style={{ ...font, fontSize: piece.em }}
+      >
+        {piece.text}
+      </text>
+    ))
 
   return (
     <svg viewBox={`0 0 ${frame.width} ${frame.height}`} className={className} aria-hidden="true">
       {karaoke &&
-        words.map((word) => {
-          const fill = karaokeFill(group, word.position, time)
+        pieces.map((piece) => {
+          const spoken = karaokeFill(caption, piece.position, time)
+          const fill = Math.min(1, Math.max(0, (spoken - piece.from) / (piece.to - piece.from)))
           return (
             <linearGradient
-              key={word.position}
-              id={`${id}-${word.position}`}
+              key={piece.key}
+              id={`${id}-${piece.key}`}
               gradientUnits="userSpaceOnUse"
-              x1={word.x}
-              x2={word.x + word.width}
+              x1={piece.x}
+              x2={piece.x + piece.width}
             >
               <stop offset={fill} stopColor={accent} />
               <stop offset={fill} stopColor={style.primary} />
@@ -82,51 +104,19 @@ export function CaptionOverlay({
         </g>
       )}
       {outline > 0 && outlines(style.outline)}
-      {words.map((word) => (
+      {pieces.map((piece) => (
         <text
-          key={word.position}
-          x={word.x}
-          y={word.y}
-          fill={fillOf(word)}
-          style={{ ...font, fontSize: word.em }}
-          data-word={word.position}
-          data-active={word.active || undefined}
+          key={piece.key}
+          x={xOf(piece)}
+          y={piece.y}
+          fill={fillOf(piece)}
+          style={{ ...font, fontSize: piece.em }}
+          data-word={piece.position}
+          data-active={piece.active || undefined}
         >
-          {word.text}
+          {piece.text}
         </text>
       ))}
     </svg>
-  )
-}
-
-function Outlines({
-  words,
-  color,
-  width,
-  font,
-}: {
-  words: (PlacedWord & { y: number })[]
-  color: string
-  width: number
-  font: CSSProperties
-}) {
-  return (
-    <>
-      {words.map((word) => (
-        <text
-          key={word.position}
-          x={word.x}
-          y={word.y}
-          fill={color}
-          stroke={color}
-          // Half of the stroke falls inside the letters.
-          strokeWidth={2 * width}
-          strokeLinejoin="round"
-          style={{ ...font, fontSize: word.em }}
-        >
-          {word.text}
-        </text>
-      ))}
-    </>
   )
 }

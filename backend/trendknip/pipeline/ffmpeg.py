@@ -53,6 +53,10 @@ class Cancelled(RuntimeError):
     """The user cancelled the work."""
 
 
+#: Transfer curves of HLG (phones) and PQ (HDR10).
+HDR_TRANSFERS = ("arib-std-b67", "smpte2084")
+
+
 @dataclass
 class MediaInfo:
     path: Path
@@ -71,8 +75,15 @@ class MediaInfo:
     audio_index: int = 0
     audio_count: int = 0
     pixel_format: str | None = None
-    #: Encoded for an HDR screen, so the colours need converting.
-    is_hdr: bool = False
+    #: Labels of the colours in ffmpeg's names. None when the file does not say.
+    matrix: str | None = None
+    primaries: str | None = None
+    transfer: str | None = None
+    full_range: bool = False
+
+    @property
+    def is_hdr(self) -> bool:
+        return self.transfer in HDR_TRANSFERS
 
 
 #: Set by the desktop shell to the folder with the bundled programs.
@@ -113,9 +124,6 @@ PROBE_TIMEOUT_S = 60
 
 #: The first video track that is not cover art, which is the one ``probe`` describes.
 MAIN_PICTURE = "0:V:0"
-
-#: Transfer curves of HLG (phones) and PQ (HDR10).
-HDR_TRANSFERS = ("arib-std-b67", "smpte2084")
 
 
 def probe(path: Path, *, formats: Sequence[str] = ()) -> MediaInfo:
@@ -171,12 +179,19 @@ def probe(path: Path, *, formats: Sequence[str] = ()) -> MediaInfo:
         info.fps = _parse_fps(video.get("avg_frame_rate")) or _parse_fps(video.get("r_frame_rate"))
         info.video_codec = video.get("codec_name")
         info.pixel_format = video.get("pix_fmt")
-        info.is_hdr = video.get("color_transfer") in HDR_TRANSFERS
+        info.matrix = _label(video.get("color_space"))
+        info.primaries = _label(video.get("color_primaries"))
+        info.transfer = _label(video.get("color_transfer"))
+        info.full_range = video.get("color_range") == "pc"
     if audio is not None:
         info.audio_codec = audio.get("codec_name")
         info.audio_index = audio["index"]
         info.audio_count = sum(s.get("codec_type") == "audio" for s in streams)
     return info
+
+
+def _label(value: str | None) -> str | None:
+    return None if value in (None, "", "unknown", "reserved") else value
 
 
 def _choose_audio(streams: list[dict[str, Any]]) -> dict[str, Any] | None:

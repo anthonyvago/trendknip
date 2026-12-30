@@ -16,6 +16,7 @@ export interface CaptionScene {
   style: CaptionStyle
   words: TimedWord[]
   time: number
+  position: number | null
   frame: Frame
 }
 
@@ -37,12 +38,12 @@ watchBackend((status) => {
 
 window.captionStyles = () => request('GET', '/api/caption-styles')
 
-window.showCaption = ({ style, words, time, frame }) => {
+window.showCaption = ({ style, words, time, position, frame }) => {
   const caption = captionAt(groupWords(words, style.words_per_line), time)
   root.render(
     <div style={{ width: frame.width, height: frame.height, background: BACKGROUND }}>
       {caption && (
-        <CaptionOverlay caption={caption} time={time} style={style} position={null} frame={frame} />
+        <CaptionOverlay caption={caption} time={time} style={style} position={position} frame={frame} />
       )}
     </div>,
   )

@@ -208,7 +208,9 @@ def trim(python: Path) -> None:
 def check_backend(python: Path) -> None:
     step("Testing the bundled backend")
     code = (
-        "import trendknip.server, trendknip.pipeline.runner, keyring;"
+        "import importlib, pkgutil, trendknip;"
+        "[importlib.import_module(module.name)"
+        " for module in pkgutil.walk_packages(trendknip.__path__, 'trendknip.')];"
         "from trendknip.pipeline.engines.faster_whisper import import_whisper;"
         "import_whisper();"
         "print('OK', trendknip.__version__)"

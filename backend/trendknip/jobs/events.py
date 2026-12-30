@@ -1,6 +1,6 @@
 """Server-Sent Event broker.
 
-The pipeline runs in a worker thread (ffmpeg, Whisper, and MediaPipe are all
+The pipeline runs in a worker thread (ffmpeg, Whisper, and the face models are all
 blocking), while SSE subscribers live on the web server's event loop. Every
 publish therefore has to cross a thread boundary, which is what
 ``call_soon_threadsafe`` is doing here — calling ``queue.put_nowait`` directly

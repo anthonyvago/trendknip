@@ -45,7 +45,7 @@ def face(t: float, cx: float, cy: float = 400, size: float = 200) -> FaceObserva
 
 
 class Detector:
-    """Stands in for MediaPipe: a face that walks from left to right."""
+    """Stands in for the detector: a face that walks from left to right."""
 
     def __init__(self) -> None:
         self.calls = 0
