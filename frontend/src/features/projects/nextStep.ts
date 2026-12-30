@@ -16,7 +16,7 @@ const STEPS: Record<string, NextStep> = {
   ai_bad_answer: { settings: 'ai' },
   model_missing: { settings: 'transcription' },
   model_download_failed: { settings: 'transcription' },
-  no_speech: { otherFile: true },
+  no_speech: { settings: 'transcription', otherFile: true },
   no_clips: { settings: 'clips' },
   media_missing: { otherFile: true },
 }

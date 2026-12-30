@@ -146,7 +146,8 @@ function ClipEditor({
 }) {
   const { t } = useI18n()
   const styles = useCaptionStyles()
-  const words = useClipWords(saved).data ?? NO_WORDS
+  const transcript = useClipWords(saved)
+  const words = transcript.data ?? NO_WORDS
   const hasVideo = job.source?.has_video ?? true
   const automatic = hasVideo && clip.framing.mode === 'auto'
   const cropPath = useCropPath(saved, saved.ratio, automatic && saved.framing.mode === 'auto')
@@ -225,6 +226,11 @@ function ClipEditor({
             <Button onClick={() => void store.saveNow()}>{t('editor.save.retry')}</Button>
           </ErrorNote>
         )}
+        <ErrorNote error={transcript.error ?? styles.error}>
+          <Button onClick={() => void Promise.all([transcript.refetch(), styles.refetch()])}>
+            {t('projects.reload')}
+          </Button>
+        </ErrorNote>
         <input
           className="w-full rounded-tk border border-transparent bg-transparent px-2 py-1 text-center font-display font-semibold text-ellipsis hover:border-line focus:border-line"
           aria-label={t('editor.title')}

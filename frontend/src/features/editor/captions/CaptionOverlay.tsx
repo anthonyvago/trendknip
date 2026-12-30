@@ -11,6 +11,9 @@ import {
   type PlacedWord,
 } from './layout'
 
+const SHADOW = '#000000'
+const SHADOW_OPACITY = 0.5
+
 /**
  * One caption, drawn in the pixels of the exported frame. SVG places text exactly
  * on the baseline in every browser engine, which CSS boxes do not.
@@ -50,8 +53,8 @@ export function CaptionOverlay({
     if (karaoke) return `url(#${id}-${word.position})`
     return style.animation === 'scale' && word.active ? accent : style.primary
   }
-  const outlines = outline > 0 && (
-    <Outlines words={words} color={style.outline} width={outline} font={font} />
+  const outlines = (color: string) => (
+    <Outlines words={words} color={color} width={outline} font={font} />
   )
 
   return (
@@ -73,8 +76,12 @@ export function CaptionOverlay({
           )
         })}
       {style.box && <rect {...box} fill={style.box.color} fillOpacity={style.box.opacity} />}
-      {shadow > 0 && <g transform={`translate(${shadow} ${shadow})`}>{outlines}</g>}
-      {outlines}
+      {shadow > 0 && (
+        <g transform={`translate(${shadow} ${shadow})`} opacity={SHADOW_OPACITY}>
+          {outlines(SHADOW)}
+        </g>
+      )}
+      {outline > 0 && outlines(style.outline)}
       {words.map((word) => (
         <text
           key={word.position}

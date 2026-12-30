@@ -57,7 +57,7 @@ export function ProjectRow({
         {job && isActive(job) ? (
           <Button
             variant="quiet"
-            disabled={cancel.isPending}
+            disabled={cancel.isPending || cancel.isSuccess}
             onClick={() => cancel.mutate(job.id)}
             aria-label={t('projects.cancel.label', { title: source.title })}
           >

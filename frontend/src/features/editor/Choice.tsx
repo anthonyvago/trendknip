@@ -28,7 +28,7 @@ export function Choice<T extends string>({
         {options.map((option) => (
           <label
             key={option.value}
-            className="relative grid cursor-pointer place-items-center overflow-hidden rounded-tk border border-line px-1.5 py-1.5 text-center text-xs text-muted hover:text-text has-checked:border-accent has-checked:font-semibold has-checked:text-text has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent"
+            className="relative grid cursor-pointer place-items-center overflow-hidden rounded-tk border border-line px-1 py-1.5 text-center text-xs text-muted hover:text-text has-checked:border-accent has-checked:font-semibold has-checked:text-text has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent"
           >
             <input
               type="radio"

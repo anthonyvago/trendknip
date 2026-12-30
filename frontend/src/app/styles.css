@@ -10,10 +10,6 @@
   src: url('../fonts/Archivo-Variable.ttf') format('truetype');
   font-weight: 100 900;
 }
-@font-face {
-  font-family: 'Anton';
-  src: url('../fonts/Anton-Regular.ttf') format('truetype');
-}
 
 /* Only theme tokens: clearing the palette makes any other colour class fail visibly. */
 @theme {
@@ -64,7 +60,7 @@ body {
   }
   .btn-small {
     min-height: 1.75rem;
-    padding: 0.125rem 0.5rem;
+    padding: 0.125rem 0.375rem;
     font-size: 0.75rem;
   }
   .btn-primary {

@@ -1,23 +1,22 @@
 import type { CSSProperties } from 'react'
 
+import './fonts.css'
 import type { CaptionStyle } from '../../../api/clips'
 import type { Measure } from './layout'
 
 type Font = CaptionStyle['font']
 
-/** The export uses fixed fonts without kerning or optical sizes. */
+/** The export does not use kerning, and Anton has only one weight. */
 export const captionFont = (font: Font, bold: boolean): CSSProperties => ({
-  fontFamily: font,
+  fontFamily: `'Caption ${font}'`,
   fontWeight: bold && font !== 'Anton' ? 700 : 400,
   fontKerning: 'none',
-  fontOpticalSizing: 'none',
   whiteSpace: 'pre',
 })
 
 /*
  * Measures with the same kind of element that draws the captions. A canvas would be
- * simpler, but it cannot switch off optical sizes and not every WebView can switch
- * off its kerning.
+ * simpler, but not every WebView can switch off kerning there.
  */
 const MEASURE_PX = 100
 let ruler: SVGTextElement | null = null
@@ -58,7 +57,7 @@ function load(font: string) {
 
 export const measureText: Measure = (font, bold, text) => {
   const css = captionFont(font, bold)
-  load(`${css.fontWeight} ${MEASURE_PX}px ${font}`)
+  load(`${css.fontWeight} ${MEASURE_PX}px ${css.fontFamily}`)
   const key = `${font}|${css.fontWeight}|${text}`
   let width = widths.get(key)
   if (width === undefined) {

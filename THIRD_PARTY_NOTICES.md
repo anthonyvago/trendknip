@@ -20,6 +20,9 @@ This file lists the copied code, the bundled assets, and the main dependencies.
 | `backend/autoclip/db/` | `backend/trendknip/db/` |
 | `backend/autoclip/api/` | `backend/trendknip/api/` |
 | `backend/autoclip/{app,config,cuda,models,paths,system}.py` | `backend/trendknip/` |
+| `frontend/src/components/ClipPlayer.tsx` | `frontend/src/features/editor/{Player,Transport}.tsx`, `framing.ts`, `captions/` |
+| `frontend/src/components/TrimBar.tsx` | `frontend/src/features/editor/Timeline.tsx` |
+| `frontend/src/components/CaptionEditor.tsx` | `frontend/src/features/editor/Transcript.tsx` |
 | `tests/` | `backend/tests/` |
 
 Not copied: the command line tool, the Docker files, the YouTube download with browser

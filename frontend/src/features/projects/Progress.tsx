@@ -82,7 +82,8 @@ export function Progress({ job }: { job: Job }) {
       <ErrorNote error={cancel.error ?? retry.error} />
       <div>
         {isActive(job) ? (
-          <Button disabled={cancel.isPending} onClick={() => cancel.mutate(job.id)}>
+          // Stopping can take a moment: the job runs on until it notices.
+          <Button disabled={cancel.isPending || cancel.isSuccess} onClick={() => cancel.mutate(job.id)}>
             {t('projects.cancel')}
           </Button>
         ) : (
@@ -90,7 +91,10 @@ export function Progress({ job }: { job: Job }) {
             <Button
               variant="primary"
               disabled={retry.isPending}
-              onClick={() => retry.mutate(job.id)}
+              onClick={() => {
+                cancel.reset()
+                retry.mutate(job.id)
+              }}
             >
               {t(job.status === 'failed' ? 'projects.retry' : 'projects.resume')}
             </Button>
