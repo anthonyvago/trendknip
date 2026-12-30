@@ -174,12 +174,23 @@ Problem codes: `not_exported`, `clip_not_approved`, `rights_required`, `attribut
 
 ## Customise (phase 6)
 
+```ts
+interface Theme { id: string; name: string; mode: 'dark' | 'light'
+  colors: Record<'bg' | 'surface' | 'text' | 'muted' | 'accent' | 'onAccent' | 'good' | 'bad', string>
+  shape: { radius: number }; type: { scale: number }; density: 'comfortable' | 'compact' }
+interface Problem { field: string; code: string }   // field: 'colors.bg', or '' for the whole file
+```
+
+The interface makes the ID of a new item: `user-` and 8 to 32 of `a-z0-9`. Importing never replaces an item: a taken ID or name becomes a new one. The rules for every field are in `backend/trendknip/customise/{themes,styles}.py`.
+
 | Route | Purpose |
 |---|---|
-| `GET /themes` → `Theme[]`, `PUT /themes/{id}`, `DELETE /themes/{id}` | The user's own themes. The built-in ones are part of the interface |
-| `PUT /caption-styles/{id}`, `DELETE /caption-styles/{id}` | Built-in styles are read only: `409 builtin` |
+| `GET /themes` → `Theme[]`, `PUT /themes/{id}`, `DELETE /themes/{id}` | The user's own themes. The built-in ones are part of the interface. Deleting a theme or style in use puts the default back in the settings |
+| `PUT /caption-styles/{id}`, `DELETE /caption-styles/{id}` | Built-in styles are read only: `409 builtin`. `builtin` and `css_font_scale` are ignored and not returned |
 | `POST /themes/import` `{path}`, `POST /themes/{id}/export` `{path}` | JSON file `.trendknip-theme`. `422 bad_theme {problems}` |
 | `POST /caption-styles/import` `{path}`, `POST /caption-styles/{id}/export` `{path}` | JSON file `.trendknip-style`. `422 bad_style {problems}` |
 | `GET /updates` → `{ytdlp: {active, bundled, latest, previous, state, error_code, checked_at}}` | `state`: `idle`, `checking`, `installing`, `testing` |
 | `POST /updates/ytdlp` `{action: 'check' \| 'update' \| 'rollback'}` | `409 busy` while a download runs |
-| `POST /reports` `{path}` | Save an error report the user can read first. No keys, transcripts, or titles |
+| `POST /reports` `{path}` → `204` | Save an error report (`.txt`) the user can read first. No keys, transcripts, or titles |
+
+Files: `404 file_missing`, `404 not_found`, `422 wrong_file_type {expected}`, `422 cannot_read`, `422 cannot_write`. Problem codes: `not_json`, `too_large`, `not_an_object`, `unknown`, `missing`, `bad_color`, `bad_number`, `bad_choice`, `bad_flag`, `bad_name`, `bad_id`.
