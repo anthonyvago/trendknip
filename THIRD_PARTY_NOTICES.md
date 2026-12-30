@@ -90,8 +90,10 @@ SOFTWARE.
 | Font | Files | License text |
 |---|---|---|
 | Anton | `Anton-Regular.ttf` | `backend/trendknip/assets/fonts/Anton-OFL.txt` |
-| Inter | `Inter-Variable.ttf` | `backend/trendknip/assets/fonts/Inter-OFL.txt` |
-| Archivo | `Archivo-Variable.ttf` | `frontend/src/fonts/Archivo-OFL.txt` |
+| Inter | `Inter-Variable.ttf`, and `Inter-Regular.ttf` and `Inter-Bold.ttf` cut from it | `backend/trendknip/assets/fonts/Inter-OFL.txt` |
+| Archivo | `Archivo-Variable.ttf`, and `Archivo-Regular.ttf` and `Archivo-Bold.ttf` cut from it | `frontend/src/fonts/Archivo-OFL.txt` |
+
+`scripts/make_caption_fonts.py` makes the static files.
 
 ## 3. Bundled programs
 
