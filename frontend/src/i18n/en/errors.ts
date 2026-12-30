@@ -86,7 +86,6 @@ const errors: Record<keyof typeof nl, string> = {
   'error.note_required': 'Describe how the maker gave permission.',
   'error.license_not_cc':
     'YouTube reports no Creative Commons licence for this video. Choose another right.',
-  'error.video_not_found': 'This video is no longer in the feed. Refresh the feed and try again.',
   'error.file_present': 'This video already has a file.',
   'error.file_mismatch':
     'This file has a different length than the video your clips come from. Choose the original file.',
