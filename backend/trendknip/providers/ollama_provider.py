@@ -33,6 +33,16 @@ _PULL_TIMEOUT = httpx.Timeout(300.0, connect=5.0)
 _ANSWER_TOKENS = 4096
 
 
+def is_cloud_model(name: str) -> bool:
+    """Whether Ollama runs this model on its own servers instead of on this computer.
+
+    The rule comes from Ollama itself (``internal/modelref``): the tag is ``cloud``
+    or ends in ``-cloud``.
+    """
+    tag = name.rpartition("/")[2].partition(":")[2].lower()
+    return tag == "cloud" or tag.endswith("-cloud")
+
+
 class OllamaProvider(LLMProvider):
     name = "ollama"
     # A local model already uses the whole computer, and copes better with less text.
@@ -45,6 +55,12 @@ class OllamaProvider(LLMProvider):
     @property
     def requires_key(self) -> bool:
         return False
+
+    def check_ready(self) -> None:
+        super().check_ready()
+        # People choose Ollama because nothing leaves their computer.
+        if is_cloud_model(self.model):
+            raise ProviderError("ai_model_missing", "This Ollama model runs in the cloud.")
 
     def _client(self, timeout: httpx.Timeout) -> httpx.AsyncClient:
         url = self.base_url or DEFAULT_BASE_URL
@@ -78,8 +94,14 @@ class OllamaProvider(LLMProvider):
             async with self._client(_LIST_TIMEOUT) as client:
                 response = await client.get("/api/tags")
                 response.raise_for_status()
-                names = [model["name"] for model in response.json()["models"]]
-        except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
+                names = [
+                    model["name"]
+                    for model in response.json()["models"]
+                    # Set for models that only point to another server, whatever their name.
+                    if not (model.get("remote_host") or model.get("remote_model"))
+                    and not is_cloud_model(model["name"])
+                ]
+        except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError) as exc:
             raise _translate(exc) from exc
         return [ModelChoice(name, name) for name in sorted(names)]
 

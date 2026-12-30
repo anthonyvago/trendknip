@@ -6,7 +6,7 @@ Bijgewerkt bij elke fase. Het bouwplan staat in [SPECIFICATION.md, hoofdstuk 14]
 |---|---|---|
 | 0. Basis | Klaar voor review | `claude/fase-0-basis` |
 | 1. Installeerbare app | Klaar voor review, nog te testen op macOS en Windows | `claude/fase-1-installeerbare-app` |
-| 2. Clips uit eigen bestanden | Nog te doen | |
+| 2. Clips uit eigen bestanden | Klaar voor review, nog te testen op macOS en Windows | `claude/fase-2-clips` |
 | 3. Ontdekken | Nog te doen | |
 | 4. Van trend naar clip | Nog te doen | |
 | 5. Publiceren | Nog te doen | |
@@ -43,9 +43,25 @@ Bijgewerkt bij elke fase. Het bouwplan staat in [SPECIFICATION.md, hoofdstuk 14]
 
 **Niet getest:** bouwen en installeren op een echte Mac en op Windows, en een update vanuit de app op die systemen.
 
+## Fase 2: clips uit eigen bestanden
+
+**Af**
+
+- Video toevoegen met een knop of door te slepen, optioneel met een `.srt`-bestand
+- Analyse in stappen: voorbereiden, transcriberen, highlights, kadreren, ondertitelen. Gaat na een crash of afsluiten verder bij de laatste afgeronde stap.
+- Highlights zonder AI, met Ollama, Anthropic, Gemini of een dienst die met OpenAI overeenkomt
+- Editor met ranglijst, live voorbeeld, inkorten op woorden, ondertitels, kader, ongedaan maken en automatisch opslaan
+- Export in 9:16, 1:1 en 16:9, op -14 LUFS, met veilige bestandsnamen
+- Eerste start en instellingen, in het Nederlands en Engels
+
+**Getest op Linux:** een gesproken video van upload tot geëxporteerde clip met echte spraakherkenning, hervatten na `kill -9` in elke stap, beeld en geluid binnen 80 ms, en ondertitels in de app tegenover de export.
+
+**Niet getest:** macOS, Windows, een echte AI-dienst, een NVIDIA-kaart en Nederlandse spraak van een echte stem.
+
 ## Wat de eigenaar moet doen
 
 - [ ] Pull requests in volgorde beoordelen en samenvoegen, te beginnen met fase 0
 - [ ] Na het samenvoegen van fase 1: **Actions**, **Desktop installers**, **Run workflow**. Dit kost tegoed, zie [BOUWEN.md](BOUWEN.md#kosten).
 - [ ] De installers zelf proberen op een Mac en op Windows
 - [ ] Vóór de eerste release: sleutelpaar voor updates maken en een openbare plek voor releases kiezen, zie [BOUWEN.md](BOUWEN.md#eenmalig-instellen)
+- [ ] Een eigen Nederlandse video verwerken en de transcriptie en clips beoordelen

@@ -28,7 +28,7 @@ const onboarding: Record<keyof typeof nl, string> = {
   'onboarding.speech.step': 'Speech model',
   'onboarding.speech.title': 'Download the speech model',
   'onboarding.speech.intro':
-    'With this, the app turns speech into text on your own computer. Without a model the app cannot make clips.',
+    'With this, the app turns speech into text on your own computer. If you skip this, the app downloads the model during your first analysis.',
   'onboarding.done.step': 'Done',
   'onboarding.done.title': 'You are ready to start',
   'onboarding.done.intro':
@@ -38,7 +38,7 @@ const onboarding: Record<keyof typeof nl, string> = {
   'onboarding.done.no_ai': 'Not complete yet. A key, model, or connection is missing.',
   'onboarding.done.speech_installed': 'On your computer',
   'onboarding.done.speech_downloading': 'Downloading',
-  'onboarding.done.speech_missing': 'Skipped',
+  'onboarding.done.speech_missing': 'Will be downloaded during your first analysis',
 }
 
 export default onboarding

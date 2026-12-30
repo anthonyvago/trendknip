@@ -1,0 +1,24 @@
+/** What helps against an error. The message itself is in i18n/<language>/errors.ts. */
+export interface NextStep {
+  /** The part of the settings where the user can solve it. */
+  settings?: 'ai' | 'transcription' | 'clips'
+  /** Another try with this video will not help. */
+  otherFile?: boolean
+}
+
+const STEPS: Record<string, NextStep> = {
+  ai_no_key: { settings: 'ai' },
+  ai_bad_key: { settings: 'ai' },
+  ai_rate_limited: { settings: 'ai' },
+  ai_unreachable: { settings: 'ai' },
+  ai_model_missing: { settings: 'ai' },
+  ai_refused: { settings: 'ai' },
+  ai_bad_answer: { settings: 'ai' },
+  model_missing: { settings: 'transcription' },
+  model_download_failed: { settings: 'transcription' },
+  no_speech: { settings: 'transcription', otherFile: true },
+  no_clips: { settings: 'clips' },
+  media_missing: { otherFile: true },
+}
+
+export const nextStep = (errorCode: string | null): NextStep => STEPS[errorCode ?? ''] ?? {}

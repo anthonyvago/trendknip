@@ -1,0 +1,88 @@
+import { describe, expect, it } from 'vitest'
+
+import {
+  edit,
+  emptyState,
+  receive,
+  redo,
+  saved,
+  saveStatus,
+  savingFailed,
+  startSaving,
+  undo,
+  withEdits,
+  type EditState,
+} from './edits'
+import { makeClip } from './testData'
+
+const start = receive(emptyState, [makeClip('a'), makeClip('b')])
+const clipOf = (state: EditState, id: string) =>
+  withEdits(state, state.clips.find((clip) => clip.id === id)!)
+
+describe('undo and redo', () => {
+  it('steps back and forward across clips and tells which clip changed', () => {
+    let state = edit(start, 'a', { status: 'kept' }, { now: 0 })
+    state = edit(state, 'b', { title: 'Nieuw' }, { now: 1 })
+
+    const first = undo(state)!
+    expect(first.clipId).toBe('b')
+    expect(clipOf(first.state, 'b').title).toBe('Titel')
+    expect(clipOf(first.state, 'a').status).toBe('kept')
+
+    const second = undo(first.state)!
+    expect(clipOf(second.state, 'a').status).toBe('candidate')
+    expect(undo(second.state)).toBeNull()
+
+    const again = redo(redo(second.state)!.state)!.state
+    expect(clipOf(again, 'a').status).toBe('kept')
+    expect(clipOf(again, 'b').title).toBe('Nieuw')
+    expect(redo(again)).toBeNull()
+  })
+
+  it('forgets what was undone after a new edit', () => {
+    const undone = undo(edit(start, 'a', { status: 'kept' }, { now: 0 }))!.state
+    expect(edit(undone, 'a', { status: 'discarded' }, { now: 1 }).future).toEqual([])
+  })
+
+  it('makes one step of typing, but not after a pause', () => {
+    const type = (state: EditState, title: string, now: number) =>
+      edit(state, 'a', { title }, { now, continuous: true })
+    const quick = type(type(start, 'N', 0), 'Ni', 200)
+    expect(quick.past).toHaveLength(1)
+    expect(clipOf(undo(quick)!.state, 'a').title).toBe('Titel')
+    expect(type(quick, 'Nie', 5000).past).toHaveLength(2)
+  })
+
+  it('ignores an edit that changes nothing', () => {
+    expect(edit(start, 'a', { title: 'Titel' }, { now: 0 })).toBe(start)
+  })
+})
+
+describe('saving', () => {
+  it('keeps edits made while an earlier one is being saved', () => {
+    let state = edit(start, 'a', { title: 'Een' }, { now: 0 })
+    state = startSaving(state, 'a')
+    state = edit(state, 'a', { status: 'kept' }, { now: 1 })
+    state = saved(state, makeClip('a', { title: 'Een' }))
+    expect(clipOf(state, 'a')).toMatchObject({ title: 'Een', status: 'kept' })
+    expect(saveStatus(state)).toBe('saving')
+  })
+
+  it('loses nothing when saving fails, and prefers the newest value', () => {
+    let state = edit(start, 'a', { title: 'Oud', ratio: '1:1' }, { now: 0 })
+    state = startSaving(state, 'a')
+    state = edit(state, 'a', { title: 'Nieuw' }, { now: 1 })
+    state = savingFailed(state, 'a', 'offline')
+    expect(state.unsaved.a).toEqual({ title: 'Nieuw', ratio: '1:1' })
+    expect(saveStatus(state)).toBe('failed')
+  })
+
+  it('keeps unsaved edits when the list is loaded again, and drops removed clips', () => {
+    let state = edit(start, 'a', { title: 'Nieuw' }, { now: 0 })
+    state = edit(state, 'b', { title: 'Weg' }, { now: 1 })
+    state = receive(state, [makeClip('a', { score: 12 })])
+    expect(clipOf(state, 'a')).toMatchObject({ title: 'Nieuw', score: 12 })
+    expect(state.past.map((step) => step.clipId)).toEqual(['a'])
+    expect(state.unsaved.b).toBeUndefined()
+  })
+})

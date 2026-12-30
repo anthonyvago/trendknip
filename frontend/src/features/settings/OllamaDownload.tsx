@@ -1,7 +1,8 @@
 import { useState } from 'react'
 
 import { useOllamaPull } from '../../api/ai'
-import { Button, Field, ProgressBar, TextInput } from '../../components/ui'
+import { ApiError } from '../../api/client'
+import { Button, Field, ProgressBar, TextInput, useErrorText } from '../../components/ui'
 import { useI18n } from '../../i18n'
 import { LinkButton } from './fields'
 import { LINKS } from './links'
@@ -9,9 +10,18 @@ import { LINKS } from './links'
 /** Download a model with Ollama, which runs on this computer. */
 export function OllamaDownload({ onDone }: { onDone: (model: string) => void }) {
   const { t } = useI18n()
+  const errorText = useErrorText()
   const { pull, progress, stop } = useOllamaPull()
   const [name, setName] = useState('')
   const model = name.trim()
+
+  // Codes with an explanation of their own; anything else is usually a wrong name.
+  const code = pull.error instanceof ApiError ? pull.error.code : ''
+  const problem = !pull.error
+    ? undefined
+    : ['cloud_model', 'ai_unreachable', 'backend_unreachable'].includes(code)
+      ? errorText(pull.error)
+      : t('settings.ollama.failed', { model: pull.variables })
 
   if (pull.isPending) {
     return (
@@ -47,7 +57,7 @@ export function OllamaDownload({ onDone }: { onDone: (model: string) => void }) 
       <Field
         label={t('settings.ollama.pull')}
         help={t('settings.ollama.pull.help')}
-        error={pull.error ? t('settings.ollama.failed', { model: pull.variables ?? '' }) : undefined}
+        error={problem}
       >
         {(props) => (
           <div className="flex gap-2">

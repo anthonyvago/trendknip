@@ -1,7 +1,7 @@
-import { useAiProviders } from '../../api/ai'
 import { isDownloading, useModels } from '../../api/models'
 import { useI18n, type Language } from '../../i18n'
 import { useSave } from '../settings/save'
+import { useAiState } from '../settings/useAiState'
 
 export interface SetupState {
   language: Language
@@ -15,16 +15,13 @@ export interface SetupState {
 export function useSetupState(): SetupState {
   const { language } = useI18n()
   const { settings } = useSave()
-  const method = settings.active_provider
-  const provider = useAiProviders(method !== 'quick').data?.find((item) => item.name === method)
+  const ai = useAiState()
   const model = useModels().data?.find((item) => item.id === settings.whisper.model)
 
   return {
     language,
     youtube: settings.keys_present.youtube_api_key,
-    ai:
-      method === 'quick' ||
-      Boolean(provider?.available && settings.providers[method]?.model),
+    ai: !ai.checking && ai.problem === null,
     speech: model?.installed ? 'installed' : model && isDownloading(model) ? 'downloading' : null,
   }
 }

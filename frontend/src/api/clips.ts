@@ -1,0 +1,218 @@
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+
+import { request } from './client'
+import type { Ratio } from './settings'
+
+export type { Ratio } from './settings'
+
+/** See docs/API.md. */
+export interface Framing {
+  mode: 'auto' | 'center' | 'manual' | 'fit'
+  x: number
+  y: number
+}
+
+export type ClipStatus = 'candidate' | 'kept' | 'discarded' | 'exported'
+
+export interface Clip {
+  id: string
+  job_id: string
+  rank: number
+  start_s: number
+  end_s: number
+  duration_s: number
+  start_word: number
+  end_word: number
+  title: string
+  hook: string
+  score: number
+  reason: string
+  status: ClipStatus
+  provider: string
+  caption_style: string
+  caption_position: number | null
+  ratio: Ratio
+  framing: Framing
+  word_edits: Record<string, string>
+  exports: Export[]
+}
+
+export interface TranscriptWord {
+  index: number
+  text: string
+  original: string
+  start: number
+  end: number
+}
+
+export interface CropSegment {
+  start_s: number
+  end_s: number
+  width: number
+  height: number
+  keyframes: { t: number; x: number; y: number }[]
+  fit: boolean
+  strategy: string
+}
+
+export interface CropPath {
+  source_width: number
+  source_height: number
+  segments: CropSegment[]
+}
+
+export interface Export {
+  id: string
+  clip_id: string
+  path: string
+  filename: string
+  exists: boolean
+  ratio: Ratio
+  style: string
+  size_bytes: number
+  created_at: string
+}
+
+export interface ExportTask {
+  id: string
+  clip_id: string
+  status: 'queued' | 'running' | 'done' | 'failed' | 'cancelled'
+  progress: number
+  error_code: string | null
+  export: Export | null
+}
+
+export interface CaptionStyle {
+  id: string
+  name: string
+  builtin: boolean
+  font: 'Anton' | 'Inter' | 'Archivo'
+  size: number
+  primary: string
+  accent: string | null
+  outline: string
+  outline_width: number
+  shadow: number
+  bold: boolean
+  all_caps: boolean
+  position: number
+  words_per_line: number
+  animation: 'none' | 'scale' | 'karaoke'
+  scale_percent: number
+  box: { color: string; opacity: number } | null
+  css_font_scale: number
+}
+
+/** The fields of a clip the user can change, as `PATCH /clips/{id}` takes them. */
+export type ClipEdits = Pick<
+  Clip,
+  | 'start_word'
+  | 'end_word'
+  | 'title'
+  | 'status'
+  | 'caption_style'
+  | 'caption_position'
+  | 'ratio'
+  | 'framing'
+  | 'word_edits'
+>
+
+/** Seconds of transcript around a clip, so it can be made longer. */
+const CONTEXT_S = 30
+const TASK_INTERVAL_MS = 700
+const MEDIA_INTERVAL_MS = 1000
+
+const TASKS = ['export-tasks']
+export const clipsKey = (jobId: string) => ['clips', jobId]
+
+export const isRendering = (task: Pick<ExportTask, 'status'>) =>
+  task.status === 'queued' || task.status === 'running'
+
+export const useClips = (jobId: string) =>
+  useQuery({
+    queryKey: clipsKey(jobId),
+    queryFn: () => request<Clip[]>('GET', `/api/jobs/${jobId}/clips`),
+  })
+
+export const patchClip = (id: string, edits: Partial<ClipEdits>) =>
+  request<Clip>('PATCH', `/api/clips/${id}`, edits)
+
+export interface JobMedia {
+  /** `null` while a copy is made that the player can show. */
+  video_url: string | null
+  progress: number | null
+}
+
+export const useJobMedia = (jobId: string) =>
+  useQuery({
+    queryKey: ['media', jobId],
+    queryFn: () => request<JobMedia>('GET', `/api/jobs/${jobId}/media`),
+    staleTime: Infinity,
+    refetchInterval: (query) => (query.state.data?.video_url === null ? MEDIA_INTERVAL_MS : false),
+  })
+
+type SavedRange = Pick<Clip, 'id' | 'start_word' | 'end_word' | 'start_s'>
+
+/** `range` must be the saved range: the backend adds context around that. */
+export const useClipWords = ({ id, start_word, end_word }: SavedRange) =>
+  useQuery({
+    queryKey: ['words', id, start_word, end_word],
+    queryFn: () =>
+      request<TranscriptWord[]>('GET', `/api/clips/${id}/words?context_s=${CONTEXT_S}`),
+    staleTime: Infinity,
+    placeholderData: (previous, query) => (query?.queryKey[1] === id ? previous : undefined),
+  })
+
+export interface PlacedCropPath {
+  path: CropPath
+  /** The path counts from the start of the clip at the time it was made. */
+  startS: number
+}
+
+/** The automatic framing. The other modes follow from the clip itself. */
+export const useCropPath = (
+  { id, start_word, end_word, start_s }: SavedRange,
+  ratio: Ratio,
+  enabled: boolean,
+) =>
+  useQuery({
+    queryKey: ['crop-path', id, ratio, start_word, end_word],
+    queryFn: async (): Promise<PlacedCropPath> => ({
+      path: await request<CropPath>('GET', `/api/clips/${id}/crop-path`),
+      startS: start_s,
+    }),
+    enabled,
+    staleTime: Infinity,
+    placeholderData: (previous, query) =>
+      query?.queryKey[1] === id && query.queryKey[2] === ratio ? previous : undefined,
+  })
+
+export const useCaptionStyles = () =>
+  useQuery({
+    queryKey: ['caption-styles'],
+    queryFn: () => request<CaptionStyle[]>('GET', '/api/caption-styles'),
+  })
+
+export const useExportTasks = () =>
+  useQuery({
+    queryKey: TASKS,
+    queryFn: () => request<ExportTask[]>('GET', '/api/exports/tasks'),
+    refetchInterval: (query) => (query.state.data?.some(isRendering) ? TASK_INTERVAL_MS : false),
+    placeholderData: keepPreviousData,
+  })
+
+export function useExportClip() {
+  const queries = useQueryClient()
+  return useMutation({
+    mutationFn: (clipId: string) => request<ExportTask>('POST', `/api/clips/${clipId}/export`),
+    onSuccess: () => queries.invalidateQueries({ queryKey: TASKS }),
+  })
+}
+
+export function useCancelExport() {
+  const queries = useQueryClient()
+  return useMutation({
+    mutationFn: (taskId: string) => request<unknown>('POST', `/api/exports/tasks/${taskId}/cancel`),
+    onSuccess: () => queries.invalidateQueries({ queryKey: TASKS }),
+  })
+}

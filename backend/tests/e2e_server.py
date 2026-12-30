@@ -13,14 +13,18 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
+import e2e_projects
 import e2e_settings
+import e2e_world
 import fake_youtube
 
 from trendknip import config, server
 
 FAKES: list[Callable[[], None]] = [
+    e2e_world.install,
     e2e_settings.install,
     fake_youtube.install,
+    e2e_projects.install,
 ]
 
 

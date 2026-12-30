@@ -96,6 +96,19 @@ def finish(client: TestClient, source: Source) -> dict[str, Any]:
     return wait_for(client, start(client, source), "done", "failed", "cancelled")
 
 
+def use_anthropic(client: TestClient, *, model: str, key: str | None, accepted: bool) -> None:
+    if key:
+        client.put("/api/settings/secrets/anthropic", json={"value": key})
+    client.put(
+        "/api/settings",
+        json={
+            "active_provider": "anthropic",
+            "providers": {"anthropic": {"model": model}},
+            "general": {"ai_notice_accepted": ["anthropic"] if accepted else []},
+        },
+    )
+
+
 def raising(error: Exception) -> Callable[..., Any]:
     def fail(*_: Any, **__: Any) -> Any:
         raise error
@@ -204,16 +217,20 @@ class TestFailures:
         client.put("/api/settings", json={"clips": {"min_duration_s": 70}})
         assert finish(client, add_source(tmp_path))["error_code"] == "no_clips"
 
-    @pytest.mark.parametrize(
-        ("key", "code"), [(None, "ai_no_key"), ("sk-test", "ai_model_missing")]
-    )
-    def test_missing_ai_settings(
-        self, client: TestClient, tmp_path: Path, fake_keyring, key: str | None, code: str
+    def test_a_key_that_disappears_after_the_start(
+        self,
+        client: TestClient,
+        tmp_path: Path,
+        fake_keyring,
+        monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        if key:
-            client.put("/api/settings/secrets/anthropic", json={"value": key})
-        client.put("/api/settings", json={"active_provider": "anthropic"})
-        assert finish(client, add_source(tmp_path))["error_code"] == code
+        def remove_key(*_: Any, **__: Any) -> Transcript:
+            client.delete("/api/settings/secrets/anthropic")
+            return spoken()
+
+        monkeypatch.setattr(transcribe, "transcribe", remove_key)
+        use_anthropic(client, model="m", key="sk-test", accepted=True)
+        assert finish(client, add_source(tmp_path))["error_code"] == "ai_no_key"
 
     def test_an_unreachable_provider_is_not_called_no_clips(
         self, client: TestClient, tmp_path: Path
@@ -233,13 +250,101 @@ class TestFailures:
         assert finish(client, add_source(tmp_path))["status"] == "done"
 
 
+class TestBeforeTheStart:
+    """What surely fails, or needs a word with the user first, does not start."""
+
+    def refusal(self, client: TestClient, tmp_path: Path) -> dict[str, Any]:
+        response = client.post("/api/jobs", json={"source_id": add_source(tmp_path).id})
+        assert response.status_code == 409, response.text
+        assert store.list_jobs() == []
+        return response.json()["detail"]
+
+    @pytest.mark.parametrize("provider", ["anthropic", "openai", "gemini"])
+    def test_a_cloud_service_needs_the_notice(
+        self, idle_client: TestClient, tmp_path: Path, provider: str
+    ) -> None:
+        idle_client.put("/api/settings", json={"active_provider": provider})
+        detail = self.refusal(idle_client, tmp_path)
+        assert (detail["code"], detail["provider"]) == ("ai_notice_required", provider)
+
+    def test_the_notice_counts_for_one_service(
+        self, idle_client: TestClient, tmp_path: Path, fake_keyring
+    ) -> None:
+        use_anthropic(idle_client, model="m", key="k", accepted=True)
+        start(idle_client, add_source(tmp_path))
+        idle_client.put("/api/settings", json={"active_provider": "gemini"})
+        response = idle_client.post("/api/jobs", json={"source_id": add_source(tmp_path).id})
+        assert response.json()["detail"]["code"] == "ai_notice_required"
+
+    @pytest.mark.parametrize("provider", ["ollama", "openai"])
+    @pytest.mark.parametrize(
+        ("address", "own"),
+        [
+            ("http://localhost:11434", True),
+            ("http://127.0.0.1:1234/v1", True),
+            ("http://192.168.1.20:11434", True),
+            ("http://nas.local:11434", True),
+            ("http://[::1]:11434", True),
+            ("https://ollama.example.com", False),
+            ("http://localhost.example.com", False),
+            ("http://8.8.8.8", False),
+        ],
+    )
+    def test_a_server_at_home_needs_no_notice(
+        self,
+        idle_client: TestClient,
+        tmp_path: Path,
+        fake_keyring,
+        provider: str,
+        address: str,
+        own: bool,
+    ) -> None:
+        idle_client.put("/api/settings/secrets/openai", json={"value": "k"})
+        chosen = {provider: {"model": "m", "base_url": address}}
+        idle_client.put("/api/settings", json={"active_provider": provider, "providers": chosen})
+        response = idle_client.post("/api/jobs", json={"source_id": add_source(tmp_path).id})
+        assert response.status_code == (201 if own else 409), response.text
+
+    @pytest.mark.parametrize(
+        ("key", "code"), [(None, "ai_no_key"), ("sk-test", "ai_model_missing")]
+    )
+    def test_missing_ai_settings(
+        self, idle_client: TestClient, tmp_path: Path, fake_keyring, key: str | None, code: str
+    ) -> None:
+        use_anthropic(idle_client, model="", key=key, accepted=True)
+        assert self.refusal(idle_client, tmp_path)["code"] == code
+
+    def test_an_ollama_model_in_the_cloud(self, idle_client: TestClient, tmp_path: Path) -> None:
+        chosen = {"ollama": {"model": "large:120b-cloud"}}
+        idle_client.put("/api/settings", json={"active_provider": "ollama", "providers": chosen})
+        assert self.refusal(idle_client, tmp_path)["code"] == "ai_model_missing"
+
+    def test_a_retry_with_other_settings_is_checked_too(
+        self, idle_client: TestClient, tmp_path: Path, fake_keyring
+    ) -> None:
+        job_id = start(idle_client, add_source(tmp_path))
+        store.update_job(job_id, status="failed", error_code="internal")
+        use_anthropic(idle_client, model="m", key="k", accepted=False)
+        response = idle_client.post(f"/api/jobs/{job_id}/retry")
+        assert response.status_code == 409
+        assert response.json()["detail"]["code"] == "ai_notice_required"
+        assert idle_client.get(f"/api/jobs/{job_id}").json()["status"] == "failed"
+
+        use_anthropic(idle_client, model="m", key="k", accepted=True)
+        retried = idle_client.post(f"/api/jobs/{job_id}/retry").json()
+        assert (retried["status"], retried["provider"]) == ("queued", "anthropic")
+
+
 class TestRetry:
     def test_retry_uses_corrected_settings_and_earlier_results(
-        self, client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, no_keyring
+        self, client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        client.put("/api/settings", json={"active_provider": "openai"})
+        ollama = {"model": "some:7b", "base_url": "http://127.0.0.1:9"}
+        client.put(
+            "/api/settings", json={"active_provider": "ollama", "providers": {"ollama": ollama}}
+        )
         failed = finish(client, add_source(tmp_path))
-        assert failed["error_code"] == "ai_no_key"
+        assert failed["error_code"] == "ai_unreachable"
 
         client.put("/api/settings", json={"active_provider": "quick"})
         monkeypatch.setattr(transcribe, "transcribe", raising(AssertionError("again")))
@@ -499,11 +604,7 @@ def test_the_key_never_reaches_the_job(
         raise RuntimeError(self.api_key)
 
     monkeypatch.setattr(AnthropicProvider, "_complete", fail)
-    client.put("/api/settings/secrets/anthropic", json={"value": "sk-secret-value"})
-    client.put(
-        "/api/settings",
-        json={"active_provider": "anthropic", "providers": {"anthropic": {"model": "m"}}},
-    )
+    use_anthropic(client, model="m", key="sk-secret-value", accepted=True)
     job = finish(client, add_source(tmp_path))
     assert job["error_code"] == "internal"
     assert "sk-secret-value" not in json.dumps(job)
