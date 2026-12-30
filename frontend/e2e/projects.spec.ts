@@ -108,16 +108,20 @@ test('deletes only after telling what disappears', async ({ page }) => {
   await page.getByRole('button', { name: 'Video toevoegen' }).click()
   await expect(page.getByRole('dialog')).toBeVisible()
   await page.keyboard.press('Escape')
+  await expect(page.getByRole('button', { name: 'Video toevoegen' })).toBeFocused()
 
   const remove = page.getByRole('button', { name: 'Weg ermee verwijderen' })
   await remove.click()
   await expect(page.getByRole('dialog')).toContainText('geëxporteerd, blijven staan')
   await page.getByRole('button', { name: 'Bewaren' }).click()
   await expect(row(page, 'Weg ermee')).toBeVisible()
+  await expect(remove).toBeFocused()
 
   await remove.click()
   await page.getByRole('button', { name: 'Video verwijderen' }).click()
   await expect(row(page, 'Weg ermee')).toHaveCount(0)
+  // The button that opened the dialog is gone too.
+  await expect(page.getByRole('main')).toBeFocused()
 })
 
 test('says what to do when there is nothing yet', async ({ page }) => {
@@ -146,6 +150,7 @@ test('asks before the text of a video goes to an AI service', async ({ page, req
 
     const notice = page.getByRole('dialog', { name: 'De tekst van je video gaat naar buiten' })
     await notice.getByRole('button', { name: 'Annuleren' }).click()
+    await expect(start).toBeFocused()
     await expect(page.getByRole('progressbar')).toHaveCount(0)
 
     await start.click()

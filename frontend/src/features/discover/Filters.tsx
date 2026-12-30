@@ -1,3 +1,5 @@
+import { useRef } from 'react'
+
 import {
   useCategories,
   useFeedSources,
@@ -152,9 +154,15 @@ export function FilterBar({
   const regions = [...new Set(sources.flatMap(({ params }) => params.region ?? []))]
   const categories = useCategoryOptions(filters.region)
   const active = activeFilters({ ...filters, source: undefined }).length > 0
+  const group = useRef<HTMLDivElement>(null)
 
   return (
-    <div role="group" aria-label={t('discover.filters')} className="flex flex-wrap items-center gap-2">
+    <div
+      ref={group}
+      role="group"
+      aria-label={t('discover.filters')}
+      className="flex flex-wrap items-center gap-2"
+    >
       {filters.view === 'default' && (
         <FilterSelect
           label={t('discover.filter.region')}
@@ -207,7 +215,15 @@ export function FilterBar({
         onChange={(license) => setFilters({ license })}
       />
       {active && (
-        <Button variant="quiet" className="min-h-8" onClick={onClear}>
+        <Button
+          variant="quiet"
+          className="min-h-8"
+          onClick={() => {
+            onClear()
+            // This button disappears with the filters.
+            group.current?.querySelector('select')?.focus()
+          }}
+        >
           {t('discover.filter.clear')}
         </Button>
       )}

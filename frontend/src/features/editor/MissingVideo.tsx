@@ -23,7 +23,7 @@ export function MissingVideo({ source }: { source: Source }) {
       <h2 className="font-display font-semibold">{t('editor.missing.title')}</h2>
       <p className="max-w-sm text-sm text-muted">{t('editor.missing.text')}</p>
       <ErrorNote error={choose.error} />
-      <Button variant="primary" disabled={choose.isPending} onClick={() => choose.mutate()}>
+      <Button variant="primary" busy={choose.isPending} onClick={() => choose.mutate()}>
         {t('rights.file.choose')}
       </Button>
     </section>

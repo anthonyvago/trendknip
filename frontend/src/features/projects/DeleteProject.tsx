@@ -22,7 +22,7 @@ export function DeleteProject({
           <Button onClick={onClose}>{t('projects.delete.keep')}</Button>
           <Button
             variant="danger"
-            disabled={remove.isPending}
+            busy={remove.isPending}
             onClick={() => remove.mutate(source.id, { onSuccess: onClose })}
           >
             {t('projects.delete.confirm')}

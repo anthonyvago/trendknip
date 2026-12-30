@@ -9,6 +9,7 @@ const shell: Record<keyof typeof nl, string> = {
   'nav.settings': 'Settings',
 
   'tray.open': 'Open TrendKnip',
+  'tray.failed': 'Updating has stopped. Click to fix it',
   'tray.quit': 'Quit TrendKnip',
 
   'start.loading': 'Starting the app…',

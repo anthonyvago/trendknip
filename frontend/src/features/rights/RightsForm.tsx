@@ -153,7 +153,7 @@ export function RightsForm({ source, video, onConfirmed, children }: Props) {
       )}
 
       <ErrorNote error={confirm.error} />
-      <Button type="submit" variant="primary" disabled={!ready || confirm.isPending}>
+      <Button type="submit" variant="primary" disabled={!ready} busy={confirm.isPending}>
         {t(confirm.isPending ? 'rights.starting' : 'rights.start')}
       </Button>
       {choice !== 'none' && <p className="text-xs text-muted">{t('rights.people')}</p>}

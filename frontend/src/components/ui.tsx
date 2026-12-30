@@ -1,7 +1,8 @@
 import {
-  useEffect,
   useId,
+  useLayoutEffect,
   useRef,
+  useState,
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
   type ReactNode,
@@ -17,9 +18,23 @@ export function Button({
   variant = 'secondary',
   className = '',
   type = 'button',
+  busy = false,
+  onClick,
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant }) {
-  return <button type={type} className={`btn btn-${variant} ${className}`} {...props} />
+}: ButtonHTMLAttributes<HTMLButtonElement> & {
+  variant?: Variant
+  /** Does nothing for a moment. Unlike a disabled button it keeps the keyboard focus. */
+  busy?: boolean
+}) {
+  return (
+    <button
+      type={type}
+      className={`btn btn-${variant} ${className}`}
+      aria-disabled={busy || undefined}
+      onClick={busy ? (event) => event.preventDefault() : onClick}
+      {...props}
+    />
+  )
 }
 
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
@@ -187,7 +202,16 @@ export function Toggle({
   )
 }
 
-/** Modal built on <dialog>, which handles focus, Escape, and the backdrop. */
+/** Put the focus back after a dialog, or nearby when the button that opened it is gone. */
+function returnFocus(opener: Element | null) {
+  if (document.activeElement !== document.body) return
+  if (opener instanceof HTMLElement) opener.focus()
+  if (document.activeElement !== document.body) return
+  const nearby = document.querySelector<HTMLElement>('dialog[open]') ?? document.querySelector('main')
+  nearby?.focus()
+}
+
+/** Modal built on <dialog>, which handles Escape, the backdrop, and keeping the focus inside. */
 export function Dialog({
   title,
   onClose,
@@ -201,14 +225,24 @@ export function Dialog({
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
-  useEffect(() => {
+  const [opener] = useState(() => document.activeElement)
+  // A layout effect, because it cleans up while the dialog is still on the page.
+  useLayoutEffect(() => {
     const dialog = ref.current
-    dialog?.showModal()
-    return () => dialog?.close()
-  }, [])
+    if (!dialog) return
+    dialog.showModal()
+    // The browser takes the first control. React's autoFocus comes too early, while
+    // the dialog is still closed.
+    dialog.querySelector<HTMLElement>('[data-autofocus]')?.focus()
+    return () => {
+      dialog.close()
+      queueMicrotask(() => returnFocus(opener))
+    }
+  }, [opener])
   return (
     <dialog
       ref={ref}
+      tabIndex={-1}
       aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault()

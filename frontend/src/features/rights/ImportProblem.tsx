@@ -59,7 +59,7 @@ export function ImportProblem({
         )}
         <Button
           variant={tooLarge ? 'secondary' : 'primary'}
-          disabled={choose.isPending}
+          busy={choose.isPending}
           onClick={() => choose.mutate(source)}
         >
           {t('rights.file.choose')}

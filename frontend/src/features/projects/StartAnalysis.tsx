@@ -49,7 +49,7 @@ export function StartAnalysis({
           </div>
           <Button
             className="shrink-0"
-            disabled={subtitles.isPending}
+            busy={subtitles.isPending}
             onClick={() => subtitles.mutate()}
           >
             {t('projects.subtitles.choose')}

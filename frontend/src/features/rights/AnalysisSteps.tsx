@@ -32,7 +32,7 @@ export function AnalysisSteps({
         <ErrorNote error={choose.error} />
         <Button
           variant="primary"
-          disabled={choose.isPending}
+          busy={choose.isPending}
           onClick={() => choose.mutate(pending.source)}
         >
           {t('rights.file.choose')}

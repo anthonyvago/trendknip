@@ -23,7 +23,7 @@ export function ProjectRow({
   const cancel = useCancelJob()
 
   return (
-    <li className="relative grid grid-cols-[9rem_minmax(0,1fr)_auto] items-center gap-5 rounded-tk border border-line bg-surface p-3 pr-4">
+    <li className="relative grid grid-cols-[9rem_minmax(0,1fr)_auto] items-center gap-5 rounded-tk border border-line bg-surface p-3 pr-4 max-[44rem]:grid-cols-[6rem_minmax(0,1fr)] max-[44rem]:gap-3">
       <div className="relative aspect-video overflow-hidden rounded-tk bg-bg">
         {job?.thumbnail_url && (
           <img src={mediaUrl(job.thumbnail_url)} alt="" className="size-full object-cover" />
@@ -48,7 +48,7 @@ export function ProjectRow({
           {job ? <JobStatus job={job} /> : <p className="text-muted">{t('projects.new')}</p>}
         </div>
       </div>
-      <div className="relative flex items-center gap-1">
+      <div className="relative flex items-center justify-end gap-1 max-[44rem]:col-span-2">
         {!job && (
           <Button variant="primary" onClick={onStart}>
             {t('projects.start')}
@@ -57,7 +57,7 @@ export function ProjectRow({
         {job && isActive(job) ? (
           <Button
             variant="quiet"
-            disabled={cancel.isPending || cancel.isSuccess}
+            busy={cancel.isPending || cancel.isSuccess}
             onClick={() => cancel.mutate(job.id)}
             aria-label={t('projects.cancel.label', { title: source.title })}
           >

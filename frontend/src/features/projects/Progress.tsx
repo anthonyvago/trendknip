@@ -86,7 +86,7 @@ export function Progress({ job }: { job: Job }) {
         // Stopping can take a moment: the job runs on until it notices.
         <Button
           className="justify-self-start"
-          disabled={cancel.isPending || cancel.isSuccess}
+          busy={cancel.isPending || cancel.isSuccess}
           onClick={() => cancel.mutate(job.id)}
         >
           {t('projects.cancel')}
@@ -132,7 +132,7 @@ function Problem({ job, source, flow }: { job: Job; source: Source; flow: Analys
         <Button
           variant={needsFile ? 'secondary' : 'primary'}
           className="justify-self-start"
-          disabled={resume.isPending}
+          busy={resume.isPending}
           onClick={() => resume.mutate({ source, confirmLarge: false })}
         >
           {t(job.status === 'failed' ? 'projects.retry' : 'projects.resume')}

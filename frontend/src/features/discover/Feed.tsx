@@ -3,11 +3,12 @@ import { useEffect, useRef, type KeyboardEvent } from 'react'
 import type { FeedVideo, FeedView, useFeed } from '../../api/discover'
 import { Button, ErrorNote } from '../../components/ui'
 import { useI18n } from '../../i18n'
+import { useReturnToCard } from './session'
 import { useSeen } from './useSeen'
 import type { VideoActions } from './useVideoActions'
 import { VideoCard } from './VideoCard'
 
-const GRID = 'grid grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] gap-x-5 gap-y-8'
+const GRID = 'grid grid-cols-[repeat(auto-fill,minmax(min(17rem,100%),1fr))] gap-x-5 gap-y-8'
 /** Start loading well before the end is in view. */
 const LOAD_AHEAD = '800px'
 
@@ -59,6 +60,7 @@ export function Feed({
 }) {
   const { t } = useI18n()
   const watch = useSeen()
+  useReturnToCard()
   const list = useRef<HTMLUListElement>(null)
   const end = useRef<HTMLDivElement>(null)
   const { hasNextPage, isFetching, isFetchNextPageError, fetchNextPage } = feed
@@ -104,7 +106,7 @@ export function Feed({
       <div ref={end} className="grid min-h-16 place-items-center py-6">
         {isFetchNextPageError && <ErrorNote error={feed.error} />}
         {hasNextPage && (
-          <Button disabled={isFetching} onClick={() => void loadMore()}>
+          <Button busy={isFetching} onClick={() => void loadMore()}>
             {t(isFetching ? 'discover.loading_more' : 'discover.load_more')}
           </Button>
         )}

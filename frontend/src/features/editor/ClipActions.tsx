@@ -47,7 +47,7 @@ export function ClipActions({
       <div className="grid gap-2 text-sm">
         <p>{t(running.status === 'queued' ? 'editor.export.queued' : 'editor.export.running')}</p>
         <ProgressBar value={running.progress} label={t('editor.export.running')} />
-        <Button disabled={cancel.isPending} onClick={() => cancel.mutate(running.id)}>
+        <Button busy={cancel.isPending} onClick={() => cancel.mutate(running.id)}>
           {t('editor.export.cancel')}
         </Button>
       </div>
@@ -55,7 +55,7 @@ export function ClipActions({
   }
 
   const exportButton = (variant: 'primary' | 'secondary', label: 'editor.export' | 'editor.export.again') => (
-    <Button variant={variant} className="flex-1" disabled={exportClip.isPending || !canExport} onClick={() => void start()}>
+    <Button variant={variant} className="flex-1" disabled={!canExport} busy={exportClip.isPending} onClick={() => void start()}>
       {t(label)}
     </Button>
   )

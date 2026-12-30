@@ -221,8 +221,8 @@ function ClipEditor({
   )
 
   return (
-    <div className="grid min-h-0 grid-cols-[12rem_minmax(0,1fr)_17.5rem] xl:grid-cols-[15rem_minmax(0,1fr)_23rem]">
-      <div className="flex min-h-0 flex-col border-r border-line">
+    <div className="grid min-h-0 grid-cols-[12rem_minmax(0,1fr)_17.5rem] max-[44rem]:block max-[44rem]:overflow-y-auto xl:grid-cols-[15rem_minmax(0,1fr)_23rem]">
+      <div className="flex min-h-0 flex-col border-r border-line max-[44rem]:max-h-60 max-[44rem]:border-r-0 max-[44rem]:border-b">
         <ClipList clips={listed} selectedId={clip.id} onSelect={onSelect} />
         {job.source && (
           <Credit
@@ -251,7 +251,7 @@ function ClipEditor({
           onChange={(event) => edit({ title: event.target.value }, true)}
           onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
         />
-        <div className="min-h-0 flex-1">
+        <div className="min-h-0 flex-1 max-[44rem]:h-96 max-[44rem]:flex-none">
           {job.source && !hasFile ? (
             <MissingVideo source={job.source} />
           ) : media.video_url === null ? (
@@ -285,7 +285,7 @@ function ClipEditor({
         </div>
       </div>
 
-      <div className="flex min-h-0 flex-col border-l border-line">
+      <div className="flex min-h-0 flex-col border-l border-line max-[44rem]:border-t max-[44rem]:border-l-0">
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
           <Transcript
             key={clip.id}
