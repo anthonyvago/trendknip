@@ -276,6 +276,10 @@ def current_download(model_id: str) -> Download | None:
     return _downloads.get(model_id)
 
 
+def is_downloading() -> bool:
+    return any(not download.finished.is_set() for download in tuple(_downloads.values()))
+
+
 def start_download(model_id: str) -> tuple[Download, bool]:
     """Start a download, or join the one that is running.
 

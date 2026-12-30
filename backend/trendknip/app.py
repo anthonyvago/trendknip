@@ -17,7 +17,7 @@ from collections.abc import AsyncIterator
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from . import __version__, db, paths
+from . import __version__, activity, db, paths
 from .api import api_router
 from .api.errors import InternalErrorMiddleware, add_error_handlers
 from .cleanup import remove_leftovers
@@ -31,7 +31,6 @@ from .jobs.previews import previews
 from .jobs.queue import queue
 from .retention import clean_up
 from .security import TOKEN_HEADER, Security, SecurityMiddleware
-from .updates.ytdlp import check_automatically
 
 log = logging.getLogger(__name__)
 
@@ -48,7 +47,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     broker.bind_loop(asyncio.get_running_loop())
     exports.start()
     previews.start()
-    for step in (remove_leftovers, remove_partial_downloads, clean_up, check_automatically):
+    for step in (remove_leftovers, remove_partial_downloads, clean_up):
         try:
             step()
         except Exception:  # Tidying up must never keep the app from starting.
@@ -100,12 +99,10 @@ def create_app(security: Security, *, start_jobs: bool = True) -> FastAPI:
 
     @app.get("/api/health")
     async def health() -> dict[str, object]:
-        status = queue.status()
         return {
             "status": "ok",
             "version": __version__,
-            "running_job": status.running_job_id,
-            "queued": status.queued,
+            "busy": await asyncio.to_thread(activity.is_busy),
         }
 
     return app
