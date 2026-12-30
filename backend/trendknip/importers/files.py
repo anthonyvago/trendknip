@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import contextlib
 import ctypes
-import errno
 import os
 import shutil
 import sys
@@ -17,6 +16,8 @@ from pathlib import Path
 
 from .. import paths
 from ..db.models import new_id
+from ..errors import is_disk_full
+from ..files import remove_temporary
 from ..jobs.previews import PREVIEW_NAME, THUMBNAIL_NAME
 from ..pipeline import ffmpeg
 from .base import ImportFailed, ProgressFn
@@ -45,9 +46,10 @@ def staging_folder() -> Iterator[Path]:
 
 
 def remove_leftovers() -> None:
-    """Remove what a crash during an import left behind."""
+    """Remove what a crash left behind in the media folder."""
     for folder in paths.media_dir().glob(f"{STAGING_PREFIX}*"):
         shutil.rmtree(folder, ignore_errors=True)
+    remove_temporary(paths.media_dir())
 
 
 def check_suffix(filename: str) -> str:
@@ -88,7 +90,7 @@ def store_media(
             info = check_media(staged)
             info.path = _install(staged, paths.source_media_dir(source_id))
         except OSError as exc:
-            if exc.errno == errno.ENOSPC:
+            if is_disk_full(exc):
                 raise ImportFailed("disk_full", "The disk is full.") from exc
             raise ImportFailed("unreadable_media", f"Could not copy the file: {exc}") from exc
     progress(1.0)

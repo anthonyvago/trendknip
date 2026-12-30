@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ..config import ExportSettings
+from ..errors import is_disk_full
 from . import captions, encoders, ffmpeg, filenames, loudness
 from .captions import CaptionStyle
 from .encoders import Encoder
@@ -196,8 +197,8 @@ def export_clip(
     except ffmpeg.FFmpegError as exc:
         raise ExportError("disk_full" if exc.disk_full else "ffmpeg_failed", str(exc)) from exc
     except OSError as exc:
-        full = exc.errno == errno.ENOSPC
-        raise ExportError("disk_full" if full else "folder_unavailable", str(exc)) from exc
+        code = "disk_full" if is_disk_full(exc) else "folder_unavailable"
+        raise ExportError(code, str(exc)) from exc
 
 
 def _prepare_directory(directory: Path) -> None:

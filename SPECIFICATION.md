@@ -209,7 +209,7 @@ Standaard-runners zijn gratis voor openbare repo's. In een privérepo kost macOS
 │  · venster, menu, systeemvak            · Ontdekken, Projecten, Bewerken,             │
 │  · start en stopt de backend              Publiceren, Instellingen                    │
 │  · app-updates                                         │                              │
-│         │ start met poort + sessietoken                │ HTTP + SSE op 127.0.0.1      │
+│         │ start, geeft sessietoken                     │ HTTP + SSE op 127.0.0.1      │
 │         ▼                                              ▼                              │
 │  ┌──────────────────────── Python 3.12, FastAPI ───────────────────────────────┐      │
 │  │ discover/    feed, onderwerpen, quotum     → YouTube Data API               │      │

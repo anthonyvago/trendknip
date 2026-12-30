@@ -84,14 +84,19 @@ export function parseEvents(buffer: string): { events: StreamEvent[]; rest: stri
 
 /**
  * Follow a server-sent event stream. `EventSource` cannot send the token header,
- * so this reads the response itself.
+ * so this reads the response itself. With a `body` it is a POST request.
  */
 export async function follow(
   path: string,
   onEvent: (event: StreamEvent) => void,
   signal: AbortSignal,
+  body?: unknown,
 ): Promise<void> {
-  const response = await fetch(baseUrl + path, { headers: { [HEADER]: token }, signal })
+  const response = await fetch(baseUrl + path, {
+    signal,
+    headers: { [HEADER]: token, ...(body !== undefined && { 'Content-Type': 'application/json' }) },
+    ...(body !== undefined && { method: 'POST', body: JSON.stringify(body) }),
+  })
   if (!response.ok || !response.body) throw await toError(response)
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
   let buffer = ''

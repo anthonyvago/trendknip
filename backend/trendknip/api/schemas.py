@@ -49,56 +49,6 @@ class SourceOut(BaseModel):
         return cls.model_validate(source)
 
 
-class JobSettingsIn(BaseModel):
-    """Per-job overrides. Anything omitted falls back to saved settings."""
-
-    provider: str | None = None
-    whisper_model: str | None = None
-    language: str | None = None
-    min_duration_s: float | None = Field(default=None, gt=0)
-    max_duration_s: float | None = Field(default=None, gt=0)
-    max_clips: int | None = Field(default=None, ge=1, le=50)
-    caption_style: str | None = None
-    ratio: Literal["9:16", "1:1", "16:9"] | None = None
-
-
-class JobCreateIn(BaseModel):
-    source_id: str
-    settings: JobSettingsIn = Field(default_factory=JobSettingsIn)
-
-
-class JobOut(BaseModel):
-    id: str
-    source_id: str
-    status: str
-    current_stage: str
-    progress: float
-    error: str | None = None
-    provider: str
-    created_at: str
-    updated_at: str
-    started_at: str | None = None
-    finished_at: str | None = None
-    source: SourceOut | None = None
-
-    @classmethod
-    def of(cls, job: models.Job, source: models.Source | None = None) -> JobOut:
-        return cls(
-            id=job.id,
-            source_id=job.source_id,
-            status=job.status,
-            current_stage=job.current_stage,
-            progress=job.progress,
-            error=job.error,
-            provider=job.provider,
-            created_at=job.created_at,
-            updated_at=job.updated_at,
-            started_at=job.started_at,
-            finished_at=job.finished_at,
-            source=SourceOut.of(source) if source else None,
-        )
-
-
 class TranscriptWordOut(BaseModel):
     index: int
     text: str
@@ -232,26 +182,5 @@ class StorageOut(BaseModel):
     models_bytes: int
 
 
-class ProviderStatusOut(BaseModel):
-    name: str
-    available: bool
-    detail: str = ""
-    models: list[str] = Field(default_factory=list)
-    requires_key: bool = True
-    has_key: bool = False
-
-
 class SecretIn(BaseModel):
     value: str
-
-
-class SystemOut(BaseModel):
-    ready: bool
-    python_version: str
-    platform: str
-    ffmpeg_version: str | None
-    has_libass: bool
-    nvenc_works: bool
-    accel: str
-    gpu_name: str | None
-    compute_type: str

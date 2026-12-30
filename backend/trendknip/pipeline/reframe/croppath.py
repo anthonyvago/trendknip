@@ -17,6 +17,8 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
+from ... import files
+
 #: Movement below this many pixels is not worth a keyframe.
 KEYFRAME_EPSILON_PX = 1.0
 
@@ -121,10 +123,7 @@ class CropPath:
         )
 
     def save(self, path: Path) -> Path:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        temporary = path.with_suffix(".tmp")
-        temporary.write_text(json.dumps(self.to_dict()), encoding="utf-8")
-        temporary.replace(path)
+        files.write_text(path, json.dumps(self.to_dict()))
         return path
 
     @classmethod

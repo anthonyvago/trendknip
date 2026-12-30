@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from .. import paths
+from .. import files, paths
 
 MAX_BYTES = 5 * 1024 * 1024
 
@@ -31,10 +31,8 @@ def store_subtitles(original: Path, source_id: str) -> Path:
         raise BadSubtitles("The file has no subtitles with times.")
 
     target = paths.source_media_dir(source_id) / "subtitles.srt"
-    target.parent.mkdir(parents=True, exist_ok=True)
-    partial = target.with_suffix(".part")
-    partial.write_text(text, encoding="utf-8")
-    return partial.replace(target)
+    files.write_text(target, text)
+    return target
 
 
 def _decode(data: bytes) -> str:

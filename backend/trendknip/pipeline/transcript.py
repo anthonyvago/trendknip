@@ -16,6 +16,8 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
+from .. import files
+
 #: A word ending in one of these closes a sentence, which is where we prefer to
 #: place clip boundaries.
 SENTENCE_END = re.compile(r"[.!?…]+[\"'”’)\]]*$")
@@ -66,7 +68,7 @@ class Transcript:
     segments: list[Segment] = field(default_factory=list)
     language: str = ""
     model: str = ""
-    #: "whisper" or "youtube".
+    #: "whisper" or "subtitles".
     source: str = "whisper"
 
     # -- basic properties -------------------------------------------------
@@ -205,8 +207,7 @@ class Transcript:
         )
 
     def save(self, path: Path) -> Path:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(self.to_dict(), ensure_ascii=False), encoding="utf-8")
+        files.write_text(path, json.dumps(self.to_dict(), ensure_ascii=False))
         return path
 
     @classmethod

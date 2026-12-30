@@ -6,6 +6,46 @@ const errors = {
   'error.keyring_unavailable':
     'Je sleutel is niet opgeslagen, omdat de sleutelhanger van je computer niet beschikbaar is. Ontgrendel die en probeer het opnieuw.',
   'error.invalid_settings': 'Deze instelling klopt niet. Controleer de waarde.',
+  'error.no_speech':
+    'In deze video is geen spraak gevonden. Controleer of het geluid klopt, of kies een groter spraakmodel bij Instellingen.',
+  'error.no_clips':
+    'Er is geen geschikt fragment gevonden. Probeer een kortere minimale lengte of een andere methode bij Instellingen.',
+  'error.model_missing':
+    'Dit spraakmodel bestaat niet meer. Kies een ander model bij Instellingen.',
+  'error.model_download_failed':
+    'Het model kon niet worden gedownload. Controleer je internetverbinding en probeer het opnieuw.',
+  'error.ai_no_key':
+    'Er is nog geen sleutel ingesteld voor deze AI-dienst. Voeg die toe bij Instellingen, of kies Zonder AI.',
+  'error.ai_bad_key':
+    'De AI-dienst accepteert je sleutel niet. Controleer de sleutel bij Instellingen.',
+  'error.ai_rate_limited':
+    'Je limiet of tegoed bij de AI-dienst is op. Wacht even, vul je tegoed aan of kies een andere methode.',
+  'error.ai_unreachable':
+    'De AI-dienst is niet bereikbaar. Controleer je internetverbinding. Gebruik je Ollama, kijk dan of het draait.',
+  'error.ai_model_missing':
+    'Er is geen AI-model gekozen, of het gekozen model bestaat niet meer. Kies een model bij Instellingen.',
+  'error.ai_refused':
+    'De AI-dienst wil deze video niet beoordelen. Probeer een andere dienst of kies Zonder AI.',
+  'error.ai_bad_answer':
+    'Het AI-model gaf geen bruikbaar antwoord. Probeer het opnieuw of kies een ander model.',
+  'error.media_missing':
+    'Het videobestand is niet meer te vinden. Voeg de video opnieuw toe.',
+  'error.disk_full':
+    'Je schijf is vol. Maak ruimte vrij en probeer het opnieuw.',
+  'error.ffmpeg_failed':
+    'De video kon niet worden verwerkt. Misschien is het bestand beschadigd. Probeer een ander bestand.',
+  'error.internal':
+    'Er ging iets mis in de app. Probeer het opnieuw. Blijft het gebeuren, maak dan een foutrapport.',
+  'error.job_not_found':
+    'Deze analyse bestaat niet meer.',
+  'error.source_not_found':
+    'Deze video bestaat niet meer. Voeg de video opnieuw toe.',
+  'error.job_not_active':
+    'Deze analyse is al klaar of gestopt.',
+  'error.job_active':
+    'Deze analyse loopt nog. Wacht tot die klaar is, of stop die eerst.',
+  'error.busy':
+    'Dit is nu in gebruik. Wacht tot de analyse klaar is en probeer het opnieuw.',
 }
 
 export default errors

@@ -207,7 +207,7 @@ class TestAuto:
     def test_a_failed_model_download_is_not_an_error(
         self, monkeypatch: pytest.MonkeyPatch, clip: Clip, source: Source, workspace: Workspace
     ) -> None:
-        def offline(key: str) -> Path:
+        def offline(*_: object, **__: object) -> Path:
             raise faces_module.models.ModelDownloadError("offline")
 
         monkeypatch.setattr(faces_module.models, "ensure", offline)

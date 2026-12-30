@@ -69,6 +69,8 @@ npm run lint && npm run typecheck && npm test
 npm run dev
 ```
 
+Installers maken en een nieuwe versie uitbrengen staat in [docs/BOUWEN.md](docs/BOUWEN.md).
+
 ## Bouwt voort op
 
 - [artbyjazi/autoclip](https://github.com/artbyjazi/autoclip) (MIT): de basis voor transcriptie, highlights, kadrering en ondertitels

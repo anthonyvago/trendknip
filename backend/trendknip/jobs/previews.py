@@ -15,6 +15,7 @@ from pathlib import Path
 
 from .. import paths
 from ..db.models import Source
+from ..files import atomic_path
 from ..pipeline import ffmpeg
 from ..pipeline.export import TONE_MAP
 
@@ -110,16 +111,15 @@ class PreviewMaker:
         def on_progress(fraction: float) -> None:
             work.progress = fraction
 
-        partial = copy.with_name(f"partial-{PREVIEW_NAME}")
         try:
             info = ffmpeg.probe(Path(source.path))
-            ffmpeg.run(
-                [*preview_args(info), str(partial)],
-                total_duration_s=info.duration_s,
-                on_progress=on_progress,
-                cancelled=work.stop.is_set,
-            )
-            partial.replace(copy)
+            with atomic_path(copy) as partial:
+                ffmpeg.run(
+                    [*preview_args(info), str(partial)],
+                    total_duration_s=info.duration_s,
+                    on_progress=on_progress,
+                    cancelled=work.stop.is_set,
+                )
         except ffmpeg.Cancelled:
             pass
         except (ffmpeg.FFmpegError, OSError):
@@ -128,8 +128,6 @@ class PreviewMaker:
         else:
             with self._lock:
                 self._work.pop(source.id, None)
-        finally:
-            partial.unlink(missing_ok=True)
 
 
 def is_playable(info: ffmpeg.MediaInfo) -> bool:
@@ -176,15 +174,15 @@ def make_thumbnail(source: Source) -> Path | None:
         return target
     if not source.has_video or not paths.is_inside(file, paths.media_dir()) or not file.is_file():
         return None
-    partial = target.with_name(f"partial-{THUMBNAIL_NAME}")
     try:
-        ffmpeg.run(
-            [
-                *("-ss", f"{source.duration_s * 0.1:.2f}", "-i", str(file), "-frames:v", "1"),
-                *("-vf", f"scale={THUMBNAIL_WIDTH}:-2", "-q:v", "4", "-update", "1", str(partial)),
-            ]
-        )
-        partial.replace(target)
+        with atomic_path(target) as partial:
+            ffmpeg.run(
+                [
+                    *("-ss", f"{source.duration_s * 0.1:.2f}", "-i", str(file)),
+                    *("-vf", f"scale={THUMBNAIL_WIDTH}:-2", "-frames:v", "1", "-q:v", "4"),
+                    *("-update", "1", str(partial)),
+                ]
+            )
     except (ffmpeg.FFmpegError, OSError):
         log.warning("Could not make a thumbnail for source %s.", source.id)
         return None

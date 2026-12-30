@@ -65,6 +65,7 @@ def refine(
     silences: list[Silence] | None = None,
     min_duration_s: float = 20.0,
     max_duration_s: float = 90.0,
+    media_duration_s: float | None = None,
 ) -> Boundary | None:
     """Refine a proposed word range into a cuttable boundary.
 
@@ -93,13 +94,16 @@ def refine(
         return None
     end_word = clamped
 
-    start_s, end_s = transcript.time_range(start_word, end_word)
-    start_s = align_start(start_s, silences or [])
-    end_s = align_end(end_s, silences or [])
+    speech_start, speech_end = transcript.time_range(start_word, end_word)
+    start_s = align_start(speech_start, silences or [])
+    end_s = align_end(speech_end, silences or [])
 
-    # Alignment can only ever widen the clip, so re-check the ceiling.
-    if end_s - start_s > max_duration_s:
-        end_s = start_s + max_duration_s
+    # Alignment can only ever widen the clip, so re-check the end of the video and
+    # the ceiling. Give up padding for that, never part of a word.
+    if media_duration_s:
+        end_s = min(end_s, media_duration_s)
+    end_s = max(speech_end, min(end_s, start_s + max_duration_s))
+    start_s = max(start_s, end_s - max_duration_s)
 
     return Boundary(
         start_s=max(0.0, start_s), end_s=end_s, start_word=start_word, end_word=end_word

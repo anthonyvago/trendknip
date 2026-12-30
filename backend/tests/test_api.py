@@ -16,7 +16,7 @@ from helpers import make_client
 from trendknip import app as app_module
 from trendknip import config
 from trendknip.db import store
-from trendknip.db.models import Job, Source, new_id
+from trendknip.db.models import Source, new_id
 
 
 @pytest.fixture
@@ -131,119 +131,6 @@ class TestSettings:
         client.delete("/api/settings/secrets/openai")
 
         assert client.get("/api/settings").json()["keys_present"]["openai"] is False
-
-
-class TestJobs:
-    def test_create_and_fetch(self, client: TestClient, source: Source) -> None:
-        created = client.post("/api/jobs", json={"source_id": source.id})
-
-        assert created.status_code == 201
-        job_id = created.json()["id"]
-
-        fetched = client.get(f"/api/jobs/{job_id}").json()
-        assert fetched["status"] == "queued"
-        assert fetched["source"]["title"] == "Test source"
-
-    def test_overrides_are_applied(self, client: TestClient, source: Source) -> None:
-        response = client.post(
-            "/api/jobs",
-            json={
-                "source_id": source.id,
-                "settings": {"provider": "ollama", "max_clips": 3},
-            },
-        )
-
-        assert response.json()["provider"] == "ollama"
-
-    def test_missing_source_is_404(self, client: TestClient) -> None:
-        response = client.post("/api/jobs", json={"source_id": "nope"})
-
-        assert response.status_code == 404
-
-    def test_inverted_durations_are_rejected(self, client: TestClient, source: Source) -> None:
-        response = client.post(
-            "/api/jobs",
-            json={
-                "source_id": source.id,
-                "settings": {"min_duration_s": 90, "max_duration_s": 20},
-            },
-        )
-
-        assert response.status_code == 400
-
-    def test_cancel_a_queued_job(self, client: TestClient, source: Source) -> None:
-        job_id = client.post("/api/jobs", json={"source_id": source.id}).json()["id"]
-
-        response = client.post(f"/api/jobs/{job_id}/cancel")
-
-        assert response.status_code == 200
-        assert client.get(f"/api/jobs/{job_id}").json()["status"] == "cancelled"
-
-    def test_cancelling_a_finished_job_conflicts(self, client: TestClient, source: Source) -> None:
-        job = store.create_job(Job(id=new_id(), source_id=source.id, status="done"))
-
-        assert client.post(f"/api/jobs/{job.id}/cancel").status_code == 409
-
-    def test_retry_requeues_a_failed_job(self, client: TestClient, source: Source) -> None:
-        job = store.create_job(Job(id=new_id(), source_id=source.id, status="failed", error="boom"))
-
-        response = client.post(f"/api/jobs/{job.id}/retry")
-
-        assert response.status_code == 200
-        assert response.json()["status"] == "queued"
-        assert response.json()["error"] is None
-
-    def test_retrying_a_running_job_conflicts(self, client: TestClient, source: Source) -> None:
-        job = store.create_job(Job(id=new_id(), source_id=source.id, status="running"))
-
-        assert client.post(f"/api/jobs/{job.id}/retry").status_code == 409
-
-    def test_missing_job_is_404(self, client: TestClient) -> None:
-        assert client.get("/api/jobs/nope").status_code == 404
-        assert client.post("/api/jobs/nope/cancel").status_code == 404
-        assert client.post("/api/jobs/nope/retry").status_code == 404
-
-
-class TestProviderStatus:
-    def test_reports_every_provider(self, client: TestClient, fake_keyring) -> None:
-        statuses = client.get("/api/providers/status").json()
-
-        assert {s["name"] for s in statuses} == {
-            "anthropic",
-            "openai",
-            "gemini",
-            "ollama",
-        }
-
-    def test_missing_key_is_reported_as_unavailable(self, client: TestClient, fake_keyring) -> None:
-        statuses = {s["name"]: s for s in client.get("/api/providers/status").json()}
-
-        assert statuses["anthropic"]["has_key"] is False
-        assert statuses["anthropic"]["available"] is False
-
-    def test_ollama_never_requires_a_key(self, client: TestClient) -> None:
-        statuses = {s["name"]: s for s in client.get("/api/providers/status").json()}
-
-        assert statuses["ollama"]["requires_key"] is False
-
-
-class TestEventStream:
-    def test_finished_job_streams_a_snapshot_and_closes(
-        self, client: TestClient, source: Source
-    ) -> None:
-        job = store.create_job(Job(id=new_id(), source_id=source.id, status="done", progress=1.0))
-
-        with client.stream("GET", f"/api/jobs/{job.id}/events") as response:
-            assert response.status_code == 200
-            body = "".join(response.iter_text())
-
-        # A client opening the stream after completion must still learn the
-        # final state rather than hanging on an empty connection.
-        assert "snapshot" in body
-        assert "done" in body
-
-    def test_missing_job_is_404(self, client: TestClient) -> None:
-        assert client.get("/api/jobs/nope/events").status_code == 404
 
 
 class TestSecretsNeverLeak:

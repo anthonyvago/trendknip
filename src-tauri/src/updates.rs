@@ -120,7 +120,9 @@ pub async fn update_download(app: AppHandle, pending: State<'_, Pending>) -> Res
             match e {
                 tauri_plugin_updater::Error::Minisign(_)
                 | tauri_plugin_updater::Error::Base64(_)
-                | tauri_plugin_updater::Error::SignatureUtf8(_) => "bad_signature",
+                | tauri_plugin_updater::Error::SignatureUtf8(_)
+                | tauri_plugin_updater::Error::SignedVersionMismatch { .. }
+                | tauri_plugin_updater::Error::MissingSignedVersion => "bad_signature",
                 _ => "download_failed",
             }
         })?;

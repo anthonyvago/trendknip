@@ -22,6 +22,7 @@ from typing import Any
 import numpy as np
 
 from ... import models
+from ...errors import JobCancelled
 from .. import ffmpeg
 
 log = logging.getLogger(__name__)
@@ -138,7 +139,9 @@ def sample_faces(
             RunningMode,
         )
 
-        model_file = models.ensure("face_landmarker")
+        model_file = models.ensure(models.FACE_LANDMARKER.id, cancelled=cancelled)
+    except JobCancelled as exc:
+        raise ffmpeg.Cancelled("Cancelled.") from exc
     except (ImportError, OSError, models.ModelDownloadError) as exc:
         raise FaceDetectionUnavailable(str(exc)) from exc
 

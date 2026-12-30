@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import errno
 import logging
 import shutil
 import time
@@ -15,6 +14,7 @@ from fastapi import APIRouter, Request
 from .. import paths
 from ..db import store
 from ..db.models import Source
+from ..errors import is_disk_full
 from ..importers import ImportFailed, ImportRequest, run_import
 from ..importers.files import check_space, check_suffix, staging_folder
 from ..importers.subtitles import BadSubtitles, store_subtitles
@@ -79,7 +79,7 @@ async def upload_file(request: Request) -> SourceOut:
     except ImportFailed as exc:
         raise import_error(exc) from exc
     except OSError as exc:
-        if exc.errno == errno.ENOSPC:
+        if is_disk_full(exc):
             raise api_error(507, "disk_full", "The disk is full.") from exc
         raise
 
