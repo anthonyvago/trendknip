@@ -1,0 +1,170 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+
+import { ApiError, follow, request, type StreamEvent } from './client'
+
+/** See docs/API.md. */
+export interface Rights {
+  basis: 'own' | 'permission' | 'creative_commons'
+  note: string
+  attribution: string
+  confirmed_at: string
+}
+
+export interface Source {
+  id: string
+  type: 'upload' | 'youtube'
+  title: string
+  url: string | null
+  video_id: string | null
+  filename: string | null
+  channel: string | null
+  duration_s: number
+  width: number | null
+  height: number | null
+  fps: number | null
+  has_audio: boolean
+  has_video: boolean
+  file_state: 'present' | 'pending' | 'removed'
+  size_bytes: number
+  created_at: string
+  rights: Rights | null
+}
+
+export type JobStatus = 'queued' | 'running' | 'failed' | 'done' | 'cancelled'
+export type Stage = 'download' | 'prepare' | 'transcribe' | 'highlights' | 'reframe' | 'captions'
+
+export interface Job {
+  id: string
+  source_id: string
+  status: JobStatus
+  current_stage: Stage | ''
+  progress: number
+  error_code: string | null
+  error: string | null
+  provider: string
+  created_at: string
+  updated_at: string
+  started_at: string | null
+  finished_at: string | null
+  clip_count: number
+  thumbnail_url: string | null
+  source: Source | null
+}
+
+/** What the `progress` event reports. All progress is 0..1. */
+export interface JobProgress {
+  stage: Stage
+  stage_progress: number
+  overall: number
+  /** What the stage is doing, when that takes long for another reason. */
+  detail?: 'model_download' | null
+}
+
+export const isActive = (job: Pick<Job, 'status'>) =>
+  job.status === 'queued' || job.status === 'running'
+
+export const VIDEO_EXTENSIONS = ['mp4', 'mov', 'mkv', 'webm', 'm4v', 'mp3', 'wav', 'm4a']
+
+const SOURCES = ['sources']
+const JOBS = ['jobs']
+
+/** Queued jobs send no events until they start, so the list also polls. */
+const LIST_INTERVAL_MS = 3000
+
+export const useSources = () =>
+  useQuery({ queryKey: SOURCES, queryFn: () => request<Source[]>('GET', '/api/sources') })
+
+export const useJobs = () =>
+  useQuery({
+    queryKey: JOBS,
+    queryFn: () => request<Job[]>('GET', '/api/jobs'),
+    refetchInterval: (query) => (query.state.data?.some(isActive) ? LIST_INTERVAL_MS : false),
+  })
+
+export const useJob = (id: string) =>
+  useQuery({
+    queryKey: [...JOBS, id],
+    queryFn: () => request<Job>('GET', `/api/jobs/${id}`),
+    refetchInterval: (query) => (query.state.data?.status === 'queued' ? LIST_INTERVAL_MS : false),
+  })
+
+export const importSource = (path: string) =>
+  request<Source>('POST', '/api/sources/import', { path })
+
+export function uploadSource(file: File) {
+  const form = new FormData()
+  form.append('file', file)
+  return request<Source>('POST', '/api/sources/upload', form)
+}
+
+export const attachSubtitles = (sourceId: string, path: string) =>
+  request<unknown>('POST', `/api/sources/${sourceId}/subtitles`, { path })
+
+export function useRefreshProjects() {
+  const queries = useQueryClient()
+  return () =>
+    Promise.all([
+      queries.invalidateQueries({ queryKey: SOURCES }),
+      queries.invalidateQueries({ queryKey: JOBS }),
+    ])
+}
+
+function useProjectMutation<Input, Output>(run: (input: Input) => Promise<Output>) {
+  const refresh = useRefreshProjects()
+  return useMutation({ mutationFn: run, onSuccess: refresh })
+}
+
+export const useStartJob = () =>
+  useProjectMutation((sourceId: string) =>
+    request<Job>('POST', '/api/jobs', { source_id: sourceId }),
+  )
+
+export const useDeleteSource = () =>
+  useProjectMutation((id: string) => request<void>('DELETE', `/api/sources/${id}`))
+
+export const useCancelJob = () =>
+  useProjectMutation((id: string) => request<Job>('POST', `/api/jobs/${id}/cancel`))
+
+export const useRetryJob = () =>
+  useProjectMutation((id: string) => request<Job>('POST', `/api/jobs/${id}/retry`))
+
+const FINAL_EVENTS = ['done', 'failed', 'cancelled']
+const RECONNECT_MS = [500, 1000, 2000, 5000]
+
+const pause = (ms: number, signal: AbortSignal) =>
+  new Promise<void>((resolve) => {
+    const timer = setTimeout(resolve, ms)
+    signal.addEventListener('abort', () => (clearTimeout(timer), resolve()), { once: true })
+  })
+
+function isFinal({ event, data }: StreamEvent): boolean {
+  if (FINAL_EVENTS.includes(event)) return true
+  return event === 'snapshot' && !isActive(data as Job)
+}
+
+/** Follow a job until it ends, connecting again when the connection drops. */
+export async function followJob(
+  id: string,
+  onEvent: (event: StreamEvent) => void,
+  signal: AbortSignal,
+): Promise<void> {
+  let failures = 0
+  let finished = false
+  while (!signal.aborted && !finished) {
+    try {
+      await follow(
+        `/api/jobs/${id}/events`,
+        (event) => {
+          failures = 0
+          finished ||= isFinal(event)
+          onEvent(event)
+        },
+        signal,
+      )
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 404) return
+    }
+    if (finished) return
+    await pause(RECONNECT_MS[Math.min(failures++, RECONNECT_MS.length - 1)]!, signal)
+  }
+}
