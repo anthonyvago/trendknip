@@ -15,6 +15,7 @@ from fake_youtube import MUSIC_CHANNEL, OWN_CHANNEL, video, video_id
 from trendknip import db, paths
 from trendknip.db import feed_store, schema
 from trendknip.db.feed_store import FeedQuery, FeedSource
+from trendknip.db.migrations import discover
 from trendknip.discover.youtube import parse_video
 
 NOW = datetime.now(UTC)
@@ -100,10 +101,11 @@ def test_a_backup_can_be_put_back(upgrade: Path) -> None:
 def test_deleting_all_data_cleans_the_backups_too(upgrade: Path) -> None:
     # A backup from before backups were cleaned, one without a feed, and a broken one.
     folder = paths.backups_dir()
-    full, old, broken = (folder / f"trendknip-v{n}-20260101-000000.db" for n in (3, 2, 1))
+    with_feed = schema.MIGRATIONS.index(discover.SQL) + 1
+    full, old, broken = (folder / f"trendknip-v{n}-20260101-000000.db" for n in (with_feed, 2, 1))
     with closing(sqlite3.connect(full)) as copy, db.connection() as conn:
         conn.backup(copy)
-        copy.execute("PRAGMA user_version = 3")
+        copy.execute(f"PRAGMA user_version = {with_feed}")
         copy.commit()
     with closing(sqlite3.connect(old)) as conn:
         conn.executescript("".join(schema.MIGRATIONS[:2]) + "PRAGMA user_version = 2;")
