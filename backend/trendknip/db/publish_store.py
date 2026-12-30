@@ -39,6 +39,7 @@ class Publication:
     error_code: str | None = None
     error: str | None = None
     retry_at: str | None = None
+    failed_at: str | None = None
     created_at: str = field(default_factory=utcnow)
 
     @property
@@ -148,8 +149,8 @@ def shared_media(batch_id: str, clip_id: str) -> tuple[str, str] | None:
     return (row["media_id"], row["media_path"]) if row else None
 
 
-def fail_interrupted() -> None:
-    """Stop what was being sent when the app closed.
+def fail_interrupted(publication_id: str | None = None) -> None:
+    """Stop what was being sent when the app closed, or one that got stuck.
 
     Not resumed by itself: "post now" from days ago must not suddenly go out.
     """
@@ -157,11 +158,13 @@ def fail_interrupted() -> None:
         conn.execute(
             """
             UPDATE publications
-            SET status = 'failed', error = 'The app closed while sending.',
+            SET status = 'failed', error = 'Sending was interrupted.',
+                failed_at = COALESCE(create_started_at, created_at),
                 error_code = CASE WHEN create_started_at IS NOT NULL AND remote_post_id IS NULL
                                   THEN 'unknown_outcome' ELSE 'interrupted' END
-            WHERE status IN ('pending', 'uploaded')
-            """
+            WHERE status IN ('pending', 'uploaded') AND (:id IS NULL OR id = :id)
+            """,
+            {"id": publication_id},
         )
 
 

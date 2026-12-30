@@ -67,6 +67,12 @@ def text_length(text: str) -> int:
     return len(text.encode("utf-16-le")) // 2
 
 
+def clean(line: str, provider: Provider) -> str:
+    """One line of text, without what the platform refuses."""
+    allowed = str.maketrans("", "", provider.forbidden)
+    return " ".join(line.translate(allowed).split())
+
+
 def invalid_settings(provider: str, settings: dict[str, Any]) -> list[str]:
     """Names of required settings that are missing or have a value Postiz refuses."""
     return [

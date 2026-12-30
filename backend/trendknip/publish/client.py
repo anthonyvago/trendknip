@@ -6,20 +6,24 @@ Postiz at commit ac644b1. The API key never appears in an error or a log line.
 
 from __future__ import annotations
 
+import asyncio
+import hashlib
 import html
+import json
 import os
 import re
 from collections.abc import Callable
 from contextlib import suppress
+from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from types import TracebackType
 from typing import Any, BinaryIO, Literal
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 import httpx
 from pydantic import AwareDatetime, BaseModel, TypeAdapter, ValidationError
 
+from .address import is_private_host
 from .errors import PublishError
 
 #: Largest video Postiz accepts, on every installation.
@@ -29,11 +33,22 @@ MAX_UPLOAD_BYTES = 1024**3
 #: and returns them, which makes a post recognisable (SPECIFICATION.md, 9.5).
 MARKER = "trendknip_id"
 
+#: Longest silence during a call.
 _TIMEOUT = httpx.Timeout(30.0, connect=10.0)
-#: Postiz validates and stores a post before it answers.
-_CREATE_TIMEOUT = httpx.Timeout(60.0, connect=10.0)
-#: Postiz passes the file on to its storage before it answers.
+#: Postiz passes an upload on to its storage before it answers.
 _UPLOAD_TIMEOUT = httpx.Timeout(60.0, connect=10.0, read=600.0)
+
+#: Longest time for a whole call. A server that sends one byte per second never
+#: exceeds the timeouts above.
+_DEADLINE_S = 30.0
+_CREATE_DEADLINE_S = 60.0
+_CHECK_DEADLINE_S = 10.0
+_UPLOAD_DEADLINE_S = 600.0
+#: Upload speed below which waiting makes no sense.
+_SLOWEST_BYTES_PER_S = 50_000
+
+#: Room for thousands of posts. Anything larger is not an answer of Postiz.
+_LARGEST_ANSWER = 16 * 1024**2
 
 _LONGEST_WAIT_S = 3600
 _LONGEST_ERROR = 500
@@ -122,6 +137,13 @@ class _CountingFile:
         return chunk
 
 
+@dataclass(frozen=True)
+class _Answer:
+    status: int
+    headers: httpx.Headers
+    body: bytes
+
+
 class PostizClient:
     def __init__(self, base_url: str, key: str) -> None:
         key = re.sub(r"^bearer\s+", "", key.strip(), flags=re.IGNORECASE)
@@ -129,27 +151,15 @@ class PostizClient:
         if not re.fullmatch(r"[\x21-\x7e]+", key):
             raise PublishError("key_invalid", "The key contains characters no key has.")
         self.base_url = base_url
-        self._http = httpx.Client(
-            # No redirects: the key must not travel to another server.
-            headers={"Authorization": key},
-            follow_redirects=False,
-            timeout=_TIMEOUT,
-        )
-
-    def __enter__(self) -> PostizClient:
-        return self
-
-    def __exit__(
-        self,
-        kind: type[BaseException] | None,
-        error: BaseException | None,
-        trace: TracebackType | None,
-    ) -> None:
-        self._http.close()
+        #: Identifies the account without revealing the key.
+        self.account = hashlib.sha256(f"{base_url} {key}".encode()).hexdigest()
+        self._key = key
 
     def check(self) -> None:
         """Raise unless this address is the Postiz API and accepts the key."""
-        answer = self._json(self._request("GET", "/is-connected"), code="bad_address")
+        answer = self._json(
+            self._request("GET", "/is-connected", deadline=_CHECK_DEADLINE_S), code="bad_address"
+        )
         if not isinstance(answer, dict) or answer.get("connected") is not True:
             raise PublishError("bad_address", "The server is not a Postiz API.")
 
@@ -182,6 +192,7 @@ class PostizClient:
                 "/upload",
                 files={"file": ("clip.mp4", counting, "video/mp4")},
                 timeout=_UPLOAD_TIMEOUT,
+                deadline=_UPLOAD_DEADLINE_S + size / _SLOWEST_BYTES_PER_S,
             )
         return _parse(TypeAdapter(Media), self._json(response))
 
@@ -212,9 +223,9 @@ class PostizClient:
                 }
             ],
         }
-        response = self._request("POST", "/posts", json=body, timeout=_CREATE_TIMEOUT)
+        response = self._request("POST", "/posts", json=body, deadline=_CREATE_DEADLINE_S)
         try:
-            created = _CREATED.validate_json(response.content)
+            created = _CREATED.validate_json(response.body)
             post_id = created[0].postId
         except (ValidationError, IndexError) as exc:
             raise PublishError(
@@ -232,24 +243,53 @@ class PostizClient:
 
     # -- plumbing ----------------------------------------------------------
 
-    def _request(self, method: str, path: str, **options: Any) -> httpx.Response:
+    def _request(
+        self, method: str, path: str, *, deadline: float | None = None, **options: Any
+    ) -> _Answer:
         try:
-            response = self._http.request(method, self.base_url + path, **options)
+            answer = asyncio.run(self._send(method, path, deadline or _DEADLINE_S, options))
         except (httpx.ConnectError, httpx.ConnectTimeout, httpx.UnsupportedProtocol) as exc:
             raise PublishError("unreachable", f"No connection ({type(exc).__name__}).") from None
-        except (httpx.HTTPError, httpx.InvalidURL) as exc:
+        except (httpx.HTTPError, httpx.InvalidURL, TimeoutError) as exc:
             raise PublishError(
                 "unreachable", f"The connection was lost ({type(exc).__name__}).", uncertain=True
             ) from None
-        if not response.is_success:
-            raise _refusal(response)
-        return response
+        if not 200 <= answer.status < 300:
+            raise _refusal(answer)
+        return answer
+
+    async def _send(
+        self, method: str, path: str, deadline: float, options: dict[str, Any]
+    ) -> _Answer:
+        # Its own event loop, because only there a call can be stopped at any point.
+        # With a transport of our own, httpx ignores the proxy settings of the
+        # computer: a proxy would see the key on its way to a private address.
+        private = is_private_host(urlsplit(self.base_url).hostname or "")
+        async with (
+            asyncio.timeout(deadline),
+            httpx.AsyncClient(
+                headers={"Authorization": self._key},
+                # No redirects: the key must not travel to another server.
+                follow_redirects=False,
+                timeout=options.pop("timeout", _TIMEOUT),
+                transport=httpx.AsyncHTTPTransport() if private else None,
+            ) as http,
+            http.stream(method, self.base_url + path, **options) as response,
+        ):
+            body = bytearray()
+            async for chunk in response.aiter_bytes():
+                body += chunk
+                if len(body) > _LARGEST_ANSWER:
+                    raise PublishError(
+                        "postiz_error", "The answer of the server is too large.", uncertain=True
+                    )
+            return _Answer(response.status_code, response.headers, bytes(body))
 
     @staticmethod
-    def _json(response: httpx.Response, *, code: str = "postiz_error") -> Any:
+    def _json(answer: _Answer, *, code: str = "postiz_error") -> Any:
         try:
-            return response.json()
-        except ValueError:
+            return json.loads(answer.body)
+        except (ValueError, RecursionError):
             raise PublishError(code, "The answer is not from the Postiz API.") from None
 
 
@@ -260,11 +300,11 @@ def _parse[T](adapter: TypeAdapter[T], value: Any) -> T:
         raise PublishError("postiz_error", "Postiz sent an answer in an unknown form.") from None
 
 
-def _refusal(response: httpx.Response) -> PublishError:
-    status = response.status_code
-    message = _message(response)
+def _refusal(answer: _Answer) -> PublishError:
+    status = answer.status
+    message = _message(answer)
     if status == 429:
-        wait = _seconds(response.headers.get("Retry-After")) or _LONGEST_WAIT_S
+        wait = _seconds(answer.headers.get("Retry-After")) or _LONGEST_WAIT_S
         return PublishError("rate_limited", "The hourly limit is reached.", retry_after_s=wait)
     if status in (401, 403):
         # Postiz always explains a refused key; anything else is another server.
@@ -284,10 +324,10 @@ def _refusal(response: httpx.Response) -> PublishError:
     return PublishError("postiz_error", f"Postiz failed with status {status}.", uncertain=True)
 
 
-def _message(response: httpx.Response) -> str:
+def _message(answer: _Answer) -> str:
     """The explanation of Postiz. It uses ``msg`` in some places, ``message`` in others."""
-    with suppress(ValueError):
-        body = response.json()
+    with suppress(ValueError, RecursionError):
+        body = json.loads(answer.body)
         if isinstance(body, dict):
             value = body.get("msg") or body.get("message") or ""
             text = "; ".join(map(str, value)) if isinstance(value, list) else str(value)
@@ -296,6 +336,6 @@ def _message(response: httpx.Response) -> str:
 
 
 def _seconds(value: str | None) -> int | None:
-    if value is None or not value.isdecimal():
+    if value is None or not re.fullmatch(r"[0-9]{1,9}", value):
         return None
     return min(int(value), _LONGEST_WAIT_S)

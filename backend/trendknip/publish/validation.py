@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any
 
-from pydantic import AwareDatetime, BaseModel, Field
+from pydantic import AfterValidator, AwareDatetime, BaseModel, Field
 
 from ..db import publish_store, rights_store, store
 from ..db.models import Clip
@@ -14,22 +15,37 @@ from ..db.publish_store import Mode
 from ..db.rights_store import Rights
 from . import exports
 from .client import MAX_UPLOAD_BYTES, RemoteChannel
-from .providers import PROVIDERS, Provider, invalid_settings, text_length
+from .providers import PROVIDERS, Provider, clean, invalid_settings, text_length
 
 #: Index of problems that are about the request as a whole.
 WHOLE_REQUEST = -1
 
+FARTHEST = timedelta(days=365)
+
+#: Also half a character: a database cannot store it, and Postiz cannot read it.
+_UNUSABLE = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ud800-\udfff]")
+
+#: Settings that make a platform drop the text, and the attribution with it.
+_WITHOUT_TEXT = {"post_type": "story", "content_posting_method": "UPLOAD"}
+
+
+def _printable(text: str) -> str:
+    if _UNUSABLE.search(text):
+        raise ValueError("Control characters are not allowed.")
+    return text
+
+
+_Text = Annotated[str, Field(max_length=100_000), AfterValidator(_printable)]
+Id = Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{1,100}$")]
 _Add = Callable[..., None]
-_Text = Annotated[str, Field(max_length=100_000)]
 
 
 class PublishItem(BaseModel):
-    clip_id: str
-    integration_id: str
+    clip_id: Id
+    integration_id: Id
     #: The final text, hashtags and attribution included.
     content: _Text
     title: _Text = ""
-    attribution: _Text = ""
     settings: dict[str, Any] = Field(default_factory=dict)
 
 
@@ -61,26 +77,54 @@ def in_past(moment: str) -> bool:
 
 def rights_of(clip: Clip) -> Rights | None:
     job = store.get_job(clip.job_id)
-    return rights_store.get_rights(job.source_id) if job else None
+    return rights_store.get(job.source_id) if job else None
 
 
-def needs_attribution(rights: Rights) -> bool:
-    """Creative Commons always; a permission only when that was agreed."""
-    return rights.basis == "creative_commons" or (
-        rights.basis == "permission" and bool(rights.attribution.strip())
-    )
+def attribution_for(rights: Rights | None, provider: str) -> str:
+    """The attribution that has to be in the text, or nothing.
+
+    Creative Commons always needs one, a permission only when that was agreed.
+    """
+    if rights is None or rights.basis == "own":
+        return ""
+    return clean(rights.attribution, PROVIDERS[provider])
 
 
 def find_problems(request: PublishRequest, channels: list[RemoteChannel]) -> list[Problem]:
-    problems: list[Problem] = []
-    moment = request.moment()
-    if request.mode == "schedule" and moment is None:
-        problems.append(Problem(index=WHOLE_REQUEST, field="scheduled_at", code="date_required"))
-    elif request.mode == "schedule" and moment is not None and in_past(moment):
-        problems.append(Problem(index=WHOLE_REQUEST, field="scheduled_at", code="date_in_past"))
+    problems = date_problems(request)
+    # A date that cannot be used can also not be compared or stored.
+    moment = None if problems else request.moment()
+    problems += content_problems(request, channels)
 
-    by_id = {channel.id: channel for channel in channels}
     seen: set[tuple[str, str]] = set()
+    for index, item in enumerate(request.items):
+        clip = store.get_clip(item.clip_id)
+        if clip is not None:
+            problems += _export_problems(index, clip)
+        key = (item.clip_id, item.integration_id)
+        if key in seen or _already_there(item, request.mode, moment):
+            problems.append(Problem(index=index, field="integration_id", code="duplicate"))
+        seen.add(key)
+    return problems
+
+
+def date_problems(request: PublishRequest) -> list[Problem]:
+    if request.mode == "now":
+        return []
+    code = None
+    if request.scheduled_at is None:
+        code = "date_required" if request.mode == "schedule" else None
+    elif request.scheduled_at > datetime.now(UTC) + FARTHEST:
+        code = "date_too_far"
+    elif request.scheduled_at <= datetime.now(UTC) and request.mode == "schedule":
+        code = "date_in_past"
+    return [Problem(index=WHOLE_REQUEST, field="scheduled_at", code=code)] if code else []
+
+
+def content_problems(request: PublishRequest, channels: list[RemoteChannel]) -> list[Problem]:
+    """What is wrong with the clips, rights, channels, texts, and settings."""
+    problems: list[Problem] = []
+    by_id = {channel.id: channel for channel in channels}
     material_of_others = False
 
     for index, item in enumerate(request.items):
@@ -89,17 +133,12 @@ def find_problems(request: PublishRequest, channels: list[RemoteChannel]) -> lis
             problems.append(Problem(index=index, field=field, code=code, limit=limit))
 
         clip = store.get_clip(item.clip_id)
+        rights = rights_of(clip) if clip else None
         if clip is None or clip.status not in ("kept", "exported"):
             add("clip_id", "clip_not_approved")
-        if clip is not None:
-            _check_file(clip, add)
-            rights = rights_of(clip)
-            if rights is None:
-                add("clip_id", "rights_required")
-            else:
-                material_of_others = material_of_others or rights.basis != "own"
-                if needs_attribution(rights) and not _contains(item.content, item.attribution):
-                    add("attribution", "attribution_required")
+        if clip is not None and rights is None:
+            add("clip_id", "rights_required")
+        material_of_others = material_of_others or (rights is not None and rights.basis != "own")
 
         channel = by_id.get(item.integration_id)
         if channel is None or channel.disabled or channel.refreshNeeded:
@@ -107,14 +146,10 @@ def find_problems(request: PublishRequest, channels: list[RemoteChannel]) -> lis
         elif channel.identifier not in PROVIDERS:
             add("integration_id", "channel_unsupported")
         else:
+            _check_attribution(item, rights, channel.identifier, add)
             _check_texts(item, PROVIDERS[channel.identifier], add)
             for name in invalid_settings(channel.identifier, item.settings):
                 add(f"settings.{name}", "setting_required")
-
-        key = (item.clip_id, item.integration_id)
-        if key in seen or _already_there(item, request.mode, moment):
-            add("integration_id", "duplicate")
-        seen.add(key)
 
     if material_of_others and not request.own_contribution.strip():
         problems.append(
@@ -123,13 +158,27 @@ def find_problems(request: PublishRequest, channels: list[RemoteChannel]) -> lis
     return problems
 
 
-def _check_file(clip: Clip, add: _Add) -> None:
-    export = exports.current(clip.id)
-    if export is None:
-        if exports.render is None:
-            add("clip_id", "not_exported")
-    elif export.size_bytes > MAX_UPLOAD_BYTES:
-        add("clip_id", "file_too_large", MAX_UPLOAD_BYTES)
+def _export_problems(index: int, clip: Clip) -> list[Problem]:
+    export = exports.current(clip)
+    if export is None and not exports.can_render(clip):
+        return [Problem(index=index, field="clip_id", code="not_exported")]
+    if export is not None and export.size_bytes > MAX_UPLOAD_BYTES:
+        limit = MAX_UPLOAD_BYTES
+        return [Problem(index=index, field="clip_id", code="file_too_large", limit=limit)]
+    return []
+
+
+def _check_attribution(item: PublishItem, rights: Rights | None, provider: str, add: _Add) -> None:
+    wanted = attribution_for(rights, provider)
+    if not wanted:
+        if rights is not None and rights.basis == "creative_commons":
+            add("attribution", "attribution_required")
+        return
+    if wanted not in " ".join(item.content.split()):
+        add("attribution", "attribution_required")
+    for name, value in _WITHOUT_TEXT.items():
+        if item.settings.get(name) == value:
+            add(f"settings.{name}", "attribution_not_shown")
 
 
 def _check_texts(item: PublishItem, provider: Provider, add: _Add) -> None:
@@ -147,11 +196,6 @@ def _check_texts(item: PublishItem, provider: Provider, add: _Add) -> None:
         add("title", "title_too_long", provider.title_limit)
     if any(char in title for char in provider.forbidden):
         add("title", "forbidden_characters")
-
-
-def _contains(content: str, attribution: str) -> bool:
-    wanted = " ".join(attribution.split())
-    return bool(wanted) and wanted in " ".join(content.split())
 
 
 def _already_there(item: PublishItem, mode: str, moment: str | None) -> bool:

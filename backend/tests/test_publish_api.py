@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import json
+import time
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -16,6 +19,7 @@ from trendknip import config, paths
 from trendknip.db import publish_store, rights_store, store
 from trendknip.db.models import Transcript as TranscriptRow
 from trendknip.pipeline.transcript import Transcript, Word
+from trendknip.publish import client as postiz_client
 from trendknip.publish.sender import sender
 
 
@@ -73,7 +77,7 @@ def test_channels_without_a_key(client: TestClient) -> None:
 
 def test_suggest(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     by = "Bron: Kanaal, CC BY"
-    monkeypatch.setattr(rights_store, "get_rights", lambda _: rights("creative_commons", by))
+    monkeypatch.setattr(rights_store, "get", lambda _: rights("creative_commons", by))
     clip = make_clip(title="Vertrouwen", hook="Kijk hier", start_word=1, end_word=2)
     file = paths.job_work_dir(clip.job_id) / "transcript.json"
     words = [Word(text, i, i + 1) for i, text in enumerate(["Buiten", "Klanten", "klanten"])]
@@ -129,7 +133,9 @@ def test_posting_now_needs_a_confirmation(client: TestClient, fake_postiz: FakeP
 
 
 def test_problems_come_with_the_refusal(client: TestClient) -> None:
-    response = client.post("/api/publish", json=request(make_clip(exported=False)))
+    response = client.post(
+        "/api/publish", json=request(make_clip(exported=False, source_kept=False))
+    )
 
     assert (response.status_code, code(response)) == (422, "validation_failed")
     assert response.json()["detail"]["problems"][0]["code"] == "not_exported"
@@ -144,7 +150,7 @@ def test_retry_and_confirm(client: TestClient, fake_postiz: FakePostiz) -> None:
     response = client.post(url)
     assert (response.status_code, code(response)) == (409, "unknown_outcome")
 
-    assert client.post(url, json={"confirmed": True}).status_code == 200
+    assert client.post(url, json={"accept": ["unknown_outcome"]}).status_code == 200
     sender.wait()
     assert len(fake_postiz.posts) == 1
 
@@ -203,3 +209,101 @@ def test_progress_during_the_upload(client: TestClient, fake_postiz: FakePostiz)
     sender.wait()
 
     assert seen == [1]
+
+
+def test_retry_names_the_publication_in_the_way(
+    client: TestClient, fake_postiz: FakePostiz
+) -> None:
+    clip = make_clip()
+    fake_postiz.answer("POST /posts", 400, {"message": "x"}, phase="received")
+    [failed] = client.post("/api/publish", json=request(clip)).json()
+    sender.wait()
+    [again] = client.post("/api/publish", json=request(clip)).json()
+    sender.wait()
+
+    response = client.post(f"/api/publish/{failed['id']}/retry", json={"accept": ["duplicate"]})
+
+    assert (response.status_code, code(response)) == (409, "duplicate")
+    assert response.json()["detail"]["publication_id"] == again["id"]
+
+
+def test_retry_reports_problems(client: TestClient, fake_postiz: FakePostiz) -> None:
+    clip = make_clip()
+    fake_postiz.answer("POST /posts", 400, {"message": "x"}, phase="received")
+    [failed] = client.post("/api/publish", json=request(clip)).json()
+    sender.wait()
+    store.update_clip(clip.id, status="discarded")
+
+    response = client.post(f"/api/publish/{failed['id']}/retry")
+
+    assert (response.status_code, code(response)) == (422, "validation_failed")
+    assert response.json()["detail"]["problems"][0]["code"] == "clip_not_approved"
+
+
+def test_deleting_what_is_online(client: TestClient, fake_postiz: FakePostiz) -> None:
+    [created] = client.post("/api/publish", json=request(make_clip(), mode="now")).json()
+    sender.wait()
+    fake_postiz.posts[0] |= {"state": "PUBLISHED", "releaseURL": "https://youtu.be/x"}
+    url = f"/api/publish/{created['id']}"
+
+    response = client.delete(url)
+
+    assert (response.status_code, code(response)) == (409, "already_published")
+    found = response.json()["detail"]["publication"]
+    assert (found["status"], found["remote_url"]) == ("published", "https://youtu.be/x")
+    assert client.delete(url, params={"local_only": True}).status_code == 204
+    assert len(fake_postiz.posts) == 1
+
+
+@pytest.mark.parametrize(
+    ("field", "text"),
+    [("content", "a\ud800b"), ("content", "a\x00b"), ("title", "a\x1bb"), ("clip_id", "\ud800")],
+)
+def test_unusable_text_is_refused_neatly(client: TestClient, field: str, text: str) -> None:
+    payload = request(make_clip(), {**LINKEDIN, field: text})
+
+    # json.dumps writes the lone surrogate as an escape, like a browser does.
+    response = client.post(
+        "/api/publish/validate",
+        content=json.dumps(payload),
+        headers={"Content-Type": "application/json"},
+    )
+
+    assert (response.status_code, code(response)) == (422, "invalid_request")
+    assert response.json()["detail"]["fields"] == [f"items.0.{field}"]
+
+
+def test_dates_out_of_range(client: TestClient) -> None:
+    params = {"from": "0001-01-01T00:00:00+05:00"}
+
+    assert client.get("/api/publish/calendar", params=params).status_code == 422
+
+
+def test_a_slow_postiz_does_not_stop_the_app(
+    client: TestClient, fake_postiz: FakePostiz, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(postiz_client, "_DEADLINE_S", 1.5)
+    [created] = client.post("/api/publish", json=request(make_clip(), mode="schedule")).json()
+    sender.wait()
+    stop = fake_postiz.trickle("GET /integrations")
+
+    def refresh(_: int) -> str:
+        return code(client.get("/api/publish/calendar", params={"refresh": True}))
+
+    with ThreadPoolExecutor(12) as pool:
+        started = time.monotonic()
+        answers = pool.map(refresh, range(12))
+        time.sleep(0.3)
+
+        # Meanwhile everything local answers at once.
+        assert client.get("/api/settings").status_code == 200
+        assert client.get("/api/publish/calendar").status_code == 200
+        url = f"/api/publish/{created['id']}"
+        assert client.delete(url, params={"local_only": True}).status_code == 204
+        assert time.monotonic() - started < 1.2
+
+        assert set(answers) == {"unreachable"}
+    # One call for all of them, stopped at the deadline.
+    assert time.monotonic() - started < 4
+    assert fake_postiz.count("GET /integrations") == 2
+    stop.set()

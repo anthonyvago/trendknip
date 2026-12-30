@@ -32,6 +32,7 @@ CREATE TABLE publications (
     error_code        TEXT,
     error             TEXT,
     retry_at          TEXT,
+    failed_at         TEXT,
     created_at        TEXT NOT NULL
 );
 CREATE INDEX idx_publications_batch ON publications(batch_id);

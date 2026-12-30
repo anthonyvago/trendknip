@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ipaddress
+import re
 from urllib.parse import urlsplit
 
 from .errors import PublishError
@@ -11,8 +12,21 @@ CLOUD_URL = "https://api.postiz.com/public/v1"
 
 API_PATH = "/public/v1"
 _LOCAL_SUFFIXES = (".localhost", ".local", ".lan", ".internal", ".home.arpa")
-#: Used by home VPNs such as Tailscale. Python does not count it as private.
-_SHARED_NETWORK = ipaddress.ip_network("100.64.0.0/10")
+
+#: Written out, because ``is_private`` in Python also covers ranges that lead to the
+#: internet, such as 6to4 addresses.
+_PRIVATE_NETWORKS = [
+    ipaddress.ip_network(network)
+    for network in (
+        *("127.0.0.0/8", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16"),
+        "100.64.0.0/10",  # home VPNs such as Tailscale
+        *("::1/128", "fc00::/7", "fe80::/10"),
+    )
+]
+
+#: A name whose last part is a number is an IPv4 address in disguise: 127.1,
+#: 010.8.8.8, 134744072, and 0x08080808 all lead somewhere.
+_NUMERIC_NAME = re.compile(r"(?:^|\.)(?:[0-9]+|0x[0-9a-f]*)\.?$", re.IGNORECASE)
 
 
 def is_private_host(host: str) -> bool:
@@ -20,8 +34,11 @@ def is_private_host(host: str) -> bool:
     try:
         address = ipaddress.ip_address(host)
     except ValueError:
-        return "." not in host or host.endswith(_LOCAL_SUFFIXES)
-    return address.is_private or (address.version == 4 and address in _SHARED_NETWORK)
+        name = host.lower().rstrip(".")
+        return name.isascii() and ("." not in name or name.endswith(_LOCAL_SUFFIXES))
+    if isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped is not None:
+        address = address.ipv4_mapped
+    return any(address in network for network in _PRIVATE_NETWORKS)
 
 
 def candidates(pasted: str) -> list[str]:
@@ -42,6 +59,7 @@ def candidates(pasted: str) -> list[str]:
         or parts.scheme not in ("http", "https")
         or parts.username is not None
         or any(char.isspace() for char in text)
+        or _is_disguised(host)
     ):
         raise PublishError("bad_address", "This is not a web address.")
 
@@ -61,3 +79,11 @@ def candidates(pasted: str) -> list[str]:
         paths += [f"{prefix}/api{API_PATH}", f"{prefix}{API_PATH}"]
 
     return [f"{scheme}://{server}{path}" for scheme in schemes for path in dict.fromkeys(paths)]
+
+
+def _is_disguised(host: str) -> bool:
+    try:
+        ipaddress.ip_address(host)
+    except ValueError:
+        return _NUMERIC_NAME.search(host) is not None
+    return False

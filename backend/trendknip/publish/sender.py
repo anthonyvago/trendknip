@@ -37,22 +37,32 @@ log = logging.getLogger(__name__)
 
 class Sender:
     def __init__(self) -> None:
-        self._lock = threading.Lock()
+        #: Guards every "check, then act" on publications. Never held while waiting
+        #: for Postiz, because one slow server would then stop everything.
+        self.lock = threading.RLock()
         self._turn = threading.Lock()
         self._active: set[str] = set()
         self._progress: dict[str, float] = {}
-        #: Per server: it refuses new posts until this moment.
+        #: Per account: Postiz refuses new posts until this moment.
         self._blocked_until: dict[str, datetime] = {}
 
     def is_active(self, publication_id: str) -> bool:
+        """Whether something is working on this publication right now."""
         return publication_id in self._active
 
     def progress(self, publication_id: str) -> float | None:
         return self._progress.get(publication_id)
 
-    def submit(self, publication_ids: list[str]) -> None:
-        with self._lock:
-            self._active.update(publication_ids)
+    def claim(self, publication_ids: list[str]) -> None:
+        """Reserve publications for one task, under :attr:`lock`."""
+        self._active.update(publication_ids)
+
+    def release(self, publication_id: str) -> None:
+        with self.lock:
+            self._active.discard(publication_id)
+
+    def start(self, publication_ids: list[str]) -> None:
+        """Send claimed publications in the background, and release them."""
         threading.Thread(
             target=self._run, args=(publication_ids,), name="publish", daemon=True
         ).start()
@@ -69,12 +79,15 @@ class Sender:
         try:
             with self._turn:
                 for publication_id in publication_ids:
-                    self.send(publication_id)
-                    with self._lock:
-                        self._active.discard(publication_id)
+                    try:
+                        self.send(publication_id)
+                    except Exception as exc:
+                        # The database refused even the failure. The rest must go on;
+                        # this one shows up as interrupted when it is read again.
+                        log.error("Could not store a failure: %s", type(exc).__name__)
+                    finally:
+                        self.release(publication_id)
         finally:
-            with self._lock:
-                self._active.difference_update(publication_ids)
             db.reset_connections()
 
     def send(self, publication_id: str) -> None:
@@ -83,9 +96,9 @@ class Sender:
         if publication is None:
             return
         try:
-            with connect() as client:
-                media = self._upload(client, publication)
-                self._create(client, publication, media)
+            client = connect()
+            media = self._upload(client, publication)
+            self._create(client, publication, media)
         except PublishError as exc:
             self._fail(publication, exc)
         except Exception as exc:
@@ -123,7 +136,7 @@ class Sender:
         # Postiz publishes a post with a date in the past right away.
         if publication.mode == "schedule" and in_past(publication.scheduled_at or utcnow()):
             raise PublishError("date_in_past", "The planned time passed before this was sent.")
-        self._respect_limit(client.base_url)
+        self._respect_limit(client.account)
 
         settings = post_settings(publication.provider, publication.title, publication.settings)
         publish_store.mark_create_started(publication.id)
@@ -143,7 +156,7 @@ class Sender:
                 return
             publish_store.update(publication.id, create_started_at=None)
             if exc.retry_after_s is not None:
-                exc.retry_at = self._block(client.base_url, exc.retry_after_s)
+                exc.retry_at = self._block(client.account, exc.retry_after_s)
             raise
 
         publish_store.update(
@@ -152,7 +165,7 @@ class Sender:
             remote_post_id=post_id,
         )
         if wait is not None:
-            self._block(client.base_url, wait)
+            self._block(client.account, wait)
 
     def _settle(self, client: PostizClient, publication: Publication) -> None:
         """The call to create the post broke off: look whether it worked anyway."""
@@ -166,13 +179,13 @@ class Sender:
             )
         adopt(publication, post)
 
-    def _respect_limit(self, server: str) -> None:
-        until = self._blocked_until.get(server)
+    def _respect_limit(self, account: str) -> None:
+        until = self._blocked_until.get(account)
         if until is not None and until > datetime.now(UTC):
             raise PublishError("rate_limited", "The hourly limit is reached.", retry_at=until)
 
-    def _block(self, server: str, seconds: int) -> datetime:
-        self._blocked_until[server] = until = datetime.now(UTC) + timedelta(seconds=seconds)
+    def _block(self, account: str, seconds: int) -> datetime:
+        self._blocked_until[account] = until = datetime.now(UTC) + timedelta(seconds=seconds)
         return until
 
     @staticmethod
@@ -183,6 +196,7 @@ class Sender:
             error_code=error.code,
             error=error.message,
             retry_at=error.retry_at and error.retry_at.isoformat(timespec="seconds"),
+            failed_at=utcnow(),
         )
 
 

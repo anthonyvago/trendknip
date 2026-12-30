@@ -6,7 +6,7 @@ import re
 from collections import Counter
 from dataclasses import dataclass
 
-from .providers import PROVIDERS, text_length
+from .providers import PROVIDERS, clean, text_length
 
 #: Common words of at least five letters that say nothing about the subject.
 _COMMON = {
@@ -58,10 +58,7 @@ def suggest(
     attribution: str = "",
 ) -> Suggestion:
     limits = PROVIDERS[provider]
-    allowed = str.maketrans("", "", limits.forbidden)
-    title, hook, attribution = (
-        " ".join(text.translate(allowed).split()) for text in (title, hook, attribution)
-    )
+    title, hook, attribution = (clean(line, limits) for line in (title, hook, attribution))
 
     if limits.title_limit is not None:
         title = title or hook

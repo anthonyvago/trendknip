@@ -2,37 +2,57 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from pathlib import Path
 
 from ..db import store
-from ..db.models import Export
+from ..db.models import Clip, Export
+from ..jobs import exports as export_jobs
+from ..pipeline import editing
 from .errors import PublishError
 
-#: Renders a clip and returns the finished export. The part that owns the export
-#: tasks sets this. While it is None, a clip has to be exported before publishing.
-render: Callable[[str], Export] | None = None
 
-
-def current(clip_id: str) -> Export | None:
-    """The newest export that still exists and was made after the last edit."""
-    edit = store.get_clip_edit(clip_id)
-    for export in store.list_exports(clip_id):
-        if edit is not None and export.created_at < edit.updated_at:
-            return None
-        if Path(export.path).is_file():
+def current(clip: Clip) -> Export | None:
+    """The newest export that shows the clip as it is now."""
+    for export in store.list_exports(clip.id):
+        if is_intact(export) and is_current(export, clip):
             return export
     return None
 
 
+def is_intact(export: Export) -> bool:
+    """Whether the file is still the one that was exported."""
+    path = Path(export.path)
+    return path.is_file() and path.stat().st_size == export.size_bytes
+
+
+def is_current(export: Export, clip: Clip) -> bool:
+    edit = editing.edit_for(clip, store.get_job(clip.job_id))
+    return export_jobs.is_current(export, clip, edit)
+
+
+def can_render(clip: Clip) -> bool:
+    job = store.get_job(clip.job_id)
+    source = store.get_source(job.source_id) if job else None
+    return source is not None and Path(source.path).is_file()
+
+
 def ensure(clip_id: str, export_id: str) -> Export:
-    """The export chosen when publishing, or else a current one, rendered if needed."""
-    chosen = store.get_export(export_id)
-    if chosen is not None and Path(chosen.path).is_file():
+    """The export chosen when publishing. Without one, the clip is exported first."""
+    if export_id:
+        chosen = store.get_export(export_id)
+        if chosen is None or not is_intact(chosen):
+            raise PublishError("export_changed", "The exported video is gone or was changed.")
         return chosen
-    export = current(clip_id)
-    if export is None and render is not None and store.get_clip(clip_id) is not None:
-        export = render(clip_id)
-    if export is None:
-        raise PublishError("not_exported", "The exported video no longer exists.")
-    return export
+
+    clip = store.get_clip(clip_id)
+    if clip is None:
+        raise PublishError("not_exported", "The clip no longer exists.")
+    export = current(clip)
+    if export is not None:
+        return export
+    try:
+        return export_jobs.render_clip(clip_id)
+    except RuntimeError as exc:
+        # A missing source, a failed render, or an export the user cancelled.
+        code = getattr(exc, "code", "not_exported")
+        raise PublishError(code, "The clip could not be exported.") from exc
