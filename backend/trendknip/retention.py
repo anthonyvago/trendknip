@@ -15,13 +15,18 @@ from .jobs.previews import PREVIEW_NAME, previews
 
 log = logging.getLogger(__name__)
 
+#: How long a choice of rights waits for an analysis that did not start.
+UNUSED_CHOICE = timedelta(days=1)
+
 
 def clean_up(now: datetime | None = None) -> None:
-    """Remove the source files that nobody used for a while."""
+    """Remove what no longer may or needs to be kept."""
+    now = now or datetime.now(UTC)
+    rights_store.delete_never_started((now - UNUSED_CHOICE).isoformat(timespec="seconds"))
     days = config.load().imports.delete_sources_after_days
     if days is None:
         return
-    limit = (now or datetime.now(UTC)) - timedelta(days=days)
+    limit = now - timedelta(days=days)
     for source in rights_store.list_unused_since(limit.isoformat(timespec="seconds")):
         if not exports.is_busy_with(source.id):
             _remove_file(source)

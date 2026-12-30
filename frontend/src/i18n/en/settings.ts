@@ -61,6 +61,11 @@ const settings: Record<keyof typeof nl, string> = {
   'settings.secret.remove_text':
     'The app can no longer use this service. To continue later, you will need the key again.',
   'settings.secret.remove_confirm': 'Remove key',
+  'settings.secret.elsewhere':
+    'Your stored key belongs to {stored}. The app does not send it to {current}. Paste the key for {current} below. It replaces the stored key.',
+  'settings.secret.remove_other': 'Remove the stored key',
+  'settings.secret.address_first':
+    'Fill in the address of the server first. Then you can add the key for it.',
   'settings.test.running': 'Testing…',
 
   // Appearance
@@ -69,10 +74,13 @@ const settings: Record<keyof typeof nl, string> = {
   'settings.language.system': 'Language of your computer',
   'settings.theme': 'Theme',
 
+  'settings.return': 'Back',
+  'settings.return.video': 'Back to the video',
+
   // Trends
   'settings.youtube.key': 'YouTube key',
   'settings.youtube.why':
-    'With a free key from Google, the app fetches popular videos. Without a key you can still work with your own files.',
+    'With it, the app fetches popular videos. You make the key for free at Google, the owner of YouTube. Without a key you can still work with your own files.',
   'settings.youtube.how': 'How do I get a key?',
   'settings.youtube.step1': '1. Create a project',
   'settings.youtube.step1.text':
@@ -93,15 +101,15 @@ const settings: Record<keyof typeof nl, string> = {
   'settings.youtube.test.ok': 'The key works.',
   'settings.youtube.test.key_missing': 'There is no key yet. Paste it above.',
   'settings.youtube.test.key_invalid':
-    'Google does not recognise this key. Copy it again and choose Replace.',
+    'YouTube does not recognise this key. Copy it again and choose Replace.',
   'settings.youtube.test.api_not_enabled':
     'The key is right, but the YouTube Data API is still off. Follow step 2 of the guide and wait a few minutes.',
   'settings.youtube.test.quota_exceeded':
     'The key works, but you have reached the limit for today. You can continue tomorrow.',
   'settings.youtube.test.youtube_error':
-    'Google does not give a usable answer right now. Your key may be fine. Try again later.',
+    'Not tested yet: YouTube does not give a usable answer right now. Your key may be fine. Try again later.',
   'settings.youtube.test.offline':
-    'Google cannot be reached. Check your internet connection and try again.',
+    'Not tested yet: YouTube cannot be reached. Check your internet connection and try again.',
   'settings.discover.feed': 'Which videos',
   'settings.discover.region': 'Country',
   'settings.discover.region.help': 'You see what is popular there.',

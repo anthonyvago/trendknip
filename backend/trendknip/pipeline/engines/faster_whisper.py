@@ -4,9 +4,12 @@ from __future__ import annotations
 
 import logging
 import os
+import sys
 import wave
 from collections.abc import Callable
 from pathlib import Path
+from types import ModuleType
+from typing import Any
 
 import numpy as np
 
@@ -14,6 +17,7 @@ from ... import system
 from ...config import WhisperSettings
 from ...cuda import ensure_cuda_libraries
 from ...errors import JobCancelled
+from ...privacy import load_onnxruntime
 from ...system import GPUInfo
 from ..transcript import Segment, Transcript, Word
 
@@ -91,13 +95,10 @@ def _run(
     on_progress: Callable[[float], None],
     cancelled: Callable[[], bool],
 ) -> Transcript:
-    # Must happen before faster-whisper pulls in CTranslate2, which resolves its
-    # CUDA dependencies at import.
-    ensure_cuda_libraries()
-    from faster_whisper import WhisperModel
+    whisper_model = import_whisper()
 
     log.info("Transcribing with %s on %s (%s).", model.name, device, compute_type)
-    whisper = WhisperModel(
+    whisper = whisper_model(
         str(model),
         device=device,
         compute_type=compute_type,
@@ -139,12 +140,28 @@ def _run(
     return transcript
 
 
-def _load_audio(path: Path) -> np.ndarray:
-    """Read a 16 kHz mono WAV file.
+def import_whisper() -> Any:
+    """Import faster-whisper, which takes some preparation, and return its model class."""
+    # Before faster-whisper pulls in CTranslate2, which looks for CUDA at import.
+    ensure_cuda_libraries()
+    _stand_in_for_pyav()
+    load_onnxruntime()  # finds the parts with speech
+    from faster_whisper import WhisperModel
 
-    faster-whisper can open files itself, but its reader breaks with current
-    versions of PyAV.
+    return WhisperModel
+
+
+def _stand_in_for_pyav() -> None:
+    """Let faster-whisper import PyAV, which the app does not ship.
+
+    It only uses PyAV to open files, and here it always gets samples. PyAV would add a
+    second FFmpeg of 100 MB with GPL parts, inside this process instead of next to it.
     """
+    sys.modules.setdefault("av", ModuleType("av"))
+
+
+def _load_audio(path: Path) -> np.ndarray:
+    """Read a 16 kHz mono WAV file."""
     with wave.open(str(path)) as audio:
         samples = np.frombuffer(audio.readframes(audio.getnframes()), dtype="<i2")
     return samples.astype(np.float32) / 32768

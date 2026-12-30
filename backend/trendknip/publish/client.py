@@ -18,12 +18,12 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import Any, BinaryIO, Literal
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote
 
 import httpx
 from pydantic import AwareDatetime, BaseModel, TypeAdapter, ValidationError
 
-from .address import is_private_host
+from ..addresses import is_private
 from .errors import PublishError
 
 #: Largest video Postiz accepts, on every installation.
@@ -266,7 +266,7 @@ class PostizClient:
         # Its own event loop, because only there a call can be stopped at any point.
         # With a transport of our own, httpx ignores the proxy settings of the
         # computer: a proxy would see the key on its way to a private address.
-        private = is_private_host(urlsplit(self.base_url).hostname or "")
+        private = is_private(self.base_url)
         async with (
             asyncio.timeout(deadline),
             httpx.AsyncClient(

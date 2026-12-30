@@ -70,11 +70,12 @@ export function Youtube() {
 export function Done({ setup }: { setup: SetupState }) {
   const { t } = useI18n()
   const { settings } = useSave()
-  const items: { label: MessageKey; ready: boolean; text: MessageKey }[] = [
+  const items: { label: MessageKey; ready: boolean; wrong?: boolean; text: MessageKey }[] = [
     {
       label: 'onboarding.youtube.step',
-      ready: setup.youtube,
-      text: setup.youtube ? 'onboarding.done.youtube' : 'onboarding.done.no_youtube',
+      ready: setup.youtube === 'ok',
+      wrong: setup.youtube === 'refused',
+      text: `onboarding.done.youtube_${setup.youtube ?? 'none'}`,
     },
     {
       label: 'onboarding.ai.step',
@@ -89,10 +90,10 @@ export function Done({ setup }: { setup: SetupState }) {
   ]
   return (
     <dl className="divide-y divide-line border-y border-line">
-      {items.map(({ label, ready, text }) => (
+      {items.map(({ label, ready, wrong, text }) => (
         <div key={label} className="grid grid-cols-[11rem_1fr] gap-4 py-3 text-sm">
           <dt className="font-medium">{t(label)}</dt>
-          <dd className={ready ? 'text-good' : 'text-muted'}>{t(text)}</dd>
+          <dd className={ready ? 'text-good' : wrong ? 'text-bad' : 'text-muted'}>{t(text)}</dd>
         </div>
       ))}
     </dl>

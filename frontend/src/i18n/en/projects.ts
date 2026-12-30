@@ -34,11 +34,6 @@ const projects: Record<keyof typeof nl, string> = {
 
   'projects.start': 'Find highlights',
   'projects.method.quick': 'Without AI',
-  'projects.method.quick.help':
-    'The app picks moments by sentence length, pace, questions, and pauses. It is quick and everything stays on your computer.',
-  'projects.method.ai': 'With {name}',
-  'projects.method.ai.help': 'The AI model reads the transcript and picks the strongest moments.',
-  'projects.method.change': 'Choose another method',
   'projects.subtitles': 'Subtitle file (.srt)',
   'projects.subtitles.help':
     'Already have one? The app then skips transcribing. The timing of each word is less precise.',

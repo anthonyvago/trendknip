@@ -78,15 +78,15 @@ def add_export(clip_id: str, *, size: int = 1000) -> Export:
     clip = store.get_clip(clip_id)
     assert clip is not None
     edit = editing.edit_for(clip, store.get_job(clip.job_id))
+    style = get_style(edit.caption_style)
+    loudness = config.load().export.loudness_lufs
     return store.create_export(
         Export(
             id=new_id(),
             clip_id=clip_id,
             path=str(file),
             size_bytes=size,
-            fingerprint=export_jobs.fingerprint(
-                clip, edit, get_style(edit.caption_style), config.load().export.loudness_lufs
-            ),
+            fingerprint=export_jobs.fingerprint(clip, edit, style, loudness),
         )
     )
 

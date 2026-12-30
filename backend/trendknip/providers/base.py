@@ -19,7 +19,6 @@ failures into successes. That loop lives here so every provider inherits it.
 from __future__ import annotations
 
 import hashlib
-import ipaddress
 import json
 import logging
 import re
@@ -28,10 +27,11 @@ from collections.abc import Awaitable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
+from .. import addresses
+from ..config import DEFAULT_ADDRESSES
 from ..errors import JobError
 
 log = logging.getLogger(__name__)
@@ -180,8 +180,21 @@ class LLMProvider(ABC):
         self.base_url = base_url
 
     @property
+    def address(self) -> str:
+        return self.base_url or DEFAULT_ADDRESSES[self.name]
+
+    @property
     def requires_key(self) -> bool:
         return True
+
+    def _http_options(self) -> dict[str, Any]:
+        """Settings for the HTTP client of every provider.
+
+        A redirect would pass the transcript, and for some services the key, on to a
+        server nobody chose. A proxy from the settings of the computer has no business
+        between the app and an address in the user's own network.
+        """
+        return {"follow_redirects": False, "trust_env": not addresses.is_private(self.address)}
 
     # -- to implement ------------------------------------------------------
 
@@ -204,8 +217,12 @@ class LLMProvider(ABC):
             raise ProviderError("ai_no_key", f"No API key is set for {self.name}.")
         if self.api_key and not is_possible_key(self.api_key):
             raise ProviderError("ai_bad_key", f"The key for {self.name} has impossible characters.")
-        if self.base_url and _host(self.base_url) is None:
-            raise ProviderError("ai_unreachable", f"The address for {self.name} is not valid.")
+        try:
+            addresses.check(self.address)
+        except addresses.AddressError as exc:
+            raise ProviderError(
+                "ai_unreachable", f"The address for {self.name} is not usable: {exc}"
+            ) from exc
 
     def check_ready(self) -> None:
         """Raise when settings are missing, before any work starts."""
@@ -263,34 +280,13 @@ class LLMProvider(ABC):
             ) from second
 
 
+def is_redirect(status: int | None) -> bool:
+    return status is not None and 300 <= status < 400
+
+
 def is_possible_key(value: str) -> bool:
     """Whether a key can be sent in a header at all."""
     return value.isascii() and value.isprintable()
-
-
-def _host(url: str | None) -> str | None:
-    """The host in a web address, or None when the address makes no sense."""
-    try:
-        parts = urlsplit(url or "")
-        _ = parts.port  # raises for an impossible port
-    except ValueError:
-        return None
-    return parts.hostname if parts.scheme in ("http", "https") else None
-
-
-def is_this_computer(url: str | None) -> bool:
-    return _host(url) in ("localhost", "127.0.0.1", "::1")
-
-
-def is_own_network(url: str | None) -> bool:
-    """Whether an address is on this computer or in the user's own network."""
-    host = _host(url) or ""
-    if host == "localhost" or host.endswith(".local"):
-        return True
-    try:
-        return ipaddress.ip_address(host).is_private
-    except ValueError:
-        return False
 
 
 # --------------------------------------------------------------------------

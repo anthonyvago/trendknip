@@ -67,7 +67,7 @@ export function StyleEditor() {
 
   return (
     <div className="grid gap-6">
-      <EditorHeading>{t(isNew ? 'customise.style.editNew' : 'customise.style.edit')}</EditorHeading>
+      <EditorHeading level={2}>{t(isNew ? 'customise.style.editNew' : 'customise.style.edit')}</EditorHeading>
       <div className="grid grid-cols-[10rem_minmax(0,1fr)] items-start gap-6 max-[30rem]:grid-cols-1">
         <div className="sticky top-6 max-[30rem]:static max-[30rem]:w-40">
           <StylePreview style={style} />

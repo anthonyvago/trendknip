@@ -78,7 +78,7 @@ You can change everything later under **Settings**.
 
 ## Making a YouTube key
 
-With a free key from Google the app shows what is popular on YouTube. If you only work with your own videos, you do not need this. It takes about ten minutes.
+With a YouTube key the app shows what is popular on YouTube. You make it for free at Google, the owner of YouTube. If you only work with your own videos, you do not need this. It takes about ten minutes.
 
 1. Go to **Settings** → **Trends** and click **How do I get a key?**
 2. Click **Open Google Cloud** and sign in with your Google account. Give the project a name, such as TrendKnip, and click "Create". You do not need a billing account.
@@ -86,7 +86,7 @@ With a free key from Google the app shows what is popular on YouTube. If you onl
 4. In TrendKnip, click **Open the page with keys**. Click "Create credentials" and then "API key".
 5. Under "API restrictions", choose only "YouTube Data API v3" and click "Create".
 6. Copy the key and paste it in TrendKnip under **YouTube key**. Click **Save**.
-7. Click **Test key**. If you see **The key works.**, you are done.
+7. The app tests the key right away. If you see **The key works.**, you are done. With **Test key** you can do this again later.
 
 Share your key with nobody, not even when you ask for help. If you did share it, delete it at Google and make a new one.
 
@@ -396,7 +396,8 @@ Do not delete files from the TrendKnip folder yourself. The app will no longer f
 | The search takes long | Choose a smaller model under **Settings** → **Transcription**. It does make more mistakes. |
 | There are many mistakes in the text | Choose a larger model or set the **Spoken language**. You correct single words in the transcript. |
 | The wrong person is in the frame | Under **Frame**, choose **Choose** or **Whole picture**. |
-| Your key was not stored | Unlock the keychain of your computer and try again. |
+| Your key was not stored or removed | Unlock the keychain of your computer and try again. |
+| The app asks for a key again | You changed the address. A key only goes to the server you entered it for. Paste the key for the new address, or go back to the old one. |
 | Your computer has too little space | See [Freeing up space](#freeing-up-space). |
 | Postiz cannot be reached | Check your internet connection. If you use your own server, check the address. |
 | You cannot choose a channel | Connect it again in Postiz and then refresh the list of channels. |

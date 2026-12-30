@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react'
 
+import { useYoutubeKeyTest } from '../../api/discover'
 import { useSettings } from '../../api/settings'
 import { useI18n } from '../../i18n'
-import { ConnectionTest } from './ConnectionTest'
+import { TestButton } from './ConnectionTest'
 import { LinkButton } from './fields'
 import { LINKS } from './links'
-import { testYoutubeKey } from './requests'
 import { SecretField } from './SecretField'
 
 function Step({ title, text, children }: { title: string; text: string; children?: ReactNode }) {
@@ -40,14 +40,18 @@ export function YoutubeKeyGuide() {
 export function YoutubeKey() {
   const { t } = useI18n()
   const present = useSettings().data?.keys_present.youtube_api_key ?? false
+  const test = useYoutubeKeyTest()
   return (
     <div className="grid gap-3">
       <SecretField name="youtube_api_key" label={t('settings.youtube.key')} />
       {present && (
-        <ConnectionTest
+        <TestButton
           label={t('settings.youtube.test')}
-          run={testYoutubeKey}
           messages="settings.youtube.test"
+          running={test.isFetching}
+          result={test.data}
+          error={test.error}
+          onRun={() => void test.refetch()}
         />
       )}
     </div>

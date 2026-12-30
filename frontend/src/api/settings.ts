@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { request } from './client'
-import { refreshDiscover } from './discover'
+import { checkYoutubeKey, refreshDiscover } from './discover'
 
 export type Ratio = '9:16' | '1:1' | '16:9'
 export type ProviderName = 'quick' | 'anthropic' | 'openai' | 'gemini' | 'ollama'
@@ -49,11 +49,14 @@ export interface Settings {
   publish: { postiz_mode: 'cloud' | 'self_hosted'; postiz_url: string }
   appearance: { follow_system: boolean; theme: string; light_theme: string; dark_theme: string }
   updates: { auto_check: boolean; auto_download: boolean; channel: 'stable' | 'beta' }
+  /** Whether there is a key for the server in `key_servers.current`. */
   keys_present: Record<SecretName, boolean>
+  /** Where a key goes now, and the server the stored key belongs to. It never goes anywhere else. */
+  key_servers: Record<SecretName, { current: string | null; stored: string | null }>
 }
 
 type DeepPartial<T> = T extends unknown[] ? T : { [K in keyof T]?: DeepPartial<T[K]> }
-export type SettingsPatch = DeepPartial<Omit<Settings, 'keys_present'>>
+export type SettingsPatch = DeepPartial<Omit<Settings, 'keys_present' | 'key_servers'>>
 
 const KEY = ['settings']
 
@@ -84,17 +87,32 @@ export function useUpdateSettings() {
   })
 }
 
-/** Store a key, or remove it with `null`. Keys can never be read back. */
+/**
+ * Store a key, or remove it with `null`. Keys can never be read back. `server` is the
+ * one the user saw next to the field; the backend refuses the key when it changed.
+ */
 export function useSetSecret() {
   const queries = useQueryClient()
   return useMutation({
-    mutationFn: ({ name, value }: { name: SecretName; value: string | null }) =>
+    mutationFn: ({
+      name,
+      value,
+      server,
+    }: {
+      name: SecretName
+      value: string | null
+      server?: string
+    }) =>
       value === null
         ? request<void>('DELETE', `/api/settings/secrets/${name}`)
-        : request<void>('PUT', `/api/settings/secrets/${name}`, { value }),
+        : request<void>('PUT', `/api/settings/secrets/${name}`, { value, server }),
     onSuccess: (_answer, { name, value }) => {
-      if (name === 'youtube_api_key') void refreshDiscover(queries, { sync: value !== null })
-      return queries.invalidateQueries({ queryKey: KEY })
+      if (name === 'youtube_api_key') {
+        void checkYoutubeKey(queries, value !== null)
+        void refreshDiscover(queries, { sync: value !== null })
+      }
     },
+    // After a refusal too: the server may be another one by now.
+    onSettled: () => queries.invalidateQueries({ queryKey: KEY }),
   })
 }

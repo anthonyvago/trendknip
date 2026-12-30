@@ -201,8 +201,17 @@ class TestSources:
         wait(client)
         assert titles(client, source=topic["id"])[0] == "AI-nieuws 1"
         assert fake.calls["search"] == 1
-        # The same topic again gives the same source.
-        assert self.add(client, "topic", query="ai").json()["id"] == topic["id"]
+        # The same topic again gives the same source, and does not cost a search.
+        again = self.add(client, "topic", query="ai")
+        assert (again.status_code, again.json()["id"]) == (200, topic["id"])
+        wait(client)
+        assert fake.calls["search"] == 1
+        # Unless it was paused: then it goes on.
+        client.patch(f"{DISCOVER}/sources/{topic['id']}", json={"enabled": False})
+        resumed = self.add(client, "topic", query="AI")
+        assert (resumed.status_code, resumed.json()["enabled"]) == (201, True)
+        wait(client)
+        assert fake.calls["search"] == 2
         assert code(self.add(client, "topic", query="  ")) == "invalid_source"
 
     def test_no_region_is_the_region_of_the_settings(self, client: TestClient) -> None:

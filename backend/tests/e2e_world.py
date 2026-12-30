@@ -32,7 +32,6 @@ from trendknip.errors import JobCancelled
 from trendknip.pipeline import reframe
 from trendknip.pipeline.engines.faster_whisper import FasterWhisperEngine
 from trendknip.pipeline.transcript import Segment, Transcript, Word
-from trendknip.providers import anthropic_provider, gemini_provider, openai_provider
 
 SHRINK = 1000
 BYTES_PER_S = 400_000
@@ -307,9 +306,9 @@ def install() -> None:
     url = _server.__enter__().url
     # Unlike an address in the settings, this leaves them cloud services for the rest of
     # the app.
-    anthropic_provider.DEFAULT_BASE_URL = f"{url}/anthropic"
-    openai_provider.DEFAULT_BASE_URL = f"{url}/openai/v1"
-    gemini_provider.DEFAULT_BASE_URL = f"{url}/gemini"
+    config.DEFAULT_ADDRESSES["anthropic"] = f"{url}/anthropic"
+    config.DEFAULT_ADDRESSES["openai"] = f"{url}/openai/v1"
+    config.DEFAULT_ADDRESSES["gemini"] = f"{url}/gemini"
     settings = config.load()
     settings.provider("ollama").base_url = f"{url}/ollama"
     config.save(settings)

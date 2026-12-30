@@ -80,9 +80,9 @@ class TestProviders:
         [(401, "bad_key"), (429, "rate_limited"), (500, "unreachable"), (418, "error")],
     )
     def test_problems(self, client: TestClient, fake_keyring, status: int, code: str) -> None:
-        client.put("/api/settings/secrets/anthropic", json={"value": "sk-test"})
         with serve(lambda _: Reply(status, {"error": {"message": "m"}})) as fake:
             use(client, "anthropic", fake.url)
+            client.put("/api/settings/secrets/anthropic", json={"value": "sk-test"})
             found = providers(client)["anthropic"]
         assert (found["has_key"], found["available"]) == (True, False)
         assert found["detail_code"] == code

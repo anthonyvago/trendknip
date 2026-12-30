@@ -1,3 +1,6 @@
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
+
 import { expect, test, type Page } from '@playwright/test'
 
 import { addTopic, callApi, deleteSource, saveSettings, setKey, setYoutubeKey } from './backend'
@@ -15,7 +18,11 @@ test.beforeEach(async ({ request }) => {
   await saveSettings(request, {
     general: { language: 'nl', ai_notice_accepted: [] },
     active_provider: 'quick',
-    providers: { anthropic: { model: '' }, ollama: { model: '' } },
+    providers: {
+      anthropic: { model: '' },
+      ollama: { model: '' },
+      openai: { model: '', base_url: null },
+    },
     appearance: { follow_system: true },
     discover: { region: 'NL', interval_hours: 3 },
   })
@@ -78,12 +85,15 @@ test('a key is stored, tested, replaced, and removed without ever being shown', 
   await page.getByRole('button', { name: 'Bewaren' }).click()
   await expect(page.getByText('Ingesteld en veilig bewaard')).toBeVisible()
   await expect(page.locator('body')).not.toContainText('wrong-key')
-  await page.getByRole('button', { name: 'Sleutel testen' }).click()
-  await expect(page.getByText('Google herkent deze sleutel niet.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Vervangen' })).toBeFocused()
+  // Saving tests the key by itself.
+  await expect(page.getByText('YouTube herkent deze sleutel niet.')).toBeVisible()
 
   await page.getByRole('button', { name: 'Vervangen' }).click()
   await field.fill('AIza-good-key')
   await page.keyboard.press('Enter')
+  await expect(page.getByText('De sleutel werkt.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Vervangen' })).toBeFocused()
   await page.getByRole('button', { name: 'Sleutel testen' }).click()
   await expect(page.getByText('De sleutel werkt.')).toBeVisible()
 
@@ -172,8 +182,107 @@ test('a keyring that refuses is explained and the key is not lost', async ({ pag
   const field = page.getByLabel('Sleutel van Postiz')
   await field.fill('some-key')
   await field.press('Enter')
-  await expect(page.getByText('Je sleutel is niet opgeslagen')).toBeVisible()
+  await expect(page.getByText('Er is niets gewijzigd, omdat de sleutelhanger')).toBeVisible()
   await expect(field).toHaveValue('some-key')
+})
+
+test('a key that could not be removed is reported and stays', async ({ page, request }) => {
+  await setKey(request, 'postiz_api_key', 'some-key')
+  await page.route('**/api/settings/secrets/postiz_api_key', (route) =>
+    route.fulfill({
+      status: 503,
+      headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': '*' },
+      json: { detail: { code: 'keyring_unavailable', message: 'refused' } },
+    }),
+  )
+  await open(page, 'postiz')
+  await page.getByRole('button', { name: 'Verwijderen' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('button', { name: 'Sleutel verwijderen' }).click()
+  await expect(dialog.getByRole('alert')).toContainText('sleutelhanger')
+  await dialog.getByRole('button', { name: 'Annuleren' }).click()
+  await expect(page.getByText('Ingesteld en veilig bewaard')).toBeVisible()
+  await setKey(request, 'postiz_api_key', null)
+})
+
+/** A server that writes down which keys it gets. */
+async function listen(): Promise<{ url: string; keys: string[]; stop: () => void }> {
+  const keys: string[] = []
+  const server = createServer((request, response) => {
+    keys.push(request.headers.authorization ?? '')
+    response.setHeader('Content-Type', 'application/json')
+    response.end(JSON.stringify({ connected: true, object: 'list', data: [{ id: 'thuis' }] }))
+  })
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
+  const { port } = server.address() as AddressInfo
+  return { url: `http://127.0.0.1:${port}`, keys, stop: () => server.close() }
+}
+
+test('a stored AI key does not go to another address', async ({ page, request }) => {
+  await saveSettings(request, {
+    general: { ai_notice_accepted: ['openai'] },
+    providers: { openai: { base_url: null } },
+  })
+  await setKey(request, 'openai', 'sk-of-openai')
+  const other = await listen()
+
+  await open(page, 'ai')
+  await page.getByRole('radio', { name: 'OpenAI' }).check()
+  await expect(page.getByText('Ingesteld en veilig bewaard')).toBeVisible()
+  await page.getByText('Een andere dienst gebruiken').click()
+  const address = page.getByLabel('Adres')
+  await address.fill(`${other.url}/v1`)
+  await address.press('Enter')
+
+  // The server at home answers, without ever seeing the key.
+  const host = new URL(other.url).host
+  await expect(page.getByText(`De app stuurt hem niet naar ${host}.`)).toBeVisible()
+  // The first list of models takes long on a busy computer: it loads every AI library.
+  await expect(page.getByLabel('Model', { exact: true })).toContainText('thuis', {
+    timeout: 20_000,
+  })
+  expect(other.keys.length).toBeGreaterThan(0)
+  expect(other.keys.join()).not.toContain('sk-of-openai')
+
+  const key = page.getByLabel('Sleutel van de dienst').and(page.locator('input'))
+  await key.fill('sk-of-home')
+  await key.press('Enter')
+  await expect(page.getByText('Ingesteld en veilig bewaard')).toBeVisible()
+  await expect.poll(() => other.keys.at(-1)).toBe('Bearer sk-of-home')
+
+  // Back to OpenAI: now the key of the other server stays behind.
+  await address.fill('')
+  await address.press('Enter')
+  await expect(page.getByText(`Je opgeslagen sleutel hoort bij ${host}.`)).toBeVisible()
+  await page.getByRole('button', { name: 'Opgeslagen sleutel verwijderen' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Sleutel verwijderen' }).click()
+  await expect(page.getByText('Je opgeslagen sleutel hoort bij')).toHaveCount(0)
+  other.stop()
+})
+
+test('the key of Postiz Cloud does not go to an own server', async ({ page, request }) => {
+  await saveSettings(request, { publish: { postiz_mode: 'cloud', postiz_url: '' } })
+  await setKey(request, 'postiz_api_key', 'cloud-key')
+  const own = await listen()
+
+  await open(page, 'postiz')
+  await page.getByRole('radio', { name: 'Eigen server' }).check()
+  await expect(page.getByText('Vul eerst het adres van de server in.')).toBeVisible()
+  await page.getByLabel('Adres').fill(own.url)
+  await page.getByLabel('Adres').press('Enter')
+  await expect(page.getByText('Je opgeslagen sleutel hoort bij')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Verbinding testen' })).toHaveCount(0)
+  expect(own.keys).toEqual([])
+
+  await page.getByLabel('Sleutel van Postiz').fill('own-key')
+  await page.getByLabel('Sleutel van Postiz').press('Enter')
+  await page.getByRole('button', { name: 'Verbinding testen' }).click()
+  await expect(page.getByText('De verbinding werkt.')).toBeVisible()
+  expect(new Set(own.keys)).toEqual(new Set(['own-key']))
+
+  await setKey(request, 'postiz_api_key', null)
+  await saveSettings(request, { publish: { postiz_mode: 'cloud', postiz_url: '' } })
+  own.stop()
 })
 
 test('a cloud AI is only used after the notice', async ({ page }) => {
@@ -289,9 +398,12 @@ test('a speech model downloads, can be stopped, and can be deleted', async ({ pa
 
   // Downloading the first model also chooses it.
   await page.getByText('Andere modellen').click()
-  await page.getByRole('button', { name: 'Heel groot downloaden' }).click()
+  await page.getByRole('button', { name: 'Heel groot downloaden' }).focus()
+  await page.keyboard.press('Enter')
   await expect(page.getByText('gebruikt het spraakmodel Heel groot.')).toBeVisible()
   await expect(page.getByRole('progressbar')).toBeVisible()
+  // Waiting for the answer does not take the keyboard focus away.
+  await expect(page.getByRole('button', { name: 'Download van Heel groot stoppen' })).toBeFocused()
   await page.getByRole('button', { name: 'Download van Heel groot stoppen' }).click()
   await expect(page.getByRole('progressbar')).toHaveCount(0)
 

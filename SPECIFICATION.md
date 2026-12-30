@@ -140,11 +140,11 @@ A Creative Commons licence covers the reuse of the video. It does not give permi
 
 | System | Version 1 | Reason |
 |---|---|---|
-| macOS on Apple Silicon | Yes, from macOS 15 `[inference]` | MediaPipe works from macOS 11.0 [12], but the pinned versions of opencv, onnxruntime and av in `backend/uv.lock` are made for macOS 14 and 15. The installer itself still checks for macOS 13 at the moment. |
-| macOS on Intel | No | MediaPipe 1.5.0 has no version for Intel Macs [12] |
+| macOS on Apple Silicon | Yes, from macOS 14 | ONNX Runtime 1.32 and NumPy 2.6 require macOS 14 [12]. Older versions get no security updates `[inference]`. The build checks this |
+| macOS on Intel | No | ONNX Runtime 1.32 has no version for Intel Macs [12] |
 | Windows 11, x64 | Yes | |
 | Windows 10 22H2, x64 | Yes | WebView2 is in Windows 10 since the April 2018 update [13] |
-| Windows on ARM | No, look into it later | MediaPipe is available for it [12], the rest of the chain has not been checked |
+| Windows on ARM | No, look into it later | ONNX Runtime is available for it [12], the rest of the chain has not been checked |
 
 Windows 10 has had no regular support since 14 October 2025. Consumers who sign up get security updates until 12 October 2027 [14]. **Reconsider Windows 10 support on that date.**
 
@@ -235,7 +235,7 @@ Standard runners are free for public repos. In a private repo, macOS costs $0.06
 | Backend | Python 3.12, FastAPI | The AI and video libraries are available in Python. Rust would require doing everything again. |
 | Database | SQLite in WAL mode | A database server is unnecessary for one user |
 | Transcription | faster-whisper | See 7.3 for speed on the Mac |
-| Framing | MediaPipe FaceLandmarker and FFmpeg's scene change detection | MediaPipe is in the base code. PySceneDetect found no scene changes in our tests, and FFmpeg gives the exact time |
+| Framing | The face models of MediaPipe in ONNX Runtime, and FFmpeg's scene change detection | MediaPipe itself reports every use to Google and has no off switch, so the app does not ship it. ONNX Runtime is already included for speech. PySceneDetect found no scene changes in our tests, and FFmpeg gives the exact time |
 | Progress | Server-Sent Events | WebSockets are not needed here |
 
 Python stays at 3.12, because the base code requires `>=3.11,<3.13` [2].
@@ -347,7 +347,7 @@ The detail page shows the official embedded player, YouTube's figures, the licen
 
 ### 6.6 Setting up an API key
 
-A step-by-step screen in the app explains how to create a key in Google Cloud, with a button that opens the right page. The "Test key" button makes one cheap call and gives an understandable message. Without a key, file import, editing and exporting simply work.
+A step-by-step screen in the app explains how to create a key in Google Cloud, with a button that opens the right page. The app tests a key as soon as it is saved, and again with the "Test key" button: one cheap call, with an understandable message. A key that is refused, or that could not be tested, never blocks the user, and the app never calls it set up. Without a key, file import, editing and exporting simply work.
 
 ---
 
@@ -433,6 +433,7 @@ The default model is `small`. The app recommends a model based on the computer a
 - **Default settings:** 20 to 90 seconds, at most 10 clips.
 - **Prompt:** the text is in a separate file with a version number. The user can give extra instructions, such as "Mostly look for funny moments".
 - **Transcript text is untrusted input.** Instructions in a transcript are never carried out. The app only accepts JSON that complies with the schema.
+- **Addresses:** AI requests do not follow redirects. Addresses on the internet need `https`. Addresses in the user's own network are never reached through a proxy, and a server there needs no key.
 
 ### 7.5 Progress and errors
 
@@ -486,7 +487,7 @@ The user chooses Postiz Cloud or their own server and pastes an API key. The app
 |---|---|
 | Base address cloud | `https://api.postiz.com/public/v1` [25] |
 | Base address self-hosted | `https://<server>/api/public/v1` [25]. With a separate address for the backend: `https://<backend>/public/v1` [10]. The Postiz node for n8n asks for the part up to and including `/api` [26]. The app finds the right address itself. |
-| Encryption | `https` is mandatory. Only on the user's own computer and in the home network is `http` allowed, and then never through a proxy: it could read the key. IP addresses in a different notation, such as `127.1`, are refused. |
+| Encryption | `https` is mandatory. Only on the user's own computer and in the home network is `http` allowed, and then never through a proxy: it could read the key. IP addresses in a different notation, such as `127.1`, are refused. An address without a scheme gets `https`. The user has to type `http://` for a server at home. |
 | Logging in | Key in the header `Authorization`, without "Bearer" [25] |
 | Limit | Only on `POST /posts`: 100 per hour in the cloud, 90 per hour self-hosted [25]. The supplied `docker-compose.yaml` sets `API_LIMIT` to 30 [10]. The app therefore follows the headers `X-RateLimit-Remaining`, `X-RateLimit-Reset` and `Retry-After`, and does not calculate with a fixed number. |
 | Uploading | Only mp4, up to 1 GB per video [10] |
@@ -817,7 +818,9 @@ All routes are under `/api` and require the session token.
 
 ### 12.3 Keys
 
-`youtube_api_key`, `anthropic`, `openai`, `gemini` and `postiz_api_key` are in Keychain (macOS) or Credential Manager (Windows). The interface only shows whether a key has been set. If storing it there fails, the app reports that. It never silently stores the key as readable text.
+`youtube_api_key`, `anthropic`, `openai`, `gemini` and `postiz_api_key` are in Keychain (macOS) or Credential Manager (Windows). The interface only shows whether a key has been set. If storing or removing it there fails, the app reports that. It never silently stores the key as readable text.
+
+A key belongs to the server it was entered for: scheme, host and port. The app never sends it to another server. When the address changes, the app says which server the stored key belongs to and asks for a new one. A new key replaces the stored one. A key from an older version belongs to the address in the settings, or else to the service itself.
 
 ---
 
@@ -838,13 +841,14 @@ A website in the user's browser can try to reach the local server. Therefore:
 - Tauri only gets the permissions that are needed. The interface may not start arbitrary commands.
 - FFmpeg is called with a list of arguments, never through a shell.
 - Titles, descriptions and transcripts are always shown as text, never as HTML.
+- The backend refuses addresses with a name or password, IP addresses in another notation, and `http` outside the user's own network.
 - Log files contain no keys and no full transcripts.
 - Dependencies are pinned in lockfiles. CI checks for known vulnerabilities and leaked keys.
 
 ### 13.3 Privacy
 
 - No telemetry. "Create error report" saves a file that the user can view and send themselves.
-- Before the first use of an AI service the app states that transcript text goes to that service.
+- Before the first use of an AI service the app states that transcript text goes to that service. Above every button that starts an analysis it says which method is used, whether text leaves the computer, and whether that costs money. The app does not estimate the amount.
 - "Delete all YouTube data" deletes the feed, the cache, saved and hidden videos and followed channels. The user's own topics and projects stay. After that, the feed only fills again at the next synchronisation.
 - For videos of recognisable people the app reminds the user that consent may be needed.
 
@@ -956,7 +960,7 @@ Consulted on 30 December 2026, unless stated otherwise. A few pages came from an
 9. TechCrunch: [Meta and unoriginal content](https://techcrunch.com/2025/07/14/following-youtube-meta-announces-crackdown-on-unoriginal-facebook-content)
 10. [gitroomhq/postiz-app](https://github.com/gitroomhq/postiz-app), licence and source code, commit `ac644b1`
 11. [yt-dlp README](https://github.com/yt-dlp/yt-dlp)
-12. PyPI: [mediapipe](https://pypi.org/project/mediapipe/)
+12. PyPI: [onnxruntime](https://pypi.org/project/onnxruntime/) en [numpy](https://pypi.org/project/numpy/)
 13. Tauri: [Windows Installer](https://v2.tauri.app/distribute/windows-installer/)
 14. BleepingComputer: [Windows 10 ESU until October 2027](https://www.bleepingcomputer.com/news/microsoft/microsoft-quietly-extends-free-windows-10-esu-support-to-october-2027/amp/)
 15. Tauri issue [#15134](https://github.com/tauri-apps/tauri/issues/15134)

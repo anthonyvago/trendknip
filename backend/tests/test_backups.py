@@ -17,8 +17,8 @@ import pytest
 from fake_youtube import MUSIC_CHANNEL, OWN_CHANNEL, video, video_id
 from helpers import make_client
 
-from trendknip import db, paths, rights
-from trendknip.db import feed_store, schema, store
+from trendknip import db, paths, retention, rights
+from trendknip.db import feed_store, rights_store, schema, store
 from trendknip.db.feed_store import FeedQuery, FeedSource
 from trendknip.db.migrations import discover
 from trendknip.db.models import Source
@@ -168,9 +168,14 @@ def test_a_clean_up_without_work_writes_nothing(filled: None) -> None:
     assert log.read_bytes() == before
 
 
+def _project() -> Source | None:
+    return rights_store.find_by_video(video_id("project"))
+
+
 class TestDeletingAProject:
     def delete(self) -> None:
-        (source,) = store.list_sources()
+        source = _project()
+        assert source
         store.delete_source(source.id)
 
     def test_nothing_stays_readable(self, upgrade: Path) -> None:
@@ -207,7 +212,7 @@ class TestDeletingAProject:
             patch.setattr(Path, "unlink", refuse)
             self.delete()
 
-        assert store.list_sources() == []
+        assert _project() is None
         assert NOTE not in _files_in_use()
 
     def test_a_reader_delays_only_the_last_step(self, filled: None) -> None:
@@ -219,7 +224,7 @@ class TestDeletingAProject:
             self.delete()
 
             assert time.monotonic() - begin < 3
-            assert store.list_sources() == []
+            assert _project() is None
             assert NOTE in _files_in_use()
 
         with make_client():
@@ -230,3 +235,11 @@ class TestDeletingAProject:
             conn.execute("DELETE FROM sources")
 
         assert NOTE not in _files_in_use()
+
+
+def test_a_choice_that_led_to_nothing_also_leaves_every_file(upgrade: Path) -> None:
+    retention.clean_up(NOW + timedelta(days=2))
+
+    assert _project() is None
+    assert NOTE not in _files_in_use()
+    assert NOTE not in upgrade.read_bytes()

@@ -5,13 +5,14 @@ import { useI18n } from '../../i18n'
 import { isColor, MAX_NAME, name as checkName, validate } from '../../themes/validation'
 
 /** The editor takes the place of the gallery, so the focus and the view move to its start. */
-export function EditorHeading({ children }: { children: ReactNode }) {
+export function EditorHeading({ level, children }: { level: 2 | 3; children: ReactNode }) {
+  const Heading = `h${level}` as const
   const ref = useRef<HTMLHeadingElement>(null)
   useEffect(() => ref.current?.focus(), [])
   return (
-    <h3 ref={ref} tabIndex={-1} className="scroll-mt-8 font-display text-lg font-semibold outline-none">
+    <Heading ref={ref} tabIndex={-1} className="scroll-mt-8 font-display text-lg font-semibold outline-none">
       {children}
-    </h3>
+    </Heading>
   )
 }
 

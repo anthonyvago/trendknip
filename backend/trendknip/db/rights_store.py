@@ -118,6 +118,22 @@ def list_unused_since(moment: str) -> list[Source]:
     return [Source.from_row(row) for row in rows]
 
 
+def delete_never_started(before: str) -> None:
+    """Forget videos from the feed that were chosen before this moment and never analysed."""
+    with connection() as conn:
+        rows = conn.execute(
+            f"""
+            SELECT id FROM sources WHERE {store.NEVER_STARTED} AND NOT EXISTS (
+                SELECT 1 FROM source_rights
+                WHERE source_id = sources.id AND confirmed_at >= ?
+            )
+            """,  # noqa: S608 - fixed text
+            (before,),
+        ).fetchall()
+    for row in rows:
+        store.delete_source(row["id"])  # also from the log and the backups
+
+
 def follow_feed() -> None:
     """Keep YouTube details of a project only as long as the feed has them.
 

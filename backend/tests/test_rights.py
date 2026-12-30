@@ -60,6 +60,16 @@ class TestChoice:
         assert first["id"] == second["id"]
         assert second["rights"]["basis"] == "permission"
 
+    def test_a_choice_without_an_analysis_is_not_a_project(self, client: TestClient) -> None:
+        add_feed_video(VIDEO)
+        source = choose(client, "own").json()
+
+        assert client.get("/api/sources").json() == []
+        assert client.get(f"/api/sources/{source['id']}").status_code == 200
+
+        store.create_job(Job(id=new_id(), source_id=source["id"], status="failed"))
+        assert [item["id"] for item in client.get("/api/sources").json()] == [source["id"]]
+
     def test_unknown_video(self, client: TestClient) -> None:
         response = choose(client)
 

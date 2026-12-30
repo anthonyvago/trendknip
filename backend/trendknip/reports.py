@@ -136,9 +136,7 @@ _ENCLOSED = re.compile(
 
 class LogCleaner:
     def __init__(self) -> None:
-        self._secrets = [
-            value for name in config.SECRET_NAMES if (value := config.get_secret(name))
-        ]
+        self._secrets = config.secret_values()
         self._private = _private_texts()
         self._data_root = str(paths.root())
         self._quoted: set[tuple[str, ...]] = set()
@@ -254,7 +252,7 @@ def _job_lines() -> list[str]:
 def build() -> str:
     cleaner = LogCleaner()
     settings = config.load().model_dump(mode="json")
-    keys = [f"key {name}: {config.get_secret(name) is not None}" for name in config.SECRET_NAMES]
+    keys = [f"key {name}: {config.secret_origin(name) is not None}" for name in config.SECRET_NAMES]
     sections = {
         "Versions": _version_lines(),
         "System": _system_lines(),

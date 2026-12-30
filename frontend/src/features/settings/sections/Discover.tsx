@@ -45,7 +45,7 @@ function DeleteFeedData() {
               <Button onClick={close}>{t('settings.cancel')}</Button>
               <Button
                 variant="danger"
-                disabled={remove.isPending}
+                busy={remove.isPending}
                 onClick={() =>
                   remove.mutate(undefined, {
                     onSuccess: () => {
