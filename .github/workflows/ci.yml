@@ -20,8 +20,8 @@ jobs:
       run:
         working-directory: backend
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
         with:
           enable-cache: true
           cache-dependency-glob: backend/uv.lock
@@ -47,8 +47,8 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
           cache: npm
@@ -61,11 +61,65 @@ jobs:
       - name: Known vulnerabilities
         run: npm audit --audit-level=high
 
+  desktop-shell:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: src-tauri
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Version numbers agree
+        working-directory: .
+        run: python3 scripts/set_version.py --check
+      - name: Test the build scripts
+        working-directory: .
+        run: python3 -m unittest discover -s scripts/tests
+      - name: Install system packages
+        run: >
+          sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends
+          libwebkit2gtk-4.1-dev libxdo-dev libayatana-appindicator3-dev librsvg2-dev
+          gcc-mingw-w64-x86-64 xvfb openbox wmctrl dbus ffmpeg
+      - name: Install Rust
+        run: |
+          source ../scripts/pins.env
+          rustup toolchain install "$RUST_VERSION" --profile minimal --no-self-update \
+            --component rustfmt,clippy --target x86_64-pc-windows-gnu
+          rustup default "$RUST_VERSION"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: src-tauri
+      # Tauri wants to see the folders it will package, even for a check.
+      - name: Create placeholders for generated files
+        run: mkdir -p ../frontend/dist resources/{python,backend,ffmpeg,licenses}
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+      # The Windows code is not compiled otherwise. Clippy includes cargo check.
+      - run: cargo clippy --locked --target x86_64-pc-windows-gnu -- -D warnings
+      - uses: taiki-e/install-action@fe39cc19c8f6b1bc171c48a13a5da942d7cdecbd # v2
+        with:
+          tool: cargo-audit@0.23.0
+          fallback: none
+      - name: Known vulnerabilities
+        run: cargo audit
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - name: Start, close, crash, and replace the app
+        run: |
+          uv sync --project ../backend --frozen --no-dev
+          cargo build --locked
+          ../scripts/test_shell_linux.sh
+
   secrets:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
       - name: Leaked keys

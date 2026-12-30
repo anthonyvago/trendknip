@@ -59,7 +59,8 @@ SOFTWARE.
 | `src-tauri/src/windows_job.rs` | `src-tauri/src/process_tree.rs` (Windows part) |
 | `src-tauri/windows/installer-hooks.nsh` | `src-tauri/windows/hooks.nsh` |
 
-The approach for the portable Python build also comes from this project. No other code was copied.
+The approach for the portable Python build and the order of the macOS packaging steps also
+come from this project. No other code was copied.
 
 ```
 MIT License
