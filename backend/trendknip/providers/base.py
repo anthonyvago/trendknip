@@ -18,6 +18,7 @@ failures into successes. That loop lives here so every provider inherits it.
 
 from __future__ import annotations
 
+import ipaddress
 import json
 import logging
 import re
@@ -234,6 +235,17 @@ class LLMProvider(ABC):
 
 def is_this_computer(url: str | None) -> bool:
     return urlsplit(url or "").hostname in ("localhost", "127.0.0.1", "::1")
+
+
+def is_own_network(url: str | None) -> bool:
+    """Whether an address is on this computer or in the user's own network."""
+    host = urlsplit(url or "").hostname or ""
+    if host == "localhost" or host.endswith(".local"):
+        return True
+    try:
+        return ipaddress.ip_address(host).is_private
+    except ValueError:
+        return False
 
 
 # --------------------------------------------------------------------------

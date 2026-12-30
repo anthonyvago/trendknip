@@ -11,11 +11,13 @@ from fastapi import APIRouter, Request
 from pydantic import BaseModel
 from sse_starlette.sse import EventSourceResponse
 
+from ..config import Settings
 from ..config import load as load_settings
 from ..db import store
 from ..db.models import Job, new_id
 from ..jobs.events import FINAL_EVENTS, broker
 from ..jobs.queue import queue
+from ..providers import ProviderError, build_provider, needs_notice
 from ..security import Security
 from .clips import list_clips_for_job
 from .errors import api_error
@@ -83,12 +85,34 @@ async def _respond(job_id: str, request: Request) -> JobOut:
     return await asyncio.to_thread(read)
 
 
+def _settings_to_start() -> Settings:
+    """The current settings, or a 409 when an analysis with them cannot succeed.
+
+    Without this check a missing key would only show after minutes of transcribing.
+    """
+    settings = load_settings()
+    provider = settings.active_provider
+    if needs_notice(settings):
+        raise api_error(
+            409,
+            "ai_notice_required",
+            "The user has not been told that text goes to this service.",
+            provider=provider,
+        )
+    if provider != "quick":
+        try:
+            build_provider(provider, settings).check_ready()
+        except ProviderError as exc:
+            raise api_error(409, exc.code, str(exc), provider=provider) from exc
+    return settings
+
+
 @router.post("", status_code=201)
 async def create_job(payload: JobCreateIn, request: Request) -> JobOut:
     """Queue an analysis. The job keeps its own copy of the settings."""
 
     def create() -> str:
-        settings = load_settings()
+        settings = _settings_to_start()
         job = Job(
             id=new_id(),
             source_id=payload.source_id,
@@ -158,7 +182,7 @@ async def retry_job(job_id: str, request: Request) -> JobOut:
         raise api_error(409, "job_active", f"The job is {job.status}.")
 
     def requeue() -> None:
-        settings = None if job.clip_count else load_settings()
+        settings = None if job.clip_count else _settings_to_start()
         with job_start(job.source_id):
             store.update_job(
                 job_id,

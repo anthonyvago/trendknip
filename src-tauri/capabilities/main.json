@@ -21,7 +21,18 @@
         { "url": "https://platform.openai.com/*" },
         { "url": "https://aistudio.google.com/*" },
         { "url": "https://ollama.com/*" },
-        { "url": "https://platform.postiz.com/*" }
+        { "url": "https://platform.postiz.com/*" },
+        { "url": "https://www.anthropic.com/*" },
+        { "url": "https://openai.com/*" },
+        { "url": "https://docs.ollama.com/*" },
+        { "url": "https://huggingface.co/*" },
+        { "url": "https://policies.python.org/*" },
+        { "url": "https://postiz.com/*" },
+        { "url": "https://docs.github.com/*" },
+        { "url": "https://ilga.gov/*" },
+        { "url": "https://www.ilga.gov/*" },
+        { "url": "https://gdpr-info.eu/*" },
+        { "url": "https://security.google.com/*" }
       ]
     }
   ]

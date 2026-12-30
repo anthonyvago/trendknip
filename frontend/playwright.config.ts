@@ -8,7 +8,7 @@ import { defineConfig } from '@playwright/test'
 const offset = Number(process.env.TK_PORT_OFFSET ?? 0)
 const uiPort = 1420 + offset
 const backendPort = 8737 + offset
-const home = process.env.TRENDKNIP_E2E_HOME ?? `${process.env.TMPDIR ?? '/tmp'}/trendknip-e2e-${offset}`
+export const home = process.env.TRENDKNIP_E2E_HOME ?? `${process.env.TMPDIR ?? '/tmp'}/trendknip-e2e-${offset}`
 
 export default defineConfig({
   testDir: 'e2e',

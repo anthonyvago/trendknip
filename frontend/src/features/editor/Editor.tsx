@@ -1,0 +1,365 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
+
+import {
+  useCaptionStyles,
+  useClipWords,
+  useCropPath,
+  useJobMedia,
+  type Clip,
+  type ClipEdits,
+} from '../../api/clips'
+import { mediaUrl } from '../../api/client'
+import type { Job } from '../../api/projects'
+import { Button, EmptyState, ErrorNote, ProgressBar } from '../../components/ui'
+import { useI18n } from '../../i18n'
+import { CaptionSettings } from './CaptionSettings'
+import { ClipActions } from './ClipActions'
+import { ClipList } from './ClipList'
+import { saveStatus, type EditState } from './edits'
+import type { EditorStore } from './editorStore'
+import { cropAt, manualFrom } from './framing'
+import { FramingSettings } from './FramingSettings'
+import { Icon } from './icons'
+import { Playback } from './playback'
+import { Player } from './Player'
+import { ShortcutHelp } from './ShortcutHelp'
+import { Timeline } from './Timeline'
+import { Transcript } from './Transcript'
+import { Transport } from './Transport'
+import { useEditor, useReloadAfterExport, useShortcuts } from './useEditor'
+import { captionWords, moveEdge, timesOf, wordAt, type Range } from './words'
+
+const SEEK_STEP_S = 1
+const NO_WORDS: never[] = []
+
+export function Editor({ job }: { job: Job }) {
+  const { t } = useI18n()
+  const { store, state, clips, loaded } = useEditor(job.id)
+  const [params, setParams] = useSearchParams()
+  const [playback] = useState(() => new Playback())
+  const [help, setHelp] = useState(false)
+  useReloadAfterExport(job.id)
+
+  const clip = clips.find(({ id }) => id === params.get('clip')) ?? clips[0]
+  const select = (id: string) => setParams({ clip: id }, { replace: true })
+  const showChanged = (id: string | null) => {
+    if (id && id !== clip?.id) select(id)
+  }
+
+  return (
+    <div className="grid h-full grid-rows-[auto_minmax(0,1fr)]">
+      <header className="flex h-12 items-center gap-1 border-b border-line px-4 text-sm">
+        <Link to="/projects" className="text-muted hover:text-text">
+          ← {t('nav.projects')}
+        </Link>
+        <h1 className="ml-3 min-w-0 flex-1 truncate font-display font-semibold">
+          {job.source?.title}
+        </h1>
+        <SaveNote state={state} />
+        <button
+          type="button"
+          className="btn btn-quiet p-1.5!"
+          aria-label={t('editor.shortcut.undo')}
+          disabled={!state.past.length}
+          onClick={() => showChanged(store.undo())}
+        >
+          <Icon name="undo" />
+        </button>
+        <button
+          type="button"
+          className="btn btn-quiet p-1.5!"
+          aria-label={t('editor.shortcut.redo')}
+          disabled={!state.future.length}
+          onClick={() => showChanged(store.redo())}
+        >
+          <Icon name="redo" />
+        </button>
+        <Button variant="quiet" aria-label={t('editor.shortcuts')} onClick={() => setHelp(true)}>
+          ?
+        </Button>
+      </header>
+      {clip ? (
+        <ClipEditor
+          job={job}
+          clip={clip}
+          saved={state.clips.find(({ id }) => id === clip.id)!}
+          clips={clips}
+          store={store}
+          state={state}
+          playback={playback}
+          onSelect={select}
+          onChanged={showChanged}
+          onHelp={() => setHelp(true)}
+        />
+      ) : (
+        <div className="p-8">
+          <ErrorNote error={loaded.error}>
+            <Button onClick={() => void loaded.refetch()}>{t('projects.reload')}</Button>
+          </ErrorNote>
+          {loaded.data?.length === 0 && (
+            <EmptyState title={t('editor.empty.title')} text={t('editor.empty.text')}>
+              <Link to="/settings/clips" className="btn btn-secondary">
+                {t('projects.settings')}
+              </Link>
+            </EmptyState>
+          )}
+        </div>
+      )}
+      {help && <ShortcutHelp onClose={() => setHelp(false)} />}
+    </div>
+  )
+}
+
+function SaveNote({ state }: { state: EditState }) {
+  const { t } = useI18n()
+  const status = saveStatus(state)
+  return (
+    <p role="status" className={`mr-2 text-xs ${status === 'failed' ? 'text-bad' : 'text-muted'}`}>
+      {t(`editor.save.${status}`)}
+    </p>
+  )
+}
+
+function ClipEditor({
+  job,
+  clip,
+  saved,
+  clips,
+  store,
+  state,
+  playback,
+  onSelect,
+  onChanged,
+  onHelp,
+}: {
+  job: Job
+  clip: Clip
+  saved: Clip
+  clips: Clip[]
+  store: EditorStore
+  state: EditState
+  playback: Playback
+  onSelect: (id: string) => void
+  onChanged: (id: string | null) => void
+  onHelp: () => void
+}) {
+  const { t } = useI18n()
+  const styles = useCaptionStyles()
+  const transcript = useClipWords(saved)
+  const words = transcript.data ?? NO_WORDS
+  const hasVideo = job.source?.has_video ?? true
+  const automatic = hasVideo && clip.framing.mode === 'auto'
+  const cropPath = useCropPath(saved, saved.ratio, automatic && saved.framing.mode === 'auto')
+  const media = usePlayableVideo(job.id)
+
+  const { start, end } = timesOf(clip, saved, words)
+  const range = useMemo<Range>(
+    () => ({ start_word: clip.start_word, end_word: clip.end_word }),
+    [clip.start_word, clip.end_word],
+  )
+  const spoken = useMemo(
+    () => captionWords(words, { ...range, word_edits: clip.word_edits }),
+    [words, range, clip.word_edits],
+  )
+  const source = useMemo(
+    () => ({ width: job.source?.width || 1920, height: job.source?.height || 1080 }),
+    [job.source?.width, job.source?.height],
+  )
+
+  const edit = useCallback(
+    (change: Partial<ClipEdits>, continuous?: boolean) => store.edit(clip.id, change, continuous),
+    [store, clip.id],
+  )
+  const setWordEdits = useCallback((word_edits: Clip['word_edits']) => edit({ word_edits }), [edit])
+  const trim = useCallback((next: Range) => edit({ ...next }), [edit])
+
+  useEffect(() => playback.setRange(start, end), [playback, start, end])
+  // Another clip starts at its beginning. A trim of the same clip leaves the position alone.
+  useEffect(() => {
+    playback.pause()
+    playback.seek(store.getState().clips.find(({ id }) => id === clip.id)?.start_s ?? 0)
+  }, [playback, store, clip.id])
+
+  const neighbour = (step: number) => {
+    const next = clips[clips.findIndex(({ id }) => id === clip.id) + step]
+    if (next) onSelect(next.id)
+  }
+  const trimHere = (edge: 'start' | 'end') => {
+    const word =
+      edge === 'start'
+        ? words.find((candidate) => candidate.end > playback.time)
+        : words[wordAt(words, playback.time)]
+    if (word) trim(moveEdge(range, edge, word.index))
+  }
+  useShortcuts({
+    play: playback.toggle,
+    back: () => playback.seek(playback.time - SEEK_STEP_S),
+    forward: () => playback.seek(playback.time + SEEK_STEP_S),
+    previousClip: () => neighbour(-1),
+    nextClip: () => neighbour(1),
+    setStart: () => trimHere('start'),
+    setEnd: () => trimHere('end'),
+    approve: () => edit({ status: 'kept' }),
+    reject: () => edit({ status: 'discarded' }),
+    undo: () => onChanged(store.undo()),
+    redo: () => onChanged(store.redo()),
+    help: onHelp,
+  })
+
+  const saveError = Object.values(state.errors)[0]
+  // The list shows the length of the clip as it is now, also before it is saved.
+  const listed = clips.map((other) =>
+    other.id === clip.id ? { ...clip, duration_s: end - start } : other,
+  )
+
+  return (
+    <div className="grid min-h-0 grid-cols-[12rem_minmax(0,1fr)_17.5rem] xl:grid-cols-[15rem_minmax(0,1fr)_23rem]">
+      <div className="min-h-0 border-r border-line">
+        <ClipList clips={listed} selectedId={clip.id} onSelect={onSelect} />
+      </div>
+
+      <div className="flex min-h-0 min-w-0 flex-col gap-3 p-4">
+        {saveError !== undefined && (
+          <ErrorNote error={saveError}>
+            <p className="w-full">{t('editor.save.failed.help')}</p>
+            <Button onClick={() => void store.saveNow()}>{t('editor.save.retry')}</Button>
+          </ErrorNote>
+        )}
+        <ErrorNote error={transcript.error ?? styles.error}>
+          <Button onClick={() => void Promise.all([transcript.refetch(), styles.refetch()])}>
+            {t('projects.reload')}
+          </Button>
+        </ErrorNote>
+        <input
+          className="w-full rounded-tk border border-transparent bg-transparent px-2 py-1 text-center font-display font-semibold text-ellipsis hover:border-line focus:border-line"
+          aria-label={t('editor.title')}
+          value={clip.title}
+          onChange={(event) => edit({ title: event.target.value }, true)}
+          onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
+        />
+        <div className="min-h-0 flex-1">
+          {media.video_url === null ? (
+            <Preparing progress={media.progress} error={media.error} onRetry={media.retry} />
+          ) : (
+            <Player
+              playback={playback}
+              src={media.video_url}
+              onBroken={media.reload}
+              source={source}
+              hasVideo={hasVideo}
+              clip={clip}
+              cropPath={cropPath.data}
+              words={spoken}
+              style={styles.data?.find(({ id }) => id === clip.caption_style)}
+              onFraming={(framing) => edit({ framing }, true)}
+            />
+          )}
+        </div>
+        <Transport playback={playback} start={start} end={end} />
+        <div className="px-3">
+          <Timeline
+            playback={playback}
+            words={words}
+            range={range}
+            start={start}
+            end={end}
+            duration={job.source?.duration_s ?? end}
+            onTrim={trim}
+          />
+        </div>
+      </div>
+
+      <div className="flex min-h-0 flex-col border-l border-line">
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+          <Transcript
+            key={clip.id}
+            playback={playback}
+            words={words}
+            range={range}
+            edits={clip.word_edits}
+            onEdits={setWordEdits}
+            onTrim={trim}
+          />
+          <CaptionSettings
+            styles={styles.data ?? []}
+            styleId={clip.caption_style}
+            position={clip.caption_position}
+            onStyle={(caption_style) => edit({ caption_style })}
+            onPosition={(caption_position) => edit({ caption_position }, true)}
+          />
+          {hasVideo && (
+            <FramingSettings
+              framing={clip.framing}
+              ratio={clip.ratio}
+              source={source}
+              onFraming={(framing) => {
+                const shown = cropAt(clip, source, cropPath.data, playback.time)
+                edit({
+                  framing:
+                    framing.mode === 'manual' ? manualFrom(shown, source, clip.ratio) : framing,
+                })
+              }}
+              onRatio={(ratio) => edit({ ratio })}
+            />
+          )}
+        </div>
+        <div className="border-t border-line p-4">
+          <ClipActions
+            key={clip.id}
+            clip={clip}
+            onStatus={(status) => edit({ status })}
+            saveFirst={store.saveNow}
+          />
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** The address of the video, asked again once when its link turns out to have expired. */
+function usePlayableVideo(jobId: string) {
+  const media = useJobMedia(jobId)
+  const [failures, setFailures] = useState(0)
+  const { refetch } = media
+  const video = media.data?.video_url
+  return {
+    video_url: failures > 1 || !video ? null : mediaUrl(video),
+    progress: media.data?.progress ?? null,
+    error: media.error ?? (failures > 1 ? 'media_missing' : null),
+    reload: () => {
+      setFailures((count) => count + 1)
+      void refetch()
+    },
+    retry: () => {
+      setFailures(0)
+      void refetch()
+    },
+  }
+}
+
+function Preparing({
+  progress,
+  error,
+  onRetry,
+}: {
+  progress: number | null
+  error: unknown
+  onRetry: () => void
+}) {
+  const { t } = useI18n()
+  return (
+    <div className="mx-auto grid h-full max-w-xs content-center gap-3 text-center text-sm">
+      {error ? (
+        <ErrorNote error={error}>
+          <Button onClick={onRetry}>{t('projects.retry')}</Button>
+        </ErrorNote>
+      ) : (
+        <>
+          <p className="text-muted">{t('editor.preparing')}</p>
+          <ProgressBar value={progress} label={t('editor.preparing')} />
+        </>
+      )}
+    </div>
+  )
+}

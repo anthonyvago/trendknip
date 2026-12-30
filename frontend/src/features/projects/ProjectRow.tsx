@@ -1,0 +1,105 @@
+import { Link } from 'react-router-dom'
+
+import { mediaUrl } from '../../api/client'
+import { isActive, useCancelJob, type Job, type Source } from '../../api/projects'
+import { formatDateTime, formatDuration } from '../../app/format'
+import { Button, ProgressBar, useErrorText } from '../../components/ui'
+import { useI18n } from '../../i18n'
+import { useJobProgress } from './useJobProgress'
+
+export function ProjectRow({
+  source,
+  job,
+  onStart,
+  onDelete,
+}: {
+  source: Source
+  /** The latest analysis. */
+  job: Job | undefined
+  onStart: () => void
+  onDelete: () => void
+}) {
+  const { t, language } = useI18n()
+  const cancel = useCancelJob()
+
+  return (
+    <li className="relative grid grid-cols-[9rem_minmax(0,1fr)_auto] items-center gap-5 rounded-tk border border-line bg-surface p-3 pr-4">
+      <div className="relative aspect-video overflow-hidden rounded-tk bg-bg">
+        {job?.thumbnail_url && (
+          <img src={mediaUrl(job.thumbnail_url)} alt="" className="size-full object-cover" />
+        )}
+        <span className="absolute right-1 bottom-1 rounded-tk bg-bg/85 px-1.5 text-xs tabular-nums">
+          {formatDuration(source.duration_s)}
+        </span>
+      </div>
+      <div className="min-w-0">
+        <h2 className="truncate font-semibold">
+          {job ? (
+            // The link covers the row, the buttons lie on top of it.
+            <Link to={`/projects/${job.id}`} className="after:absolute after:inset-0">
+              {source.title}
+            </Link>
+          ) : (
+            source.title
+          )}
+        </h2>
+        <p className="mt-0.5 text-xs text-muted">{formatDateTime(source.created_at, language)}</p>
+        <div className="mt-2 text-sm">
+          {job ? <JobStatus job={job} /> : <p className="text-muted">{t('projects.new')}</p>}
+        </div>
+      </div>
+      <div className="relative flex items-center gap-1">
+        {!job && (
+          <Button variant="primary" onClick={onStart}>
+            {t('projects.start')}
+          </Button>
+        )}
+        {job && isActive(job) ? (
+          <Button
+            variant="quiet"
+            disabled={cancel.isPending || cancel.isSuccess}
+            onClick={() => cancel.mutate(job.id)}
+            aria-label={t('projects.cancel.label', { title: source.title })}
+          >
+            {t('projects.cancel')}
+          </Button>
+        ) : (
+          <Button
+            variant="quiet"
+            onClick={onDelete}
+            aria-label={t('projects.delete.label', { title: source.title })}
+          >
+            {t('projects.delete')}
+          </Button>
+        )}
+      </div>
+    </li>
+  )
+}
+
+function JobStatus({ job }: { job: Job }) {
+  const { t } = useI18n()
+  const text = useErrorText()
+  const { stage, overall } = useJobProgress(job)
+
+  if (job.status === 'running') {
+    const label = stage ? t(`projects.stage.${stage}`) : t('projects.starting')
+    return (
+      <div className="grid max-w-sm gap-1.5">
+        <p>{label}</p>
+        <ProgressBar value={overall} label={label} />
+      </div>
+    )
+  }
+  if (job.status === 'done') {
+    return <p className="text-good">{t('projects.clips', { count: job.clip_count })}</p>
+  }
+  if (job.status === 'failed') {
+    return <p className="line-clamp-2 text-bad">{text(job.error_code)}</p>
+  }
+  return (
+    <p className="text-muted">
+      {t(job.status === 'queued' ? 'projects.queued' : 'projects.cancelled')}
+    </p>
+  )
+}
