@@ -8,7 +8,7 @@ Bijgewerkt bij elke fase. Het bouwplan staat in [SPECIFICATION.md, hoofdstuk 14]
 | 1. Installeerbare app | Klaar voor review, nog te testen op macOS en Windows | `claude/fase-1-installeerbare-app` |
 | 2. Clips uit eigen bestanden | Klaar voor review, nog te testen op macOS en Windows | `claude/fase-2-clips` |
 | 3. Ontdekken | Klaar voor review, nog te testen met een echte YouTube-sleutel | `claude/fase-3-ontdekken` |
-| 4. Van trend naar clip | Nog te doen | |
+| 4. Van trend naar clip | Klaar voor review, nog te testen met de echte YouTube | `claude/fase-4-van-trend-naar-clip` |
 | 5. Publiceren | Klaar voor review, nog te testen met een echt Postiz-account | `claude/fase-5-publiceren` |
 | 6. Aanpassen | Nog te doen | |
 | 7. Release 1.0 | Nog te doen | |
@@ -72,6 +72,22 @@ Bijgewerkt bij elke fase. Het bouwplan staat in [SPECIFICATION.md, hoofdstuk 14]
 
 **Niet getest:** de echte YouTube-dienst en speler, het systeemvak op macOS en Windows.
 
+## Fase 4: van trend naar clip
+
+**Af**
+
+- Verplichte rechtenkeuze voor elke video, ook voor eigen bestanden en ook via de API
+- Video ophalen met yt-dlp volgens hoofdstuk 7.2: na de rechtenkeuze, zonder cookies, en stoppen bij de eerste weigering
+- **Bestand kiezen** als YouTube weigert. Dezelfde analyse gaat daarna verder.
+- Bevestiging bij grote video's, met geschatte grootte en vrije ruimte
+- Bronvermelding: vast bij Creative Commons, zelf in te vullen bij toestemming
+- Bronbestanden verdwijnen standaard 14 dagen na het laatste gebruik. Clips, teksten en miniatuur blijven.
+- yt-dlp los bijwerken, met hashcontrole, zelftest en terugzetten
+
+**Getest op Linux:** met een nagebootste yt-dlp en YouTube, via de echte routes en schermen. De meegeleverde Python start yt-dlp en Deno.
+
+**Niet getest:** ophalen van de echte YouTube, macOS en Windows.
+
 ## Fase 5: publiceren
 
 **Af**
@@ -98,5 +114,6 @@ Bijgewerkt bij elke fase. Het bouwplan staat in [SPECIFICATION.md, hoofdstuk 14]
 - [ ] Een eigen Nederlandse video verwerken en de transcriptie en clips beoordelen
 - [ ] Een YouTube-sleutel maken (de app legt uit hoe) en een paar dagen kijken of de feed zichzelf bijwerkt
 - [ ] Controleren of de YouTube-speler op een Mac en op Windows werkt
+- [ ] Een eigen YouTube-video ophalen en er clips van maken. Weigert YouTube, probeer dan **Bestand kiezen**.
 - [ ] Een Postiz-account koppelen, een concept naar een testkanaal sturen en kijken of het daar goed staat. Kosten: controleer vooraf de prijs van Postiz.
 - [ ] Daarna een bericht plaatsen dat alleen jij kunt zien, en controleren of de status in de kalender klopt

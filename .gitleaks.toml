@@ -6,4 +6,4 @@ useDefault = true
 [allowlist]
 description = "Made-up keys in tests"
 regexTarget = "secret"
-regexes = ['^abcdefgh12345678$']
+regexes = ['^abcdefgh12345678$', '^AIza-test-key-0123456789$']
