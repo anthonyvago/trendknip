@@ -84,7 +84,9 @@ def add_export(clip_id: str, *, size: int = 1000) -> Export:
             clip_id=clip_id,
             path=str(file),
             size_bytes=size,
-            fingerprint=export_jobs.fingerprint(clip, edit, get_style(edit.caption_style)),
+            fingerprint=export_jobs.fingerprint(
+                clip, edit, get_style(edit.caption_style), config.load().export.loudness_lufs
+            ),
         )
     )
 
