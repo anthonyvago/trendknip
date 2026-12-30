@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 
 import { pickFile } from '../api/bridge'
 import { useJobs, useSources, VIDEO_EXTENSIONS, type Source } from '../api/projects'
@@ -8,7 +8,7 @@ import { DeleteProject } from '../features/projects/DeleteProject'
 import { DropZone } from '../features/projects/DropZone'
 import { ProjectRow } from '../features/projects/ProjectRow'
 import { StartAnalysis } from '../features/projects/StartAnalysis'
-import { useAddVideos } from '../features/projects/useAddVideos'
+import { ADD_VIDEO, useAddVideos } from '../features/projects/useAddVideos'
 import { useI18n } from '../i18n'
 
 export function Projects() {
@@ -26,10 +26,19 @@ export function Projects() {
     const path = await pickFile([{ name: t('projects.files'), extensions: VIDEO_EXTENSIONS }])
     if (path) await add([path])
   }
+  // Another screen sent the user here to add a video.
+  const asked = useRef(useLocation().state === ADD_VIDEO)
+  useEffect(() => {
+    if (!asked.current) return
+    asked.current = false
+    void navigate('.', { replace: true, state: null })
+    void choose()
+  })
+
   // Newest first, so the first match is the latest analysis.
   const jobOf = (source: Source) => jobs.data?.find((job) => job.source_id === source.id)
   const addButton = (
-    <Button variant="primary" disabled={adding !== null} onClick={() => void choose()}>
+    <Button variant="primary" busy={adding !== null} onClick={() => void choose()}>
       {t('projects.add')}
     </Button>
   )

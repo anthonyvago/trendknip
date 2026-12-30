@@ -29,7 +29,11 @@ function Main() {
 
   useEffect(() => {
     if (inBackground === undefined) return
-    const labels = { open: translate(language, 'tray.open'), quit: translate(language, 'tray.quit') }
+    const labels = {
+      open: translate(language, 'tray.open'),
+      quit: translate(language, 'tray.quit'),
+      failed: translate(language, 'tray.failed'),
+    }
     // Without a system tray, closing the window simply quits the app.
     setBackgroundMode(inBackground, labels).catch(() => undefined)
   }, [inBackground, language])

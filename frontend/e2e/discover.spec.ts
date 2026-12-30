@@ -257,3 +257,185 @@ test('shows a video in the official player', async ({ page }) => {
   await page.goto('/#/discover/unknown0000')
   await expect(page.getByRole('heading', { name: 'Deze video is er niet meer' })).toBeVisible()
 })
+
+test('brings the bookmark back with a hidden video', async ({ page }) => {
+  await openDiscover(page)
+  const card = page.getByRole('listitem').nth(2)
+  const title = await card.getByRole('link').innerText()
+  const bookmark = card.getByRole('button', { name: 'Bewaren' })
+  const hide = async () => {
+    await card.getByRole('button', { name: 'Meer acties' }).click()
+    await page.getByRole('menuitem', { name: 'Verbergen', exact: true }).click()
+    await expect(card).toContainText('Deze video is verborgen.')
+  }
+  await bookmark.click()
+  await hide()
+  await card.getByRole('button', { name: 'Ongedaan maken' }).click()
+  await expect(bookmark).toHaveAttribute('aria-pressed', 'true')
+
+  await hide()
+  await page.getByRole('button', { name: 'Verborgen', exact: true }).click()
+  await cards(page).filter({ hasText: title }).getByRole('button', { name: 'Meer acties' }).click()
+  await page.getByRole('menuitem', { name: 'Weer tonen', exact: true }).click()
+  await page.getByRole('button', { name: 'Bewaard', exact: true }).click()
+  await expect(cards(page)).toContainText([title])
+  await cards(page).first().getByRole('button', { name: 'Bewaren' }).click()
+})
+
+test('starts a fresh list when the window has been open for a day', async ({ page }) => {
+  await page.clock.install()
+  await openDiscover(page)
+  const asOf = (url: string) => Date.parse(new URL(url).searchParams.get('as_of') ?? '')
+  const opened = Date.now()
+  const renewed = page.waitForRequest(
+    (request) =>
+      request.url().includes('/discover/feed?') && asOf(request.url()) > opened + 24 * 3_600_000,
+  )
+  await page.clock.fastForward('25:00:00')
+  await renewed
+  await expect(cards(page).first()).toBeVisible()
+})
+
+test('asks for new videos with the filters of the list', async ({ page }) => {
+  await openDiscover(page)
+  const asked = page.waitForRequest((request) => {
+    const params = new URL(request.url()).searchParams
+    return (
+      request.url().includes('/discover/status?') &&
+      params.get('license') === 'creativeCommon' &&
+      params.get('days') === '7'
+    )
+  })
+  await page.getByLabel('Periode').selectOption('7')
+  await page.getByLabel('Licentie').selectOption('creativeCommon')
+  await asked
+})
+
+test('never loses the keyboard focus', async ({ page }) => {
+  await openDiscover(page)
+  const focusIsSomewhere = () =>
+    expect.poll(() => page.evaluate(() => document.activeElement !== document.body)).toBe(true)
+
+  const sync = page.getByRole('button', { name: 'Nu bijwerken' })
+  await sync.focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByText(/^Bijgewerkt/)).toBeVisible()
+  await expect(sync).toBeFocused()
+
+  await page.getByLabel('Periode').selectOption('7')
+  await page.getByRole('button', { name: 'Filters wissen' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByLabel('Land', { exact: true })).toBeFocused()
+
+  // The dialog with topics.
+  const open = page.getByRole('button', { name: '+ Onderwerp' })
+  await open.focus()
+  await page.keyboard.press('Enter')
+  const dialog = page.getByRole('dialog')
+  const query = dialog.getByLabel('Zoekterm')
+  await expect(query).toBeFocused()
+  await page.keyboard.type('focus')
+  await page.keyboard.press('Enter')
+  const button = (action: string) => dialog.getByRole('button', { name: `focus ${action}` })
+  await expect(button('pauzeren')).toBeVisible()
+  await expect(query).toBeFocused()
+
+  await button('pauzeren').focus()
+  await page.keyboard.press('Enter')
+  await expect(button('hervatten')).toBeFocused()
+  await button('wijzigen').focus()
+  await page.keyboard.press('Enter')
+  await expect(dialog.getByLabel('Naam')).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(button('wijzigen')).toBeFocused()
+  await button('verwijderen').focus()
+  await page.keyboard.press('Enter')
+  await dialog.getByRole('button', { name: 'Annuleren' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(button('verwijderen')).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(dialog.getByRole('button', { name: 'Verwijderen', exact: true }).last()).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(button('verwijderen')).toHaveCount(0)
+  await expect(dialog.getByRole('button', { name: 'Ondernemen pauzeren' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(open).toBeFocused()
+
+  // To a video and back.
+  const video = cards(page).nth(4).getByRole('link')
+  await video.focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('link', { name: 'Terug naar Ontdekken' })).toBeVisible()
+  await focusIsSomewhere()
+  await page.getByRole('link', { name: 'Terug naar Ontdekken' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(video).toBeFocused()
+})
+
+test('lets the popular list follow the country of the settings', async ({ page }) => {
+  await openDiscover(page)
+  await page.getByRole('button', { name: '+ Onderwerp' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('button', { name: 'Populair', exact: true }).click()
+  const edit = dialog.getByRole('button', { name: /^Populair.* wijzigen$/ })
+  const row = dialog.getByRole('listitem')
+  const save = async (category: string) => {
+    await edit.click()
+    await row.getByLabel('Categorie').selectOption({ label: category })
+    const sent = page.waitForRequest((request) => request.method() === 'PATCH')
+    await row.getByRole('button', { name: 'Wijzigingen bewaren' }).click()
+    expect((await sent).postDataJSON().params).not.toHaveProperty('region')
+    await expect(edit).toBeVisible()
+  }
+  await save('Music')
+  await save('Elke categorie')
+})
+
+test('shows a changed list by itself once it is there', async ({ page }) => {
+  await openDiscover(page)
+  await page.getByRole('button', { name: '+ Onderwerp' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('button', { name: 'Kanalen', exact: true }).click()
+  await dialog.getByLabel('Kanaal', { exact: true }).fill('@waterwerken')
+  const asked = Date.now()
+  const renewed = page.waitForRequest((request) => {
+    const url = new URL(request.url())
+    return url.pathname.endsWith('/feed') && Date.parse(url.searchParams.get('as_of')!) > asked
+  })
+  await dialog.getByRole('button', { name: 'Kanaal volgen' }).click()
+  await renewed
+
+  await dialog.getByRole('button', { name: 'Waterwerken verwijderen' }).click()
+  await dialog.getByRole('button', { name: 'Verwijderen', exact: true }).click()
+  await expect(dialog.getByRole('button', { name: 'Waterwerken pauzeren' })).toHaveCount(0)
+})
+
+test('stands still when the user asked for less motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.route('**/api/discover/feed?**', () => undefined)
+  await page.goto('/')
+  await expect(page.getByLabel('Video’s laden').locator('div').first()).toHaveCSS(
+    'animation-iteration-count',
+    '1',
+  )
+})
+
+test('goes from an empty feed to adding an own video', async ({ page }) => {
+  await patchStatus(page, { has_key: false, last_synced_at: null })
+  await emptyFeed(page)
+  await page.goto('/')
+  const dialog = page.waitForEvent('dialog')
+  await page.getByRole('button', { name: 'Eigen video gebruiken' }).click({ noWaitAfter: true })
+  await (await dialog).dismiss()
+  await expect(page).toHaveURL(/#\/projects$/)
+  await expect(page.getByRole('heading', { level: 1, name: 'Projecten' })).toBeVisible()
+  // Only once: not again after a reload.
+  let asked = false
+  page.on('dialog', (again) => {
+    asked = true
+    void again.dismiss()
+  })
+  await page.reload()
+  await expect(page.getByRole('heading', { level: 1, name: 'Projecten' })).toBeVisible()
+  expect(asked).toBe(false)
+})
