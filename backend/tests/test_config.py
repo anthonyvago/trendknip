@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import json
+import os
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -47,6 +50,87 @@ def test_load_falls_back_to_defaults_on_invalid_values() -> None:
     assert config.load().clips.max_clips == 10
 
 
+def write(content: str) -> Path:
+    paths.ensure_layout()
+    paths.config_path().write_text(content, encoding="utf-8")
+    return paths.config_path().with_name("config.json.bad")
+
+
+def test_one_bad_value_costs_only_that_value() -> None:
+    saved = config.Settings()
+    saved.general.onboarding_done = True
+    saved.whisper.model = "medium"
+    raw = saved.model_dump(mode="json")
+    raw["updates"]["channel"] = "nightly"  # from a later version of the app
+    raw["clips"]["max_clips"] = "many"
+    raw["general"]["ai_notice_accepted"] = ["openai", 5, "gemini", None]
+    raw["active_provider"] = "skynet"
+    raw["discover"] = "everything"
+    backup = write(json.dumps(raw))
+
+    settings = config.load()
+
+    assert settings.general.onboarding_done is True
+    assert settings.general.ai_notice_accepted == ["openai", "gemini"]
+    assert settings.whisper.model == "medium"
+    assert settings.updates.channel == "stable"
+    assert settings.clips.max_clips == 10
+    assert settings.active_provider == "quick"
+    assert json.loads(backup.read_text()) == raw
+    # Repaired once, so the copy is not replaced by a later and lesser one.
+    backup.unlink()
+    assert config.load() == settings
+    assert not backup.exists()
+
+
+@pytest.mark.parametrize("content", ["{ not json", "", "[]", "null", "\x00\x00"])
+def test_a_ruined_file_is_kept_aside(content: str) -> None:
+    backup = write(content)
+    assert config.load() == config.Settings()
+    assert backup.read_text() == content
+
+
+def test_an_unreadable_file_is_not_an_empty_one(monkeypatch: pytest.MonkeyPatch) -> None:
+    before = write('{"whisper": {"model": "medium"}}').with_name("config.json").read_text()
+
+    def refuse(self: Path) -> bytes:
+        raise PermissionError(13, "in use")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "read_bytes", refuse)
+        with pytest.raises(OSError):
+            config.update(lambda settings: settings)
+    assert paths.config_path().read_text() == before
+
+
+def test_simultaneous_changes_are_all_kept() -> None:
+    def add(name: str) -> None:
+        def change(settings: config.Settings) -> config.Settings:
+            settings.general.ai_notice_accepted.append(name)
+            return settings
+
+        config.update(change)
+
+    names = [f"service{number}" for number in range(30)]
+    with ThreadPoolExecutor(8) as pool:
+        list(pool.map(add, names))
+    assert sorted(config.load().general.ai_notice_accepted) == sorted(names)
+
+
+def test_a_file_that_is_open_elsewhere_is_replaced_later(monkeypatch: pytest.MonkeyPatch) -> None:
+    """What Windows does while a virus scanner looks at the file."""
+    replace, refused = os.replace, [PermissionError(13, "in use")] * 3
+
+    def sometimes(source: Path, destination: Path) -> None:
+        if refused:
+            raise refused.pop()
+        replace(source, destination)
+
+    monkeypatch.setattr(os, "replace", sometimes)
+    config.save(config.Settings(active_provider="gemini"))
+    assert config.load().active_provider == "gemini"
+
+
 def test_provider_returns_active_by_default() -> None:
     settings = config.load()
     settings.active_provider = "gemini"
@@ -67,7 +151,7 @@ def test_unknown_provider_key_is_created_on_demand() -> None:
 def test_save_is_atomic_leaving_no_temp_file() -> None:
     config.save(config.load())
 
-    leftovers = list(paths.root().glob("*.tmp"))
+    leftovers = list(paths.root().glob("*tmp*"))
     assert leftovers == []
 
 
