@@ -4,9 +4,20 @@
 
 TrendKnip houdt een feed met populaire YouTube-video's bij, zoekt de sterkste momenten in een video en maakt daar 9:16-clips met meelopende ondertitels van. Goedgekeurde clips plan je via Postiz in op je social kanalen. Alles gaat via de interface, je hebt geen terminal nodig.
 
-> **Status: in aanbouw.** Er is nog geen release. Wat af is staat in [docs/VOORTGANG.md](docs/VOORTGANG.md), het ontwerp en het bouwplan in [SPECIFICATION.md](SPECIFICATION.md).
+> **Status: alle onderdelen zijn gebouwd, er is nog geen release.** De app is alleen op Linux getest, met nagebootste antwoorden van YouTube, Postiz en AI-diensten. Op macOS en Windows is nog geen enkele build getest. De installers zijn niet ondertekend, dus beide systemen waarschuwen of blokkeren bij de eerste start ([besluit B3](docs/BESLUITEN.md)).
 
-## Wat de app gaat doen
+| Document | Voor |
+|---|---|
+| [Handleiding](docs/HANDLEIDING.md) ([English](docs/HANDLEIDING.en.md)) | Installeren en gebruiken |
+| [Privacybeleid](docs/PRIVACY.md) ([English](docs/PRIVACY.en.md)) | Wat er op je computer blijft en wat naar welke dienst gaat |
+| [Voortgang](docs/VOORTGANG.md) | Wat af is, wat getest is en wat de eigenaar moet doen |
+| [Testplan](docs/TESTPLAN.md) | De app nalopen op een echte Mac en Windows-pc |
+| [Besluiten](docs/BESLUITEN.md) | Gemaakte keuzes en wat er vóór een openbare release moet gebeuren |
+| [Bouwen](docs/BOUWEN.md) | Installers maken en een versie uitbrengen |
+| [Kader](docs/KADER.md) | Hoe de app kiest wie er in beeld is, met metingen |
+| [Specificatie](SPECIFICATION.md) | Ontwerp en bouwplan |
+
+## Wat de app doet
 
 | Onderdeel | Wat je ermee doet |
 |---|---|
@@ -16,11 +27,11 @@ TrendKnip houdt een feed met populaire YouTube-video's bij, zoekt de sterkste mo
 | **Publiceren** | Clips als bestand opslaan of via Postiz als concept klaarzetten of inplannen. |
 | **Aanpassen** | Thema's, kleuren, ondertitelstijlen, taal en updates beheren vanuit de instellingen. |
 
-## Systeemeisen (gepland)
+## Systeemeisen
 
 | | macOS | Windows |
 |---|---|---|
-| Versie | macOS 13 of nieuwer | Windows 11, of Windows 10 22H2 |
+| Versie | macOS 15 of nieuwer | Windows 11, of Windows 10 22H2 |
 | Processor | Apple Silicon (M1 of nieuwer) | 64-bits Intel of AMD |
 | Installer | `.dmg` | `-setup.exe`, zonder beheerdersrechten |
 
@@ -34,16 +45,11 @@ Macs met een Intel-processor worden in versie 1 niet ondersteund. De reden staat
 - **Opslag:** SQLite, lokaal op je computer
 - **Publiceren:** Postiz, via de openbare API
 
-## Privacy
+## Privacy en rechten
 
-- Video's en clips blijven op je computer, tot je zelf iets publiceert.
-- API-sleutels staan in de sleutelhanger van macOS of Windows, niet in een leesbaar bestand.
-- Kies je een AI-model in de cloud, dan gaat alleen de tekst van het transcript daarheen. Met Ollama blijft alles lokaal.
-- De app verzamelt geen gebruiksgegevens.
-
-## Rechten op video's
-
-Gebruik alleen video's die van jou zijn of waarvoor je toestemming hebt. Een video in de feed zien betekent niet dat je hem mag downloaden, bewerken of opnieuw plaatsen. De importmodule met yt-dlp staat standaard uit, omdat downloaden botst met de voorwaarden van YouTube. Zet je hem aan, dan bevestig je per video welk recht je hebt. Weigert YouTube een download, dan kies je zelf een bestand. YouTube geeft kanalen die vooral clips van anderen herplaatsen bovendien minder bereik. De details vind je in [SPECIFICATION.md, hoofdstuk 3](SPECIFICATION.md#3-juridische-en-platformgrenzen).
+- Je video's blijven op je computer, tot je zelf iets publiceert. Kies je een AI-dienst, dan gaat alleen de tekst van het transcript daarheen.
+- Twee meegeleverde onderdelen sturen nog technische gebruiksgegevens naar Google en Microsoft. Zie het [privacybeleid](docs/PRIVACY.md#onderdelen-van-andere-makers).
+- Gebruik alleen video's die van jou zijn of waarvoor je toestemming hebt. Ophalen van YouTube staat standaard uit, omdat het botst met de voorwaarden van YouTube. De details staan in [hoofdstuk 3](SPECIFICATION.md#3-juridische-en-platformgrenzen).
 
 ## Meebouwen
 
@@ -68,8 +74,6 @@ npm ci
 npm run lint && npm run typecheck && npm test
 npm run dev
 ```
-
-Installers maken en een nieuwe versie uitbrengen staat in [docs/BOUWEN.md](docs/BOUWEN.md).
 
 ## Bouwt voort op
 

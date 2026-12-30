@@ -11,7 +11,7 @@ Bijgewerkt bij elke fase. Het bouwplan staat in [SPECIFICATION.md, hoofdstuk 14]
 | 4. Van trend naar clip | Klaar voor review, nog te testen met de echte YouTube | `claude/fase-4-van-trend-naar-clip` |
 | 5. Publiceren | Klaar voor review, nog te testen met een echt Postiz-account | `claude/fase-5-publiceren` |
 | 6. Aanpassen | Klaar voor review, nog te testen op macOS en Windows | `claude/fase-6-aanpassen` |
-| 7. Release 1.0 | Nog te doen | |
+| 7. Release 1.0 | Documenten klaar voor review. De release zelf wacht op tests op macOS en Windows. | `claude/fase-7-release` |
 
 ## Fase 0: basis
 
@@ -120,16 +120,48 @@ Bijgewerkt bij elke fase. Het bouwplan staat in [SPECIFICATION.md, hoofdstuk 14]
 
 **Niet getest:** macOS en Windows, een echte app-update, en bijwerken vanaf de echte PyPI.
 
+## Fase 7: release 1.0
+
+**Af**
+
+- Handleiding in het Nederlands en Engels, met beelden uit de draaiende app
+- Privacybeleid in het Nederlands en Engels, nagelopen in de code. De app toont het volledig bij de eerste start en bij **Over**.
+- Testplan met stappen en verwacht resultaat voor een echte Mac en een echte Windows-pc
+- Overzicht van besluiten en van wat er vóór een openbare release moet gebeuren
+- Een test die controleert of elke vette tekst in de handleiding en het testplan letterlijk in de app staat
+
+**Nog niet af**
+
+- **Er is geen release 1.0.** Het versienummer blijft 0.1.0 tot het testplan op beide systemen is afgerond.
+- Twee meegeleverde onderdelen sturen gebruiksgegevens naar Google en Microsoft. Dat botst met hoofdstuk 13.3, zie [BESLUITEN.md](BESLUITEN.md#eerst-oplossen-in-de-app).
+- De app laat zich installeren vanaf macOS 13, maar de meegeleverde onderdelen zijn gemaakt voor macOS 14 en 15.
+
+**Niet getest:** macOS en Windows. Niemand heeft de handleiding nog gevolgd op een echte computer, en geen jurist heeft het privacybeleid gelezen.
+
 ## Wat de eigenaar moet doen
 
+**Nu**
+
 - [ ] Pull requests in volgorde beoordelen en samenvoegen, te beginnen met fase 0
-- [ ] Na het samenvoegen van fase 1: **Actions**, **Desktop installers**, **Run workflow**. Dit kost tegoed, zie [BOUWEN.md](BOUWEN.md#kosten).
-- [ ] De installers zelf proberen op een Mac en op Windows
-- [ ] Vóór de eerste release: sleutelpaar voor updates maken en een openbare plek voor releases kiezen, zie [BOUWEN.md](BOUWEN.md#eenmalig-instellen)
-- [ ] Een eigen Nederlandse video verwerken en de transcriptie en clips beoordelen
-- [ ] Een YouTube-sleutel maken (de app legt uit hoe) en een paar dagen kijken of de feed zichzelf bijwerkt
-- [ ] Controleren of de YouTube-speler op een Mac en op Windows werkt
-- [ ] Een eigen YouTube-video ophalen en er clips van maken. Weigert YouTube, probeer dan **Bestand kiezen**.
-- [ ] Een Postiz-account koppelen, een concept naar een testkanaal sturen en kijken of het daar goed staat. Kosten: controleer vooraf de prijs van Postiz.
-- [ ] Daarna een bericht plaatsen dat alleen jij kunt zien, en controleren of de status in de kalender klopt
-- [ ] Een eigen thema en een eigen ondertitelstijl maken op een Mac en op Windows, en kijken of de kleurkiezer opent
+- [ ] Installers laten bouwen: **Actions**, **Desktop installers**, **Run workflow**. Dit kost tegoed, zie [BOUWEN.md](BOUWEN.md#kosten).
+- [ ] Beslissen over de telemetrie van MediaPipe, zie [BESLUITEN.md](BESLUITEN.md#eerst-oplossen-in-de-app)
+
+**Testen op een Mac en een Windows-pc**
+
+- [ ] Het [testplan](TESTPLAN.md) helemaal nalopen op beide computers. Daarin zitten ook deze punten, waarvoor jouw accounts of oordeel nodig zijn:
+  - een eigen Nederlandse video verwerken, en de transcriptie, clips en het kader beoordelen
+  - een YouTube-sleutel maken, een paar dagen kijken of de feed zichzelf bijwerkt, en de speler proberen
+  - een eigen YouTube-video ophalen, of **Bestand kiezen** als YouTube weigert
+  - een Postiz-account koppelen, een concept versturen en daarna een bericht plaatsen dat alleen jij ziet. Controleer vooraf de prijs van Postiz.
+  - een eigen thema en ondertitelstijl maken, en kijken of de kleurkiezer opent
+- [ ] Iemand zonder technische kennis de handleiding laten volgen
+
+**Vóór de eerste release**
+
+- [ ] Sleutelpaar voor updates maken en een openbare plek voor releases kiezen, zie [BOUWEN.md](BOUWEN.md#eenmalig-instellen)
+- [ ] Een update vanuit de app testen, van de ene naar de volgende versie
+
+**Alleen als anderen de app krijgen**
+
+- [ ] Een contactadres invullen op de gemarkeerde plek in [PRIVACY.md](PRIVACY.md) en [PRIVACY.en.md](PRIVACY.en.md)
+- [ ] De overige punten in [BESLUITEN.md](BESLUITEN.md#regelen-voor-een-openbare-release) regelen, zoals yt-dlp, de vraag aan YouTube, ondertekening, merk en een jurist
