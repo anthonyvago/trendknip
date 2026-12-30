@@ -22,6 +22,10 @@ describe('checkAddress', () => {
     'http://127.0.0.1:1234/v1',
     'http://192.168.1.20:4007/api',
     'http://nas.local/api',
+    'http://nas:4007',
+    'http://postiz.lan',
+    'http://100.100.1.2:4007',
+    'http://[fd00::1]:4007',
   ])('accepts %s', (address) => expect(checkAddress(address)).toBeNull())
 
   it.each(['api.example.com', 'ftp://example.com', 'javascript:alert(1)', 'https://me:key@example.com'])(
@@ -29,7 +33,14 @@ describe('checkAddress', () => {
     (address) => expect(checkAddress(address)?.key).toBe('settings.problem.address'),
   )
 
-  it.each(['http://api.example.com', 'http://10.evil.example', 'http://localhost.evil.example'])(
+  it.each([
+    'http://api.example.com',
+    'http://10.evil.example',
+    'http://localhost.evil.example',
+    'http://nas.local.evil.example',
+    'http://100.128.1.2',
+    'http://[2002:808:808::1]',
+  ])(
     'does not send a key unprotected to %s',
     (address) => expect(checkAddress(address)?.key).toBe('settings.problem.https'),
   )

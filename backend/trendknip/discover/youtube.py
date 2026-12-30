@@ -19,12 +19,13 @@ from urllib.parse import unquote, urlsplit
 
 import httpx
 
+from ..config import DEFAULT_ADDRESSES
 from ..db.feed_store import Bucket, VideoDetails, stamp
 from .planning import Budget
 
 log = logging.getLogger(__name__)
 
-BASE_URL = "https://youtube.googleapis.com/youtube/v3"
+BASE_URL = DEFAULT_ADDRESSES["youtube_api_key"]
 PAGE_SIZE = 50
 #: The popular list ends at about 200 videos. It stops earlier when there are fewer.
 POPULAR_PAGES = 4

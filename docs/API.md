@@ -32,15 +32,20 @@ interface Settings {
   publish: { postiz_mode: 'cloud' | 'self_hosted'; postiz_url: string }
   appearance: { follow_system: boolean; theme: string; light_theme: string; dark_theme: string }
   updates: { auto_check: boolean; auto_download: boolean; channel: 'stable' | 'beta' }
-  keys_present: Record<SecretName, boolean>      // read only
+  keys_present: Record<SecretName, boolean>      // read only: a key for key_servers.current is stored
+  key_servers: Record<SecretName, { current: string | null; stored: string | null }>   // read only
 }
 type SecretName = 'anthropic' | 'openai' | 'gemini' | 'youtube_api_key' | 'postiz_api_key'
 ```
 
 | Route | Purpose |
 |---|---|
-| `PUT /settings/secrets/{name}` `{value}` | Store a key in the OS keyring. `503 keyring_unavailable` if that fails, `422 invalid_key` for characters that no key has. |
-| `DELETE /settings/secrets/{name}` | Remove a key |
+| `PUT /settings/secrets/{name}` `{value, server?}` | Store a key in the OS keyring, for the server the settings point to now. `server` is the one the user saw (`key_servers.current`); `409 address_changed` if it is another one by now. `422 address_missing` for an own Postiz server without an address, `503 keyring_unavailable`, `422 invalid_key` for characters that no key has. |
+| `DELETE /settings/secrets/{name}` | Remove a key, whatever server it is for. `503 keyring_unavailable` when it may still be there |
+
+**A key belongs to one server**: the scheme, host, and port it was entered for, such as `https://api.openai.com`. The app never sends it to another one. When the address changes, `keys_present` becomes false, `key_servers.stored` still names the server of the stored key, and the user is asked for a new key. Going back to the old address makes the stored key work again. A new key replaces the stored one. Keys stored by an older version belong to the address in the settings at that moment, or else to the service itself.
+
+**Addresses** in `providers.*.base_url` and `publish.postiz_url` are checked when they change: `422 bad_address {fields}` for anything but http or https, for a name or password in the address, and for IP addresses in another notation, `422 https_required {fields}` for http outside the user's own network. `503 keyring_unavailable` when an old key cannot be tied to its server first. An address without a scheme gets https.
 
 ## Sources, jobs, and clips (phase 2)
 
@@ -122,7 +127,7 @@ How captions are drawn, in the preview and in the export (`H` is the frame heigh
 | `POST /clips/{id}/export` → `202 ExportTask` | Renders the clip as it is saved now, in the background, one at a time. Asking again while the same export waits gives the same task. `409 media_missing`, `422 unknown_style` |
 | `GET /exports/tasks`, `POST /exports/tasks/{id}/cancel` | Poll while a task is active |
 | `GET /caption-styles` → `CaptionStyle[]` | The built-in styles, then those of the user (phase 6) |
-| `GET /ai/providers` → `{name, requires_key, has_key, available, detail_code, models: {id, name}[]}[]` | `detail_code`: `ok`, `no_key`, `bad_key`, `unreachable`, `no_models`, `rate_limited`, `error`. Ollama models that run in the cloud are left out |
+| `GET /ai/providers` → `{name, requires_key, has_key, available, detail_code, models: {id, name}[]}[]` | `detail_code`: `ok`, `no_key`, `bad_key`, `unreachable`, `no_models`, `rate_limited`, `error`. Ollama models that run in the cloud are left out. `requires_key` is false for a server in the user's own network. Providers do not follow redirects (`unreachable`), and use no proxy for the own network |
 | `POST /ai/ollama/pull` `{model}` | `422 cloud_model`. SSE: `progress` `{completed, total, status}`, `done`, `failed` `{error_code}`. Closing the connection stops the download |
 | `GET /models` → `Model[]`, `POST /models/{id}/download` → `202 Model`, `DELETE /models/{id}` | `Model = {id, kind: 'speech' \| 'face', size_bytes, installed, recommended, download: {progress, error_code} \| null}`. For speech models `id` is the value of `whisper.model`. Poll while `download` is set without an `error_code`. `DELETE` also stops a download. `409 busy` when a running job uses the model |
 | `GET /health` → `{status, version, busy}` | `busy`: an analysis, export, model download, or yt-dlp update runs. An app update has to wait for it. New kinds of work are added in `backend/trendknip/activity.py` |
@@ -220,7 +225,7 @@ interface PublishItem { clip_id: string; integration_id: string
 
 | Route | Purpose |
 |---|---|
-| `POST /publish/test` → `{ok, code}` | `ok`, `key_missing`, `key_invalid`, `no_subscription`, `unreachable`, `bad_address`, `https_required`, `postiz_error` |
+| `POST /publish/test` → `{ok, code}` | `ok`, `key_missing` (also when the stored key is for another server), `key_invalid`, `no_subscription`, `unreachable`, `bad_address`, `https_required`, `postiz_error` |
 | `GET /publish/channels` → `Channel[]` | Same codes as errors: `502` for `unreachable` and `postiz_error`, `422` for `bad_address` and `https_required`, otherwise `409` |
 | `POST /publish/suggest` `{clip_id, provider}` → `{title, content, hashtags, attribution}` | `content` ends with `attribution` when the rights require it, and does not contain the hashtags. `hashtags`: `string[]`, with `#` |
 | `POST /publish/validate` and `POST /publish` `{mode, scheduled_at?, confirmed?, own_contribution?, items: PublishItem[]}` | `validate` → `{problems: {index, field, code, limit?}[]}`. `publish` → `202 Publication[]`; `422 validation_failed {problems}`, `409 not_confirmed` for `now` |

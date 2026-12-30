@@ -292,8 +292,8 @@ class TestBeforeTheStart:
             ("http://nas.local:11434", True),
             ("http://[::1]:11434", True),
             ("https://ollama.example.com", False),
-            ("http://localhost.example.com", False),
-            ("http://8.8.8.8", False),
+            ("https://localhost.example.com", False),
+            ("https://8.8.8.8", False),
         ],
     )
     def test_a_server_at_home_needs_no_notice(

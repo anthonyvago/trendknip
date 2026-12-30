@@ -433,6 +433,7 @@ The default model is `small`. The app recommends a model based on the computer a
 - **Default settings:** 20 to 90 seconds, at most 10 clips.
 - **Prompt:** the text is in a separate file with a version number. The user can give extra instructions, such as "Mostly look for funny moments".
 - **Transcript text is untrusted input.** Instructions in a transcript are never carried out. The app only accepts JSON that complies with the schema.
+- **Addresses:** AI requests do not follow redirects. Addresses on the internet need `https`. Addresses in the user's own network are never reached through a proxy, and a server there needs no key.
 
 ### 7.5 Progress and errors
 
@@ -486,7 +487,7 @@ The user chooses Postiz Cloud or their own server and pastes an API key. The app
 |---|---|
 | Base address cloud | `https://api.postiz.com/public/v1` [25] |
 | Base address self-hosted | `https://<server>/api/public/v1` [25]. With a separate address for the backend: `https://<backend>/public/v1` [10]. The Postiz node for n8n asks for the part up to and including `/api` [26]. The app finds the right address itself. |
-| Encryption | `https` is mandatory. Only on the user's own computer and in the home network is `http` allowed, and then never through a proxy: it could read the key. IP addresses in a different notation, such as `127.1`, are refused. |
+| Encryption | `https` is mandatory. Only on the user's own computer and in the home network is `http` allowed, and then never through a proxy: it could read the key. IP addresses in a different notation, such as `127.1`, are refused. An address without a scheme gets `https`. The user has to type `http://` for a server at home. |
 | Logging in | Key in the header `Authorization`, without "Bearer" [25] |
 | Limit | Only on `POST /posts`: 100 per hour in the cloud, 90 per hour self-hosted [25]. The supplied `docker-compose.yaml` sets `API_LIMIT` to 30 [10]. The app therefore follows the headers `X-RateLimit-Remaining`, `X-RateLimit-Reset` and `Retry-After`, and does not calculate with a fixed number. |
 | Uploading | Only mp4, up to 1 GB per video [10] |
@@ -817,7 +818,9 @@ All routes are under `/api` and require the session token.
 
 ### 12.3 Keys
 
-`youtube_api_key`, `anthropic`, `openai`, `gemini` and `postiz_api_key` are in Keychain (macOS) or Credential Manager (Windows). The interface only shows whether a key has been set. If storing it there fails, the app reports that. It never silently stores the key as readable text.
+`youtube_api_key`, `anthropic`, `openai`, `gemini` and `postiz_api_key` are in Keychain (macOS) or Credential Manager (Windows). The interface only shows whether a key has been set. If storing or removing it there fails, the app reports that. It never silently stores the key as readable text.
+
+A key belongs to the server it was entered for: scheme, host and port. The app never sends it to another server. When the address changes, the app says which server the stored key belongs to and asks for a new one. A new key replaces the stored one. A key from an older version belongs to the address in the settings, or else to the service itself.
 
 ---
 
@@ -838,6 +841,7 @@ A website in the user's browser can try to reach the local server. Therefore:
 - Tauri only gets the permissions that are needed. The interface may not start arbitrary commands.
 - FFmpeg is called with a list of arguments, never through a shell.
 - Titles, descriptions and transcripts are always shown as text, never as HTML.
+- The backend refuses addresses with a name or password, IP addresses in another notation, and `http` outside the user's own network.
 - Log files contain no keys and no full transcripts.
 - Dependencies are pinned in lockfiles. CI checks for known vulnerabilities and leaked keys.
 

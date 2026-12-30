@@ -11,7 +11,7 @@ from pathlib import Path
 
 import publish_fixtures
 import pytest
-from fake_postiz import KEY, FakePostiz
+from fake_postiz import FakePostiz
 
 from trendknip import config, db, paths, system
 from trendknip.publish.sender import sender
@@ -89,7 +89,6 @@ def fake_postiz(
 ) -> Iterator[FakePostiz]:
     """A Postiz server the app is connected to."""
     publish_fixtures.stand_ins(monkeypatch.setattr)
-    config.set_secret("postiz_api_key", KEY)
     with FakePostiz() as fake:
         publish_fixtures.use_server(fake.address)
         yield fake

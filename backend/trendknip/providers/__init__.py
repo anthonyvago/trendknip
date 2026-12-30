@@ -7,6 +7,7 @@ Together, and any local OpenAI-compatible server.
 
 from __future__ import annotations
 
+from ..addresses import is_private
 from ..config import Settings, get_secret
 from .base import (
     ClipCandidate,
@@ -15,7 +16,6 @@ from .base import (
     ModelChoice,
     ProviderError,
     TranscriptWindow,
-    is_own_network,
 )
 
 __all__ = [
@@ -61,7 +61,8 @@ def build_provider(name: str, settings: Settings) -> LLMProvider:
     chosen = settings.provider(name)
     return _provider_class(name)(
         chosen.model,
-        api_key=None if name == "ollama" else get_secret(name),
+        # Only a key that was entered for this very server.
+        api_key=None if name == "ollama" else get_secret(name, chosen.base_url or None),
         base_url=chosen.base_url or None,
     )
 
@@ -74,10 +75,10 @@ def needs_notice(settings: Settings) -> bool:
     name = settings.active_provider
     if name == "quick" or name in settings.general.ai_notice_accepted:
         return False
+    if name not in ("ollama", "openai"):
+        return True
     address = settings.provider(name).base_url
-    if name == "ollama":
-        return bool(address) and not is_own_network(address)
-    return name != "openai" or not is_own_network(address)
+    return not is_private(address) if address else name == "openai"
 
 
 def detection_config(settings: Settings) -> DetectionConfig:

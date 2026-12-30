@@ -60,6 +60,11 @@ const settings = {
   'settings.secret.remove_text':
     'De app kan deze dienst dan niet meer gebruiken. Wil je later weer verder, dan heb je de sleutel opnieuw nodig.',
   'settings.secret.remove_confirm': 'Sleutel verwijderen',
+  'settings.secret.elsewhere':
+    'Je opgeslagen sleutel hoort bij {stored}. De app stuurt hem niet naar {current}. Plak hieronder de sleutel voor {current}. Die vervangt de opgeslagen sleutel.',
+  'settings.secret.remove_other': 'Opgeslagen sleutel verwijderen',
+  'settings.secret.address_first':
+    'Vul eerst het adres van de server in. Daarna kun je de sleutel ervoor invullen.',
   'settings.test.running': 'Testen…',
 
   // Appearance

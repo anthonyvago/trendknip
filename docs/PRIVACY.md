@@ -44,7 +44,7 @@ The app does not write keys, transcripts, or titles to the log files. A filter r
 
 ## Where your keys are
 
-Your keys are in the secure storage of your computer: **Keychain** on a Mac, **Credential Manager** on Windows. If that fails, the app tells you and does not store the key. The app never shows a stored key again. Each key only goes to the service it belongs to.
+Your keys are in the secure storage of your computer: **Keychain** on a Mac, **Credential Manager** on Windows. If that fails, the app tells you and does not store the key. The app never shows a stored key again. Each key only goes to the server you entered it for. If you fill in another address, the app does not send the stored key there. It asks for a new one. If a key cannot be removed, the app tells you.
 
 ## Which service receives what
 
@@ -56,8 +56,8 @@ Every service the app connects to sees your IP address. The table shows what els
 | **YouTube thumbnails** (Google, `i.ytimg.com`) | When videos under Discover come into view | Which thumbnails the app loads |
 | **YouTube player** (Google, `youtube-nocookie.com`) | When you open the page of a video | Which video you open, your language, and that you use TrendKnip. If you play the video, YouTube also collects data about viewing. YouTube can show ads and store data in the window, for example with cookies. |
 | **YouTube, through yt-dlp** | Only if you turn on **Fetch videos with yt-dlp**, choose a right, and click **Find highlights** | Which video you download. Your key and your Google account are not included. |
-| **AI service**: [Anthropic](https://www.anthropic.com/legal/privacy), [OpenAI](https://openai.com/policies/privacy-policy/), [Google](https://policies.google.com/privacy), or another service whose address you enter | The text is only sent once you have chosen that service, confirmed the notice, and started an analysis. If you have stored a key, the app also requests the list of models. | Your key, the text of the transcript, your own wishes, and the clip length and number of clips you want. No picture, sound, or video title. |
-| **Ollama** | If you choose it | The same as with an AI service, but to the Ollama program on your own computer. Ollama also offers [cloud models](https://docs.ollama.com/faq). TrendKnip does not use those. If you enter the address of another computer, the text goes there. The app warns you first. |
+| **AI service**: [Anthropic](https://www.anthropic.com/legal/privacy), [OpenAI](https://openai.com/policies/privacy-policy/), [Google](https://policies.google.com/privacy), or another service whose address you enter | The text is only sent once you have chosen that service, confirmed the notice, and started an analysis. If you have stored a key for that service, or the address is in your own network, the app also requests the list of models. | Your key, the text of the transcript, your own wishes, and the clip length and number of clips you want. No picture, sound, or video title. |
+| **Ollama** | If you choose it | The same as with an AI service, but to the Ollama program on your own computer. Ollama also offers [cloud models](https://docs.ollama.com/faq). TrendKnip does not use those. If you enter the address of another computer, the text goes there. The app warns you first when that computer is outside your own network. |
 | [**Hugging Face**](https://huggingface.co/privacy) | When you download a speech model, or when it is still missing during an analysis | Which model you download |
 | **Google storage** (`storage.googleapis.com`) | When the app downloads the model that finds faces | Which file you download |
 | [**PyPI**](https://policies.python.org/pypi.org/Privacy-Notice/) | Only if fetching with yt-dlp is on: when checking for and installing a new yt-dlp, automatically at most once a day. You can turn the automatic check off. | Which version the app requests |

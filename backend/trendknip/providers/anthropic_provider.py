@@ -6,12 +6,10 @@ import logging
 
 import anthropic
 
-from .base import ANSWER_SCHEMA, BadAnswer, LLMProvider, ModelChoice, ProviderError
+from .base import ANSWER_SCHEMA, BadAnswer, LLMProvider, ModelChoice, ProviderError, is_redirect
 
 # With ANTHROPIC_LOG=debug the SDK would write whole transcripts to the log.
 logging.getLogger("anthropic").setLevel(logging.WARNING)
-
-DEFAULT_BASE_URL = "https://api.anthropic.com"
 
 #: Room for the thinking of the model plus the answer. The highest value that
 #: is safe without streaming.
@@ -25,7 +23,9 @@ class AnthropicProvider(LLMProvider):
 
     def _client(self) -> anthropic.AsyncAnthropic:
         return anthropic.AsyncAnthropic(
-            api_key=self.api_key, base_url=self.base_url or DEFAULT_BASE_URL
+            api_key=self.api_key,
+            base_url=self.address,
+            http_client=anthropic.DefaultAsyncHttpxClient(**self._http_options()),
         )
 
     async def _complete(self, system: str, user: str) -> str:
@@ -79,5 +79,7 @@ def _translate(exc: anthropic.APIError) -> ProviderError:
             return ProviderError(
                 "ai_unreachable", f"Anthropic is unreachable ({type(exc).__name__})."
             )
-    status = getattr(exc, "status_code", "no status")
+    status = getattr(exc, "status_code", None)
+    if is_redirect(status):
+        return ProviderError("ai_unreachable", "The address points to another server.")
     return ProviderError("ai_bad_answer", f"Anthropic refused the request ({status}).")

@@ -13,21 +13,20 @@ import logging
 import openai
 from openai.types.chat.completion_create_params import ResponseFormat
 
+from ..addresses import is_private
 from .base import (
     ANSWER_SCHEMA,
     BadAnswer,
     LLMProvider,
     ModelChoice,
     ProviderError,
-    is_this_computer,
+    is_redirect,
 )
 
 log = logging.getLogger(__name__)
 
 # With OPENAI_LOG=debug the SDK would write whole transcripts to the log.
 logging.getLogger("openai").setLevel(logging.WARNING)
-
-DEFAULT_BASE_URL = "https://api.openai.com/v1"
 
 LIST_TIMEOUT_S = 10.0
 
@@ -63,12 +62,15 @@ class OpenAIProvider(LLMProvider):
 
     @property
     def requires_key(self) -> bool:
-        return not is_this_computer(self.base_url)
+        # Servers at home usually have none. OpenAI itself always asks for one.
+        return self.base_url is None or not is_private(self.base_url)
 
     def _client(self) -> openai.AsyncOpenAI:
-        # Local servers ignore the key, but the SDK insists on one.
         return openai.AsyncOpenAI(
-            api_key=self.api_key or "not-needed", base_url=self.base_url or DEFAULT_BASE_URL
+            # Local servers ignore the key, but the SDK insists on one.
+            api_key=self.api_key or "not-needed",
+            base_url=self.address,
+            http_client=openai.DefaultAsyncHttpxClient(**self._http_options()),
         )
 
     async def _complete(self, system: str, user: str) -> str:
@@ -134,6 +136,8 @@ def _translate(exc: openai.APIError) -> ProviderError:
                 "ai_unreachable", f"The AI service is unreachable ({type(exc).__name__})."
             )
     status = getattr(exc, "status_code", None)
+    if is_redirect(status):
+        return ProviderError("ai_unreachable", "The address points to another server.")
     if status == 402:  # OpenRouter and DeepSeek: no credit left
         return ProviderError("ai_rate_limited", "The credit is used up.")
     return ProviderError("ai_bad_answer", f"The AI service refused the request ({status}).")
