@@ -54,6 +54,11 @@
     "macOS": { "minimumSystemVersion": "13.0" }
   },
   "plugins": {
-    "updater": { "pubkey": "", "endpoints": [], "windows": { "installMode": "passive" } }
+    "updater": {
+      "pubkey": "",
+      "endpoints": [],
+      "requireSignedVersion": true,
+      "windows": { "installMode": "passive" }
+    }
   }
 }
