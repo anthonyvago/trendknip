@@ -64,6 +64,12 @@ const errors = {
     'Deze analyse loopt nog. Wacht tot die klaar is, of stop die eerst.',
   'error.busy':
     'Dit is nu in gebruik. Wacht tot de analyse klaar is en probeer het opnieuw.',
+  'error.crashed':
+    'De app stopte twee keer tijdens deze analyse. Kies bij Instellingen een kleiner spraakmodel of zet de videokaart uit, en probeer het opnieuw.',
+  'error.ai_model_unusable':
+    'Dit AI-model werkt niet op deze computer. Vaak is er te weinig geheugen. Kies bij Instellingen een kleiner model.',
+  'error.invalid_key':
+    'In deze sleutel staan tekens die er niet in horen. Kopieer de sleutel opnieuw en plak hem hier.',
 }
 
 export default errors

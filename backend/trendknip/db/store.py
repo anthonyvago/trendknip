@@ -159,6 +159,7 @@ def update_job(
     progress: float | None = None,
     provider: str | None = None,
     settings: dict[str, Any] | None = None,
+    crashes: int | None = None,
     error: str | None | _Unset = UNSET,
     error_code: str | None | _Unset = UNSET,
     started_at: str | None | _Unset = UNSET,
@@ -178,6 +179,7 @@ def update_job(
         ("progress", progress),
         ("provider", provider),
         ("settings_json", None if settings is None else json.dumps(settings)),
+        ("crashes", crashes),
     ):
         if value is not None:
             fields[name] = value

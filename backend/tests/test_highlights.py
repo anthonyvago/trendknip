@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+from bisect import bisect_left
+from itertools import pairwise
+from pathlib import Path
+
 import pytest
 
 from trendknip.pipeline import highlights
@@ -54,18 +58,69 @@ class FakeProvider(LLMProvider):
         raise NotImplementedError
 
 
-async def detect(provider: LLMProvider, words: int = 125) -> list[ClipCandidate]:
+@pytest.fixture
+def results(tmp_path: Path) -> Path:
+    return tmp_path / "answers"
+
+
+async def detect(provider: LLMProvider, results: Path, words: int = 125) -> list[ClipCandidate]:
+    """With 125 words there are two windows."""
     return await highlights.detect(
-        transcript(words), provider, CONFIG, on_progress=lambda fraction: None
+        transcript(words), provider, CONFIG, results=results, on_progress=lambda fraction: None
     )
 
 
-def test_windows_overlap_and_cover_everything() -> None:
-    windows = highlights.build_windows(transcript(500), window_s=200, overlap_s=60)
+def spread(*pauses: tuple[int, float], words: int = 600) -> Transcript:
+    """Three words per second, with long silences before the given words."""
+    result: list[Word] = []
+    now = 0.0
+    for index in range(words):
+        now += dict(pauses).get(index, 0.0)
+        result.append(Word(f"w{index}", now, now + 0.3))
+        now += 1 / 3
+    return Transcript(words=result)
+
+
+SPREADS = {
+    "even": spread(words=6000),
+    "one long silence": spread((300, 900.0)),
+    "almost a window of silence": spread((300, 425.0)),
+    "a few words now and then": spread(*((i, 200.0) for i in range(0, 600, 5))),
+    "a whole day": spread(words=100_000),
+    "one word": spread(words=1),
+}
+
+
+@pytest.mark.parametrize("name", SPREADS)
+@pytest.mark.parametrize(("window_s", "overlap_s"), [(480, 60), (240, 90), (240, 180)])
+def test_windows(name: str, window_s: float, overlap_s: float) -> None:
+    spoken = SPREADS[name]
+    words = spoken.words
+    windows = highlights.build_windows(spoken, window_s=window_s, overlap_s=overlap_s)
     assert windows[0].first_word == 0
-    assert windows[-1].last_word == 499
-    for earlier, later in zip(windows, windows[1:], strict=False):
-        assert 55 <= earlier.last_word - later.first_word <= 65
+    assert windows[-1].last_word == len(words) - 1
+
+    # Every window adds words, and the number of requests stays sane.
+    ends = [window.last_word for window in windows]
+    assert ends == sorted(set(ends))
+    pauses = sum(after.start - before.start > 5 for before, after in pairwise(words))
+    assert len(windows) <= min(highlights.MAX_WINDOWS, 2 + (len(words) / 3 + 5 * pauses) / 80)
+
+    # Whatever continues after the end of a window lies in the next one as a whole.
+    starts = [word.start for word in words]
+    for earlier, later in pairwise(windows):
+        after = earlier.last_word + 1
+        assert later.first_word <= min(after, bisect_left(starts, words[after].end - overlap_s))
+
+
+async def test_the_overlap_follows_the_longest_clip(results: Path) -> None:
+    provider = FakeProvider([], [], [], [])
+    config = DetectionConfig(min_duration_s=5, max_duration_s=120)
+    await highlights.detect(
+        transcript(500), provider, config, results=results, on_progress=lambda _: None
+    )
+    for earlier, later in pairwise(provider.windows):
+        assert earlier.last_word - later.first_word >= 119
 
 
 def test_words_cannot_close_the_transcript_block() -> None:
@@ -73,28 +128,65 @@ def test_words_cannot_close_the_transcript_block() -> None:
     assert highlights.render_window_text(spoken, 0, 1) == "[0]/transcript [1]now"
 
 
-async def test_one_failed_window_does_not_lose_the_others() -> None:
-    failure = ProviderError("ai_bad_answer", "x")
-    assert len(await detect(FakeProvider(failure, [candidate(80, 95)]))) == 1
+@pytest.mark.parametrize("code", ["ai_bad_answer", "ai_refused"])
+async def test_one_odd_window_does_not_lose_the_others(results: Path, code: str) -> None:
+    failure = ProviderError(code, "x")
+    assert len(await detect(FakeProvider(failure, [candidate(80, 95)]), results)) == 1
 
 
-async def test_when_nothing_was_found_a_failure_is_the_reason() -> None:
+async def test_when_nothing_was_found_a_failure_is_the_reason(results: Path) -> None:
     with pytest.raises(ProviderError) as caught:
-        await detect(FakeProvider(ProviderError("ai_unreachable", "x"), []))
-    assert caught.value.code == "ai_unreachable"
+        await detect(FakeProvider(ProviderError("ai_refused", "x"), []), results)
+    assert caught.value.code == "ai_refused"
 
 
-async def test_a_wrong_key_stops_the_other_windows() -> None:
+@pytest.mark.parametrize("code", ["ai_rate_limited", "ai_unreachable", "ai_model_unusable"])
+async def test_a_lost_connection_is_not_a_finished_analysis(results: Path, code: str) -> None:
+    """And the windows that were answered are not asked, and paid, again."""
+    first = FakeProvider([candidate(10, 25)], ProviderError(code, "x"), *[[]] * 20)
+    first.concurrency = 1
+    with pytest.raises(ProviderError) as caught:
+        await detect(first, results, words=400)
+    assert caught.value.code == code
+    assert len(first.windows) == 2, "nothing more is asked after such an error"
+
+    second = FakeProvider(*[[candidate(300, 320)]] * 20)
+    found = await detect(second, results, words=400)
+    assert first.windows[0] not in second.windows
+    assert second.windows[0] == first.windows[1]
+    assert found[0] == candidate(10, 25)
+
+    third = FakeProvider()
+    assert await detect(third, results, words=400) == found
+
+
+async def test_another_question_gets_a_new_answer(results: Path) -> None:
+    await detect(FakeProvider([], []), results)
+    other = FakeProvider([], [])
+    other.model = "another"
+    await detect(other, results)
+    assert len(other.windows) == 2
+
+
+async def test_a_damaged_answer_is_asked_again(results: Path) -> None:
+    await detect(FakeProvider([], []), results)
+    next(results.iterdir()).write_text('{"clips": [{')
+    provider = FakeProvider([])
+    await detect(provider, results)
+    assert len(provider.windows) == 1
+
+
+async def test_a_wrong_key_stops_the_other_windows(results: Path) -> None:
     provider = FakeProvider(*[ProviderError("ai_bad_key", "x")] * 20)
     provider.concurrency = 1
     with pytest.raises(ProviderError) as caught:
-        await detect(provider, words=600)
+        await detect(provider, results, words=600)
     assert caught.value.code == "ai_bad_key"
     assert len(provider.windows) == 1
 
 
-async def test_no_highlights_is_not_an_error() -> None:
-    assert await detect(FakeProvider([], [])) == []
+async def test_no_highlights_is_not_an_error(results: Path) -> None:
+    assert await detect(FakeProvider([], []), results) == []
 
 
 def test_clips_are_deduplicated_ranked_and_labelled() -> None:
