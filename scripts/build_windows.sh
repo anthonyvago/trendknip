@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build the Windows installer (x64). Run in Git Bash. See docs/BOUWEN.md.
+# Build the Windows installer (x64). Run in Git Bash. See docs/BUILDING.md.
 #
 # The runtime is part of the installer through bundle.resources in
 # src-tauri/tauri.windows.conf.json. Tauri only reads that file on Windows.

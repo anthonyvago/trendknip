@@ -1,6 +1,6 @@
 # Privacybeleid van TrendKnip
 
-Versie van 30 december 2026. [English version](PRIVACY.en.md)
+Versie van 30 december 2026. De [Engelse versie](PRIVACY.md) is de hoofdversie.
 
 > Dit is geen juridisch advies. Een jurist heeft deze tekst niet gecontroleerd.
 
@@ -106,7 +106,7 @@ Of deze wetten voor jouw video gelden, hangt af van je situatie. Vraag bij twijf
 | Gegevens van YouTube | **Instellingen**, **Trends**, **Alle YouTube-gegevens wissen**. Dit wist de lijst, bewaarde en verborgen video's en gevolgde en verborgen kanalen, ook uit de reservekopieën. Je onderwerpen, sleutel en projecten blijven staan. Aan YouTube zelf verandert niets. |
 | Een sleutel | **Instellingen**, bij de dienst, **Verwijderen**. Trek hem daarna ook in bij de dienst zelf. Voor YouTube doe je dat in [Google Cloud](https://console.cloud.google.com/apis/credentials). |
 | Een spraakmodel | **Instellingen**, **Transcriptie**, **Verwijderen** |
-| Alles | Volg [TrendKnip verwijderen](HANDLEIDING.md#trendknip-verwijderen) in de handleiding |
+| Alles | Volg [TrendKnip verwijderen](MANUAL.md#removing-trendknip) in de handleiding (Engels) |
 
 TrendKnip gebruikt geen toestemming van je Google-account. Je vindt de app dus niet op de [Google-pagina met gekoppelde apps](https://security.google.com/settings/security/permissions).
 
@@ -120,4 +120,4 @@ Met **Foutrapport maken** slaat de app een tekstbestand op. Daarin staan versies
 
 Verandert de app wat hij opslaat of verstuurt, dan wijzigt deze tekst mee. De datum staat bovenaan.
 
-<!-- EIGENAAR: vul hier het contactadres voor vragen over privacy in, vóór een openbare release. Zie BESLUITEN.md. -->
+<!-- EIGENAAR: vul hier het contactadres voor vragen over privacy in, vóór een openbare release. Zie DECISIONS.md. -->

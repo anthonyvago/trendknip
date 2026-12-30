@@ -1,6 +1,6 @@
 # TrendKnip privacy policy
 
-Version of 30 December 2026. [Nederlandse versie](PRIVACY.md)
+Version of 30 December 2026. [Nederlandse versie](PRIVACY.nl.md)
 
 > This is not legal advice. No lawyer has checked this text.
 
@@ -106,7 +106,7 @@ Whether these laws apply to your video depends on your situation. Ask a lawyer w
 | Data from YouTube | **Settings**, **Trends**, **Delete all YouTube data**. This deletes the list, saved and hidden videos, and followed and hidden channels, also from the backups. Your topics, key, and projects stay. Nothing changes on YouTube itself. |
 | A key | **Settings**, at the service, **Remove**. Then revoke it at the service as well. For YouTube you do that in [Google Cloud](https://console.cloud.google.com/apis/credentials). |
 | A speech model | **Settings**, **Transcription**, **Delete** |
-| Everything | Follow [the steps for removing TrendKnip](HANDLEIDING.en.md#removing-trendknip) in the manual |
+| Everything | Follow [the steps for removing TrendKnip](MANUAL.md#removing-trendknip) in the manual |
 
 TrendKnip does not use a permission of your Google account. That is why you will not find the app on the [Google page with connected apps](https://security.google.com/settings/security/permissions).
 
@@ -120,4 +120,4 @@ With **Create error report** the app saves a text file. It holds versions, your 
 
 If the app changes what it stores or sends, this text changes with it. The date is at the top.
 
-<!-- OWNER: fill in the contact address for privacy questions here, before a public release. See BESLUITEN.md. -->
+<!-- OWNER: fill in the contact address for privacy questions here, before a public release. See DECISIONS.md. -->
