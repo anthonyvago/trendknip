@@ -158,19 +158,32 @@ interface Channel { id: string; name: string; provider: string; picture: string 
 interface Publication { id: string; export_id: string; clip_id: string; clip_title: string; integration_id: string
   channel_name: string; provider: string; mode: 'draft' | 'schedule' | 'now'; content: string; title: string
   scheduled_at: string | null; status: 'pending' | 'uploaded' | 'draft' | 'scheduled' | 'published' | 'failed'
-  error_code: string | null; error: string | null; remote_url: string | null; created_at: string }
+  error_code: string | null; error: string | null   // error: text of Postiz or the platform, shown as plain text
+  progress: number | null                           // upload, 0..1
+  retry_at: string | null                           // only with rate_limited
+  remote_url: string | null; created_at: string }
+interface PublishItem { clip_id: string; integration_id: string; content: string; title?: string
+  attribution?: string; settings?: Record<string, string | boolean> }
 ```
 
 | Route | Purpose |
 |---|---|
-| `POST /publish/test` → `{ok, code}` | `ok`, `key_missing`, `key_invalid`, `unreachable`, `bad_address` |
-| `GET /publish/channels` → `Channel[]` | |
-| `POST /publish/suggest` `{clip_id, provider}` → `{title, content, hashtags}` | |
-| `POST /publish/validate` and `POST /publish` `{mode, scheduled_at?, confirmed?, own_contribution?, items: {clip_id, integration_id, content, title?, settings?}[]}` | `validate` → `{problems: {index, field, code, limit?}[]}`. `publish` → `202 Publication[]`; `422 validation_failed {problems}`, `409 not_confirmed` for `now` |
-| `POST /publish/{id}/retry`, `DELETE /publish/{id}` | |
-| `GET /publish/calendar?from&to&refresh` → `Publication[]` | |
+| `POST /publish/test` → `{ok, code}` | `ok`, `key_missing`, `key_invalid`, `unreachable`, `bad_address`, `https_required`, `no_subscription`, `postiz_error` |
+| `GET /publish/channels` → `Channel[]` | `409 key_missing`; other error codes as for `test` |
+| `POST /publish/suggest` `{clip_id, provider}` → `{title, content, hashtags, attribution}` | `content` ends with `attribution` when that is required, and does not contain the hashtags |
+| `POST /publish/validate` and `POST /publish` `{mode, scheduled_at?, confirmed?, own_contribution?, items: PublishItem[]}` | `validate` → `{problems: {index, field, code, limit?}[]}`. `publish` → `202 Publication[]`; `422 validation_failed {problems}`, `409 not_confirmed` for `now` |
+| `GET /publish/{id}` → `Publication` | Poll while the status is `pending` or `uploaded` |
+| `POST /publish/{id}/retry` `{confirmed?}` → `Publication` | `409 unknown_outcome` without `confirmed` when the post may exist already, `409 busy`, `409 not_failed` |
+| `DELETE /publish/{id}?confirmed` | Removes a draft or scheduled post from Postiz too. A published post only leaves the calendar. When Postiz cannot be asked: `409 unknown_outcome` or the connection error, unless `confirmed=true`, which removes it only in the app. `409 busy` |
+| `GET /publish/calendar?from&to&refresh` → `Publication[]` | `from` inclusive, `to` exclusive. The moment of a post is `scheduled_at`, else `created_at`. `refresh=true` first asks Postiz for the status |
 
-Problem codes: `not_exported`, `clip_not_approved`, `rights_required`, `attribution_required`, `own_contribution_required`, `text_too_long`, `title_required`, `title_too_long`, `date_in_past`, `date_required`, `channel_disabled`, `channel_unsupported`, `setting_required`.
+`content` is the text exactly as posted, with hashtags and attribution in it. Limits count UTF-16 units (`text.length`), except the YouTube title, which counts code points. A `now` post stays `scheduled` until a refresh sees that the platform published it.
+
+Settings per provider: `youtube` `{type}`; `instagram`, `instagram-standalone` `{post_type}`; `tiktok`, `tiktok-business` `{privacy_level, comment, duet, stitch, brand_organic_toggle, brand_content_toggle, content_posting_method}`. The backend adds `__type`.
+
+Problems: `index` points into `items`, or is -1 for the whole request. `field` is `clip_id`, `integration_id`, `content`, `title`, `attribution`, `own_contribution`, `scheduled_at`, or `settings.<name>`. Codes: `not_exported`, `clip_not_approved`, `file_too_large` (`limit` in bytes), `rights_required`, `attribution_required` (Creative Commons: empty, or not in `content`), `own_contribution_required`, `text_too_long`, `title_required`, `title_too_long`, `forbidden_characters`, `date_in_past`, `date_required`, `channel_disabled`, `channel_unsupported`, `duplicate`, `setting_required`.
+
+Error codes of a publication: `rate_limited`, `plan_limit`, `postiz_refused`, `platform_failed`, `remote_missing`, `interrupted`, `unknown_outcome`, `date_in_past`, `not_exported`, `file_too_large`, and those of `test`.
 
 ## Customise (phase 6)
 
