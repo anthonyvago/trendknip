@@ -128,6 +128,8 @@ Updated with every phase. The build plan is in [SPECIFICATION.md, chapter 14](..
 - Privacy policy in English and Dutch, checked against the code. The app shows all of it at the first start and under **About**, in the language of the interface.
 - Test plan with steps and expected results for a real Mac and a real Windows PC
 - Overview of decisions and of what must happen before a public release
+- Licence texts of all bundled packages in the installer
+- An older version says what to do when a newer one has changed the data
 - A test that checks whether every bold text in the manual and the test plan is literally in the app
 
 **Not done yet**
@@ -143,7 +145,7 @@ Updated with every phase. The build plan is in [SPECIFICATION.md, chapter 14](..
 **Now**
 
 - [ ] Review and merge the pull requests in order, starting with phase 0
-- [ ] Have the installers built: **Actions**, **Desktop installers**, **Run workflow**. This costs credit, see [BUILDING.md](BUILDING.md#costs).
+- [ ] Have the installers built: **Actions**, **Desktop installers**, **Run workflow**. Run `windows` first and then `macos`: Windows is cheaper and has the most that is still unknown. This costs credit, see [BUILDING.md](BUILDING.md#costs).
 - [ ] Decide about the telemetry of MediaPipe, see [DECISIONS.md](DECISIONS.md#solve-in-the-app-first)
 
 **Testing on a Mac and a Windows PC**

@@ -116,7 +116,10 @@ def main() -> None:
     except db.NewerDataError as error:
         log.error("%s", error)
         backup = db.last_usable_backup()
-        message = {"reason": "newer_data", "backup": str(backup) if backup else None}
+        message: dict[str, object] = {
+            "reason": "newer_data",
+            "backup": str(backup) if backup else None,
+        }
         _tell_shell(REFUSED_PREFIX, message)
         _exit_now(1)
     except Exception:

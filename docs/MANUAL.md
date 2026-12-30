@@ -368,6 +368,18 @@ If a job is still running, install the update once it is done. Your projects are
 
 If you see **Updates are not set up in this version.**, you get a new version as a file. Install it over the old one. On a Mac, quit TrendKnip first and choose to replace it when you drag.
 
+### Going back to an older version
+
+Usually you can install an older version over the newer one. If the newer version changed your data, the older one says so when it starts. Then install the newer version again. Your projects are safe.
+
+The app also shows where the copy of your data from before the update is. Only use it if you accept that you lose everything you did after the update:
+
+1. Quit TrendKnip and open the TrendKnip folder. On a Mac: `~/Library/Application Support/TrendKnip`. On Windows: `%APPDATA%\TrendKnip`.
+2. Move all files whose names start with `trendknip.db` to another folder, and keep them.
+3. Copy the file the app named from the folder `backups` to the TrendKnip folder and rename it to `trendknip.db`.
+
+### Updating the download program
+
 If the app fetches videos from YouTube, the download program has its own updates on the same screen. If a new version of it does not work well, click **Previous version**.
 
 ## Freeing up space
@@ -421,17 +433,18 @@ The app and your data are separate. If you only remove the app, your projects ar
 
 1. Drag TrendKnip from the Applications folder to the Trash.
 2. Do you also want to delete your data? Open Finder, choose "Go", "Go to Folder", and enter: `~/Library/Application Support`. Delete the folder `TrendKnip` there.
-3. Also look in `~/Library/WebKit` and `~/Library/Caches`. If you see a folder `app.trendknip.desktop` there, delete it. It holds small data of the window.
+3. Also look in `~/Library/WebKit`, `~/Library/Caches`, and `~/Library/Saved Application State`. Delete everything there with `app.trendknip.desktop` in its name. It holds small data of the window.
+4. Delete your keys if you did not do that in the app, see below.
 
 ### On Windows
 
 1. Open "Settings", "Apps", "Installed apps". Find TrendKnip and choose "Uninstall".
-2. Tick "Delete the application data" if you also want to delete the data of the window. Your projects and clips are still there then.
-3. Do you want to delete those too? Open File Explorer, type `%APPDATA%` in the address bar, and press Enter. Delete the folder `TrendKnip` there.
+2. Only tick "Delete the application data" if you want to lose everything: your projects, settings, keys, and the clips in the TrendKnip folder. Clips you exported to a folder of your own stay.
+3. Did you not tick it, and do you want to delete your data after all? Open File Explorer, type `%APPDATA%` in the address bar, and press Enter. Delete the folder `TrendKnip` there. Then delete your keys, see below.
 
 ### Forgot your keys?
 
-Search for "TrendKnip" in the app "Keychain Access" (Mac) or under "Windows Credentials" in "Credential Manager" (Windows).
+Search for "TrendKnip" in the app "Keychain Access" (Mac) or under "Windows Credentials" in "Credential Manager" (Windows), and delete what you find.
 
 What you have posted or prepared through Postiz, you delete in Postiz or on the channel itself.
 

@@ -35,7 +35,7 @@ The public repository then has a fixed release `stable` and a fixed release `bet
 ## Having installers built
 
 1. On GitHub, go to **Actions**, **Desktop installers**, **Run workflow**. The button only appears once the workflow is in `main`.
-2. Choose the branch and the platform: `both`, `macos`, or `windows`.
+2. Choose the branch and the platform: `both`, `macos`, or `windows`. **The first time, run `windows` and only then `macos`.** Windows is the cheaper runner and has the most that is still unknown.
 3. When the run is done, the installers are at the bottom of its page, for 7 days.
 
 The workflow also tests every installer: installing, starting, quitting, a crash, installing over an existing version, and uninstalling.
@@ -62,7 +62,7 @@ An update that users already have cannot be taken back. If it has a mistake, rel
 | Build | `scripts/build_macos.sh` | `scripts/build_windows.sh` |
 | Test | `uv run --no-project --python 3.12 scripts/smoke_installed.py build/artifacts/TrendKnip_<version>_aarch64.dmg` | `uv run --no-project --python 3.12 scripts/smoke_installed.py build/artifacts/TrendKnip_<version>_x64-setup.exe` |
 
-The result is in `build/artifacts/`. The build stops when a download is not what it should be or when the installer is larger than 500 MB. The test stops when TrendKnip is already installed.
+The result is in `build/artifacts/`. The build stops when a download is not what it should be, when an npm or Rust licence has not been approved (`scripts/collect_licenses.py`), when a path is too long for Windows, or when the installer is larger than 500 MB. The test stops when TrendKnip is already installed.
 
 The app is not signed by Apple or Microsoft (decision B3 in [DECISIONS.md](DECISIONS.md)), so the system gives a warning at the first start. `build_macos.sh` can already sign with a Developer ID and notarise. For that, set `APPLE_SIGNING_IDENTITY`, `APPLE_API_KEY`, `APPLE_API_ISSUER`, and `APPLE_API_KEY_PATH`. The workflow does not use this yet.
 
@@ -71,7 +71,7 @@ The app is not signed by Apple or Microsoft (decision B3 in [DECISIONS.md](DECIS
 | Part | Status |
 |---|---|
 | Starting, quitting, and a crash of the app on Linux | Tested, also in CI with `scripts/test_shell_linux.sh` |
-| Cleaning up by the Windows installer | Tested with Wine and empty test files: old files gone, user data stays |
+| Cleaning up by the Windows installer and uninstaller | The steps were tested with Wine and test files. Old files are gone. User data and keys stay, unless you tick "Delete the application data". |
 | Stopping background processes by the Windows installer | Not tested, Wine has no PowerShell |
 | Building and installing on a real Mac and on Windows | Not tested. Start the workflow for that. |
 | An update from within the app on macOS and Windows | Not tested. The workflow only tests installing again. |

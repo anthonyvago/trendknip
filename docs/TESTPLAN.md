@@ -56,7 +56,7 @@ This is also the "Installation" row of [chapter 13.5](../SPECIFICATION.md#135-te
 | 1.11 | Install the same version once more over the existing one. | That works. Projects stay. | `smoke_installed.py` | | |
 | 1.12 | Start an analysis and try to install an update in the meantime. | The app refuses, with the message **A job is still running. Install the update once it is done.** | `UpdatesProvider.test.tsx` | | |
 | 1.13 | Remove the app as described in the [manual](MANUAL.md#removing-trendknip), without deleting your data. Then install it again. | Your projects are still there. | `smoke_installed.py` | | |
-| 1.14 | Remove the app and the data as described in the manual. Search for "TrendKnip" in Finder or File Explorer and in the keychain. | Nothing is left. Write down folders the manual does not mention. | No | | |
+| 1.14 | Store a key and export a clip to a folder of your own. Then remove the app and the data as described in the manual. On Windows, tick "Delete the application data". Search for "TrendKnip" in Finder or File Explorer and in the keychain. | Only the clip in your own folder is left. Write down folders the manual does not mention. | No | | |
 
 Do 1.13 and 1.14 last.
 
@@ -178,6 +178,8 @@ These points came up when the code was checked and cannot be answered on Linux.
 |---|---|---|---|---|---|
 | E1 | Install and start the app on a Mac with macOS 13 or 14, if you have one. Make a clip. | The processing probably does not start `[inference]`: bundled components were made for macOS 14 and 15. Write down what happens. | No | | n/a |
 | E2 | With a network monitor, such as LuLu or Wireshark, see which addresses the app looks up during an analysis without AI. | Only addresses from the [privacy policy](PRIVACY.md#which-service-receives-what). Write down connections to `play.googleapis.com` and `events.data.microsoft.com`. | No | | |
+| E3 | Quit TrendKnip. In PowerShell, run: `$env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--enable-features=LocalNetworkAccessChecks,msWebViewAllowLocalNetworkAccessChecks"` and then `& "$env:LOCALAPPDATA\TrendKnip\trendknip.exe"`. Go through the first start, open a video in Discover, and play a clip. | The app works as usual. If you get a question about access, or the app does not get past the start screen, write that down with the version of "Microsoft Edge WebView2 Runtime" under "Installed apps". Microsoft plans to turn this check on for everyone. | No | n/a | |
+| E4 | Only if the newer of two versions changes the database: install the newer one, start it, and install the older one again. Start that. | The older one says that you have to install the newer version again, and where the copy of your data is. With the newer one, everything is still there. | `test_server.py`, `StartScreen.test.tsx` | | |
 
 ## Result
 
