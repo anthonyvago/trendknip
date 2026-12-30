@@ -116,7 +116,7 @@ Without a rights choice, no analysis starts. The choice is stored with the sourc
 | Choice | Required | Credit in the post |
 |---|---|---|
 | Own video | Confirmation | Not needed |
-| Permission from the maker | Note or file as proof | As agreed |
+| Permission from the maker | Note that says where the proof is | As agreed |
 | Creative Commons | Licence of the video is `creativeCommon` | Filled in automatically and mandatory |
 | None or unknown | n/a | Analysis blocked, with an explanation |
 
@@ -811,7 +811,7 @@ All routes are under `/api` and require the session token.
 | `POST /clips/{id}/export` | Export |
 | `GET /publish/channels`, `POST /publish`, `GET /publish/calendar` | Postiz, in full in [docs/API.md](docs/API.md) |
 | `GET, PUT /settings`, `PUT, DELETE /settings/secrets/{name}` | Settings, keys are write-only |
-| `GET /updates`, `POST /updates/{component}` | Update components |
+| `GET /updates`, `POST /updates/ytdlp` | Update yt-dlp. The shell updates the app itself |
 
 `POST /jobs` returns the error `409 rights_required` if the rights choice is missing. The check is therefore in the backend too, not only in the button.
 
