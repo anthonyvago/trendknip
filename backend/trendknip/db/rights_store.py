@@ -63,33 +63,6 @@ def find_or_create(new: Source) -> Source:
         return find_by_video(new.video_id) or store.create_source(new)
 
 
-def save_file(source: Source) -> None:
-    """Store what is known about the new or removed file of an existing source."""
-    with connection() as conn:
-        conn.execute(
-            """
-            UPDATE sources SET path = ?, filename = ?, file_state = ?, size_bytes = ?,
-                duration_s = ?, width = ?, height = ?, fps = ?, has_audio = ?, has_video = ?,
-                file_changed_at = ?
-            WHERE id = ?
-            """,
-            (
-                source.path,
-                source.filename,
-                source.file_state,
-                source.size_bytes,
-                source.duration_s,
-                source.width,
-                source.height,
-                source.fps,
-                int(source.has_audio),
-                int(source.has_video),
-                utcnow(),
-                source.id,
-            ),
-        )
-
-
 def confirm_large(source_id: str) -> None:
     with connection() as conn:
         conn.execute("UPDATE sources SET large_confirmed = 1 WHERE id = ?", (source_id,))
@@ -134,7 +107,7 @@ def list_unused_since(moment: str) -> list[Source]:
             LEFT JOIN clips ON clips.job_id = jobs.id
             LEFT JOIN exports ON exports.clip_id = clips.id
             WHERE file_state = 'present'
-                AND COALESCE(file_changed_at, sources.created_at) < :moment
+                AND file_changed_at < :moment
             GROUP BY sources.id
             HAVING MAX(exports.created_at) < :moment
                 AND MAX(COALESCE(jobs.finished_at, jobs.created_at)) < :moment
@@ -143,12 +116,6 @@ def list_unused_since(moment: str) -> list[Source]:
             {"moment": moment},
         ).fetchall()
     return [Source.from_row(row) for row in rows]
-
-
-def list_job_ids(source_id: str) -> list[str]:
-    with connection() as conn:
-        rows = conn.execute("SELECT id FROM jobs WHERE source_id = ?", (source_id,)).fetchall()
-    return [row["id"] for row in rows]
 
 
 def follow_feed() -> None:

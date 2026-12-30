@@ -11,6 +11,7 @@ import functools
 import http.server
 import io
 import json
+import re
 import subprocess
 import threading
 import time
@@ -19,16 +20,27 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
-from helpers import add_feed_video, enable_youtube_import, make_video
+from fastapi.testclient import TestClient
+from helpers import add_feed_video, enable_youtube_import, make_client
+from media_files import make_video
 
 import trendknip
-from trendknip import paths, rights
-from trendknip.db import rights_store, store
+from trendknip import models, paths, rights
+from trendknip.config import Settings
+from trendknip.db import connection, rights_store, store
 from trendknip.db.models import Clip, Job, Source, new_id
-from trendknip.importers import youtube_ytdlp, ytdlp_engine, ytdlp_worker
-from trendknip.importers.youtube_ytdlp import DownloadCancelled, DownloadFailed, download_stage
-from trendknip.jobs.queue import JobQueue
-from trendknip.pipeline import runner
+from trendknip.importers import (
+    ImportFailed,
+    ImportRequest,
+    run_import,
+    youtube_ytdlp,
+    ytdlp_engine,
+    ytdlp_worker,
+)
+from trendknip.jobs.queue import queue
+from trendknip.pipeline import framing, prepare, transcribe
+from trendknip.pipeline.transcript import Transcript, Word
+from trendknip.updates import ytdlp
 
 FAKE_YTDLP = Path(__file__).parent / "fake_ytdlp"
 
@@ -39,7 +51,7 @@ def calls(initialised_db: int, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
     path = tmp_path / "calls.txt"
     path.touch()
     monkeypatch.setenv("FAKE_YTDLP_CALLS", str(path))
-    monkeypatch.setattr(youtube_ytdlp, "library", lambda: FAKE_YTDLP)
+    monkeypatch.setattr(ytdlp, "library", lambda: FAKE_YTDLP)
     enable_youtube_import()
     return path
 
@@ -49,8 +61,8 @@ def new_source(video_id: str = "good-video1") -> Source:
     return rights.source_for_video(video_id, "own")
 
 
-async def fetch(source: Source, cancelled=lambda: False, progress=lambda _: None) -> Source:
-    return await download_stage(source, on_progress=progress, is_cancelled=cancelled)
+async def fetch(source: Source, progress=lambda _: None) -> Source:
+    return await run_import(ImportRequest(source=source), progress)
 
 
 def media(source: Source) -> list[str]:
@@ -70,18 +82,11 @@ class TestDownload:
         assert stored.file_state == "present"
         assert stored.height == 180
         assert stored.size_bytes == Path(stored.path).stat().st_size
-        assert media(source) == ["source.mp4"]
+        assert media(source) == ["source.mp4", "thumbnail.jpg"]
         assert seen == sorted(seen)
         assert seen[0] == pytest.approx(0.3)
         assert seen[-1] == 1.0
         assert calls.read_text().split() == ["extract", "download"]
-
-    async def test_a_present_file_is_not_downloaded_again(self, calls: Path) -> None:
-        source = await fetch(new_source())
-        calls.write_text("")
-
-        assert await fetch(source) == source
-        assert calls.read_text() == ""
 
     @pytest.mark.parametrize(
         ("video_id", "code"),
@@ -109,7 +114,7 @@ class TestDownload:
     ) -> None:
         source = new_source(video_id)
 
-        with pytest.raises(DownloadFailed) as error:
+        with pytest.raises(ImportFailed) as error:
             await fetch(source)
 
         assert error.value.code == code
@@ -121,7 +126,7 @@ class TestDownload:
     async def test_a_crash_leaves_no_programs_behind(self, calls: Path) -> None:
         source = new_source("crash-video")
 
-        with pytest.raises(DownloadFailed) as error:
+        with pytest.raises(ImportFailed) as error:
             await fetch(source)
 
         assert error.value.code == "download_failed"
@@ -142,7 +147,7 @@ class TestDownload:
         source = new_source("huge-video1")
         rights_store.confirm_large(source.id)
 
-        with pytest.raises(DownloadFailed) as error:
+        with pytest.raises(ImportFailed) as error:
             await fetch(source)
 
         assert error.value.code == "disk_full"
@@ -150,7 +155,7 @@ class TestDownload:
     async def test_an_unreadable_result_is_not_accepted(self, calls: Path) -> None:
         source = new_source("bad-file-01")
 
-        with pytest.raises(DownloadFailed) as error:
+        with pytest.raises(ImportFailed) as error:
             await fetch(source)
 
         assert error.value.code == "download_failed"
@@ -169,35 +174,22 @@ class TestDownload:
 
         monkeypatch.setattr(Path, "mkdir", mkdir)
 
-        with pytest.raises(DownloadFailed) as error:
+        with pytest.raises(ImportFailed) as error:
             await fetch(source)
 
         assert error.value.code == "disk_full"
 
     async def test_existing_clips_need_the_same_video(self, calls: Path) -> None:
         source = replace(new_source(), duration_s=30.0, file_state="removed")
-        rights_store.save_file(source)
+        store.update_source(source)
         job = store.create_job(Job(id=new_id(), source_id=source.id, status="done"))
         store.replace_clips(job.id, [Clip(id=new_id(), job_id=job.id, start_s=20, end_s=30)])
 
-        with pytest.raises(DownloadFailed) as error:
+        with pytest.raises(ImportFailed) as error:
             await fetch(source)
 
         assert error.value.code == "file_mismatch"
         assert media(source) == []
-
-    async def test_cancel_stops_everything_and_cleans_up(self, calls: Path) -> None:
-        source = new_source("slow-video1")
-        started = threading.Event()
-        begin = time.monotonic()
-
-        with pytest.raises(DownloadCancelled):
-            await fetch(source, started.is_set, progress=lambda _: started.set())
-
-        assert time.monotonic() - begin < 20
-        assert media(source) == []
-        assert store.get_source(source.id).file_state == "pending"
-        assert not ytdlp_engine.in_use.locked()
 
     async def test_one_download_at_a_time(self, calls: Path) -> None:
         source = new_source()
@@ -232,17 +224,16 @@ class TestPermission:
         assert error.value.code == "file_required"
         assert calls.read_text() == ""
 
-    def test_only_the_download_stage_uses_the_importer(self) -> None:
-        """The feed and its schedule can never start a download."""
+    def test_only_a_job_can_ask_for_a_download(self) -> None:
+        """The feed and its schedule never do. A request without a path is a download."""
         package = Path(trendknip.__file__).parent
         users = {
             path.relative_to(package).as_posix()
             for path in package.rglob("*.py")
-            if "download_stage" in path.read_text(encoding="utf-8")
-            or "YoutubeImporter" in path.read_text(encoding="utf-8")
+            if re.search(r"ImportRequest\(source=|YoutubeImport\(", path.read_text("utf-8"))
         }
 
-        assert users == {"importers/youtube_ytdlp.py", "pipeline/runner.py"}
+        assert users == {"importers/__init__.py", "pipeline/runner.py"}
 
 
 class TestOptions:
@@ -522,7 +513,7 @@ class LocalServer(http.server.SimpleHTTPRequestHandler):
 def local_site(tmp_path: Path) -> Iterator[str]:
     folder = tmp_path / "site"
     folder.mkdir()
-    make_video(folder / "good-video1.mp4")
+    make_video(folder / "good-video1.mp4", size="320x180", duration_s=2)
     server = http.server.ThreadingHTTPServer(
         ("127.0.0.1", 0), functools.partial(LocalServer, directory=str(folder))
     )
@@ -551,12 +542,12 @@ class TestRealYtDlp:
 
         assert result.file_state == "present"
         assert (result.width, result.height) == (320, 180)
-        assert media(source) == ["source.mp4"]
+        assert media(source) == ["source.mp4", "thumbnail.jpg"]
 
     async def test_missing_video(self) -> None:
         source = new_source("missing-001")
 
-        with pytest.raises(DownloadFailed) as error:
+        with pytest.raises(ImportFailed) as error:
             await fetch(source)
 
         assert error.value.code == "download_failed"
@@ -564,45 +555,129 @@ class TestRealYtDlp:
 
 
 class TestJob:
-    """The whole way through the queue, with the stages after the download left out."""
+    """The whole way through the API and the queue, with a quick analysis."""
 
-    @pytest.fixture(autouse=True)
-    def short_pipeline(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        async def no_clips(*_: object) -> list:
-            return []
+    @pytest.fixture
+    def client(self, calls: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
+        def extract_audio(source: Path, destination: Path, **_: object) -> Path:
+            destination.write_bytes(b"audio")
+            return destination
 
-        runner_class = runner.PipelineRunner
-        monkeypatch.setattr(
-            runner_class, "_stage_prepare", lambda self: Path(self.source.path).resolve(True)
-        )
-        for name in ("_stage_transcribe", "_load_or_detect_silences", "_stage_captions"):
-            monkeypatch.setattr(runner_class, name, lambda *_: None)
-        for name in ("_stage_reframe", "_stage_export"):
-            monkeypatch.setattr(runner_class, name, lambda *_: {})
-        monkeypatch.setattr(runner_class, "_stage_highlights", no_clips)
+        words = [Word("woord." if i % 6 == 5 else "woord", i / 2, i / 2 + 0.4) for i in range(120)]
+        spoken = Transcript(words=words, language="nl", model="small")
+        monkeypatch.setattr(prepare, "extract_audio", extract_audio)
+        monkeypatch.setattr(prepare, "detect_silences", lambda *_, **__: [])
+        monkeypatch.setattr(transcribe, "transcribe", lambda *_, **__: spoken)
+        monkeypatch.setattr(framing, "crop_path_for", lambda *_, **__: None)
+        monkeypatch.setattr(models, "ensure", lambda model_id, **_: Path(model_id))
+        with make_client() as test_client:
+            yield test_client
 
-    async def run(self, job: Job) -> Job:
-        await JobQueue()._run_one(job)
-        return store.get_job(job.id)
+    def start(self, client: TestClient, video_id: str) -> tuple[str, str]:
+        add_feed_video(video_id)
+        source = client.post(f"/api/discover/videos/{video_id}/source", json={"basis": "own"})
+        job = client.post("/api/jobs", json={"source_id": source.json()["id"]})
+        assert job.status_code == 201, job.text
+        return source.json()["id"], job.json()["id"]
 
-    async def test_choose_a_file_after_a_refusal_and_continue(
-        self, calls: Path, tmp_path: Path
+    def wait(self, client: TestClient, job_id: str, *statuses: str) -> dict:
+        for _ in range(400):
+            job = client.get(f"/api/jobs/{job_id}").json()
+            if job["status"] in (statuses or ("done", "failed", "cancelled")):
+                return job
+            time.sleep(0.05)
+        raise AssertionError(job)
+
+    def wait_for_download(self, calls: Path) -> None:
+        for _ in range(200):
+            if "download" in calls.read_text():
+                return
+            time.sleep(0.05)
+        raise AssertionError("The download did not start.")
+
+    def test_one_click_gives_clips(self, client: TestClient) -> None:
+        source_id, job_id = self.start(client, "good-video1")
+
+        job = self.wait(client, job_id)
+
+        assert (job["status"], job["progress"]) == ("done", 1.0)
+        assert job["clip_count"] > 0
+        assert job["source"]["file_state"] == "present"
+        assert job["source"]["rights"]["basis"] == "own"
+
+    def test_choose_a_file_after_a_refusal_and_continue(
+        self, client: TestClient, calls: Path, tmp_path: Path
     ) -> None:
-        from trendknip.api.rights import FileIn, choose_file
+        source_id, job_id = self.start(client, "bot-check-1")
+        failed = self.wait(client, job_id)
+        assert (failed["status"], failed["error_code"]) == ("failed", "youtube_refused")
+        assert failed["current_stage"] == "download"
+        assert "cookies" not in failed["error"]
 
-        source = new_source("bot-check-1")
-        job = store.create_job(Job(id=new_id(), source_id=source.id))
-
-        failed = await self.run(job)
-        assert (failed.status, failed.error_code) == ("failed", "youtube_refused")
-        assert "cookies" not in failed.error
-
-        video = make_video(tmp_path / "own.mp4")
-        await choose_file(source.id, FileIn(path=str(video)))
+        video = make_video(tmp_path / "own.mp4", duration_s=2)
+        chosen = client.post(f"/api/sources/{source_id}/file", json={"path": str(video)})
+        assert chosen.status_code == 200, chosen.text
         calls.write_text("")
+        assert client.post(f"/api/jobs/{job_id}/retry").status_code == 200
 
-        assert (await self.run(failed)).status == "done"
+        assert self.wait(client, job_id, "done", "failed")["status"] == "done"
         assert calls.read_text() == ""
+
+    @pytest.mark.parametrize(
+        ("error", "code"),
+        [
+            (OSError(errno.ENOSPC, "No space left on device"), "disk_full"),
+            (ValueError("unexpected"), "download_failed"),
+        ],
+    )
+    def test_an_unexpected_error_has_a_code_too(
+        self, client: TestClient, monkeypatch: pytest.MonkeyPatch, error: Exception, code: str
+    ) -> None:
+        async def fail(*_: object, **__: object) -> None:
+            raise error
+
+        monkeypatch.setattr(youtube_ytdlp, "run_worker", fail)
+
+        _, job_id = self.start(client, "good-video1")
+
+        assert self.wait(client, job_id)["error_code"] == code
+
+    def test_rights_are_checked_again_when_the_job_runs(self, client: TestClient) -> None:
+        add_feed_video("good-video1")
+        source = rights.source_for_video("good-video1", "own")
+        with connection() as conn:
+            conn.execute("DELETE FROM source_rights")
+        job = store.create_job(
+            Job(id=new_id(), source_id=source.id, settings=Settings().model_dump())
+        )
+        queue.notify()
+
+        assert self.wait(client, job.id)["error_code"] == "rights_required"
+
+    def test_cancel_stops_everything_and_cleans_up(self, client: TestClient, calls: Path) -> None:
+        source_id, job_id = self.start(client, "slow-video1")
+        self.wait_for_download(calls)
+
+        client.post(f"/api/jobs/{job_id}/cancel")
+
+        assert self.wait(client, job_id)["status"] == "cancelled"
+        assert media(store.get_source(source_id)) == []
+        assert store.get_source(source_id).file_state == "pending"
+        assert not ytdlp_engine.in_use.locked()
+
+    def test_closing_the_app_stops_the_download_and_keeps_the_job(
+        self, calls: Path, client: TestClient
+    ) -> None:
+        source_id, job_id = self.start(client, "slow-video1")
+        self.wait_for_download(calls)
+        begin = time.monotonic()
+
+        client.__exit__(None, None, None)
+
+        assert time.monotonic() - begin < 3
+        assert store.get_job(job_id).status == "queued"
+        assert media(store.get_source(source_id)) == []
+        client.__enter__()
 
 
 async def test_worker_stops_when_the_app_is_gone(calls: Path, tmp_path: Path) -> None:
@@ -636,8 +711,7 @@ def test_partial_files_of_a_crash_are_removed(initialised_db: int) -> None:
     folder = paths.source_media_dir("abc")
     (folder / youtube_ytdlp.PARTIAL_FOLDER).mkdir(parents=True)
     (folder / "source.mp4").write_bytes(b"x")
-    (folder / "source.mov.part").write_bytes(b"x")
 
-    youtube_ytdlp.remove_partial_files()
+    youtube_ytdlp.remove_partial_downloads()
 
     assert [p.name for p in folder.iterdir()] == ["source.mp4"]

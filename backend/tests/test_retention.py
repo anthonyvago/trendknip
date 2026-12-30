@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -32,8 +33,11 @@ def exported_source(*days_ago: int, status: str = "done", job_age: int = 100) ->
             path=str(folder / "source.mp4"),
             size_bytes=5,
             created_at=days_before(100),
+            file_changed_at=days_before(100),
         )
     )
+    (folder / "preview.mp4").write_bytes(b"copy")
+    (folder / "thumbnail.jpg").write_bytes(b"still")
     job = store.create_job(
         Job(
             id=new_id(),
@@ -72,11 +76,12 @@ def test_removes_the_media_after_the_period_and_keeps_the_project() -> None:
     retention.clean_up(now=NOW)
 
     assert is_removed(source)
-    (job_id,) = rights_store.list_job_ids(source.id)
+    (job_id,) = [job.id for job in store.list_jobs_for_source(source.id)]
     assert [p.name for p in paths.job_work_dir(job_id).iterdir()] == ["transcript.json"]
     assert len(store.list_clips(job_id)) == 1
     assert store.list_exports(store.list_clips(job_id)[0].id)
     assert store.get_source(source.id).size_bytes == 0
+    assert [p.name for p in paths.source_media_dir(source.id).iterdir()] == ["thumbnail.jpg"]
 
 
 def test_counts_from_the_last_export() -> None:
@@ -102,9 +107,7 @@ def test_a_file_that_was_chosen_again_gets_the_full_period(tmp_path: Path) -> No
     assert is_removed(source)
 
     Path(source.path).write_bytes(b"video")
-    rights_store.save_file(source)
-    with connection() as conn:
-        conn.execute("UPDATE sources SET file_changed_at = ?", (days_before(13),))
+    store.update_source(replace(source, file_changed_at=days_before(13)))
     retention.clean_up(now=NOW)
     assert not is_removed(source)
 
@@ -147,10 +150,11 @@ def test_not_while_a_job_needs_it(status: str) -> None:
     assert not is_removed(source)
 
 
-def test_not_while_an_export_runs() -> None:
+def test_not_while_an_export_runs(monkeypatch: pytest.MonkeyPatch) -> None:
     source = exported_source(40)
+    monkeypatch.setattr(retention.exports, "is_busy_with", lambda source_id: True)
 
-    retention.clean_up(exporting={source.id}, now=NOW)
+    retention.clean_up(now=NOW)
 
     assert not is_removed(source)
 
@@ -186,6 +190,7 @@ def test_runs_when_the_app_starts() -> None:
         for table in ("sources", "jobs", "exports"):
             conn.execute(f"UPDATE {table} SET created_at = '2020-01-01T00:00:00+00:00'")
         conn.execute("UPDATE jobs SET finished_at = created_at")
+        conn.execute("UPDATE sources SET file_changed_at = created_at")
 
     with make_client() as client:
         assert client.get(f"/api/sources/{source.id}").json()["file_state"] == "removed"

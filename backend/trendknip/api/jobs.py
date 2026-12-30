@@ -20,6 +20,7 @@ from ..security import Security
 from .clips import list_clips_for_job
 from .errors import api_error
 from .media import thumbnail_url
+from .rights import job_start
 from .schemas import SourceOut
 
 router = APIRouter(prefix="/api/jobs", tags=["jobs"])
@@ -27,6 +28,8 @@ router = APIRouter(prefix="/api/jobs", tags=["jobs"])
 
 class JobCreateIn(BaseModel):
     source_id: str
+    #: The user agreed to import an unusually large video.
+    confirm_large: bool = False
 
 
 class JobOut(BaseModel):
@@ -85,8 +88,6 @@ async def create_job(payload: JobCreateIn, request: Request) -> JobOut:
     """Queue an analysis. The job keeps its own copy of the settings."""
 
     def create() -> str:
-        if store.get_source(payload.source_id) is None:
-            raise api_error(404, "source_not_found", "Source not found.")
         settings = load_settings()
         job = Job(
             id=new_id(),
@@ -94,7 +95,8 @@ async def create_job(payload: JobCreateIn, request: Request) -> JobOut:
             provider=settings.active_provider,
             settings=settings.model_dump(mode="json"),
         )
-        return store.create_job(job).id
+        with job_start(payload.source_id, confirm_large=payload.confirm_large):
+            return store.create_job(job).id
 
     job_id = await asyncio.to_thread(create)
     job = await _respond(job_id, request)
@@ -157,15 +159,16 @@ async def retry_job(job_id: str, request: Request) -> JobOut:
 
     def requeue() -> None:
         settings = None if job.clip_count else load_settings()
-        store.update_job(
-            job_id,
-            status="queued",
-            error=None,
-            error_code=None,
-            finished_at=None,
-            provider=settings.active_provider if settings else None,
-            settings=settings.model_dump(mode="json") if settings else None,
-        )
+        with job_start(job.source_id):
+            store.update_job(
+                job_id,
+                status="queued",
+                error=None,
+                error_code=None,
+                finished_at=None,
+                provider=settings.active_provider if settings else None,
+                settings=settings.model_dump(mode="json") if settings else None,
+            )
 
     await asyncio.to_thread(requeue)
     updated = await _respond(job_id, request)

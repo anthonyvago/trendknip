@@ -23,7 +23,7 @@ from trendknip import app as app_module
 from trendknip import config, rights
 from trendknip.db import store
 from trendknip.db.models import Job, Source, new_id
-from trendknip.importers import youtube_ytdlp
+from trendknip.importers import ImportFailed, ImportRequest, run_import, youtube_ytdlp
 from trendknip.importers.ytdlp_engine import WorkerError, in_use
 from trendknip.updates import ytdlp
 
@@ -225,12 +225,10 @@ class TestUpdate:
         add_feed_video("good-video1")
         run(client, "update")
 
-        with pytest.raises(youtube_ytdlp.DownloadFailed):
-            await youtube_ytdlp.download_stage(
-                rights.source_for_video("good-video1", "own"),
-                on_progress=lambda _: None,
-                is_cancelled=lambda: False,
-            )
+        source = rights.source_for_video("good-video1", "own")
+
+        with pytest.raises(ImportFailed):
+            await run_import(ImportRequest(source=source))
 
         assert [folder.name for folder in seen] == ["2099.1.1"]
 

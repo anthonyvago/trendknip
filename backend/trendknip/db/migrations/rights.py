@@ -9,8 +9,9 @@ CREATE TABLE source_rights (
     confirmed_at TEXT NOT NULL
 );
 
--- When the file was chosen, downloaded, or removed. NULL: together with the source
-ALTER TABLE sources ADD COLUMN file_changed_at TEXT;
+-- When the file was chosen, downloaded, or removed
+ALTER TABLE sources ADD COLUMN file_changed_at TEXT NOT NULL DEFAULT '';
+UPDATE sources SET file_changed_at = created_at;
 
 -- 1 once the user agreed to import this unusually large video
 ALTER TABLE sources ADD COLUMN large_confirmed INTEGER NOT NULL DEFAULT 0;

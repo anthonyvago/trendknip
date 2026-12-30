@@ -18,6 +18,7 @@ class Stage(StrEnum):
     looking at the clips.
     """
 
+    DOWNLOAD = "download"  # only for a source that has no file yet
     PREPARE = "prepare"
     TRANSCRIBE = "transcribe"
     HIGHLIGHTS = "highlights"

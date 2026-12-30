@@ -15,7 +15,7 @@ from fastapi.testclient import TestClient
 from helpers import make_client
 
 from trendknip import app as app_module
-from trendknip import models
+from trendknip import models, rights
 from trendknip.config import Settings
 from trendknip.db import store
 from trendknip.db.models import Clip, Job, Source, new_id
@@ -71,7 +71,9 @@ def add_source(tmp_path: Path, **changes: Any) -> Source:
     media = tmp_path / "video.mp4"
     media.write_bytes(b"video")
     details = {"path": str(media), "title": "Titel", "duration_s": 60.0} | changes
-    return store.create_source(Source(id=new_id(), type="upload", **details))
+    source = store.create_source(Source(id=new_id(), type="upload", **details))
+    rights.choose(source, "own")
+    return source
 
 
 def start(client: TestClient, source: Source) -> str:

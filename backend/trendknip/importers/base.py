@@ -8,17 +8,14 @@ from pathlib import Path
 from typing import Protocol
 
 from ..db.models import Source
+from ..errors import JobError
 
 #: Receives how far the import is, from 0 to 1. Called from any thread.
 ProgressFn = Callable[[float], None]
 
 
-class ImportFailed(RuntimeError):
+class ImportFailed(JobError):
     """An import failed. ``code`` is an error code from docs/API.md."""
-
-    def __init__(self, code: str, message: str) -> None:
-        super().__init__(message)
-        self.code = code
 
 
 @dataclass(frozen=True)

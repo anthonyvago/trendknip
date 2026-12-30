@@ -702,7 +702,7 @@ CREATE TABLE source_rights (
   note TEXT, attribution TEXT,
   confirmed_at TEXT NOT NULL
 );
-ALTER TABLE sources ADD COLUMN file_changed_at TEXT;  -- bestand gekozen, opgehaald of verwijderd
+ALTER TABLE sources ADD COLUMN file_changed_at TEXT NOT NULL DEFAULT '';  -- bestand gekozen, opgehaald of verwijderd
 ALTER TABLE sources ADD COLUMN large_confirmed INTEGER NOT NULL DEFAULT 0;  -- bevestiging uit 7.2
 
 CREATE TABLE quota_usage (

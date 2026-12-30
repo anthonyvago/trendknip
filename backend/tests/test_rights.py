@@ -10,14 +10,15 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
-from helpers import add_feed_video, enable_youtube_import, make_client, make_video
+from helpers import add_feed_video, enable_youtube_import, make_client
+from media_files import make_video
 
 from trendknip import app as app_module
 from trendknip import paths, rights
+from trendknip.api import rights as rights_api
 from trendknip.db import connection, rights_store, store
 from trendknip.db.models import Clip, Job, Source, new_id
-from trendknip.importers.base import ImportRequest
-from trendknip.importers.linked_file import LinkedFile
+from trendknip.importers import ImportRequest
 
 VIDEO = "abc-DEF_123"
 
@@ -220,7 +221,8 @@ class TestChooseFile:
         before = choose(client, "permission", note="Mail").json()
 
         after = client.post(
-            f"/api/sources/{before['id']}/file", json={"path": str(make_video(tmp_path / "a.mp4"))}
+            f"/api/sources/{before['id']}/file",
+            json={"path": str(make_video(tmp_path / "a.mp4", duration_s=2))},
         ).json()
 
         assert after["file_state"] == "present"
@@ -263,12 +265,14 @@ class TestChooseFile:
         store.replace_clips(job.id, [Clip(id=new_id(), job_id=job.id, start_s=500, end_s=530)])
 
         response = client.post(
-            f"/api/sources/{source.id}/file", json={"path": str(make_video(tmp_path / "a.mp4"))}
+            f"/api/sources/{source.id}/file",
+            json={"path": str(make_video(tmp_path / "a.mp4", duration_s=2))},
         )
 
         assert response.status_code == 422
         assert code(response) == "file_mismatch"
         assert not list(paths.source_media_dir(source.id).iterdir())
+        assert client.get(f"/api/sources/{source.id}").json()["file_state"] == "removed"
 
     def test_no_job_while_the_file_is_copied(
         self, client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -279,14 +283,14 @@ class TestChooseFile:
         job = store.create_job(Job(id=new_id(), source_id=source_id, status="failed"))
         during = []
 
-        async def slow_copy(self: LinkedFile, request: ImportRequest, _: object) -> Source:
+        async def slow_copy(request: ImportRequest) -> Source:
             post = functools.partial(asyncio.to_thread, client.post)
             create = await post("/api/jobs", json={"source_id": source_id})
             retry = await post(f"/api/jobs/{job.id}/retry")
             during.extend([code(create), code(retry)])
-            return replace(request.source, file_state="present")
+            return store.update_source(replace(request.source, file_state="present"))
 
-        monkeypatch.setattr(LinkedFile, "run", slow_copy)
+        monkeypatch.setattr(rights_api, "run_import", slow_copy)
         response = client.post(f"/api/sources/{source_id}/file", json={"path": "/a.mp4"})
 
         assert response.status_code == 200

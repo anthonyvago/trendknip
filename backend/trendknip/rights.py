@@ -14,26 +14,24 @@ from .db import feed_store, rights_store
 from .db.feed_store import FeedVideo
 from .db.models import Source, new_id
 from .db.rights_store import Basis, Rights
+from .errors import JobError
 
 LARGE_DURATION_S = 3 * 60 * 60
 LARGE_BYTES = 5_000_000_000
-
-SAME_LENGTH_S = 2.0
 
 #: Typical for 1080p on YouTube. Good enough to show before the user decides;
 #: the download itself checks the real size before it starts.
 NOMINAL_BYTES_PER_S = 500_000
 
 
-class RightsError(RuntimeError):
+class RightsError(JobError):
     """An answer to "may this start?" that is not yes.
 
     ``code`` is explained in docs/API.md and ``details`` goes along with it.
     """
 
     def __init__(self, code: str, message: str, details: dict[str, Any] | None = None) -> None:
-        super().__init__(message)
-        self.code = code
+        super().__init__(code, message)
         self.details = details or {}
 
 
@@ -155,15 +153,6 @@ def _estimate(
         free_bytes=shutil.disk_usage(paths.ensure_layout()).free,
         needs_confirmation=not confirmed and (duration_s > LARGE_DURATION_S or size > LARGE_BYTES),
     )
-
-
-def fits_clips(source: Source, duration_s: float) -> bool:
-    """Whether a new file can take the place of the one the clips were made from.
-
-    Clips point at moments in the video, so it has to be the same video.
-    """
-    same_length = abs(duration_s - source.duration_s) <= SAME_LENGTH_S
-    return same_length or not rights_store.has_clips(source.id)
 
 
 def youtube_import_enabled() -> bool:

@@ -23,11 +23,14 @@ from .db import feed_store
 from .discover import planning
 from .discover.service import feed_service
 from .importers.files import remove_leftovers
+from .importers.youtube_ytdlp import remove_partial_downloads
 from .jobs.events import broker
 from .jobs.exports import exports
 from .jobs.previews import previews
 from .jobs.queue import queue
+from .retention import clean_up
 from .security import TOKEN_HEADER, Security, SecurityMiddleware
+from .updates.ytdlp import check_automatically
 
 log = logging.getLogger(__name__)
 
@@ -42,9 +45,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # Before the first answer, so data that expired while the app was closed is never shown.
     feed_store.cleanup(planning.now_utc())
     broker.bind_loop(asyncio.get_running_loop())
-    remove_leftovers()
     exports.start()
     previews.start()
+    for step in (remove_leftovers, remove_partial_downloads, clean_up, check_automatically):
+        try:
+            step()
+        except Exception:  # Tidying up must never keep the app from starting.
+            log.exception("%s failed at start-up.", step.__name__)
 
     # Running without a worker makes API tests deterministic: jobs stay queued
     # instead of racing off.
