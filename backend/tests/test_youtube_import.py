@@ -132,10 +132,16 @@ class TestDownload:
         assert error.value.code == "download_failed"
         attempt, child = calls.read_text().split()
         assert attempt == "extract"
-        state = subprocess.run(
-            ["ps", "-o", "state=", "-p", child], capture_output=True, text=True, check=False
-        )
-        assert state.stdout.strip() in ("", "Z")
+
+        def state() -> str:
+            ps = ["ps", "-o", "state=", "-p", child]
+            return subprocess.run(ps, capture_output=True, text=True, check=False).stdout.strip()
+
+        # A killed process can take a moment to disappear on a busy computer.
+        deadline = time.monotonic() + 5
+        while state() not in ("", "Z") and time.monotonic() < deadline:
+            await asyncio.sleep(0.05)
+        assert state() in ("", "Z")
 
     async def test_confirmed_large_video(self, calls: Path) -> None:
         source = new_source("long-video1")

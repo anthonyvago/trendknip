@@ -40,6 +40,10 @@ REFUSALS = {
 #: Which id decides what happens to a video.
 ALIASES = json.loads(os.environ.get("FAKE_YTDLP_AS", "{}"))
 
+#: Pretend this much disk space is free, whatever the computer that runs the tests has.
+if free := os.environ.get("FAKE_FREE_BYTES"):
+    shutil.disk_usage = lambda _path: shutil._ntuple_diskusage(int(free), 0, int(free))
+
 
 class DownloadError(Exception):
     pass

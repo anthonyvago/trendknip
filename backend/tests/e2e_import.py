@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 from pathlib import Path
 
 import fake_youtube
@@ -21,6 +22,9 @@ ROLES = {
     "Brood bakken met zuurdesem, stap voor stap uitgelegd voor beginners thuis": "large-video",
 }
 
+#: The large downloads must fit, also on a computer with a nearly full disk.
+FREE_BYTES = 500 * 10**9
+
 
 def install() -> None:
     library = Path(__file__).parent / "fake_ytdlp"
@@ -28,5 +32,9 @@ def install() -> None:
     # The process that runs yt-dlp inherits these.
     os.environ["FAKE_YTDLP_AS"] = json.dumps(
         {fake_youtube.video_id(f"{title} 1"): role for title, role in ROLES.items()}
+    )
+    os.environ["FAKE_FREE_BYTES"] = str(FREE_BYTES)
+    shutil.disk_usage = lambda _path: shutil._ntuple_diskusage(  # type: ignore[attr-defined]
+        FREE_BYTES, 0, FREE_BYTES
     )
     os.environ["FAKE_YTDLP_VIDEO"] = str(paths.root() / "e2e" / "video.mp4")

@@ -28,7 +28,7 @@ from trendknip.pipeline.reframe.croppath import (
     CropSegment,
     target_crop_size,
 )
-from trendknip.pipeline.runner import JobWorkspace
+from trendknip.pipeline.runner import JobWorkspace, PipelineRunner
 from trendknip.pipeline.transcript import Transcript, Word
 
 WIDTH, HEIGHT, DURATION_S, SCENE_S = 480, 270, 85, 12
@@ -113,6 +113,18 @@ def _fake_transcribe(
         first_time.touch()
         raise JobError("no_speech", "No speech was detected in this audio.")
     return _transcript()
+
+
+def _slow_without_transcription() -> None:
+    """With subtitles the analysis takes a blink, too short to see its progress."""
+    choose_captions = PipelineRunner._choose_captions
+
+    def slowly(self: PipelineRunner) -> None:
+        if self.source.title == "Eerste gesprek":
+            time.sleep(TRANSCRIBE_STEPS * STEP_S)
+        choose_captions(self)
+
+    PipelineRunner._choose_captions = slowly  # type: ignore[method-assign]
 
 
 def _fake_crop_path(
@@ -214,6 +226,7 @@ def install() -> None:
     models.ensure = lambda *_args, **_kwargs: paths.models_dir()
     transcribe.transcribe = _fake_transcribe  # type: ignore[assignment]
     framing.build_crop_path = _fake_crop_path  # type: ignore[assignment]
+    _slow_without_transcription()
 
     paths.ensure_layout()
     video = paths.root() / "e2e" / "video.mp4"
