@@ -13,9 +13,11 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
+import fake_postiz
+
 from trendknip import config, server
 
-FAKES: list[Callable[[], None]] = []
+FAKES: list[Callable[[], None]] = [fake_postiz.install]
 
 
 class MemoryKeyring:
