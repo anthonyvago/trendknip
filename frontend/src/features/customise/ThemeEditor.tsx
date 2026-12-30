@@ -124,7 +124,7 @@ export function ThemeEditor() {
         </p>
       )}
       <div className="sticky bottom-0 flex flex-wrap gap-2 border-t border-line bg-bg py-4">
-        <Button variant="primary" disabled={saving || !canSave(theme)} onClick={saveDraft}>
+        <Button variant="primary" busy={saving} disabled={!canSave(theme)} onClick={saveDraft}>
           {t('customise.theme.save')}
         </Button>
         <Button onClick={() => setThemeDraft(null)}>{t('customise.cancel')}</Button>

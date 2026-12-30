@@ -23,7 +23,7 @@ export function ErrorReport() {
 
   return (
     <div className="grid justify-items-start gap-3">
-      <Button disabled={save.isPending} onClick={() => void create()}>
+      <Button busy={save.isPending} onClick={() => void create()}>
         {t('customise.report.create')}
       </Button>
       <ErrorNote error={save.error} />

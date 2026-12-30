@@ -19,7 +19,6 @@ const shell = {
     'Starten duurt langer dan verwacht. Een virusscanner kan de eerste start vertragen. Probeer het opnieuw.',
   'start.failed.no_shell': 'Open TrendKnip via de app, niet in een browser.',
 
-  'updates.title': 'Updates',
   'updates.installed': 'Geïnstalleerde versie: {version}',
   'updates.check': 'Nu controleren',
   'updates.checking': 'Controleren…',

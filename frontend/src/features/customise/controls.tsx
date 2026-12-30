@@ -15,6 +15,21 @@ export function EditorHeading({ children }: { children: ReactNode }) {
   )
 }
 
+/** Holds a gallery or its editor. When the editor closes, the focus returns to the gallery. */
+export function EditorPlace({ editing, children }: { editing: boolean; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const wasEditing = useRef(editing)
+  useEffect(() => {
+    if (wasEditing.current && !editing) ref.current?.focus()
+    wasEditing.current = editing
+  }, [editing])
+  return (
+    <div ref={ref} tabIndex={-1} className="scroll-mt-8 outline-none">
+      {children}
+    </div>
+  )
+}
+
 export function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
     <fieldset className="grid gap-4 border-t border-line pt-5">

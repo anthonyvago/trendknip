@@ -401,8 +401,6 @@ const settings = {
     'Hier staan je projecten en modellen. Verwijder hier zelf geen bestanden, want dan raakt de app ze kwijt.',
   'settings.storage.open': 'Map tonen',
 
-  // Updates
-
   // About
   'settings.about.version': 'TrendKnip {version}',
   'settings.about.ok': 'In orde',

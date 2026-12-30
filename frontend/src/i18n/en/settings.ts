@@ -398,8 +398,6 @@ const settings: Record<keyof typeof nl, string> = {
     'Your projects and models are here. Do not delete files here yourself, or the app will lose them.',
   'settings.storage.open': 'Show folder',
 
-  // Updates
-
   // About
   'settings.about.version': 'TrendKnip {version}',
   'settings.about.ok': 'OK',

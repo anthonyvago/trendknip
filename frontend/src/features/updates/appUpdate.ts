@@ -19,7 +19,7 @@ export type Action =
   | { type: 'download'; update: AvailableUpdate }
   | { type: 'progress'; received: number; total: number | null }
   | { type: 'downloaded' }
-  | { type: 'blocked'; reason: 'working' | 'unknown' }
+  | { type: 'blocked'; reason: 'working' | 'unknown' | null }
   | { type: 'install' }
   /** `quiet`: nobody asked for this check, so nobody needs to hear that it failed. */
   | { type: 'failed'; code: string; quiet?: boolean }
@@ -59,12 +59,3 @@ const DAY_MS = 24 * 60 * 60 * 1000
 
 /** `last` is null at the start of the app, when a check is always due. */
 export const isDue = (last: number | null, now: number) => last === null || now - last >= DAY_MS
-
-/** After "Previous version" the newest one is the one just left, so it stays away. */
-export const hasNewYtdlp = (state: { active: string; latest: string | null }) =>
-  state.latest !== null && state.latest !== state.active
-export const mayAutoUpdateYtdlp = (state: {
-  active: string
-  latest: string | null
-  previous: string | null
-}) => hasNewYtdlp(state) && state.latest !== state.previous

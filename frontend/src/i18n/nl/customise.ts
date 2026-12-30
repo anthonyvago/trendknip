@@ -76,6 +76,7 @@ const customise = {
   'customise.saveCopy': 'Verder als kopie',
   'customise.actionFor': '{action}: {name}',
   'customise.exported': '“{name}” is geëxporteerd.',
+  'customise.deleted': '“{name}” is verwijderd.',
   'customise.imported': '“{name}” is toegevoegd.',
   'customise.badFile.intro': 'Er is niets toegevoegd. Dit klopt er niet aan het bestand:',
   'customise.problem.not_json': 'De inhoud is niet te lezen.',

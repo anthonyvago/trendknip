@@ -51,7 +51,7 @@ export function AppUpdate({ version }: { version: string }) {
             {t('updates.install')}
           </Button>
         ) : (
-          <Button onClick={() => void check()} disabled={!canCheck(phase)}>
+          <Button onClick={() => void check()} busy={!canCheck(phase)}>
             {phase.name === 'checking' ? t('updates.checking') : t('updates.check')}
           </Button>
         )}

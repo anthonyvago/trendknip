@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 
 import { pickFile, pickSavePath } from '../../api/bridge'
 import { ApiError } from '../../api/client'
@@ -15,6 +15,7 @@ export function useSharing(
   actions: ReturnType<typeof useThemeActions> | ReturnType<typeof useStyleActions>,
 ) {
   const { t } = useI18n()
+  const status = useRef<HTMLParagraphElement>(null)
   const [message, setMessage] = useState('')
   const [error, setError] = useState<unknown>(null)
   const [removing, setRemoving] = useState<{ id: string; name: string } | null>(null)
@@ -52,11 +53,13 @@ export function useSharing(
     }
   }
 
-  const remove = async (id: string) => {
+  const remove = async ({ id, name }: { id: string; name: string }) => {
     setRemoving(null)
     await run(async () => {
       await actions.remove.mutateAsync(id)
-      return ''
+      // The button that had the focus goes away, together with its card.
+      status.current?.focus()
+      return t('customise.deleted', { name })
     })
   }
 
@@ -64,7 +67,12 @@ export function useSharing(
 
   const notices = (
     <>
-      <p role="status" className={message ? 'text-sm text-good' : 'sr-only'}>
+      <p
+        ref={status}
+        role="status"
+        tabIndex={-1}
+        className={message ? 'text-sm text-good outline-none' : 'sr-only'}
+      >
         {message}
       </p>
       {!problems && <ErrorNote error={error} />}
@@ -85,7 +93,7 @@ export function useSharing(
           footer={
             <>
               <Button onClick={() => setRemoving(null)}>{t('customise.cancel')}</Button>
-              <Button variant="danger" onClick={() => void remove(removing.id)}>
+              <Button variant="danger" onClick={() => void remove(removing)}>
                 {t(`customise.${kind}.delete.confirm`)}
               </Button>
             </>

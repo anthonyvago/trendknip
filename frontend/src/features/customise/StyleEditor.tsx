@@ -5,8 +5,8 @@ import {
   STYLE_LIMITS,
   useStyleActions,
   type CaptionFont,
-  type CaptionStyle,
 } from '../../api/customise'
+import type { CaptionStyle } from '../../api/clips'
 import { useUpdateSettings } from '../../api/settings'
 import { Button, ErrorNote, Field, Select, Toggle } from '../../components/ui'
 import { useI18n } from '../../i18n'
@@ -19,7 +19,11 @@ import { StylePreview } from './StylePreview'
  * unitsPerEm / (usWinAscent + usWinDescent) of the font files in src/fonts. The backend
  * sends the same value with saved styles.
  */
-const FONTS: Record<CaptionFont, number> = { Anton: 0.5769, Inter: 0.6992, Archivo: 0.6623 }
+const FONTS: Record<CaptionFont, number> = {
+  Anton: 0.576901,
+  Inter: 0.699215,
+  Archivo: 0.662252,
+}
 
 const DEFAULT_ACCENT = '#FFE500'
 const DEFAULT_BOX = { color: '#000000', opacity: 0.8 }
@@ -64,8 +68,8 @@ export function StyleEditor() {
   return (
     <div className="grid gap-6">
       <EditorHeading>{t(isNew ? 'customise.style.editNew' : 'customise.style.edit')}</EditorHeading>
-      <div className="grid grid-cols-[10rem_minmax(0,1fr)] items-start gap-6">
-        <div className="sticky top-6">
+      <div className="grid grid-cols-[10rem_minmax(0,1fr)] items-start gap-6 max-[30rem]:grid-cols-1">
+        <div className="sticky top-6 max-[30rem]:static max-[30rem]:w-40">
           <StylePreview style={style} />
         </div>
         <div className="grid gap-6">
@@ -181,7 +185,8 @@ export function StyleEditor() {
       <div className="sticky bottom-0 flex flex-wrap gap-2 border-t border-line bg-bg py-4">
         <Button
           variant="primary"
-          disabled={save.isPending || update.isPending || !isName(style.name)}
+          busy={save.isPending || update.isPending}
+          disabled={!isName(style.name)}
           // The error shows above, and the draft is still there to try again.
           onClick={() => void saveDraft().catch(() => undefined)}
         >

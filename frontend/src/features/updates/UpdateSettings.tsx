@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
+import { ApiError } from '../../api/client'
 import { getHealth } from '../../api/system'
-import { runYtdlp, useYtdlp, YTDLP } from '../../api/updates'
+import { runYtdlp, useWorkWatch, useYtdlp, YTDLP } from '../../api/updates'
 import { formatDateTime } from '../../app/format'
 import { Button, ErrorNote, Field, ProgressBar, Select, Toggle } from '../../components/ui'
 import { useI18n } from '../../i18n'
@@ -9,7 +10,6 @@ import { Group } from '../settings/fields'
 import { useSave } from '../settings/save'
 import { SpeechModels } from '../settings/SpeechModels'
 import { AppUpdate } from './AppUpdate'
-import { hasNewYtdlp } from './appUpdate'
 
 /** The three kinds of updates together (SPECIFICATION.md, chapter 11). */
 export function UpdateSettings() {
@@ -84,6 +84,11 @@ function Ytdlp() {
     mutationFn: runYtdlp,
     onSettled: () => queries.invalidateQueries({ queryKey: YTDLP }),
   })
+  // "Busy" is no longer true once the work is done.
+  const refused = run.error instanceof ApiError && run.error.code === 'busy'
+  useWorkWatch(refused, (working) => {
+    if (!working) run.reset()
+  })
   if (!data) return <ErrorNote error={error} />
 
   const busy = data.state !== 'idle' || run.isPending
@@ -107,22 +112,22 @@ function Ytdlp() {
         ) : (
           data.latest !== null &&
           !data.error_code &&
-          !hasNewYtdlp(data) && <p className="text-good">{t('updates.current')}</p>
+          !data.update_available && <p className="text-good">{t('updates.current')}</p>
         )}
       </div>
       {!busy && <ErrorNote error={run.error ?? data.error_code} />}
       <div className="flex flex-wrap items-center gap-2">
-        {hasNewYtdlp(data) && (
-          <Button variant="primary" disabled={busy} onClick={() => run.mutate('update')}>
+        {data.update_available && (
+          <Button variant="primary" busy={busy} onClick={() => run.mutate('update')}>
             {t('customise.updates.ytdlp.update', { version: data.latest! })}
           </Button>
         )}
-        <Button disabled={busy} onClick={() => run.mutate('check')}>
+        <Button busy={busy} onClick={() => run.mutate('check')}>
           {t('updates.check')}
         </Button>
         {data.previous && (
           <>
-            <Button variant="quiet" disabled={busy} onClick={() => run.mutate('rollback')}>
+            <Button variant="quiet" busy={busy} onClick={() => run.mutate('rollback')}>
               {t('customise.updates.ytdlp.rollback')}
             </Button>
             <span className="text-xs text-muted">

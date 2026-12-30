@@ -13,8 +13,8 @@ import {
 
 import { checkForUpdate, downloadUpdate, installUpdate, type AvailableUpdate } from '../../api/bridge'
 import { useSettings, type Settings } from '../../api/settings'
-import { isWorking, runYtdlp, useYtdlp, YTDLP } from '../../api/updates'
-import { canCheck, isDue, mayAutoUpdateYtdlp, reduce, type Phase } from './appUpdate'
+import { isWorking, runYtdlp, useWorkWatch, useYtdlp, YTDLP } from '../../api/updates'
+import { canCheck, isDue, reduce, type Phase } from './appUpdate'
 
 interface AppUpdates {
   phase: Phase
@@ -77,6 +77,11 @@ export function UpdatesProvider({ children }: { children: ReactNode }) {
       dispatch({ type: 'failed', code: String(error) })
     }
   }, [])
+
+  // The message goes away by itself once the work is done.
+  useWorkWatch(phase.name === 'downloaded' && phase.blocked !== null, (working) =>
+    dispatch({ type: 'blocked', reason: working ? 'working' : null }),
+  )
 
   const value = useMemo(
     () => ({ phase, check, download, install }),
@@ -151,12 +156,16 @@ function useAutomaticYtdlp(autoCheck: boolean, autoUpdate: boolean, hours: numbe
         .catch(() => undefined)
         .then(() => queries.invalidateQueries({ queryKey: YTDLP }))
 
-    if (isDue(lastCheck.current, Date.now())) {
+    // PyPI gets at most one automatic question a day, also when the app starts more often
+    // (docs/PRIVACY.md). After a failed check there is no time, only our own attempt.
+    const checked = ytdlp.checked_at ? Date.parse(ytdlp.checked_at) : null
+    if (isDue(lastCheck.current, Date.now()) && isDue(checked, Date.now())) {
       lastCheck.current = Date.now()
       void run('check')
       return
     }
-    if (!autoUpdate || !mayAutoUpdateYtdlp(ytdlp) || attempted.current === ytdlp.latest) return
+    if (!autoUpdate || !ytdlp.update_available || ytdlp.rejected) return
+    if (attempted.current === ytdlp.latest) return
     void isWorking()
       .then((working) => {
         // Busy: the next hour brings another chance.

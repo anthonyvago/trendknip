@@ -78,6 +78,7 @@ const customise: Record<keyof typeof nl, string> = {
   'customise.saveCopy': 'Continue as a copy',
   'customise.actionFor': '{action}: {name}',
   'customise.exported': '“{name}” has been exported.',
+  'customise.deleted': '“{name}” has been deleted.',
   'customise.imported': '“{name}” has been added.',
   'customise.badFile.intro': 'Nothing was added. This is wrong with the file:',
   'customise.problem.not_json': 'The content cannot be read.',

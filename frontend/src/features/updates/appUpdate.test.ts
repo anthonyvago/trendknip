@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { canCheck, hasNewYtdlp, isDue, mayAutoUpdateYtdlp, reduce, type Action, type Phase } from './appUpdate'
+import { canCheck, isDue, reduce, type Action, type Phase } from './appUpdate'
 
 const update = { version: '1.1.0', notes: null, date: null }
 const run = (...actions: Action[]) => actions.reduce<Phase>(reduce, { name: 'idle' })
@@ -25,6 +25,7 @@ describe('app update', () => {
     )
     expect(blocked).toEqual({ name: 'downloaded', update, blocked: 'working' })
     expect(canCheck(blocked)).toBe(false)
+    expect(reduce(blocked, { type: 'blocked', reason: null })).toMatchObject({ blocked: null })
   })
 
   it('only reports a failed check that someone asked for', () => {
@@ -41,12 +42,4 @@ describe('app update', () => {
     expect(isDue(0, day - 1)).toBe(false)
     expect(isDue(0, day)).toBe(true)
   })
-})
-
-it('does not bring back a yt-dlp version the user just left', () => {
-  expect(mayAutoUpdateYtdlp({ active: '1', latest: '2', previous: null })).toBe(true)
-  const rolledBack = { active: '1', latest: '2', previous: '2' }
-  expect(mayAutoUpdateYtdlp(rolledBack)).toBe(false)
-  expect(hasNewYtdlp(rolledBack)).toBe(true)
-  expect(mayAutoUpdateYtdlp({ active: '1', latest: null, previous: null })).toBe(false)
 })

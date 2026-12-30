@@ -1,4 +1,4 @@
-import type { ComponentType } from 'react'
+import { useEffect, useRef, type ComponentType } from 'react'
 import { Navigate, NavLink, useParams } from 'react-router-dom'
 
 import { PageHeader } from '../components/ui'
@@ -44,6 +44,13 @@ const GROUPS = [
 export function Settings() {
   const { t } = useI18n()
   const { section } = useParams()
+  const menu = useRef<HTMLElement>(null)
+
+  // In a narrow window the menu is a row that scrolls sideways.
+  useEffect(() => {
+    menu.current?.querySelector('.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [section])
+
   if (!section || !Object.hasOwn(SECTIONS, section)) {
     return <Navigate to="/settings/appearance" replace />
   }
@@ -52,16 +59,17 @@ export function Settings() {
 
   return (
     <SaveProvider>
-      <div className="grid h-full grid-cols-[11.5rem_minmax(0,1fr)]">
+      <div className="grid h-full grid-cols-[11.5rem_minmax(0,1fr)] max-[44rem]:grid-cols-1 max-[44rem]:grid-rows-[auto_minmax(0,1fr)]">
         <nav
+          ref={menu}
           aria-label={t('settings.nav')}
-          className="grid content-start gap-4 overflow-y-auto border-r border-line px-3 py-6"
+          className="grid content-start gap-4 overflow-y-auto border-r border-line px-3 py-6 max-[44rem]:flex max-[44rem]:gap-3 max-[44rem]:overflow-x-auto max-[44rem]:border-r-0 max-[44rem]:border-b max-[44rem]:p-1.5"
         >
           {GROUPS.map((group) => (
-            <div key={group.id} className="grid gap-0.5">
-              <p className="px-3 pb-1 text-xs text-muted">{t(`settings.group.${group.id}`)}</p>
+            <div key={group.id} className="grid gap-0.5 max-[44rem]:flex">
+              <p className="px-3 pb-1 text-xs text-muted max-[44rem]:hidden">{t(`settings.group.${group.id}`)}</p>
               {group.sections.map((item) => (
-                <NavLink key={item} to={`/settings/${item}`} className="nav-link [&.active]:bg-surface">
+                <NavLink key={item} to={`/settings/${item}`} className="nav-link whitespace-nowrap [&.active]:bg-surface">
                   {t(`settings.section.${item}`)}
                 </NavLink>
               ))}
@@ -69,7 +77,7 @@ export function Settings() {
           ))}
         </nav>
         <div key={id} className="overflow-y-auto">
-          <div className="mx-auto grid max-w-2xl gap-8 px-8 py-8">
+          <div className="mx-auto grid max-w-2xl gap-8 px-8 py-8 max-[44rem]:px-5">
             <PageHeader title={t(`settings.section.${id}`)} intro={t(`settings.section.${id}.intro`)} />
             <div className="grid gap-8">
               <Section />

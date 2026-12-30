@@ -1,25 +1,22 @@
-import { newUserId, useCaptionStyles, useStyleActions, type CaptionStyle } from '../../api/customise'
+import { useCaptionStyles, type CaptionStyle } from '../../api/clips'
+import { newUserId, useStyleActions } from '../../api/customise'
 import { Button, ErrorNote } from '../../components/ui'
-import { hasMessage, useI18n } from '../../i18n'
+import { useI18n } from '../../i18n'
 import { useSave } from '../settings/save'
+import { EditorPlace } from './controls'
 import { useCustomise } from './CustomiseProvider'
 import { CardAction, Gallery, PickCard } from './PickCard'
 import { useCopyName, useSharing } from './sharing'
 import { StyleEditor } from './StyleEditor'
 import { StyleSample } from './StylePreview'
-
-/** Built-in styles have a name in the language of the user. */
-export function useStyleName() {
-  const { t } = useI18n()
-  return ({ id, name }: Pick<CaptionStyle, 'id' | 'name'>) => {
-    const key = `customise.style.name.${id}`
-    return hasMessage(key) ? t(key) : name
-  }
-}
+import { useStyleName } from './useStyleName'
 
 /** Choose, make, and share caption styles. */
 export function StyleSettings() {
-  return useCustomise().styleDraft ? <StyleEditor /> : <StyleGallery />
+  const editing = useCustomise().styleDraft !== null
+  return (
+    <EditorPlace editing={editing}>{editing ? <StyleEditor /> : <StyleGallery />}</EditorPlace>
+  )
 }
 
 function StyleGallery() {

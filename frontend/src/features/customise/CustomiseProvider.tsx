@@ -8,7 +8,8 @@ import {
   type ReactNode,
 } from 'react'
 
-import { useThemes, type CaptionStyle } from '../../api/customise'
+import type { CaptionStyle } from '../../api/clips'
+import { useThemes } from '../../api/customise'
 import { useSettings } from '../../api/settings'
 import { rememberTheme } from '../../themes/cache'
 import { applyTheme, BUILTIN_THEMES, isBuiltin, selectTheme, type Theme } from '../../themes/themes'

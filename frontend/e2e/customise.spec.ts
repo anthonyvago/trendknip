@@ -3,6 +3,8 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
+import { saveSettings } from './backend'
+
 const folder = mkdtempSync(join(tmpdir(), 'trendknip-customise-'))
 
 /** Answers the prompt that replaces a system dialog outside the desktop app. */
@@ -55,6 +57,7 @@ test('make, export, delete, import, and switch a theme', async ({ page }) => {
   await page.getByRole('button', { name: 'Verwijderen: Zee' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Thema verwijderen' }).click()
   await expect(page.getByRole('radio', { name: 'Zee' })).toHaveCount(0)
+  await expect(page.getByText('“Zee” is verwijderd.')).toBeFocused()
   await expect(page.getByRole('radio', { name: 'Montage' })).toBeChecked()
   await expect.poll(() => background(page)).toBe('rgb(27, 36, 48)')
 
@@ -101,6 +104,7 @@ test('the first paint already has the chosen theme', async ({ page }) => {
 test('a theme in progress shows everywhere and can be left', async ({ page }) => {
   await page.goto('/#/settings/appearance')
   await page.getByRole('button', { name: 'Kopie aanpassen: Montage' }).click()
+  await expect(page.getByRole('heading', { name: 'Nieuw thema' })).toBeFocused()
 
   const height = () => page.getByRole('button', { name: 'Annuleren' }).evaluate((b) => b.clientHeight)
   const roomy = await height()
@@ -188,23 +192,43 @@ test('make, share, and delete a caption style', async ({ page }) => {
   await expect(page.getByRole('radio', { name: 'Fel', exact: true })).toBeVisible()
 })
 
-test('updates the download program and goes back', async ({ page, request }) => {
+test('updates yt-dlp for real and goes back', async ({ page, request }) => {
   await page.goto('/#/settings/updates')
   const part = page.getByRole('region', { name: /yt-dlp/ })
   await expect(part.getByText('staat uit')).toBeVisible()
 
   // The module has its own switch elsewhere in the settings.
-  const headers = { 'X-TrendKnip-Token': 'dev-token-not-secret' }
-  const backend = `http://127.0.0.1:${8737 + Number(process.env.TK_PORT_OFFSET ?? 0)}/api/settings`
-  const enable = (youtube_enabled: boolean) =>
-    request.put(backend, { headers, data: { imports: { youtube_enabled } } })
-  await enable(true)
+  await saveSettings(request, {
+    imports: { youtube_enabled: true, youtube_consent_at: '2026-12-30T12:00:00Z' },
+  })
   await page.reload()
 
-  // The check at the start already found it.
-  await part.getByRole('button', { name: 'Bijwerken naar 2026.12.28' }).click()
+  // The check at the start already found it. PyPI is an imitation, the rest is real.
+  const before = await part.getByText('Geïnstalleerde versie').textContent()
+  await part.getByRole('button', { name: 'Bijwerken naar 2099.1.1' }).click()
+  await expect(part.getByText('Geïnstalleerde versie: 2099.1.1')).toBeVisible({ timeout: 30_000 })
   await expect(part.getByText('Je hebt de nieuwste versie.')).toBeVisible()
   await part.getByRole('button', { name: 'Vorige versie' }).click()
-  await expect(part.getByText('Geïnstalleerde versie: 2026.12.01')).toBeVisible()
-  await enable(false)
+  await expect(part.getByText(before!.split('Laatst')[0]!)).toBeVisible()
+  await expect(part.getByRole('button', { name: 'Vorige versie' })).toHaveCount(0)
+  await saveSettings(request, { imports: { youtube_enabled: false } })
+})
+
+test('everything stays in reach in a narrow window', async ({ page }) => {
+  await page.setViewportSize({ width: 480, height: 800 })
+  await page.goto('/#/settings/captions')
+  const link = page.getByRole('link', { name: 'Ondertitels' })
+  await expect(link).toBeInViewport({ ratio: 0.95 })
+  await page.getByRole('button', { name: 'Kopie aanpassen: Karaoke' }).click()
+  await expect(page.getByRole('heading', { name: 'Nieuwe stijl' })).toBeFocused()
+  await expect(page.getByRole('button', { name: 'Stijl opslaan' })).toBeInViewport({ ratio: 1 })
+  await expect(page.getByRole('slider', { name: 'Grootte' })).toBeVisible()
+  const overflow = () =>
+    page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  expect(await overflow()).toBe(0)
+
+  // Cancelling with the keyboard continues at the gallery, not at the top of the app.
+  await page.getByRole('button', { name: 'Annuleren' }).press('Enter')
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('radio', { name: 'Groot en fel' })).toBeFocused()
 })

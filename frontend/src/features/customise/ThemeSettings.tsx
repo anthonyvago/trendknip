@@ -6,6 +6,7 @@ import { hasMessage, useI18n } from '../../i18n'
 import { contrastWarnings, isUsable } from '../../themes/contrast'
 import { isBuiltin, selectTheme, type Theme } from '../../themes/themes'
 import { useSave } from '../settings/save'
+import { EditorPlace } from './controls'
 import { useCustomise, useSystemIsLight } from './CustomiseProvider'
 import { CardAction, Gallery, PickCard } from './PickCard'
 import { useCopyName, useSharing } from './sharing'
@@ -32,7 +33,9 @@ export function ThemeSettings() {
     return () => setEditorVisible(false)
   }, [editing, setEditorVisible])
 
-  return editing ? <ThemeEditor /> : <ThemeGallery />
+  return (
+    <EditorPlace editing={editing}>{editing ? <ThemeEditor /> : <ThemeGallery />}</EditorPlace>
+  )
 }
 
 function ThemeGallery() {

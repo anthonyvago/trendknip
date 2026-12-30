@@ -16,7 +16,7 @@ vi.mock('../../api/client', async (original) => ({
 }))
 
 const update = { version: '9.9.9', notes: null, date: null }
-const IDLE_YTDLP = { active: '1', bundled: '1', latest: null, previous: null, state: 'idle' }
+const YTDLP = { active: '1', latest: '2', update_available: true, rejected: false, state: 'idle', checked_at: null as string | null }
 
 let answers: Record<string, unknown>
 const posted = () => vi.mocked(request).mock.calls.filter(([method]) => method === 'POST').map(([, , body]) => body)
@@ -42,10 +42,8 @@ const button = (key: Parameters<typeof translate>[1]) =>
 beforeEach(() => {
   vi.resetAllMocks()
   answers = {
-    '/api/health': { running_job: null, queued: 0 },
-    '/api/exports/tasks': [{ status: 'done' }],
-    '/api/models': [{ download: null }],
-    '/api/updates': { ytdlp: IDLE_YTDLP },
+    '/api/health': { busy: false },
+    '/api/updates': { ytdlp: YTDLP },
   }
   vi.mocked(request).mockImplementation((_, path) => {
     const answer = answers[path]
@@ -101,55 +99,54 @@ it('stays silent when the automatic check fails', async () => {
   expect(bridge.checkForUpdate).toHaveBeenCalledTimes(2)
 })
 
-it.each([
-  ['an analysis', '/api/health', { running_job: 'x', queued: 0 }],
-  ['a waiting analysis', '/api/health', { running_job: null, queued: 1 }],
-  ['an export', '/api/exports/tasks', [{ status: 'running' }]],
-  ['a model download', '/api/models', [{ download: { progress: 0.2, error_code: null } }]],
-  ['a yt-dlp update', '/api/updates', { ytdlp: { ...IDLE_YTDLP, state: 'testing' } }],
-])('does not install during %s', async (_, path, answer) => {
-  answers[path] = answer
+it('does not install while something runs, and says so for as long as that is true', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['setInterval', 'clearInterval'] })
+  answers['/api/health'] = { busy: true }
   start({ auto_download: true })
   await userEvent.click(await button('updates.install'))
-  await screen.findByText(translate('nl', 'updates.busy'))
+  const message = await screen.findByText(translate('nl', 'updates.busy'))
   expect(bridge.installUpdate).not.toHaveBeenCalled()
 
-  Object.assign(answers, {
-    '/api/health': { running_job: null, queued: 0 },
-    '/api/exports/tasks': [],
-    '/api/models': [],
-    '/api/updates': { ytdlp: IDLE_YTDLP },
-  })
+  await act(() => vi.advanceTimersByTimeAsync(4000))
+  expect(message.isConnected).toBe(true)
+  answers['/api/health'] = { busy: false }
+  await act(() => vi.advanceTimersByTimeAsync(4000))
+  await waitFor(() => expect(message.isConnected).toBe(false))
+  expect(bridge.installUpdate).not.toHaveBeenCalled()
+
   await userEvent.click(await button('updates.install'))
   await waitFor(() => expect(bridge.installUpdate).toHaveBeenCalledOnce())
+  vi.useRealTimers()
 })
 
-it('does not install when it cannot tell whether something runs', async () => {
-  answers['/api/exports/tasks'] = new ApiError(500, 'unknown', '')
+it.each([
+  ['an error', new ApiError(500, 'internal', '')],
+  ['no answer', new ApiError(0, 'backend_unreachable', '')],
+])('does not install when the backend gives %s', async (_, error) => {
+  answers['/api/health'] = error
   start({ auto_download: true })
   await userEvent.click(await button('updates.install'))
   await screen.findByText(translate('nl', 'customise.updates.unknownWork'))
   expect(bridge.installUpdate).not.toHaveBeenCalled()
 })
 
-it('installs when the backend is gone, because an update may repair it', async () => {
-  start({ auto_download: true })
-  await button('updates.install')
-  answers['/api/health'] = new ApiError(0, 'backend_unreachable', '')
-  await userEvent.click(await button('updates.install'))
-  await waitFor(() => expect(bridge.installUpdate).toHaveBeenCalledOnce())
-})
-
-it('updates yt-dlp by itself only when nothing runs', async () => {
-  const found = { ytdlp: { ...IDLE_YTDLP, latest: '2' } }
-  answers['/api/updates'] = found
+it('updates yt-dlp by itself', async () => {
   start({ auto_download: true }, true)
   await waitFor(() => expect(posted()).toEqual([{ action: 'check' }, { action: 'update' }]))
 })
 
-it('leaves yt-dlp alone during an analysis', async () => {
-  answers['/api/updates'] = { ytdlp: { ...IDLE_YTDLP, latest: '2' } }
-  answers['/api/health'] = { running_job: 'x', queued: 0 }
+it('asks PyPI at most once a day, also when the app starts more often', async () => {
+  answers['/api/updates'] = { ytdlp: { ...YTDLP, checked_at: new Date().toISOString() } }
+  start({ auto_download: true }, true)
+  await waitFor(() => expect(posted()).toEqual([{ action: 'update' }]))
+})
+
+it.each([
+  ['during an analysis', { '/api/health': { busy: true } }],
+  ['after the user went back', { '/api/updates': { ytdlp: { ...YTDLP, rejected: true } } }],
+  ['without a newer version', { '/api/updates': { ytdlp: { ...YTDLP, update_available: false } } }],
+])('leaves yt-dlp alone %s', async (_, changed) => {
+  Object.assign(answers, changed)
   start({ auto_download: true }, true)
   await waitFor(() => expect(posted()).toEqual([{ action: 'check' }]))
   await act(() => new Promise((resolve) => setTimeout(resolve, 30)))

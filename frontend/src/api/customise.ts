@@ -2,33 +2,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { validateTheme, type Theme } from '../themes/themes'
 import { choice, color, flag, identifier, name, nullable, number, record } from '../themes/validation'
+import type { CaptionStyle } from './clips'
 import { request } from './client'
 
-/** See docs/API.md. */
-export interface CaptionStyle {
-  id: string
-  name: string
-  builtin: boolean
-  font: CaptionFont
-  /** Font size as a fraction of the frame height. */
-  size: number
-  primary: string
-  accent: string | null
-  outline: string
-  outline_width: number
-  shadow: number
-  bold: boolean
-  all_caps: boolean
-  /** Distance from the bottom, 0 to 1. */
-  position: number
-  words_per_line: number
-  animation: 'none' | 'scale' | 'karaoke'
-  scale_percent: number
-  box: { color: string; opacity: number } | null
-  /** CSS font size = size * frame height * css_font_scale. */
-  css_font_scale: number
-}
-export type CaptionFont = 'Anton' | 'Inter' | 'Archivo'
+export type CaptionFont = CaptionStyle['font']
 export type StyleContent = Omit<CaptionStyle, 'builtin' | 'css_font_scale'>
 
 export const STYLE_LIMITS = {
@@ -78,9 +55,6 @@ export const useThemes = () =>
       return themes.map(validateTheme).flatMap(({ value, problems }) => (problems.length ? [] : [value]))
     },
   })
-
-export const useCaptionStyles = () =>
-  useQuery({ queryKey: STYLES, queryFn: () => request<CaptionStyle[]>('GET', '/api/caption-styles') })
 
 /** Save, remove, import, and export work the same for themes and styles. */
 function useItemActions<T extends { id: string }>(path: string, listKey: string[]) {

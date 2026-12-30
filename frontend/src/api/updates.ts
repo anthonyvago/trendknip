@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
+import { useEffect, useRef } from 'react'
 
-import { ApiError, request } from './client'
-import { isDownloading, type Model } from './models'
+import { request } from './client'
 import { getHealth } from './system'
 
 /** See docs/API.md. */
@@ -9,6 +9,9 @@ export interface YtdlpUpdate {
   active: string
   bundled: string
   latest: string | null
+  update_available: boolean
+  /** The user went back from `latest`, so it only returns when they ask for it. */
+  rejected: boolean
   previous: string | null
   state: 'idle' | 'checking' | 'installing' | 'testing'
   error_code: string | null
@@ -35,28 +38,22 @@ export const useYtdlp = (enabled: boolean) =>
 export const runYtdlp = (action: 'check' | 'update' | 'rollback') =>
   request<unknown>('POST', '/api/updates/ytdlp', { action })
 
-/**
- * True while an analysis, export, or download runs. Replacing the app would end it
- * (SPECIFICATION.md, chapter 11).
- */
-export async function isWorking(): Promise<boolean> {
-  try {
-    const [health, exports, models, updates] = await Promise.all([
-      getHealth(),
-      request<{ status: string }[]>('GET', '/api/exports/tasks'),
-      request<Model[]>('GET', '/api/models'),
-      getUpdates(),
-    ])
-    return (
-      health.running_job !== null ||
-      health.queued > 0 ||
-      exports.some(({ status }) => status === 'queued' || status === 'running') ||
-      models.some(isDownloading) ||
-      ['installing', 'testing'].includes(updates.ytdlp.state)
-    )
-  } catch (error) {
-    // No backend means that nothing runs, and an update may be what repairs it.
-    if (error instanceof ApiError && error.code === 'backend_unreachable') return false
-    throw error
-  }
+export const isWorking = async () => (await getHealth()).busy
+
+const WATCH_MS = 3000
+
+/** Keeps asking whether the app is working for as long as something waits for the end of it. */
+export function useWorkWatch(waiting: boolean, onAnswer: (working: boolean) => void) {
+  const latest = useRef(onAnswer)
+  useEffect(() => {
+    latest.current = onAnswer
+  })
+  useEffect(() => {
+    if (!waiting) return
+    const timer = setInterval(() => {
+      // No answer changes nothing: the next one may come through.
+      isWorking().then((working) => latest.current(working), () => undefined)
+    }, WATCH_MS)
+    return () => clearInterval(timer)
+  }, [waiting])
 }
