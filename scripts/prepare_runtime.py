@@ -12,6 +12,7 @@ platform it builds for and needs only the standard library plus ``uv``.
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import platform
 import shutil
@@ -21,6 +22,9 @@ import tarfile
 import urllib.request
 import zipfile
 from pathlib import Path
+
+import find_telemetry
+import list_macho
 
 ROOT = Path(__file__).resolve().parents[1]
 RESOURCES = ROOT / "src-tauri" / "resources"
@@ -204,9 +208,9 @@ def trim(python: Path) -> None:
 def check_backend(python: Path) -> None:
     step("Testing the bundled backend")
     code = (
-        "import cv2, faster_whisper, mediapipe, keyring;"
-        "from mediapipe.tasks.python import vision;"
-        "import trendknip.server, trendknip.pipeline.runner;"
+        "import trendknip.server, trendknip.pipeline.runner, keyring;"
+        "from trendknip.pipeline.engines.faster_whisper import import_whisper;"
+        "import_whisper();"
         "print('OK', trendknip.__version__)"
     )
     subprocess.run(
@@ -215,6 +219,32 @@ def check_backend(python: Path) -> None:
         cwd=RESOURCES / "backend",
         env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1", "PYTHONNOUSERSITE": "1"},
     )
+
+
+def check_telemetry() -> None:
+    step("Looking for usage trackers")
+    if found := find_telemetry.find(RESOURCES):
+        listing = "\n".join(f"  {path.relative_to(RESOURCES)}: {address}" for path, address in found)
+        raise SystemExit(f"These libraries can report to their makers:\n{listing}")
+
+
+def check_minimum_macos() -> None:
+    """What runs on this build machine may not run on an older Mac."""
+    if platform.system() != "Darwin":
+        return
+    step("Checking the minimum macOS version")
+    config = json.loads((ROOT / "src-tauri" / "tauri.conf.json").read_text(encoding="utf-8"))
+    promised = tuple(
+        int(part) for part in config["bundle"]["macOS"]["minimumSystemVersion"].split(".")
+    )
+    too_new = [
+        f"  {path.relative_to(RESOURCES)}: {needed[0]}.{needed[1]}"
+        for kind in ("program", "library")
+        for path in list_macho.find(RESOURCES, kind)
+        if (needed := list_macho.minimum_macos(path)) and needed > promised
+    ]
+    if too_new:
+        raise SystemExit("These files need a newer macOS than promised:\n" + "\n".join(too_new))
 
 
 def main() -> None:
@@ -233,6 +263,8 @@ def main() -> None:
     check_ffmpeg(install_ffmpeg(pins, suffix))
     copy_licenses(python)
     check_backend(python)
+    check_telemetry()
+    check_minimum_macos()
     trim(python)
 
     size = sum(f.stat().st_size for f in RESOURCES.rglob("*") if f.is_file())

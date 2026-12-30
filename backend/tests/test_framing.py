@@ -5,8 +5,6 @@ from __future__ import annotations
 import errno
 from dataclasses import dataclass, replace
 from pathlib import Path
-from types import SimpleNamespace
-from typing import Any
 
 import numpy as np
 import pytest
@@ -15,9 +13,10 @@ from media_files import make_video, run_ffmpeg
 from trendknip.db.models import Clip, Framing, Source
 from trendknip.pipeline import ffmpeg, framing
 from trendknip.pipeline.framing import crop_path_for
-from trendknip.pipeline.reframe import FaceDetectionUnavailable, croppath, faces
+from trendknip.pipeline.reframe import FaceDetectionUnavailable, croppath, faces, landmarker
 from trendknip.pipeline.reframe import faces as faces_module
 from trendknip.pipeline.reframe.faces import FaceObservation
+from trendknip.pipeline.reframe.landmarker import Face
 from trendknip.pipeline.reframe.scenes import Shot, detect_shots, split_at_cuts
 
 
@@ -333,24 +332,27 @@ class TestSquares:
     """The detector sees squares; the result is in pixels of the whole frame."""
 
     def look(self, size: float, *faces: tuple[int, int]) -> list[FaceObservation]:
-        """Faces of 40 pixels, drawn as white blocks that the fake detector finds."""
+        """Faces of 40 pixels, drawn as grey blocks that the fake landmarker finds."""
         frame = np.zeros((540, 960, 3), dtype=np.uint8)
         for index, (x, y) in enumerate(faces, start=1):
             frame[y - 20 : y + 20, x - 20 : x + 20] = index
 
-        def detect(image: np.ndarray) -> list[Any]:
-            found = []
-            for index in range(1, len(faces) + 1):
-                ys, xs = np.nonzero(image[..., 0] == index)
-                if xs.size:
-                    corners = [(xs.min(), ys.min()), (xs.max() + 1, ys.max() + 1)]
-                    point = [
-                        SimpleNamespace(x=x / len(image), y=y / len(image)) for x, y in corners
-                    ]
-                    found.append((point * 234)[:468])
-            return found
+        class Landmarker:
+            def find(self, square: np.ndarray) -> list[Face]:
+                assert square.shape[0] == square.shape[1]
+                found = []
+                for index in range(1, len(faces) + 1):
+                    ys, xs = np.nonzero(square[..., 0] == index)
+                    if xs.size:
+                        box = np.array([xs.min(), ys.min(), xs.max() + 1, ys.max() + 1])
+                        found.append(Face(box.astype(float), np.zeros((2, 2))))
+                return found
 
-        return faces_module._faces_in_squares(frame, size, detect)
+            def landmarks(self, image: np.ndarray, face: Face) -> np.ndarray:
+                assert image is frame
+                return np.tile(face.box.reshape(2, 2), (239, 1))
+
+        return faces_module._faces_in_squares(frame, size, Landmarker())
 
     @pytest.mark.parametrize("size", faces_module.SQUARES)
     def test_every_face_is_found_once(self, size: float) -> None:
@@ -364,6 +366,11 @@ class TestSquares:
     def test_nothing_there(self) -> None:
         assert self.look(1.0) == []
 
+    def test_an_audience_does_not_take_forever(self) -> None:
+        places = [(30 + 90 * i, 60 + 100 * j) for i in range(10) for j in range(4)]
+
+        assert len(self.look(0.6, *places)) == faces_module.MAX_FACES
+
 
 def test_every_ratio_has_an_even_size() -> None:
     assert all(w % 2 == 0 and h % 2 == 0 for w, h in framing.RATIOS.values())
@@ -372,12 +379,10 @@ def test_every_ratio_has_an_even_size() -> None:
 def test_a_missing_system_library_means_no_face_detection(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from mediapipe.tasks.python.vision import FaceLandmarker
-
-    def fail(*_: object) -> None:
-        raise OSError("libEGL.so.1: cannot open shared object file")
+    def fail() -> None:
+        raise ImportError("DLL load failed while importing onnxruntime")
 
     monkeypatch.setattr(faces.models, "ensure", lambda *_, **__: tmp_path / "model.task")
-    monkeypatch.setattr(FaceLandmarker, "create_from_options", fail)
+    monkeypatch.setattr(landmarker, "load_onnxruntime", fail)
     with pytest.raises(FaceDetectionUnavailable):
         faces.sample_faces(tmp_path / "video.mp4", start_s=0, end_s=1, width=640, height=360)

@@ -153,7 +153,7 @@ class GPUInfo:
 
 @dataclass
 class OptionalDeps:
-    mediapipe: bool = False
+    onnxruntime: bool = False
     faster_whisper: bool = False
     keyring_backend: bool = False
 
@@ -174,7 +174,7 @@ class SystemReport:
             self.python_ok
             and self.ffmpeg.usable
             and self.deps.faster_whisper
-            and self.deps.mediapipe
+            and self.deps.onnxruntime
         )
 
 
@@ -322,7 +322,7 @@ def probe_optional_deps() -> OptionalDeps:
     deps = OptionalDeps()
 
     for attr, module in (
-        ("mediapipe", "mediapipe"),
+        ("onnxruntime", "onnxruntime"),
         ("faster_whisper", "faster_whisper"),
     ):
         setattr(deps, attr, _module_available(module))

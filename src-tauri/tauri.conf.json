@@ -51,7 +51,7 @@
     "shortDescription": "Trending videos in, captioned vertical clips out.",
     "copyright": "Copyright (c) 2026 TrendKnip contributors",
     "createUpdaterArtifacts": false,
-    "macOS": { "minimumSystemVersion": "13.0" }
+    "macOS": { "minimumSystemVersion": "14.0" }
   },
   "plugins": {
     "updater": {

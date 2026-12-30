@@ -21,7 +21,8 @@ dependencies = [
   "keyring>=25.4",
   "httpx>=0.27",
   "faster-whisper>=1.1",
-  "mediapipe>=1.0",
+  # Finds faces, with models of MediaPipe but without MediaPipe itself, and speech.
+  "onnxruntime>=1.23",
   "numpy>=1.26",
   "pysubs2>=1.7",
   "anthropic>=0.40",
@@ -40,12 +41,18 @@ dev = [
   "ruff>=0.7",
   "mypy>=1.13",
   "pip-audit>=2.7",
+  # Measures the caption fonts in test_export_render.py.
+  "fonttools>=4.55",
 ]
 
 [tool.hatch.build.targets.wheel]
 packages = ["trendknip"]
 
 [tool.uv]
+# faster-whisper only needs PyAV to open files, which the app does with its own ffmpeg
+# program. See _stand_in_for_pyav in pipeline/engines/faster_whisper.py.
+exclude-dependencies = ["av"]
+
 # Resolve only for the platforms we build, test, and develop on.
 environments = [
   "sys_platform == 'darwin' and platform_machine == 'arm64'",
