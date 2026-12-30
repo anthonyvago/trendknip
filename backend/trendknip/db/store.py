@@ -8,7 +8,7 @@ wrap them in ``asyncio.to_thread``.
 from __future__ import annotations
 
 import json
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 from typing import Any
 
 from . import connection
@@ -75,11 +75,10 @@ def get_source(source_id: str) -> Source | None:
     return Source.from_row(row) if row else None
 
 
-def list_sources(limit: int = 50) -> list[Source]:
+def list_sources() -> list[Source]:
+    """Every source, newest first."""
     with connection() as conn:
-        rows = conn.execute(
-            "SELECT * FROM sources ORDER BY created_at DESC LIMIT ?", (limit,)
-        ).fetchall()
+        rows = conn.execute("SELECT * FROM sources ORDER BY created_at DESC, rowid DESC").fetchall()
     return [Source.from_row(r) for r in rows]
 
 
@@ -122,17 +121,16 @@ def get_job(job_id: str) -> Job | None:
     return Job.from_row(row) if row else None
 
 
-def list_jobs(limit: int = 50, status: JobStatus | None = None) -> list[Job]:
-    query = "SELECT * FROM jobs"
-    params: list[Any] = []
-    if status:
-        query += " WHERE status = ?"
-        params.append(status)
-    query += " ORDER BY created_at DESC LIMIT ?"
-    params.append(limit)
-
+def list_jobs(status: JobStatus | None = None) -> list[Job]:
+    """Every job, newest first."""
     with connection() as conn:
-        rows = conn.execute(query, params).fetchall()
+        rows = conn.execute(
+            """
+            SELECT * FROM jobs WHERE :status IS NULL OR status = :status
+            ORDER BY created_at DESC, rowid DESC
+            """,
+            {"status": status},
+        ).fetchall()
     return [Job.from_row(r) for r in rows]
 
 
@@ -322,6 +320,26 @@ def list_clips(job_id: str) -> list[Clip]:
             "SELECT * FROM clips WHERE job_id = ? ORDER BY rank ASC", (job_id,)
         ).fetchall()
     return [Clip.from_row(r) for r in rows]
+
+
+@dataclass
+class ClipCounts:
+    total: int = 0
+    #: Approved or exported, so ready to publish.
+    approved: int = 0
+
+
+def count_clips(job_id: str | None = None) -> dict[str, ClipCounts]:
+    """Per job that has clips. All jobs in one query, for the list of projects."""
+    with connection() as conn:
+        rows = conn.execute(
+            """
+            SELECT job_id, COUNT(*) AS total, SUM(status IN ('kept', 'exported')) AS approved
+            FROM clips WHERE :job_id IS NULL OR job_id = :job_id GROUP BY job_id
+            """,
+            {"job_id": job_id},
+        ).fetchall()
+    return {row["job_id"]: ClipCounts(row["total"], row["approved"]) for row in rows}
 
 
 def update_clip(

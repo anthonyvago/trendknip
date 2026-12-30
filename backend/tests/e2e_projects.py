@@ -16,7 +16,10 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
+from fastapi import APIRouter
+
 from trendknip import config, db, models, paths
+from trendknip.api import api_router
 from trendknip.db import rights_store, store
 from trendknip.db.models import Clip, Job, Source, new_id
 from trendknip.db.rights_store import Rights
@@ -222,7 +225,33 @@ def _seed_cleaned_up(video: Path) -> None:
     rights_store.save(source.id, rights)
 
 
+router = APIRouter(prefix="/api/test/projects")
+
+
+@router.post("", status_code=204)
+def add_archive(payload: dict[str, int]) -> None:
+    """Many old projects without a video file, each with one approved clip."""
+    transcript = _transcript()
+    for number in range(payload["count"]):
+        name = f"archive{number}"
+        created = {"created_at": f"2025-01-01T00:{number // 60 % 60:02}:{number % 60:02}+00:00"}
+        source = Source(name, "upload", "", f"Archief {number}", file_state="removed", **created)
+        store.create_source(source)
+        store.create_job(Job(name, name, status="done", **created))
+        transcript.save(JobWorkspace(name).transcript)
+        clip = Clip(name, name, 1.0, 5.0, rank=1, end_word=9, title=f"Fragment uit {number}")
+        store.replace_clips(name, [replace(clip, status="kept")])
+
+
+@router.delete("", status_code=204)
+def remove_archive() -> None:
+    for source in store.list_sources():
+        if source.id.startswith("archive"):
+            store.delete_source(source.id)
+
+
 def install() -> None:
+    api_router.include_router(router)
     models.ensure = lambda *_args, **_kwargs: paths.models_dir()
     transcribe.transcribe = _fake_transcribe  # type: ignore[assignment]
     framing.build_crop_path = _fake_crop_path  # type: ignore[assignment]

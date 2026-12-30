@@ -55,7 +55,8 @@ interface Job { id: string; source_id: string; status: 'queued' | 'running' | 'f
   current_stage: '' | 'download' | 'prepare' | 'transcribe' | 'highlights' | 'reframe' | 'captions'
   progress: number; error_code: string | null; error: string | null; provider: string
   created_at: string; updated_at: string; started_at: string | null; finished_at: string | null
-  clip_count: number; thumbnail_url: string | null; source: Source | null }   // thumbnail_url: signed
+  clip_count: number; approved_count: number          // approved_count: clips that are kept or exported
+  thumbnail_url: string | null; source: Source | null }   // thumbnail_url: signed
 
 interface Clip { id: string; job_id: string; rank: number; start_s: number; end_s: number; duration_s: number
   start_word: number; end_word: number; title: string; hook: string; score: number; reason: string
@@ -77,7 +78,9 @@ interface CropPath { source_width: number; source_height: number; segments: { st
 interface Export { id: string; clip_id: string; path: string; filename: string; exists: boolean; ratio: Ratio
   is_current: boolean       // false once the clip looks or sounds different from this file
   style: string; size_bytes: number; created_at: string }
-interface ExportTask { id: string; clip_id: string; status: 'queued' | 'running' | 'done' | 'failed' | 'cancelled'
+interface ExportTask { id: string; clip_id: string; clip_title: string; job_id: string
+  for_post: boolean         // part of sending a post, not started by the user
+  status: 'queued' | 'running' | 'done' | 'failed' | 'cancelled'
   progress: number; error_code: string | null; export: Export | null }
 
 interface CaptionStyle { id: string; name: string; builtin: boolean; font: 'Anton' | 'Inter' | 'Archivo'
@@ -108,16 +111,17 @@ How captions are drawn, in the preview and in the export (`H` is the frame heigh
 | `POST /sources/import` `{path}` | Copy a local file chosen in the system dialog. `415 unsupported_format`, `422 no_audio`, `422 unreadable_media`, `507 disk_full` |
 | `POST /sources/upload` (multipart `file`) | The same for a dropped or browser file |
 | `POST /sources/{id}/subtitles` `{path}` | Attach an `.srt`; transcription is skipped. `422 bad_subtitles` |
-| `GET /sources`, `GET /sources/{id}`, `DELETE /sources/{id}` | `DELETE` removes the media, jobs, and clips, never exported files. `409 busy` while a job runs |
-| `POST /jobs` `{source_id, confirm_large?}` → `201 Job` | Start the analysis with the current settings. The job keeps its own copy of them. `404 source_not_found`. `409 ai_notice_required` `{provider}`: text would go to a service that is not in `general.ai_notice_accepted`; show `AiNotice` and start again. Not for Ollama or an OpenAI-compatible server on this computer or the own network. `409 ai_no_key` and `409 ai_model_missing` `{provider}`: the chosen AI is not set up |
-| `GET /jobs`, `GET /jobs/{id}` | Newest first |
+| `GET /sources`, `GET /sources/{id}`, `DELETE /sources/{id}` | Lists are complete, newest first. `DELETE` removes the media, jobs, and clips, never exported files or posts. `409 busy` while a job runs |
+| `GET /sources/{id}/posts` → `Publication[]` | Posts with clips of this source that still wait in Postiz: drafts, posts on their way there, and scheduled posts whose moment has not passed |
+| `POST /jobs` `{source_id, confirm_large?}` → `201 Job` | Start the analysis with the current settings. The job keeps its own copy of them. A source can have several jobs; each has its own clips, and an earlier one never changes. The transcript of an earlier job is used again when the speech model, the language, and the file are the same. `404 source_not_found`. `409 ai_notice_required` `{provider}`: text would go to a service that is not in `general.ai_notice_accepted`; show `AiNotice` and start again. Not for Ollama or an OpenAI-compatible server on this computer or the own network. `409 ai_no_key` and `409 ai_model_missing` `{provider}`: the chosen AI is not set up |
+| `GET /jobs`, `GET /jobs/{id}` | All jobs, newest first |
 | `GET /jobs/{id}/events` | SSE: `snapshot` (Job), `progress` `{stage, stage_progress, overall, detail}`, `done`, `failed` `{error_code, error}`, `cancelled`, `heartbeat`. `detail`: `model_download` while the speech model is fetched, else null. The stream ends after `done`, `failed`, `cancelled`, or the snapshot of a job that has ended |
 | `POST /jobs/{id}/cancel`, `POST /jobs/{id}/retry` | A running job answers `running` until it has stopped, then the `cancelled` event follows. Retry resumes at the stage that stopped. Parts of the text that an AI service already judged are not sent, or paid for, again. While there are no clips yet it takes over the current settings, because a missing key or model is fixed there; then the same `409` answers as for a start apply. `409 job_not_active`, `409 job_active` |
 | `GET /jobs/{id}/clips` | Ranked |
 | `GET /jobs/{id}/media` → `{video_url \| null, progress \| null}` | Signed path for the player. Not every webview plays mkv, webm, HEVC, or 10-bit video, so those get a copy in H.264 of at most 720p. `video_url` is null while it is being made: ask again. Because of that copy, place the crop with fractions of `source_width` and `source_height`. `404 media_missing` |
 | `/media/source/{id}`, `/media/thumbnail/{id}` | Signed. The id of a job or a source. Supports ranges. `404 media_missing`, `409 not_ready` while a playable copy is being made |
 | `GET /clips/{id}` | |
-| `PATCH /clips/{id}` | Any of `start_word`+`end_word`, `start_s`+`end_s`, `title`, `status`, `caption_style`, `caption_position`, `ratio`, `framing`, `word_edits` (replaces all edits; an empty text leaves the word out of the captions). `end_word` is the last word of the clip. Times snap to words. A clip that is trimmed back to the words the analysis chose gets its original cut again. `status` cannot be set to `exported`: an export does that, unless the clip or its status changed in the meantime. `422 bad_range`, `422 unknown_style` |
+| `PATCH /clips/{id}` | Any of `start_word`+`end_word`, `start_s`+`end_s`, `title`, `status`, `caption_style`, `caption_position`, `ratio`, `framing`, `word_edits` (replaces all edits; an empty text leaves the word out of the captions). An empty `title` keeps the earlier one. `end_word` is the last word of the clip. Times snap to words. A clip that is trimmed back to the words the analysis chose gets its original cut again. `status` cannot be set to `exported`: an export does that, unless the clip or its status changed in the meantime. `422 bad_range`, `422 unknown_style` |
 | `GET /clips/{id}/words?context_s=30` → `TranscriptWord[]` | Words of the clip plus context on both sides, for trimming |
 | `GET /clips/{id}/crop-path` → `CropPath` | For the saved range, ratio, and framing. The first time takes a few seconds with `auto`. `409 media_missing` |
 | `POST /clips/{id}/export` → `202 ExportTask` | Renders the clip as it is saved now, in the background, one at a time. Asking again while the same export waits gives the same task. `409 media_missing`, `422 unknown_style` |

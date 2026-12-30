@@ -90,6 +90,22 @@ def list_for_clip(clip_id: str, integration_id: str) -> list[Publication]:
     return [Publication.from_row(row) for row in rows]
 
 
+def list_for_source(source_id: str) -> list[Publication]:
+    """Publications of clips of a source, in order of their moment."""
+    with connection() as conn:
+        rows = conn.execute(
+            """
+            SELECT publications.* FROM publications
+            JOIN clips ON clips.id = publications.clip_id
+            JOIN jobs ON jobs.id = clips.job_id
+            WHERE jobs.source_id = ?
+            ORDER BY COALESCE(scheduled_at, publications.created_at), publications.id
+            """,
+            (source_id,),
+        ).fetchall()
+    return [Publication.from_row(row) for row in rows]
+
+
 def list_all() -> list[Publication]:
     return list_between(None, None)
 

@@ -10,6 +10,7 @@ import sqlite3
 import threading
 import time
 from collections.abc import Callable, Iterator
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -339,6 +340,50 @@ class TestBeforeTheStart:
         use_anthropic(idle_client, model="m", key="k", accepted=True)
         retried = idle_client.post(f"/api/jobs/{job_id}/retry").json()
         assert (retried["status"], retried["provider"]) == ("queued", "anthropic")
+
+
+class TestAnotherAnalysis:
+    """The same video again, for example with an AI service this time."""
+
+    def test_keeps_the_earlier_clips_and_the_transcript(
+        self, client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        source = add_source(tmp_path)
+        first = finish(client, source)
+        clip = client.get(f"/api/jobs/{first['id']}/clips").json()[0]
+        client.patch(f"/api/clips/{clip['id']}", json={"title": "Mine", "status": "kept"})
+        monkeypatch.setattr(transcribe, "transcribe", raising(AssertionError("again")))
+
+        second = finish(client, source)
+
+        assert second["status"] == "done", second
+        assert second["id"] != first["id"]
+        kept = client.get(f"/api/jobs/{first['id']}/clips").json()[0]
+        assert (kept["id"], kept["title"], kept["status"]) == (clip["id"], "Mine", "kept")
+        listed = client.get("/api/jobs").json()
+        assert [job["id"] for job in listed] == [second["id"], first["id"]]
+        assert [job["approved_count"] for job in listed] == [0, 1]
+
+    @pytest.mark.parametrize("change", ["model", "language", "file", "subtitles"])
+    def test_transcribes_again_when_the_result_would_differ(
+        self, client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, change: str
+    ) -> None:
+        source = add_source(tmp_path)
+        finish(client, source)
+        if change == "model":
+            client.put("/api/settings", json={"whisper": {"model": "tiny"}})
+        elif change == "language":
+            client.put("/api/settings", json={"whisper": {"language": "en"}})
+        elif change == "file":
+            store.update_source(replace(source, file_changed_at="2099-01-01T00:00:00+00:00"))
+        else:
+            store.update_source(replace(source, subtitles_path=str(tmp_path / "gone.srt")))
+        monkeypatch.setattr(transcribe, "transcribe", raising(JobError("no_speech", "again")))
+
+        again = finish(client, source)
+
+        expected = "bad_subtitles" if change == "subtitles" else "no_speech"
+        assert again["error_code"] == expected
 
 
 class TestRetry:
@@ -732,6 +777,26 @@ class TestRoutes:
         jobs = idle_client.get("/api/jobs").json()
         assert [job["id"] for job in jobs] == ["job2", "job1"]
         assert jobs[0]["source"]["id"] == source.id
+
+    def test_every_project_is_listed_quickly(self, idle_client: TestClient) -> None:
+        for number in range(500):
+            source = Source(id=f"s{number}", type="upload", path="", title=f"Video {number}")
+            store.create_source(source)
+            store.create_job(Job(f"j{number}", source.id, status="done"))
+        rights.choose(source, "own")
+        store.replace_clips("j499", [Clip(id="c", job_id="j499", start_s=0, end_s=1)])
+
+        begin = time.monotonic()
+        jobs = idle_client.get("/api/jobs").json()
+        sources = idle_client.get("/api/sources").json()
+        # Generous for a busy computer. A query per project takes far longer.
+        assert time.monotonic() - begin < 2
+
+        assert (len(jobs), len(sources)) == (500, 500)
+        assert (jobs[0]["id"], jobs[0]["clip_count"], jobs[1]["clip_count"]) == ("j499", 1, 0)
+        assert jobs[0]["source"]["rights"]["basis"] == "own"
+        assert sources[0]["rights"]["basis"] == "own"
+        assert sources[1]["rights"] is None
 
 
 def test_the_key_never_reaches_the_job(

@@ -13,10 +13,11 @@ from sse_starlette.sse import EventSourceResponse
 
 from ..config import Settings
 from ..config import load as load_settings
-from ..db import store
+from ..db import rights_store, store
 from ..db.models import Job, new_id
 from ..jobs.events import FINAL_EVENTS, broker
 from ..jobs.queue import queue
+from ..pipeline.reuse import copy_transcript
 from ..providers import ProviderError, build_provider, needs_notice
 from ..security import Security
 from .clips import list_clips_for_job
@@ -48,12 +49,14 @@ class JobOut(BaseModel):
     started_at: str | None
     finished_at: str | None
     clip_count: int
+    approved_count: int
     thumbnail_url: str | None
     source: SourceOut | None
 
 
-def _job_out(job: Job, security: Security) -> JobOut:
-    source = store.get_source(job.source_id)
+def _job_out(
+    job: Job, source: SourceOut | None, clips: store.ClipCounts, security: Security
+) -> JobOut:
     return JobOut(
         id=job.id,
         source_id=job.source_id,
@@ -67,9 +70,10 @@ def _job_out(job: Job, security: Security) -> JobOut:
         updated_at=job.updated_at,
         started_at=job.started_at,
         finished_at=job.finished_at,
-        clip_count=len(store.list_clips(job.id)),
+        clip_count=clips.total,
+        approved_count=clips.approved,
         thumbnail_url=thumbnail_url(security, source) if source else None,
-        source=SourceOut.of(source) if source else None,
+        source=source,
     )
 
 
@@ -80,7 +84,11 @@ async def _respond(job_id: str, request: Request) -> JobOut:
         job = store.get_job(job_id)
         if job is None:
             raise api_error(404, "job_not_found", "Job not found.")
-        return _job_out(job, request.app.state.security)
+        source = store.get_source(job.source_id)
+        clips = store.count_clips(job_id).get(job_id, store.ClipCounts())
+        return _job_out(
+            job, SourceOut.of(source) if source else None, clips, request.app.state.security
+        )
 
     return await asyncio.to_thread(read)
 
@@ -119,7 +127,8 @@ async def create_job(payload: JobCreateIn, request: Request) -> JobOut:
             provider=settings.active_provider,
             settings=settings.model_dump(mode="json"),
         )
-        with job_start(payload.source_id, confirm_large=payload.confirm_large):
+        with job_start(payload.source_id, confirm_large=payload.confirm_large) as source:
+            copy_transcript(job, source)
             return store.create_job(job).id
 
     job_id = await asyncio.to_thread(create)
@@ -129,9 +138,23 @@ async def create_job(payload: JobCreateIn, request: Request) -> JobOut:
 
 
 @router.get("")
-async def list_jobs(request: Request, limit: int = 50) -> list[JobOut]:
+async def list_jobs(request: Request) -> list[JobOut]:
     def read() -> list[JobOut]:
-        return [_job_out(job, request.app.state.security) for job in store.list_jobs(limit)]
+        rights = rights_store.get_all()
+        sources = {
+            source.id: SourceOut.with_rights(source, rights.get(source.id))
+            for source in store.list_sources()
+        }
+        clips = store.count_clips()
+        return [
+            _job_out(
+                job,
+                sources.get(job.source_id),
+                clips.get(job.id, store.ClipCounts()),
+                request.app.state.security,
+            )
+            for job in store.list_jobs()
+        ]
 
     return await asyncio.to_thread(read)
 

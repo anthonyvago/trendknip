@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sqlite3
 from dataclasses import dataclass, field
 from typing import Literal
 
@@ -24,8 +25,17 @@ def get(source_id: str) -> Rights | None:
         row = conn.execute(
             "SELECT * FROM source_rights WHERE source_id = ?", (source_id,)
         ).fetchone()
-    if row is None:
-        return None
+    return _from_row(row) if row else None
+
+
+def get_all() -> dict[str, Rights]:
+    """Per source, in one query for the list of projects."""
+    with connection() as conn:
+        rows = conn.execute("SELECT * FROM source_rights").fetchall()
+    return {row["source_id"]: _from_row(row) for row in rows}
+
+
+def _from_row(row: sqlite3.Row) -> Rights:
     return Rights(row["basis"], row["note"] or "", row["attribution"] or "", row["confirmed_at"])
 
 
