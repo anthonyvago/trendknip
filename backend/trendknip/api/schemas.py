@@ -11,8 +11,9 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from ..db import models, rights_store
-from ..jobs.exports import ExportTask
+from ..db import models, rights_store, store
+from ..jobs.exports import ExportTask, is_current
+from ..pipeline import editing
 
 
 class PathIn(BaseModel):
@@ -63,15 +64,24 @@ class ExportOut(BaseModel):
     path: str
     filename: str
     exists: bool
+    is_current: bool
     ratio: str
     style: str
     size_bytes: int
     created_at: str
 
     @classmethod
-    def of(cls, export: models.Export) -> ExportOut:
+    def of(cls, export: models.Export, *, is_current: bool) -> ExportOut:
         path = Path(export.path)
-        return cls.model_validate({**vars(export), "filename": path.name, "exists": path.is_file()})
+        own = {"filename": path.name, "exists": path.is_file(), "is_current": is_current}
+        return cls.model_validate({**vars(export), **own})
+
+
+def _shows_clip(task: ExportTask) -> bool:
+    clip = store.get_clip(task.order.clip.id)
+    if clip is None or task.export is None:
+        return False
+    return is_current(task.export, clip, editing.edit_for(clip, store.get_job(clip.job_id)))
 
 
 class ExportTaskOut(BaseModel):
@@ -90,7 +100,7 @@ class ExportTaskOut(BaseModel):
             status=task.status,
             progress=round(task.progress, 3),
             error_code=task.error_code,
-            export=ExportOut.of(task.export) if task.export else None,
+            export=ExportOut.of(task.export, is_current=_shows_clip(task)) if task.export else None,
         )
 
 
@@ -151,7 +161,10 @@ class ClipOut(BaseModel):
             ratio=edit.ratio,
             framing=FramingModel.model_validate(edit.framing),
             word_edits=edit.word_edits,
-            exports=[ExportOut.of(export) for export in exports],
+            exports=[
+                ExportOut.of(export, is_current=is_current(export, clip, edit))
+                for export in exports
+            ],
         )
 
 
