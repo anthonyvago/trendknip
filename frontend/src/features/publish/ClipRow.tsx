@@ -10,7 +10,7 @@ import { useI18n } from '../../i18n'
 import { useReloadAfterExport } from '../editor/useEditor'
 import { usePublishErrorText } from './parts'
 
-/** Save the clip as a file, or find the file that is already there. */
+/** Save the clip as a file, or find the file that is already there. For the grid of a row. */
 function ClipFile({ clip, sending }: { clip: ApprovedClip; sending: boolean }) {
   const { t } = useI18n()
   const errorText = usePublishErrorText()
@@ -36,8 +36,24 @@ function ClipFile({ clip, sending }: { clip: ApprovedClip; sending: boolean }) {
 
   const note = file ? 'publish.export.changed' : sending ? null : 'publish.export.none'
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-      <p role="status" className={`max-w-72 text-xs ${error ? 'text-bad' : 'text-muted'}`}>
+    <>
+      <div className="flex flex-wrap items-center gap-2">
+        {show}
+        {canExport ? (
+          <Button
+            aria-label={t('publish.export.action.label', { title: clip.title })}
+            busy={busy}
+            onClick={() => start.mutate(clip.id)}
+          >
+            {t(busy ? 'publish.export.busy' : 'publish.export.action')}
+          </Button>
+        ) : (
+          <Link to={`/projects/${clip.job_id}`} className="btn btn-secondary">
+            {t('rights.file.choose')}
+          </Link>
+        )}
+      </div>
+      <p role="status" className={`col-span-full text-xs ${error ? 'text-bad' : 'text-muted'}`}>
         {error ? (
           errorText(error)
         ) : (
@@ -47,21 +63,7 @@ function ClipFile({ clip, sending }: { clip: ApprovedClip; sending: boolean }) {
           </>
         )}
       </p>
-      {show}
-      {canExport ? (
-        <Button
-          aria-label={t('publish.export.action.label', { title: clip.title })}
-          busy={busy}
-          onClick={() => start.mutate(clip.id)}
-        >
-          {t(busy ? 'publish.export.busy' : 'publish.export.action')}
-        </Button>
-      ) : (
-        <Link to={`/projects/${clip.job_id}`} className="btn btn-secondary">
-          {t('rights.file.choose')}
-        </Link>
-      )}
-    </div>
+    </>
   )
 }
 
@@ -98,9 +100,9 @@ export function ClipRow({
   )
   return (
     <li className="grid grid-cols-1 gap-1 py-2.5">
-      <div className="grid grid-cols-1 items-center gap-x-4 gap-y-2 min-[1100px]:grid-cols-[minmax(0,1fr)_auto]">
+      <div className="grid grid-cols-1 items-center justify-items-start gap-x-4 gap-y-2 min-[1100px]:grid-cols-[minmax(0,1fr)_auto]">
         {onToggle ? (
-          <label className="flex min-w-0 cursor-pointer items-center gap-3">
+          <label className="flex w-full min-w-0 cursor-pointer items-center gap-3">
             <input
               type="checkbox"
               className="size-4 shrink-0 accent-accent"
@@ -111,7 +113,7 @@ export function ClipRow({
             {details}
           </label>
         ) : (
-          <div className="flex min-w-0 items-center gap-3">{details}</div>
+          <div className="flex w-full min-w-0 items-center gap-3">{details}</div>
         )}
         <ClipFile clip={clip} sending={sending} />
       </div>

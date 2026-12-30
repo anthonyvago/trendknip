@@ -79,7 +79,14 @@ def _seed() -> None:
     for video_id, video in VIDEOS.items():
         path = file if video.exists else file.with_name("gone.mp4")
         store.create_source(
-            Source(id=video_id, type="upload", path=str(path), title=video.title, duration_s=8)
+            Source(
+                id=video_id,
+                type="upload",
+                path=str(path),
+                title=video.title,
+                duration_s=8,
+                file_state="present" if video.exists else "removed",
+            )
         )
         rights_store.save(video_id, video.rights)
         # Every video has one finished job, with the same ID.

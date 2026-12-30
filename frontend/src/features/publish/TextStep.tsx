@@ -47,8 +47,8 @@ function ClipPlayer({ clip }: { clip: ApprovedClip }) {
         controls
         preload={isFile ? 'metadata' : 'none'}
         aria-label={t('publish.player', { title: clip.title })}
-        className={`w-full rounded-tk bg-bg ${isFile ? 'max-h-80' : 'aspect-video'}`}
-        style={isFile && exported ? { aspectRatio: exported.ratio.replace(':', ' / ') } : undefined}
+        className={`rounded-tk bg-bg ${isFile && exported?.ratio === '9:16' ? 'w-44' : 'w-full'}`}
+        style={{ aspectRatio: (isFile && exported ? exported.ratio : '16:9').replace(':', ' / ') }}
       />
       <figcaption className="mt-1.5 text-xs text-muted">{t(`publish.player.${help}`)}</figcaption>
     </figure>
