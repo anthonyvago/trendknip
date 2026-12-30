@@ -33,9 +33,10 @@ from .security import APP_ORIGINS, Security
 log = logging.getLogger(__name__)
 
 READY_PREFIX = "TRENDKNIP_READY"
-DEV_PORT = 8737
+DEV_PORT = int(os.environ.get("TRENDKNIP_DEV_PORT", "8737"))
+DEV_UI_PORT = os.environ.get("TRENDKNIP_DEV_UI_PORT", "1420")
 DEV_TOKEN = "dev-token-not-secret"  # noqa: S105 - only used with --dev
-DEV_ORIGINS = ("http://127.0.0.1:1420", "http://localhost:1420")
+DEV_ORIGINS = (f"http://127.0.0.1:{DEV_UI_PORT}", f"http://localhost:{DEV_UI_PORT}")
 
 #: Open event streams never finish by themselves, so stop waiting for them.
 GRACEFUL_SHUTDOWN_S = 2

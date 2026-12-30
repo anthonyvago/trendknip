@@ -26,13 +26,14 @@ log = logging.getLogger(__name__)
 
 KEYRING_SERVICE = "TrendKnip"
 
-ProviderName = Literal["anthropic", "openai", "gemini", "ollama"]
+#: "quick" selects highlights without AI (SPECIFICATION.md, 7.4).
+ProviderName = Literal["quick", "anthropic", "openai", "gemini", "ollama"]
 
 #: Providers that authenticate with an API key. Ollama runs locally and needs none.
 KEYED_PROVIDERS: tuple[str, ...] = ("anthropic", "openai", "gemini")
 
 #: Every secret the app may store. Anything else is refused.
-SECRET_NAMES: tuple[str, ...] = (*KEYED_PROVIDERS,)
+SECRET_NAMES: tuple[str, ...] = (*KEYED_PROVIDERS, "youtube_api_key", "postiz_api_key")
 
 
 class ProviderSettings(BaseModel):
@@ -52,12 +53,16 @@ class WhisperSettings(BaseModel):
     compute_type: str = ""
     #: ISO 639-1 code, or empty for auto-detection.
     language: str = ""
+    #: Use an NVIDIA card when there is one.
+    use_gpu: bool = True
 
 
 class ClipSettings(BaseModel):
     min_duration_s: float = 20.0
     max_duration_s: float = 90.0
-    max_clips: int = 10
+    max_clips: int = Field(default=10, ge=1, le=50)
+    #: Extra wishes for the AI, such as "mostly funny moments".
+    extra_instructions: str = Field(default="", max_length=1000)
 
 
 class ExportSettings(BaseModel):
@@ -70,23 +75,78 @@ class ExportSettings(BaseModel):
     crf: int = 18
     #: Also write a .srt sidecar next to each exported clip.
     write_srt: bool = False
+    #: Folder for finished clips. None means the exports folder in the data directory.
+    directory: str | None = None
+    #: Placeholders: {title}, {rank}, {ratio}, {date}, {project}.
+    filename_pattern: str = Field(default="{title}_{ratio}", min_length=1, max_length=200)
+
+
+class GeneralSettings(BaseModel):
+    #: None follows the language of the system.
+    language: Literal["nl", "en"] | None = None
+    terms_accepted_at: str | None = None
+    onboarding_done: bool = False
+    #: Providers for which the user saw that transcript text leaves the computer.
+    ai_notice_accepted: list[str] = Field(default_factory=list)
+    run_in_background: bool = False
+
+
+class DiscoverSettings(BaseModel):
+    region: str = Field(default="NL", pattern=r"^[A-Z]{2}$")
+    interval_hours: Literal[2, 3, 4, 6] = 3
+    hide_live: bool = True
+    hide_shorter_than_s: int = Field(default=180, ge=0)
+
+
+class ImportSettings(BaseModel):
+    #: The yt-dlp module is off until the user turns it on (SPECIFICATION.md, 7.2).
+    youtube_enabled: bool = False
+    youtube_consent_at: str | None = None
+    #: Days after the last export. None keeps source files.
+    delete_sources_after_days: int | None = Field(default=14, ge=1)
+
+
+class PublishSettings(BaseModel):
+    postiz_mode: Literal["cloud", "self_hosted"] = "cloud"
+    postiz_url: str = ""
+
+
+class AppearanceSettings(BaseModel):
+    follow_system: bool = True
+    #: Used when follow_system is off.
+    theme: str = "montage"
+    light_theme: str = "daylight"
+    dark_theme: str = "montage"
+
+
+class UpdateSettings(BaseModel):
+    auto_check: bool = True
+    auto_download: bool = False
+    channel: Literal["stable", "beta"] = "stable"
 
 
 class Settings(BaseModel):
     """Top-level persisted settings."""
 
-    active_provider: ProviderName = "anthropic"
+    general: GeneralSettings = Field(default_factory=GeneralSettings)
+    active_provider: ProviderName = "quick"
     providers: dict[str, ProviderSettings] = Field(
         default_factory=lambda: {
-            "anthropic": ProviderSettings(model="claude-sonnet-5"),
-            "openai": ProviderSettings(model="gpt-4o"),
-            "gemini": ProviderSettings(model="gemini-2.0-flash"),
+            # No model names in code: the app asks the provider for its list (7.4).
+            "anthropic": ProviderSettings(),
+            "openai": ProviderSettings(),
+            "gemini": ProviderSettings(),
             "ollama": ProviderSettings(model="", base_url="http://localhost:11434"),
         }
     )
     whisper: WhisperSettings = Field(default_factory=WhisperSettings)
     clips: ClipSettings = Field(default_factory=ClipSettings)
     export: ExportSettings = Field(default_factory=ExportSettings)
+    discover: DiscoverSettings = Field(default_factory=DiscoverSettings)
+    imports: ImportSettings = Field(default_factory=ImportSettings)
+    publish: PublishSettings = Field(default_factory=PublishSettings)
+    appearance: AppearanceSettings = Field(default_factory=AppearanceSettings)
+    updates: UpdateSettings = Field(default_factory=UpdateSettings)
 
     model_config = {"extra": "ignore"}
 

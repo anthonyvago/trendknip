@@ -93,7 +93,7 @@ class TestSettings:
     def test_get_returns_defaults(self, client: TestClient) -> None:
         body = client.get("/api/settings").json()
 
-        assert body["active_provider"] == "anthropic"
+        assert body["active_provider"] == "quick"
         assert body["whisper"]["model"] == "small"
 
     def test_partial_update_leaves_other_sections_alone(self, client: TestClient) -> None:
@@ -112,14 +112,15 @@ class TestSettings:
     def test_unknown_provider_is_rejected(self, client: TestClient) -> None:
         response = client.put("/api/settings", json={"active_provider": "skynet"})
 
-        assert response.status_code == 400
+        assert response.status_code == 422
+        assert response.json()["detail"]["fields"] == ["active_provider"]
 
     def test_inverted_clip_lengths_are_rejected(self, client: TestClient) -> None:
         response = client.put(
             "/api/settings", json={"clips": {"min_duration_s": 90, "max_duration_s": 20}}
         )
 
-        assert response.status_code == 400
+        assert response.status_code == 422
 
     def test_secrets_are_never_returned(self, client: TestClient, fake_keyring) -> None:
         client.put("/api/settings/secrets/anthropic", json={"value": "sk-secret-value"})

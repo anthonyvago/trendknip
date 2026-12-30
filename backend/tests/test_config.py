@@ -12,7 +12,7 @@ from trendknip import config, paths
 def test_defaults_load_without_a_config_file() -> None:
     settings = config.load()
 
-    assert settings.active_provider == "anthropic"
+    assert settings.active_provider == "quick"
     assert settings.whisper.model == "small"
     assert settings.export.loudness_lufs == -14.0
     assert set(settings.providers) == {"anthropic", "openai", "gemini", "ollama"}
@@ -37,7 +37,7 @@ def test_load_falls_back_to_defaults_on_corrupt_file() -> None:
 
     settings = config.load()
 
-    assert settings.active_provider == "anthropic"
+    assert settings.active_provider == "quick"
 
 
 def test_load_falls_back_to_defaults_on_invalid_values() -> None:
@@ -52,7 +52,7 @@ def test_provider_returns_active_by_default() -> None:
     settings.active_provider = "gemini"
 
     assert settings.provider().model == settings.providers["gemini"].model
-    assert settings.provider("openai").model == "gpt-4o"
+    assert settings.provider("openai").model == ""
 
 
 def test_unknown_provider_key_is_created_on_demand() -> None:

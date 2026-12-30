@@ -1,9 +1,37 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
+import { HashRouter } from 'react-router-dom'
 
+import { useSettings } from '../api/settings'
+import { detectLanguage, I18nProvider } from '../i18n'
 import { StartScreen } from '../pages/StartScreen'
-import { StatusScreen } from '../pages/StatusScreen'
+import { applyTheme, selectTheme } from '../themes/themes'
+import { AppRoutes } from './routes'
 import { useBackend } from './useBackend'
+
+const lightScheme = matchMedia('(prefers-color-scheme: light)')
+
+function Main() {
+  const settings = useSettings()
+  const appearance = settings.data?.appearance
+
+  useEffect(() => {
+    if (!appearance) return
+    const apply = () => applyTheme(selectTheme(appearance, lightScheme.matches))
+    apply()
+    lightScheme.addEventListener('change', apply)
+    return () => lightScheme.removeEventListener('change', apply)
+  }, [appearance])
+
+  if (!settings.data) return null
+  return (
+    <I18nProvider language={settings.data.general.language ?? detectLanguage()}>
+      <HashRouter>
+        <AppRoutes />
+      </HashRouter>
+    </I18nProvider>
+  )
+}
 
 export function App() {
   const status = useBackend()
@@ -20,10 +48,11 @@ export function App() {
 
   return (
     <>
-      {/* Stays in place when the backend restarts, so no work or message is lost. */}
+      {/* Stays in place when the backend restarts, so no work or message is lost.
+          React 18 does not know the `inert` attribute yet, hence the spread. */}
       {started && (
         <div {...(!ready && { inert: '' })}>
-          <StatusScreen />
+          <Main />
         </div>
       )}
       {!ready && (

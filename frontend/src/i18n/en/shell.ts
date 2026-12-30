@@ -1,7 +1,11 @@
-import type nl from './nl'
+import type nl from '../nl/shell'
 
-const en: Record<keyof typeof nl, string> = {
+const shell: Record<keyof typeof nl, string> = {
   'app.name': 'TrendKnip',
+
+  'nav.label': 'Main menu',
+  'nav.projects': 'Projects',
+  'nav.settings': 'Settings',
 
   'start.loading': 'Starting the app…',
   'start.retry': 'Try again',
@@ -45,4 +49,4 @@ const en: Record<keyof typeof nl, string> = {
   'updates.error.unknown': 'Something went wrong with the update. Try again later.',
 }
 
-export default en
+export default shell

@@ -1,0 +1,185 @@
+# Internal API
+
+Contract between the interface and the backend. Change this file in the same commit
+as the code. The background is in [SPECIFICATION.md, chapter 12](../SPECIFICATION.md#12-datamodel-api-en-instellingen).
+
+## Conventions
+
+- Every path starts with `/api` and needs the header `X-TrendKnip-Token`. Media paths start with `/media/` and carry a signature (`request.app.state.security.sign(path)`), because `<video>` and `<iframe>` cannot send headers.
+- Times are ISO 8601 in UTC. Durations and positions in a video are seconds as a number.
+- Errors: `{"detail": {"code": "snake_case", "message": "English, for logs", ...extra}}`. Raise them with `api_error(status, code, message, **extra)` from `trendknip.api.errors`. The interface translates `error.<code>`.
+- `PATCH` and `PUT /settings` merge: fields left out stay the same.
+- Blocking work runs in `asyncio.to_thread`.
+
+## Settings
+
+`GET /settings` returns `SettingsOut`; `PUT /settings` takes any part of it.
+
+```ts
+interface Settings {
+  general: { language: 'nl' | 'en' | null; terms_accepted_at: string | null; onboarding_done: boolean
+             ai_notice_accepted: string[]; run_in_background: boolean }
+  active_provider: 'quick' | 'anthropic' | 'openai' | 'gemini' | 'ollama'   // 'quick' = without AI
+  providers: Record<string, { model: string; base_url: string | null }>
+  whisper: { model: string; language: string; use_gpu: boolean; compute_type: string }
+  clips: { min_duration_s: number; max_duration_s: number; max_clips: number; extra_instructions: string }
+  export: { ratio: Ratio; caption_style: string; loudness_lufs: number; prefer_hardware_encoder: boolean
+            crf: number; write_srt: boolean; directory: string | null; filename_pattern: string }
+  discover: { region: string; interval_hours: 2 | 3 | 4 | 6; hide_live: boolean; hide_shorter_than_s: number }
+  imports: { youtube_enabled: boolean; youtube_consent_at: string | null; delete_sources_after_days: number | null }
+  publish: { postiz_mode: 'cloud' | 'self_hosted'; postiz_url: string }
+  appearance: { follow_system: boolean; theme: string; light_theme: string; dark_theme: string }
+  updates: { auto_check: boolean; auto_download: boolean; channel: 'stable' | 'beta' }
+  keys_present: Record<SecretName, boolean>      // read only
+}
+type SecretName = 'anthropic' | 'openai' | 'gemini' | 'youtube_api_key' | 'postiz_api_key'
+```
+
+| Route | Purpose |
+|---|---|
+| `PUT /settings/secrets/{name}` `{value}` | Store a key in the OS keyring. `503 keyring_unavailable` if that fails. |
+| `DELETE /settings/secrets/{name}` | Remove a key |
+
+## Sources, jobs, and clips (phase 2)
+
+```ts
+interface Source { id: string; type: 'upload' | 'youtube'; title: string; url: string | null; video_id: string | null
+  filename: string | null; channel: string | null; duration_s: number; width: number | null; height: number | null
+  fps: number | null; has_audio: boolean; has_video: boolean
+  file_state: 'present' | 'pending' | 'removed'      // pending: not downloaded or chosen yet
+  size_bytes: number; created_at: string; rights: Rights | null }   // rights: phase 4
+
+interface Job { id: string; source_id: string; status: 'queued' | 'running' | 'failed' | 'done' | 'cancelled'
+  current_stage: '' | 'download' | 'prepare' | 'transcribe' | 'highlights' | 'reframe' | 'captions'
+  progress: number; error_code: string | null; error: string | null; provider: string
+  created_at: string; updated_at: string; started_at: string | null; finished_at: string | null
+  clip_count: number; thumbnail_url: string | null; source: Source | null }   // thumbnail_url: signed
+
+interface Clip { id: string; job_id: string; rank: number; start_s: number; end_s: number; duration_s: number
+  start_word: number; end_word: number; title: string; hook: string; score: number; reason: string
+  status: 'candidate' | 'kept' | 'discarded' | 'exported'; provider: string
+  caption_style: string; caption_position: number | null   // distance from the bottom, 0..1; null = style default
+  ratio: Ratio; framing: Framing; word_edits: Record<string, string>   // word index -> corrected text
+  exports: Export[] }
+type Ratio = '9:16' | '1:1' | '16:9'
+interface Framing { mode: 'auto' | 'center' | 'manual' | 'fit'; x: number; y: number }   // x, y: 0..1, manual only
+
+interface TranscriptWord { index: number; text: string; original: string; start: number; end: number }
+interface CropPath { source_width: number; source_height: number; segments: { start_s: number; end_s: number
+  width: number; height: number; keyframes: { t: number; x: number; y: number }[]; fit: boolean; strategy: string }[] }
+
+interface Export { id: string; clip_id: string; path: string; filename: string; exists: boolean; ratio: Ratio
+  style: string; size_bytes: number; created_at: string }
+interface ExportTask { id: string; clip_id: string; status: 'queued' | 'running' | 'done' | 'failed' | 'cancelled'
+  progress: number; error_code: string | null; export: Export | null }
+
+interface CaptionStyle { id: string; name: string; builtin: boolean; font: 'Anton' | 'Inter' | 'Archivo'
+  size: number              // font size as a fraction of the frame height
+  primary: string; accent: string | null; outline: string; outline_width: number; shadow: number
+  bold: boolean; all_caps: boolean; position: number    // distance from the bottom, 0..1
+  words_per_line: number; animation: 'none' | 'scale' | 'karaoke'; scale_percent: number
+  box: { color: string; opacity: number } | null
+  css_font_scale: number }  // read only: CSS font-size = size * frame height * css_font_scale, matches libass
+```
+
+| Route | Purpose |
+|---|---|
+| `POST /sources/import` `{path}` | Copy a local file chosen in the system dialog. `415 unsupported_format`, `422 no_audio`, `422 unreadable_media`, `507 disk_full` |
+| `POST /sources/upload` (multipart `file`) | The same for a dropped or browser file |
+| `POST /sources/{id}/subtitles` `{path}` | Attach an `.srt`; transcription is skipped. `422 bad_subtitles` |
+| `GET /sources`, `GET /sources/{id}`, `DELETE /sources/{id}` | `DELETE` removes the media, jobs, and clips, never exported files. `409 busy` while a job runs |
+| `POST /jobs` `{source_id, confirm_large?}` → `201 Job` | Start the analysis with the current settings |
+| `GET /jobs`, `GET /jobs/{id}` | Newest first |
+| `GET /jobs/{id}/events` | SSE: `snapshot` (Job), `progress` `{stage, stage_progress, overall}`, `done`, `failed` `{error_code, error}`, `cancelled`, `heartbeat` |
+| `POST /jobs/{id}/cancel`, `POST /jobs/{id}/retry` | Retry resumes at the stage that failed |
+| `GET /jobs/{id}/clips` | Ranked |
+| `GET /jobs/{id}/media` → `{video_url}` | Signed path for the player |
+| `GET /clips/{id}` | |
+| `PATCH /clips/{id}` | Any of `start_word`+`end_word`, `start_s`+`end_s`, `title`, `status`, `caption_style`, `caption_position`, `ratio`, `framing`, `word_edits` (replaces all edits). Times snap to words. |
+| `GET /clips/{id}/words?context_s=30` → `TranscriptWord[]` | Words of the clip plus context on both sides, for trimming |
+| `GET /clips/{id}/crop-path` → `CropPath` | For the saved range, ratio, and framing |
+| `POST /clips/{id}/export` → `202 ExportTask` | Renders in the background |
+| `GET /exports/tasks`, `POST /exports/tasks/{id}/cancel` | Poll while a task is active |
+| `GET /caption-styles` → `CaptionStyle[]` | |
+| `GET /ai/providers` → `{name, requires_key, has_key, available, detail_code, models: {id, name}[]}[]` | `detail_code`: `ok`, `no_key`, `bad_key`, `unreachable`, `no_models`, `rate_limited`, `error` |
+| `POST /ai/ollama/pull` `{model}` | SSE: `progress` `{completed, total, status}`, `done`, `failed` |
+| `GET /models` → `Model[]`, `POST /models/{id}/download`, `DELETE /models/{id}` | `Model = {id, kind: 'speech' \| 'face', size_bytes, installed, recommended, download: {progress, error_code} \| null}` |
+| `GET /storage` → `{root, free_bytes, media_bytes, work_bytes, exports_bytes, models_bytes}` | |
+
+Job error codes: `rights_required`, `no_speech`, `no_clips`, `model_missing`, `model_download_failed`, `ai_no_key`, `ai_bad_key`, `ai_rate_limited`, `ai_unreachable`, `ai_model_missing`, `ai_refused`, `ai_bad_answer`, `media_missing`, `disk_full`, `ffmpeg_failed`, `internal`.
+
+## Discover (phase 3)
+
+```ts
+interface FeedVideo { video_id: string; title: string; channel_id: string; channel_title: string; thumbnail_url: string
+  published_at: string; duration_s: number; view_count: number | null; license: 'youtube' | 'creativeCommon'
+  live_state: 'none' | 'live' | 'upcoming'; language: string | null; is_new: boolean
+  mark: 'seen' | 'saved' | 'hidden' | null; url: string }
+interface FeedSource { id: string; kind: 'popular' | 'topic' | 'channel'; label: string; enabled: boolean
+  params: { region?: string; category_id?: string; query?: string; channel_id?: string }
+  last_synced_at: string | null; last_error: string | null }   // last_error: an error code
+```
+
+| Route | Purpose |
+|---|---|
+| `GET /discover/feed?source&region&category&days&min_duration_s&language&license&view&cursor&limit&as_of` → `{items: FeedVideo[], next_cursor, total}` | `view`: `default`, `saved`, `hidden`. `as_of` (time) keeps the list still while reading |
+| `GET /discover/status?since` → `{has_key, syncing, last_synced_at, last_error, next_sync_at, new_count}` | `new_count`: videos first seen after `since` |
+| `POST /discover/sync` → `202` | `409 key_missing`, `429 quota_exceeded` |
+| `GET, POST /discover/sources`, `PATCH, DELETE /discover/sources/{id}` | `422 too_many_topics {max, suggested_interval}`, `404 channel_not_found` (accepts a channel ID, @handle, or URL in `params.channel_id`) |
+| `PUT /discover/videos/{id}/mark` `{state \| null}`, `POST /discover/seen` `{video_ids}` | |
+| `GET /discover/videos/{id}` → `FeedVideo & {embed_url}` | `embed_url`: signed local page around the official player |
+| `PUT, DELETE /discover/hidden-channels/{channel_id}`, `GET /discover/hidden-channels` | |
+| `GET /discover/quota` → `{search: {used, limit, reserved}, general: {used, limit}, resets_at, max_topics: Record<interval, number>}` | |
+| `GET /discover/categories?region` → `{id, title}[]` | |
+| `POST /discover/test-key` → `{ok, code}` | `ok`, `key_missing`, `key_invalid`, `api_not_enabled`, `quota_exceeded`, `offline` |
+| `DELETE /discover/data` | Remove every YouTube record |
+
+## From trend to clip (phase 4)
+
+```ts
+interface Rights { basis: 'own' | 'permission' | 'creative_commons'; note: string; attribution: string; confirmed_at: string }
+```
+
+| Route | Purpose |
+|---|---|
+| `PUT /sources/{id}/rights` `{basis, note?, attribution?}` | `422 note_required` (permission), `422 license_not_cc`. For Creative Commons the attribution is filled in |
+| `POST /discover/videos/{id}/source` `{basis, note?}` → `Source` | Create or reuse the source of a feed video, rights included |
+| `GET /sources/{id}/import-estimate` → `{duration_s, estimated_bytes, free_bytes, needs_confirmation}` | |
+| `POST /sources/{id}/file` `{path}` → `Source` | Choose a file for a source that has none. Rights and video details stay |
+| `POST /jobs` | Adds `409 rights_required`, `409 file_required` (module off), `409 confirm_large`, `507 disk_full` |
+
+Extra job error codes: `youtube_refused`, `video_private`, `video_members_only`, `video_unavailable`, `video_drm`, `video_age_restricted`, `video_is_live`, `download_failed`. All of them offer **Choose file**.
+
+## Publish (phase 5)
+
+```ts
+interface Channel { id: string; name: string; provider: string; picture: string | null; disabled: boolean
+  refresh_needed: boolean; supported: boolean; text_limit: number; title_limit: number | null }
+interface Publication { id: string; export_id: string; clip_id: string; clip_title: string; integration_id: string
+  channel_name: string; provider: string; mode: 'draft' | 'schedule' | 'now'; content: string; title: string
+  scheduled_at: string | null; status: 'pending' | 'uploaded' | 'draft' | 'scheduled' | 'published' | 'failed'
+  error_code: string | null; error: string | null; remote_url: string | null; created_at: string }
+```
+
+| Route | Purpose |
+|---|---|
+| `POST /publish/test` → `{ok, code}` | `ok`, `key_missing`, `key_invalid`, `unreachable`, `bad_address` |
+| `GET /publish/channels` → `Channel[]` | |
+| `POST /publish/suggest` `{clip_id, provider}` → `{title, content, hashtags}` | |
+| `POST /publish/validate` and `POST /publish` `{mode, scheduled_at?, confirmed?, own_contribution?, items: {clip_id, integration_id, content, title?, settings?}[]}` | `validate` → `{problems: {index, field, code, limit?}[]}`. `publish` → `202 Publication[]`; `422 validation_failed {problems}`, `409 not_confirmed` for `now` |
+| `POST /publish/{id}/retry`, `DELETE /publish/{id}` | |
+| `GET /publish/calendar?from&to&refresh` → `Publication[]` | |
+
+Problem codes: `not_exported`, `clip_not_approved`, `rights_required`, `attribution_required`, `own_contribution_required`, `text_too_long`, `title_required`, `title_too_long`, `date_in_past`, `date_required`, `channel_disabled`, `channel_unsupported`, `setting_required`.
+
+## Customise (phase 6)
+
+| Route | Purpose |
+|---|---|
+| `GET /themes` → `Theme[]`, `PUT /themes/{id}`, `DELETE /themes/{id}` | The user's own themes. The built-in ones are part of the interface |
+| `PUT /caption-styles/{id}`, `DELETE /caption-styles/{id}` | Built-in styles are read only: `409 builtin` |
+| `POST /themes/import` `{path}`, `POST /themes/{id}/export` `{path}` | JSON file `.trendknip-theme`. `422 bad_theme {problems}` |
+| `POST /caption-styles/import` `{path}`, `POST /caption-styles/{id}/export` `{path}` | JSON file `.trendknip-style`. `422 bad_style {problems}` |
+| `GET /updates` → `{ytdlp: {active, bundled, latest, previous, state, error_code, checked_at}}` | `state`: `idle`, `checking`, `installing`, `testing` |
+| `POST /updates/ytdlp` `{action: 'check' \| 'update' \| 'rollback'}` | `409 busy` while a download runs |
+| `POST /reports` `{path}` | Save an error report the user can read first. No keys, transcripts, or titles |

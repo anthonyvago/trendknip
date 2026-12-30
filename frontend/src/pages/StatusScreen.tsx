@@ -25,7 +25,7 @@ export function StatusScreen() {
   const report = system.data
 
   return (
-    <main className="mx-auto grid max-w-2xl gap-6 p-10">
+    <div className="mx-auto grid max-w-2xl gap-6 p-10">
       <header>
         <h1 className="font-display text-3xl font-bold">{t('app.name')}</h1>
         <p className="mt-1 text-muted">{t('status.intro')}</p>
@@ -55,6 +55,6 @@ export function StatusScreen() {
         <h2 className="mb-2 font-display text-lg font-semibold">{t('updates.title')}</h2>
         <AppUpdate version={health.data?.version ?? '…'} channel="stable" />
       </Card>
-    </main>
+    </div>
   )
 }

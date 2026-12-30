@@ -1,5 +1,9 @@
-const nl = {
+const shell = {
   'app.name': 'TrendKnip',
+
+  'nav.label': 'Hoofdmenu',
+  'nav.projects': 'Projecten',
+  'nav.settings': 'Instellingen',
 
   'start.loading': 'De app wordt gestart…',
   'start.retry': 'Opnieuw proberen',
@@ -44,4 +48,4 @@ const nl = {
   'updates.error.unknown': 'Er ging iets mis met de update. Probeer het later opnieuw.',
 }
 
-export default nl
+export default shell

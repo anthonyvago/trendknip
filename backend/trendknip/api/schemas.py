@@ -216,25 +216,6 @@ class ProviderStatusOut(BaseModel):
     has_key: bool = False
 
 
-class SettingsOut(BaseModel):
-    active_provider: str
-    providers: dict[str, dict[str, Any]]
-    whisper: dict[str, Any]
-    clips: dict[str, Any]
-    export: dict[str, Any]
-    #: Which providers have a key stored. The keys themselves never leave the
-    #: keyring, so the UI shows presence, not value.
-    keys_present: dict[str, bool] = Field(default_factory=dict)
-
-
-class SettingsIn(BaseModel):
-    active_provider: str | None = None
-    providers: dict[str, dict[str, Any]] | None = None
-    whisper: dict[str, Any] | None = None
-    clips: dict[str, Any] | None = None
-    export: dict[str, Any] | None = None
-
-
 class SecretIn(BaseModel):
     value: str
 
