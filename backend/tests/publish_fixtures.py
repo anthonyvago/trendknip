@@ -7,7 +7,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from fake_postiz import FakePostiz
+from fake_postiz import KEY, FakePostiz
 
 from trendknip import config, paths
 from trendknip.db import rights_store, store
@@ -35,10 +35,12 @@ TIKTOK = {
 
 
 def use_server(url: str) -> None:
+    """What the user does: fill in the address, and then the key for it."""
     settings = config.load()
     settings.publish.postiz_mode = "self_hosted"
     settings.publish.postiz_url = url
     config.save(settings)
+    config.set_secret("postiz_api_key", KEY, settings.address_for("postiz_api_key"))
 
 
 def stand_ins(replace: Callable[[object, str, object], None]) -> None:

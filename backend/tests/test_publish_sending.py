@@ -317,7 +317,7 @@ class TestCrash:
                 [sys.executable, str(Path(__file__).with_name("publish_process.py")), payload],
                 env=os.environ
                 | {
-                    "TRENDKNIP_SECRET_POSTIZ_API_KEY": KEY,
+                    "TRENDKNIP_SECRET_POSTIZ_API_KEY": f"{fake_postiz.address} {KEY}",
                     paths.ENV_HOME: os.environ[paths.ENV_HOME],
                 },
                 stdin=subprocess.PIPE,
@@ -757,7 +757,7 @@ def test_a_publication_is_only_blocked_for_the_account_that_is_full(
 
     fake_postiz.limit = None
     fake_postiz.key = "another-key-0123456789"
-    config.set_secret("postiz_api_key", fake_postiz.key)
+    config.set_secret("postiz_api_key", fake_postiz.key, fake_postiz.address)
 
     assert retry(sent).status == "draft"
 

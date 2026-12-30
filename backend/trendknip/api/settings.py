@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Callable
 from typing import Any
 
 from fastapi import APIRouter, HTTPException
 from pydantic import ValidationError
 
 from .. import config
+from ..addresses import AddressError, check, origin, with_scheme
 from ..discover import planning
 from ..discover.service import feed_service
 from ..providers.base import is_possible_key
@@ -18,10 +20,31 @@ from .schemas import SecretIn
 router = APIRouter(prefix="/api", tags=["settings"])
 
 
+#: Parts of the answer that are not settings, so they are ignored when they come back.
+_READ_ONLY = ("keys_present", "key_servers")
+
+
 def _settings_out(settings: config.Settings) -> dict[str, Any]:
-    return settings.model_dump(mode="json") | {
-        "keys_present": {name: config.get_secret(name) is not None for name in config.SECRET_NAMES}
+    servers = {
+        name: {"current": _server(settings, name), "stored": config.secret_origin(name)}
+        for name in config.SECRET_NAMES
     }
+    return settings.model_dump(mode="json") | {
+        "keys_present": {
+            name: server["stored"] is not None and server["stored"] == server["current"]
+            for name, server in servers.items()
+        },
+        "key_servers": servers,
+    }
+
+
+def _server(settings: config.Settings, name: str) -> str | None:
+    """The server a key would go to now, or None when the address is not usable."""
+    address = settings.address_for(name)
+    try:
+        return origin(address) if address else None
+    except AddressError:
+        return None
 
 
 def _merge(current: dict[str, Any], update: dict[str, Any]) -> dict[str, Any]:
@@ -43,7 +66,8 @@ async def get_settings() -> dict[str, Any]:
 @router.put("/settings")
 async def put_settings(payload: dict[str, Any]) -> dict[str, Any]:
     """Merge a partial settings update and persist it."""
-    payload.pop("keys_present", None)
+    for name in _READ_ONLY:
+        payload.pop(name, None)
     unknown = sorted(set(payload) - set(config.Settings.model_fields))
     if unknown:
         raise api_error(422, "invalid_settings", f"Unknown sections: {', '.join(unknown)}")
@@ -67,6 +91,7 @@ def _changed(current: config.Settings, payload: dict[str, Any]) -> config.Settin
     except ValidationError as exc:
         fields = [".".join(str(part) for part in error["loc"]) for error in exc.errors()]
         raise api_error(422, "invalid_settings", "Invalid settings.", fields=fields) from exc
+    _check_addresses(current, settings)
     if settings.clips.min_duration_s >= settings.clips.max_duration_s:
         raise api_error(
             422,
@@ -82,6 +107,29 @@ def _changed(current: config.Settings, payload: dict[str, Any]) -> config.Settin
     return settings
 
 
+def _check_addresses(current: config.Settings, settings: config.Settings) -> None:
+    """Refuse unsafe new addresses, and keep stored keys at the server they are for."""
+    fields = [
+        (f"providers.{name}.base_url", current.provider(name).base_url, chosen.base_url)
+        for name, chosen in settings.providers.items()
+    ]
+    before, after = current.publish.postiz_url, settings.publish.postiz_url
+    fields.append(("publish.postiz_url", before, with_scheme(after) if after.strip() else ""))
+    for field, old, new in fields:
+        if new and new != old:
+            try:
+                check(new)
+            except AddressError as exc:
+                raise api_error(422, exc.code, str(exc), fields=[field]) from exc
+
+    for name in config.SECRET_NAMES:
+        if current.address_for(name) != settings.address_for(name):
+            try:
+                config.bind_secret(name)
+            except config.SecretStorageError as exc:
+                raise api_error(503, "keyring_unavailable", str(exc)) from exc
+
+
 @router.put("/settings/secrets/{name}", status_code=204)
 async def put_secret(name: str, payload: SecretIn) -> None:
     """Store an API key. Values are write-only and never read back."""
@@ -91,16 +139,33 @@ async def put_secret(name: str, payload: SecretIn) -> None:
         raise HTTPException(status_code=400, detail="The value cannot be empty.")
     if not is_possible_key(payload.value.strip()):
         raise api_error(422, "invalid_key", "The key has characters that no key has.")
-    try:
-        await asyncio.to_thread(config.set_secret, name, payload.value.strip())
-    except config.SecretStorageError as exc:
-        raise HTTPException(
-            status_code=503, detail={"code": "keyring_unavailable", "message": str(exc)}
-        ) from exc
+
+    def store() -> None:
+        address = config.load().address_for(name)
+        if address is None:
+            raise api_error(422, "address_missing", "First fill in the address of the server.")
+        try:
+            check(address)
+        except AddressError as exc:
+            raise api_error(422, exc.code, str(exc)) from exc
+        # The user saw which server the key is for. If that changed, ask again.
+        if payload.server is not None and payload.server != origin(address):
+            raise api_error(409, "address_changed", "The key was entered for another server.")
+        config.set_secret(name, payload.value.strip(), address)
+
+    await _keep(store)
 
 
 @router.delete("/settings/secrets/{name}", status_code=204)
 async def delete_secret(name: str) -> None:
     if name not in config.SECRET_NAMES:
         raise HTTPException(status_code=404, detail="Unknown secret.")
-    await asyncio.to_thread(config.delete_secret, name)
+    await _keep(lambda: config.delete_secret(name))
+
+
+async def _keep(change: Callable[[], None]) -> None:
+    """Run a change to the keyring, and tell when it did not work."""
+    try:
+        await asyncio.to_thread(change)
+    except config.SecretStorageError as exc:
+        raise api_error(503, "keyring_unavailable", str(exc)) from exc

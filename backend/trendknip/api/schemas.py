@@ -184,3 +184,5 @@ class StorageOut(BaseModel):
 
 class SecretIn(BaseModel):
     value: str
+    #: The server the interface named next to the field (``key_servers.current``).
+    server: str | None = None
