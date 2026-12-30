@@ -176,10 +176,12 @@ def _picture_args(info: ffmpeg.MediaInfo) -> list[str]:
 def make_thumbnail(source: Source) -> Path | None:
     """A still from early in the video. None without a picture."""
     file = Path(source.path)
+    if not source.has_video or not paths.is_inside(file, paths.media_dir()):
+        return None
     target = file.with_name(THUMBNAIL_NAME)
     if target.is_file():
         return target
-    if not source.has_video or not paths.is_inside(file, paths.media_dir()) or not file.is_file():
+    if not file.is_file():
         return None
     try:
         with atomic_path(target) as partial:

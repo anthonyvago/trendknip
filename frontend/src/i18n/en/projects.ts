@@ -67,7 +67,14 @@ const projects: Record<keyof typeof nl, string> = {
   'projects.other': 'Choose another video',
   'projects.file_removed': 'Video file cleaned up',
   'projects.credit': 'Credit',
-  'projects.credit.none': 'Not filled in yet. You can do that when publishing.',
+  'projects.credit.none': 'Not filled in yet.',
+  'projects.credit.add': 'Fill in',
+  'projects.credit.change': 'Change',
+  'projects.credit.label': 'Name or link of the maker',
+  'projects.credit.help': 'This goes with the text of your post.',
+  'projects.credit.example': 'For example: Video by Green Nearby',
+  'projects.credit.save': 'Save',
+  'projects.credit.cancel': 'Cancel',
   'projects.credit.permission': 'Permission: {note}',
 }
 

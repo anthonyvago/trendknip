@@ -15,6 +15,7 @@ export interface ImportEstimate {
 export interface RightsChoice {
   basis: Basis
   note?: string
+  attribution?: string
 }
 
 const videoPath = (id: string) => `/api/discover/videos/${encodeURIComponent(id)}`

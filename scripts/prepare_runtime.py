@@ -207,6 +207,10 @@ def check_backend(python: Path) -> None:
         "import cv2, faster_whisper, mediapipe, keyring;"
         "from mediapipe.tasks.python import vision;"
         "import trendknip.server, trendknip.pipeline.runner;"
+        # Optional parts of the import: a missing one would only show with a real video.
+        "import subprocess, yt_dlp, yt_dlp_ejs;"
+        "from deno import find_deno_bin;"
+        "subprocess.run([find_deno_bin(), '--version'], check=True);"
         "print('OK', trendknip.__version__)"
     )
     subprocess.run(

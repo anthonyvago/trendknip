@@ -68,6 +68,15 @@ test('permission needs a note, and nothing starts without a right', async ({ pag
     'Toestemming: Mail van 12 december',
   )
   await expectClips(page)
+
+  const credit = page.getByRole('region', { name: 'Bronvermelding' })
+  await credit.getByRole('button', { name: 'Invullen' }).click()
+  await expect(credit.getByLabel('Naam of link van de maker')).toBeFocused()
+  await page.keyboard.type('Video van Jip')
+  await page.keyboard.press('Enter')
+  await expect(credit).toContainText('Video van Jip')
+  await expect(credit).toContainText('Toestemming: Mail van 12 december')
+  await expect(credit.getByRole('button', { name: 'Wijzigen' })).toBeFocused()
 })
 
 test('a Creative Commons video brings its credit along', async ({ page }) => {

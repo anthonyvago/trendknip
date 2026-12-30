@@ -25,7 +25,8 @@ router = APIRouter(tags=["media"])
 
 def thumbnail_url(security: Security, source: Source) -> str | None:
     """The signed path of a still from the video. None without a picture."""
-    if source.has_video and source.file_state == "present":
+    # The still stays when the video itself has been cleaned up.
+    if source.has_video and source.file_state != "pending":
         return security.sign(f"/media/thumbnail/{source.id}")
     return None
 
@@ -53,19 +54,25 @@ async def source_media(item_id: str) -> FileResponse:
 
 @router.get("/media/thumbnail/{item_id}")
 async def thumbnail(item_id: str) -> FileResponse:
-    source = await asyncio.to_thread(_source_of, item_id)
+    source = await asyncio.to_thread(_find_source, item_id)
     file = await asyncio.to_thread(make_thumbnail, source)
     if file is None:
         raise api_error(404, "media_missing", "This source has no picture.")
     return FileResponse(file, media_type="image/jpeg")
 
 
-def _source_of(item_id: str) -> Source:
-    """Find a source by its own id or that of a job, and make sure its file may be served."""
+def _find_source(item_id: str) -> Source:
+    """Find a source by its own id or that of a job."""
     job = store.get_job(item_id)
     source = store.get_source(job.source_id if job else item_id)
     if source is None:
         raise api_error(404, "not_found", "There is no such video.")
+    return source
+
+
+def _source_of(item_id: str) -> Source:
+    """Like :func:`_find_source`, and make sure its file may be served."""
+    source = _find_source(item_id)
     file = Path(source.path)
     if (
         source.file_state != "present"
