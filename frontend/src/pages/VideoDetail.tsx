@@ -10,6 +10,7 @@ import { BackIcon, BookmarkIcon, ExternalIcon } from '../features/discover/icons
 import { NoticeBar } from '../features/discover/NoticeBar'
 import { languageName } from '../features/discover/places'
 import { useVideoActions } from '../features/discover/useVideoActions'
+import { AnalyseVideo } from '../features/rights/AnalyseVideo'
 import { useI18n } from '../i18n'
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
@@ -59,7 +60,7 @@ function Details({ video }: { video: VideoDetails }) {
   const saved = video.mark === 'saved'
   return (
     <>
-      <div className="grid gap-5">
+      <div className="grid content-start gap-5">
         {/* The official player: nothing may cover it, and it keeps its own controls. */}
         <iframe
           src={mediaUrl(video.embed_url)}
@@ -71,7 +72,16 @@ function Details({ video }: { video: VideoDetails }) {
         />
         <header>
           <h1 className="font-display text-xl leading-snug font-bold break-words">{video.title}</h1>
-          <p className="mt-1 text-sm text-muted">{video.channel_title}</p>
+          <p className="mt-1 flex flex-wrap items-center gap-x-3 text-sm text-muted">
+            {video.channel_title}
+            <button
+              type="button"
+              className="cursor-pointer rounded-tk font-medium text-text underline-offset-4 hover:underline"
+              onClick={() => actions.toggleFollow(video)}
+            >
+              {t(actions.isFollowed(video) ? 'discover.unfollow' : 'discover.follow')}
+            </button>
+          </p>
           <div className="mt-3 flex flex-wrap gap-2">
             <Button onClick={() => void openExternal(video.url)}>
               <ExternalIcon />
@@ -84,13 +94,11 @@ function Details({ video }: { video: VideoDetails }) {
               <BookmarkIcon filled={saved} />
               {t(saved ? 'discover.saved' : 'discover.save')}
             </Button>
-            <Button variant="quiet" onClick={() => actions.toggleFollow(video)}>
-              {t(actions.isFollowed(video) ? 'discover.unfollow' : 'discover.follow')}
-            </Button>
           </div>
         </header>
         <Facts video={video} />
       </div>
+      <AnalyseVideo video={video} />
       <NoticeBar notice={actions.notice} onClose={actions.dismissNotice} />
     </>
   )
@@ -109,7 +117,7 @@ export function VideoDetail() {
   }, [videoId])
 
   return (
-    <div ref={screen} className="mx-auto max-w-4xl px-6 py-5">
+    <div ref={screen} className="mx-auto max-w-6xl px-6 py-5">
       <Link
         to="/discover"
         className="mb-4 inline-flex items-center gap-2 rounded-tk text-sm font-medium text-muted hover:text-text"
@@ -118,7 +126,9 @@ export function VideoDetail() {
         {t('discover.back')}
       </Link>
       {video.data ? (
-        <Details key={videoId} video={video.data} />
+        <div className="grid grid-cols-[minmax(0,1fr)_19rem] items-start gap-6 xl:grid-cols-[minmax(0,1fr)_21rem]">
+          <Details key={videoId} video={video.data} />
+        </div>
       ) : missing ? (
         <EmptyState title={t('discover.gone')} text={t('discover.gone.text')} />
       ) : video.isError ? (
