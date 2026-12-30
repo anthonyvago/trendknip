@@ -1,25 +1,36 @@
-"""Backups stay for months, data from YouTube may stay for 30 days."""
+"""What was deleted is gone from every file: the database, its log, and the backups.
+
+Backups stay for months, and data from YouTube may stay for 30 days.
+"""
 
 from __future__ import annotations
 
 import shutil
 import sqlite3
+import time
 from collections.abc import Iterator
 from contextlib import closing
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
 from fake_youtube import MUSIC_CHANNEL, OWN_CHANNEL, video, video_id
+from helpers import make_client
 
-from trendknip import db, paths
-from trendknip.db import feed_store, schema
+from trendknip import db, paths, rights
+from trendknip.db import feed_store, schema, store
 from trendknip.db.feed_store import FeedQuery, FeedSource
 from trendknip.db.migrations import discover
+from trendknip.db.models import Source
 from trendknip.discover.youtube import parse_video
 
 NOW = datetime.now(UTC)
-FROM_YOUTUBE = [b"Geheime titel", b"Muziekkanaal", b"Eigen kanaal", b"i.ytimg.com"]
+PROJECT_CHANNEL = b"Kanaal van het project"
+NOTE = b"Notitie over toestemming"
+FROM_YOUTUBE = [
+    *(b"Geheime titel", b"Muziekkanaal", b"Eigen kanaal", b"i.ytimg.com"),
+    PROJECT_CHANNEL,
+]
 
 
 @pytest.fixture
@@ -36,6 +47,11 @@ def filled(initialised_db: int) -> None:
     feed_store.add_source(FeedSource("topic", "Mijn onderwerp", {"query": "AI"}), NOW)
     feed_store.set_mark(video_id("v1"), "saved", NOW)
     feed_store.hide_channel(MUSIC_CHANNEL, NOW)
+    # A project that still waits for its file. Its title may stay, unlike the channel.
+    details = video("project", NOW, title="Projecttitel", channel_title=PROJECT_CHANNEL.decode())
+    maker = parse_video(details)
+    feed_store.save_videos([maker], [], NOW)
+    rights.source_for_video(maker.video_id, "permission", NOTE.decode())
     assert all(text in _live_bytes() for text in FROM_YOUTUBE)
 
 
@@ -49,6 +65,10 @@ def upgrade(filled: None, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
         db.init()
     (backup,) = paths.backups_dir().iterdir()
     yield backup
+
+
+def _files_in_use() -> bytes:
+    return b"".join(path.read_bytes() for path in paths.root().glob(f"{paths.DB_NAME}*"))
 
 
 def _live_bytes() -> bytes:
@@ -118,6 +138,7 @@ def test_deleting_all_data_cleans_the_backups_too(upgrade: Path) -> None:
         content = backup.read_bytes()
         assert not [text for text in (*FROM_YOUTUBE, OWN_CHANNEL.encode()) if text in content]
         assert _rows(backup, "PRAGMA integrity_check") == [("ok",)]
+    assert _rows(upgrade, "SELECT title, duration_s FROM sources") == [("Projecttitel", 0)]
     for backup in (upgrade, full):
         assert _rows(backup, "SELECT count(*) FROM feed_marks") == [(0,)]
         assert ("Mijn onderwerp",) in _rows(backup, "SELECT label FROM feed_sources")
@@ -126,5 +147,86 @@ def test_deleting_all_data_cleans_the_backups_too(upgrade: Path) -> None:
 def test_deleting_all_data_also_empties_the_files_in_use(filled: None) -> None:
     """Deleted rows can linger in free pages and in the write-ahead log."""
     feed_store.delete_all(NOW)
-    contents = b"".join(path.read_bytes() for path in paths.root().glob(f"{paths.DB_NAME}*"))
+    contents = _files_in_use()
     assert [text for text in FROM_YOUTUBE if text in contents] == []
+    assert NOTE in contents
+
+
+def test_expired_data_leaves_the_files_in_use(filled: None) -> None:
+    feed_store.cleanup(NOW + timedelta(days=31))
+
+    contents = _files_in_use()
+    assert [text for text in FROM_YOUTUBE if text in contents] == []
+
+
+def test_a_clean_up_without_work_writes_nothing(filled: None) -> None:
+    log = paths.root() / f"{paths.DB_NAME}-wal"
+    before = log.read_bytes()
+
+    feed_store.cleanup(NOW)
+
+    assert log.read_bytes() == before
+
+
+class TestDeletingAProject:
+    def delete(self) -> None:
+        (source,) = store.list_sources()
+        store.delete_source(source.id)
+
+    def test_nothing_stays_readable(self, upgrade: Path) -> None:
+        assert NOTE in _files_in_use()
+        assert NOTE in upgrade.read_bytes()
+
+        self.delete()
+
+        assert NOTE not in _files_in_use()  # the title is still in the feed
+        backup = upgrade.read_bytes()
+        assert NOTE not in backup
+        assert b"Projecttitel" not in backup
+        assert _rows(upgrade, "PRAGMA integrity_check") == [("ok",)]
+        assert ("Mijn onderwerp",) in _rows(upgrade, "SELECT label FROM feed_sources")
+
+    def test_a_backup_without_the_project_is_not_touched(self, upgrade: Path) -> None:
+        self.delete()
+        source = store.create_source(Source(id="new", type="upload", path="x.mp4"))
+        before = upgrade.stat().st_mtime_ns
+
+        store.delete_source(source.id)
+
+        assert upgrade.stat().st_mtime_ns == before
+
+    def test_a_damaged_backup_does_not_stop_it(
+        self, upgrade: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        upgrade.write_bytes(b"no database " * 500)
+
+        def refuse(self: Path, missing_ok: bool = False) -> None:
+            raise PermissionError("in use")
+
+        with monkeypatch.context() as patch:
+            patch.setattr(Path, "unlink", refuse)
+            self.delete()
+
+        assert store.list_sources() == []
+        assert NOTE not in _files_in_use()
+
+    def test_a_reader_delays_only_the_last_step(self, filled: None) -> None:
+        with closing(sqlite3.connect(paths.db_path())) as reader:
+            reader.execute("BEGIN")
+            reader.execute("SELECT count(*) FROM sources").fetchone()
+            begin = time.monotonic()
+
+            self.delete()
+
+            assert time.monotonic() - begin < 3
+            assert store.list_sources() == []
+            assert NOTE in _files_in_use()
+
+        with make_client():
+            assert NOTE not in _files_in_use()
+
+    def test_closing_the_app_empties_the_log(self, filled: None) -> None:
+        with make_client(), db.connection() as conn:
+            conn.execute("DELETE FROM sources")
+
+        assert NOTE not in _files_in_use()

@@ -47,7 +47,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     broker.bind_loop(asyncio.get_running_loop())
     exports.start()
     previews.start()
-    for step in (remove_leftovers, remove_partial_downloads, clean_up):
+    # Emptying the log comes last: it also covers what a crash or a busy moment left.
+    for step in (remove_leftovers, remove_partial_downloads, clean_up, db.empty_log):
         try:
             step()
         except Exception:  # Tidying up must never keep the app from starting.
@@ -68,6 +69,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await asyncio.to_thread(exports.stop)
         await asyncio.to_thread(previews.stop)
         await queue.stop()
+        # The process ends without closing its connections, so SQLite would leave the log.
+        await asyncio.to_thread(db.empty_log)
 
 
 def create_app(security: Security, *, start_jobs: bool = True) -> FastAPI:

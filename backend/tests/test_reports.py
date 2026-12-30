@@ -33,7 +33,7 @@ PRIVATE = [
     *(TITLE, "Pietje", FILENAME, "vakantie", "oma"),
     *("sleutel onder de mat", "scheiding"),
     *("jan.jansen", "Jansen", "privé", "postiz.jansen.example"),
-    *("dQw4w9WgXcQ", "Verwijderde titel", "example.com"),
+    *("dQw4w9WgXcQ", "Verwijderde titel", "example.com", "Pietersen"),
 ]
 
 
@@ -79,6 +79,9 @@ MESSAGES = [
     f"GET https://www.googleapis.com/youtube/v3/videos?id=dQw4w9WgXcQ&key={SECRETS['youtube_api_key']}",
     f"Starting job 12ab ({TITLE}).",
     f"Title was {TITLE.upper()} today",
+    "ERROR: [youtube] abcdefghijk: Clip van Piet Pietersen is gone",
+    "yt-dlp stopped with video_unavailable: claim by Piet Pietersen",
+    "ExtractorError: claim by Piet Pietersen",
     "Starting job 34cd (Verwijderde titel).",
     "Could not parse 'Verwijderde titel'",
     f"Sampled 12 observations from {FILENAME}.",

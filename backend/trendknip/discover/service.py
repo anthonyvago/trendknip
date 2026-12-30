@@ -16,7 +16,7 @@ from datetime import datetime, timedelta
 import httpx
 
 from .. import config
-from ..db import feed_store, rights_store
+from ..db import feed_store
 from ..db.feed_store import FeedSource
 from . import planning, youtube
 from .planning import Budget, Clock
@@ -98,7 +98,6 @@ class Discover:
     async def tick(self) -> None:
         """Delete what has expired and start a sync for the sources that are due."""
         await asyncio.to_thread(feed_store.cleanup, self._clock())
-        await asyncio.to_thread(rights_store.follow_feed)
         if self.syncing or self._waiting_for_connection():
             return
         due = await asyncio.to_thread(self._due_sources)
@@ -387,7 +386,6 @@ class Discover:
         async with self._changing:
             await self._stop_sync()
             await asyncio.to_thread(feed_store.delete_all, self._clock())
-            await asyncio.to_thread(rights_store.follow_feed)
 
 
 feed_service = Discover()

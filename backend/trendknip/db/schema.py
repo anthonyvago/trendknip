@@ -42,16 +42,21 @@ KEEP_BACKUPS = 5
 
 #: Data that may not be kept for as long as a backup: the migration that made the
 #: tables, and the statements that take the data out.
-NOT_IN_BACKUPS: list[tuple[str, Iterable[str]]] = [(discover.SQL, discover.REMOVE_API_DATA)]
+Changes = Iterable[tuple[str, Iterable[str]]]
+NOT_IN_BACKUPS: Changes = (
+    (discover.SQL, discover.REMOVE_API_DATA),
+    (clips.SQL, clips.REMOVE_API_DATA),
+)
 
 
-def _run(conn: sqlite3.Connection, migration: str, statements: Iterable[str]) -> None:
-    """Run statements on a database that already has the tables of ``migration``."""
+def _run(conn: sqlite3.Connection, changes: Changes, parameters: tuple[str, ...] = ()) -> None:
+    """Run the statements for the tables that this database already has."""
     version: int = conn.execute("PRAGMA user_version").fetchone()[0]
-    if migration in MIGRATIONS[:version]:
-        with conn:
-            for statement in statements:
-                conn.execute(statement)
+    for migration, statements in changes:
+        if migration in MIGRATIONS[:version]:
+            with conn:
+                for statement in statements:
+                    conn.execute(statement, parameters)
 
 
 def _backups() -> list[Path]:
@@ -74,27 +79,37 @@ def _backup(conn: sqlite3.Connection, version: int) -> None:
     unfinished.unlink(missing_ok=True)
     with contextlib.closing(sqlite3.connect(":memory:")) as copy:
         conn.backup(copy)
-        for migration, statements in NOT_IN_BACKUPS:
-            _run(copy, migration, statements)
+        _run(copy, NOT_IN_BACKUPS)
         copy.execute("VACUUM INTO ?", (str(unfinished),))
     os.replace(unfinished, target)
     for old in _backups()[:-KEEP_BACKUPS]:
         old.unlink(missing_ok=True)
 
 
-def change_backups(migration: str, statements: Iterable[str]) -> None:
+def change_backups(changes: Changes, parameters: tuple[str, ...] = ()) -> None:
     """Remove data from the existing backups as well, when the user asks for that.
 
     A backup that cannot be cleaned is deleted: the request of the user comes first.
+    Nothing here fails, because the data in use is already gone.
     """
     for path in _backups():
         try:
             with contextlib.closing(sqlite3.connect(path)) as conn:
-                _run(conn, migration, statements)
-                conn.execute("VACUUM")
+                conn.execute("PRAGMA foreign_keys = ON")
+                _run(conn, changes, parameters)
+                if conn.total_changes:
+                    conn.execute("VACUUM")
         except sqlite3.Error as exc:
-            log.warning("Deleted a backup that could not be cleaned (%s).", type(exc).__name__)
-            path.unlink(missing_ok=True)
+            log.warning("A backup could not be cleaned (%s); deleting it.", type(exc).__name__)
+            try:
+                path.unlink(missing_ok=True)
+            except OSError as error:
+                log.error("That backup could not be deleted (%s).", type(error).__name__)
+
+
+def remove_source_from_backups(source_id: str) -> None:
+    """Remove a project with everything that belongs to it."""
+    change_backups([(base.SQL, ["DELETE FROM sources WHERE id = ?"])], (source_id,))
 
 
 def migrate(conn: sqlite3.Connection) -> int:

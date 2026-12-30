@@ -23,6 +23,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field, ValidationError
 
 from . import files, paths
+from .errors import describe
 
 log = logging.getLogger(__name__)
 
@@ -186,7 +187,7 @@ def load() -> Settings:
                 save(settings)
             except OSError as exc:
                 # The file is still as it was, so the next read tries again.
-                log.warning("Could not repair %s: %s", path.name, exc)
+                log.warning("Could not repair %s: %s", path.name, describe(exc))
         return settings
 
 

@@ -10,7 +10,7 @@ import pytest
 from helpers import add_feed_video, make_client
 
 from trendknip import app, config, paths, retention, rights
-from trendknip.db import connection, rights_store, store
+from trendknip.db import connection, feed_store, rights_store, store
 from trendknip.db.models import Clip, Export, Job, Source, new_id
 
 NOW = datetime(2027, 1, 31, tzinfo=UTC)
@@ -221,12 +221,10 @@ def test_youtube_details_disappear_with_the_feed_record() -> None:
     add_feed_video("abc-DEF_123", duration_s=600, title="A talk", license="creativeCommon")
     source = rights.source_for_video("abc-DEF_123", "creative_commons")
 
-    retention.clean_up()
+    feed_store.cleanup(datetime.now(UTC))
     assert store.get_source(source.id) == source
 
-    with connection() as conn:
-        conn.execute("DELETE FROM feed_videos")
-    retention.clean_up()
+    feed_store.cleanup(datetime.now(UTC) + timedelta(days=31))
 
     kept = store.get_source(source.id)
     assert (kept.channel, kept.duration_s) == (None, 0)

@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ..config import ExportSettings
-from ..errors import is_disk_full
+from ..errors import describe, is_disk_full
 from . import captions, encoders, ffmpeg, filenames, loudness
 from .captions import CaptionStyle
 from .encoders import Encoder
@@ -59,7 +59,10 @@ TONE_MAP = (
 
 
 class ExportError(RuntimeError):
-    """An export failed. ``code`` is one of the export error codes in docs/API.md."""
+    """An export failed. ``code`` is one of the export error codes in docs/API.md.
+
+    The message ends up in the log, so it must not name the clip or the folder.
+    """
 
     def __init__(self, code: str, message: str) -> None:
         super().__init__(message)
@@ -198,7 +201,7 @@ def export_clip(
         raise ExportError("disk_full" if exc.disk_full else "ffmpeg_failed", str(exc)) from exc
     except OSError as exc:
         code = "disk_full" if is_disk_full(exc) else "folder_unavailable"
-        raise ExportError(code, str(exc)) from exc
+        raise ExportError(code, describe(exc)) from exc
 
 
 def _prepare_directory(directory: Path) -> None:
@@ -211,7 +214,9 @@ def _prepare_directory(directory: Path) -> None:
         # Find out now that it is read-only, not after rendering.
         tempfile.TemporaryFile(dir=directory).close()
     except OSError as exc:
-        raise ExportError("folder_unavailable", f"Cannot use the export folder: {exc}") from exc
+        raise ExportError(
+            "folder_unavailable", f"Cannot use the export folder ({describe(exc)})."
+        ) from exc
 
 
 def _check_space(request: ExportRequest, work_dir: Path) -> None:

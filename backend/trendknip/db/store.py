@@ -11,7 +11,7 @@ import json
 from dataclasses import asdict
 from typing import Any
 
-from . import connection
+from . import connection, empty_log, schema
 from .models import (
     Clip,
     ClipEdit,
@@ -64,9 +64,14 @@ def update_source(source: Source) -> Source:
 
 
 def delete_source(source_id: str) -> None:
-    """Remove a source with its jobs, transcripts, clips, and export records."""
+    """Remove a source with its jobs, transcripts, clips, and export records.
+
+    Also from the backups, and in such a way that nothing stays readable in the files.
+    """
     with connection() as conn:
         conn.execute("DELETE FROM sources WHERE id = ?", (source_id,))
+    empty_log()
+    schema.remove_source_from_backups(source_id)
 
 
 def get_source(source_id: str) -> Source | None:
