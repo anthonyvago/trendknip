@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 from helpers import make_client
 
 from trendknip import app as app_module
-from trendknip import models, system
+from trendknip import config, models, system
 from trendknip.db import store
 from trendknip.db.models import Job, Source
 
@@ -93,6 +93,30 @@ class TestProviders:
             use(client, "openai", fake.url)
             found = providers(client)["openai"]
         assert (found["requires_key"], found["available"]) == (False, True)
+
+    def test_one_odd_service_does_not_hide_the_others(
+        self, client: TestClient, fake_keyring
+    ) -> None:
+        # A key from before keys were checked, a web page, and a name that is not text.
+        fake_keyring.set_password(config.KEYRING_SERVICE, "gemini", "sk-“quoted”")
+        fake_keyring.set_password(config.KEYRING_SERVICE, "openai", "sk-test")
+        with (
+            serve(lambda _: Reply(body={"data": [{"id": None}, {"id": 3}]})) as odd,
+            serve(lambda _: Reply(body=b"<html>")) as page,
+        ):
+            use(client, "openai", odd.url)
+            use(client, "ollama", page.url)
+            found = providers(client)
+        assert found["gemini"]["detail_code"] == "bad_key"
+        assert found["openai"]["detail_code"] == "error"
+        assert found["ollama"]["detail_code"] == "error"
+        assert found["anthropic"]["detail_code"] == "no_key"
+
+    def test_impossible_keys_are_not_stored(self, client: TestClient, fake_keyring) -> None:
+        response = client.put("/api/settings/secrets/openai", json={"value": "sk-é"})
+        assert response.status_code == 422
+        assert response.json()["detail"]["code"] == "invalid_key"
+        assert client.get("/api/settings").json()["keys_present"]["openai"] is False
 
 
 class TestOllamaPull:

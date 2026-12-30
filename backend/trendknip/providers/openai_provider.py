@@ -24,6 +24,11 @@ from .base import (
 
 log = logging.getLogger(__name__)
 
+# With OPENAI_LOG=debug the SDK would write whole transcripts to the log.
+logging.getLogger("openai").setLevel(logging.WARNING)
+
+DEFAULT_BASE_URL = "https://api.openai.com/v1"
+
 LIST_TIMEOUT_S = 10.0
 
 #: Not every compatible server knows every format, so weaker ones follow. The
@@ -62,7 +67,9 @@ class OpenAIProvider(LLMProvider):
 
     def _client(self) -> openai.AsyncOpenAI:
         # Local servers ignore the key, but the SDK insists on one.
-        return openai.AsyncOpenAI(api_key=self.api_key or "not-needed", base_url=self.base_url)
+        return openai.AsyncOpenAI(
+            api_key=self.api_key or "not-needed", base_url=self.base_url or DEFAULT_BASE_URL
+        )
 
     async def _complete(self, system: str, user: str) -> str:
         try:

@@ -9,6 +9,8 @@ from google.genai import errors, types
 
 from .base import ANSWER_SCHEMA, BadAnswer, LLMProvider, ModelChoice, ProviderError
 
+DEFAULT_BASE_URL = "https://generativelanguage.googleapis.com"
+
 #: The SDK counts in milliseconds and has no limit of its own.
 TIMEOUT_MS = 600_000
 LIST_TIMEOUT_MS = 10_000
@@ -30,8 +32,12 @@ class GeminiProvider(LLMProvider):
 
     def _client(self, timeout_ms: int) -> genai.Client:
         return genai.Client(
+            # An environment variable could otherwise switch to Google Cloud.
+            vertexai=False,
             api_key=self.api_key,
-            http_options=types.HttpOptions(base_url=self.base_url, timeout=timeout_ms),
+            http_options=types.HttpOptions(
+                base_url=self.base_url or DEFAULT_BASE_URL, timeout=timeout_ms
+            ),
         )
 
     async def _complete(self, system: str, user: str) -> str:
