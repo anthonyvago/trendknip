@@ -125,4 +125,4 @@ jobs:
       - name: Leaked keys
         run: >
           docker run --rm -v "$PWD:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.21.2
-          git /repo --redact --no-banner
+          git /repo --config /repo/.gitleaks.toml --redact --verbose --no-banner
