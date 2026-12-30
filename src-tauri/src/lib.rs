@@ -1,7 +1,8 @@
-//! The desktop shell: the window, the backend process, and app updates.
+//! The desktop shell: the window, the system tray, the backend process, and app updates.
 
 mod backend;
 mod process_tree;
+mod tray;
 mod updates;
 
 use backend::{Backend, Status};
@@ -37,9 +38,12 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(Backend::default())
         .manage(updates::Pending::default())
+        .manage(tray::BackgroundMode::default())
+        .on_window_event(tray::on_window_event)
         .invoke_handler(tauri::generate_handler![
             backend_status,
             backend_restart,
+            tray::set_background_mode,
             updates::update_check,
             updates::update_download,
             updates::update_install,
@@ -52,9 +56,11 @@ pub fn run() {
         })
         .build(tauri::generate_context!())
         .expect("the app could not start")
-        .run(|app, event| {
-            if let RunEvent::Exit = event {
-                app.state::<Backend>().stop();
-            }
+        .run(|app, event| match event {
+            RunEvent::Exit => app.state::<Backend>().stop(),
+            // A click on the icon in the Dock.
+            #[cfg(target_os = "macos")]
+            RunEvent::Reopen { .. } => show_main_window(app),
+            _ => {}
         });
 }
