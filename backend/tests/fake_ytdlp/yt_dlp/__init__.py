@@ -2,9 +2,15 @@
 
 The video id decides what happens, see ``REFUSALS`` and ``_info``. Every call is
 added to the file in ``FAKE_YTDLP_CALLS``, so tests can count attempts.
+
+The interface tests use videos of a made-up feed. ``FAKE_YTDLP_AS`` (JSON) says which
+of the ids here such a video behaves like, and ``FAKE_YTDLP_VIDEO`` is the file that
+every other video turns out to be.
 """
 
+import json
 import os
+import shutil
 import subprocess
 import time
 from pathlib import Path
@@ -29,6 +35,10 @@ REFUSALS = {
     "no-format-1": "Requested format is not available. Use --list-formats for a list",
     "offline-001": "Unable to download webpage: <urlopen error timed out>",
 }
+
+
+#: Which id decides what happens to a video.
+ALIASES = json.loads(os.environ.get("FAKE_YTDLP_AS", "{}"))
 
 
 class DownloadError(Exception):
@@ -62,8 +72,9 @@ class YoutubeDL:
         _record("extract")
         assert download is False, "The details have to be checked before the download."
         video_id = url.rsplit("=", 1)[-1]
-        if video_id in REFUSALS:
-            raise DownloadError(f"ERROR: [youtube] {video_id}: {REFUSALS[video_id]}")
+        role = ALIASES.get(video_id, video_id)
+        if role in REFUSALS:
+            raise DownloadError(f"ERROR: [youtube] {video_id}: {REFUSALS[role]}")
         if video_id == "crash-video":
             child = subprocess.Popen(["sleep", "60"])
             _record(str(child.pid))
@@ -80,7 +91,7 @@ class YoutubeDL:
             "large-video": {"requested_formats": [{"filesize": 6_000_000_000}]},
             "huge-video1": {"requested_formats": [{"filesize": 10**18}]},
             "other-video": {"id": "something-else"},
-        }.get(video_id, {})
+        }.get(role, {})
 
     def process_ie_result(self, info, download=True):
         _record("download")
@@ -91,9 +102,16 @@ class YoutubeDL:
             return
         for hook in self.params["progress_hooks"]:
             hook({"status": "downloading", "downloaded_bytes": 30_000})
-        if info["id"] == "slow-video1":
+        if ALIASES.get(info["id"], info["id"]) == "slow-video1":
             subprocess.run(["sleep", "60"], check=True)
             time.sleep(60)
+        if video := os.environ.get("FAKE_YTDLP_VIDEO"):
+            for done in range(40_000, 60_000, 5_000):
+                time.sleep(0.3)
+                for hook in self.params["progress_hooks"]:
+                    hook({"status": "downloading", "downloaded_bytes": done})
+            shutil.copy(video, folder / "source.mp4")
+            return
         subprocess.run(
             [str(Path(self.params["ffmpeg_location"], "ffmpeg")), "-v", "error"]
             + ["-f", "lavfi", "-i", "testsrc2=s=320x180:d=2", "-f", "lavfi", "-i", "sine=d=2"]

@@ -2,8 +2,8 @@
 
 Everything runs for real, from import to export, except what needs a model: the
 transcript is written here, and the framing follows the two people in the generated
-video. Three finished or failed projects are there from the start. A file with
-``no-speech`` in its name fails the first time.
+video. Finished and failed projects are there from the start, one of them without its
+video file. A file with ``no-speech`` in its name fails the first time.
 """
 
 from __future__ import annotations
@@ -12,12 +12,14 @@ import shutil
 import subprocess
 import time
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 from trendknip import config, db, models, paths
-from trendknip.db import store
+from trendknip.db import rights_store, store
 from trendknip.db.models import Clip, Job, Source, new_id
+from trendknip.db.rights_store import Rights
 from trendknip.errors import JobCancelled, JobError
 from trendknip.pipeline import framing, transcribe
 from trendknip.pipeline.reframe.croppath import (
@@ -35,6 +37,8 @@ LEFT, RIGHT = 0.27, 0.70
 
 #: Files the tests can import, in the folder ``e2e`` of the data directory.
 IMPORTABLE = ("Eerste gesprek", "no-speech", "Lang verhaal", "Weg ermee")
+#: Not the video that any clips came from.
+OTHER_LENGTH = "Te kort"
 
 TRANSCRIBE_STEPS = 10
 STEP_S = 0.15
@@ -193,6 +197,19 @@ def _seed(video: Path) -> None:
     )
 
 
+def _seed_cleaned_up(video: Path) -> None:
+    """The clean-up after some weeks removed the file, not the clips."""
+    title = "Gesprek met de boswachter"
+    job = _add_project(title, 12, video, "quick", status="done", progress=1.0)
+    _add_clips(job, [(4, 9), (14, 18)], "quick:question")
+    source = store.get_source(job.source_id)
+    assert source
+    Path(source.path).unlink()
+    store.update_source(replace(source, file_state="removed", size_bytes=0))
+    rights = Rights("permission", note="Mail van 3 december", attribution="Boswachter Noor")
+    rights_store.save(source.id, rights)
+
+
 def install() -> None:
     models.ensure = lambda *_args, **_kwargs: paths.models_dir()
     transcribe.transcribe = _fake_transcribe  # type: ignore[assignment]
@@ -203,6 +220,12 @@ def install() -> None:
     _make_video(video)
     for name in IMPORTABLE:
         shutil.copy(video, video.with_name(f"{name}.mp4"))
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-i", str(video), "-t", "5", "-c", "copy"]
+        + [str(video.with_name(f"{OTHER_LENGTH}.mp4"))],
+        check=True,
+    )
     subtitles = "1\n00:00:01,000 --> 00:00:40,000\n" + " ".join(SPEECH.split()[:80]) + "\n"
     video.with_name("gesprek.srt").write_text(subtitles, encoding="utf-8")
     _seed(video)
+    _seed_cleaned_up(video)
