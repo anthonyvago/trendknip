@@ -66,6 +66,12 @@ const errors: Record<keyof typeof nl, string> = {
     'This analysis is still running. Wait until it is done, or stop it first.',
   'error.busy':
     'This is in use right now. Wait until the analysis is done and try again.',
+  'error.crashed':
+    'The app stopped twice during this analysis. Choose a smaller speech model or turn off the graphics card in Settings, and try again.',
+  'error.ai_model_unusable':
+    'This AI model does not work on this computer. Often there is too little memory. Choose a smaller model in Settings.',
+  'error.invalid_key':
+    'This key has characters that do not belong in it. Copy the key again and paste it here.',
 }
 
 export default errors

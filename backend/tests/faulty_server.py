@@ -2,12 +2,14 @@
 
 ``TK_CALLS`` names a file that lists which work was done, one word per line.
 ``TK_HANG_AT`` is one of those words: that work leaves something half finished
-and never returns, so a test can stop the process at exactly that point.
+and never returns, so a test can stop the process at exactly that point. With
+``crash`` the transcription takes the process down, like a fault in native code.
 """
 
 from __future__ import annotations
 
 import os
+import signal
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -52,6 +54,8 @@ def fake_transcribe(*_: Any, on_progress: Callable[[float], None], **__: Any) ->
     on_progress(0.5)
     if HANG_AT == "transcribe":
         hang()
+    if HANG_AT == "crash":
+        os.kill(os.getpid(), signal.SIGSEGV)
     words = []
     for index in range(60):
         end = index % 6 == 5

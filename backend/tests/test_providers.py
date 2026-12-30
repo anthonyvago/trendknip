@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
+import time
 from collections.abc import Callable
+from types import ModuleType
 from typing import Any
 
+import httpx
 import pytest
 from fake_http import FakeService, Reply, Request, serve
 
@@ -16,7 +20,11 @@ from trendknip.providers import (
     ModelChoice,
     ProviderError,
     TranscriptWindow,
+    anthropic_provider,
     build_provider,
+    gemini_provider,
+    ollama_provider,
+    openai_provider,
 )
 from trendknip.providers.anthropic_provider import AnthropicProvider
 from trendknip.providers.base import (
@@ -292,8 +300,8 @@ async def test_answer(service: type[LLMProvider]) -> None:
     ],
 )
 async def test_errors(service: type[LLMProvider], status: int, code: str) -> None:
-    if service is OllamaProvider and status in (401, 403, 429):
-        pytest.skip("Ollama has no keys or limits.")
+    if service is OllamaProvider and status != 404:
+        pytest.skip("Ollama has no keys or limits, and its other errors have their own test.")
     body = {"error": {"type": "e", "code": "e", "message": "m"}}
     assert await error_code(service, Reply(status, body)) == code
 
@@ -446,3 +454,119 @@ async def test_ollama_on_this_computer_skips_the_proxy(monkeypatch: pytest.Monke
     monkeypatch.setenv("no_proxy", "")
     with serve(lambda _: Reply(body=MODEL_LISTS[OllamaProvider])) as fake:
         assert len(await connect(OllamaProvider, fake).list_models()) == 2
+
+
+@pytest.mark.parametrize("status", [400, 500])
+async def test_ollama_cannot_run_the_model(status: int) -> None:
+    body = {"error": "model requires more system memory (9 GiB) than is available (4 GiB)"}
+    assert await error_code(OllamaProvider, Reply(status, body)) == "ai_model_unusable"
+
+
+async def test_ollama_answers_too_slowly(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(ollama_provider, "_REQUEST_TIMEOUT", httpx.Timeout(0.2))
+
+    def slow(_: Request) -> Reply:
+        time.sleep(1)
+        return Reply(body=ollama_answer())
+
+    with serve(slow) as fake, pytest.raises(ProviderError) as caught:
+        await connect(OllamaProvider, fake).detect_highlights(WINDOW, CONFIG)
+    assert caught.value.code == "ai_model_unusable"
+
+
+# --------------------------------------------------------------------------
+# Odd answers and settings
+# --------------------------------------------------------------------------
+
+ODD_ANSWERS = {
+    "a web page": Reply(body=b"<html>Log in to the wifi</html>", headers={"X-Page": "1"}),
+    "nothing": Reply(body=b""),
+    "a list": Reply(body=[]),
+    "null": Reply(body=None),
+    "endless digits": Reply(body=b'{"id": ' + b"9" * 6000 + b"}"),
+    "null inside": Reply(
+        body={
+            "message": None,
+            "content": None,
+            "choices": [{"index": 0, "message": None, "finish_reason": "stop"}],
+            "candidates": [{"content": None, "finishReason": "STOP"}],
+            "stop_reason": "end_turn",
+            "data": None,
+            "models": None,
+        }
+    ),
+}
+
+
+@EVERY_SERVICE
+@pytest.mark.parametrize("answer", ODD_ANSWERS)
+async def test_odd_answers_are_normal_errors(service: type[LLMProvider], answer: str) -> None:
+    with serve(lambda _: ODD_ANSWERS[answer]) as fake:
+        provider = connect(service, fake)
+        with pytest.raises(ProviderError) as caught:
+            await provider.detect_highlights(WINDOW, CONFIG)
+        assert caught.value.code in ("ai_bad_answer", "ai_refused")
+        # A list may also come out empty. Anything but another kind of exception is fine.
+        with contextlib.suppress(ProviderError):
+            await provider.list_models()
+
+
+@pytest.mark.parametrize("raw", ['{"clips": ' + "9" * 6000 + "}", '{"clips": ' + "[" * 100_000])
+def test_endless_values(raw: str) -> None:
+    with pytest.raises(BadAnswer):
+        parse_answer(raw, WINDOW)
+
+
+@EVERY_SERVICE
+@pytest.mark.parametrize(
+    "address", ["http://localhost:99999", "http://[::1", "localhost:11434", "ftp://x", "http://"]
+)
+async def test_impossible_addresses(service: type[LLMProvider], address: str) -> None:
+    provider = service("m", api_key="k", base_url=address)
+    with pytest.raises(ProviderError) as caught:
+        await provider.list_models()
+    assert caught.value.code == "ai_unreachable"
+
+
+@pytest.mark.parametrize("service", [AnthropicProvider, OpenAIProvider, GeminiProvider])
+async def test_a_key_that_cannot_be_sent(service: type[LLMProvider]) -> None:
+    with pytest.raises(ProviderError) as caught:
+        await service("m", api_key="sk-“quoted”").list_models()
+    assert caught.value.code == "ai_bad_key"
+
+
+@pytest.mark.parametrize(
+    ("module", "service"),
+    [
+        (anthropic_provider, AnthropicProvider),
+        (openai_provider, OpenAIProvider),
+        (gemini_provider, GeminiProvider),
+    ],
+)
+async def test_environment_variables_do_not_redirect_requests(
+    module: ModuleType, service: type[LLMProvider], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with (
+        serve(lambda _: Reply(body=SERVICES[service]())) as official,
+        serve(lambda _: Reply(500)) as elsewhere,
+    ):
+        monkeypatch.setattr(module, "DEFAULT_BASE_URL", official.url)
+        for name in (
+            "ANTHROPIC_BASE_URL",
+            "OPENAI_BASE_URL",
+            "GOOGLE_GEMINI_BASE_URL",
+            "GOOGLE_VERTEX_BASE_URL",
+        ):
+            monkeypatch.setenv(name, elsewhere.url)
+        monkeypatch.setenv("GOOGLE_GENAI_USE_VERTEXAI", "true")
+        monkeypatch.setenv("GOOGLE_GENAI_USE_ENTERPRISE", "true")
+        provider = service("some-model", api_key="k")
+        assert len(await provider.detect_highlights(WINDOW, CONFIG)) == 1
+    assert elsewhere.requests == []
+
+
+def test_the_official_addresses() -> None:
+    """The tests replace these, so nothing else would notice a mistake."""
+    assert anthropic_provider.DEFAULT_BASE_URL == "https://api.anthropic.com"
+    assert openai_provider.DEFAULT_BASE_URL == "https://api.openai.com/v1"
+    assert gemini_provider.DEFAULT_BASE_URL == "https://generativelanguage.googleapis.com"

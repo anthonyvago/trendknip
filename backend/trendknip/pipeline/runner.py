@@ -14,6 +14,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import wave
 from collections.abc import Callable, Coroutine
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -79,6 +80,11 @@ class JobWorkspace:
     def silences(self) -> Path:
         return self.root / "silences.json"
 
+    @property
+    def answers(self) -> Path:
+        """What an AI service answered per part of the transcript."""
+        return self.root / "answers"
+
 
 class PipelineRunner:
     """Executes one job."""
@@ -110,9 +116,11 @@ class PipelineRunner:
         files.remove_temporary(self.workspace.root)
         try:
             # Phase 4 puts a download stage in front, for sources without a file.
-            self._stage(Stage.PREPARE, self._prepare)
+            silences = self._stage(Stage.PREPARE, self._prepare)
             transcript = self._stage(Stage.TRANSCRIBE, self._transcribe)
-            clips = self._stage(Stage.HIGHLIGHTS, lambda: self._find_highlights(transcript))
+            clips = self._stage(
+                Stage.HIGHLIGHTS, lambda: self._find_highlights(transcript, silences)
+            )
             self._stage(Stage.REFRAME, lambda: self._reframe(clips, transcript))
             self._stage(Stage.CAPTIONS, self._choose_captions)
         except ffmpeg.Cancelled as exc:
@@ -151,12 +159,27 @@ class PipelineRunner:
 
     # -- stages ------------------------------------------------------------
 
-    def _prepare(self) -> None:
+    def _reuse[T](self, artifact: Path, load: Callable[[Path], T]) -> T | None:
+        """Load what an earlier run left behind, or None when that has to be made again.
+
+        A damaged file, for example after a power cut, is removed. Otherwise every
+        retry would run into it.
+        """
+        if not artifact.exists():
+            return None
+        try:
+            return load(artifact)
+        except Exception as exc:
+            log.warning("%s is damaged (%s); redoing it.", artifact.name, type(exc).__name__)
+            artifact.unlink(missing_ok=True)
+            return None
+
+    def _prepare(self) -> list[Silence]:
         source = Path(self.source.path)
         if not source.is_file():
             raise JobError("media_missing", "The source file is gone.")
 
-        if not self.workspace.audio.exists():
+        if self._reuse(self.workspace.audio, _check_wav) is None:
             prepare.extract_audio(
                 source,
                 self.workspace.audio,
@@ -164,18 +187,21 @@ class PipelineRunner:
                 on_progress=self._report,
                 cancelled=self.cancelled,
             )
-        if not self.workspace.silences.exists():
+        silences = self._reuse(self.workspace.silences, _load_silences)
+        if silences is None:
             silences = prepare.detect_silences(
                 self.workspace.audio,
                 duration_s=self.source.duration_s,
                 cancelled=self.cancelled,
             )
             files.write_text(self.workspace.silences, json.dumps([asdict(s) for s in silences]))
+        return silences
 
     def _transcribe(self) -> Transcript:
-        if self.workspace.transcript.exists():
-            transcript = Transcript.load(self.workspace.transcript)
-        else:
+        transcript = self._reuse(self.workspace.transcript, _load_transcript)
+        if transcript is None:
+            # Clips point at words by number, so they belong to one transcript.
+            store.replace_clips(self.job.id, [])
             transcript = self._new_transcript()
             transcript.save(self.workspace.transcript)
 
@@ -205,12 +231,10 @@ class PipelineRunner:
             cancelled=self.cancelled,
         )
 
-    def _find_highlights(self, transcript: Transcript) -> list[Clip]:
+    def _find_highlights(self, transcript: Transcript, silences: list[Silence]) -> list[Clip]:
         if existing := store.list_clips(self.job.id):
             return existing
 
-        raw = json.loads(self.workspace.silences.read_text(encoding="utf-8"))
-        silences = [Silence(**item) for item in raw]
         config = detection_config(self.settings)
 
         if self.job.provider == quick.PROVIDER_NAME:
@@ -218,7 +242,13 @@ class PipelineRunner:
         else:
             provider = build_provider(self.job.provider, self.settings)
             provider.check_ready()
-            detection = highlights.detect(transcript, provider, config, on_progress=self._report)
+            detection = highlights.detect(
+                transcript,
+                provider,
+                config,
+                results=self.workspace.answers,
+                on_progress=self._report,
+            )
             candidates = asyncio.run(self._until_cancelled(detection))
 
         clips = highlights.build_clips(
@@ -276,3 +306,24 @@ class PipelineRunner:
         except ValueError:
             self.settings.export.caption_style = ExportSettings().caption_style
             store.update_job(self.job.id, settings=self.settings.model_dump(mode="json"))
+
+
+def _check_wav(file: Path) -> Path:
+    """Compare what the header promises with what is there."""
+    with wave.open(str(file)) as audio:
+        promised = audio.getnframes() * audio.getnchannels() * audio.getsampwidth()
+    if promised == 0 or file.stat().st_size < promised:
+        raise ValueError("The file is incomplete.")
+    return file
+
+
+def _load_silences(file: Path) -> list[Silence]:
+    items = json.loads(file.read_text(encoding="utf-8"))
+    return [Silence(float(item["start"]), float(item["end"])) for item in items]
+
+
+def _load_transcript(file: Path) -> Transcript:
+    transcript = Transcript.load(file)
+    if not transcript.words:
+        raise ValueError("The transcript is empty.")
+    return transcript

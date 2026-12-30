@@ -16,7 +16,6 @@ Projects, jobs, clips, and exports are the real thing.
 from __future__ import annotations
 
 import json
-import os
 import re
 import time
 import wave
@@ -33,6 +32,7 @@ from trendknip.errors import JobCancelled
 from trendknip.pipeline import reframe
 from trendknip.pipeline.engines.faster_whisper import FasterWhisperEngine
 from trendknip.pipeline.transcript import Segment, Transcript, Word
+from trendknip.providers import anthropic_provider, gemini_provider, openai_provider
 
 SHRINK = 1000
 BYTES_PER_S = 400_000
@@ -305,11 +305,11 @@ _server = serve(lambda request: _SERVICES[request.path.split("/")[1]](request))
 
 def install() -> None:
     url = _server.__enter__().url
-    # The SDKs read these when the settings hold no address. Unlike an address in the
-    # settings, that leaves them cloud services for the rest of the app.
-    os.environ["ANTHROPIC_BASE_URL"] = f"{url}/anthropic"
-    os.environ["OPENAI_BASE_URL"] = f"{url}/openai/v1"
-    os.environ["GOOGLE_GEMINI_BASE_URL"] = f"{url}/gemini"
+    # Unlike an address in the settings, this leaves them cloud services for the rest of
+    # the app.
+    anthropic_provider.DEFAULT_BASE_URL = f"{url}/anthropic"
+    openai_provider.DEFAULT_BASE_URL = f"{url}/openai/v1"
+    gemini_provider.DEFAULT_BASE_URL = f"{url}/gemini"
     settings = config.load()
     settings.provider("ollama").base_url = f"{url}/ollama"
     config.save(settings)
