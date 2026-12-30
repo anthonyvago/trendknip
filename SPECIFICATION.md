@@ -369,7 +369,7 @@ Gekozen in besluit B1. De module botst met de voorwaarden uit 3.1. De app legt d
 
 **Techniek**
 
-- Gebruik `yt-dlp[default]` als Python-pakket, met `yt-dlp-ejs`. Lever Deno mee, versie 2.3.0 of nieuwer [23], met een vaste versie en hashcontrole.
+- Gebruik `yt-dlp[default]` als Python-pakket, met `yt-dlp-ejs`. Lever Deno mee, versie 2.3.0 of nieuwer [23], met een vaste versie en hashcontrole. Het onderdeel `mutagen` blijft weg: het is GPL en alleen nodig voor miniaturen in audiobestanden.
 - Beeldkwaliteit: maximaal 1080p, samengevoegd tot mp4. Alleen losse video's, geen playlists.
 - Eén download tegelijk, alleen na een klik van de gebruiker. De feed downloadt nooit op de achtergrond.
 - Bronbestanden worden standaard 14 dagen na de laatste export verwijderd. Dit is instelbaar.
@@ -380,6 +380,7 @@ Gekozen in besluit B1. De module botst met de voorwaarden uit 3.1. De app legt d
 De basiscode meldt dat YouTube in 2026 de meeste anonieme downloads met een botcontrole blokkeert [2]. Reken er dus op dat dit regelmatig gebeurt.
 
 - De app omzeilt geen botcontroles, inlogmuren, DRM of andere beveiliging. Neem de instelling `cookies_from_browser` uit de basiscode daarom niet over.
+- yt-dlp probeert bij een inlogmuur of leeftijdscontrole zelf andere YouTube-spelers. De app schakelt die omwegen uit.
 - Bij een weigering stopt de app na één poging. Hij toont de reden en biedt **Bestand kiezen** aan. De rechtenkeuze en de gegevens van de video blijven staan.
 - Privévideo's, video's voor leden en verwijderde video's geven elk een eigen melding.
 
@@ -674,6 +675,7 @@ CREATE TABLE source_rights (
   note TEXT, attribution TEXT,
   confirmed_at TEXT NOT NULL
 );
+ALTER TABLE sources ADD COLUMN large_confirmed INTEGER NOT NULL DEFAULT 0;  -- bevestiging uit 7.2
 
 CREATE TABLE quota_usage (
   day_pacific TEXT NOT NULL,

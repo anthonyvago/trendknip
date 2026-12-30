@@ -7,6 +7,30 @@ const errors: Record<keyof typeof nl, string> = {
   'error.keyring_unavailable':
     'Your key was not saved because the keyring of your computer is not available. Unlock it and try again.',
   'error.invalid_settings': 'This setting is not valid. Check the value.',
+  'error.source_not_found': 'This video is no longer in your projects.',
+  'error.rights_required': 'First choose which right you have to use this video.',
+  'error.file_required': 'This video has no file yet. Choose a file on your computer.',
+  'error.confirm_large': 'This is a large video. Confirm that you want to get it.',
+  'error.note_required': 'Describe how the maker gave permission.',
+  'error.license_not_cc':
+    'YouTube reports no Creative Commons licence for this video. Choose another right.',
+  'error.video_not_found': 'This video is no longer in the feed. Refresh the feed and try again.',
+  'error.file_present': 'This video already has a file.',
+  'error.file_mismatch':
+    'This file has a different length than the video your clips come from. Choose the original file.',
+  'error.youtube_refused': 'YouTube does not release this video. Choose a file on your computer.',
+  'error.video_private': 'This is a private video. Choose a file on your computer.',
+  'error.video_members_only':
+    'This video is only for members of the channel. Choose a file on your computer.',
+  'error.video_unavailable':
+    'This video is not available. It may have been removed or blocked in your country. Choose a file on your computer.',
+  'error.video_drm': 'This video is protected against copying. Choose a file on your computer.',
+  'error.video_age_restricted':
+    'This video has an age limit, so the app cannot get it. Choose a file on your computer.',
+  'error.video_is_live':
+    'This broadcast is still going or has yet to start. Try again when it is over, or choose a file.',
+  'error.download_failed':
+    'Getting the video did not work. Check your internet connection and try again, or choose a file.',
 }
 
 export default errors
