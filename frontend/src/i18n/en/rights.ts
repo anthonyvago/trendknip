@@ -1,5 +1,48 @@
 import type nl from '../nl/rights'
 
-const rights: Record<keyof typeof nl, string> = {}
+const rights: Record<keyof typeof nl, string> = {
+  'rights.title': 'Make clips from this video',
+  'rights.question': 'Why may you use this video?',
+  'rights.own': 'It is my own video',
+  'rights.own.help': 'You made it yourself.',
+  'rights.permission': 'I have permission',
+  'rights.permission.help': 'From the maker. Write down what shows this.',
+  'rights.creative_commons': 'The video is Creative Commons',
+  'rights.creative_commons.help': 'You may reuse it if you name the source.',
+  'rights.creative_commons.unavailable':
+    'According to YouTube, this video does not have that licence.',
+  'rights.none': 'No right, or I do not know',
+  'rights.none.help': 'You cannot make clips in that case.',
+  'rights.note': 'What shows the permission?',
+  'rights.note.example': 'For example: email of 12 December',
+  'rights.note.help': 'Needed to continue. This does not appear in your post.',
+  'rights.attribution': 'This credit will go with your clips:',
+  'rights.attribution.limits':
+    'The licence covers reuse of the video, not downloading it from YouTube.',
+  'rights.blocked':
+    'Without a right or permission the app does not look for highlights. Ask the maker for permission, or filter Discover on “Only Creative Commons”.',
+  'rights.people': 'Can people be recognised in the video? You may need their consent too.',
+  'rights.start': 'Find highlights',
+  'rights.starting': 'One moment…',
+  'rights.live': 'This broadcast has not ended yet. After that you can make clips from it.',
+  'rights.project': 'You already have a project of this video.',
+  'rights.project.open': 'Open project',
+
+  'rights.estimate':
+    'The app first gets the video: {duration}, about {size}. You have {free} free.',
+  'rights.import_off':
+    'Next, you choose the file of this video yourself. The app gets nothing from YouTube, because the import module is off.',
+  'rights.import_settings': 'About the import module',
+  'rights.large': 'Get a large video',
+  'rights.large.text':
+    'This video lasts {duration} and is about {size}. You have {free} free. Getting and processing it can take long.',
+  'rights.large.confirm': 'Get it anyway',
+  'rights.large.cancel': 'Cancel',
+  'rights.large.view': 'See the size',
+  'rights.file':
+    'Choose the file of this video on your computer. Your choice and the details of the video are saved.',
+  'rights.file.choose': 'Choose file',
+  'rights.file_type': 'Video or audio',
+}
 
 export default rights
