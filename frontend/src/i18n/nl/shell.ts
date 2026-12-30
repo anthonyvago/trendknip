@@ -2,6 +2,7 @@ const shell = {
   'app.name': 'TrendKnip',
 
   'nav.label': 'Hoofdmenu',
+  'nav.discover': 'Ontdekken',
   'nav.projects': 'Projecten',
   'nav.settings': 'Instellingen',
 

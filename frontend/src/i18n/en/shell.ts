@@ -4,6 +4,7 @@ const shell: Record<keyof typeof nl, string> = {
   'app.name': 'TrendKnip',
 
   'nav.label': 'Main menu',
+  'nav.discover': 'Discover',
   'nav.projects': 'Projects',
   'nav.settings': 'Settings',
 

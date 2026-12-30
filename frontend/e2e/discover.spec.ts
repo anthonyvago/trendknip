@@ -1,0 +1,224 @@
+import { expect, test, type Page } from '@playwright/test'
+
+import { fakeThumbnails } from './thumbnails'
+
+test.use({ locale: 'nl-NL' })
+test.beforeEach(({ page }) => fakeThumbnails(page))
+
+const cards = (page: Page) => page.getByRole('article')
+const scroller = (page: Page) => page.getByRole('main')
+const scrollTop = (page: Page) => scroller(page).evaluate((main) => main.scrollTop)
+
+async function openDiscover(page: Page) {
+  await page.goto('/')
+  await expect(cards(page).first()).toBeVisible()
+}
+
+/** Change what the backend reports about the feed. */
+const patchStatus = (page: Page, patch: object) =>
+  page.route('**/api/discover/status?**', async (route) => {
+    const response = await route.fetch()
+    await route.fulfill({ response, json: { ...(await response.json()), ...patch } })
+  })
+const emptyFeed = (page: Page) =>
+  page.route('**/api/discover/feed?**', async (route) => {
+    const response = await route.fetch()
+    await route.fulfill({ response, json: { items: [], next_cursor: null, total: 0 } })
+  })
+
+test('starts with the feed and names YouTube on every card', async ({ page }) => {
+  await openDiscover(page)
+  await expect(page.getByRole('navigation').getByRole('link').first()).toHaveText('Ontdekken')
+  const card = cards(page).first()
+  await expect(card).toContainText('18:42')
+  await expect(card).toContainText('geleden')
+  await expect(card).toContainText('Standaardlicentie')
+  await expect(card.getByRole('button', { name: /bekijken op YouTube/ })).toBeVisible()
+})
+
+test('filters the list and clears the filters', async ({ page }) => {
+  await openDiscover(page)
+  await page.getByLabel('Licentie').selectOption({ label: 'Alleen Creative Commons' })
+  await expect(cards(page).filter({ hasText: 'Standaardlicentie' })).toHaveCount(0)
+  await expect(cards(page).first()).toContainText('Creative Commons')
+  await page.getByRole('button', { name: 'Moestuin' }).click()
+  await expect(page.getByRole('button', { name: 'Moestuin' })).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: 'Filters wissen' }).click()
+  await expect(cards(page).filter({ hasText: 'Standaardlicentie' }).first()).toBeVisible()
+})
+
+test('loads more while scrolling and comes back to the same place', async ({ page }) => {
+  await openDiscover(page)
+  await expect(cards(page)).toHaveCount(24)
+  await cards(page).last().scrollIntoViewIfNeeded()
+  await expect.poll(() => cards(page).count()).toBeGreaterThan(24)
+
+  const card = cards(page).nth(25)
+  await card.scrollIntoViewIfNeeded()
+  const before = await scrollTop(page)
+  const title = await card.getByRole('link').innerText()
+  await card.getByRole('link').click()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(title)
+  await expect.poll(() => scrollTop(page)).toBe(0)
+  await page.getByRole('link', { name: 'Terug naar Ontdekken' }).click()
+  await expect.poll(() => scrollTop(page)).toBeCloseTo(before, -1)
+})
+
+test('keeps still while reading and shows new videos when asked', async ({ page }) => {
+  await openDiscover(page)
+  await scroller(page).evaluate((main) => (main.scrollTop = 300))
+  const card = cards(page).nth(3)
+  const before = await card.boundingBox()
+  await page.getByRole('button', { name: 'Nu bijwerken' }).dispatchEvent('click')
+  const bar = page.getByRole('button', { name: '12 nieuwe video’s' })
+  await expect(bar).toBeInViewport()
+  expect(await card.boundingBox()).toEqual(before)
+
+  await bar.click()
+  await expect(bar).toBeHidden()
+  await expect.poll(() => scrollTop(page)).toBe(0)
+})
+
+test('marks a video as seen only after it was in view', async ({ page }) => {
+  const seen: string[][] = []
+  page.on('request', (request) => {
+    if (request.url().endsWith('/discover/seen')) seen.push(request.postDataJSON().video_ids)
+  })
+  // A fresh batch, so there is something new whatever ran before.
+  await page.route('**/api/discover/feed?**', async (route) => {
+    const response = await route.fetch()
+    const feed = await response.json()
+    for (const video of feed.items) video.is_new = true
+    await route.fulfill({ response, json: feed })
+  })
+  await openDiscover(page)
+  await expect.poll(() => seen.length, { timeout: 8_000 }).toBe(1)
+  expect(seen[0]!.length).toBeGreaterThanOrEqual(3)
+  expect(seen[0]!.length).toBeLessThan(10)
+  await expect(cards(page).first()).toContainText('Nieuw')
+})
+
+test('hides a video and a channel in place, with undo', async ({ page }) => {
+  await openDiscover(page)
+  const first = page.getByRole('listitem').first()
+  const size = await first.boundingBox()
+  await first.getByRole('button', { name: 'Meer acties' }).click()
+  await page.getByRole('menuitem', { name: 'Verbergen', exact: true }).click()
+  await expect(first).toContainText('Deze video is verborgen.')
+  expect(await first.boundingBox()).toEqual(size)
+  await expect(first.getByRole('button', { name: 'Ongedaan maken' })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(first.getByRole('link')).toBeFocused()
+
+  await first.getByRole('button', { name: 'Meer acties' }).click()
+  await page.getByRole('menuitem', { name: 'Kanaal verbergen' }).click()
+  await expect(first).toContainText('Je ziet geen video’s meer van')
+  await first.getByRole('button', { name: 'Ongedaan maken' }).click()
+  await expect(first.getByRole('link')).toBeVisible()
+})
+
+test('keeps saved videos in their own list', async ({ page }) => {
+  await openDiscover(page)
+  const card = cards(page).nth(1)
+  const title = await card.getByRole('link').innerText()
+  await card.getByRole('button', { name: 'Bewaren' }).click()
+  await page.getByRole('button', { name: 'Bewaard', exact: true }).click()
+  await expect(cards(page)).toHaveCount(1)
+  await expect(cards(page).first()).toContainText(title)
+  await cards(page).first().getByRole('button', { name: 'Bewaren' }).click()
+  await page.getByRole('button', { name: 'Verborgen', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Je hebt niets verborgen' })).toBeVisible()
+})
+
+test('works with only the keyboard', async ({ page }) => {
+  await openDiscover(page)
+  const link = (index: number) => cards(page).nth(index).getByRole('link')
+  await link(0).focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(link(1)).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  await expect(link(4)).toBeFocused()
+
+  const more = cards(page).nth(4).getByRole('button', { name: 'Meer acties' })
+  await more.focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('menuitem').first()).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  await expect(page.getByRole('menuitem').nth(1)).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(more).toBeFocused()
+
+  await link(4).focus()
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/#\/discover\/.+/)
+})
+
+test('manages topics and offers a longer interval when there are too many', async ({ page }) => {
+  await openDiscover(page)
+  await page.getByRole('button', { name: '+ Onderwerp' }).click()
+  const dialog = page.getByRole('dialog')
+  for (let n = 3; n <= 10; n++) {
+    await dialog.getByLabel('Zoekterm').fill(`onderwerp ${n}`)
+    await page.keyboard.press('Enter')
+    await expect(dialog.getByRole('button', { name: `onderwerp ${n} pauzeren` })).toBeVisible()
+  }
+  await dialog.getByLabel('Zoekterm').fill('zonnepanelen')
+  await dialog.getByRole('button', { name: 'Onderwerp toevoegen' }).click()
+  await expect(dialog.getByRole('alert')).toContainText('passen er 10 onderwerpen')
+  await dialog.getByRole('button', { name: 'Elke 4 uur bijwerken en doorgaan' }).click()
+  await expect(dialog.getByRole('button', { name: 'zonnepanelen pauzeren' })).toBeVisible()
+  await expect(dialog.getByLabel('Onderwerpen bijwerken')).toHaveValue('4')
+
+  await dialog.getByRole('button', { name: 'zonnepanelen wijzigen' }).click()
+  await dialog.getByLabel('Naam').fill('Zon')
+  await dialog.getByRole('button', { name: 'Wijzigingen bewaren' }).click()
+  await dialog.getByRole('button', { name: 'Zon pauzeren' }).click()
+  await expect(dialog.getByRole('button', { name: 'Zon hervatten' })).toBeVisible()
+
+  for (const name of ['Zon', ...Array.from({ length: 8 }, (_, n) => `onderwerp ${n + 3}`)]) {
+    await dialog.getByRole('button', { name: `${name} verwijderen`, exact: true }).click()
+    await dialog.getByRole('button', { name: 'Verwijderen', exact: true }).first().click()
+    await expect(dialog.getByText(name, { exact: true })).toHaveCount(0)
+  }
+  await dialog.getByLabel('Onderwerpen bijwerken').selectOption('3')
+  await expect(dialog.getByLabel('Onderwerpen bijwerken')).toBeEnabled()
+})
+
+test('explains a channel that does not exist', async ({ page }) => {
+  await openDiscover(page)
+  await page.getByRole('button', { name: '+ Onderwerp' }).click()
+  await page.getByRole('button', { name: 'Kanalen', exact: true }).click()
+  await page.getByLabel('Kanaal', { exact: true }).fill('bestaat niet')
+  await page.getByRole('button', { name: 'Kanaal volgen' }).click()
+  await expect(page.getByRole('alert')).toContainText('Dit kanaal is niet gevonden')
+})
+
+test('says what to do without a key', async ({ page }) => {
+  await patchStatus(page, { has_key: false, last_synced_at: null })
+  await emptyFeed(page)
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Zie wat er nu populair is' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'YouTube-sleutel instellen' })).toBeVisible()
+})
+
+test('keeps the list when offline or out of searches', async ({ page }) => {
+  await patchStatus(page, { last_error: 'offline' })
+  await openDiscover(page)
+  await expect(page.getByText(/Je bent offline. Dit is de lijst van/)).toBeVisible()
+  await page.unroute('**/api/discover/status?**')
+  await patchStatus(page, { last_error: 'quota_exceeded' })
+  await page.reload()
+  await expect(page.getByText(/Bijwerken kan weer vanaf/)).toBeVisible()
+  await expect(cards(page).first()).toBeVisible()
+})
+
+test('shows a video in the official player', async ({ page }) => {
+  await openDiscover(page)
+  await cards(page).first().getByRole('link').click()
+  await expect(page.locator('iframe').contentFrame().getByText('Player')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Bekijk op YouTube' })).toBeVisible()
+  await expect(page.getByText('Standaard YouTube-licentie')).toBeVisible()
+
+  await page.goto('/#/discover/unknown')
+  await expect(page.getByRole('heading', { name: 'Deze video is er niet meer' })).toBeVisible()
+})

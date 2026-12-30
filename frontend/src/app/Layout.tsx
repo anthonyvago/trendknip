@@ -3,6 +3,7 @@ import { NavLink, Outlet } from 'react-router-dom'
 import { useI18n, type MessageKey } from '../i18n'
 
 const ITEMS: { to: string; label: MessageKey }[] = [
+  { to: '/discover', label: 'nav.discover' },
   { to: '/projects', label: 'nav.projects' },
   { to: '/settings', label: 'nav.settings' },
 ]
