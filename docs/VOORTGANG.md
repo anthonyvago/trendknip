@@ -7,7 +7,7 @@ Bijgewerkt bij elke fase. Het bouwplan staat in [SPECIFICATION.md, hoofdstuk 14]
 | 0. Basis | Klaar voor review | `claude/fase-0-basis` |
 | 1. Installeerbare app | Klaar voor review, nog te testen op macOS en Windows | `claude/fase-1-installeerbare-app` |
 | 2. Clips uit eigen bestanden | Klaar voor review, nog te testen op macOS en Windows | `claude/fase-2-clips` |
-| 3. Ontdekken | Nog te doen | |
+| 3. Ontdekken | Klaar voor review, nog te testen met een echte YouTube-sleutel | `claude/fase-3-ontdekken` |
 | 4. Van trend naar clip | Nog te doen | |
 | 5. Publiceren | Nog te doen | |
 | 6. Aanpassen | Nog te doen | |
@@ -58,6 +58,20 @@ Bijgewerkt bij elke fase. Het bouwplan staat in [SPECIFICATION.md, hoofdstuk 14]
 
 **Niet getest:** macOS, Windows, een echte AI-dienst, een NVIDIA-kaart en Nederlandse spraak van een echte stem.
 
+## Fase 3: Ontdekken
+
+**Af**
+
+- Feed met populaire video's, eigen onderwerpen en gevolgde kanalen, met filters, bewaren en verbergen
+- Bijwerken binnen het quotum van YouTube: hooguit 80 automatische zoekacties per dag, 20 voor "Nu bijwerken"
+- Gegevens van YouTube verdwijnen of verversen binnen 30 dagen, ook uit reservekopieën en een open venster
+- Videopagina met de officiële speler
+- Doorwerken in de achtergrond via het systeemvak, met automatisch herstel als de verwerking stopt
+
+**Getest op Linux:** met een nagebootste YouTube, ook over maanden gesimuleerde tijd, rond zomertijd en met een ingestorte verwerking.
+
+**Niet getest:** de echte YouTube-dienst en speler, het systeemvak op macOS en Windows.
+
 ## Wat de eigenaar moet doen
 
 - [ ] Pull requests in volgorde beoordelen en samenvoegen, te beginnen met fase 0
@@ -65,3 +79,5 @@ Bijgewerkt bij elke fase. Het bouwplan staat in [SPECIFICATION.md, hoofdstuk 14]
 - [ ] De installers zelf proberen op een Mac en op Windows
 - [ ] Vóór de eerste release: sleutelpaar voor updates maken en een openbare plek voor releases kiezen, zie [BOUWEN.md](BOUWEN.md#eenmalig-instellen)
 - [ ] Een eigen Nederlandse video verwerken en de transcriptie en clips beoordelen
+- [ ] Een YouTube-sleutel maken (de app legt uit hoe) en een paar dagen kijken of de feed zichzelf bijwerkt
+- [ ] Controleren of de YouTube-speler op een Mac en op Windows werkt
