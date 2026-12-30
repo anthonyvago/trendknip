@@ -11,6 +11,7 @@ import {
 } from '../../api/projects'
 import { Button, ErrorNote, PageHeader, ProgressBar } from '../../components/ui'
 import { useI18n, type MessageKey } from '../../i18n'
+import { AiNotice, noticeFor } from '../settings/AiNotice'
 import { nextStep } from './nextStep'
 import { useJobProgress } from './useJobProgress'
 
@@ -28,6 +29,8 @@ export function Progress({ job }: { job: Job }) {
   const { t } = useI18n()
   const cancel = useCancelJob()
   const retry = useRetryJob()
+  // A retry can use other settings than the first attempt, so it can need the notice too.
+  const notice = noticeFor(retry.error)
   const progress = useJobProgress(job)
   const stages: Stage[] = job.source?.type === 'youtube' ? ['download', ...STAGES] : STAGES
   const current = progress.stage ? stages.indexOf(progress.stage) : 0
@@ -79,7 +82,7 @@ export function Progress({ job }: { job: Job }) {
           ))}
         </ol>
       </div>
-      <ErrorNote error={cancel.error ?? retry.error} />
+      <ErrorNote error={cancel.error ?? (notice ? null : retry.error)} />
       <div>
         {isActive(job) ? (
           // Stopping can take a moment: the job runs on until it notices.
@@ -101,6 +104,13 @@ export function Progress({ job }: { job: Job }) {
           )
         )}
       </div>
+      {notice && (
+        <AiNotice
+          provider={notice}
+          onCancel={retry.reset}
+          onAccepted={() => retry.mutate(job.id)}
+        />
+      )}
     </div>
   )
 }

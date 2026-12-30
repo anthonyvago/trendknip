@@ -6,6 +6,7 @@ import { attachSubtitles, useStartJob, type Job, type Source } from '../../api/p
 import { useSettings } from '../../api/settings'
 import { Button, ErrorNote } from '../../components/ui'
 import { useI18n } from '../../i18n'
+import { AiNotice, noticeFor } from '../settings/AiNotice'
 import { methodName } from './method'
 
 /**
@@ -29,6 +30,8 @@ export function StartAnalysis({
     },
   })
   const method = settings.data?.active_provider
+  const notice = noticeFor(start.error)
+  const run = () => start.mutate(source.id, { onSuccess: onStarted })
 
   return (
     <div className="grid gap-5 text-sm">
@@ -58,15 +61,16 @@ export function StartAnalysis({
           {t('projects.subtitles.choose')}
         </Button>
       </div>
-      <ErrorNote error={subtitles.error ?? start.error} />
+      <ErrorNote error={subtitles.error ?? (notice ? null : start.error)} />
       <Button
         variant="primary"
         className="justify-self-end"
         disabled={start.isPending || subtitles.isPending}
-        onClick={() => start.mutate(source.id, { onSuccess: onStarted })}
+        onClick={run}
       >
         {t('projects.start')}
       </Button>
+      {notice && <AiNotice provider={notice} onCancel={start.reset} onAccepted={run} />}
     </div>
   )
 }

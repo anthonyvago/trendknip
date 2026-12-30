@@ -118,3 +118,36 @@ test('says what to do when there is nothing yet', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Begin met een video' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Video toevoegen' })).toHaveCount(1)
 })
+
+test('asks before the text of a video goes to an AI service', async ({ page, request }) => {
+  const backend = `http://127.0.0.1:${8737 + Number(process.env.TK_PORT_OFFSET ?? 0)}/api`
+  const headers = { 'X-TrendKnip-Token': 'dev-token-not-secret' }
+  const put = (path: string, data: object) => request.put(`${backend}${path}`, { headers, data })
+  await put('/settings/secrets/anthropic', { value: 'good-key' })
+  await put('/settings', {
+    active_provider: 'anthropic',
+    providers: { anthropic: { model: 'm' } },
+    general: { ai_notice_accepted: [] },
+  })
+  try {
+    await page.goto('/#/projects')
+    chooseFile(page, 'Lang verhaal.mp4')
+    await page.getByRole('button', { name: 'Video toevoegen' }).click()
+    const start = page
+      .getByRole('dialog', { name: 'Lang verhaal' })
+      .getByRole('button', { name: 'Highlights zoeken' })
+    await start.click()
+
+    const notice = page.getByRole('dialog', { name: 'De tekst van je video gaat naar buiten' })
+    await notice.getByRole('button', { name: 'Annuleren' }).click()
+    await expect(page.getByRole('progressbar')).toHaveCount(0)
+
+    await start.click()
+    await notice.getByRole('button', { name: 'Begrepen' }).click()
+    await expect(page.getByRole('region', { name: 'Transcript' })).toBeVisible({
+      timeout: ANALYSIS_MS,
+    })
+  } finally {
+    await put('/settings', { active_provider: 'quick' })
+  }
+})
