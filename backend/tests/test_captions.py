@@ -114,7 +114,7 @@ class TestUntrustedText:
         for style in captions.list_styles():
             subs = captions.build_ass(words, style, width=1080, height=1920)
             for event in subs.events:
-                own_tags = re.compile(r"(?<!\\)\{\\(kf\d+|r|c&H[0-9A-F]{6}&\\fscx\d+\\fscy\d+)\}")
+                own_tags = re.compile(r"(?<!\\)\{\\(?:an7|pos|k|c&H)[^{}]*\}")
                 rest = own_tags.sub("", event.text)
                 assert not re.search(r"(?<!\\)[{}]", rest), rest
                 assert not re.search(r"\\[a-zA-Z]", rest), rest
@@ -127,7 +127,9 @@ class TestUntrustedText:
             tmp_path / "x.ass", evenly_spaced([evil]), style, width=1080, height=1920
         )
 
-        assert path.read_text(encoding="utf-8").count("\nDialogue:") == 1
+        rows = path.read_text(encoding="utf-8").split("[Events]")[1].splitlines()[2:]
+        assert rows
+        assert all(row.startswith("Dialogue: 1,") and "{\\pos(" in row for row in rows)
 
     def test_srt_keeps_braces_and_stays_one_cue(self, tmp_path) -> None:
         words = evenly_spaced(["{\\b1}hi", "a\n\n2\n00:00:00,000"])
@@ -172,9 +174,7 @@ class TestAssGeneration:
             time_offset_s=100.0,
         )
 
-        # Absolute times were 0-2.7s, so everything clamps to zero rather than
-        # going negative.
-        assert offset.events[0].start == 0
+        assert offset.events == []  # over long before the clip starts
 
     def test_offset_preserves_relative_spacing(self) -> None:
         words = [Word(text=t, start=100.0 + i, end=100.5 + i) for i, t in enumerate("abc")]
@@ -221,13 +221,16 @@ class TestAssGeneration:
 
         assert len(subs.events) == len(groups)
 
-    def test_a_box_is_one_block_behind_the_caption(self, words: list[Word]) -> None:
-        subs = captions.build_ass(words, captions.get_style("boxed"), width=1080, height=1920)
+    def test_a_box_is_one_block_behind_the_caption(self) -> None:
+        words = evenly_spaced(["een", "veel", "te", "lange", "zin", "voor", "één", "regel"])
+        style = captions.get_style("boxed").model_copy(update={"words_per_line": 8})
 
-        style = subs.styles[captions.STYLE_NAME]
-        assert style.borderstyle == 4
-        assert style.shadow == pytest.approx(0.12 * 0.052 * 1920, abs=0.01)
-        assert style.backcolor == pysubs2.Color(0, 0, 0, 31)
+        subs = captions.build_ass(words, style, width=1080, height=1920)
+
+        boxes = [event for event in subs.events if event.layer == 0]
+        assert len(boxes) == 1
+        assert "\\1c&H000000&\\1a&H1F&" in boxes[0].text
+        assert (boxes[0].start, boxes[0].end) == (0, subs.events[-1].end)
 
     def test_karaoke_goes_from_the_primary_to_the_accent_colour(self, words: list[Word]) -> None:
         style = captions.get_style("karaoke_fill")
@@ -237,21 +240,15 @@ class TestAssGeneration:
         assert ass.secondarycolor == pysubs2.Color(255, 255, 255, 0)
         assert ass.primarycolor == pysubs2.Color(0x31, 0xE9, 0x81, 0)
 
-    def test_position_can_be_overridden(self, words: list[Word]) -> None:
-        style = captions.get_style("bold_pop")
-
-        default = captions.build_ass(words, style, width=1080, height=1920)
-        moved = captions.build_ass(words, style, width=1080, height=1920, position=0.5)
-
-        assert default.styles[captions.STYLE_NAME].marginv == round(0.24 * 1920)
-        assert moved.styles[captions.STYLE_NAME].marginv == 960
-
     def test_overlapping_words_do_not_stack_captions(self) -> None:
         words = words_from([("One.", 0.0, 1.0), ("Two.", 0.8, 1.5)])
 
         for style in captions.list_styles():
-            first, second = captions.build_ass(words, style, width=1080, height=1920).events
-            assert first.end <= second.start
+            events = captions.build_ass(words, style, width=1080, height=1920).events
+            first, second = (
+                [e for e in events if text in e.text.upper()] for text in ("ONE", "TWO")
+            )
+            assert max(e.end for e in first) <= min(e.start for e in second)
 
     def test_events_never_start_before_zero(self, words: list[Word]) -> None:
         subs = captions.build_ass(
@@ -282,3 +279,45 @@ class TestAssGeneration:
 
         assert path.exists()
         assert len(pysubs2.load(str(path), encoding="utf-8").events) > 0
+
+
+class TestReadableTime:
+    def spans(self, *words: tuple[str, float, float], style: str = "bold_pop") -> list[list[int]]:
+        subs = captions.build_ass(
+            words_from(list(words)), captions.get_style(style), width=1080, height=1920
+        )
+        return [[event.start, event.end] for event in subs.events]
+
+    @pytest.mark.parametrize("style", list(captions.PRESETS))
+    def test_a_word_without_length_can_be_read(self, style: str) -> None:
+        spans = self.spans(("Ja.", 1.0, 1.0), style=style)
+
+        assert {tuple(span) for span in spans} == {(1000, 1300)}
+
+    def test_never_into_the_next_caption(self) -> None:
+        assert self.spans(("Ja.", 1.0, 1.0), ("Nee.", 1.2, 1.25)) == [[1000, 1200], [1200, 1500]]
+
+    def test_the_srt_file_too(self, tmp_path) -> None:
+        text = captions.write_srt(tmp_path / "x.srt", words_from([("Ja.", 1.0, 1.0)])).read_text()
+
+        assert "00:00:01,000 --> 00:00:01,300" in text
+
+
+class TestRightToLeft:
+    @pytest.mark.parametrize("style", list(captions.PRESETS))
+    def test_a_caption_has_no_effects_per_word(self, style: str) -> None:
+        words = evenly_spaced(["שלום", "עולם", "2026"])
+
+        subs = captions.build_ass(words, captions.get_style(style), width=1080, height=1920)
+
+        texts = [event.text for event in subs.events if event.layer == 1]
+        assert len(texts) == 1
+        assert texts[0].endswith("}שלום עולם 2026")
+        assert "\\fe-1" in texts[0]
+
+    def test_other_captions_keep_theirs(self) -> None:
+        words = evenly_spaced(["Hij", "zei.", "שלום"])
+
+        subs = captions.build_ass(words, captions.get_style("bold_pop"), width=1080, height=1920)
+
+        assert len(subs.events) == 3

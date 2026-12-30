@@ -157,6 +157,8 @@ const errors = {
   'error.export_changed':
     'De video die je koos is weg, of de clip is daarna gewijzigd. Publiceer de clip opnieuw.',
   'error.already_published': 'Dit bericht staat al online. Verwijder het op het platform zelf.',
+  'error.faces_unavailable':
+    'De app kan nu geen gezichten zoeken, dus het kader staat in het midden. Controleer je internetverbinding en open de clip opnieuw, of kies zelf een kader.',
 }
 
 export default errors

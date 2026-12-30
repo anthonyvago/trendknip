@@ -71,10 +71,11 @@ class ExportSettings(BaseModel):
     ratio: Literal["9:16", "1:1", "16:9"] = "9:16"
     caption_style: str = "bold_pop"
     #: Integrated loudness target in LUFS. -14 is the de-facto platform standard.
-    loudness_lufs: float = -14.0
+    loudness_lufs: float = Field(default=-14.0, ge=-30, le=-8)
     #: Use h264_nvenc when the hardware supports it. Falls back to libx264.
     prefer_hardware_encoder: bool = True
-    crf: int = 18
+    #: Quality of the picture for libx264. Lower is better and larger.
+    crf: int = Field(default=18, ge=12, le=32)
     #: Also write a .srt sidecar next to each exported clip.
     write_srt: bool = False
     #: Folder for finished clips. None means the exports folder in the data directory.

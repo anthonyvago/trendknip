@@ -149,6 +149,8 @@ const errors: Record<keyof typeof nl, string> = {
   'error.export_changed':
     'The video you chose is gone, or the clip was changed since. Publish the clip again.',
   'error.already_published': 'This post is already online. Remove it on the platform itself.',
+  'error.faces_unavailable':
+    'The app cannot look for faces right now, so the frame is in the centre. Check your internet connection and open the clip again, or choose a frame yourself.',
 }
 
 export default errors
