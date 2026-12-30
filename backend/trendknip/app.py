@@ -19,6 +19,9 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from . import __version__, db, paths
 from .api import api_router
+from .db import feed_store
+from .discover import planning
+from .discover.service import feed_service
 from .jobs.events import broker
 from .jobs.queue import queue
 from .security import TOKEN_HEADER, Security, SecurityMiddleware
@@ -33,6 +36,8 @@ ENV_NO_WORKER = "TRENDKNIP_NO_WORKER"
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     paths.ensure_layout()
     db.init()
+    # Before the first answer, so data that expired while the app was closed is never shown.
+    feed_store.cleanup(planning.now_utc())
     broker.bind_loop(asyncio.get_running_loop())
 
     # Running without a worker makes API tests deterministic: jobs stay queued
@@ -40,11 +45,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     worker_enabled = os.environ.get(ENV_NO_WORKER) != "1"
     if worker_enabled:
         await queue.start()
+        feed_service.start()
 
     log.info("TrendKnip backend %s ready.", __version__)
     try:
         yield
     finally:
+        await feed_service.stop()
         if worker_enabled:
             await queue.stop()
 

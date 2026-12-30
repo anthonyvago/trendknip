@@ -13,9 +13,11 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
+import fake_youtube
+
 from trendknip import config, server
 
-FAKES: list[Callable[[], None]] = []
+FAKES: list[Callable[[], None]] = [fake_youtube.install]
 
 
 class MemoryKeyring:
