@@ -134,7 +134,7 @@ def list_sources(*, enabled_only: bool = False) -> list[FeedSource]:
     where = "WHERE enabled" if enabled_only else ""
     with connection() as conn:
         rows = conn.execute(
-            f"SELECT * FROM feed_sources {where} ORDER BY kind <> 'popular', created_at, id"  # noqa: S608
+            f"SELECT * FROM feed_sources {where} ORDER BY kind <> 'popular', created_at, rowid"  # noqa: S608
         ).fetchall()
     return [_source(row) for row in rows]
 
