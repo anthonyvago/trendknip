@@ -2,27 +2,28 @@
 
 Pipeline for one clip:
 
-1. Split into shots. Crop paths never interpolate across a cut.
-2. Sample face landmarks across the clip.
-3. Link observations into per-person tracks.
-4. Map diarized speakers onto tracks once, then let turn boundaries drive framing.
-5. Per shot, pick a strategy — TRACK, WIDE, or GENERAL.
-6. Build a raw crop path, smooth it, and emit segments.
+1. Split into shots. Every cut gets its own framing, and nothing moves across it.
+2. Sample face landmarks across the clip, and link them into people per shot.
+3. Per shot, choose whom to show and when to change (``speaker.py``).
+4. Find the calmest movement that keeps that person in the picture (``camera.py``).
 
 The quality bar is "never jarring": no visible jitter, no cut-off faces, the
 speaker on screen for essentially all of their speaking time. Every default here
 is biased toward stillness — a locked frame that is slightly off-centre beats a
-frame that is always correct and always moving.
+frame that is always correct and always moving. ``tests/framing_scenes.py`` measures it.
 """
 
 from __future__ import annotations
 
 import logging
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import replace
 from pathlib import Path
 
+import numpy as np
+
 from ..transcript import Transcript
+from . import camera
 from .croppath import (
     CropKeyframe,
     CropPath,
@@ -32,11 +33,10 @@ from .croppath import (
     decimate,
     target_crop_size,
 )
-from .faces import FaceDetectionUnavailable, FaceObservation, sample_faces
+from .faces import DEFAULT_SAMPLE_FPS, FaceDetectionUnavailable, FaceObservation, sample_faces
 from .scenes import Shot, detect_shots
-from .smoothing import SmoothingConfig, smooth_series
-from .speaker import assign_speakers, map_tracks_to_speakers
-from .tracker import FaceTrack, build_tracks
+from .speaker import Subject, choose_subjects
+from .tracker import build_tracks
 
 log = logging.getLogger(__name__)
 
@@ -44,7 +44,6 @@ __all__ = [
     "CropPath",
     "CropSegment",
     "FaceDetectionUnavailable",
-    "ReframeConfig",
     "Strategy",
     "build_crop_path",
 ]
@@ -54,22 +53,21 @@ __all__ = [
 #: composed without leaving the chin tight to the bottom edge.
 EYE_LINE_RATIO = 0.38
 
-#: A face wider than this fraction of the crop is already a close-up; don't
-#: track it, lock the frame.
-LOCK_IF_FACE_WIDER_THAN = 0.55
-
-#: If detected faces span more than this fraction of the crop width, no crop can
-#: hold them and we fall back to a fitted (blurred-background) frame.
-FIT_IF_SPREAD_EXCEEDS = 0.95
+#: If faces together span more than this fraction of the crop, no crop can hold them
+#: and the whole frame is shown (over a blurred background).
+MAX_SPREAD = 0.9
 
 #: A crop that keeps this much of the source leaves nothing to choose.
 ALREADY_FITS = 0.98
 
+#: Below this the picture stands still: moving would look like a mistake.
+MIN_MOVING_S = 0.8
 
-@dataclass
-class ReframeConfig:
-    sample_fps: float = 5.0
-    smoothing: SmoothingConfig = field(default_factory=SmoothingConfig)
+#: A change of framing smaller than this part of the picture is left out.
+SMALL_JUMP = 0.05
+
+#: Images and cuts have times that are rounded differently.
+ROUNDING_S = 0.001
 
 
 def build_crop_path(
@@ -80,7 +78,6 @@ def build_crop_path(
     source_size: tuple[int, int],
     aspect: tuple[int, int],
     transcript: Transcript | None = None,
-    config: ReframeConfig | None = None,
     cancelled: Callable[[], bool] | None = None,
 ) -> CropPath:
     """Compute the crop path for one clip. Without faces it is a centred crop.
@@ -90,13 +87,12 @@ def build_crop_path(
     Preconditions:
         video exists; 0 <= start_s < end_s <= source duration.
     """
-    config = config or ReframeConfig()
     duration = end_s - start_s
     source_w, source_h = source_size
-    crop_w, crop_h = target_crop_size(source_w, source_h, *aspect)
+    crop = target_crop_size(source_w, source_h, *aspect)
     centred = centre_crop(source_w, source_h, duration, aspect_w=aspect[0], aspect_h=aspect[1])
 
-    if crop_w * crop_h > ALREADY_FITS * source_w * source_h:
+    if crop[0] * crop[1] > ALREADY_FITS * source_w * source_h:
         return centred
 
     observations = sample_faces(
@@ -105,279 +101,123 @@ def build_crop_path(
         end_s=end_s,
         width=source_w,
         height=source_h,
-        sample_fps=config.sample_fps,
         cancelled=cancelled,
     )
     if not observations:
         return centred
 
-    tracks = build_tracks(observations)
     shots = detect_shots(video, start_s=start_s, end_s=end_s, cancelled=cancelled)
-
-    turns = _clip_relative_turns(transcript, start_s, end_s)
-    speaker_map = map_tracks_to_speakers(tracks, turns) if turns else {}
-
+    speech = _speech(transcript, start_s, end_s) if transcript else None
     segments: list[CropSegment] = []
     for shot in shots:
-        segments.extend(
-            _segments_for_shot(
-                shot,
-                tracks=tracks,
-                turns=turns,
-                speaker_map=speaker_map,
-                source_w=source_w,
-                source_h=source_h,
-                crop_w=crop_w,
-                crop_h=crop_h,
-                config=config,
-            )
-        )
-    if not segments:
-        return centred
+        seen = [o for o in observations if shot.start_s <= o.t + ROUNDING_S < shot.end_s]
+        subjects = _subjects(shot, seen, crop, speech)
+        for subject in subjects:
+            if subject.tracks or not segments or shot.duration_s > 1 / DEFAULT_SAMPLE_FPS:
+                segments.append(_segment(subject, source_size, crop))
+                _keep_still(segments)
+            else:
+                # Too short to have been looked at, such as a flash. Nobody will see it.
+                segments.append(_hold(segments[-1], subject))
 
-    # The segments must cover the clip exactly, without a gap or an overlap.
-    segments[0].start_s = 0.0
-    segments[-1].end_s = duration
-    for index in range(len(segments) - 1):
-        segments[index].end_s = segments[index + 1].start_s
-
-    segments = [s for s in segments if s.duration_s > 0.01]
-    log.info("Framed a clip in %d segment(s).", len(segments))
+    log.info("Framed a clip of %d shot(s) in %d segment(s).", len(shots), len(segments))
     return CropPath(source_width=source_w, source_height=source_h, segments=segments)
 
 
-def _clip_relative_turns(
-    transcript: Transcript | None, start_s: float, end_s: float
-) -> list[tuple[str, float, float]]:
-    """Rebase diarization turns onto the clip's timeline, dropping non-overlapping ones."""
-    if transcript is None or not transcript.has_diarization:
-        return []
-
-    turns: list[tuple[str, float, float]] = []
-    for speaker, turn_start, turn_end in transcript.speaker_turns():
-        overlap_start = max(turn_start, start_s)
-        overlap_end = min(turn_end, end_s)
-        if overlap_end > overlap_start:
-            turns.append((speaker, overlap_start - start_s, overlap_end - start_s))
-    return turns
+def _speech(transcript: Transcript, start_s: float, end_s: float) -> list[tuple[float, float]]:
+    """When something is said, in seconds since the start of the clip."""
+    return [
+        (word.start - start_s, word.end - start_s)
+        for word in transcript.words
+        if word.end > start_s and word.start < end_s
+    ]
 
 
-def _segments_for_shot(
+def _subjects(
     shot: Shot,
-    *,
-    tracks: list[FaceTrack],
-    turns: list[tuple[str, float, float]],
-    speaker_map: dict[str, FaceTrack],
-    source_w: int,
-    source_h: int,
-    crop_w: int,
-    crop_h: int,
-    config: ReframeConfig,
-) -> list[CropSegment]:
-    assignments = assign_speakers(
-        tracks,
-        shot_start_s=shot.start_s,
-        shot_end_s=shot.end_s,
-        turns=turns,
-        speaker_map=speaker_map,
-    )
-
-    segments: list[CropSegment] = []
-    for assignment in assignments:
-        visible = [
-            t for t in tracks if t.observations_between(assignment.start_s, assignment.end_s)
-        ]
-
-        if assignment.track is not None:
-            segments.append(
-                _track_segment(
-                    assignment.track,
-                    start_s=assignment.start_s,
-                    end_s=assignment.end_s,
-                    source_w=source_w,
-                    source_h=source_h,
-                    crop_w=crop_w,
-                    crop_h=crop_h,
-                    config=config,
-                )
-            )
-        elif visible:
-            segments.append(
-                _wide_segment(
-                    visible,
-                    start_s=assignment.start_s,
-                    end_s=assignment.end_s,
-                    source_w=source_w,
-                    source_h=source_h,
-                    crop_w=crop_w,
-                    crop_h=crop_h,
-                )
-            )
-        else:
-            segments.append(
-                _general_segment(
-                    start_s=assignment.start_s,
-                    end_s=assignment.end_s,
-                    source_w=source_w,
-                    source_h=source_h,
-                    crop_w=crop_w,
-                    crop_h=crop_h,
-                )
-            )
-
-    return segments
+    seen: list[FaceObservation],
+    crop: tuple[int, int],
+    speech: list[tuple[float, float]] | None,
+) -> list[Subject]:
+    # In a short shot even one sighting has to do.
+    images = shot.duration_s * DEFAULT_SAMPLE_FPS
+    tracks = build_tracks(seen, min_sightings=3 if images >= 6 else 1)
+    room = (crop[0] * MAX_SPREAD, crop[1] * MAX_SPREAD)
+    return choose_subjects(shot, tracks, room=room, speech=speech)
 
 
-def _track_segment(
-    track: FaceTrack,
-    *,
-    start_s: float,
-    end_s: float,
-    source_w: int,
-    source_h: int,
-    crop_w: int,
-    crop_h: int,
-    config: ReframeConfig,
-) -> CropSegment:
-    """Frame a single subject, tracking them or locking on if they barely move."""
-    observations = track.observations_between(start_s, end_s)
-    if not observations:
-        return _general_segment(
-            start_s=start_s,
-            end_s=end_s,
-            source_w=source_w,
-            source_h=source_h,
-            crop_w=crop_w,
-            crop_h=crop_h,
-        )
-
-    raw = [
-        (
-            o.t,
-            _clamp(o.cx - crop_w / 2, 0, source_w - crop_w),
-            _clamp(o.eye_y - EYE_LINE_RATIO * crop_h, 0, source_h - crop_h),
-        )
-        for o in observations
-    ]
-
-    mean_face_width = sum(o.width for o in observations) / len(observations)
-    # Both directions: a wide crop out of a portrait video moves up and down.
-    travel = max(
-        max(item[axis] for item in raw) - min(item[axis] for item in raw) for axis in (1, 2)
-    )
-
-    # A close-up, or a subject who barely moves, is better locked than tracked.
-    should_lock = (
-        mean_face_width > crop_w * LOCK_IF_FACE_WIDER_THAN or travel < config.smoothing.dead_zone_px
-    )
-
-    if should_lock or len(raw) < 3:
-        x = sum(item[1] for item in raw) / len(raw)
-        y = sum(item[2] for item in raw) / len(raw)
-        keyframes = [CropKeyframe(t=start_s, x=x, y=y)]
-    else:
-        xs = smooth_series([(t, x) for t, x, _ in raw], config.smoothing)
-        ys = smooth_series([(t, y) for t, _, y in raw], config.smoothing)
-        keyframes = [CropKeyframe(t=t, x=x, y=y) for (t, x), (_, y) in zip(xs, ys, strict=True)]
-        # Anchor the ends so the expression covers the whole segment.
-        if keyframes[0].t > start_s:
-            keyframes.insert(0, CropKeyframe(start_s, keyframes[0].x, keyframes[0].y))
-        if keyframes[-1].t < end_s:
-            keyframes.append(CropKeyframe(end_s, keyframes[-1].x, keyframes[-1].y))
-        keyframes = decimate(keyframes)
-
-    return CropSegment(
-        start_s=start_s,
-        end_s=end_s,
-        width=crop_w,
-        height=crop_h,
-        keyframes=keyframes,
-        strategy=Strategy.TRACK,
+def _hold(previous: CropSegment, subject: Subject) -> CropSegment:
+    last = previous.keyframes[-1]
+    return replace(
+        previous,
+        start_s=subject.start_s,
+        end_s=subject.end_s,
+        keyframes=[replace(last, t=subject.start_s)],
     )
 
 
-def _wide_segment(
-    visible: list[FaceTrack],
-    *,
-    start_s: float,
-    end_s: float,
-    source_w: int,
-    source_h: int,
-    crop_w: int,
-    crop_h: int,
-) -> CropSegment:
-    """Hold several faces at once — locked, never panning.
+def _keep_still(segments: list[CropSegment]) -> None:
+    """Undo a change of framing that is so small that it looks like a mistake.
 
-    Panning between two people who are both on screen is the most obviously
-    robotic thing an auto-reframer does. If they fit, lock on their centroid; if
-    they don't, fit the whole frame rather than cutting someone out.
+    Mostly after a flash, which looks like a cut while the same person sits there.
     """
-    observations: list[FaceObservation] = [
-        o for track in visible for o in track.observations_between(start_s, end_s)
-    ]
-    if not observations:
-        return _general_segment(
-            start_s=start_s,
-            end_s=end_s,
-            source_w=source_w,
-            source_h=source_h,
-            crop_w=crop_w,
-            crop_h=crop_h,
-        )
+    if len(segments) < 2:
+        return
+    previous, segment = segments[-2:]
+    old, new = previous.keyframes[-1], segment.keyframes[0]
+    if (
+        segment.is_static
+        and segment.fit == previous.fit
+        and abs(new.x - old.x) < SMALL_JUMP * segment.width
+        and abs(new.y - old.y) < SMALL_JUMP * segment.height
+    ):
+        segment.keyframes = [replace(old, t=segment.start_s)]
 
-    left = min(o.left for o in observations)
-    right = max(o.right for o in observations)
-    height = max(o.bottom for o in observations) - min(o.top for o in observations)
 
-    if right - left > crop_w * FIT_IF_SPREAD_EXCEEDS or height > crop_h * FIT_IF_SPREAD_EXCEEDS:
-        return CropSegment(
-            start_s=start_s,
-            end_s=end_s,
-            width=source_w,
-            height=source_h,
-            keyframes=[CropKeyframe(t=start_s, x=0.0, y=0.0)],
-            strategy=Strategy.WIDE,
-            fit=True,
-        )
+def _segment(subject: Subject, source: tuple[int, int], crop: tuple[int, int]) -> CropSegment:
+    """Frame one person or a group, moving along if needed."""
+    centre = CropKeyframe(subject.start_s, (source[0] - crop[0]) / 2, (source[1] - crop[1]) / 2)
+    segment = CropSegment(subject.start_s, subject.end_s, *crop, [centre])
+    if not subject.tracks:
+        return segment
 
-    centre_x = (left + right) / 2
-    eye_y = sum(o.eye_y for o in observations) / len(observations)
+    count = max(2, round((subject.end_s - subject.start_s) / camera.STEP_S) + 1)
+    times = np.linspace(subject.start_s, subject.end_s, count)
+    left, right = _outline(subject, times, "left", "right")
+    top, bottom = _outline(subject, times, "top", "bottom")
+    segment.strategy = Strategy.TRACK if len(subject.tracks) == 1 else Strategy.WIDE
 
-    return CropSegment(
-        start_s=start_s,
-        end_s=end_s,
-        width=crop_w,
-        height=crop_h,
-        keyframes=[
-            CropKeyframe(
-                t=start_s,
-                x=_clamp(centre_x - crop_w / 2, 0, source_w - crop_w),
-                y=_clamp(eye_y - EYE_LINE_RATIO * crop_h, 0, source_h - crop_h),
-            )
-        ],
-        strategy=Strategy.WIDE,
+    if segment.strategy is Strategy.WIDE:
+        too_wide = (right - left > crop[0] * MAX_SPREAD) | (bottom - top > crop[1] * MAX_SPREAD)
+        if too_wide.mean() > 0.1:
+            segment.width, segment.height = source
+            segment.keyframes = [CropKeyframe(subject.start_s, 0.0, 0.0)]
+            segment.fit = True
+            return segment
+
+    eyes = np.mean([track.edges(times, "eye_y", "eye_y")[0] for track in subject.tracks], axis=0)
+    xs = _path((left + right - crop[0]) / 2, left, right, crop[0], source[0])
+    ys = _path(eyes - EYE_LINE_RATIO * crop[1], top, bottom, crop[1], source[1])
+    segment.keyframes = decimate(
+        [CropKeyframe(float(t), float(x), float(y)) for t, x, y in zip(times, xs, ys, strict=True)]
     )
+    return segment
 
 
-def _general_segment(
-    *,
-    start_s: float,
-    end_s: float,
-    source_w: int,
-    source_h: int,
-    crop_w: int,
-    crop_h: int,
-) -> CropSegment:
-    """No usable face — centre crop."""
-    return CropSegment(
-        start_s=start_s,
-        end_s=end_s,
-        width=crop_w,
-        height=crop_h,
-        keyframes=[CropKeyframe(t=start_s, x=(source_w - crop_w) / 2, y=(source_h - crop_h) / 2)],
-        strategy=Strategy.GENERAL,
-    )
+def _outline(
+    subject: Subject, times: np.ndarray, first: str, last: str
+) -> tuple[np.ndarray, np.ndarray]:
+    """The edges around everyone in the group."""
+    edges = [track.edges(times, first, last) for track in subject.tracks]
+    return np.min([low for low, _ in edges], axis=0), np.max([high for _, high in edges], axis=0)
 
 
-def _clamp(value: float, low: float, high: float) -> float:
-    return max(low, min(value, high)) if high > low else max(0.0, low)
+def _path(
+    ideal: np.ndarray, near: np.ndarray, far: np.ndarray, extent: int, length: int
+) -> np.ndarray:
+    room = length - extent
+    if room <= 0:
+        return np.zeros(len(ideal))
+    if len(ideal) <= MIN_MOVING_S / camera.STEP_S:
+        ideal, near, far = (np.full(len(ideal), np.median(v)) for v in (ideal, near, far))
+    return camera.follow(ideal, near, far, extent=extent, room=room)

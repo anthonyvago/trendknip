@@ -1,4 +1,4 @@
-import type { Framing, Ratio } from '../../api/clips'
+import type { CropPath, Framing, Ratio } from '../../api/clips'
 import { useI18n } from '../../i18n'
 import type { Frame } from './captions/layout'
 import { Choice } from './Choice'
@@ -11,12 +11,15 @@ export function FramingSettings({
   framing,
   ratio,
   source,
+  warning,
   onFraming,
   onRatio,
 }: {
   framing: Framing
   ratio: Ratio
   source: Frame
+  /** Why the automatic framing is not what it should be. */
+  warning: CropPath['warning']
   onFraming: (framing: Framing) => void
   onRatio: (ratio: Ratio) => void
 }) {
@@ -44,9 +47,15 @@ export function FramingSettings({
         onChange={(mode) => onFraming({ ...framing, mode })}
         options={MODES.map((mode) => ({ value: mode, label: t(`editor.framing.${mode}`) }))}
       />
-      <p className="text-xs text-muted">
-        {t(fixed ? 'editor.framing.fixed' : `editor.framing.${framing.mode}.help`)}
-      </p>
+      {warning && framing.mode === 'auto' ? (
+        <p role="status" className="text-xs text-bad">
+          {t(`error.${warning}`)}
+        </p>
+      ) : (
+        <p className="text-xs text-muted">
+          {t(fixed ? 'editor.framing.fixed' : `editor.framing.${framing.mode}.help`)}
+        </p>
+      )}
     </section>
   )
 }

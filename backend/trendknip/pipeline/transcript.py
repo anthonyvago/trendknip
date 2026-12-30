@@ -158,33 +158,6 @@ class Transcript:
             return 0.0
         return max(0.0, self.words[index].start - self.words[index - 1].end)
 
-    def dominant_speaker(self, first_word: int, last_word: int) -> str | None:
-        """The speaker holding the most words in a range, by speaking time."""
-        totals: dict[str, float] = {}
-        for word in self.slice(first_word, last_word):
-            if word.speaker:
-                totals[word.speaker] = totals.get(word.speaker, 0.0) + word.duration
-        if not totals:
-            return None
-        return max(totals, key=lambda key: totals[key])
-
-    def speaker_turns(self) -> list[tuple[str, float, float]]:
-        """Collapse per-word speaker labels into ``(speaker, start, end)`` turns.
-
-        The reframe stage uses these to decide when the framing should follow a
-        different person.
-        """
-        turns: list[tuple[str, float, float]] = []
-        for word in self.words:
-            if not word.speaker:
-                continue
-            if turns and turns[-1][0] == word.speaker:
-                speaker, start, _ = turns[-1]
-                turns[-1] = (speaker, start, word.end)
-            else:
-                turns.append((word.speaker, word.start, word.end))
-        return turns
-
     # -- persistence -------------------------------------------------------
 
     def to_dict(self) -> dict[str, Any]:

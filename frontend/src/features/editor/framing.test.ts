@@ -19,6 +19,7 @@ const automatic = {
   path: {
     source_width: 1920,
     source_height: 1080,
+    warning: null,
     segments: [
       segment({
         keyframes: [
