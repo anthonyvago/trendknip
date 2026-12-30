@@ -75,6 +75,7 @@ interface CropPath { source_width: number; source_height: number; segments: { st
   warning: 'faces_unavailable' | null }
 
 interface Export { id: string; clip_id: string; path: string; filename: string; exists: boolean; ratio: Ratio
+  is_current: boolean       // false once the clip looks or sounds different from this file
   style: string; size_bytes: number; created_at: string }
 interface ExportTask { id: string; clip_id: string; status: 'queued' | 'running' | 'done' | 'failed' | 'cancelled'
   progress: number; error_code: string | null; export: Export | null }

@@ -343,6 +343,25 @@ class TestExport:
         exports = client.get(f"/api/clips/{clip}").json()["exports"]
         assert sorted(e["exists"] for e in exports) == [False, True]
 
+    def test_says_whether_an_export_is_current(self, client: TestClient, clip: str) -> None:
+        def current() -> tuple[bool, bool]:
+            [task] = client.get("/api/exports/tasks").json()
+            [export] = client.get(f"/api/clips/{clip}").json()["exports"]
+            return export["is_current"], task["export"]["is_current"]
+
+        patch(client, clip, start_word=3, end_word=5, framing={"mode": "center"})
+        task = self.finish(client, self.start(client, clip))
+        assert task["export"]["is_current"] is True
+        assert current() == (True, True)
+
+        patch(client, clip, title="Another title")
+        assert current() == (True, True)
+        patch(client, clip, caption_position=0.5)
+        assert current() == (False, False)
+        # Undoing the change makes the file good again.
+        patch(client, clip, caption_position=None)
+        assert current() == (True, True)
+
     def test_a_style_of_the_user(self, client: TestClient, clip: str) -> None:
         style = get_style("boxed").model_dump() | {
             **{"id": "user-0a1b2c3d", "name": "Mijn stijl", "font": "Archivo", "bold": True},

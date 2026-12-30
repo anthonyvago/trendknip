@@ -75,6 +75,8 @@ export interface Export {
   path: string
   filename: string
   exists: boolean
+  /** False once the clip looks or sounds different from this file. */
+  is_current: boolean
   ratio: Ratio
   style: string
   size_bytes: number
