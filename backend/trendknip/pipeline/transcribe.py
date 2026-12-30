@@ -7,11 +7,10 @@ import re
 from collections.abc import Callable
 from pathlib import Path
 
-import pysubs2
-
 from .. import models
 from ..config import WhisperSettings
 from ..errors import JobError
+from . import srt
 from .engines import TranscriptionEngine
 from .engines.faster_whisper import FasterWhisperEngine
 from .transcript import Segment, Transcript, Word
@@ -76,11 +75,10 @@ def _order_times(words: list[Word]) -> None:
 # Subtitles
 # --------------------------------------------------------------------------
 
-_TAGS = re.compile(r"<[^>]*>")
 #: Sound descriptions such as "[music]", which nobody says.
-_DESCRIPTIONS = re.compile(r"\[[^\]]*\]|[♪♫]")
+_DESCRIPTIONS = re.compile(r"\[[^\[\]]*\]|[♪♫]")
 #: "- " and ">> " mark a change of speaker.
-_SPEAKER_MARKS = re.compile(r"^\s*(?:-|>>)\s*", re.MULTILINE)
+_SPEAKER_MARKS = re.compile(r"^[^\S\n]*(?:-|>>)", re.MULTILINE)
 
 
 def load_subtitles(path: Path, *, duration_s: float | None = None) -> Transcript:
@@ -89,16 +87,20 @@ def load_subtitles(path: Path, *, duration_s: float | None = None) -> Transcript
     Longer words get more time. That is less precise than measured times, but
     close enough for captions.
     """
+    try:
+        cues = srt.parse(srt.read(path))
+    except srt.BadSubtitles as exc:
+        raise JobError("bad_subtitles", "The subtitle file cannot be read.") from exc
+
     transcript = Transcript(source="subtitles")
-    cues = sorted(_read_subtitles(path), key=lambda cue: cue.start)
+    cues.sort(key=lambda cue: cue.start_s)
     for index, cue in enumerate(cues):
-        start = cue.start / 1000
-        end = cue.end / 1000
+        start, end = cue.start_s, cue.end_s
         if index + 1 < len(cues):
-            end = min(end, cues[index + 1].start / 1000)
+            end = min(end, cues[index + 1].start_s)
         if duration_s:
             end = min(end, duration_s)
-        texts = _plain_text(cue).split()
+        texts = _SPEAKER_MARKS.sub(" ", _DESCRIPTIONS.sub(" ", cue.text)).split()
         if not texts or end <= start:
             continue
 
@@ -117,27 +119,6 @@ def load_subtitles(path: Path, *, duration_s: float | None = None) -> Transcript
     if not transcript.words:
         raise JobError("bad_subtitles", "The subtitle file has no text within this video.")
     return transcript
-
-
-def _read_subtitles(path: Path) -> list[pysubs2.SSAEvent]:
-    try:
-        data = path.read_bytes()
-    except OSError as exc:
-        raise JobError("bad_subtitles", "The subtitle file cannot be opened.") from exc
-    try:
-        text = data.decode("utf-8-sig")
-    except UnicodeDecodeError:
-        # Older subtitle tools on Windows write the Western European code page.
-        text = data.decode("cp1252", errors="replace")
-    try:
-        return pysubs2.SSAFile.from_string(text, format_="srt").events
-    except Exception as exc:
-        raise JobError("bad_subtitles", "The subtitle file is not a valid SRT file.") from exc
-
-
-def _plain_text(cue: pysubs2.SSAEvent) -> str:
-    text = _DESCRIPTIONS.sub(" ", _TAGS.sub("", cue.plaintext))
-    return _SPEAKER_MARKS.sub("", text)
 
 
 def _spread(texts: list[str], start: float, end: float) -> list[Word]:
