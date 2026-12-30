@@ -9,13 +9,22 @@ export function checkNumber(text: string, min: number, max: number): Problem {
   return valid ? null : { key: 'settings.problem.number', params: { min, max } }
 }
 
-const OWN_NETWORK =
-  /^(localhost|127(\.\d+){3}|10(\.\d+){3}|192\.168(\.\d+){2}|172\.(1[6-9]|2\d|3[01])(\.\d+){2}|\[::1\]|.+\.local)$/
+/** Names without a dot, names for home networks, and private addresses. */
+const OWN_NETWORK = [
+  /^[a-z0-9_-]+\.?$/,
+  /\.(localhost|local|lan|internal|home\.arpa)\.?$/,
+  /^(127|10)(\.\d+){3}$/,
+  /^(192\.168|169\.254)(\.\d+){2}$/,
+  /^172\.(1[6-9]|2\d|3[01])(\.\d+){2}$/,
+  /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])(\.\d+){2}$/, // home VPNs such as Tailscale
+  /^\[(::1|f[cd][0-9a-f]{2}:.*|fe[89ab][0-9a-f]:.*)\]$/,
+]
 
-/** Whether an address is on this computer or in the user's own network, like in the backend. */
+/** Whether an address is on this computer or in the user's own network, like addresses.py. */
 export function isOwnNetwork(address: string | null): boolean {
   try {
-    return OWN_NETWORK.test(new URL(address ?? '').hostname)
+    const { hostname } = new URL(address ?? '')
+    return OWN_NETWORK.some((pattern) => pattern.test(hostname))
   } catch {
     return false
   }

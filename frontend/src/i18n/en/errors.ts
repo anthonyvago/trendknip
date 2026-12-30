@@ -5,7 +5,10 @@ const errors: Record<keyof typeof nl, string> = {
   'error.backend_unreachable':
     'The part that processes video does not answer. Restart the app if this keeps happening.',
   'error.keyring_unavailable':
-    'Your key was not saved because the keyring of your computer is not available. Unlock it and try again.',
+    'Nothing was changed, because the keyring of your computer is not available. Unlock it and try again.',
+  'error.address_changed':
+    'The address changed in the meantime. Check which server the key is for and paste it again.',
+  'error.address_missing': 'Fill in the address of the server first.',
   'error.invalid_settings': 'This setting is not valid. Check the value.',
 
   // Discover
@@ -120,6 +123,8 @@ const errors: Record<keyof typeof nl, string> = {
     'This AI model does not work on this computer. Often there is too little memory. Choose a smaller model in Settings.',
   'error.invalid_key':
     'This key has characters that do not belong in it. Copy the key again and paste it here.',
+  'error.bad_address':
+    'This address is not valid. It starts with https:// and holds no name or password.',
   'error.https_required':
     'This address starts with http, so your key would be readable on the internet. Use an address that starts with https.',
   'error.no_subscription':

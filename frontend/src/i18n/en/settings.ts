@@ -61,6 +61,11 @@ const settings: Record<keyof typeof nl, string> = {
   'settings.secret.remove_text':
     'The app can no longer use this service. To continue later, you will need the key again.',
   'settings.secret.remove_confirm': 'Remove key',
+  'settings.secret.elsewhere':
+    'Your stored key belongs to {stored}. The app does not send it to {current}. Paste the key for {current} below. It replaces the stored key.',
+  'settings.secret.remove_other': 'Remove the stored key',
+  'settings.secret.address_first':
+    'Fill in the address of the server first. Then you can add the key for it.',
   'settings.test.running': 'Testing…',
 
   // Appearance
