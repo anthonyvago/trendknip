@@ -9,13 +9,13 @@ from __future__ import annotations
 
 import errno
 import logging
-import os
 import shutil
 import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
+from .. import files
 from ..config import ExportSettings
 from ..errors import is_disk_full
 from . import captions, colour, encoders, ffmpeg, filenames, loudness
@@ -312,7 +312,7 @@ def _place(video: Path, subtitles: Path | None, request: ExportRequest) -> Path:
 def _move(source: Path, destination: Path) -> None:
     """Move a file so that ``destination`` is either complete or absent."""
     try:
-        os.replace(source, destination)
+        files.replace(source, destination)
         return
     except OSError as exc:
         if exc.errno != errno.EXDEV:
@@ -321,6 +321,6 @@ def _move(source: Path, destination: Path) -> None:
     partial = destination.with_name(f".{destination.stem[:40]}.part")
     try:
         shutil.copyfile(source, partial)
-        os.replace(partial, destination)
+        files.replace(partial, destination)
     finally:
         partial.unlink(missing_ok=True)
