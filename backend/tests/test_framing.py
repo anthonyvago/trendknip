@@ -14,7 +14,7 @@ from media_files import make_video, run_ffmpeg
 from trendknip.db.models import Clip, Framing, Source
 from trendknip.pipeline import ffmpeg, framing
 from trendknip.pipeline.framing import crop_path_for
-from trendknip.pipeline.reframe import FaceDetectionUnavailable, croppath
+from trendknip.pipeline.reframe import FaceDetectionUnavailable, croppath, faces
 from trendknip.pipeline.reframe import faces as faces_module
 from trendknip.pipeline.reframe.faces import FaceObservation
 from trendknip.pipeline.reframe.scenes import Shot, detect_shots, split_at_cuts
@@ -329,3 +329,17 @@ class TestSquares:
 
 def test_every_ratio_has_an_even_size() -> None:
     assert all(w % 2 == 0 and h % 2 == 0 for w, h in framing.RATIOS.values())
+
+
+def test_a_missing_system_library_means_no_face_detection(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from mediapipe.tasks.python.vision import FaceLandmarker
+
+    def fail(*_: object) -> None:
+        raise OSError("libEGL.so.1: cannot open shared object file")
+
+    monkeypatch.setattr(faces.models, "ensure", lambda *_, **__: tmp_path / "model.task")
+    monkeypatch.setattr(FaceLandmarker, "create_from_options", fail)
+    with pytest.raises(FaceDetectionUnavailable):
+        faces.sample_faces(tmp_path / "video.mp4", start_s=0, end_s=1, width=640, height=360)

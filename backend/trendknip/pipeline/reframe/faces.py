@@ -152,6 +152,12 @@ def sample_faces(
         min_face_detection_confidence=0.4,
     )
 
+    try:
+        # MediaPipe loads its native library only here, not at the import above.
+        detector = FaceLandmarker.create_from_options(options)
+    except (OSError, RuntimeError, ValueError) as exc:
+        raise FaceDetectionUnavailable(str(exc)) from exc
+
     shrink = min(1.0, MAX_IMAGE_SIDE / max(width, height))
     frames = ffmpeg.read_frames(
         video,
@@ -163,7 +169,7 @@ def sample_faces(
     )
     observations: list[FaceObservation] = []
     sizes = list(SQUARES)
-    with FaceLandmarker.create_from_options(options) as landmarker, contextlib.closing(frames):
+    with detector as landmarker, contextlib.closing(frames):
 
         def detect(image: np.ndarray) -> list[Any]:
             data = mp.Image(image_format=mp.ImageFormat.SRGB, data=image)
