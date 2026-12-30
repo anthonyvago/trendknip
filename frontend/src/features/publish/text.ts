@@ -1,0 +1,34 @@
+export interface PostText {
+  title: string
+  content: string
+  /** As typed. `parseHashtags` turns it into a clean list. */
+  hashtags: string
+}
+
+/** Clean, unique hashtags from free text: `ai, #Video ai` -> `#ai`, `#Video`. */
+export function parseHashtags(text: string): string[] {
+  const seen = new Set<string>()
+  return text
+    .split(/[\s,;#]+/)
+    .map((word) => word.replace(/[^\p{L}\p{M}\p{N}_]/gu, ''))
+    .filter((word) => {
+      const name = word.toLowerCase()
+      if (!name || seen.has(name)) return false
+      seen.add(name)
+      return true
+    })
+    .map((word) => `#${word}`)
+}
+
+const containsHashtag = (text: string, tag: string) =>
+  parseHashtags((text.match(/#[^\s#]+/g) ?? []).join(' ')).some(
+    (used) => used.toLowerCase() === tag.toLowerCase(),
+  )
+
+/** The text exactly as it is posted. What the user already typed in the text is not repeated. */
+export function mergeText({ content, hashtags }: PostText, attribution = ''): string {
+  const body = content.trim()
+  const credit = attribution.trim()
+  const tags = parseHashtags(hashtags).filter((tag) => !containsHashtag(body, tag))
+  return [body, body.includes(credit) ? '' : credit, tags.join(' ')].filter(Boolean).join('\n\n')
+}

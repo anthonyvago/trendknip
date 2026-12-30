@@ -15,6 +15,7 @@ from pathlib import Path
 
 import e2e_import
 import e2e_projects
+import e2e_seed_publish
 import e2e_settings
 import e2e_world
 import fake_youtube
@@ -27,6 +28,7 @@ FAKES: list[Callable[[], None]] = [
     fake_youtube.install,
     e2e_projects.install,
     e2e_import.install,
+    e2e_seed_publish.install,
 ]
 
 

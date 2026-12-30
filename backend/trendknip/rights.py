@@ -105,12 +105,16 @@ def _checked(
             attribution = same.attribution
         else:
             raise RightsError("license_not_cc", "YouTube reports no Creative Commons licence.")
-    return Rights(basis=basis, note=note, attribution=attribution.strip())
+    return Rights(basis=basis, note=note, attribution=_one_line(attribution))
+
+
+def _one_line(attribution: str) -> str:
+    """Without < and >, which YouTube refuses. The credit has to be the same everywhere."""
+    return " ".join(attribution.translate({ord("<"): None, ord(">"): None}).split())
 
 
 def _attribution(video: FeedVideo) -> str:
-    title, channel = (" ".join(text.split()) for text in (video.title, video.channel_title))
-    return f'"{title}" | {channel} | {video_url(video.video_id)} | CC BY'
+    return f'"{video.title}" | {video.channel_title} | {video_url(video.video_id)} | CC BY'
 
 
 def video_url(video_id: str) -> str:

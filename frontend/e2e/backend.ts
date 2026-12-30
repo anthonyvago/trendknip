@@ -32,3 +32,15 @@ export const projectSources = async (request: APIRequestContext) =>
 
 export const startJob = (request: APIRequestContext, sourceId: string) =>
   request.post(`${url}/jobs`, { headers, data: { source_id: sourceId } })
+
+/** Any other call. Fails the test when the backend refuses it. */
+export async function callApi<T = void>(
+  request: APIRequestContext,
+  method: string,
+  path: string,
+  data?: unknown,
+): Promise<T> {
+  const response = await request.fetch(url + path, { method, headers, data })
+  if (!response.ok()) throw new Error(`${method} ${path}: ${response.status()}`)
+  return (response.status() === 204 ? undefined : await response.json()) as T
+}
