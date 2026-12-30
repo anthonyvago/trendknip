@@ -33,12 +33,20 @@ export function UpdatesProvider({ children }: { children: ReactNode }) {
   const settings = useSettings().data
   const channel = settings?.updates.channel ?? 'stable'
   const [phase, dispatch] = useReducer(reduce, { name: 'idle' })
+  const currentChannel = useRef(channel)
+
+  useEffect(() => {
+    if (currentChannel.current === channel) return
+    currentChannel.current = channel
+    dispatch({ type: 'reset' })
+  }, [channel])
 
   const check = useCallback(
     async (options?: { quiet: boolean }) => {
       dispatch({ type: 'check' })
       try {
-        dispatch({ type: 'checked', update: await checkForUpdate(channel) })
+        const update = await checkForUpdate(channel)
+        if (currentChannel.current === channel) dispatch({ type: 'checked', update })
       } catch (error) {
         dispatch({ type: 'failed', code: String(error), quiet: options?.quiet })
       }
@@ -102,17 +110,19 @@ function useHours(): number {
 
 /** Checks at the start and daily, and downloads if the user wants that. Never installs the app. */
 function AutomaticUpdates({ settings, updates }: { settings: Settings; updates: AppUpdates }) {
-  const { auto_check: autoCheck, auto_download: autoDownload } = settings.updates
+  const { auto_check: autoCheck, auto_download: autoDownload, channel } = settings.updates
   const hours = useHours()
   const { phase, check, download } = updates
-  const lastAppCheck = useRef<number | null>(null)
+  const lastAppCheck = useRef<{ at: number; channel: string } | null>(null)
   const startedDownload = useRef<AvailableUpdate | null>(null)
 
   useEffect(() => {
-    if (!autoCheck || !canCheck(phase) || !isDue(lastAppCheck.current, Date.now())) return
-    lastAppCheck.current = Date.now()
+    const last = lastAppCheck.current
+    const due = last?.channel !== channel || isDue(last.at, Date.now())
+    if (!autoCheck || !canCheck(phase) || !due) return
+    lastAppCheck.current = { at: Date.now(), channel }
     void check({ quiet: true })
-  }, [autoCheck, phase, check, hours])
+  }, [autoCheck, channel, phase, check, hours])
 
   useEffect(() => {
     if (!autoCheck || !autoDownload || phase.name !== 'available') return

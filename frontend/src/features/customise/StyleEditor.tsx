@@ -10,7 +10,7 @@ import {
 import { useUpdateSettings } from '../../api/settings'
 import { Button, ErrorNote, Field, Select, Toggle } from '../../components/ui'
 import { useI18n } from '../../i18n'
-import { Choice, ColorField, Group, isName, NameField, Slider } from './controls'
+import { Choice, ColorField, EditorHeading, Group, isName, NameField, Slider } from './controls'
 import { useCustomise } from './CustomiseProvider'
 import { StylePreview } from './StylePreview'
 
@@ -63,10 +63,8 @@ export function StyleEditor() {
 
   return (
     <div className="grid gap-6">
-      <h3 className="font-display text-lg font-semibold">
-        {t(isNew ? 'customise.style.editNew' : 'customise.style.edit')}
-      </h3>
-      <div className="grid grid-cols-[13rem_minmax(0,1fr)] items-start gap-8">
+      <EditorHeading>{t(isNew ? 'customise.style.editNew' : 'customise.style.edit')}</EditorHeading>
+      <div className="grid grid-cols-[10rem_minmax(0,1fr)] items-start gap-6">
         <div className="sticky top-6">
           <StylePreview style={style} />
         </div>
@@ -101,7 +99,9 @@ export function StyleEditor() {
               />
               <Toggle
                 label={t('customise.style.bold')}
-                checked={style.bold}
+                help={style.font === 'Anton' ? t('customise.style.bold.oneWeight') : undefined}
+                checked={style.bold && style.font !== 'Anton'}
+                disabled={style.font === 'Anton'}
                 onChange={(bold) => change({ bold })}
               />
             </Columns>

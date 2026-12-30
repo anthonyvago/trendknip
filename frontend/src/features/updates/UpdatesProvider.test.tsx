@@ -26,13 +26,15 @@ function start(updates: object, youtube_enabled = false) {
     updates: { auto_check: true, auto_download: false, channel: 'beta', ...updates },
     imports: { youtube_enabled },
   }
+  const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <QueryClientProvider client={queries}>
       <UpdatesProvider>
         <AppUpdate version="1.0.0" />
       </UpdatesProvider>
     </QueryClientProvider>,
   )
+  return queries
 }
 const button = (key: Parameters<typeof translate>[1]) =>
   screen.findByRole('button', { name: translate('nl', key) })
@@ -74,6 +76,20 @@ it('downloads by itself when the user wants that, but never installs', async () 
   await button('updates.install')
   expect(bridge.downloadUpdate).toHaveBeenCalledOnce()
   expect(bridge.installUpdate).not.toHaveBeenCalled()
+})
+
+it('forgets a downloaded update when the user chooses another channel', async () => {
+  const queries = start({ auto_download: true })
+  await button('updates.install')
+  vi.mocked(bridge.checkForUpdate).mockResolvedValue(null)
+  act(() => {
+    queries.setQueryData<{ updates: object }>(['settings'], (old) => ({
+      ...old!,
+      updates: { auto_check: true, auto_download: true, channel: 'stable' },
+    }))
+  })
+  await screen.findByText(translate('nl', 'updates.current'))
+  expect(vi.mocked(bridge.checkForUpdate).mock.calls).toEqual([['beta'], ['stable']])
 })
 
 it('stays silent when the automatic check fails', async () => {

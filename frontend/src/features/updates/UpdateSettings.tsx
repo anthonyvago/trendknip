@@ -1,57 +1,48 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { ReactNode } from 'react'
 
-import { request } from '../../api/client'
-import { useSettings, useUpdateSettings, type Settings } from '../../api/settings'
 import { getHealth } from '../../api/system'
-import { MODELS, runYtdlp, useModels, useYtdlp, YTDLP, type SpeechModel } from '../../api/updates'
-import { formatBytes, formatDateTime } from '../../app/format'
+import { runYtdlp, useYtdlp, YTDLP } from '../../api/updates'
+import { formatDateTime } from '../../app/format'
 import { Button, ErrorNote, Field, ProgressBar, Select, Toggle } from '../../components/ui'
 import { useI18n } from '../../i18n'
+import { Group } from '../settings/fields'
+import { useSave } from '../settings/save'
+import { SpeechModels } from '../settings/SpeechModels'
 import { AppUpdate } from './AppUpdate'
 import { hasNewYtdlp } from './appUpdate'
-
-function Part({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section aria-label={title} className="grid gap-3 border-t border-line pt-5">
-      <h3 className="font-display font-semibold">{title}</h3>
-      {children}
-    </section>
-  )
-}
 
 /** The three kinds of updates together (SPECIFICATION.md, chapter 11). */
 export function UpdateSettings() {
   const { t } = useI18n()
-  const settings = useSettings().data
+  const { settings } = useSave()
   const health = useQuery({ queryKey: ['health'], queryFn: getHealth })
-  if (!settings) return null
   return (
-    <div className="grid gap-6">
-      <Preferences updates={settings.updates} />
-      <Part title={t('customise.updates.app')}>
+    <>
+      <Preferences />
+      <Group title={t('customise.updates.app')}>
         <AppUpdate version={health.data?.version ?? '…'} />
-      </Part>
-      <Part title={t('customise.updates.ytdlp')}>
+      </Group>
+      <Group title={t('customise.updates.ytdlp')}>
         {settings.imports.youtube_enabled ? (
           <Ytdlp />
         ) : (
-          <p className="max-w-prose text-sm text-muted">{t('customise.updates.ytdlp.off')}</p>
+          <p className="text-sm text-muted">{t('customise.updates.ytdlp.off')}</p>
         )}
-      </Part>
-      <Part title={t('customise.updates.models')}>
-        <Models inUse={settings.whisper.model} />
-      </Part>
-    </div>
+      </Group>
+      <Group title={t('customise.updates.models')} intro={t('customise.updates.models.help')}>
+        <SpeechModels />
+      </Group>
+    </>
   )
 }
 
-function Preferences({ updates }: { updates: Settings['updates'] }) {
+function Preferences() {
   const { t } = useI18n()
-  const { mutate, error } = useUpdateSettings()
-  const save = (change: Partial<Settings['updates']>) => mutate({ updates: change })
+  const { settings, save: saveSettings } = useSave()
+  const { updates } = settings
+  const save = (change: Partial<typeof updates>) => saveSettings({ updates: change })
   return (
-    <div className="grid gap-4">
+    <div className="grid gap-5">
       <Toggle
         label={t('customise.updates.auto_check')}
         help={t('customise.updates.auto_check.help')}
@@ -81,7 +72,6 @@ function Preferences({ updates }: { updates: Settings['updates'] }) {
           </Select>
         )}
       </Field>
-      <ErrorNote error={error} />
     </div>
   )
 }
@@ -142,71 +132,5 @@ function Ytdlp() {
         )}
       </div>
     </div>
-  )
-}
-
-function Models({ inUse }: { inUse: string }) {
-  const { t } = useI18n()
-  const { data, error } = useModels()
-  return (
-    <>
-      <p className="max-w-prose text-sm text-muted">{t('customise.updates.models.help')}</p>
-      <ErrorNote error={error} />
-      <ul className="divide-y divide-line">
-        {data
-          ?.filter(({ kind }) => kind === 'speech')
-          .map((model) => <ModelRow key={model.id} model={model} inUse={model.id === inUse} />)}
-      </ul>
-    </>
-  )
-}
-
-function ModelRow({ model, inUse }: { model: SpeechModel; inUse: boolean }) {
-  const { t, language } = useI18n()
-  const queries = useQueryClient()
-  const onSettled = () => queries.invalidateQueries({ queryKey: MODELS })
-  const download = useMutation({
-    mutationFn: () => request<unknown>('POST', `/api/models/${model.id}/download`),
-    onSettled,
-  })
-  const remove = useMutation({
-    mutationFn: () => request<void>('DELETE', `/api/models/${model.id}`),
-    onSettled,
-  })
-  const running = model.download !== null && !model.download.error_code
-  const note = inUse
-    ? 'customise.updates.models.inUse'
-    : model.recommended && !model.installed
-      ? 'customise.updates.models.recommended'
-      : null
-
-  return (
-    <li className="grid gap-2 py-2.5">
-      <div className="flex min-h-9 items-center gap-3 text-sm">
-        <span className="font-medium">{model.id}</span>
-        <span className="text-muted">{formatBytes(model.size_bytes, language)}</span>
-        {note && <span className="text-xs font-semibold text-good">{t(note)}</span>}
-        <span className="ml-auto">
-          {model.installed ? (
-            !inUse && (
-              <Button variant="quiet" disabled={remove.isPending} onClick={() => remove.mutate()}>
-                {t('customise.updates.models.delete')}
-              </Button>
-            )
-          ) : (
-            <Button disabled={running || download.isPending} onClick={() => download.mutate()}>
-              {t('customise.updates.models.download')}
-            </Button>
-          )}
-        </span>
-      </div>
-      {running && (
-        <ProgressBar
-          value={model.download!.progress}
-          label={t('customise.updates.models.progress', { name: model.id })}
-        />
-      )}
-      <ErrorNote error={download.error ?? remove.error ?? model.download?.error_code} />
-    </li>
   )
 }

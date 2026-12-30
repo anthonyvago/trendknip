@@ -1,11 +1,11 @@
 import { useEffect } from 'react'
 
 import { newUserId, useThemeActions } from '../../api/customise'
-import { useSettings, useUpdateSettings } from '../../api/settings'
-import { Button, ErrorNote, Toggle } from '../../components/ui'
+import { Button, Toggle } from '../../components/ui'
 import { hasMessage, useI18n } from '../../i18n'
 import { contrastWarnings, isUsable } from '../../themes/contrast'
 import { isBuiltin, selectTheme, type Theme } from '../../themes/themes'
+import { useSave } from '../settings/save'
 import { useCustomise, useSystemIsLight } from './CustomiseProvider'
 import { CardAction, Gallery, PickCard } from './PickCard'
 import { useCopyName, useSharing } from './sharing'
@@ -37,8 +37,8 @@ export function ThemeSettings() {
 
 function ThemeGallery() {
   const { t } = useI18n()
-  const appearance = useSettings().data?.appearance
-  const update = useUpdateSettings()
+  const { settings, save: saveSettings } = useSave()
+  const { appearance } = settings
   const { themes, setThemeDraft } = useCustomise()
   const actions = useThemeActions()
   const sharing = useSharing('theme', actions)
@@ -46,8 +46,7 @@ function ThemeGallery() {
   const themeName = useThemeName()
   const copyName = useCopyName()
 
-  if (!appearance) return null
-  const save = (change: Partial<typeof appearance>) => update.mutate({ appearance: change })
+  const save = (change: Partial<typeof appearance>) => saveSettings({ appearance: change })
 
   const follow = (follow_system: boolean) =>
     // Without the system, the theme on screen stays: switching it off changes nothing else.
@@ -65,7 +64,6 @@ function ThemeGallery() {
 
   return (
     <div className="grid gap-6">
-      <p className="max-w-prose text-sm text-muted">{t('customise.theme.intro')}</p>
       <Toggle
         label={t('customise.theme.follow')}
         help={t('customise.theme.follow.help')}
@@ -117,7 +115,6 @@ function ThemeGallery() {
         </Gallery>
       ))}
       {sharing.notices}
-      <ErrorNote error={update.error} />
       <div className="flex flex-wrap gap-2">
         <Button onClick={() => void sharing.importFile()}>{t('customise.theme.import')}</Button>
         {!isDefault(appearance) && (

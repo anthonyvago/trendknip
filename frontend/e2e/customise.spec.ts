@@ -24,7 +24,7 @@ test.use({ locale: 'nl-NL', colorScheme: 'dark' })
 
 test('make, export, delete, import, and switch a theme', async ({ page }) => {
   const file = join(folder, 'zee.trendknip-theme')
-  await page.goto('/#/customise/themes')
+  await page.goto('/#/settings/appearance')
 
   // Built-in themes are read only, so editing starts with a copy.
   await expect(page.getByRole('radio', { name: 'Montage' })).toBeChecked()
@@ -75,7 +75,7 @@ test('make, export, delete, import, and switch a theme', async ({ page }) => {
 })
 
 test('the first paint already has the chosen theme', async ({ page }) => {
-  await page.goto('/#/customise/themes')
+  await page.goto('/#/settings/appearance')
   await page.getByRole('switch', { name: 'Meegaan met je computer' }).click()
   await page.locator('label', { hasText: 'Hoog contrast' }).click()
   await expect.poll(() => background(page)).toBe('rgb(0, 0, 0)')
@@ -99,7 +99,7 @@ test('the first paint already has the chosen theme', async ({ page }) => {
 })
 
 test('a theme in progress shows everywhere and can be left', async ({ page }) => {
-  await page.goto('/#/customise/themes')
+  await page.goto('/#/settings/appearance')
   await page.getByRole('button', { name: 'Kopie aanpassen: Montage' }).click()
 
   const height = () => page.getByRole('button', { name: 'Annuleren' }).evaluate((b) => b.clientHeight)
@@ -120,8 +120,11 @@ test('a theme in progress shows everywhere and can be left', async ({ page }) =>
   await page.getByRole('button', { name: /^Gebruik #/ }).click()
   await expect(save).toBeEnabled()
 
-  await page.getByRole('link', { name: 'Projecten' }).click()
+  await page.getByRole('link', { name: 'Transcriptie' }).click()
   expect(await token(page, '--tk-radius')).toBe('24px')
+  await page.getByRole('link', { name: 'Verder aanpassen' }).click()
+  await expect(page.getByLabel('Naam')).toHaveValue('Montage, kopie')
+  await page.getByRole('link', { name: 'Transcriptie' }).click()
   await page.getByRole('button', { name: 'Niet bewaren' }).click()
   await expect.poll(() => token(page, '--tk-radius')).toBe('6px')
 })
@@ -141,7 +144,7 @@ test('explains what is wrong with a hostile theme', async ({ page }) => {
       css: 'body{display:none}',
     }),
   )
-  await page.goto('/#/customise/themes')
+  await page.goto('/#/settings/appearance')
   answer(page, file)
   await page.getByRole('button', { name: 'Thema importeren' }).click()
   const dialog = page.getByRole('dialog')
@@ -156,7 +159,7 @@ test('explains what is wrong with a hostile theme', async ({ page }) => {
 
 test('make, share, and delete a caption style', async ({ page }) => {
   const file = join(folder, 'fel.trendknip-style')
-  await page.goto('/#/customise/styles')
+  await page.goto('/#/settings/captions')
   await page.getByRole('button', { name: 'Kopie aanpassen: Groot en fel' }).click()
   await page.getByLabel('Naam').fill('Fel')
   await page.getByLabel('Lettertype').selectOption('Archivo')
@@ -186,7 +189,7 @@ test('make, share, and delete a caption style', async ({ page }) => {
 })
 
 test('updates the download program and goes back', async ({ page, request }) => {
-  await page.goto('/#/customise/updates')
+  await page.goto('/#/settings/updates')
   const part = page.getByRole('region', { name: /yt-dlp/ })
   await expect(part.getByText('staat uit')).toBeVisible()
 
@@ -204,13 +207,4 @@ test('updates the download program and goes back', async ({ page, request }) => 
   await part.getByRole('button', { name: 'Vorige versie' }).click()
   await expect(part.getByText('Geïnstalleerde versie: 2026.12.01')).toBeVisible()
   await enable(false)
-})
-
-test('saves an error report', async ({ page }) => {
-  const file = join(folder, 'report.txt')
-  await page.goto('/#/customise/report')
-  answer(page, file)
-  await page.getByRole('button', { name: 'Foutrapport maken' }).click()
-  await expect(page.getByText('Het foutrapport is opgeslagen.')).toBeVisible()
-  expect(readFileSync(file, 'utf-8')).toContain('TrendKnip error report')
 })

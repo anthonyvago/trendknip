@@ -13,7 +13,7 @@ export function ErrorReport() {
   const save = useMutation({ mutationFn: saveReport })
 
   const create = async () => {
-    const path = await pickSavePath('trendknip-report.txt', [
+    const path = await pickSavePath(t('customise.report.filename'), [
       { name: t('customise.report.fileType'), extensions: ['txt'] },
     ])
     if (!path) return
@@ -23,7 +23,6 @@ export function ErrorReport() {
 
   return (
     <div className="grid justify-items-start gap-3">
-      <p className="max-w-prose text-sm text-muted">{t('customise.report.text')}</p>
       <Button disabled={save.isPending} onClick={() => void create()}>
         {t('customise.report.create')}
       </Button>

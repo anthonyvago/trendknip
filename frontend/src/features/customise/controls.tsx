@@ -1,8 +1,19 @@
-import { useEffect, useId, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 
 import { Field, TextInput } from '../../components/ui'
 import { useI18n } from '../../i18n'
 import { isColor, MAX_NAME, name as checkName, validate } from '../../themes/validation'
+
+/** The editor takes the place of the gallery, so the focus and the view move to its start. */
+export function EditorHeading({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLHeadingElement>(null)
+  useEffect(() => ref.current?.focus(), [])
+  return (
+    <h3 ref={ref} tabIndex={-1} className="scroll-mt-8 font-display text-lg font-semibold outline-none">
+      {children}
+    </h3>
+  )
+}
 
 export function Group({ title, children }: { title: string; children: ReactNode }) {
   return (

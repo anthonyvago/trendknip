@@ -4,7 +4,7 @@ import { Button, ErrorNote } from '../../components/ui'
 import { useI18n } from '../../i18n'
 import { contrastWarnings, isUsable, type ContrastWarning } from '../../themes/contrast'
 import { COLOR_TOKENS, RADIUS, SCALE, type Theme } from '../../themes/themes'
-import { Choice, ColorField, Group, isName, NameField, Slider } from './controls'
+import { Choice, ColorField, EditorHeading, Group, isName, NameField, Slider } from './controls'
 import { useCustomise } from './CustomiseProvider'
 import { choose } from './themeChoice'
 
@@ -50,9 +50,7 @@ export function ThemeEditor() {
   return (
     <div className="grid gap-6">
       <header>
-        <h3 className="font-display text-lg font-semibold">
-          {t(isNew ? 'customise.theme.editNew' : 'customise.theme.edit')}
-        </h3>
+        <EditorHeading>{t(isNew ? 'customise.theme.editNew' : 'customise.theme.edit')}</EditorHeading>
         <p className="mt-1 max-w-prose text-sm text-muted">{t('customise.theme.previewNote')}</p>
       </header>
 
@@ -221,23 +219,19 @@ function Warning({
 export function ThemeDraftBar() {
   const { t } = useI18n()
   const { themeDraft, setThemeDraft, editorVisible } = useCustomise()
-  const { saveDraft, saving, error } = useSaveDraft()
   if (!themeDraft || editorVisible) return null
   return (
-    <aside className="fixed right-6 bottom-6 z-40 grid max-w-md gap-3 rounded-tk border border-line bg-surface p-4 shadow-lg">
+    <aside className="fixed right-6 bottom-6 z-40 grid max-w-72 gap-3 rounded-tk border border-line bg-surface p-4 shadow-lg">
       <p className="text-sm break-words">
         {t('customise.theme.draftBar', { name: themeDraft.item.name })}
       </p>
-      <ErrorNote error={error} />
-      <div className="flex gap-2">
-        <Button
-          variant="primary"
-          disabled={saving || !canSave(themeDraft.item)}
-          onClick={saveDraft}
-        >
-          {t('customise.theme.save')}
+      <div className="flex flex-wrap gap-2">
+        <a href="#/settings/appearance" className="btn btn-primary">
+          {t('customise.continue')}
+        </a>
+        <Button variant="quiet" className="px-2" onClick={() => setThemeDraft(null)}>
+          {t('customise.discard')}
         </Button>
-        <Button onClick={() => setThemeDraft(null)}>{t('customise.discard')}</Button>
       </div>
     </aside>
   )

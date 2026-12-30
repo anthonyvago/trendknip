@@ -13,6 +13,8 @@ export type Phase =
 
 export type Action =
   | { type: 'check' }
+  /** Another channel can have another version, so an old answer has to go. */
+  | { type: 'reset' }
   | { type: 'checked'; update: AvailableUpdate | null }
   | { type: 'download'; update: AvailableUpdate }
   | { type: 'progress'; received: number; total: number | null }
@@ -26,6 +28,8 @@ export function reduce(phase: Phase, action: Action): Phase {
   switch (action.type) {
     case 'check':
       return { name: 'checking' }
+    case 'reset':
+      return phase.name === 'installing' ? phase : { name: 'idle' }
     case 'checked':
       return action.update ? { name: 'available', update: action.update } : { name: 'current' }
     case 'download':

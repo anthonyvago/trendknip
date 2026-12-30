@@ -27,6 +27,9 @@ const settings: Record<keyof typeof nl, string> = {
     'The app turns speech into text on your own computer. That text is used for highlights and captions.',
   'settings.section.clips': 'Clips',
   'settings.section.clips.intro': 'These choices apply to every new analysis.',
+  'settings.section.captions': 'Captions',
+  'settings.section.captions.intro':
+    'Choose the style for new clips, or make your own. You can still change it for each clip.',
   'settings.section.export': 'Exporting',
   'settings.section.export.intro': 'Decide how your clips are saved.',
   'settings.section.postiz': 'Postiz',
@@ -65,14 +68,6 @@ const settings: Record<keyof typeof nl, string> = {
   'settings.language.label': 'Language of the app',
   'settings.language.system': 'Language of your computer',
   'settings.theme': 'Theme',
-  'settings.theme.follow': 'Follow my computer',
-  'settings.theme.follow.help': 'Switches between light and dark along with it.',
-  'settings.theme.fixed': 'Always the same theme',
-  'settings.theme.when_light': 'When your computer is set to light',
-  'settings.theme.when_dark': 'When your computer is set to dark',
-  'settings.theme.montage': 'Montage',
-  'settings.theme.daylight': 'Daylight',
-  'settings.theme.high-contrast': 'High contrast',
 
   // Trends
   'settings.youtube.key': 'YouTube key',
@@ -363,16 +358,6 @@ const settings: Record<keyof typeof nl, string> = {
   'settings.storage.open': 'Show folder',
 
   // Updates
-  'settings.updates.app': 'TrendKnip',
-  'settings.updates.automatic': 'Automatic',
-  'settings.updates.check': 'Check for updates automatically',
-  'settings.updates.download': 'Download updates automatically',
-  'settings.updates.download.help': 'Nothing is installed until you choose to.',
-  'settings.updates.channel': 'Kind of updates',
-  'settings.updates.channel.help':
-    'Beta gives you new features earlier, with a higher chance of errors.',
-  'settings.updates.stable': 'Stable (recommended)',
-  'settings.updates.beta': 'Beta',
 
   // About
   'settings.about.version': 'TrendKnip {version}',
@@ -386,13 +371,6 @@ const settings: Record<keyof typeof nl, string> = {
   'settings.about.analysis': 'Speech and faces',
   'settings.about.cpu': 'Processor',
   'settings.about.report': 'Help with a problem',
-  'settings.about.report.intro':
-    'An error report describes your computer and what went wrong. It contains no keys, transcripts, or titles. You read it yourself and decide who gets it.',
-  'settings.about.report.make': 'Make error report',
-  'settings.about.report.show': 'Show file',
-  'settings.about.report.done': 'The report is saved.',
-  'settings.about.report.filename': 'TrendKnip error report.txt',
-  'settings.about.report.filetype': 'Text file',
   'settings.about.privacy': 'Privacy and terms',
   'settings.about.licences': 'Licences',
   'settings.about.licences.intro': 'TrendKnip is built with software made by others.',

@@ -69,6 +69,7 @@ const customise = {
   'customise.export': 'Exporteren',
   'customise.delete': 'Verwijderen',
   'customise.cancel': 'Annuleren',
+  'customise.continue': 'Verder aanpassen',
   'customise.discard': 'Niet bewaren',
   'customise.close': 'Sluiten',
   'customise.reset': 'Wijzigingen terugdraaien',
@@ -92,8 +93,6 @@ const customise = {
   'customise.problem.file': 'Bestand',
 
   // Caption styles
-  'customise.style.intro':
-    'Kies de stijl voor nieuwe clips. Per clip kun je die altijd nog veranderen.',
   'customise.style.name.bold_pop': 'Groot en fel',
   'customise.style.name.karaoke_fill': 'Karaoke',
   'customise.style.name.clean_lower': 'Rustig onderaan',
@@ -116,6 +115,7 @@ const customise = {
   'customise.style.size': 'Grootte',
   'customise.style.bold': 'Vet',
   'customise.style.all_caps': 'Hoofdletters',
+  'customise.style.bold.oneWeight': 'Anton is altijd even dik.',
   'customise.style.words_per_line': 'Woorden tegelijk',
   'customise.style.position': 'Afstand tot de onderkant',
   'customise.style.colors': 'Kleur en rand',
@@ -158,22 +158,19 @@ const customise = {
   'customise.updates.ytdlp.installing': 'De nieuwe versie wordt gedownload…',
   'customise.updates.ytdlp.testing': 'De nieuwe versie wordt getest…',
   'customise.updates.checkedAt': 'Laatst gecontroleerd: {time}',
+
   'customise.updates.models': 'Spraakmodellen',
   'customise.updates.models.help':
-    'Modellen hebben geen losse updates. Download een ander model voor betere transcripties, of verwijder er een om ruimte te maken.',
-  'customise.updates.models.download': 'Model downloaden',
-  'customise.updates.models.delete': 'Model verwijderen',
-  'customise.updates.models.inUse': 'In gebruik',
-  'customise.updates.models.recommended': 'Aanbevolen',
-  'customise.updates.models.progress': '{name} downloaden',
+    'Modellen krijgen geen losse updates. Kies en download een ander model voor betere transcripties, of verwijder er een om ruimte te maken.',
 
   // Error report
   'customise.report.text':
     'Werkt er iets niet? Maak een foutrapport en lees het eerst zelf. De app verstuurt niets. Sleutels, titels, transcripten en namen van bestanden staan er niet in.',
   'customise.report.create': 'Foutrapport maken',
+  'customise.report.filename': 'TrendKnip foutrapport.txt',
   'customise.report.fileType': 'Tekstbestand',
-  'customise.report.done': 'Het foutrapport is opgeslagen.',
-  'customise.report.show': 'Rapport tonen in map',
+  'customise.report.done': 'Het rapport is opgeslagen.',
+  'customise.report.show': 'Bestand tonen',
 }
 
 export default customise

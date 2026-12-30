@@ -71,6 +71,7 @@ const customise: Record<keyof typeof nl, string> = {
   'customise.export': 'Export',
   'customise.delete': 'Delete',
   'customise.cancel': 'Cancel',
+  'customise.continue': 'Continue editing',
   'customise.discard': 'Discard',
   'customise.close': 'Close',
   'customise.reset': 'Undo changes',
@@ -94,8 +95,6 @@ const customise: Record<keyof typeof nl, string> = {
   'customise.problem.file': 'File',
 
   // Caption styles
-  'customise.style.intro':
-    'Choose the style for new clips. You can still change it for each clip.',
   'customise.style.name.bold_pop': 'Big and bright',
   'customise.style.name.karaoke_fill': 'Karaoke',
   'customise.style.name.clean_lower': 'Calm at the bottom',
@@ -118,6 +117,7 @@ const customise: Record<keyof typeof nl, string> = {
   'customise.style.size': 'Size',
   'customise.style.bold': 'Bold',
   'customise.style.all_caps': 'Capitals',
+  'customise.style.bold.oneWeight': 'Anton always has the same weight.',
   'customise.style.words_per_line': 'Words at a time',
   'customise.style.position': 'Distance from the bottom',
   'customise.style.colors': 'Colour and outline',
@@ -160,22 +160,19 @@ const customise: Record<keyof typeof nl, string> = {
   'customise.updates.ytdlp.installing': 'Downloading the new version…',
   'customise.updates.ytdlp.testing': 'Testing the new version…',
   'customise.updates.checkedAt': 'Last checked: {time}',
+
   'customise.updates.models': 'Speech models',
   'customise.updates.models.help':
-    'Models have no separate updates. Download another model for better transcripts, or delete one to free up space.',
-  'customise.updates.models.download': 'Download model',
-  'customise.updates.models.delete': 'Delete model',
-  'customise.updates.models.inUse': 'In use',
-  'customise.updates.models.recommended': 'Recommended',
-  'customise.updates.models.progress': 'Downloading {name}',
+    'Models get no separate updates. Choose and download another model for better transcripts, or delete one to free up space.',
 
   // Error report
   'customise.report.text':
     'Is something not working? Create an error report and read it yourself first. The app sends nothing. It contains no keys, titles, transcripts, or file names.',
   'customise.report.create': 'Create error report',
+  'customise.report.filename': 'TrendKnip error report.txt',
   'customise.report.fileType': 'Text file',
-  'customise.report.done': 'The error report has been saved.',
-  'customise.report.show': 'Show report in folder',
+  'customise.report.done': 'The report is saved.',
+  'customise.report.show': 'Show file',
 }
 
 export default customise
