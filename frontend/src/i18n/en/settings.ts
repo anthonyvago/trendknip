@@ -194,7 +194,6 @@ const settings: Record<keyof typeof nl, string> = {
   'settings.ai.model': 'Model',
   'settings.ai.model.choose': 'Choose a model',
   'settings.ai.model.help': 'This list comes straight from the provider.',
-  'settings.ai.model.missing': 'Choose a model. Without one, this AI cannot choose highlights.',
   'settings.ai.address.openai': 'Use another service',
   'settings.ai.address.openai.help':
     'For services that work like OpenAI. Leave empty for OpenAI itself.',
@@ -203,7 +202,7 @@ const settings: Record<keyof typeof nl, string> = {
   'settings.ollama.get': 'Get Ollama',
   'settings.ollama.pull': 'Download another model',
   'settings.ollama.pull.help':
-    'Find a model on the Ollama website and copy its name. Choose one that is smaller than the memory of your computer.',
+    'Find a model on the Ollama website and copy its name. Choose one that is smaller than the memory of your computer. Models with cloud in their name do not work here, because your text would leave your computer.',
   'settings.ollama.pull.start': 'Download',
   'settings.ollama.browse': 'Browse models',
   'settings.ollama.downloading': 'Downloading {model}',
@@ -211,6 +210,30 @@ const settings: Record<keyof typeof nl, string> = {
   'settings.ollama.stop': 'Stop download',
   'settings.ollama.failed':
     '{model} was not downloaded. Check the name and your internet connection.',
+  'settings.ai.key.not_needed':
+    'This service runs on your own computer, so it does not need a key.',
+  'settings.ai.service.ollama': 'the computer that runs Ollama',
+
+  // What the next analysis uses
+  'settings.next.quick': 'The next analysis chooses highlights without AI.',
+  'settings.next.ai': 'The next analysis uses {service} with the model {model}.',
+  'settings.next.blocked': 'The next analysis will not work like this.',
+  'settings.next.without_ai': 'Continue without AI',
+  'settings.next.read': 'Read what leaves your computer',
+  'settings.next.problem.notice': 'First read what goes to this AI.',
+  'settings.next.problem.no_key': 'A key is still missing.',
+  'settings.next.problem.bad_key': 'The service does not accept your key.',
+  'settings.next.problem.no_model': 'Choose a model.',
+  'settings.next.problem.model_gone':
+    'The provider no longer offers the chosen model. Choose another model.',
+  'settings.next.problem.no_models': 'There is no model to use yet.',
+  'settings.next.problem.unreachable': 'The chosen AI cannot be reached.',
+  'settings.next.problem.rate_limited': 'The service is too busy, or your credit has run out.',
+  'settings.next.problem.error': 'The service gave an unexpected answer.',
+  'settings.next.speech': 'The next analysis uses the speech model {name}.',
+  'settings.next.speech_download':
+    'It is not on your computer yet. The app will download it first ({size}).',
+  'settings.next.speech_gone': 'The chosen speech model no longer exists. Choose another model.',
 
   // Transcription
   'settings.model.label': 'Speech model',
@@ -236,12 +259,12 @@ const settings: Record<keyof typeof nl, string> = {
   'settings.model.download': 'Download',
   'settings.model.download.label': 'Download {name}',
   'settings.model.downloading': 'Downloading {name}',
+  'settings.model.stop': 'Stop',
+  'settings.model.stop.label': 'Stop downloading {name}',
   'settings.model.background': 'You can carry on in the meantime.',
   'settings.model.failed': 'The download failed. Check your internet connection and try again.',
   'settings.model.disk_full':
     'There is not enough space on your computer. Free up some space and try again.',
-  'settings.model.missing':
-    'The chosen model is not on your computer yet. Download it to be able to make clips.',
   'settings.model.delete': 'Delete',
   'settings.model.delete.label': 'Delete {name}',
   'settings.model.delete.title': 'Delete {name}?',
@@ -404,7 +427,7 @@ const settings: Record<keyof typeof nl, string> = {
     'There is no account and the app does not track what you do. A clip only leaves your computer when you publish it through Postiz.',
   'settings.privacy.youtube': 'Discover uses YouTube',
   'settings.privacy.youtube.text':
-    'The app requests information about videos from YouTube, with your key. That way Google sees which countries and topics you ask for. By using TrendKnip you also agree to the YouTube Terms of Service. The Google privacy policy explains how Google handles your data.',
+    'With your key, the app requests information about videos through the YouTube API Services. That way Google sees which countries and topics you ask for. By using TrendKnip you also agree to the YouTube Terms of Service. The Google privacy policy explains how Google handles your data.',
   'settings.privacy.ai': 'An AI service only gets text',
   'settings.privacy.ai.text':
     'If you choose an AI service, the text of what is said goes to that service. The app tells you beforehand. You can also work without such a service.',
@@ -414,6 +437,7 @@ const settings: Record<keyof typeof nl, string> = {
   'settings.privacy.rights': 'You choose what you use',
   'settings.privacy.rights.text':
     'Only use your own videos, or videos for which you have permission or a suitable licence. You are responsible for that yourself.',
+  'settings.privacy.full': 'Read the full privacy policy',
   'settings.privacy.youtube_terms': 'YouTube terms',
   'settings.privacy.google_privacy': 'Google privacy policy',
 }

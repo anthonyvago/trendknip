@@ -1,12 +1,14 @@
+import { Markdown } from '../../components/Markdown'
 import { useI18n, type MessageKey } from '../../i18n'
-import { LinkButton } from './fields'
+import { LinkButton, More } from './fields'
 import { LINKS } from './links'
+import { PRIVACY_POLICY } from './privacyPolicy'
 
 const TOPICS = ['local', 'youtube', 'ai', 'people', 'rights'] as const
 
-/** What the app does with data and what the user is responsible for, in plain words. */
+/** What the app does with data in plain words, with the complete policy below it. */
 export function PrivacySummary() {
-  const { t } = useI18n()
+  const { t, language } = useI18n()
   return (
     <div className="grid gap-5">
       <dl className="grid gap-4 text-sm">
@@ -20,6 +22,11 @@ export function PrivacySummary() {
           )
         })}
       </dl>
+      <More label={t('settings.privacy.full')}>
+        <div className="rounded-tk border border-line bg-surface p-5">
+          <Markdown source={PRIVACY_POLICY[language]} topLevel={3} />
+        </div>
+      </More>
       <div className="flex flex-wrap gap-2">
         <LinkButton href={LINKS.youtubeTerms}>{t('settings.privacy.youtube_terms')}</LinkButton>
         <LinkButton href={LINKS.googlePrivacy}>{t('settings.privacy.google_privacy')}</LinkButton>

@@ -11,15 +11,9 @@ import { formatBytes } from '../../app/format'
 import { Button, Dialog, ErrorNote, ProgressBar } from '../../components/ui'
 import { hasMessage, useI18n } from '../../i18n'
 import { More } from './fields'
+import { NextSpeech } from './NextAnalysis'
 import { useSave } from './save'
-
-export function useModelName() {
-  const { t } = useI18n()
-  return (id: string) => {
-    const key = `settings.model.${id}`
-    return hasMessage(key) ? t(key) : id
-  }
-}
+import { useModelName } from './useModelName'
 
 /** Choose, download, and delete speech models. The recommended one comes first. */
 export function SpeechModels() {
@@ -54,6 +48,7 @@ export function SpeechModels() {
 
   return (
     <div className="grid gap-4">
+      {models.data && <NextSpeech chosen={chosen} />}
       <ErrorNote error={models.error}>
         <Button onClick={() => void models.refetch()}>{t('settings.retry')}</Button>
       </ErrorNote>
@@ -66,9 +61,6 @@ export function SpeechModels() {
           </More>
         )}
       </fieldset>
-      {chosen && !chosen.installed && !isDownloading(chosen) && (
-        <p className="text-sm text-bad">{t('settings.model.missing', { name: chosen.id })}</p>
-      )}
     </div>
   )
 }
@@ -99,6 +91,10 @@ function ModelRow({
   const download = useDownloadModel()
   const remove = useDeleteModel()
   const [removing, setRemoving] = useState(false)
+  const closeDialog = () => {
+    setRemoving(false)
+    remove.reset()
+  }
   const name = modelName(model.id)
   const helpKey = `settings.model.${model.id}.help`
   const size = formatBytes(model.size_bytes, language)
@@ -113,7 +109,7 @@ function ModelRow({
           <span>
             <span id={`model-${model.id}`} className="text-sm font-medium">
               {name}
-              {model.recommended && (
+              {model.recommended && model.kind === 'speech' && (
                 <span className="ml-2 rounded-tk border border-accent px-1.5 py-0.5 text-xs font-medium">
                   {t('settings.model.recommended')}
                 </span>
@@ -133,19 +129,26 @@ function ModelRow({
           >
             {t('settings.model.delete')}
           </Button>
+        ) : downloading ? (
+          <Button
+            variant="quiet"
+            aria-label={t('settings.model.stop.label', { name })}
+            disabled={remove.isPending}
+            onClick={() => remove.mutate(model.id)}
+          >
+            {t('settings.model.stop')}
+          </Button>
         ) : (
-          !downloading && (
-            <Button
-              aria-label={t('settings.model.download.label', { name })}
-              disabled={download.isPending}
-              onClick={() => {
-                onDownload?.()
-                download.mutate(model.id)
-              }}
-            >
-              {t(failed ? 'settings.retry' : 'settings.model.download')}
-            </Button>
-          )
+          <Button
+            aria-label={t('settings.model.download.label', { name })}
+            disabled={download.isPending}
+            onClick={() => {
+              onDownload?.()
+              download.mutate(model.id)
+            }}
+          >
+            {t(failed ? 'settings.retry' : 'settings.model.download')}
+          </Button>
         )}
       </div>
       {downloading && (
@@ -162,13 +165,14 @@ function ModelRow({
           {t(model.download?.error_code === 'disk_full' ? 'settings.model.disk_full' : 'settings.model.failed')}
         </p>
       )}
+      {!removing && <ErrorNote error={remove.error} />}
       {removing && (
         <Dialog
           title={t('settings.model.delete.title', { name })}
-          onClose={() => setRemoving(false)}
+          onClose={closeDialog}
           footer={
             <>
-              <Button onClick={() => setRemoving(false)}>{t('settings.cancel')}</Button>
+              <Button onClick={closeDialog}>{t('settings.cancel')}</Button>
               <Button
                 variant="danger"
                 disabled={remove.isPending}

@@ -196,8 +196,6 @@ const settings = {
   'settings.ai.model': 'Model',
   'settings.ai.model.choose': 'Kies een model',
   'settings.ai.model.help': 'Deze lijst komt rechtstreeks van de aanbieder.',
-  'settings.ai.model.missing':
-    'Kies nog een model. Zonder model kan deze AI geen highlights kiezen.',
   'settings.ai.address.openai': 'Een andere dienst gebruiken',
   'settings.ai.address.openai.help':
     'Voor diensten die werken zoals OpenAI. Laat leeg voor OpenAI zelf.',
@@ -206,7 +204,7 @@ const settings = {
   'settings.ollama.get': 'Ollama downloaden',
   'settings.ollama.pull': 'Nog een model downloaden',
   'settings.ollama.pull.help':
-    'Zoek een model op de website van Ollama en neem de naam over. Kies er een dat kleiner is dan het geheugen van je computer.',
+    'Zoek een model op de website van Ollama en neem de naam over. Kies er een dat kleiner is dan het geheugen van je computer. Modellen met cloud in de naam werken hier niet, omdat je tekst dan je computer verlaat.',
   'settings.ollama.pull.start': 'Downloaden',
   'settings.ollama.browse': 'Modellen bekijken',
   'settings.ollama.downloading': '{model} wordt gedownload',
@@ -214,6 +212,30 @@ const settings = {
   'settings.ollama.stop': 'Download stoppen',
   'settings.ollama.failed':
     '{model} is niet gedownload. Controleer de naam en je internetverbinding.',
+  'settings.ai.key.not_needed':
+    'Deze dienst staat op je eigen computer, dus een sleutel is niet nodig.',
+  'settings.ai.service.ollama': 'de computer waarop Ollama draait',
+
+  // What the next analysis uses
+  'settings.next.quick': 'De volgende analyse kiest highlights zonder AI.',
+  'settings.next.ai': 'De volgende analyse gebruikt {service} met het model {model}.',
+  'settings.next.blocked': 'Zo lukt de volgende analyse niet.',
+  'settings.next.without_ai': 'Verder zonder AI',
+  'settings.next.read': 'Lees wat er naar buiten gaat',
+  'settings.next.problem.notice': 'Lees eerst wat er naar deze AI gaat.',
+  'settings.next.problem.no_key': 'Er ontbreekt nog een sleutel.',
+  'settings.next.problem.bad_key': 'De dienst accepteert je sleutel niet.',
+  'settings.next.problem.no_model': 'Kies nog een model.',
+  'settings.next.problem.model_gone':
+    'De aanbieder biedt het gekozen model niet meer aan. Kies een ander model.',
+  'settings.next.problem.no_models': 'Er is nog geen model om te gebruiken.',
+  'settings.next.problem.unreachable': 'De gekozen AI is niet bereikbaar.',
+  'settings.next.problem.rate_limited': 'De dienst is te druk, of je tegoed is op.',
+  'settings.next.problem.error': 'De dienst gaf een onverwacht antwoord.',
+  'settings.next.speech': 'De volgende analyse gebruikt het spraakmodel {name}.',
+  'settings.next.speech_download':
+    'Het staat nog niet op je computer. De app downloadt het dan eerst ({size}).',
+  'settings.next.speech_gone': 'Het gekozen spraakmodel bestaat niet meer. Kies een ander model.',
 
   // Transcription
   'settings.model.label': 'Spraakmodel',
@@ -239,13 +261,13 @@ const settings = {
   'settings.model.download': 'Downloaden',
   'settings.model.download.label': '{name} downloaden',
   'settings.model.downloading': '{name} wordt gedownload',
+  'settings.model.stop': 'Stoppen',
+  'settings.model.stop.label': 'Download van {name} stoppen',
   'settings.model.background': 'Je kunt intussen gewoon verder.',
   'settings.model.failed':
     'Downloaden is niet gelukt. Controleer je internetverbinding en probeer het opnieuw.',
   'settings.model.disk_full':
     'Er is te weinig ruimte op je computer. Maak ruimte vrij en probeer het opnieuw.',
-  'settings.model.missing':
-    'Het gekozen model staat nog niet op je computer. Download het om clips te kunnen maken.',
   'settings.model.delete': 'Verwijderen',
   'settings.model.delete.label': '{name} verwijderen',
   'settings.model.delete.title': '{name} verwijderen?',
@@ -408,7 +430,7 @@ const settings = {
     'Er is geen account en de app houdt niet bij wat je doet. Een clip gaat pas naar buiten als jij hem via Postiz publiceert.',
   'settings.privacy.youtube': 'Ontdekken gebruikt YouTube',
   'settings.privacy.youtube.text':
-    'De app vraagt gegevens over video’s op bij YouTube, met jouw sleutel. Google ziet daardoor welke landen en onderwerpen je opvraagt. Door TrendKnip te gebruiken ga je ook akkoord met de servicevoorwaarden van YouTube. Hoe Google met je gegevens omgaat, staat in het privacybeleid van Google.',
+    'De app vraagt met jouw sleutel gegevens over video’s op via de YouTube API Services. Google ziet daardoor welke landen en onderwerpen je opvraagt. Door TrendKnip te gebruiken ga je ook akkoord met de servicevoorwaarden van YouTube. Hoe Google met je gegevens omgaat, staat in het privacybeleid van Google.',
   'settings.privacy.ai': 'Een AI-dienst krijgt alleen tekst',
   'settings.privacy.ai.text':
     'Kies je een AI-dienst, dan gaat de tekst van wat er wordt gezegd naar die dienst. De app vertelt je dat vooraf. Je kunt ook zonder zo’n dienst werken.',
@@ -418,6 +440,7 @@ const settings = {
   'settings.privacy.rights': 'Jij kiest wat je gebruikt',
   'settings.privacy.rights.text':
     'Gebruik alleen video’s van jezelf of video’s waarvoor je toestemming of een passende licentie hebt. Daar ben je zelf verantwoordelijk voor.',
+  'settings.privacy.full': 'Volledig privacybeleid lezen',
   'settings.privacy.youtube_terms': 'Voorwaarden van YouTube',
   'settings.privacy.google_privacy': 'Privacybeleid van Google',
 }
