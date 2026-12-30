@@ -645,6 +645,11 @@ Er zijn drie soorten updates, samen op één scherm.
 
 **Instellingen:** automatisch controleren (standaard aan), automatisch downloaden (standaard uit), en kanaal Stabiel of Bèta. De app installeert nooit een update tijdens een lopende taak.
 
+- De app zoekt bij elke start en daarna één keer per dag naar een nieuwe versie van zichzelf. Voor yt-dlp gebeurt dat hooguit één keer per dag, en alleen als de module aan staat.
+- Een update van de app wordt pas geïnstalleerd als de gebruiker daarvoor kiest. yt-dlp wordt met "automatisch downloaden" vanzelf bijgewerkt, zodra er niets loopt.
+- Lopende taken zijn een analyse, een export, een modeldownload en een update van yt-dlp. Kan de app niet vaststellen of er iets loopt, dan installeert hij niet.
+- Na "Vorige versie" komt de verlaten versie van yt-dlp niet vanzelf terug.
+
 **Eisen**
 
 - Elke app-update heeft een geldige handtekening van Tauri. De privésleutel staat alleen in GitHub Secrets, met een reservekopie op een veilige plek. Zonder die sleutel kunnen bestaande installaties geen updates meer krijgen `[inference]`.
