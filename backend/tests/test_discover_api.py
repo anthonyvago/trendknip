@@ -24,6 +24,7 @@ from trendknip import app as app_module
 from trendknip import config
 from trendknip.db import feed_store
 from trendknip.discover import planning, youtube
+from trendknip.discover.service import feed_service
 
 DISCOVER = "/api/discover"
 
@@ -154,6 +155,25 @@ class TestFeed:
         assert client.get(address, params={"since": later}).json()["new_count"] == 0
         assert client.get(address).json()["new_count"] == 0
 
+    @pytest.mark.parametrize(
+        "filters",
+        [
+            {},
+            {"source": "popular", "min_duration_s": 0},
+            {"source": "unknown"},
+            {"region": "NL", "license": "creativeCommon"},
+            {"category": "1"},
+            {"days": 3, "language": "nl"},
+        ],
+    )
+    def test_new_count_follows_the_filters(
+        self, client: TestClient, filters: dict[str, Any]
+    ) -> None:
+        sync(client)
+        since = {"since": "2026-01-01T00:00:00Z"}
+        count = client.get(f"{DISCOVER}/status", params=since | filters).json()["new_count"]
+        assert count == client.get(f"{DISCOVER}/feed", params=filters).json()["total"]
+
 
 class TestSources:
     def test_the_default_source(self, client: TestClient) -> None:
@@ -184,6 +204,26 @@ class TestSources:
         # The same topic again gives the same source.
         assert self.add(client, "topic", query="ai").json()["id"] == topic["id"]
         assert code(self.add(client, "topic", query="  ")) == "invalid_source"
+
+    def test_no_region_is_the_region_of_the_settings(self, client: TestClient) -> None:
+        assert self.add(client, "popular").json()["id"] == "popular"
+        assert self.add(client, "popular", region="NL").json()["id"] == "popular"
+        assert self.add(client, "popular", region="US").json()["id"] != "popular"
+        first = self.add(client, "topic", query="AI", region="NL").json()["id"]
+        assert self.add(client, "topic", query="AI").json()["id"] == first
+        wait(client)
+
+    def test_another_region_in_the_settings(self, client: TestClient) -> None:
+        sync(client)
+        client.put("/api/settings", json={"discover": {"interval_hours": 4}})
+        assert titles(client)
+        client.put("/api/settings", json={"discover": {"region": "BE"}})
+        assert titles(client) == []
+        assert client.get(f"{DISCOVER}/sources").json()[0]["last_synced_at"] is None
+
+    def test_a_bad_address(self, client: TestClient) -> None:
+        response = self.add(client, "channel", channel_id="https://[youtube.com/@naam")
+        assert (response.status_code, code(response)) == (404, "channel_not_found")
 
     def test_following_a_channel(self, client: TestClient, fake: FakeYouTube) -> None:
         response = self.add(client, "channel", channel_id="https://www.youtube.com/@eigenkanaal")
@@ -272,6 +312,18 @@ class TestStatus:
     def test_the_error_of_the_last_sync(self, client: TestClient, fake: FakeYouTube) -> None:
         fake.interfere = lambda *_: error(403, "accessNotConfigured", "SERVICE_DISABLED")
         assert sync(client)["last_error"] == "api_not_enabled"
+
+    def test_a_used_up_quota_is_over_the_next_day(
+        self, client: TestClient, fake: FakeYouTube, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        fake.interfere = lambda *_: error(403, "quotaExceeded")
+        status = sync(client)
+        resets_at = client.get(f"{DISCOVER}/quota").json()["resets_at"]
+        assert status["last_error"] == "quota_exceeded"
+        assert datetime.fromisoformat(status["next_sync_at"]) == datetime.fromisoformat(resets_at)
+        monkeypatch.setattr(feed_service, "_clock", lambda: datetime.fromisoformat(resets_at))
+        assert client.get(f"{DISCOVER}/status").json()["last_error"] is None
+        assert client.get(f"{DISCOVER}/sources").json()[0]["last_error"] is None
 
     @pytest.mark.parametrize(
         ("answer", "expected"),

@@ -20,13 +20,20 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from .. import paths
-from .migrations import base, clips, discover, exports, rights
+from .migrations import base, clips, crashes, discover, exports, rights
 
 log = logging.getLogger(__name__)
 
 #: Ordered migrations. Index + 1 is the resulting ``user_version``.
 #: Append only.
-MIGRATIONS: list[str] = [base.SQL, clips.SQL, exports.SQL, discover.SQL, rights.SQL]
+MIGRATIONS: list[str] = [
+    base.SQL,
+    clips.SQL,
+    exports.SQL,
+    crashes.SQL,
+    discover.SQL,
+    rights.SQL,
+]
 
 SCHEMA_VERSION = len(MIGRATIONS)
 

@@ -190,6 +190,7 @@ async def retry_job(job_id: str, request: Request) -> JobOut:
                 error=None,
                 error_code=None,
                 finished_at=None,
+                crashes=0,
                 provider=settings.active_provider if settings else None,
                 settings=settings.model_dump(mode="json") if settings else None,
             )

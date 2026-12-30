@@ -134,7 +134,7 @@ def list_sources(*, enabled_only: bool = False) -> list[FeedSource]:
     where = "WHERE enabled" if enabled_only else ""
     with connection() as conn:
         rows = conn.execute(
-            f"SELECT * FROM feed_sources {where} ORDER BY kind <> 'popular', created_at, id"  # noqa: S608
+            f"SELECT * FROM feed_sources {where} ORDER BY kind <> 'popular', created_at, rowid"  # noqa: S608
         ).fetchall()
     return [_source(row) for row in rows]
 
@@ -163,9 +163,30 @@ def add_source(source: FeedSource, now: datetime) -> FeedSource:
     return source
 
 
-def update_source(source: FeedSource) -> None:
-    """Save what the user can change: label, parameters, and on or off."""
+def _forget_lists(conn: sqlite3.Connection, condition: str, *values: str) -> None:
+    """Empty the lists of these sources, and make them due."""
+    where = f"SELECT id FROM feed_sources WHERE {condition}"  # noqa: S608 - fixed texts below
+    conn.execute(f"DELETE FROM feed_items WHERE feed_source_id IN ({where})", values)  # noqa: S608
+    conn.execute(
+        "UPDATE feed_sources SET last_attempt_at = NULL, last_synced_at = NULL, last_error = NULL"  # noqa: S608
+        f" WHERE id IN ({where})",
+        values,
+    )
+
+
+def region_changed() -> None:
+    """Empty the lists that follow the region of the settings."""
     with connection() as conn:
+        _forget_lists(conn, "kind <> 'channel' AND json_extract(params_json, '$.region') IS NULL")
+
+
+def update_source(source: FeedSource) -> None:
+    """Save what the user can change: label, parameters, and on or off.
+
+    With other parameters the old list no longer belongs to this source.
+    """
+    with connection() as conn:
+        _forget_lists(conn, "id = ? AND params_json <> ?", source.id, json.dumps(source.params))
         conn.execute(
             "UPDATE feed_sources SET label = ?, params_json = ?, enabled = ? WHERE id = ?",
             (source.label, json.dumps(source.params), source.enabled, source.id),

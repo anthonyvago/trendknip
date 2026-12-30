@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import asyncio
 import errno
 import json
 import logging
+import sqlite3
 import threading
 import time
 from collections.abc import Callable, Iterator
@@ -16,16 +18,18 @@ from fastapi.testclient import TestClient
 from helpers import make_client
 
 from trendknip import app as app_module
-from trendknip import models, rights
+from trendknip import models, paths, rights
 from trendknip.api import jobs as jobs_api
 from trendknip.config import Settings
 from trendknip.db import store
 from trendknip.db.models import Clip, Job, Source, new_id
 from trendknip.errors import JobCancelled, JobError
 from trendknip.jobs import events
+from trendknip.jobs import queue as queue_module
 from trendknip.jobs.events import Event, EventBroker
 from trendknip.pipeline import ffmpeg, framing, prepare, transcribe
 from trendknip.pipeline.transcript import Transcript, Word
+from trendknip.providers import ClipCandidate
 from trendknip.providers.anthropic_provider import AnthropicProvider
 from trendknip.providers.ollama_provider import OllamaProvider
 
@@ -111,7 +115,7 @@ def use_anthropic(client: TestClient, *, model: str, key: str | None, accepted: 
     )
 
 
-def raising(error: Exception) -> Callable[..., Any]:
+def raising(error: BaseException) -> Callable[..., Any]:
     def fail(*_: Any, **__: Any) -> Any:
         raise error
 
@@ -378,6 +382,102 @@ class TestRetry:
         assert idle_client.post(f"/api/jobs/{job.id}/retry").status_code == 409
 
 
+class TestFullDisk:
+    @pytest.fixture
+    def disk(self, monkeypatch: pytest.MonkeyPatch) -> dict[str, bool]:
+        """Nothing can be written to the jobs while ``full`` is set."""
+        state = {"full": False}
+        update_job = store.update_job
+
+        def update(*args: Any, **fields: Any) -> None:
+            if state["full"]:
+                error = sqlite3.OperationalError("database or disk is full")
+                error.sqlite_errorcode = sqlite3.SQLITE_FULL
+                raise error
+            update_job(*args, **fields)
+
+        monkeypatch.setattr(store, "update_job", update)
+        monkeypatch.setattr(queue_module, "RETRY_S", 0.05)
+        return state
+
+    def test_the_queue_survives(
+        self,
+        client: TestClient,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        disk: dict[str, bool],
+    ) -> None:
+        published: list[Event] = []
+        monkeypatch.setattr(events.broker, "publish", published.append)
+
+        def fill(*_: Any, on_progress: Callable[..., None], **__: Any) -> Transcript:
+            disk["full"] = True
+            on_progress(0.5, None)
+            raise AssertionError("not reached")
+
+        with monkeypatch.context() as patch:
+            patch.setattr(transcribe, "transcribe", fill)
+            job_id = start(client, add_source(tmp_path))
+            while not published or published[-1].type != "failed":
+                time.sleep(0.01)
+        assert published[-1].data["error_code"] == "disk_full"
+        # The work is over, so there is nothing to cancel.
+        assert client.post(f"/api/jobs/{job_id}/cancel").status_code == 409
+
+        disk["full"] = False
+        job = wait_for(client, job_id, "failed")
+        assert job["error_code"] == "disk_full"
+        client.post(f"/api/jobs/{job_id}/retry")
+        assert wait_for(client, job_id, "done", "failed")["status"] == "done"
+
+    def test_a_job_that_cannot_be_started_waits(
+        self, client: TestClient, tmp_path: Path, disk: dict[str, bool]
+    ) -> None:
+        disk["full"] = True
+        job_id = start(client, add_source(tmp_path))
+        time.sleep(0.2)
+        assert client.get(f"/api/jobs/{job_id}").json()["status"] == "queued"
+        disk["full"] = False
+        assert wait_for(client, job_id, "done", "failed")["status"] == "done"
+
+    @pytest.mark.parametrize("error", [StopIteration(), SystemExit(1), MemoryError()])
+    def test_strange_exceptions_end_the_job_and_not_the_queue(
+        self,
+        client: TestClient,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        error: BaseException,
+    ) -> None:
+        with monkeypatch.context() as patch:
+            patch.setattr(transcribe, "transcribe", raising(error))
+            assert finish(client, add_source(tmp_path))["error_code"] == "internal"
+        assert finish(client, add_source(tmp_path))["status"] == "done"
+
+
+class TestDamagedFiles:
+    @pytest.mark.parametrize("name", ["audio.wav", "silences.json", "transcript.json"])
+    @pytest.mark.parametrize("content", [b"", b"\x00" * 200, b"null", b'{"words": ['])
+    def test_a_damaged_result_is_made_again(
+        self,
+        client: TestClient,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        name: str,
+        content: bytes,
+    ) -> None:
+        with monkeypatch.context() as patch:
+            patch.setattr(framing, "crop_path_for", raising(RuntimeError("stop here")))
+            job_id = finish(client, add_source(tmp_path))["id"]
+        damaged = paths.job_work_dir(job_id) / name
+        assert damaged.exists()
+        damaged.write_bytes(content)
+        client.post(f"/api/jobs/{job_id}/retry")
+        job = wait_for(client, job_id, "done", "failed")
+        assert job["status"] == "done", job
+        assert job["clip_count"] > 0
+        assert damaged.read_bytes() != content
+
+
 class TestCancel:
     def wait_in(
         self, monkeypatch: pytest.MonkeyPatch, module: Any, name: str
@@ -426,8 +526,6 @@ class TestCancel:
     def test_while_a_provider_thinks(
         self, client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        import asyncio
-
         asked: list[bool] = []
 
         async def think(*_: Any) -> str:
@@ -461,6 +559,46 @@ class TestCancel:
             wait_for(client, first, "cancelled")
         client.post(f"/api/jobs/{second}/retry")
         assert wait_for(client, second, "done", "cancelled")["status"] == "done"
+
+    def test_answers_that_were_paid_for_are_kept(
+        self, client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        asked: list[int] = []
+        slow = True
+
+        async def answer(self: OllamaProvider, window: Any, config: Any) -> list[Any]:
+            asked.append(window.first_word)
+            if slow and len(asked) == 2:
+                await asyncio.sleep(60)
+            return [
+                ClipCandidate(
+                    start_word_index=window.first_word,
+                    end_word_index=window.first_word + 60,
+                    title="t",
+                    hook="h",
+                    score=80,
+                    reason="r",
+                )
+            ]
+
+        monkeypatch.setattr(OllamaProvider, "detect_highlights", answer)
+        long = [Word(f"w{'.' * (i % 6 == 5)}", i * 0.5, i * 0.5 + 0.4) for i in range(1500)]
+        monkeypatch.setattr(transcribe, "transcribe", lambda *_, **__: Transcript(words=long))
+        client.put(
+            "/api/settings",
+            json={"active_provider": "ollama", "providers": {"ollama": {"model": "m"}}},
+        )
+        job_id = start(client, add_source(tmp_path, duration_s=750.0))
+        while len(asked) < 2:
+            time.sleep(0.01)
+        client.post(f"/api/jobs/{job_id}/cancel")
+        wait_for(client, job_id, "cancelled")
+
+        slow = False
+        client.post(f"/api/jobs/{job_id}/retry")
+        assert wait_for(client, job_id, "done", "failed")["status"] == "done"
+        assert asked.count(0) == 1
+        assert asked[1] == asked[2]
 
     def test_a_finished_job(self, idle_client: TestClient, tmp_path: Path) -> None:
         job = store.create_job(Job(new_id(), add_source(tmp_path).id, status="done"))
@@ -560,8 +698,6 @@ class TestEvents:
         assert (name, data["status"]) == ("snapshot", "done")
 
     async def test_a_slow_reader_still_gets_the_end(self) -> None:
-        import asyncio
-
         broker = EventBroker()
         broker.bind_loop(asyncio.get_running_loop())
         with broker.subscribe("job") as received:
@@ -608,7 +744,7 @@ def test_the_key_never_reaches_the_job(
     monkeypatch.setattr(AnthropicProvider, "_complete", fail)
     use_anthropic(client, model="m", key="sk-secret-value", accepted=True)
     job = finish(client, add_source(tmp_path))
-    assert job["error_code"] == "internal"
+    assert job["error_code"] == "ai_bad_answer"
     assert "sk-secret-value" not in json.dumps(job)
     stored = store.get_job(job["id"])
     assert stored is not None and "sk-secret-value" not in json.dumps(stored.settings)

@@ -2,14 +2,17 @@
 
 from __future__ import annotations
 
+import shutil
+import threading
 import time
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 from helpers import make_client
-from media_files import make_audio, make_video, run_ffmpeg
+from media_files import make_audio, make_video, pitch_of, run_ffmpeg, samples_of, two_tracks
 
 from trendknip import app as app_module
 from trendknip import paths
@@ -148,14 +151,97 @@ class TestImport:
         assert (response.status_code, error_code(response)) == (507, "disk_full")
         assert media_files_left() == []
 
-    def test_a_crash_during_an_import_is_cleaned_up(self, trendknip_home: Path) -> None:
-        leftover = paths.media_dir() / f"{files.STAGING_PREFIX}abc"
-        leftover.mkdir(parents=True)
-        (leftover / "source.mp4").write_text("half")
+    @pytest.mark.parametrize("name", ["recording.webm", "recording.mkv"])
+    def test_a_recording_without_a_length(
+        self, client: TestClient, tmp_path: Path, name: str
+    ) -> None:
+        """What a browser or a streaming program writes."""
+        codecs = ("-c:v", "libvpx", "-deadline", "realtime", "-c:a", "libopus", "-live", "1")
+        if name.endswith("mkv"):
+            codecs = ("-c:v", "libx264", "-preset", "ultrafast", "-c:a", "aac", "-live", "1")
+        file = make_video(tmp_path / name, size="160x90", duration_s=2, options=codecs)
+        assert ffmpeg.probe(file).duration_s == 0
 
-        files.remove_leftovers()
+        response = import_path(client, file)
 
-        assert not leftover.exists()
+        assert response.status_code == 201, response.text
+        assert response.json()["duration_s"] == pytest.approx(2, abs=0.1)
+        source = store.get_source(response.json()["id"])
+        assert source is not None
+        assert response.json()["size_bytes"] == Path(source.path).stat().st_size
+        folder = paths.source_media_dir(source.id)
+        assert [p.name for p in folder.glob("[!.]*") if p.suffix == file.suffix] == [
+            f"source{file.suffix}"
+        ]
+
+    def test_a_growing_file_is_not_followed(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        growing = tmp_path / "growing.mp4"
+        growing.write_bytes(b"x" * 10)
+        monkeypatch.setattr(files, "CHUNK_BYTES", 4)
+        monkeypatch.setattr(files, "check_space", lambda *_: None)
+        seen: list[float] = []
+
+        def grow(fraction: float) -> None:
+            seen.append(fraction)
+            with growing.open("ab") as handle:
+                handle.write(b"y" * 100)
+
+        files._copy(growing, tmp_path / "copy.mp4", grow)
+
+        assert (tmp_path / "copy.mp4").read_bytes() == b"x" * 10
+        assert seen == [0.4, 0.8, 1.0]
+
+    def test_a_locked_original_gives_a_copy_that_can_be_moved(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Pretends to be macOS, where a clone copies the locked state too."""
+        original, target = tmp_path / "a.mp4", tmp_path / "b.mp4"
+        original.write_bytes(b"x")
+        flags: list[tuple[Path, int]] = []
+
+        class Library:
+            def clonefile(self, source: bytes, destination: bytes, _: int) -> int:
+                Path(destination.decode()).write_bytes(Path(source.decode()).read_bytes())
+                Path(destination.decode()).chmod(0o444)
+                return 0
+
+        monkeypatch.setattr(files.sys, "platform", "darwin")
+        monkeypatch.setattr(files.ctypes, "CDLL", lambda _: Library())
+        monkeypatch.setattr(
+            files.os, "chflags", lambda path, value: flags.append((path, value)), raising=False
+        )
+
+        assert files._clone(original, target)
+
+        assert flags == [(target, 0)]
+        assert target.stat().st_mode & 0o200
+
+    def test_large_imports_do_not_hold_up_other_requests(
+        self, client: TestClient, video: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        release = threading.Event()
+        started = threading.Event()
+
+        def slow_copy(original: Path, target: Path, progress: object) -> None:
+            started.set()
+            assert release.wait(20)
+            shutil.copyfile(original, target)
+
+        monkeypatch.setattr(files, "_copy", slow_copy)
+        # More than the server has threads for its small work.
+        with ThreadPoolExecutor(40) as pool:
+            imports = [pool.submit(import_path, client, video) for _ in range(40)]
+            try:
+                assert started.wait(10)
+                time.sleep(0.5)
+                begin = time.monotonic()
+                assert client.get("/api/sources").status_code == 200
+                assert time.monotonic() - begin < 2
+            finally:
+                release.set()
+            assert {done.result().status_code for done in imports} == {201}
 
 
 class TestUpload:
@@ -360,6 +446,18 @@ class TestPlayer:
         assert previews.is_playable(info)
         assert (info.width, info.height) == (1280, 720)
         assert info.duration_s == pytest.approx(2, abs=0.1)
+
+    def test_a_video_with_two_languages_plays_the_one_that_is_exported(
+        self, client: TestClient, tmp_path: Path
+    ) -> None:
+        job = self.job_of(client, two_tracks(tmp_path / "two.mp4", default=1))
+
+        content = client.get(self.wait_for_video(client, job)).content
+
+        copy = tmp_path / "copy.mp4"
+        copy.write_bytes(content)
+        assert ffmpeg.probe(copy).audio_count == 1
+        assert pitch_of(samples_of(copy)) == pytest.approx(1000, abs=20)
 
     def test_a_file_outside_the_media_folder_is_never_served(
         self, client: TestClient, video: Path

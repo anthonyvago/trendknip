@@ -7,7 +7,8 @@ sequence.
 
 The queue is durable because it lives in SQLite — a crash mid-job leaves the row
 as ``running``, and startup requeues it so the resumable stages pick up where
-they left off.
+they left off. A job that was running at two crashes is not started again: it may
+well be the cause.
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import sqlite3
 import threading
 import traceback
 from collections.abc import Callable
@@ -33,6 +35,12 @@ log = logging.getLogger(__name__)
 #: How long closing the app waits for a job to put its work down. ffmpeg and
 #: downloads stop within a second. Whisper may take longer, and is cut off.
 STOP_WAIT_S = 3.0
+
+#: After this many crashes a job fails instead of continuing.
+MAX_CRASHES = 2
+
+#: Pause before trying the database again, which fails while the disk is full.
+RETRY_S = 2.0
 
 
 @dataclass
@@ -56,15 +64,18 @@ class JobQueue:
         self._wakeup: asyncio.Event | None = None
         self._running_job_id: str | None = None
         self._cancel_requested = False
+        #: The work is over, but how it ended is not in the database yet.
+        self._ending = False
         self._stopping = False
 
     # -- lifecycle ---------------------------------------------------------
 
     async def start(self) -> None:
-        """Start the worker and requeue anything left running by a crash."""
-        for job in store.list_jobs(limit=1000, status="running"):
-            log.info("Requeuing job %s, interrupted by a restart.", job.id)
-            store.update_job(job.id, status="queued")
+        """Start the worker.
+
+        Only once the app can be used: if a job brings the process down right
+        away, the user must still be able to see and delete it.
+        """
         self._stopping = False
         self._wakeup = asyncio.Event()
         self._task = asyncio.create_task(self._work(), name="trendknip-job-queue")
@@ -75,13 +86,14 @@ class JobQueue:
         self.notify()
         if self._task is not None:
             await asyncio.wait({self._task}, timeout=STOP_WAIT_S)
+            cut_off = None if self._ending else self._running_job_id
             self._task.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await self._task
             self._task = None
-        if self._running_job_id is not None and self._cancel_requested:
-            self._finish(self._running_job_id, "cancelled")
-        self._running_job_id = None
+            if cut_off is not None:
+                # Whisper is still busy. Closing the app does not count as a crash.
+                self._save(cut_off, status="cancelled" if self._cancel_requested else "queued")
         self._wakeup = None
 
     def notify(self) -> None:
@@ -100,10 +112,13 @@ class JobQueue:
         job = store.get_job(job_id)
         if job is None or job.status not in ("queued", "running"):
             return False
-        if job_id == self._running_job_id:
-            self._cancel_requested = True  # the worker finishes the job
+        if job_id != self._running_job_id:
+            store.update_job(job_id, status="cancelled", finished_at=utcnow())
+            broker.publish(Event("cancelled", job_id))
+        elif self._ending:
+            return False
         else:
-            self._finish(job_id, "cancelled")
+            self._cancel_requested = True  # the worker finishes the job
         return True
 
     def status(self) -> QueueStatus:
@@ -118,17 +133,42 @@ class JobQueue:
         wakeup = self._wakeup
         assert wakeup is not None
 
+        after_crash = True
         while not self._stopping:
-            job = store.next_queued_job()
-            if job is None:
-                wakeup.clear()
-                await wakeup.wait()
+            try:
+                if after_crash:
+                    self._requeue_after_crash()
+                    after_crash = False
+                job = store.next_queued_job()
+                if job is None:
+                    wakeup.clear()
+                    await wakeup.wait()
+                else:
+                    await self._run(job)
+            except Exception as exc:
+                # Mostly a full disk. The queue has to outlive that.
+                log.error("The job queue tries again soon (%s).", _describe(exc)[1])
+                await asyncio.sleep(RETRY_S)
+
+    def _requeue_after_crash(self) -> None:
+        """Deal with jobs that were running when the app stopped without warning."""
+        for job in store.list_jobs(limit=1000, status="running"):
+            crashes = job.crashes + 1
+            if crashes < MAX_CRASHES:
+                log.warning("Job %s was running at a crash; it continues.", job.id)
+                store.update_job(job.id, status="queued", crashes=crashes)
             else:
-                await self._run(job)
+                log.error("Job %s was running at %d crashes; giving up.", job.id, crashes)
+                store.update_job(
+                    job.id,
+                    status="failed",
+                    crashes=crashes,
+                    error_code="crashed",
+                    error=f"The app stopped {crashes} times during this job.",
+                    finished_at=utcnow(),
+                )
 
     async def _run(self, job: Job) -> None:
-        self._running_job_id = job.id
-        self._cancel_requested = False
         store.update_job(
             job.id,
             status="running",
@@ -137,26 +177,54 @@ class JobQueue:
             error=None,
             error_code=None,
         )
+        self._running_job_id = job.id
+        self._cancel_requested = False
         log.info("Starting job %s.", job.id)
         try:
-            await _in_daemon_thread(lambda: self._run_pipeline(job))
-        except JobCancelled:
-            if self._cancel_requested:
-                self._finish(job.id, "cancelled")
-            else:
-                store.update_job(job.id, status="queued")
-                log.info("Job %s continues at the next start.", job.id)
-        except Exception as exc:
+            await self._finish(job.id, await _in_daemon_thread(lambda: self._run_pipeline(job)))
+        finally:
+            self._running_job_id = None
+            self._ending = False
+
+    async def _finish(self, job_id: str, exc: BaseException | None) -> None:
+        """Record how a job ended and tell whoever is watching."""
+        self._ending = True
+        error: dict[str, str] = {}
+        status: JobStatus
+        if exc is None:
+            status = "done"
+        elif not isinstance(exc, JobCancelled):
+            status = "failed"
             code, message = _describe(exc)
-            log.error("Job %s failed (%s): %s", job.id, code, message)
+            error = {"error_code": code, "error": message}
+            log.error("Job %s failed (%s): %s", job_id, code, message)
             if code == "internal":
                 # Only the places: the message can quote the transcript.
                 log.error("%s", "".join(traceback.format_tb(exc.__traceback__)))
-            self._finish(job.id, "failed", error_code=code, error=message)
+        elif self._cancel_requested:
+            status = "cancelled"
         else:
-            store.update_job(job.id, progress=1.0)
-            self._finish(job.id, "done")
-        self._running_job_id = None
+            status = "queued"
+
+        saved = self._save(job_id, status=status, **error)
+        # Also when saving fails: without this the interface waits forever.
+        if status != "queued":
+            broker.publish(Event(status, job_id, dict(error)))
+        log.info("Job %s: %s.", job_id, status)
+        while not saved and not self._stopping:
+            await asyncio.sleep(RETRY_S)
+            saved = self._save(job_id, status=status, **error)
+
+    def _save(self, job_id: str, *, status: JobStatus, **error: Any) -> bool:
+        ended: dict[str, Any] = {} if status == "queued" else {"finished_at": utcnow()}
+        try:
+            store.update_job(
+                job_id, status=status, progress=1.0 if status == "done" else None, **error, **ended
+            )
+        except sqlite3.Error as exc:
+            log.error("Job %s could not be saved: %s", job_id, exc)
+            return False
+        return True
 
     def _run_pipeline(self, job: Job) -> None:
         source = store.get_source(job.source_id)
@@ -168,11 +236,6 @@ class JobQueue:
             on_progress=lambda event: broker.publish(_progress(job.id, event)),
             cancelled=lambda: self._cancel_requested or self._stopping,
         ).run()
-
-    def _finish(self, job_id: str, status: JobStatus, **error: Any) -> None:
-        store.update_job(job_id, status=status, finished_at=utcnow(), **error)
-        broker.publish(Event(status, job_id, error))
-        log.info("Job %s: %s.", job_id, status)
 
 
 def _progress(job_id: str, event: ProgressEvent) -> Event:
@@ -188,7 +251,7 @@ def _progress(job_id: str, event: ProgressEvent) -> Event:
     )
 
 
-def _describe(exc: Exception) -> tuple[str, str]:
+def _describe(exc: BaseException) -> tuple[str, str]:
     """The code for the interface and an English message for the log."""
     if isinstance(exc, JobError):
         return exc.code, str(exc)
@@ -196,39 +259,36 @@ def _describe(exc: Exception) -> tuple[str, str]:
         if "No space left" in exc.stderr:
             return "disk_full", "The disk is full."
         return "ffmpeg_failed", str(exc)
-    if isinstance(exc, OSError) and is_disk_full(exc):
+    if isinstance(exc, Exception) and is_disk_full(exc):
         return "disk_full", "The disk is full."
     # The message of an unknown error can quote the transcript.
     return "internal", type(exc).__name__
 
 
-async def _in_daemon_thread(work: Callable[[], None]) -> None:
+async def _in_daemon_thread(work: Callable[[], None]) -> BaseException | None:
     """Run ``work`` in a thread that does not keep the process alive.
 
     ``asyncio.to_thread`` would: closing the app then waits until Whisper is done.
+    Returns what ``work`` raised, because a future refuses some exceptions.
     """
     loop = asyncio.get_running_loop()
-    finished: asyncio.Future[None] = loop.create_future()
+    finished: asyncio.Future[BaseException | None] = loop.create_future()
 
-    def settle(error: BaseException | None) -> None:
-        if finished.done():
-            return
-        if error is None:
-            finished.set_result(None)
-        else:
-            finished.set_exception(error)
+    def settle(outcome: BaseException | None) -> None:
+        if not finished.done():
+            finished.set_result(outcome)
 
     def run() -> None:
-        error: BaseException | None = None
+        outcome: BaseException | None = None
         try:
             work()
         except BaseException as exc:
-            error = exc
+            outcome = exc
         with contextlib.suppress(RuntimeError):  # the loop closed in the meantime
-            loop.call_soon_threadsafe(settle, error)
+            loop.call_soon_threadsafe(settle, outcome)
 
     threading.Thread(target=run, name="trendknip-job", daemon=True).start()
-    await finished
+    return await finished
 
 
 #: Process-wide queue.

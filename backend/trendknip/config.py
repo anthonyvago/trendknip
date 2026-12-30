@@ -15,12 +15,14 @@ import json
 import logging
 import os
 import stat
+import threading
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field, ValidationError
 
-from . import paths
+from . import files, paths
 
 log = logging.getLogger(__name__)
 
@@ -156,37 +158,86 @@ class Settings(BaseModel):
         return self.providers.setdefault(key, ProviderSettings())
 
 
-def load() -> Settings:
-    """Read settings from disk, falling back to defaults on a missing or bad file."""
-    path = paths.config_path()
-    if not path.exists():
-        return Settings()
-    try:
-        raw: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
-        log.warning("Could not read %s (%s); falling back to defaults.", path, exc)
-        return Settings()
+#: One thread at a time reads, changes, and writes the file. Reentrant, because a
+#: change is a read and a write.
+_file_lock = threading.RLock()
 
+
+def load() -> Settings:
+    """Read the settings, or the defaults when there are none yet.
+
+    Values that do not fit are dropped one by one, for example after going back to
+    an older version of the app. The original file is kept as ``config.json.bad``.
+    Raises ``OSError`` when the file is there but cannot be read: answering with
+    defaults would make the next change wipe everything.
+    """
+    path = paths.config_path()
+    with _file_lock:
+        try:
+            content = path.read_bytes()
+        except FileNotFoundError:
+            return Settings()
+
+        settings, problems = _parse(content)
+        if problems:
+            log.warning("Dropped from %s: %s.", path.name, ", ".join(problems))
+            try:
+                path.with_name(f"{path.name}.bad").write_bytes(content)
+                save(settings)
+            except OSError as exc:
+                # The file is still as it was, so the next read tries again.
+                log.warning("Could not repair %s: %s", path.name, exc)
+        return settings
+
+
+def _parse(content: bytes) -> tuple[Settings, list[str]]:
+    """The usable settings in a file, and the places that were not usable."""
     try:
-        return Settings.model_validate(raw)
-    except ValidationError as exc:
-        log.warning("Invalid settings in %s (%s); falling back to defaults.", path, exc)
-        return Settings()
+        raw = json.loads(content)
+    except ValueError:
+        return Settings(), ["everything"]
+
+    problems: list[str] = []
+    while True:
+        try:
+            return Settings.model_validate(raw), problems
+        except ValidationError as exc:
+            # One at a time: removing an item from a list moves the others.
+            place = exc.errors()[0]["loc"]
+        if not _remove(raw, place):
+            return Settings(), ["everything"]
+        problems.append(".".join(str(part) for part in place))
+
+
+def _remove(raw: Any, place: tuple[int | str, ...]) -> bool:
+    """Remove the innermost part of ``place`` that exists in ``raw``."""
+    container, key = None, None
+    for part in place:
+        inside = isinstance(raw, dict) and part in raw
+        inside = inside or (isinstance(raw, list) and isinstance(part, int) and part < len(raw))
+        if not inside:
+            break
+        container, key = raw, part
+        raw = raw[part]
+    if container is None:
+        return False
+    del container[key]
+    return True
 
 
 def save(settings: Settings) -> None:
     """Write settings to disk atomically, with owner-only permissions."""
-    paths.ensure_layout()
-    path = paths.config_path()
+    with _file_lock, files.atomic_path(paths.config_path()) as temporary:
+        temporary.write_text(json.dumps(settings.model_dump(mode="json"), indent=2), "utf-8")
+        _restrict_permissions(temporary)
 
-    payload = settings.model_dump(mode="json")
 
-    # Write to a sibling temp file then replace, so an interrupted write can
-    # never leave a truncated config behind.
-    tmp = path.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(payload, indent=2), encoding="utf-8")
-    _restrict_permissions(tmp)
-    os.replace(tmp, path)
+def update(change: Callable[[Settings], Settings]) -> Settings:
+    """Change the settings without losing a change that is made at the same time."""
+    with _file_lock:
+        settings = change(load())
+        save(settings)
+        return settings
 
 
 def _restrict_permissions(path: Path) -> None:

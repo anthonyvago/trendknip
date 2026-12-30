@@ -5,11 +5,11 @@ from __future__ import annotations
 import asyncio
 import base64
 import json
-from dataclasses import asdict, replace
+from dataclasses import asdict
 from datetime import datetime
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, HTTPException, Path, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
 from fastapi.responses import HTMLResponse
 from pydantic import AwareDatetime, BaseModel, Field
 
@@ -79,19 +79,7 @@ def _decode_cursor(cursor: str) -> tuple[datetime, str]:
     return moment, sort_key
 
 
-def _default_query(as_of: datetime) -> FeedQuery:
-    """The normal feed, without what the settings hide."""
-    discover = config.load().discover
-    return FeedQuery(
-        as_of=as_of,
-        default_region=discover.region,
-        min_duration_s=discover.hide_shorter_than_s,
-        hide_live=discover.hide_live,
-    )
-
-
-@router.get("/api/discover/feed")
-def get_feed(
+def _filters(
     source: str | None = None,
     region: Annotated[Region | None, Query()] = None,
     category: Annotated[CategoryId | None, Query()] = None,
@@ -99,6 +87,28 @@ def get_feed(
     min_duration_s: Annotated[int | None, Query(ge=0)] = None,
     language: Annotated[str | None, Query(pattern=r"^[a-z]{2,3}$")] = None,
     license: Literal["youtube", "creativeCommon"] | None = None,
+) -> dict[str, Any]:
+    """The filters the user chose. What is left out keeps the value of the settings."""
+    return {name: value for name, value in locals().items() if value is not None}
+
+
+Filters = Annotated[dict[str, Any], Depends(_filters)]
+
+
+def _query(filters: dict[str, Any], as_of: datetime, view: View = "default") -> FeedQuery:
+    discover = config.load().discover
+    # What the user saved or hid on purpose is always shown there.
+    hidden: dict[str, Any] = (
+        {"min_duration_s": discover.hide_shorter_than_s, "hide_live": discover.hide_live}
+        if view == "default"
+        else {}
+    )
+    return FeedQuery(as_of=as_of, default_region=discover.region, view=view, **hidden | filters)
+
+
+@router.get("/api/discover/feed")
+def get_feed(
+    filters: Filters,
     view: View = "default",
     cursor: str | None = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
@@ -106,20 +116,7 @@ def get_feed(
 ) -> dict[str, Any]:
     now = planning.now_utc()
     moment, after = _decode_cursor(cursor) if cursor else (as_of or now, None)
-    query = replace(
-        _default_query(moment),
-        view=view,
-        source=source,
-        region=region,
-        category=category,
-        days=days,
-        language=language,
-        license=license,
-    )
-    if view != "default":  # what the user saved or hid is always shown there
-        query = replace(query, hide_live=False, min_duration_s=0)
-    if min_duration_s is not None:
-        query = replace(query, min_duration_s=min_duration_s)
+    query = _query(filters, moment, view)
     items, total = feed_store.feed(query, now, limit=limit + 1, after=after)
     page = items[:limit]
     more = len(items) > limit
@@ -211,7 +208,7 @@ def _source_out(source: FeedSource, region: str) -> dict[str, Any]:
         "enabled": source.enabled,
         "params": params,
         "last_synced_at": source.last_synced_at,
-        "last_error": source.last_error,
+        "last_error": feed_service.current_error(source),
     }
 
 
@@ -247,16 +244,17 @@ def _enable(source: FeedSource) -> None:
         feed_store.update_source(source)
 
 
-def _same(first: dict[str, str], second: dict[str, str]) -> bool:
-    return {k: v.casefold() for k, v in first.items()} == {
-        k: v.casefold() for k, v in second.items()
-    }
+def _identity(source: FeedSource, region: str) -> dict[str, str]:
+    """What makes two sources the same. Without a region, a source follows the settings."""
+    params = source.params if source.kind == "channel" else {"region": region} | source.params
+    return {"kind": source.kind} | {name: value.casefold() for name, value in params.items()}
 
 
 def _add(source: FeedSource) -> FeedSource:
     """Store a source. Adding one that exists switches it on again."""
+    region = config.load().discover.region
     for existing in feed_store.list_sources():
-        if existing.kind == source.kind and _same(existing.params, source.params):
+        if _identity(existing, region) == _identity(source, region):
             _enable(existing)
             return existing
     _check_topics(source)
@@ -306,7 +304,10 @@ def _apply(source_id: str, payload: SourcePatch) -> tuple[FeedSource, bool]:
 
 @router.patch("/api/discover/sources/{source_id}")
 async def patch_source(source_id: str, payload: SourcePatch) -> dict[str, Any]:
-    source, changed = await asyncio.to_thread(_apply, source_id, payload)
+    if payload.params is None:
+        source, changed = await asyncio.to_thread(_apply, source_id, payload)
+    else:
+        source, changed = await feed_service.change(_apply, source_id, payload)
     if changed:
         feed_service.request_sync([source.id], manual=True)
     return _source_out(source, config.load().discover.region)
@@ -331,7 +332,7 @@ def _worst(errors: list[str]) -> str | None:
 
 
 @router.get("/api/discover/status")
-def get_status(since: AwareDatetime | None = None) -> dict[str, Any]:
+def get_status(filters: Filters, since: AwareDatetime | None = None) -> dict[str, Any]:
     now = planning.now_utc()
     has_key = config.get_secret(SECRET) is not None
     sources = feed_store.list_sources(enabled_only=True)
@@ -342,9 +343,9 @@ def get_status(since: AwareDatetime | None = None) -> dict[str, Any]:
         "last_synced_at": max(
             (s.last_synced_at for s in sources if s.last_synced_at), default=None
         ),
-        "last_error": _worst([s.last_error for s in sources if s.last_error]),
+        "last_error": _worst([e for s in sources if (e := feed_service.current_error(s))]),
         "next_sync_at": next_sync.isoformat() if next_sync else None,
-        "new_count": (feed_store.count_new(_default_query(now), since, now) if since else 0),
+        "new_count": (feed_store.count_new(_query(filters, now), since, now) if since else 0),
     }
 
 

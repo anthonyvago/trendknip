@@ -50,7 +50,12 @@ def detect_shots(
     log = ffmpeg.run(
         [
             *("-ss", f"{start_s:.4f}", "-t", f"{end_s - start_s:.4f}", "-i", str(video)),
-            *("-an", "-vf", f"scale=640:-2,format=rgb24,scdet=threshold={CUT_THRESHOLD}"),
+            *(
+                "-map",
+                ffmpeg.MAIN_PICTURE,
+                "-vf",
+                f"scale=640:-2,format=rgb24,scdet=threshold={CUT_THRESHOLD}",
+            ),
             *("-f", "null", "-"),
         ],
         cancelled=cancelled,

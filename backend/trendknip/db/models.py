@@ -97,6 +97,8 @@ class Job:
     updated_at: str = field(default_factory=utcnow)
     started_at: str | None = None
     finished_at: str | None = None
+    #: How often the app stopped without warning while this job was running.
+    crashes: int = 0
 
     @classmethod
     def from_row(cls, row: sqlite3.Row) -> Job:
@@ -114,6 +116,7 @@ class Job:
             updated_at=row["updated_at"],
             started_at=row["started_at"],
             finished_at=row["finished_at"],
+            crashes=row["crashes"],
         )
 
 

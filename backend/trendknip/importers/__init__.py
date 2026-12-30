@@ -6,13 +6,13 @@ does not stop the rest of the app.
 
 from __future__ import annotations
 
-import asyncio
 from dataclasses import replace
 from pathlib import Path
 
 from ..db import rights_store, store
 from ..db.models import Source, utcnow
 from ..jobs.previews import make_thumbnail, previews
+from ..threads import imports, run_in
 from .base import ImportFailed, ImportRequest, ProgressFn, SourceImporter
 from .linked_file import LinkedFile
 from .local_file import LocalFile
@@ -41,7 +41,7 @@ async def run_import(request: ImportRequest, progress: ProgressFn = lambda _: No
         raise ImportFailed("unsupported_format", "Nothing can import this.")
     source = await importer.run(request, progress)
     source = replace(source, file_changed_at=utcnow())
-    await asyncio.to_thread(_finish, source, request.source)
+    await run_in(imports, _finish, source, request.source)
     return source
 
 

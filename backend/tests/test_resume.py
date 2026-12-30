@@ -84,6 +84,45 @@ def test_a_job_continues_where_it_stopped(
     assert not list(work.rglob(".tmp-*"))
 
 
+def test_a_job_that_crashes_the_app_does_not_lock_the_user_out(
+    trendknip_home: Path, video: Path, calls: Path
+) -> None:
+    options = {"TK_CALLS": str(calls), "TK_HANG_AT": "crash"}
+    with Backend(trendknip_home, FAULTY_SERVER, **options) as backend:
+        job_id = backend.analyse(backend.upload(video))
+        backend.process.wait(timeout=20)
+    # Starting means that it says it is ready, which Backend waits for.
+    with Backend(trendknip_home, FAULTY_SERVER, **options) as backend:
+        backend.process.wait(timeout=20)
+    with Backend(trendknip_home, FAULTY_SERVER, **options) as backend:
+        job = backend.wait_for(job_id, "failed")
+        assert job["error_code"] == "crashed"
+        assert calls.read_text().split().count("transcribe") == 2
+
+        # Trying again on purpose starts counting from zero.
+        backend.api("POST", f"/jobs/{job_id}/retry")
+        backend.process.wait(timeout=20)
+    with Backend(trendknip_home, FAULTY_SERVER, TK_CALLS=str(calls)) as backend:
+        assert backend.wait_for(job_id, "done", "failed")["status"] == "done"
+
+
+def test_closing_the_app_is_not_a_crash(trendknip_home: Path, video: Path, calls: Path) -> None:
+    options = {"TK_CALLS": str(calls), "TK_HANG_AT": "transcribe"}
+    with Backend(trendknip_home, FAULTY_SERVER, **options) as backend:
+        job_id = backend.analyse(backend.upload(video))
+        wait_until_called(calls, "transcribe")
+        backend.close()
+    for times in (2, 3):
+        with Backend(trendknip_home, FAULTY_SERVER, **options) as backend:
+            deadline = time.monotonic() + 20
+            while calls.read_text().split().count("transcribe") < times:
+                assert time.monotonic() < deadline
+                time.sleep(0.05)
+            backend.close()
+    with Backend(trendknip_home, FAULTY_SERVER, TK_CALLS=str(calls)) as backend:
+        assert backend.wait_for(job_id, "done", "failed")["status"] == "done"
+
+
 def children(pid: int) -> list[str]:
     return [
         child

@@ -2,9 +2,16 @@
 
 from __future__ import annotations
 
+import logging
+
 import anthropic
 
 from .base import ANSWER_SCHEMA, BadAnswer, LLMProvider, ModelChoice, ProviderError
+
+# With ANTHROPIC_LOG=debug the SDK would write whole transcripts to the log.
+logging.getLogger("anthropic").setLevel(logging.WARNING)
+
+DEFAULT_BASE_URL = "https://api.anthropic.com"
 
 #: Room for the thinking of the model plus the answer. The highest value that
 #: is safe without streaming.
@@ -17,7 +24,9 @@ class AnthropicProvider(LLMProvider):
     name = "anthropic"
 
     def _client(self) -> anthropic.AsyncAnthropic:
-        return anthropic.AsyncAnthropic(api_key=self.api_key, base_url=self.base_url)
+        return anthropic.AsyncAnthropic(
+            api_key=self.api_key, base_url=self.base_url or DEFAULT_BASE_URL
+        )
 
     async def _complete(self, system: str, user: str) -> str:
         try:

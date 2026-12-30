@@ -28,6 +28,8 @@ const errors = {
     'Deze video staat niet meer in de feed. Werk de feed bij en probeer het opnieuw.',
   'error.bad_cursor':
     'De lijst is intussen veranderd. Kies “Alles” om hem opnieuw te laden.',
+  'error.invalid_request':
+    'De app kon dit niet verwerken. Controleer wat je hebt ingevuld en probeer het opnieuw.',
   'error.not_found': 'Dit bestaat niet meer. Ga terug en kies opnieuw.',
   'error.unsupported_format':
     'Dit soort bestand werkt niet. Kies een video (mp4, mov, mkv, webm, m4v) of geluid (mp3, wav, m4a).',
@@ -118,6 +120,12 @@ const errors = {
     'Voor deze video moet je betalen of YouTube Premium hebben. Kies een bestand op je computer.',
   'error.video_content_warning':
     'YouTube vraagt bij deze video eerst een bevestiging vanwege de inhoud. De app geeft die niet voor je. Kies een bestand op je computer.',
+  'error.crashed':
+    'De app stopte twee keer tijdens deze analyse. Kies bij Instellingen een kleiner spraakmodel of zet de videokaart uit, en probeer het opnieuw.',
+  'error.ai_model_unusable':
+    'Dit AI-model werkt niet op deze computer. Vaak is er te weinig geheugen. Kies bij Instellingen een kleiner model.',
+  'error.invalid_key':
+    'In deze sleutel staan tekens die er niet in horen. Kopieer de sleutel opnieuw en plak hem hier.',
 }
 
 export default errors

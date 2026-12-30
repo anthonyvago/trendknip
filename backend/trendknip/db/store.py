@@ -47,6 +47,11 @@ def create_source(source: Source) -> Source:
     return source
 
 
+def list_source_ids() -> set[str]:
+    with connection() as conn:
+        return {row["id"] for row in conn.execute("SELECT id FROM sources")}
+
+
 def update_source(source: Source) -> Source:
     """Save every field of an existing source."""
     assignments = ", ".join(f"{column} = ?" for column in _SOURCE_COLUMNS)
@@ -131,6 +136,11 @@ def list_jobs(limit: int = 50, status: JobStatus | None = None) -> list[Job]:
     return [Job.from_row(r) for r in rows]
 
 
+def list_job_ids() -> set[str]:
+    with connection() as conn:
+        return {row["id"] for row in conn.execute("SELECT id FROM jobs")}
+
+
 def list_jobs_for_source(source_id: str) -> list[Job]:
     with connection() as conn:
         rows = conn.execute("SELECT * FROM jobs WHERE source_id = ?", (source_id,)).fetchall()
@@ -159,6 +169,7 @@ def update_job(
     progress: float | None = None,
     provider: str | None = None,
     settings: dict[str, Any] | None = None,
+    crashes: int | None = None,
     error: str | None | _Unset = UNSET,
     error_code: str | None | _Unset = UNSET,
     started_at: str | None | _Unset = UNSET,
@@ -178,6 +189,7 @@ def update_job(
         ("progress", progress),
         ("provider", provider),
         ("settings_json", None if settings is None else json.dumps(settings)),
+        ("crashes", crashes),
     ):
         if value is not None:
             fields[name] = value

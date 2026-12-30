@@ -8,10 +8,19 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from media_files import frame_at, loudness_of, make_audio, make_video, run_ffmpeg, samples_of
+from media_files import (
+    frame_at,
+    loudness_of,
+    make_audio,
+    make_video,
+    pitch_of,
+    run_ffmpeg,
+    samples_of,
+    two_tracks,
+)
 
 from trendknip.config import ExportSettings
-from trendknip.pipeline import captions, encoders, export, ffmpeg
+from trendknip.pipeline import captions, encoders, export, ffmpeg, prepare
 from trendknip.pipeline.framing import RATIOS
 from trendknip.pipeline.reframe.croppath import CropKeyframe, CropPath, CropSegment, centre_crop
 from trendknip.pipeline.transcript import Word
@@ -347,6 +356,19 @@ class TestSound:
 
         assert loudness_of(result) == pytest.approx(-14, abs=1.0)
         assert np.abs(samples_of(result)).max() <= 1.0
+
+    @pytest.mark.parametrize(("default", "pitch"), [(0, 300), (1, 1000), (None, 300)])
+    def test_transcript_and_export_use_the_same_track(
+        self, tmp_path: Path, default: int | None, pitch: float
+    ) -> None:
+        # Matroska keeps "no default" as it is; mp4 makes the first track the default.
+        video = two_tracks(tmp_path / "two.mkv", default=default)
+
+        heard = prepare.extract_audio(video, tmp_path / "audio.wav")
+        result = render(video, tmp_path, start_s=1, end_s=3, crop_path=centred((320, 180), 2.0))
+
+        assert pitch_of(samples_of(heard)) == pytest.approx(pitch, abs=20)
+        assert pitch_of(samples_of(result)) == pytest.approx(pitch, abs=20)
 
     def test_silence_stays_silent(self, tmp_path: Path) -> None:
         video = make_video(

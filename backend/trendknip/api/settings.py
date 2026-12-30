@@ -10,6 +10,8 @@ from pydantic import ValidationError
 
 from .. import config
 from ..discover import planning
+from ..discover.service import feed_service
+from ..providers.base import is_possible_key
 from .errors import api_error, too_many_topics
 from .schemas import SecretIn
 
@@ -46,7 +48,20 @@ async def put_settings(payload: dict[str, Any]) -> dict[str, Any]:
     if unknown:
         raise api_error(422, "invalid_settings", f"Unknown sections: {', '.join(unknown)}")
 
-    current = await asyncio.to_thread(config.load)
+    regions: list[str] = []
+
+    def change(current: config.Settings) -> config.Settings:
+        settings = _changed(current, payload)
+        regions.extend((current.discover.region, settings.discover.region))
+        return settings
+
+    settings = await asyncio.to_thread(config.update, change)
+    if regions[0] != regions[1]:
+        await feed_service.region_changed()
+    return await asyncio.to_thread(_settings_out, settings)
+
+
+def _changed(current: config.Settings, payload: dict[str, Any]) -> config.Settings:
     try:
         settings = config.Settings.model_validate(_merge(current.model_dump(mode="json"), payload))
     except ValidationError as exc:
@@ -61,12 +76,10 @@ async def put_settings(payload: dict[str, Any]) -> dict[str, Any]:
         )
     if settings.discover.interval_hours != current.discover.interval_hours:
         try:
-            await asyncio.to_thread(planning.validate_interval, settings.discover.interval_hours)
+            planning.validate_interval(settings.discover.interval_hours)
         except planning.TooManyTopicsError as exc:
             raise too_many_topics(exc) from exc
-
-    await asyncio.to_thread(config.save, settings)
-    return await asyncio.to_thread(_settings_out, settings)
+    return settings
 
 
 @router.put("/settings/secrets/{name}", status_code=204)
@@ -76,6 +89,8 @@ async def put_secret(name: str, payload: SecretIn) -> None:
         raise HTTPException(status_code=404, detail="Unknown secret.")
     if not payload.value.strip():
         raise HTTPException(status_code=400, detail="The value cannot be empty.")
+    if not is_possible_key(payload.value.strip()):
+        raise api_error(422, "invalid_key", "The key has characters that no key has.")
     try:
         await asyncio.to_thread(config.set_secret, name, payload.value.strip())
     except config.SecretStorageError as exc:

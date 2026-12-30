@@ -15,6 +15,7 @@ from ..pipeline import captions, editing
 from ..pipeline.framing import crop_path_for
 from ..pipeline.runner import JobWorkspace
 from ..pipeline.transcript import Transcript
+from ..threads import framing, run_in
 from .errors import api_error
 from .schemas import ClipOut, ClipPatchIn, TranscriptWordOut
 
@@ -57,7 +58,7 @@ async def clip_words(clip_id: str, context_s: float = 0) -> list[TranscriptWordO
 @router.get("/clips/{clip_id}/crop-path")
 async def clip_crop_path(clip_id: str) -> dict[str, Any]:
     """The same crop path the export uses. Automatic framing can take a while the first time."""
-    return await asyncio.to_thread(_crop_path, clip_id)
+    return await run_in(framing, _crop_path, clip_id)
 
 
 @router.get("/caption-styles")

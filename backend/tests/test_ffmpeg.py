@@ -70,6 +70,14 @@ class TestProbe:
 
         assert (info.has_video, info.has_audio) == (False, True)
 
+    def test_a_track_that_cannot_be_decoded_is_not_chosen(self) -> None:
+        # Like the spatial audio next to the normal track in a video from a new iPhone.
+        spatial = {"index": 2, "codec_type": "audio", "channels": 4, "disposition": {"default": 1}}
+        normal = {"index": 1, "codec_type": "audio", "codec_name": "aac", "channels": 2}
+
+        assert ffmpeg._choose_audio([normal, spatial]) == normal
+        assert ffmpeg._choose_audio([spatial]) is None
+
     def test_other_formats_are_refused_whatever_the_name(self, video: Path, tmp_path: Path) -> None:
         # A playlist can point to any file or address, so it must not be opened.
         playlist = tmp_path / "innocent.mp4"
