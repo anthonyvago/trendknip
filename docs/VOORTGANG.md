@@ -9,7 +9,7 @@ Bijgewerkt bij elke fase. Het bouwplan staat in [SPECIFICATION.md, hoofdstuk 14]
 | 2. Clips uit eigen bestanden | Klaar voor review, nog te testen op macOS en Windows | `claude/fase-2-clips` |
 | 3. Ontdekken | Klaar voor review, nog te testen met een echte YouTube-sleutel | `claude/fase-3-ontdekken` |
 | 4. Van trend naar clip | Nog te doen | |
-| 5. Publiceren | Nog te doen | |
+| 5. Publiceren | Klaar voor review, nog te testen met een echt Postiz-account | `claude/fase-5-publiceren` |
 | 6. Aanpassen | Nog te doen | |
 | 7. Release 1.0 | Nog te doen | |
 
@@ -72,6 +72,23 @@ Bijgewerkt bij elke fase. Het bouwplan staat in [SPECIFICATION.md, hoofdstuk 14]
 
 **Niet getest:** de echte YouTube-dienst en speler, het systeemvak op macOS en Windows.
 
+## Fase 5: publiceren
+
+**Af**
+
+- Koppeling met Postiz, in de cloud of op een eigen server
+- Clips klaarzetten voor meerdere kanalen, met een voorstel voor titel, tekst en hashtags, per kanaal aan te passen
+- Concept, inplannen of nu plaatsen. "Nu plaatsen" vraagt eerst een bevestiging met de namen van de kanalen.
+- Veilige standaard: een concept, en bij YouTube en TikTok alleen voor jezelf zichtbaar
+- Controle op lengte, rechten en bronvermelding voordat er iets wordt verstuurd
+- Opnieuw proberen zonder dubbele berichten. Is de uitkomst onzeker, dan kijkt de app eerst in Postiz en beslist daarna de gebruiker.
+- Kalender met een maand- en weekweergave
+- Zonder Postiz blijft elke clip als bestand op te slaan
+
+**Getest op Linux:** met een nagebootste Postiz, van het scherm tot het bericht: concept, inplannen, nu plaatsen, één kanaal dat mislukt, de uurlimiet, een verkeerde sleutel en een verbinding die tijdens het versturen wegvalt.
+
+**Niet getest:** een echt Postiz-account en echte kanalen, macOS en Windows.
+
 ## Wat de eigenaar moet doen
 
 - [ ] Pull requests in volgorde beoordelen en samenvoegen, te beginnen met fase 0
@@ -81,3 +98,5 @@ Bijgewerkt bij elke fase. Het bouwplan staat in [SPECIFICATION.md, hoofdstuk 14]
 - [ ] Een eigen Nederlandse video verwerken en de transcriptie en clips beoordelen
 - [ ] Een YouTube-sleutel maken (de app legt uit hoe) en een paar dagen kijken of de feed zichzelf bijwerkt
 - [ ] Controleren of de YouTube-speler op een Mac en op Windows werkt
+- [ ] Een Postiz-account koppelen, een concept naar een testkanaal sturen en kijken of het daar goed staat. Kosten: controleer vooraf de prijs van Postiz.
+- [ ] Daarna een bericht plaatsen dat alleen jij kunt zien, en controleren of de status in de kalender klopt

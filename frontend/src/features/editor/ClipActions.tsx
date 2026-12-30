@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 
 import { reveal } from '../../api/bridge'
 import {
@@ -105,6 +106,11 @@ export function ClipActions({
           </>
         )}
       </div>
+      {(clip.status === 'kept' || clip.status === 'exported') && (
+        <Link to={`/publish?clips=${clip.id}`} className="btn btn-quiet">
+          {t('editor.publish')}
+        </Link>
+      )}
       {options && <ExportOptions onClose={() => setOptions(false)} />}
     </div>
   )

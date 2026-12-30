@@ -472,6 +472,8 @@ Ook 1:1 en 16:9 zijn mogelijk.
 
 ## 9. Publiceren via Postiz
 
+Nagekeken op 30 december 2026 in de documentatie [25] en in de broncode van Postiz, commit `ac644b1` [10]. Er is niets met een echt Postiz-account getest.
+
 ### 9.1 Koppeling
 
 De gebruiker kiest Postiz Cloud of een eigen server en plakt een API-sleutel. De app test de koppeling en toont de kanalen.
@@ -479,20 +481,22 @@ De gebruiker kiest Postiz Cloud of een eigen server en plakt een API-sleutel. De
 | | Waarde |
 |---|---|
 | Basisadres cloud | `https://api.postiz.com/public/v1` [25] |
-| Basisadres zelf gehost | Waarschijnlijk `https://<server>/api/public/v1` `[inference]`. De Postiz-node voor n8n vraagt om een adres dat eindigt op `/api` [26]. |
+| Basisadres zelf gehost | `https://<server>/api/public/v1` [25]. Met een eigen adres voor de backend: `https://<backend>/public/v1` [10]. De Postiz-node voor n8n vraagt om het deel tot en met `/api` [26]. De app zoekt het juiste adres zelf op. |
+| Versleuteling | `https` is verplicht. Alleen op de eigen computer en in het thuisnetwerk mag `http`, en dan nooit via een proxy: die zou de sleutel kunnen lezen. IP-adressen in een andere schrijfwijze, zoals `127.1`, worden geweigerd. |
 | Inloggen | Sleutel in de header `Authorization`, zonder "Bearer" [25] |
-| Limiet | Berichten aanmaken: 90 per uur zelf gehost (instelbaar) en 100 in de cloud [25] |
+| Limiet | Alleen op `POST /posts`: 100 per uur in de cloud, 90 per uur zelf gehost [25]. Het meegeleverde `docker-compose.yaml` zet `API_LIMIT` op 30 [10]. De app volgt daarom de headers `X-RateLimit-Remaining`, `X-RateLimit-Reset` en `Retry-After`, en rekent niet met een vast getal. |
+| Uploaden | Alleen mp4, tot 1 GB per video [10] |
 
-**Gebruikte aanroepen**, nagekeken in de broncode van Postiz (commit `ac644b1`):
+**Gebruikte aanroepen**
 
 | Aanroep | Doel |
 |---|---|
-| `GET /is-connected` | Koppeling testen |
-| `GET /integrations` | Kanalen ophalen, met onder meer `id`, `name`, `identifier`, `disabled` en `refreshNeeded` |
-| `POST /upload` | Clip uploaden als `multipart/form-data`, veld `file`. Geeft `id` en `path` terug [25]. |
-| `POST /posts` | Bericht maken met type `draft`, `schedule` of `now` |
-| `GET /posts` | Status bijwerken |
-| `DELETE /posts/{id}` | Bericht verwijderen |
+| `GET /is-connected` | Koppeling testen. Geeft `{"connected": true}`. Een onbekende sleutel geeft 401 met een uitleg in `msg`, ook als er geen abonnement is. |
+| `GET /integrations` | Kanalen ophalen, met onder meer `id`, `name`, `identifier`, `picture`, `disabled` en `refreshNeeded` |
+| `POST /upload` | Clip uploaden als `multipart/form-data`, veld `file`. Geeft `id` en `path` terug. |
+| `POST /posts` | Bericht maken met type `draft`, `schedule` of `now`. Geeft `[{"postId", "integration"}]` terug. |
+| `GET /posts` | Status bijwerken en berichten terugvinden. `startDate` en `endDate` zijn verplicht. Geeft per bericht `id`, `content`, `publishDate`, `state` (`DRAFT`, `QUEUE`, `PUBLISHED`, `ERROR`), `error`, `releaseURL`, `settings` en `integration`, en met `includeAttachments=true` ook `attachments`. Berichten van een verwijderd kanaal ontbreken. |
+| `DELETE /posts/{id}` | Bericht verwijderen. Een bericht dat al weg is, geeft 404 of 500 [25]. |
 
 ### 9.2 Voorbeeld van een bericht
 
@@ -506,7 +510,7 @@ De gebruiker kiest Postiz Cloud of een eigen server en plakt een API-sleutel. De
     {
       "integration": { "id": "KANAAL_ID" },
       "value": [
-        { "content": "Tekst bij de clip", "image": [{ "id": "MEDIA_ID", "path": "MEDIA_PAD" }] }
+        { "content": "<p>Tekst bij de clip</p>", "image": [{ "id": "MEDIA_ID", "path": "MEDIA_PAD" }] }
       ],
       "settings": { "__type": "youtube", "title": "Titel van maximaal 100 tekens", "type": "public" }
     }
@@ -514,19 +518,31 @@ De gebruiker kiest Postiz Cloud of een eigen server en plakt een API-sleutel. De
 }
 ```
 
-**Instellingen per kanaal** (`settings.__type` is de `identifier` van het kanaal):
+- **`content` is HTML.** Elke regel wordt een eigen `<p>`, met `&`, `<` en `>` als code. Zonder `<p>` plaatst Postiz een `&` als `&amp;` [10].
+- **Een datum in het verleden** plaatst Postiz direct [10]. De app weigert die daarom.
+- **Ook een concept** moet geldige instellingen hebben [10].
 
-| Kanaal | Verplichte velden |
-|---|---|
-| `youtube` | `title` (1 tot 100 tekens), `type`: `public`, `private` of `unlisted` |
-| `instagram`, `instagram-standalone` | `post_type`: `post` of `story` |
-| `tiktok` | `privacy_level`, `duet`, `stitch`, `comment`, `autoAddMusic`, `brand_content_toggle`, `brand_organic_toggle`, `content_posting_method` |
-| `facebook`, `linkedin`, `linkedin-page` | Geen extra verplichte velden gevonden |
+**Limieten en verplichte instellingen per kanaal** [10] (`settings.__type` is de `identifier` van het kanaal):
+
+| Kanaal | Tekst | Verplichte velden |
+|---|---|---|
+| `youtube` | 5.000 | `title` (1 tot 100 tekens), `type`: `public`, `private` of `unlisted`. YouTube weigert `<` en `>` in titel en beschrijving [36]. |
+| `instagram`, `instagram-standalone` | 2.200 | `post_type`: `post` of `story` |
+| `tiktok` | 2.000 | `privacy_level`: `PUBLIC_TO_EVERYONE`, `MUTUAL_FOLLOW_FRIENDS`, `FOLLOWER_OF_CREATOR` of `SELF_ONLY`. `duet`, `stitch`, `comment`, `brand_content_toggle` en `brand_organic_toggle`: `true` of `false`. `autoAddMusic`: `yes` of `no`, werkt alleen bij foto's. `content_posting_method`: `DIRECT_POST` of `UPLOAD`. |
+| `tiktok-business` | 2.200 | Als `tiktok` |
+| `facebook` | 63.206 | Geen |
+| `linkedin`, `linkedin-page` | 3.000 | Geen |
+
+Postiz telt de tekst in UTF-16-eenheden: de meeste emoji tellen dus voor twee. Bij de YouTube-titel telt een emoji voor één.
+
+Andere kanalen toont de app als "niet ondersteund" `[inference]`. Elk heeft eigen regels voor video. Een gok zou pas misgaan op het moment van plaatsen.
 
 ### 9.3 Beperkingen per platform
 
 - **TikTok:** zolang een eigen TikTok-app niet door de controle is, zijn berichten alleen privé zichtbaar. Dan kunnen er maximaal 5 gebruikers per 24 uur plaatsen, met accounts die op privé staan [3]. Wie Postiz zelf host, heeft hiermee te maken. De app toont deze uitleg.
+- **TikTok met `UPLOAD`:** de video komt in de inbox van de TikTok-app, zonder tekst en instellingen. De gebruiker rondt het daar binnen 24 uur af [10].
 - **YouTube:** voor zelf gehoste Postiz heb je een eigen Google-project met OAuth nodig [27].
+- **Eigen server:** Instagram haalt de video op via het adres uit `path` [10]. Een server die alleen thuis bereikbaar is, werkt daar dus niet `[inference]`.
 - **Eenvoudigste route** `[inference]`: Postiz Cloud, omdat eigen developer-apps dan niet nodig zijn. Controleer vooraf prijs en voorwaarden.
 
 ### 9.4 Flow
@@ -534,8 +550,31 @@ De gebruiker kiest Postiz Cloud of een eigen server en plakt een API-sleutel. De
 1. De gebruiker kiest een of meer goedgekeurde clips.
 2. De app stelt een titel, tekst en hashtags voor, per kanaal aanpasbaar.
 3. De gebruiker kiest **Concept** (standaard), **Inplannen** of **Nu plaatsen**. Voor "Nu plaatsen" is een extra bevestiging nodig.
-4. De app controleert tekenlimieten, rechten en bronvermelding vóór het uploaden.
+4. De app controleert tekenlimieten, rechten en bronvermelding vóór het uploaden. De bronvermelding die bij de rechtenkeuze is opgeslagen, moet letterlijk in de tekst staan. De app bewaart die zonder `<` en `>`, omdat YouTube die weigert. Een Instagram-story en TikTok met `UPLOAD` tonen de tekst niet en kunnen dan dus niet. Inplannen kan tot een jaar vooruit.
 5. Mislukt één kanaal, dan blijven de andere staan. Opnieuw proberen maakt geen dubbele berichten.
+6. Verwijderen haalt een concept of gepland bericht ook uit Postiz. Staat het bericht al online, dan verwijdert de app niets en meldt hij dat. "Alleen hier verwijderen" neemt geen contact op met Postiz.
+
+### 9.5 Nooit dubbel plaatsen
+
+Postiz heeft geen bescherming tegen dubbele berichten: twee keer `POST /posts` geeft twee berichten [10]. De app regelt dat zelf.
+
+- Elke publicatie staat in de database vóór de eerste aanroep. Elke stap (uploaden, bericht maken) wordt opgeslagen voordat de volgende begint. Opnieuw proberen gaat verder bij de stap die mislukte.
+- Vlak vóór `POST /posts` legt de app vast dat het bericht wordt gemaakt. Breekt de verbinding dan af, of stopt de app, dan is de uitkomst onbekend (`unknown_outcome`).
+- Bij een onbekende uitkomst zoekt de app het bericht eerst in Postiz, via `GET /posts`:
+  1. op `trendknip_id`, een eigen kenmerk in `settings`. Postiz bewaart onbekende instellingen en geeft ze terug [10].
+  2. ontbreekt dat, bijvoorbeeld na een wijziging in Postiz: op kanaal en het ID van de geüploade video.
+  3. geeft een oudere server geen van beide terug: op kanaal, tekst en tijdstip.
+- Pas als het bericht zeker ontbreekt, maakt de app het opnieuw. Binnen 2 minuten na de afgebroken aanroep geldt "niet gevonden" niet als zeker, want de server kan nog bezig zijn `[inference]`. Ook als het kanaal niet meer in het account zit, is er geen zekerheid.
+- De app zoekt vanaf 2 dagen vóór het aanmaken tot ruim een jaar vooruit, want de gebruiker kan een bericht in Postiz verplaatsen.
+- Blijft er twijfel, dan zegt de app dat en beslist de gebruiker. Dat geldt ook als het platform de plaatsing niet bevestigde: Postiz geeft dan een fout zonder uitleg, of de tekst dat het kanaal opnieuw gekoppeld moet worden. Die tekst gebruikt Postiz ook als het platform het bericht al had aangenomen [10].
+- Elk risico is een eigen vraag. Wie accepteert dat een bericht misschien dubbel komt, heeft nog niet geaccepteerd dat het nu direct online gaat.
+- Staat dezelfde clip al op een andere manier klaar voor hetzelfde kanaal, dan kan de mislukte publicatie niet opnieuw.
+- Opnieuw proberen controleert de clip, de rechten en het kanaal nog een keer. Het verstuurt alleen de video die de gebruiker koos: is die weg, of is de clip sindsdien gewijzigd, dan weigert de app.
+- Na een herstart gaat niets vanzelf verder. "Nu plaatsen" van langer dan 10 minuten geleden vraagt een nieuwe bevestiging.
+
+### 9.6 Een trage of vreemde server
+
+Een aanroep duurt in totaal hooguit 30 seconden, of 60 bij het maken van een bericht. Uploaden mag langer, afhankelijk van de grootte. Een antwoord groter dan 16 MB wordt afgebroken. Aanroepen naar Postiz hebben eigen threads, zodat de rest van de app blijft werken `[inference]`.
 
 ---
 
@@ -718,15 +757,21 @@ CREATE TABLE quota_usage (
   PRIMARY KEY (day_pacific, bucket)
 );
 
-CREATE TABLE publications (
-  id TEXT PRIMARY KEY,                -- ook gebruikt om dubbele posts te voorkomen
-  export_id TEXT NOT NULL REFERENCES exports(id) ON DELETE CASCADE,
-  integration_id TEXT NOT NULL,
-  provider TEXT NOT NULL,
-  payload_json TEXT NOT NULL,
+CREATE TABLE publications (              -- geen verwijzingen: blijft bestaan als clip en export weg zijn
+  id TEXT PRIMARY KEY,                -- ook het kenmerk waaraan de app het bericht in Postiz herkent
+  batch_id TEXT NOT NULL,             -- publicaties uit één opdracht delen de upload
+  clip_id TEXT NOT NULL, clip_title TEXT NOT NULL,
+  export_id TEXT NOT NULL,
+  integration_id TEXT NOT NULL, channel_name TEXT NOT NULL, provider TEXT NOT NULL,
+  mode TEXT NOT NULL CHECK (mode IN ('draft','schedule','now')),
+  content TEXT NOT NULL, title TEXT NOT NULL, settings_json TEXT NOT NULL,
+  own_contribution TEXT NOT NULL,     -- antwoord op "Wat voeg je zelf toe?"
   scheduled_at TEXT,
   status TEXT NOT NULL CHECK (status IN ('pending','uploaded','draft','scheduled','published','failed')),
-  remote_post_id TEXT, error TEXT,
+  media_id TEXT, media_path TEXT,
+  create_started_at TEXT,             -- gezet vóór het maken van het bericht, zie 9.5
+  remote_post_id TEXT, remote_url TEXT,
+  error_code TEXT, error TEXT, retry_at TEXT, failed_at TEXT,
   created_at TEXT NOT NULL
 );
 ```
@@ -750,7 +795,7 @@ Alle routes staan onder `/api` en vereisen het sessietoken.
 | `POST /jobs/{id}/cancel`, `POST /jobs/{id}/retry` | Annuleren en hervatten |
 | `GET, PATCH /clips/{id}` | Clip lezen en bewerken |
 | `POST /clips/{id}/export` | Exporteren |
-| `GET /publish/channels`, `POST /publish`, `GET /publish/calendar` | Postiz |
+| `GET /publish/channels`, `POST /publish`, `GET /publish/calendar` | Postiz, volledig in [docs/API.md](docs/API.md) |
 | `GET, PUT /settings`, `PUT, DELETE /settings/secrets/{naam}` | Instellingen, sleutels alleen schrijven |
 | `GET /updates`, `POST /updates/{onderdeel}` | Onderdelen bijwerken |
 
@@ -910,7 +955,7 @@ Geraadpleegd op 30 december 2026, tenzij anders vermeld. Enkele pagina's kwamen 
 22. YouTube Data API: [videos.list](https://developers.google.com/youtube/v3/docs/videos/list)
 23. yt-dlp wiki: [EJS](https://github.com/yt-dlp/yt-dlp/wiki/EJS)
 24. Codersera: [faster-whisper en whisper.cpp vergeleken](https://codersera.com/blog/faster-whisper-vs-whisper-cpp-speech-to-text-2026/)
-25. Postiz: [Public API](https://docs.postiz.com/public-api)
+25. Postiz: [Public API](https://docs.postiz.com/public-api), [OpenAPI](https://docs.postiz.com/public-api/openapi.json) en [bekende problemen](https://docs.postiz.com/general/troubleshooting/known-issues)
 26. [gitroomhq/postiz-n8n](https://github.com/gitroomhq/postiz-n8n)
 27. Postiz: [YouTube instellen](https://docs.postiz.com/providers/youtube)
 28. YouTube Data API: [search.list](https://developers.google.com/youtube/v3/docs/search/list)
@@ -921,3 +966,4 @@ Geraadpleegd op 30 december 2026, tenzij anders vermeld. Enkele pagina's kwamen 
 33. YouTube Data API: [foutmeldingen](https://developers.google.com/youtube/v3/docs/errors)
 34. YouTube: [Required Minimum Functionality](https://developers.google.com/youtube/terms/required-minimum-functionality) en [IFrame API, fout 153](https://developers.google.com/youtube/iframe_api_reference)
 35. YouTube Help: [video's insluiten](https://support.google.com/youtube/answer/171780)
+36. YouTube Data API: [videos](https://developers.google.com/youtube/v3/docs/videos), `snippet.title` en `snippet.description`

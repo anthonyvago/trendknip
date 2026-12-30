@@ -109,6 +109,17 @@ class TestChoice:
         url = f"https://www.youtube.com/watch?v={VIDEO}"
         assert source["rights"]["attribution"] == f'"A talk" | Maker | {url} | CC BY'
 
+    def test_the_credit_has_no_characters_that_youtube_refuses(self, client: TestClient) -> None:
+        add_feed_video(VIDEO, license="creativeCommon", title="1 < 2 > 0", channel_title="<Maker>")
+
+        source = choose(client, "creative_commons").json()
+
+        url = f"https://www.youtube.com/watch?v={VIDEO}"
+        assert source["rights"]["attribution"] == f'"1 2 0" | Maker | {url} | CC BY'
+        own_words = {"basis": "permission", "note": "Mail", "attribution": " Video by\n<Maker> "}
+        changed = client.put(f"/api/sources/{source['id']}/rights", json=own_words).json()
+        assert changed["rights"]["attribution"] == "Video by Maker"
+
     def test_creative_commons_stays_valid_after_the_feed_forgot(self, client: TestClient) -> None:
         add_feed_video(VIDEO, license="creativeCommon")
         source = choose(client, "creative_commons").json()

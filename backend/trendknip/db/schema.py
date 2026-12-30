@@ -20,7 +20,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from .. import paths
-from .migrations import base, clips, crashes, discover, exports, rights
+from .migrations import base, clips, crashes, discover, exports, publish, rights
 
 log = logging.getLogger(__name__)
 
@@ -33,6 +33,7 @@ MIGRATIONS: list[str] = [
     crashes.SQL,
     discover.SQL,
     rights.SQL,
+    publish.SQL,
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
