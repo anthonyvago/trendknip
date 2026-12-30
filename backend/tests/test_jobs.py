@@ -394,12 +394,13 @@ class TestEvents:
         assert received[0][1]["source"]["title"] == "Titel"
         assert names[-1] == "done"
         progress = [data for name, data in received if name == "progress"]
-        assert progress[0] == {
+        # Not necessarily the first: the stream may open while media is still prepared.
+        assert {
             "stage": "transcribe",
             "stage_progress": 0.15,
             "overall": pytest.approx(0.14),
             "detail": "model_download",
-        }
+        } in progress
         assert progress[-1]["stage"] == "captions"
         overall = [data["overall"] for data in progress]
         assert overall == sorted(overall)
