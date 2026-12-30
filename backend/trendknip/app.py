@@ -49,9 +49,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
     # Running without a worker makes API tests deterministic: jobs stay queued
     # instead of racing off.
-    if app.state.start_jobs and os.environ.get(ENV_NO_WORKER) != "1":
-        await queue.start()
+    if os.environ.get(ENV_NO_WORKER) != "1":
         feed_service.start()
+        if app.state.start_jobs:
+            await queue.start()
 
     log.info("TrendKnip backend %s ready.", __version__)
     try:

@@ -10,12 +10,15 @@ from typing import Any
 import httpx
 import pytest
 from fake_youtube import MUSIC_CHANNEL, OWN_CHANNEL, FakeYouTube, error, example, video, video_id
+from fastapi.testclient import TestClient
 
+from trendknip import app as app_module
 from trendknip import config, db
 from trendknip.db import feed_store
 from trendknip.db.feed_store import FeedQuery, FeedSource
 from trendknip.discover import planning
 from trendknip.discover.service import Discover
+from trendknip.security import Security
 
 START = datetime(2026, 6, 1, 12, tzinfo=UTC)
 HOUR = timedelta(hours=1)
@@ -445,3 +448,13 @@ class TestDeleteAll:
         await asyncio.sleep(0.05)
         assert not service.syncing
         assert count("feed_videos") == 0
+
+
+def test_the_feed_keeps_itself_up_to_date_in_the_real_server(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The server starts the job queue itself, later than the app. The feed must not wait for it."""
+    started: list[bool] = []
+    monkeypatch.setattr(app_module.feed_service, "start", lambda: started.append(True))
+    with TestClient(app_module.create_app(Security("x" * 16), start_jobs=False)):
+        assert started == [True]
