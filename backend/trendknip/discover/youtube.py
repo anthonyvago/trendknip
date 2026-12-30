@@ -32,6 +32,7 @@ TIMEOUT = httpx.Timeout(20, connect=10)
 
 VIDEO_ID = re.compile(r"[A-Za-z0-9_-]{11}")
 CHANNEL_ID = re.compile(r"UC[A-Za-z0-9_-]{22}")
+REGION = re.compile(r"[A-Z]{2}")
 _HANDLE = re.compile(r"@?[\w.·-]{3,30}")
 _LANGUAGE = re.compile(r"[A-Za-z]{2,3}(-[A-Za-z0-9]+)*")
 _DURATION = re.compile(r"P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?")
@@ -225,7 +226,7 @@ def parse_channel_reference(text: str) -> dict[str, str] | None:
 
 
 class YouTube:
-    """The five calls the feed needs. Every call counts in ``budget`` first."""
+    """The calls the feed needs. Every call counts in ``budget`` first."""
 
     def __init__(self, http: httpx.AsyncClient, key: str, budget: Budget) -> None:
         if not (key.isascii() and key.isprintable()):
@@ -349,3 +350,8 @@ class YouTube:
             "videoCategories", {"part": "snippet", "regionCode": region, "hl": language}
         )
         return list(_parse_all(body.get("items", []), _parse_category))
+
+    async def regions(self) -> list[str]:
+        """Codes of the countries that have their own YouTube."""
+        body = await self._get("i18nRegions", {"part": "snippet"})
+        return list(_parse_all(body.get("items", []), lambda i: _matching(REGION, i["id"])))

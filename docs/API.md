@@ -14,6 +14,8 @@ as the code. The background is in [SPECIFICATION.md, chapter 12](../SPECIFICATIO
 ## Settings
 
 `GET /settings` returns `SettingsOut`; `PUT /settings` takes any part of it.
+`422 invalid_settings {fields?}`, and `422 too_many_topics {max, suggested_interval}` when the user's topics do
+not fit the quota at a new `discover.interval_hours`.
 
 ```ts
 interface Settings {
@@ -126,17 +128,23 @@ source without `region` follows `settings.discover.region`, and answers carry th
 
 | Route | Purpose |
 |---|---|
-| `GET /discover/feed?source&region&category&days&min_duration_s&language&license&view&cursor&limit&as_of` → `{items: FeedVideo[], next_cursor, total}` | `source`: a `FeedSource.id`. `days`: published in the last n days. `min_duration_s` replaces the setting `hide_shorter_than_s`. `language`: `nl` also matches `nl-NL`; videos without a known language drop out. `view`: `default` (without hidden videos and channels), `saved`, `hidden`. `as_of` (time) keeps the list still while reading. `422 bad_cursor` |
+| `GET /discover/feed?source&region&category&days&min_duration_s&language&license&view&cursor&limit&as_of` → `{items: FeedVideo[], next_cursor, total}` | `source`: a `FeedSource.id`. `days`: published in the last n days. `min_duration_s` replaces the setting `hide_shorter_than_s`. `language`: `nl` also matches `nl-NL`; videos without a known language drop out. `region`: the country of the source; leaves out followed channels. `view`: `default` (without hidden videos and channels), `saved`, `hidden`. The last two ignore `source` and `region`, and what the settings hide. `as_of` (time) keeps the list still while reading. `422 bad_cursor` |
 | `GET /discover/status?since` → `{has_key, syncing, last_synced_at, last_error, next_sync_at, new_count}` | `new_count`: videos in the default view first seen after `since`. `last_error`: `offline`, `quota_exceeded`, `key_invalid`, `api_not_enabled`, `youtube_error` |
 | `POST /discover/sync` → `202` | `409 key_missing`, `429 quota_exceeded` |
-| `GET, POST /discover/sources`, `PATCH, DELETE /discover/sources/{id}` | `POST {kind, label?, params}` → `201`, or the existing source when there is one. YouTube decides the label of a channel. `PATCH`: any of `label`, `enabled`, `params`. Adding or resuming starts a sync of that source. `422 too_many_topics {max, suggested_interval: number \| null}`, `422 invalid_source`, `404 channel_not_found` (accepts a channel ID, @handle, or URL in `params.channel_id`), `chart_not_found` as `last_error` |
+| `GET, POST /discover/sources`, `PATCH, DELETE /discover/sources/{id}` | `POST {kind, label?, params}` → `201`, or the existing source when there is one. YouTube decides the label of a channel. `PATCH`: any of `label`, `enabled`, `params`. Adding or resuming starts a sync of that source. `422 too_many_topics {max, suggested_interval: number \| null}`, `422 invalid_source`, `404 source_not_found`, `404 channel_not_found` (accepts a channel ID, @handle, or URL in `params.channel_id`), `chart_not_found` as `last_error`. Adding a channel asks YouTube, see the errors below |
 | `PUT /discover/videos/{id}/mark` `{state \| null}`, `POST /discover/seen` `{video_ids}` | `204`. Taking a mark away with `null` leaves the video seen |
 | `GET /discover/videos/{id}` → `FeedVideo & {embed_url}` | `embed_url`: signed local page around the official player. `404 video_not_found` |
 | `PUT, DELETE /discover/hidden-channels/{channel_id}`, `GET /discover/hidden-channels` → `HiddenChannel[]` | `PUT` and `DELETE` have no body |
 | `GET /discover/quota` → `{search: {used, limit, reserved}, general: {used, limit}, resets_at, max_topics: Record<interval, number>}` | |
-| `GET /discover/categories?region` → `{id, title}[]` | |
-| `POST /discover/test-key` → `{ok, code}` | `ok`, `key_missing`, `key_invalid`, `api_not_enabled`, `quota_exceeded`, `offline` |
-| `DELETE /discover/data` | Remove every YouTube record |
+| `GET /discover/categories?region` → `{id, title}[]` | Asks YouTube, see the errors below |
+| `GET /discover/regions` → `string[]` | Codes of the countries with their own YouTube. Asks YouTube, see the errors below. Without a key the interface uses its own list |
+| `POST /discover/test-key` → `{ok, code}` | `ok`, `key_missing`, `key_invalid`, `api_not_enabled`, `quota_exceeded`, `offline`, `youtube_error` |
+| `DELETE /discover/data` | `204`. Remove videos, marks, followed channels, and hidden channels. Topics and popular lists stay |
+
+Routes that ask YouTube directly fail with `409 key_missing`, `403 key_invalid`, `403 api_not_enabled`,
+`429 quota_exceeded`, `503 offline`, or `502 youtube_error`.
+
+After a change of the region or of the YouTube key, the interface calls `POST /discover/sync`.
 
 ## From trend to clip (phase 4)
 

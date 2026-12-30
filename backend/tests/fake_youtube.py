@@ -16,12 +16,15 @@ from typing import Any
 
 import httpx
 
+from trendknip import config, db, paths
+from trendknip.db import feed_store
 from trendknip.discover import youtube
 
 PAGE = 50
 OWN_CHANNEL = "UCownchannel000000000000"
 MUSIC_CHANNEL = "UCmusicchannel0000000000"
 HANDLES = {"@eigenkanaal": OWN_CHANNEL, "@muziek": MUSIC_CHANNEL}
+REGIONS = ("NL", "BE", "DE", "US", "SR")
 CATEGORIES = {"1": "Film & Animation", "10": "Music", "20": "Gaming", "18": "Short Movies"}
 
 
@@ -95,6 +98,7 @@ class FakeYouTube:
     topics: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
     #: Channel ID -> title and uploads, newest first.
     channels: dict[str, tuple[str, list[dict[str, Any]]]] = field(default_factory=dict)
+    handles: dict[str, str] = field(default_factory=lambda: dict(HANDLES))
     #: Called first. Return or raise something to break a call.
     interfere: Callable[[str, httpx.QueryParams], httpx.Response | None] = lambda *_: None
     calls: Counter[str] = field(default_factory=Counter)
@@ -127,6 +131,7 @@ class FakeYouTube:
             "channels": self._answer_channels,
             "playlistItems": self._answer_uploads,
             "videoCategories": self._answer_categories,
+            "i18nRegions": self._answer_regions,
         }
         return answers[method](params)
 
@@ -167,7 +172,7 @@ class FakeYouTube:
 
     def _answer_channels(self, params: httpx.QueryParams) -> httpx.Response:
         if "forHandle" in params:
-            ids = [HANDLES.get("@" + params["forHandle"].removeprefix("@").lower(), "")]
+            ids = [self.handles.get("@" + params["forHandle"].removeprefix("@").lower(), "")]
         else:
             ids = params.get("id", "").split(",")
         items = [
@@ -194,6 +199,11 @@ class FakeYouTube:
             {"id": key, "snippet": {"title": title, "assignable": key != "18"}}
             for key, title in CATEGORIES.items()
         ]
+        return httpx.Response(200, json={"items": items})
+
+    def _answer_regions(self, params: httpx.QueryParams) -> httpx.Response:
+        assert params["part"] == "snippet"
+        items = [{"id": code, "snippet": {"gl": code, "name": "Name"}} for code in REGIONS]
         return httpx.Response(200, json={"items": items})
 
 
@@ -251,7 +261,115 @@ def example(now: Callable[[], datetime] = lambda: datetime.now(UTC)) -> FakeYouT
     )
 
 
+# --------------------------------------------------------------------------
+# The interface tests (frontend/e2e)
+# --------------------------------------------------------------------------
+
+E2E_KEY = "AIza-interface-tests"
+#: Videos that every later sync of the popular list adds at the end of the list.
+E2E_NEW = 12
+
+_Entry = tuple[str, str, dict[str, Any]]
+_CHANNELS = {
+    "Groen Dichtbij": "UCgroendichtbij000000000",
+    "Waterwerken": "UCwaterwerken00000000000",
+    "De Werkplaats": "UCdewerkplaats0000000000",
+    "Verhalen aan Zee": "UCverhalenaanzee00000000",
+    "Harbour Stories": "UCharbourstories00000000",
+    "Bakkerij Noord": "UCbakkerijnoord000000000",
+}
+_POPULAR: list[_Entry] = [
+    ("Zo bouw je een moestuin op een balkon van twee vierkante meter", "Groen Dichtbij",
+     {"duration": "PT18M42S", "views": 1_234_567}),
+    ("De Afsluitdijk van binnen: kijkje in de nieuwe sluizen", "Waterwerken",
+     {"duration": "PT1H4M10S", "license": "creativeCommon", "views": 48_208}),
+    ("How lighthouses still guide ships at night", "Harbour Stories",
+     {"duration": "PT40M10S", "language": "en-GB", "views": 193_042}),
+    ("Nu live: storm op de Noordzee", "Verhalen aan Zee", {"duration": "P0D", "live": "live"}),
+    ("Interview met een vuurtorenwachter", "Verhalen aan Zee",
+     {"duration": "PT12M34S", "license": "creativeCommon", "views": 1}),
+    ("Eén tip voor knapperig brood", "Bakkerij Noord", {"duration": "PT45S"}),
+    ("Brood bakken met zuurdesem, stap voor stap uitgelegd voor beginners thuis",
+     "Bakkerij Noord", {"duration": "PT32M7S", "views": 88_410}),
+    ("Een speelfilm uit 1931 & <b>hoe</b> die is hersteld", "Harbour Stories",
+     {"duration": "PT1H47M", "category": "1", "language": None, "views": None}),
+]  # fmt: skip
+_TOPICS: dict[str, list[_Entry]] = {
+    "moestuin": [
+        ("Tomaten kweken in potten", "Groen Dichtbij",
+         {"duration": "PT21M5S", "license": "creativeCommon"}),
+        ("Compost maken zonder stank", "Groen Dichtbij", {"duration": "PT9M50S"}),
+        ("Growing vegetables in a tiny garden", "Harbour Stories",
+         {"duration": "PT27M", "language": "en"}),
+    ],
+    "zelf ondernemen": [
+        ("Ondernemen zonder personeel, kan dat nog in 2026?", "De Werkplaats",
+         {"duration": "PT32M7S"}),
+        ("Zo reken je een eerlijk uurtarief uit", "De Werkplaats", {"duration": "PT14M20S"}),
+    ],
+}  # fmt: skip
+
+
+def interface_tests(now: Callable[[], datetime] = lambda: datetime.now(UTC)) -> FakeYouTube:
+    """A believable feed of more than two pages, which grows with every later sync."""
+
+    def make(entry: _Entry, part: int, age_hours: float) -> dict[str, Any]:
+        title, channel, details = entry
+        return video(
+            f"{title} {part}",
+            now() - timedelta(hours=age_hours),
+            title=title if part == 1 else f"{title} (deel {part})",
+            channel=_CHANNELS[channel],
+            channel_title=channel,
+            **({"category": "10"} | details),
+        )
+
+    def series(entries: list[_Entry], parts: int) -> list[dict[str, Any]]:
+        return [
+            make(entry, part, 5 + 3 * (len(entries) * (part - 1) + place))
+            for part in range(1, parts + 1)
+            for place, entry in enumerate(entries)
+        ]
+
+    popular = series(_POPULAR, 7)
+    topics = {query: series(entries, 5) for query, entries in _TOPICS.items()}
+    # The same titles in another country are still other videos.
+    abroad = [make(entry, 30, 8 + place) for place, entry in enumerate(_POPULAR)]
+    everything = [*popular, *(item for items in topics.values() for item in items)]
+    fake = FakeYouTube(
+        now=now,
+        popular={"NL": popular, "BE": abroad, "DE": abroad, "US": abroad, "SR": abroad},
+        topics=topics,
+        channels={
+            channel: (name, [i for i in everything if i["snippet"]["channelId"] == channel])
+            for name, channel in _CHANNELS.items()
+        },
+        handles={
+            f"@{name.replace(' ', '').lower()}": channel for name, channel in _CHANNELS.items()
+        },
+    )
+
+    rounds = 0
+
+    def grow(method: str, params: httpx.QueryParams) -> None:
+        nonlocal rounds
+        if method != "videos" or params.get("regionCode") != "NL" or "pageToken" in params:
+            return
+        rounds += 1
+        if rounds > 1:
+            popular.extend(make(_POPULAR[0], 100 * rounds + n, 1) for n in range(E2E_NEW))
+
+    fake.interfere = grow
+    return fake
+
+
 def install() -> None:
-    """Replace YouTube for a whole process (tests/e2e_server.py)."""
-    fake = example()
+    """Replace YouTube for a whole process (tests/e2e_server.py), with a key and two topics."""
+    fake = interface_tests()
     youtube.new_http_client = fake.client
+    config.set_secret("youtube_api_key", E2E_KEY)
+    paths.ensure_layout()
+    db.init()
+    for label, query in (("Moestuin", "moestuin"), ("Ondernemen", "zelf ondernemen")):
+        source = feed_store.FeedSource("topic", label, {"query": query})
+        feed_store.add_source(source, datetime.now(UTC))

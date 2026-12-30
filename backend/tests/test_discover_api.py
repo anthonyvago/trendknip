@@ -8,7 +8,15 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
-from fake_youtube import MUSIC_CHANNEL, OWN_CHANNEL, FakeYouTube, error, example, video_id
+from fake_youtube import (
+    MUSIC_CHANNEL,
+    OWN_CHANNEL,
+    REGIONS,
+    FakeYouTube,
+    error,
+    example,
+    video_id,
+)
 from fastapi.testclient import TestClient
 from helpers import make_client
 
@@ -214,6 +222,19 @@ class TestSources:
         client.put("/api/settings", json={"discover": {"interval_hours": 4}})
         assert client.patch(address, json={"enabled": True}).json()["enabled"] is True
 
+    def test_an_interval_that_does_not_fit_is_not_saved(self, client: TestClient) -> None:
+        for n in range(7):
+            topic = {"kind": "topic", "params": {"query": f"topic {n}"}}
+            assert client.post(f"{DISCOVER}/sources", json=topic).status_code == 201
+        response = client.put("/api/settings", json={"discover": {"interval_hours": 2}})
+        assert (response.status_code, code(response)) == (422, "too_many_topics")
+        assert response.json()["detail"]["max"] == 6
+        assert response.json()["detail"]["suggested_interval"] == 3
+        settings = client.get("/api/settings").json()
+        assert settings["discover"]["interval_hours"] == 3
+        # Other settings can still be saved.
+        assert client.put("/api/settings", json={"discover": {"region": "BE"}}).status_code == 200
+
     def test_changing_and_deleting(self, client: TestClient, fake: FakeYouTube) -> None:
         topic = self.add(client, "topic", query="nothing").json()
         wait(client)
@@ -281,6 +302,19 @@ class TestStatus:
         fake.interfere = lambda *_: error(403, "quotaExceeded")
         response = client.get(f"{DISCOVER}/categories")
         assert (response.status_code, code(response)) == (429, "quota_exceeded")
+
+    def test_countries_need_a_key_and_are_asked_once(
+        self, client: TestClient, fake: FakeYouTube
+    ) -> None:
+        client.delete(f"{DISCOVER}/data")  # also what an earlier test left in memory
+        config.delete_secret("youtube_api_key")
+        response = client.get(f"{DISCOVER}/regions")
+        assert (response.status_code, code(response)) == (409, "key_missing")
+
+        config.set_secret("youtube_api_key", "AIza-test-key-0123456789")
+        for _ in range(2):
+            assert client.get(f"{DISCOVER}/regions").json() == list(REGIONS)
+        assert fake.calls["i18nRegions"] == 1
 
     def test_deleting_all_data(self, client: TestClient) -> None:
         sync(client)

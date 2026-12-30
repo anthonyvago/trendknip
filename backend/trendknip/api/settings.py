@@ -10,9 +10,10 @@ from fastapi import APIRouter, HTTPException
 from pydantic import ValidationError
 
 from .. import config, models, system
+from ..discover import planning
 from ..providers import PROVIDERS, build_provider
 from ..providers.base import ProviderStatus
-from .errors import api_error
+from .errors import api_error, too_many_topics
 from .schemas import ProviderStatusOut, SecretIn, SystemOut
 
 log = logging.getLogger(__name__)
@@ -63,6 +64,11 @@ async def put_settings(payload: dict[str, Any]) -> dict[str, Any]:
             "The minimum must be below the maximum.",
             fields=["clips.min_duration_s"],
         )
+    if settings.discover.interval_hours != current.discover.interval_hours:
+        try:
+            await asyncio.to_thread(planning.validate_interval, settings.discover.interval_hours)
+        except planning.TooManyTopicsError as exc:
+            raise too_many_topics(exc) from exc
 
     await asyncio.to_thread(config.save, settings)
     return await asyncio.to_thread(_settings_out, settings)

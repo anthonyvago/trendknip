@@ -127,11 +127,6 @@ async def storage() -> dict[str, Any]:
     }
 
 
-@router.post("/discover/test-key")
-async def test_youtube_key() -> dict[str, Any]:
-    return _key_check("youtube_api_key")
-
-
 @router.post("/publish/test")
 async def test_postiz() -> dict[str, Any]:
     return _key_check("postiz_api_key")
