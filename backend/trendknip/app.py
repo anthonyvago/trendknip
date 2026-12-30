@@ -19,7 +19,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from . import __version__, db, paths
 from .api import api_router
-from .importers.youtube_ytdlp import remove_partial_downloads
+from .importers.youtube_ytdlp import remove_partial_files
 from .jobs.events import broker
 from .jobs.queue import queue
 from .retention import clean_up
@@ -36,9 +36,11 @@ ENV_NO_WORKER = "TRENDKNIP_NO_WORKER"
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     paths.ensure_layout()
     db.init()
-    remove_partial_downloads()
-    clean_up()
-    check_automatically()
+    for step in (remove_partial_files, clean_up, check_automatically):
+        try:
+            step()
+        except Exception:  # Tidying up must never keep the app from starting.
+            log.exception("%s failed at start-up.", step.__name__)
     broker.bind_loop(asyncio.get_running_loop())
 
     # Running without a worker makes API tests deterministic: jobs stay queued

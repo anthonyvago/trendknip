@@ -25,8 +25,8 @@ def clean_up(*, exporting: Collection[str] = (), now: datetime | None = None) ->
     if days is None:
         return
     limit = (now or datetime.now(UTC)) - timedelta(days=days)
-    for source in rights_store.list_exported_before(limit.isoformat(timespec="seconds")):
-        if source.id not in exporting and not rights_store.has_active_job(source.id):
+    for source in rights_store.list_unused_since(limit.isoformat(timespec="seconds")):
+        if source.id not in exporting:
             _remove_file(source)
 
 
@@ -35,11 +35,12 @@ def _remove_file(source: Source) -> None:
     path = Path(source.path)
     if not paths.is_inside(path, paths.source_media_dir(source.id)):
         return
+    # The source comes last. If a copy is in use, everything is tried again next time.
     copies = [
         paths.job_work_dir(job_id) / "audio.wav" for job_id in rights_store.list_job_ids(source.id)
     ]
     try:
-        for item in (path, *copies):
+        for item in (*copies, path):
             item.unlink(missing_ok=True)
     except OSError as exc:  # A player can keep the file in use on Windows.
         log.warning("Source %s could not be removed yet: %s", source.id, type(exc).__name__)

@@ -103,7 +103,7 @@ class ImportSettings(BaseModel):
     youtube_enabled: bool = False
     youtube_consent_at: str | None = None
     #: Days after the last export. None keeps source files.
-    delete_sources_after_days: int | None = Field(default=14, ge=1)
+    delete_sources_after_days: int | None = Field(default=14, ge=1, le=3650)
 
 
 class PublishSettings(BaseModel):

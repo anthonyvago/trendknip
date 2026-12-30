@@ -8,23 +8,41 @@ from pathlib import Path
 import pytest
 from helpers import add_feed_video, make_client
 
-from trendknip import config, paths, retention, rights
+from trendknip import app, config, paths, retention, rights
 from trendknip.db import connection, rights_store, store
 from trendknip.db.models import Clip, Export, Job, Source, new_id
 
 NOW = datetime(2027, 1, 31, tzinfo=UTC)
 
 
-def exported_source(*days_ago: int, status: str = "done") -> Source:
-    """A finished project with one export per given age."""
+def days_before(days: float) -> str:
+    return (NOW - timedelta(days=days)).isoformat(timespec="seconds")
+
+
+def exported_source(*days_ago: int, status: str = "done", job_age: int = 100) -> Source:
+    """A project from 100 days ago with one export per given age."""
     source_id = new_id()
     folder = paths.source_media_dir(source_id)
     folder.mkdir(parents=True)
     (folder / "source.mp4").write_bytes(b"video")
     source = store.create_source(
-        Source(id=source_id, type="upload", path=str(folder / "source.mp4"), size_bytes=5)
+        Source(
+            id=source_id,
+            type="upload",
+            path=str(folder / "source.mp4"),
+            size_bytes=5,
+            created_at=days_before(100),
+        )
     )
-    job = store.create_job(Job(id=new_id(), source_id=source.id, status=status))
+    job = store.create_job(
+        Job(
+            id=new_id(),
+            source_id=source.id,
+            status=status,
+            created_at=days_before(100),
+            finished_at=None if status in ("queued", "running") else days_before(job_age),
+        )
+    )
     work = paths.job_work_dir(job.id)
     work.mkdir(parents=True)
     (work / "audio.wav").write_bytes(b"sound")
@@ -32,8 +50,9 @@ def exported_source(*days_ago: int, status: str = "done") -> Source:
     clip = Clip(id=new_id(), job_id=job.id, start_s=0, end_s=20)
     store.replace_clips(job.id, [clip])
     for days in days_ago:
-        moment = (NOW - timedelta(days=days)).isoformat(timespec="seconds")
-        store.create_export(Export(id=new_id(), clip_id=clip.id, path="x.mp4", created_at=moment))
+        store.create_export(
+            Export(id=new_id(), clip_id=clip.id, path="x.mp4", created_at=days_before(days))
+        )
     return source
 
 
@@ -66,6 +85,49 @@ def test_counts_from_the_last_export() -> None:
     retention.clean_up(now=NOW)
 
     assert not is_removed(source)
+
+
+@pytest.mark.parametrize("status", ["done", "failed"])
+def test_counts_from_the_last_analysis(status: str) -> None:
+    source = exported_source(40, status=status, job_age=13)
+
+    retention.clean_up(now=NOW)
+
+    assert not is_removed(source)
+
+
+def test_a_file_that_was_chosen_again_gets_the_full_period(tmp_path: Path) -> None:
+    source = exported_source(40)
+    retention.clean_up(now=NOW)
+    assert is_removed(source)
+
+    Path(source.path).write_bytes(b"video")
+    rights_store.save_file(source)
+    with connection() as conn:
+        conn.execute("UPDATE sources SET file_changed_at = ?", (days_before(13),))
+    retention.clean_up(now=NOW)
+    assert not is_removed(source)
+
+    retention.clean_up(now=NOW + timedelta(days=2))
+    assert is_removed(source)
+
+
+def test_a_file_in_use_is_tried_again_next_time(monkeypatch: pytest.MonkeyPatch) -> None:
+    source = exported_source(40)
+    real = Path.unlink
+
+    def unlink(self: Path, *args: object, **kwargs: object) -> None:
+        if self.name == "audio.wav":
+            raise PermissionError("in use")
+        real(self, *args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "unlink", unlink)
+        retention.clean_up(now=NOW)
+    assert not is_removed(source)
+
+    retention.clean_up(now=NOW)
+    assert is_removed(source)
 
 
 def test_a_source_without_an_export_stays() -> None:
@@ -119,15 +181,35 @@ def test_never_removes_a_file_outside_the_media_folder(tmp_path: Path) -> None:
 
 
 def test_runs_when_the_app_starts() -> None:
-    source = exported_source()
-    (job_id,) = rights_store.list_job_ids(source.id)
-    clip_id = store.list_clips(job_id)[0].id
-    store.create_export(
-        Export(id=new_id(), clip_id=clip_id, path="x.mp4", created_at="2020-01-01T00:00:00+00:00")
-    )
+    source = exported_source(40)
+    with connection() as conn:
+        for table in ("sources", "jobs", "exports"):
+            conn.execute(f"UPDATE {table} SET created_at = '2020-01-01T00:00:00+00:00'")
+        conn.execute("UPDATE jobs SET finished_at = created_at")
 
     with make_client() as client:
         assert client.get(f"/api/sources/{source.id}").json()["file_state"] == "removed"
+
+
+def test_a_failing_step_does_not_keep_the_app_from_starting(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def fail() -> None:
+        raise RuntimeError("broken")
+
+    monkeypatch.setattr(app, "clean_up", fail)
+
+    with make_client() as client:
+        assert client.get("/api/health").status_code == 200
+
+
+def test_the_period_has_a_maximum() -> None:
+    with make_client() as client:
+        response = client.put(
+            "/api/settings", json={"imports": {"delete_sources_after_days": 1_000_000}}
+        )
+
+    assert response.status_code == 422
 
 
 def test_youtube_details_disappear_with_the_feed_record() -> None:

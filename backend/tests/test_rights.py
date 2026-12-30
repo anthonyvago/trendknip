@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import asyncio
+import functools
 from collections.abc import Iterator
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -13,6 +16,8 @@ from trendknip import app as app_module
 from trendknip import paths, rights
 from trendknip.db import connection, rights_store, store
 from trendknip.db.models import Clip, Job, Source, new_id
+from trendknip.importers.base import ImportRequest
+from trendknip.importers.linked_file import LinkedFile
 
 VIDEO = "abc-DEF_123"
 
@@ -68,6 +73,20 @@ class TestChoice:
         assert response.status_code == 422
         assert code(response) == "note_required"
         assert store.list_sources() == []
+
+    def test_choosing_the_same_again_keeps_the_agreed_texts(self, client: TestClient) -> None:
+        add_feed_video(VIDEO)
+        source_id = choose(client, "permission", note="Mail").json()["id"]
+        client.put(
+            f"/api/sources/{source_id}/rights",
+            json={"basis": "permission", "attribution": "Video by Maker"},
+        )
+
+        same = choose(client, "permission").json()["rights"]
+        other = choose(client, "own").json()["rights"]
+
+        assert (same["note"], same["attribution"]) == ("Mail", "Video by Maker")
+        assert (other["note"], other["attribution"]) == ("", "")
 
     def test_creative_commons_only_when_the_api_says_so(self, client: TestClient) -> None:
         add_feed_video(VIDEO, license="youtube")
@@ -250,6 +269,29 @@ class TestChooseFile:
         assert response.status_code == 422
         assert code(response) == "file_mismatch"
         assert not list(paths.source_media_dir(source.id).iterdir())
+
+    def test_no_job_while_the_file_is_copied(
+        self, client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        enable_youtube_import()
+        add_feed_video(VIDEO)
+        source_id = choose(client).json()["id"]
+        job = store.create_job(Job(id=new_id(), source_id=source_id, status="failed"))
+        during = []
+
+        async def slow_copy(self: LinkedFile, request: ImportRequest, _: object) -> Source:
+            post = functools.partial(asyncio.to_thread, client.post)
+            create = await post("/api/jobs", json={"source_id": source_id})
+            retry = await post(f"/api/jobs/{job.id}/retry")
+            during.extend([code(create), code(retry)])
+            return replace(request.source, file_state="present")
+
+        monkeypatch.setattr(LinkedFile, "run", slow_copy)
+        response = client.post(f"/api/sources/{source_id}/file", json={"path": "/a.mp4"})
+
+        assert response.status_code == 200
+        assert during == ["busy", "busy"]
+        assert client.post(f"/api/jobs/{job.id}/retry").status_code == 200
 
 
 def test_deleting_a_source_deletes_its_rights(initialised_db: int) -> None:

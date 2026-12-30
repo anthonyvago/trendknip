@@ -18,6 +18,8 @@ from .db.rights_store import Basis, Rights
 LARGE_DURATION_S = 3 * 60 * 60
 LARGE_BYTES = 5_000_000_000
 
+SAME_LENGTH_S = 2.0
+
 #: Typical for 1080p on YouTube. Good enough to show before the user decides;
 #: the download itself checks the real size before it starts.
 NOMINAL_BYTES_PER_S = 500_000
@@ -48,18 +50,25 @@ class Estimate:
 # --------------------------------------------------------------------------
 
 
-def choose(source: Source, basis: Basis, note: str = "", attribution: str = "") -> Rights:
-    """Check and store the choice for an existing source."""
+def choose(
+    source: Source, basis: Basis, note: str | None = None, attribution: str | None = None
+) -> Rights:
+    """Check and store the choice for an existing source.
+
+    None leaves a text as it was, as long as the basis stays the same.
+    """
     video = feed_store.get_video(source.video_id) if source.video_id else None
-    rights = _checked(basis, note, attribution, video, earlier=rights_store.get(source.id))
+    rights = _checked(basis, note, attribution, video, rights_store.get(source.id))
     rights_store.save(source.id, rights)
     return rights
 
 
-def source_for_video(video_id: str, basis: Basis, note: str = "") -> Source:
+def source_for_video(video_id: str, basis: Basis, note: str | None = None) -> Source:
     """Create or reuse the source of a feed video, with the rights choice."""
     video = _feed_video(video_id)
-    rights = _checked(basis, note, "", video)
+    existing = rights_store.find_by_video(video_id)
+    earlier = rights_store.get(existing.id) if existing else None
+    rights = _checked(basis, note, None, video, earlier)
     source = rights_store.find_or_create(
         Source(
             id=new_id(),
@@ -79,20 +88,23 @@ def source_for_video(video_id: str, basis: Basis, note: str = "") -> Source:
 
 def _checked(
     basis: Basis,
-    note: str,
-    attribution: str,
+    note: str | None,
+    attribution: str | None,
     video: FeedVideo | None,
-    earlier: Rights | None = None,
+    earlier: Rights | None,
 ) -> Rights:
-    note = note.strip()
+    same = earlier if earlier and earlier.basis == basis else None
+    note = (note if note is not None else same.note if same else "").strip()
+    if attribution is None:
+        attribution = same.attribution if same else ""
     if basis == "permission" and not note:
         raise RightsError("note_required", "Describe the permission of the maker.")
     if basis == "creative_commons":
         if video is not None and video.license == "creativeCommon":
             attribution = _attribution(video)
-        elif video is None and earlier is not None and earlier.basis == "creative_commons":
+        elif video is None and same is not None:
             # The feed forgets a video after 30 days. A valid choice stays valid.
-            attribution = earlier.attribution
+            attribution = same.attribution
         else:
             raise RightsError("license_not_cc", "YouTube reports no Creative Commons licence.")
     return Rights(basis=basis, note=note, attribution=attribution.strip())
@@ -143,6 +155,15 @@ def _estimate(
         free_bytes=shutil.disk_usage(paths.ensure_layout()).free,
         needs_confirmation=not confirmed and (duration_s > LARGE_DURATION_S or size > LARGE_BYTES),
     )
+
+
+def fits_clips(source: Source, duration_s: float) -> bool:
+    """Whether a new file can take the place of the one the clips were made from.
+
+    Clips point at moments in the video, so it has to be the same video.
+    """
+    same_length = abs(duration_s - source.duration_s) <= SAME_LENGTH_S
+    return same_length or not rights_store.has_clips(source.id)
 
 
 def youtube_import_enabled() -> bool:

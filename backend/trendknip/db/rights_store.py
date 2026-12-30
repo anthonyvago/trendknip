@@ -45,25 +45,32 @@ def save(source_id: str, rights: Rights) -> None:
         )
 
 
+def find_by_video(video_id: str) -> Source | None:
+    with connection() as conn:
+        row = conn.execute(
+            "SELECT * FROM sources WHERE video_id = ? ORDER BY created_at DESC LIMIT 1",
+            (video_id,),
+        ).fetchone()
+    return Source.from_row(row) if row else None
+
+
 def find_or_create(new: Source) -> Source:
     """The source of this video, or ``new`` when there is none yet."""
+    assert new.video_id
     with connection() as conn:
         # Takes the write lock first, so two quick clicks do not make two projects.
         conn.execute("BEGIN IMMEDIATE")
-        row = conn.execute(
-            "SELECT * FROM sources WHERE video_id = ? ORDER BY created_at DESC LIMIT 1",
-            (new.video_id,),
-        ).fetchone()
-        return Source.from_row(row) if row else store.create_source(new)
+        return find_by_video(new.video_id) or store.create_source(new)
 
 
 def save_file(source: Source) -> None:
-    """Store what is known about the file of an existing source."""
+    """Store what is known about the new or removed file of an existing source."""
     with connection() as conn:
         conn.execute(
             """
             UPDATE sources SET path = ?, filename = ?, file_state = ?, size_bytes = ?,
-                duration_s = ?, width = ?, height = ?, fps = ?, has_audio = ?, has_video = ?
+                duration_s = ?, width = ?, height = ?, fps = ?, has_audio = ?, has_video = ?,
+                file_changed_at = ?
             WHERE id = ?
             """,
             (
@@ -77,6 +84,7 @@ def save_file(source: Source) -> None:
                 source.fps,
                 int(source.has_audio),
                 int(source.has_video),
+                utcnow(),
                 source.id,
             ),
         )
@@ -113,20 +121,26 @@ def has_clips(source_id: str) -> bool:
     return row is not None
 
 
-def list_exported_before(moment: str) -> list[Source]:
-    """Sources with a file whose last export is older than ``moment``."""
+def list_unused_since(moment: str) -> list[Source]:
+    """Exported sources whose file nobody needed since ``moment``.
+
+    Choosing or downloading the file, an analysis, and an export all count as use.
+    """
     with connection() as conn:
         rows = conn.execute(
             """
             SELECT sources.* FROM sources
             JOIN jobs ON jobs.source_id = sources.id
-            JOIN clips ON clips.job_id = jobs.id
-            JOIN exports ON exports.clip_id = clips.id
-            WHERE sources.file_state = 'present'
+            LEFT JOIN clips ON clips.job_id = jobs.id
+            LEFT JOIN exports ON exports.clip_id = clips.id
+            WHERE file_state = 'present'
+                AND COALESCE(file_changed_at, sources.created_at) < :moment
             GROUP BY sources.id
-            HAVING MAX(exports.created_at) < ?
+            HAVING MAX(exports.created_at) < :moment
+                AND MAX(COALESCE(jobs.finished_at, jobs.created_at)) < :moment
+                AND SUM(jobs.status IN ('queued', 'running')) = 0
             """,
-            (moment,),
+            {"moment": moment},
         ).fetchall()
     return [Source.from_row(row) for row in rows]
 

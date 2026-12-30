@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
+from collections.abc import Iterator
 from pathlib import Path
 
 from fastapi import APIRouter
@@ -13,7 +15,8 @@ from ..db import rights_store, store
 from ..db.models import Source
 from ..db.rights_store import Basis
 from ..importers.base import ImportFailed, ImportRequest
-from ..importers.linked_file import LinkedFileImporter
+from ..importers.linked_file import LinkedFile
+from ..source_claim import SourceBusy, claim_source
 from .errors import api_error
 from .schemas import SourceOut
 
@@ -30,17 +33,14 @@ STATUS = {
     "disk_full": 507,
 }
 
-#: Clips point at moments in the video, so another file must be the same video.
-SAME_LENGTH_S = 2.0
-
 
 class ChoiceIn(BaseModel):
     basis: Basis
-    note: str = Field(default="", max_length=2000)
+    note: str | None = Field(default=None, max_length=2000)
 
 
 class RightsIn(ChoiceIn):
-    attribution: str = Field(default="", max_length=1000)
+    attribution: str | None = Field(default=None, max_length=1000)
 
 
 class FileIn(BaseModel):
@@ -51,19 +51,39 @@ def _refused(error: rights.RightsError):
     return api_error(STATUS[error.code], error.code, str(error), **error.details)
 
 
-async def _get_source(source_id: str) -> Source:
-    source = await asyncio.to_thread(store.get_source, source_id)
+def _find_source(source_id: str) -> Source:
+    source = store.get_source(source_id)
     if source is None:
         raise api_error(404, "source_not_found", "Source not found.")
     return source
 
 
-async def check_job_start(source: Source, confirm_large: bool = False) -> None:
-    """Call this before a job is created. Answers with the error the contract names."""
+async def _get_source(source_id: str) -> Source:
+    return await asyncio.to_thread(_find_source, source_id)
+
+
+@contextlib.contextmanager
+def _claimed(source_id: str) -> Iterator[None]:
     try:
-        await asyncio.to_thread(rights.check_start, source, confirm_large=confirm_large)
-    except rights.RightsError as exc:
-        raise _refused(exc) from exc
+        with claim_source(source_id):
+            yield
+    except SourceBusy as exc:
+        raise api_error(409, "busy", str(exc)) from exc
+
+
+@contextlib.contextmanager
+def job_start(source_id: str, *, confirm_large: bool = False) -> Iterator[Source]:
+    """Create or requeue a job inside this block, so no job starts without permission.
+
+    Answers with the errors docs/API.md names for ``POST /jobs``.
+    """
+    with _claimed(source_id):
+        source = _find_source(source_id)
+        try:
+            rights.check_start(source, confirm_large=confirm_large)
+        except rights.RightsError as exc:
+            raise _refused(exc) from exc
+        yield source
 
 
 @router.put("/sources/{source_id}/rights", response_model=SourceOut)
@@ -105,21 +125,21 @@ async def estimate_source(source_id: str) -> rights.Estimate:
 @router.post("/sources/{source_id}/file", response_model=SourceOut)
 async def choose_file(source_id: str, payload: FileIn) -> SourceOut:
     """Attach a file. A failed job then continues with a retry."""
-    source = await _get_source(source_id)
-    if source.file_state == "present":
-        raise api_error(409, "file_present", "This source already has a file.")
-    if await asyncio.to_thread(rights_store.has_active_job, source_id):
-        raise api_error(409, "busy", "This source is being processed.")
-    try:
-        updated = await LinkedFileImporter().run(
-            ImportRequest(path=Path(payload.path), source=source), lambda _: None
-        )
-    except ImportFailed as exc:
-        raise api_error(STATUS.get(exc.code, 422), exc.code, str(exc)) from exc
+    with _claimed(source_id):
+        source = await _get_source(source_id)
+        if source.file_state == "present":
+            raise api_error(409, "file_present", "This source already has a file.")
+        if await asyncio.to_thread(rights_store.has_active_job, source_id):
+            raise api_error(409, "busy", "This source is being processed.")
+        try:
+            updated = await LinkedFile().run(
+                ImportRequest(path=Path(payload.path), source=source), lambda _: None
+            )
+        except ImportFailed as exc:
+            raise api_error(STATUS.get(exc.code, 422), exc.code, str(exc)) from exc
 
-    another = abs(updated.duration_s - source.duration_s) > SAME_LENGTH_S
-    if another and await asyncio.to_thread(rights_store.has_clips, source_id):
-        Path(updated.path).unlink(missing_ok=True)
-        raise api_error(422, "file_mismatch", "The clips belong to a video of another length.")
-    await asyncio.to_thread(rights_store.save_file, updated)
+        if not await asyncio.to_thread(rights.fits_clips, source, updated.duration_s):
+            Path(updated.path).unlink(missing_ok=True)
+            raise api_error(422, "file_mismatch", "The clips belong to a video of another length.")
+        await asyncio.to_thread(rights_store.save_file, updated)
     return SourceOut.of(updated)

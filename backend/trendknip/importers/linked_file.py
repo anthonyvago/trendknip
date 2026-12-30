@@ -16,7 +16,7 @@ from ..pipeline import ffmpeg, ingest
 from .base import ImportFailed, ImportRequest, ProgressFn
 
 
-class LinkedFileImporter:
+class LinkedFile:
     id = "linked_file"
 
     def can_handle(self, request: ImportRequest) -> bool:

@@ -10,10 +10,10 @@ from sse_starlette.sse import EventSourceResponse
 
 from ..config import load as load_settings
 from ..db import store
-from ..db.models import Job, new_id
+from ..db.models import Job, Source, new_id
 from ..jobs.events import broker
 from ..jobs.queue import queue
-from .rights import check_job_start
+from .rights import job_start
 from .schemas import JobCreateIn, JobOut, JobSettingsIn
 
 log = logging.getLogger(__name__)
@@ -47,11 +47,6 @@ def _apply_overrides(settings, overrides: JobSettingsIn):
 
 @router.post("", response_model=JobOut, status_code=201)
 async def create_job(payload: JobCreateIn) -> JobOut:
-    source = await asyncio.to_thread(store.get_source, payload.source_id)
-    if source is None:
-        raise HTTPException(status_code=404, detail="Source not found.")
-    await check_job_start(source, payload.confirm_large)
-
     settings = _apply_overrides(load_settings(), payload.settings)
     if settings.clips.min_duration_s >= settings.clips.max_duration_s:
         raise HTTPException(
@@ -60,11 +55,17 @@ async def create_job(payload: JobCreateIn) -> JobOut:
 
     job = Job(
         id=new_id(),
-        source_id=source.id,
+        source_id=payload.source_id,
         provider=settings.active_provider,
         settings=settings.model_dump(mode="json"),
     )
-    await asyncio.to_thread(store.create_job, job)
+
+    def create() -> Source:
+        with job_start(payload.source_id, confirm_large=payload.confirm_large) as source:
+            store.create_job(job)
+        return source
+
+    source = await asyncio.to_thread(create)
     queue.notify()
 
     return JobOut.of(job, source)
@@ -147,9 +148,11 @@ async def retry_job(job_id: str) -> JobOut:
             detail=f"Only failed or cancelled jobs can be retried (this one is {job.status}).",
         )
 
-    await asyncio.to_thread(
-        store.update_job, job_id, status="queued", error=None, error_code=None, progress=0.0
-    )
+    def requeue() -> None:
+        with job_start(job.source_id):
+            store.update_job(job_id, status="queued", error=None, error_code=None, progress=0.0)
+
+    await asyncio.to_thread(requeue)
     queue.notify()
 
     updated = await asyncio.to_thread(store.get_job, job_id)
