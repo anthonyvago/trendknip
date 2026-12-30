@@ -10,6 +10,7 @@ import { formatAge } from './format'
 import { BookmarkIcon, ExternalIcon, MoreIcon } from './icons'
 import { IconButton } from './IconButton'
 import { Menu } from './Menu'
+import { rememberOpened } from './session'
 import type { VideoActions } from './useVideoActions'
 
 interface Props {
@@ -93,8 +94,8 @@ export function VideoCard({ video, view, actions, watch }: Props) {
   }
 
   const undo = act(() => {
-    if (view === 'hidden') actions.setMark(video, 'hidden')
-    else if (video.mark === 'hidden') actions.setMark(video, null)
+    if (view === 'hidden') actions.hide(video)
+    else if (video.mark === 'hidden') actions.showAgain(video)
     else actions.setChannelHidden(video, false)
   })
   const goneText =
@@ -121,7 +122,8 @@ export function VideoCard({ video, view, actions, watch }: Props) {
               id={`video-${id}`}
               data-video={gone ? undefined : ''}
               title={video.title}
-              className="outline-none after:absolute after:inset-0"
+              className="outline-none! after:absolute after:inset-0"
+              onClick={() => rememberOpened(id)}
             >
               {video.title}
             </Link>
@@ -148,7 +150,7 @@ export function VideoCard({ video, view, actions, watch }: Props) {
               <IconButton
                 aria-label={t('discover.save')}
                 aria-pressed={saved}
-                onClick={() => actions.setMark(video, saved ? null : 'saved')}
+                onClick={() => actions.setSaved(video, !saved)}
               >
                 <BookmarkIcon filled={saved} />
               </IconButton>
@@ -158,11 +160,11 @@ export function VideoCard({ video, view, actions, watch }: Props) {
                   view === 'hidden'
                     ? {
                         label: t('discover.restore'),
-                        onSelect: act(() => actions.setMark(video, null)),
+                        onSelect: act(() => actions.showAgain(video)),
                       }
                     : {
                         label: t('discover.hide'),
-                        onSelect: act(() => actions.setMark(video, 'hidden')),
+                        onSelect: act(() => actions.hide(video)),
                       },
                   {
                     label: t(actions.isFollowed(video) ? 'discover.unfollow' : 'discover.follow'),

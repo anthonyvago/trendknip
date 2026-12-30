@@ -332,6 +332,8 @@ def interface_tests(now: Callable[[], datetime] = lambda: datetime.now(UTC)) -> 
         ]
 
     popular = series(_POPULAR, 7)
+    # Long enough that the app asks before it downloads.
+    popular[-1]["contentDetails"]["duration"] = "PT4H12M"
     topics = {query: series(entries, 5) for query, entries in _TOPICS.items()}
     # The same titles in another country are still other videos.
     abroad = [make(entry, 30, 8 + place) for place, entry in enumerate(_POPULAR)]

@@ -23,7 +23,7 @@ const errors: Record<keyof typeof nl, string> = {
     'This many topics do not fit within the daily number of searches. Pause a topic or update less often.',
   'error.invalid_source': 'Enter a search term of one or more words.',
   'error.source_not_found': 'This item no longer exists. Open the screen again.',
-  'error.video_not_found': 'This video is no longer in your list.',
+  'error.video_not_found': 'This video is no longer in the feed. Refresh the feed and try again.',
   'error.bad_cursor': 'The list has changed in the meantime. Choose “All” to load it again.',
   'error.not_found': 'This no longer exists. Go back and choose again.',
   'error.unsupported_format':

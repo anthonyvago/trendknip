@@ -3,15 +3,15 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
 
-import type { RightsSource } from '../../api/rights'
 import { RightsForm } from './RightsForm'
+import { makeSource } from './testData'
 
-const upload: RightsSource = { id: 's1', video_id: null, file_state: 'present', rights: null }
+const upload = makeSource()
 
 afterEach(() => vi.unstubAllGlobals())
 
 it('stores the choice for a local file, then continues with the source', async () => {
-  const fetchMock = vi.fn<typeof fetch>(async () => Response.json({ ...upload, title: 'x' }))
+  const fetchMock = vi.fn<typeof fetch>(async () => Response.json(upload))
   vi.stubGlobal('fetch', fetchMock)
   const onConfirmed = vi.fn()
   render(
@@ -22,7 +22,7 @@ it('stores the choice for a local file, then continues with the source', async (
   const start = screen.getByRole('button', { name: 'Highlights zoeken' })
   expect(start).toHaveProperty('disabled', true)
   // Only YouTube can tell that a video is Creative Commons.
-  expect(screen.getByLabelText('De video is Creative Commons')).toHaveProperty('disabled', true)
+  expect(screen.queryByLabelText('De video is Creative Commons')).toBeNull()
 
   await userEvent.click(screen.getByLabelText('Ik heb toestemming'))
   await userEvent.type(screen.getByLabelText('Waar blijkt de toestemming uit?'), ' Mail ')

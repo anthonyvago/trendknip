@@ -25,7 +25,7 @@ export function LargeVideo({
       footer={
         <>
           <Button onClick={onCancel}>{t('rights.large.cancel')}</Button>
-          <Button variant="primary" disabled={busy} onClick={onConfirm}>
+          <Button variant="primary" busy={busy} onClick={onConfirm}>
             {t('rights.large.confirm')}
           </Button>
         </>

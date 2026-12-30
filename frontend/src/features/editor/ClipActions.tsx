@@ -19,11 +19,14 @@ export function ClipActions({
   clip,
   onStatus,
   saveFirst,
+  canExport,
 }: {
   clip: Clip
   onStatus: (status: ClipStatus) => void
   /** Export uses what is saved. False when saving failed. */
   saveFirst: () => Promise<boolean>
+  /** False while the video file is missing. */
+  canExport: boolean
 }) {
   const { t } = useI18n()
   const [options, setOptions] = useState(false)
@@ -44,7 +47,7 @@ export function ClipActions({
       <div className="grid gap-2 text-sm">
         <p>{t(running.status === 'queued' ? 'editor.export.queued' : 'editor.export.running')}</p>
         <ProgressBar value={running.progress} label={t('editor.export.running')} />
-        <Button disabled={cancel.isPending} onClick={() => cancel.mutate(running.id)}>
+        <Button busy={cancel.isPending} onClick={() => cancel.mutate(running.id)}>
           {t('editor.export.cancel')}
         </Button>
       </div>
@@ -52,7 +55,7 @@ export function ClipActions({
   }
 
   const exportButton = (variant: 'primary' | 'secondary', label: 'editor.export' | 'editor.export.again') => (
-    <Button variant={variant} className="flex-1" disabled={exportClip.isPending} onClick={() => void start()}>
+    <Button variant={variant} className="flex-1" disabled={!canExport} busy={exportClip.isPending} onClick={() => void start()}>
       {t(label)}
     </Button>
   )
@@ -71,6 +74,9 @@ export function ClipActions({
             name: latest.filename,
           })}
         </p>
+      )}
+      {!canExport && (clip.status === 'kept' || clip.status === 'exported') && (
+        <p className="text-xs text-muted">{t('editor.export.no_file')}</p>
       )}
       <div className="flex flex-wrap gap-2">
         {(clip.status === 'candidate' || clip.status === 'discarded') && (

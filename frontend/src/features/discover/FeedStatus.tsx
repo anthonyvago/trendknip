@@ -28,7 +28,7 @@ export function SyncStatus({
             ? t('discover.synced', { time: formatMoment(status.last_synced_at, language) })
             : ''}
       </p>
-      <Button disabled={syncing || !status?.has_key} onClick={() => sync.mutate()}>
+      <Button busy={syncing} disabled={!status?.has_key} onClick={() => sync.mutate()}>
         {t('discover.sync')}
       </Button>
     </>

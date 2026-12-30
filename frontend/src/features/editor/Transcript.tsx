@@ -81,7 +81,7 @@ export const Transcript = memo(function Transcript({
   }
 
   return (
-    <section className="flex min-h-56 flex-1 flex-col" aria-labelledby="transcript-title">
+    <section className="flex min-h-56 flex-1 flex-col max-[44rem]:h-72 max-[44rem]:flex-none" aria-labelledby="transcript-title">
       <h2 id="transcript-title" className="px-4 pt-3 pb-2 text-sm font-semibold">
         {t('editor.transcript')}
       </h2>

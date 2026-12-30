@@ -90,6 +90,7 @@ test('a key is stored, tested, replaced, and removed without ever being shown', 
   await page.getByRole('button', { name: 'Verwijderen' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Sleutel verwijderen' }).click()
   await expect(field).toBeVisible()
+  await expect(page.getByRole('main')).toBeFocused()
   await setYoutubeKey(request)
 })
 
@@ -140,8 +141,13 @@ test('staying active in the background is off until chosen', async ({ page }) =>
 test('YouTube data goes after a clear warning, own topics stay', async ({ page }) => {
   await fakeThumbnails(page)
   await open(page, 'discover')
-  await page.getByRole('button', { name: 'Alle YouTube-gegevens wissen' }).click()
+  const erase = page.getByRole('button', { name: 'Alle YouTube-gegevens wissen' })
+  await erase.click()
   const dialog = page.getByRole('dialog')
+  await expect(dialog).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(erase).toBeFocused()
+  await erase.click()
   await expect(dialog).toContainText('Welke video’s je hebt bewaard, verborgen of gezien')
   await expect(dialog).toContainText('Je projecten, clips en bestanden')
   await dialog.getByRole('button', { name: 'Gegevens wissen' }).click()

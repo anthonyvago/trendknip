@@ -2,7 +2,8 @@ import { useMutation } from '@tanstack/react-query'
 import { useId, useState, type FormEvent, type ReactNode } from 'react'
 
 import type { FeedVideo } from '../../api/discover'
-import { createVideoSource, saveRights, type Basis, type RightsSource } from '../../api/rights'
+import type { Source } from '../../api/projects'
+import { createVideoSource, saveRights, type Basis } from '../../api/rights'
 import { Button, ErrorNote, Field, TextInput } from '../../components/ui'
 import { useI18n } from '../../i18n'
 
@@ -11,13 +12,13 @@ const CHOICES: Choice[] = ['own', 'permission', 'creative_commons', 'none']
 
 type Props = {
   /** Continue with the source, for example by starting the analysis. The button stays busy until then. */
-  onConfirmed: (source: RightsSource) => Promise<void> | void
+  onConfirmed: (source: Source) => Promise<void> | void
   /** Shown right above the button. */
   children?: ReactNode
 } & (
-  | { source: RightsSource; video?: undefined }
+  | { source: Source; video?: undefined }
   /** A video from the feed. It becomes a source once the user has made the choice. */
-  | { video: FeedVideo; source?: RightsSource }
+  | { video: FeedVideo; source?: Source }
 )
 
 function Option({
@@ -76,6 +77,10 @@ export function RightsForm({ source, video, onConfirmed, children }: Props) {
   const [choice, setChoice] = useState<Choice | null>(source?.rights?.basis ?? null)
   const [note, setNote] = useState(source?.rights?.note ?? '')
 
+  // Only YouTube can tell that a video has this licence, so not for a local file.
+  const choices = CHOICES.filter(
+    (option) => option !== 'creative_commons' || video !== undefined || source.video_id !== null,
+  )
   const mayUseCreativeCommons =
     video?.license === 'creativeCommon' || source?.rights?.basis === 'creative_commons'
   const attribution = video
@@ -103,7 +108,7 @@ export function RightsForm({ source, video, onConfirmed, children }: Props) {
     <form onSubmit={submit} className="grid gap-4">
       <fieldset className="grid gap-2" disabled={confirm.isPending}>
         <legend className="mb-2 text-sm font-medium">{t('rights.question')}</legend>
-        {CHOICES.map((option) => {
+        {choices.map((option) => {
           const unavailable = option === 'creative_commons' && !mayUseCreativeCommons
           return (
             <Option
@@ -148,7 +153,7 @@ export function RightsForm({ source, video, onConfirmed, children }: Props) {
       )}
 
       <ErrorNote error={confirm.error} />
-      <Button type="submit" variant="primary" disabled={!ready || confirm.isPending}>
+      <Button type="submit" variant="primary" disabled={!ready} busy={confirm.isPending}>
         {t(confirm.isPending ? 'rights.starting' : 'rights.start')}
       </Button>
       {choice !== 'none' && <p className="text-xs text-muted">{t('rights.people')}</p>}

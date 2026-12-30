@@ -100,6 +100,14 @@ export function uploadSource(file: File) {
 export const attachSubtitles = (sourceId: string, path: string) =>
   request<unknown>('POST', `/api/sources/${sourceId}/subtitles`, { path })
 
+export const attachFile = (sourceId: string, path: string) =>
+  request<Source>('POST', `/api/sources/${sourceId}/file`, { path })
+
+export const startJob = (sourceId: string, confirmLarge = false) =>
+  request<Job>('POST', '/api/jobs', { source_id: sourceId, confirm_large: confirmLarge })
+
+export const retryJob = (id: string) => request<Job>('POST', `/api/jobs/${id}/retry`)
+
 export function useRefreshProjects() {
   const queries = useQueryClient()
   return () =>
@@ -114,19 +122,11 @@ function useProjectMutation<Input, Output>(run: (input: Input) => Promise<Output
   return useMutation({ mutationFn: run, onSuccess: refresh })
 }
 
-export const useStartJob = () =>
-  useProjectMutation((sourceId: string) =>
-    request<Job>('POST', '/api/jobs', { source_id: sourceId }),
-  )
-
 export const useDeleteSource = () =>
   useProjectMutation((id: string) => request<void>('DELETE', `/api/sources/${id}`))
 
 export const useCancelJob = () =>
   useProjectMutation((id: string) => request<Job>('POST', `/api/jobs/${id}/cancel`))
-
-export const useRetryJob = () =>
-  useProjectMutation((id: string) => request<Job>('POST', `/api/jobs/${id}/retry`))
 
 const FINAL_EVENTS = ['done', 'failed', 'cancelled']
 const RECONNECT_MS = [500, 1000, 2000, 5000]

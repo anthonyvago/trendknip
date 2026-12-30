@@ -1,17 +1,8 @@
-import { useMutation } from '@tanstack/react-query'
-import { useState } from 'react'
-
-import {
-  retryJob,
-  startJob,
-  useSourceEstimate,
-  type RightsSource,
-  type StartedJob,
-} from '../../api/rights'
+import type { Source } from '../../api/projects'
+import { useSourceEstimate } from '../../api/rights'
 import { Button, ErrorNote } from '../../components/ui'
 import { useI18n } from '../../i18n'
-import { LargeVideo } from './LargeVideo'
-import { useChooseFile } from './useStartAnalysis'
+import type { AnalysisFlow } from './useStartAnalysis'
 
 /** Job errors that a file from the user's own computer solves. */
 const FILE_SOLVES = [
@@ -19,11 +10,14 @@ const FILE_SOLVES = [
   'youtube_refused',
   'video_private',
   'video_members_only',
+  'video_paid',
   'video_unavailable',
   'video_drm',
   'video_age_restricted',
+  'video_content_warning',
   'video_is_live',
   'download_failed',
+  'file_mismatch',
 ]
 
 /** Whether `ImportProblem` can help with a failed job. */
@@ -31,60 +25,47 @@ export const isImportProblem = (code: string | null): code is string =>
   code === 'confirm_large' || FILE_SOLVES.includes(code ?? '')
 
 /**
- * Shown with a job that failed while getting the video. Tells why, and continues
- * the same job with a file the user chooses. The rights and the video details stay.
+ * Shown with a job that stopped while getting the video. Tells why, and continues
+ * with a file the user chooses. The rights and the video details stay.
  */
 export function ImportProblem({
   source,
-  job,
-  onContinued,
+  code,
+  flow,
 }: {
-  source: RightsSource
-  job: StartedJob
-  onContinued: (job: StartedJob) => void
+  source: Source
+  code: string
+  /** The flow that continues the job. Its owner also shows `PendingDialogs`. */
+  flow: AnalysisFlow
 }) {
   const { t } = useI18n()
-  const chooseFile = useChooseFile()
-  const [asking, setAsking] = useState(false)
-  const tooLarge = job.error_code === 'confirm_large'
+  const { choose, setPending } = flow
+  const tooLarge = code === 'confirm_large'
   const estimate = useSourceEstimate(source.id, tooLarge).data
-
-  const choose = useMutation({
-    mutationFn: async () => {
-      if (await chooseFile(source)) onContinued(await retryJob(job.id))
-    },
-  })
-  const download = useMutation({
-    mutationFn: () => startJob(source.id, true),
-    onSuccess: onContinued,
-  })
 
   return (
     <div className="grid gap-3">
-      <ErrorNote error={job.error_code}>
+      <ErrorNote error={code}>
         {tooLarge && (
-          <Button variant="primary" disabled={!estimate} onClick={() => setAsking(true)}>
+          <Button
+            variant="primary"
+            disabled={!estimate}
+            onClick={() =>
+              estimate && setPending({ step: 'confirm', source, confirmLarge: true, estimate })
+            }
+          >
             {t('rights.large.view')}
           </Button>
         )}
         <Button
           variant={tooLarge ? 'secondary' : 'primary'}
-          disabled={choose.isPending}
-          onClick={() => choose.mutate()}
+          busy={choose.isPending}
+          onClick={() => choose.mutate(source)}
         >
           {t('rights.file.choose')}
         </Button>
       </ErrorNote>
       <ErrorNote error={choose.error} />
-      {asking && estimate && (
-        <LargeVideo
-          estimate={estimate}
-          busy={download.isPending}
-          error={download.error}
-          onConfirm={() => download.mutate()}
-          onCancel={() => setAsking(false)}
-        />
-      )}
     </div>
   )
 }

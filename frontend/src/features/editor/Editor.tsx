@@ -14,6 +14,7 @@ import type { Job } from '../../api/projects'
 import { Button, EmptyState, ErrorNote, ProgressBar } from '../../components/ui'
 import { useI18n } from '../../i18n'
 import { CaptionSettings } from './CaptionSettings'
+import { Credit } from '../projects/Credit'
 import { ClipActions } from './ClipActions'
 import { ClipList } from './ClipList'
 import { saveStatus, type EditState } from './edits'
@@ -22,6 +23,7 @@ import { cropAt, manualFrom } from './framing'
 import { FramingSettings } from './FramingSettings'
 import { Icon } from './icons'
 import { Playback } from './playback'
+import { MissingVideo } from './MissingVideo'
 import { Player } from './Player'
 import { ShortcutHelp } from './ShortcutHelp'
 import { Timeline } from './Timeline'
@@ -150,8 +152,13 @@ function ClipEditor({
   const words = transcript.data ?? NO_WORDS
   const hasVideo = job.source?.has_video ?? true
   const automatic = hasVideo && clip.framing.mode === 'auto'
-  const cropPath = useCropPath(saved, saved.ratio, automatic && saved.framing.mode === 'auto')
-  const media = usePlayableVideo(job.id)
+  const hasFile = job.source?.file_state === 'present'
+  const cropPath = useCropPath(
+    saved,
+    saved.ratio,
+    hasFile && automatic && saved.framing.mode === 'auto',
+  )
+  const media = usePlayableVideo(job.id, hasFile)
 
   const { start, end } = timesOf(clip, saved, words)
   const range = useMemo<Range>(
@@ -214,9 +221,15 @@ function ClipEditor({
   )
 
   return (
-    <div className="grid min-h-0 grid-cols-[12rem_minmax(0,1fr)_17.5rem] xl:grid-cols-[15rem_minmax(0,1fr)_23rem]">
-      <div className="min-h-0 border-r border-line">
+    <div className="grid min-h-0 grid-cols-[12rem_minmax(0,1fr)_17.5rem] max-[44rem]:block max-[44rem]:overflow-y-auto xl:grid-cols-[15rem_minmax(0,1fr)_23rem]">
+      <div className="flex min-h-0 flex-col border-r border-line max-[44rem]:max-h-60 max-[44rem]:border-r-0 max-[44rem]:border-b">
         <ClipList clips={listed} selectedId={clip.id} onSelect={onSelect} />
+        {job.source && (
+          <Credit
+            source={job.source}
+            className="max-h-40 shrink-0 overflow-y-auto border-t border-line px-4 py-3"
+          />
+        )}
       </div>
 
       <div className="flex min-h-0 min-w-0 flex-col gap-3 p-4">
@@ -238,8 +251,10 @@ function ClipEditor({
           onChange={(event) => edit({ title: event.target.value }, true)}
           onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
         />
-        <div className="min-h-0 flex-1">
-          {media.video_url === null ? (
+        <div className="min-h-0 flex-1 max-[44rem]:h-96 max-[44rem]:flex-none">
+          {job.source && !hasFile ? (
+            <MissingVideo source={job.source} />
+          ) : media.video_url === null ? (
             <Preparing progress={media.progress} error={media.error} onRetry={media.retry} />
           ) : (
             <Player
@@ -270,7 +285,7 @@ function ClipEditor({
         </div>
       </div>
 
-      <div className="flex min-h-0 flex-col border-l border-line">
+      <div className="flex min-h-0 flex-col border-l border-line max-[44rem]:border-t max-[44rem]:border-l-0">
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
           <Transcript
             key={clip.id}
@@ -310,6 +325,7 @@ function ClipEditor({
             clip={clip}
             onStatus={(status) => edit({ status })}
             saveFirst={store.saveNow}
+            canExport={hasFile}
           />
         </div>
       </div>
@@ -318,8 +334,8 @@ function ClipEditor({
 }
 
 /** The address of the video, asked again once when its link turns out to have expired. */
-function usePlayableVideo(jobId: string) {
-  const media = useJobMedia(jobId)
+function usePlayableVideo(jobId: string, enabled: boolean) {
+  const media = useJobMedia(jobId, enabled)
   const [failures, setFailures] = useState(0)
   const { refetch } = media
   const video = media.data?.video_url

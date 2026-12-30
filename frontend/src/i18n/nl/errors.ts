@@ -24,7 +24,8 @@ const errors = {
     'Zoveel onderwerpen passen niet binnen het aantal zoekacties per dag. Pauzeer een onderwerp of werk minder vaak bij.',
   'error.invalid_source': 'Vul een zoekterm van een of meer woorden in.',
   'error.source_not_found': 'Dit onderdeel bestaat niet meer. Open het scherm opnieuw.',
-  'error.video_not_found': 'Deze video staat niet meer in je lijst.',
+  'error.video_not_found':
+    'Deze video staat niet meer in de feed. Werk de feed bij en probeer het opnieuw.',
   'error.bad_cursor':
     'De lijst is intussen veranderd. Kies “Alles” om hem opnieuw te laden.',
   'error.not_found': 'Dit bestaat niet meer. Ga terug en kies opnieuw.',

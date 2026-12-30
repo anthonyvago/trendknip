@@ -1,70 +1,75 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 
-import { pickFile } from '../../api/bridge'
 import { ApiError } from '../../api/client'
-import {
-  attachFile,
-  startJob,
-  type ImportEstimate,
-  type RightsSource,
-  type StartedJob,
-} from '../../api/rights'
-import { useI18n } from '../../i18n'
+import { retryJob, startJob, useRefreshProjects, type Job, type Source } from '../../api/projects'
+import type { ImportEstimate } from '../../api/rights'
+import { noticeFor, type AiService } from '../settings/AiNotice'
+import { useChooseFile } from './useChooseFile'
 
-const EXTENSIONS = ['mp4', 'mov', 'mkv', 'webm', 'm4v', 'mp3', 'wav', 'm4a']
-
-/** Let the user choose the file of a source. Returns null when they close the dialog. */
-export function useChooseFile() {
-  const { t } = useI18n()
-  return async (source: RightsSource): Promise<RightsSource | null> => {
-    const path = await pickFile([{ name: t('rights.file_type'), extensions: EXTENSIONS }])
-    return path ? attachFile(source.id, path) : null
-  }
+interface Start {
+  source: Source
+  confirmLarge: boolean
 }
 
 /** Something the user has to do before the analysis can start. */
-export type Pending =
-  | { step: 'file'; source: RightsSource }
-  | { step: 'confirm'; source: RightsSource; estimate: ImportEstimate }
+export type Pending = Start &
+  (
+    | { step: 'file' }
+    | { step: 'confirm'; estimate: ImportEstimate }
+    | { step: 'notice'; provider: AiService }
+  )
+
+/** What the backend still needs, or null when the error is a real one. */
+function missing(error: unknown, start: Start): Pending | null {
+  const provider = noticeFor(error)
+  if (provider) return { ...start, step: 'notice', provider }
+  if (!(error instanceof ApiError)) return null
+  if (error.code === 'file_required') return { ...start, step: 'file' }
+  if (error.code !== 'confirm_large') return null
+  return { ...start, step: 'confirm', estimate: error.data as unknown as ImportEstimate }
+}
 
 /**
- * Start the analysis of a source, and ask for what is missing on the way:
- * the video file, or a confirmation for a large download.
+ * Start an analysis, or continue the job `jobId`, and ask for what is missing on the
+ * way: the video file, a confirmation for a large download, or the notice about the
+ * AI service. `PendingDialogs` shows the last two.
  */
-export function useStartAnalysis(onStarted: (job: StartedJob) => void) {
-  const queries = useQueryClient()
+export function useStartAnalysis(onStarted: (job: Job) => void, jobId?: string) {
+  const refresh = useRefreshProjects()
   const chooseFile = useChooseFile()
   const [pending, setPending] = useState<Pending | null>(null)
 
-  const start = async (source: RightsSource, confirmLarge = false): Promise<void> => {
-    let job: StartedJob
+  const start = async (source: Source, confirmLarge = false): Promise<void> => {
+    let job: Job
     try {
-      job = await startJob(source.id, confirmLarge)
+      // A confirmed download is always a new job: only starting one can confirm it.
+      job = await (jobId && !confirmLarge ? retryJob(jobId) : startJob(source.id, confirmLarge))
     } catch (error) {
-      const code = error instanceof ApiError ? error.code : ''
-      if (code === 'file_required') {
-        setPending({ step: 'file', source })
-        return choose.mutate(source)
-      }
-      if (code === 'confirm_large') {
-        const estimate = (error as ApiError).data as unknown as ImportEstimate
-        return setPending({ step: 'confirm', source, estimate })
-      }
-      throw error
+      const next = missing(error, { source, confirmLarge })
+      if (!next) throw error
+      setPending(next)
+      if (next.step === 'file') choose.mutate(source)
+      return
     }
-    void queries.invalidateQueries({ queryKey: ['jobs'] })
-    void queries.invalidateQueries({ queryKey: ['sources'] })
+    setPending(null)
+    await refresh()
     onStarted(job)
   }
 
   const choose = useMutation({
-    mutationFn: async (source: RightsSource) => {
+    mutationFn: async (source: Source) => {
       const complete = await chooseFile(source)
-      if (complete) await start(complete)
+      if (!complete) return
+      await refresh()
+      await start(complete)
     },
   })
-  const confirm = useMutation({ mutationFn: (source: RightsSource) => start(source, true) })
+  const resume = useMutation({
+    mutationFn: ({ source, confirmLarge }: Start) => start(source, confirmLarge),
+  })
 
-  return { pending, start, choose, confirm, cancel: () => setPending(null) }
+  return { pending, setPending, start, choose, resume }
 }
+
+export type AnalysisFlow = ReturnType<typeof useStartAnalysis>

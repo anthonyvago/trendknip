@@ -65,6 +65,10 @@ const projects = {
   'projects.resume': 'Verdergaan',
   'projects.settings': 'Naar instellingen',
   'projects.other': 'Andere video kiezen',
+  'projects.file_removed': 'Videobestand opgeruimd',
+  'projects.credit': 'Bronvermelding',
+  'projects.credit.none': 'Nog niet ingevuld. Dat kan bij het publiceren.',
+  'projects.credit.permission': 'Toestemming: {note}',
 }
 
 export default projects

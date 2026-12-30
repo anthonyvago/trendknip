@@ -28,7 +28,7 @@ const StyleSample = memo(function StyleSample({ style }: { style: CaptionStyle }
         style={style}
         position={SAMPLE_POSITION}
         frame={SAMPLE_FRAME}
-        className="absolute bottom-0 left-0 w-full"
+        className="absolute bottom-0 left-1/2 w-full max-w-28 -translate-x-1/2"
       />
     </span>
   )
