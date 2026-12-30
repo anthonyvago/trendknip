@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { request } from './client'
+import { refreshDiscover } from './discover'
 
 export type Ratio = '9:16' | '1:1' | '16:9'
 export type ProviderName = 'quick' | 'anthropic' | 'openai' | 'gemini' | 'ollama'
@@ -57,7 +58,13 @@ export type SettingsPatch = DeepPartial<Omit<Settings, 'keys_present'>>
 const KEY = ['settings']
 
 export const useSettings = () =>
-  useQuery({ queryKey: KEY, queryFn: () => request<Settings>('GET', '/api/settings') })
+  useQuery({
+    queryKey: KEY,
+    queryFn: () => request<Settings>('GET', '/api/settings'),
+    // Only the changes below change them. Asking again whenever a part of a screen
+    // appears could bring back the old value while a change is being saved.
+    staleTime: Infinity,
+  })
 
 export function useUpdateSettings() {
   const queries = useQueryClient()
@@ -67,7 +74,12 @@ export function useUpdateSettings() {
     mutationFn: (patch: SettingsPatch) => request<Settings>('PUT', '/api/settings', patch),
     // An answer that was already on its way would put the old settings back.
     onMutate: () => queries.cancelQueries({ queryKey: KEY }),
-    onSuccess: (settings) => queries.setQueryData(KEY, settings),
+    onSuccess: (settings, patch) => {
+      queries.setQueryData(KEY, settings)
+      if (patch.discover) {
+        void refreshDiscover(queries, { sync: patch.discover.region !== undefined })
+      }
+    },
   })
 }
 
@@ -79,6 +91,9 @@ export function useSetSecret() {
       value === null
         ? request<void>('DELETE', `/api/settings/secrets/${name}`)
         : request<void>('PUT', `/api/settings/secrets/${name}`, { value }),
-    onSuccess: () => queries.invalidateQueries({ queryKey: KEY }),
+    onSuccess: (_answer, { name, value }) => {
+      if (name === 'youtube_api_key') void refreshDiscover(queries, { sync: value !== null })
+      return queries.invalidateQueries({ queryKey: KEY })
+    },
   })
 }

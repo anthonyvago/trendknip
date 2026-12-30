@@ -10,12 +10,22 @@ import { useI18n } from '../../i18n'
 import { languageOptions, regionName, type Option } from './places'
 import { sourceName } from './sources'
 
+/**
+ * The filters that change the list. Saved and hidden videos are shown whatever
+ * source or country they came from.
+ */
+export const activeFilters = ({ view, source, region, ...others }: FeedFilters) =>
+  Object.values(view === 'default' ? { source, region, ...others } : others).filter(
+    (value) => value !== undefined,
+  )
+
 type SetFilters = (patch: Partial<FeedFilters>) => void
 
 /** Categories have no fixed names: YouTube decides them per country. */
 export function useCategoryOptions(region?: string): Option[] {
-  const home = useSettings().data?.discover.region ?? 'NL'
-  const categories = useCategories(region ?? home).data ?? []
+  const settings = useSettings().data
+  const hasKey = settings?.keys_present.youtube_api_key ?? false
+  const categories = useCategories(region ?? settings?.discover.region ?? 'NL', hasKey).data ?? []
   return categories.map(({ id, title }) => ({ value: id, label: title }))
 }
 
@@ -141,20 +151,20 @@ export function FilterBar({
   // Only countries the feed follows: any other would always give an empty list.
   const regions = [...new Set(sources.flatMap(({ params }) => params.region ?? []))]
   const categories = useCategoryOptions(filters.region)
-  const active = Object.entries(filters).some(
-    ([name, value]) => name !== 'view' && name !== 'source' && value !== undefined,
-  )
+  const active = activeFilters({ ...filters, source: undefined }).length > 0
 
   return (
     <div role="group" aria-label={t('discover.filters')} className="flex flex-wrap items-center gap-2">
-      <FilterSelect
-        label={t('discover.filter.region')}
-        any={t('discover.filter.region.any')}
-        value={filters.region}
-        options={regions.map((value) => ({ value, label: regionName(value, language) }))}
-        // Categories differ per country.
-        onChange={(region) => setFilters({ region, category: undefined })}
-      />
+      {filters.view === 'default' && (
+        <FilterSelect
+          label={t('discover.filter.region')}
+          any={t('discover.filter.region.any')}
+          value={filters.region}
+          options={regions.map((value) => ({ value, label: regionName(value, language) }))}
+          // Categories differ per country.
+          onChange={(region) => setFilters({ region, category: undefined })}
+        />
+      )}
       <FilterSelect
         label={t('discover.filter.category')}
         any={t('discover.filter.category.any')}

@@ -290,6 +290,7 @@ trendknip/
 | **Onderwerpen** | `search.list`, met `type=video`, `q`, `order=viewCount`, `publishedAfter` (7 dagen terug), `regionCode` en `relevanceLanguage` [28] | De 50 meest bekeken recente video's over een eigen onderwerp | 1 van 100 zoekacties per dag |
 | **Kanalen** | `channels.list` (`id`, `forHandle` of `forUsername`) en `playlistItems.list` van de lijst met uploads [29] | De laatste 50 video's van gekozen kanalen, ook het eigen kanaal | 1 eenheid per aanroep |
 | **Details** | `videos.list` met maximaal 50 ID's [22] | Duur, statistieken en licentie | 1 eenheid |
+| **Landen** | `i18nRegions.list` | Landen om uit te kiezen. Zonder sleutel gebruikt de app een eigen lijst `[unverified]` | 1 eenheid |
 | **Categorieën** | `videoCategories.list` met `regionCode` [30] | Namen voor het filter. Ook gebruikt om de sleutel te testen | 1 eenheid |
 
 De overige aanroepen delen 10.000 eenheden per dag. Het quotum begint opnieuw om middernacht Pacific Time. Elke volgende pagina en ook een ongeldige aanroep kost minstens 1 eenheid [21]. Alle lijsten geven maximaal 50 resultaten per pagina [31].

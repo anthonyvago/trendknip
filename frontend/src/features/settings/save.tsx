@@ -3,11 +3,14 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { useSettings, useUpdateSettings, type Settings, type SettingsPatch } from '../../api/settings'
 import { useErrorText } from '../../components/ui'
 import { useI18n } from '../../i18n'
+import { isTopicLimit } from '../discover/IntervalField'
 
 interface Save {
   /** What the user chose, including changes that are still being saved. */
   settings: Settings
   save: (patch: SettingsPatch, onSaved?: () => void) => void
+  /** Why the last change was refused. */
+  error: unknown
 }
 
 const isObject = (value: unknown): value is object =>
@@ -46,7 +49,7 @@ export function SaveProvider({ children }: { children: ReactNode }) {
     mutate(patch, { onSuccess: onSaved, onSettled: () => setPending({}) })
   }
   return (
-    <Context.Provider value={{ settings: merge(stored, pending), save }}>
+    <Context.Provider value={{ settings: merge(stored, pending), save, error }}>
       {children}
       <div className="pointer-events-none fixed top-6 right-6 z-40 max-w-sm text-sm">
         <p role="status">
@@ -56,7 +59,8 @@ export function SaveProvider({ children }: { children: ReactNode }) {
             </span>
           )}
         </p>
-        {error && (
+        {/* The interval explains its own limit, next to the field. */}
+        {error && !isTopicLimit(error) && (
           <p role="alert" className="rounded-tk border border-bad bg-surface px-3 py-2 shadow-lg">
             {t('settings.not_saved')} {errorText(error)}
           </p>

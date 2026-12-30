@@ -14,6 +14,12 @@ const start = (filters: FeedFilters): Session => ({ filters, asOf: new Date().to
 let remembered: Session | null = null
 let scrollTop = 0
 
+/** Start with a fresh list next time, because the old one no longer fits the settings. */
+export function forgetFeed() {
+  remembered = null
+  scrollTop = 0
+}
+
 export function useFeedSession() {
   const [session, setSession] = useState(() => remembered ?? start({ view: 'default' }))
   useEffect(() => {

@@ -112,7 +112,11 @@ const discover: Record<keyof typeof nl, string> = {
   'discover.delete': 'Delete',
   'discover.delete_name': 'Delete {name}',
   'discover.delete.confirm': 'Do you want to delete {name}? Videos you saved stay.',
-  'discover.interval': 'Update topics',
+  'discover.interval': 'Update the list',
+  'discover.interval.help': 'The more often, the less room for your own topics.',
+  'discover.interval.hours': 'Every {hours} hours',
+  'discover.interval.refused':
+    'Updating this often does not fit: it leaves room for {max} topics and you have more. Pause or delete a few first.',
   'discover.interval.option': 'Every {hours} hours, up to {max} topics',
   'discover.quota':
     'Used today: {used} of {limit} YouTube searches. {reserved} stay free for “Update now”. Counting starts again from {time}.',

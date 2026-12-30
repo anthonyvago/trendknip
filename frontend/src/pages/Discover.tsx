@@ -13,7 +13,7 @@ import { formatNumber } from '../app/format'
 import { Button, EmptyState, ErrorNote } from '../components/ui'
 import { Feed, FeedSkeleton } from '../features/discover/Feed'
 import { KEY_SETTINGS, SyncProblem, syncProblem, SyncStatus } from '../features/discover/FeedStatus'
-import { FilterBar, SourceChips } from '../features/discover/Filters'
+import { activeFilters, FilterBar, SourceChips } from '../features/discover/Filters'
 import { ManageSources } from '../features/discover/ManageSources'
 import { NoticeBar } from '../features/discover/NoticeBar'
 import { Segmented } from '../features/discover/Segmented'
@@ -101,9 +101,7 @@ export function Discover() {
   const total = feed.data?.pages[0]?.total ?? 0
   const newCount = filters.view === 'default' ? (status?.new_count ?? 0) : 0
   const problem = syncProblem(status, sync)
-  const filtered = Object.entries(filters).some(
-    ([name, value]) => name !== 'view' && value !== undefined,
-  )
+  const filtered = activeFilters(filters).length > 0
 
   // With nothing on screen there is no reading to disturb.
   const nothingShown = feed.isSuccess && !videos.length
@@ -117,7 +115,7 @@ export function Discover() {
     filters.source !== undefined &&
     sources?.some(({ id, enabled }) => enabled && id === filters.source) === false
   useEffect(() => {
-    if (sourceGone) replaceFilters({ view: 'default' })
+    if (sourceGone) setFilters({ source: undefined })
   })
 
   const openNew = useCallback(() => {
@@ -147,11 +145,13 @@ export function Discover() {
       </header>
 
       <div className="mt-4 grid gap-3">
-        <SourceChips
-          selected={filters.source}
-          onSelect={(source) => setFilters({ source })}
-          onManage={() => setManaging(true)}
-        />
+        {filters.view === 'default' && (
+          <SourceChips
+            selected={filters.source}
+            onSelect={(source) => setFilters({ source })}
+            onManage={() => setManaging(true)}
+          />
+        )}
         <FilterBar
           filters={filters}
           setFilters={setFilters}

@@ -102,14 +102,13 @@ const settings = {
     'De sleutel klopt, maar de YouTube Data API staat nog uit. Volg stap 2 van de uitleg en wacht een paar minuten.',
   'settings.youtube.test.quota_exceeded':
     'De sleutel werkt, maar je hebt het maximum voor vandaag bereikt. Morgen kun je weer verder.',
+  'settings.youtube.test.youtube_error':
+    'Google geeft nu geen bruikbaar antwoord. Je sleutel kan gewoon goed zijn. Probeer het later opnieuw.',
   'settings.youtube.test.offline':
     'Google is niet bereikbaar. Controleer je internetverbinding en probeer het opnieuw.',
   'settings.discover.feed': 'Welke video’s',
   'settings.discover.region': 'Land',
   'settings.discover.region.help': 'Je ziet wat daar populair is.',
-  'settings.discover.interval': 'Bijwerken',
-  'settings.discover.interval.help': 'Vaker bijwerken laat minder ruimte voor eigen onderwerpen.',
-  'settings.discover.interval.hours': 'Elke {hours} uur',
   'settings.discover.hide': 'Verbergen',
   'settings.discover.short': 'Korte video’s',
   'settings.discover.short.help': 'Uit korte video’s zijn meestal weinig clips te halen.',
@@ -118,6 +117,25 @@ const settings = {
   'settings.discover.short.minutes.one': 'Korter dan 1 minuut verbergen',
   'settings.discover.live': 'Livestreams verbergen',
   'settings.discover.live.help': 'Een uitzending die nog loopt, kun je niet knippen.',
+  'settings.background': 'Als het venster dicht is',
+  'settings.background.toggle': 'Actief blijven in de achtergrond',
+  'settings.background.help':
+    'De app blijft dan bereikbaar via het pictogram in de menubalk of het systeemvak, en werkt je lijst bij. Via dat pictogram sluit je de app ook af.',
+  'settings.youtube_data': 'Gegevens van YouTube',
+  'settings.youtube_data.intro':
+    'De app vernieuwt of verwijdert gegevens van video’s binnen 30 dagen. Je kunt ze ook zelf wissen.',
+  'settings.youtube_data.delete': 'Alle YouTube-gegevens wissen',
+  'settings.youtube_data.deleted': 'De gegevens zijn gewist.',
+  'settings.youtube_data.title': 'Alle YouTube-gegevens wissen?',
+  'settings.youtube_data.goes': 'Dit verdwijnt',
+  'settings.youtube_data.goes.videos': 'Alle video’s in Ontdekken',
+  'settings.youtube_data.goes.marks': 'Welke video’s je hebt bewaard, verborgen of gezien',
+  'settings.youtube_data.goes.channels': 'De kanalen die je volgt of hebt verborgen',
+  'settings.youtube_data.stays': 'Dit blijft',
+  'settings.youtube_data.stays.projects': 'Je projecten, clips en bestanden',
+  'settings.youtube_data.stays.topics': 'Je onderwerpen en populaire lijsten',
+  'settings.youtube_data.stays.settings': 'Je YouTube-sleutel en instellingen',
+  'settings.youtube_data.confirm': 'Gegevens wissen',
 
   // Import
   'settings.imports.youtube': 'Video’s van YouTube ophalen',

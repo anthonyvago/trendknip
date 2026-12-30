@@ -34,7 +34,8 @@ OFFLINE_RETRY = timedelta(minutes=5)
 CLOCK_SLACK = timedelta(minutes=1)
 #: Saved videos refreshed per sync, five calls at most.
 REFRESH_LIMIT = 250
-CATEGORY_CACHE = timedelta(days=1)
+#: For the lists of countries and categories.
+LIST_CACHE = timedelta(days=1)
 
 
 class Discover:
@@ -51,6 +52,7 @@ class Discover:
         self._active: set[str] = set()
         self._offline_since: datetime | None = None
         self._categories: dict[tuple[str, str], tuple[datetime, list[Category]]] = {}
+        self._regions: tuple[datetime, list[str]] | None = None
 
     # -- life cycle --------------------------------------------------------
 
@@ -296,20 +298,31 @@ class Discover:
         async with self._client() as client:
             return await client.find_channel(criteria)
 
+    def _still_valid(self, stored_at: datetime) -> bool:
+        return timedelta(0) <= self._clock() - stored_at < LIST_CACHE
+
     async def categories(self, region: str, language: str) -> list[Category]:
-        now = self._clock()
         cached = self._categories.get((region, language))
-        if cached and timedelta(0) <= now - cached[0] < CATEGORY_CACHE:
+        if cached and self._still_valid(cached[0]):
             return cached[1]
         async with self._client() as client:
             categories = await client.categories(region, language)
-        self._categories[region, language] = (now, categories)
+        self._categories[region, language] = (self._clock(), categories)
         return categories
+
+    async def regions(self) -> list[str]:
+        if self._regions and self._still_valid(self._regions[0]):
+            return self._regions[1]
+        async with self._client() as client:
+            regions = await client.regions()
+        self._regions = (self._clock(), regions)
+        return regions
 
     async def delete_all(self) -> None:
         """Remove everything that came from YouTube, also from a sync that is running."""
         await self._stop_sync()
         self._categories.clear()
+        self._regions = None
         await asyncio.to_thread(feed_store.delete_all, self._clock())
 
 

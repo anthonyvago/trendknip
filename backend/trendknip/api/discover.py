@@ -19,7 +19,7 @@ from ..db.feed_store import FeedItem, FeedQuery, FeedSource, View
 from ..discover import embed, planning
 from ..discover.service import SECRET, feed_service
 from ..discover.youtube import CHANNEL_ID, VIDEO_ID, YouTubeError
-from .errors import api_error
+from .errors import api_error, too_many_topics
 
 router = APIRouter(tags=["discover"])
 
@@ -237,13 +237,7 @@ def _check_topics(adding: FeedSource) -> None:
             config.load().discover.interval_hours, feed_store.count_topics() + 1
         )
     except planning.TooManyTopicsError as exc:
-        raise api_error(
-            422,
-            "too_many_topics",
-            str(exc),
-            max=exc.max_topics,
-            suggested_interval=exc.suggested_interval,
-        ) from exc
+        raise too_many_topics(exc) from exc
 
 
 def _enable(source: FeedSource) -> None:
@@ -399,6 +393,14 @@ async def get_categories(region: Annotated[Region | None, Query()] = None) -> li
     except YouTubeError as exc:
         raise _youtube_error(exc) from exc
     return [{"id": category.id, "title": category.title} for category in categories]
+
+
+@router.get("/api/discover/regions")
+async def get_regions() -> list[str]:
+    try:
+        return await feed_service.regions()
+    except YouTubeError as exc:
+        raise _youtube_error(exc) from exc
 
 
 @router.post("/api/discover/test-key")
