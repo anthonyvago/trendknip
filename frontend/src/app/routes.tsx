@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 
+import { Publish } from '../pages/Publish'
 import { StatusScreen } from '../pages/StatusScreen'
 import { Layout } from './Layout'
 
@@ -9,6 +10,7 @@ export function AppRoutes() {
     <Routes>
       <Route element={<Layout />}>
         <Route path="/projects" element={<StatusScreen />} />
+        <Route path="/publish" element={<Publish />} />
         <Route path="/settings" element={<StatusScreen />} />
         <Route path="*" element={<Navigate to="/projects" replace />} />
       </Route>
