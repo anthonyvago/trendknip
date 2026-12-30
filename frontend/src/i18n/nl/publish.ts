@@ -31,16 +31,20 @@ const publish = {
     'Een gekozen clip is nog niet goedgekeurd of bestaat niet meer. Keur die eerst goed in je project.',
   'publish.clips.more': 'Andere clips kiezen',
   'publish.clips.less': 'Alleen gekozen clips tonen',
-  'publish.export.none': 'Nog niet geëxporteerd',
-  'publish.export.automatic': 'Exporteren gaat vanzelf bij het versturen',
+  'publish.export.none': 'Nog niet geëxporteerd.',
+  'publish.export.changed': 'Gewijzigd sinds de export.',
+  'publish.export.no_video':
+    'De video van deze clip is weg. Kies het bestand opnieuw in je project.',
+  'publish.export.automatic': 'Exporteren gaat vanzelf bij het versturen.',
   'publish.export.action': 'Clip exporteren',
-  'publish.export.action.label': '{title} exporteren',
+  'publish.export.action.label': 'Clip exporteren: {title}',
   'publish.export.busy': 'Exporteren…',
   'publish.export.show': 'Bestand tonen',
-  'publish.export.show.label': 'Bestand van {title} tonen',
+  'publish.export.show.label': 'Bestand tonen: {title}',
   'publish.player': 'Voorbeeld van {title}',
   'publish.player.preparing': 'De video wordt klaargemaakt om af te spelen.',
   'publish.player.help': 'Fragment uit de video. Ondertitels en uitsnede zie je in het bestand.',
+  'publish.player.file': 'Dit is het bestand dat wordt geplaatst.',
 
   'publish.channels.title': 'Kanalen',
   'publish.channels.help': 'Kies waar de clips naartoe gaan.',
@@ -59,6 +63,7 @@ const publish = {
   'publish.texts.no_suggestion':
     'Een voorstel maken lukt nu niet. Schrijf de tekst zelf of probeer het opnieuw.',
   'publish.texts.shared': 'Tekst voor alle kanalen',
+  'publish.texts.single': 'Tekst van het bericht',
   'publish.texts.name': 'Titel',
   'publish.texts.name.help': 'Voor {channels}',
   'publish.texts.content': 'Tekst',
@@ -71,7 +76,7 @@ const publish = {
   'publish.texts.uses_shared': 'Gebruikt de tekst hierboven',
   'publish.texts.adjusted': 'Eigen tekst',
   'publish.texts.adjust': 'Aanpassen',
-  'publish.texts.adjust.label': 'Tekst voor {channel} aanpassen',
+  'publish.texts.adjust.label': 'Aanpassen: tekst voor {channel}',
   'publish.texts.unadjust': 'Toch de gedeelde tekst gebruiken',
   'publish.texts.suggest': 'Voorstel voor {platform} invullen',
   'publish.texts.preview': 'Zo komt de tekst in het bericht',
@@ -159,7 +164,7 @@ const publish = {
   'publish.problems.one': 'Nog één punt te regelen. Er is niets verstuurd.',
   'publish.problem.unknown': 'Hier klopt iets niet. Controleer dit bericht.',
   'publish.problem.not_exported':
-    'Er is geen bestand van deze clip, en de video zelf is weg. Kies de video opnieuw in je project.',
+    'De video van deze clip is weg. Kies het bestand opnieuw in je project. Je clips en teksten blijven bewaard.',
   'publish.problem.clip_not_approved': 'Keur deze clip eerst goed in je project.',
   'publish.problem.file_too_large':
     'Het bestand is te groot, maximaal {limit}. Maak de clip korter en exporteer hem opnieuw.',
@@ -191,9 +196,15 @@ const publish = {
   'publish.results.title': 'Resultaat',
   'publish.results.busy':
     'De berichten worden naar Postiz gestuurd. Laat de app open. Je kunt gewoon verder werken.',
-  'publish.results.done': 'Alles is gelukt.',
-  'publish.results.failed': '{count} berichten vragen je aandacht. De andere zijn gelukt.',
-  'publish.results.failed.one': 'Eén bericht vraagt je aandacht. De andere zijn gelukt.',
+  'publish.results.sent':
+    'Postiz heeft {count} berichten aangenomen en plaatst ze nu. Of ze online staan, is nog niet bevestigd.',
+  'publish.results.sent.one':
+    'Postiz heeft het bericht aangenomen en plaatst het nu. Of het online staat, is nog niet bevestigd.',
+  'publish.results.draft': 'Staat als concept in Postiz. Er is nog niets online geplaatst.',
+  'publish.results.scheduled': 'Alles staat klaar in Postiz.',
+  'publish.results.published': 'Alles staat online.',
+  'publish.results.failed': '{count} berichten vragen je aandacht. De andere staan in Postiz.',
+  'publish.results.failed.one': 'Eén bericht vraagt je aandacht. De andere staan in Postiz.',
   'publish.results.all_failed': 'Niet gelukt of onduidelijk. Kijk per bericht wat je kunt doen.',
   'publish.results.calendar': 'Bekijk in de kalender',
   'publish.results.next': 'Nieuw bericht klaarzetten',
@@ -207,27 +218,36 @@ const publish = {
   'publish.status.failed': 'Mislukt',
   'publish.status.unknown_outcome': 'Onduidelijk',
   'publish.post.progress': 'Bezig met {channel}',
-  'publish.post.draft': 'Staat als concept in Postiz. Er is niets online geplaatst.',
+  'publish.post.draft':
+    'Staat als concept in Postiz. Er is niets online geplaatst. Open Postiz om het af te maken, in te plannen of te plaatsen.',
   'publish.post.scheduled': 'Gaat online op {moment}',
   'publish.post.sent':
-    'Postiz plaatst dit nu. Ververs de status in de kalender om te zien of het online staat.',
+    'Postiz heeft dit bericht aangenomen en plaatst het nu. Of het online staat, is nog niet bevestigd. TrendKnip kijkt de komende minuten vanzelf.',
   'publish.post.published': 'Geplaatst op {moment}',
   'publish.post.open': 'Bericht openen',
+  'publish.post.open_postiz': 'Postiz openen',
+  'publish.post.audience': 'Wie ziet het: {audience}',
+  'publish.post.text': 'Tekst van het bericht',
+  'publish.post.edit': 'Wijzigen',
+  'publish.post.edit.label': 'Wijzigen: bericht op {channel}',
   'publish.post.open.failed': 'Openen lukt niet. Kopieer dit adres naar je browser: {url}',
   'publish.post.retry.help':
     'TrendKnip gaat verder met wat nog niet is gelukt en kijkt eerst of het bericht al in Postiz staat. Is dat niet zeker, dan vragen we het je.',
   'publish.post.retry.from': 'Dat kan weer vanaf {moment}.',
   'publish.post.details': 'Melding van Postiz of het platform',
   'publish.post.delete': 'Verwijderen',
-  'publish.post.delete.label': 'Bericht op {channel} verwijderen',
+  'publish.post.delete.label': 'Verwijderen: bericht op {channel}',
   'publish.unknown.text':
     'Het is niet zeker of dit bericht is aangekomen, bijvoorbeeld omdat de verbinding wegviel. Het kan dus al in Postiz of op {channel} staan. TrendKnip verstuurt het niet vanzelf opnieuw, want dan kan het er dubbel komen.',
-  'publish.unknown.choice':
-    'Kijk eerst in Postiz en op {channel}. Staat het er al, dan neemt TrendKnip de status over of haalt het alleen uit deze lijst. Wat in Postiz gepland staat, blijft gepland.',
+  'publish.unknown.choice': 'Kijk eerst in Postiz en op {channel}. Kies daarna wat klopt.',
   'publish.unknown.check': 'Status opnieuw opvragen',
   'publish.unknown.missing': 'Het staat er niet, opnieuw versturen',
   'publish.unknown.there':
     'Het staat er al',
+  'publish.unknown.found': 'Gevonden in Postiz. TrendKnip volgt dit bericht nu.',
+  'publish.forget.title': 'Bericht uit deze lijst halen?',
+  'publish.forget.text':
+    'TrendKnip kan dit bericht niet vinden in Postiz en kan het dus niet volgen. Haal je het uit deze lijst, dan verandert er niets in Postiz of op {channel}. Een gepland bericht blijft gepland.',
   'publish.unknown.still':
     'Postiz geeft nog geen zekerheid. Direct na het versturen kan dat veranderen. Vraag de status over twee minuten nog eens op.',
   'publish.risk.unknown.title':
@@ -250,6 +270,12 @@ const publish = {
   'publish.post.show_other':
     'Bekijk het andere bericht',
   'publish.delete.title': 'Bericht verwijderen?',
+  'publish.edit.title': 'Bericht wijzigen',
+  'publish.edit.help': 'De clip en het kanaal blijven hetzelfde. Je teksten staan hieronder.',
+  'publish.edit.cancel': 'Annuleren',
+  'publish.edit.note': 'Het oude bericht verdwijnt uit Postiz. Dit komt ervoor in de plaats.',
+  'publish.edit.no_clip':
+    'De clip van dit bericht is verwijderd of niet meer goedgekeurd. Je kunt het bericht daarom niet wijzigen. Dit was je tekst:',
   'publish.delete.waiting':
     'Het bericht voor {channel} verdwijnt uit TrendKnip en uit Postiz. Het wordt niet geplaatst.',
   'publish.delete.sent':
@@ -282,6 +308,10 @@ const publish = {
 
   'publish.error.key_missing':
     'De koppeling met Postiz mist een sleutel. Vul die in bij de instellingen.',
+  'publish.error.being_published':
+    'Postiz is dit bericht nu aan het plaatsen. Wijzigen kan daarom niet meer.',
+  'publish.error.media_missing':
+    'De video van deze clip is weg. Kies het bestand opnieuw in je project.',
   'publish.error.key_invalid':
     'Postiz accepteert je sleutel niet. Maak in Postiz een nieuwe en vul die in bij de instellingen.',
   'publish.error.unreachable':

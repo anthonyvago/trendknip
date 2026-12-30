@@ -11,6 +11,9 @@ const pad = (value: number) => String(value).padStart(2, '0')
 export const dayKey = (date: Date) =>
   `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
 
+/** Local time as `18:05`, the format of `<input type="time">`. */
+export const timeKey = (date: Date) => `${pad(date.getHours())}:${pad(date.getMinutes())}`
+
 export function parseDay(key: string): Date | null {
   const [, year, month, day] = /^(\d{4})-(\d{2})-(\d{2})$/.exec(key) ?? []
   if (!year) return null
@@ -53,7 +56,7 @@ export function toMoment(day: string, time: string, now: Date): Date | DateProbl
   if (!parseDay(day) || !/^\d{2}:\d{2}$/.test(time)) return 'date_required'
   const moment = new Date(`${day}T${time}`)
   // In spring an hour does not exist. JavaScript silently moves it, we ask.
-  if (`${pad(moment.getHours())}:${pad(moment.getMinutes())}` !== time) return 'date_skipped'
+  if (timeKey(moment) !== time) return 'date_skipped'
   return moment <= now ? 'date_in_past' : moment
 }
 

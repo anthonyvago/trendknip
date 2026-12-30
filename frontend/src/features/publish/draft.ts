@@ -5,11 +5,13 @@ import type {
   Channel,
   ChannelSettings,
   Mode,
+  Publication,
   PublishItem,
   Suggestion,
 } from '../../api/publish'
 import type { MessageKey } from '../../i18n'
-import { mergeText, parseHashtags, type PostText } from './text'
+import { dayKey, timeKey } from './dates'
+import { mergeText, parseHashtags, splitText, type PostText } from './text'
 
 /** What the user filled in. Everything absent follows from the suggestion or a safe default. */
 export interface Draft {
@@ -124,8 +126,8 @@ export const settingsOf = (draft: Draft, channel: Channel): ChannelSettings => (
 })
 
 /** Who will see a post, for the summary and the confirmation. */
-export function audienceKey(channel: Channel, settings: ChannelSettings): MessageKey {
-  switch (channel.provider) {
+export function audienceKey(provider: string, settings: ChannelSettings): MessageKey {
+  switch (provider) {
     case 'youtube':
       return `publish.youtube.type.${settings.type as 'public' | 'unlisted' | 'private'}`
     case 'instagram':
@@ -138,6 +140,29 @@ export function audienceKey(channel: Channel, settings: ChannelSettings): Messag
         : `publish.tiktok.privacy.${settings.privacy_level as 'SELF_ONLY'}`
     default:
       return 'publish.audience.account'
+  }
+}
+
+/** The form as it was filled in for a post, to send a changed version of it. */
+export function draftOf(publication: Publication, clip: ApprovedClip): Draft {
+  const { integration_id: channelId, scheduled_at: planned } = publication
+  const moment = planned ? new Date(planned) : null
+  return {
+    ...EMPTY_DRAFT,
+    clipIds: [clip.id],
+    channelIds: [channelId],
+    shared: {
+      [clip.id]: {
+        title: publication.title || clip.title,
+        ...splitText(publication.content, creditOf(clip)),
+      },
+    },
+    contribution: publication.own_contribution,
+    settings: { [channelId]: publication.settings },
+    // A draft can have been planned in Postiz since.
+    mode: publication.status === 'scheduled' ? 'schedule' : publication.mode,
+    day: moment ? dayKey(moment) : '',
+    time: moment ? timeKey(moment) : '',
   }
 }
 
@@ -197,6 +222,15 @@ const PLATFORMS: Record<string, string> = {
   facebook: 'Facebook',
   linkedin: 'LinkedIn',
   'linkedin-page': 'LinkedIn',
+  gmb: 'Google Business',
+  devto: 'Dev.to',
+  wordpress: 'WordPress',
 }
 
-export const platformName = (provider: string) => PLATFORMS[provider] ?? provider
+/** Names of types the app cannot post to come from Postiz, such as `google-business`. */
+export const platformName = (provider: string) =>
+  PLATFORMS[provider] ??
+  provider
+    .split('-')
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ')

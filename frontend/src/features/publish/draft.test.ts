@@ -63,11 +63,11 @@ it('always ends with the credit as it is now, once', () => {
 })
 
 it('starts with nobody else able to see or change anything', () => {
-  expect(audienceKey(youtube, settingsOf(EMPTY_DRAFT, youtube))).toBe(
+  expect(audienceKey('youtube', settingsOf(EMPTY_DRAFT, youtube))).toBe(
     'publish.youtube.type.private',
   )
   const settings = settingsOf(EMPTY_DRAFT, tiktok)
-  expect(audienceKey(tiktok, settings)).toBe('publish.tiktok.privacy.SELF_ONLY')
+  expect(audienceKey('tiktok', settings)).toBe('publish.tiktok.privacy.SELF_ONLY')
   expect(settings).toMatchObject({ comment: false, duet: false, stitch: false })
   expect(EMPTY_DRAFT.mode).toBe('draft')
 })

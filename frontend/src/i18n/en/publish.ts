@@ -30,16 +30,20 @@ const publish = {
     'A chosen clip is not approved yet or no longer exists. Approve it in your project first.',
   'publish.clips.more': 'Choose other clips',
   'publish.clips.less': 'Show only chosen clips',
-  'publish.export.none': 'Not exported yet',
-  'publish.export.automatic': 'Exported automatically when sending',
+  'publish.export.none': 'Not exported yet.',
+  'publish.export.changed': 'Changed since the export.',
+  'publish.export.no_video':
+    'The video of this clip is gone. Choose the file again in your project.',
+  'publish.export.automatic': 'Exporting happens by itself when sending.',
   'publish.export.action': 'Export clip',
-  'publish.export.action.label': 'Export {title}',
+  'publish.export.action.label': 'Export clip: {title}',
   'publish.export.busy': 'Exporting…',
   'publish.export.show': 'Show file',
-  'publish.export.show.label': 'Show the file of {title}',
+  'publish.export.show.label': 'Show file: {title}',
   'publish.player': 'Preview of {title}',
   'publish.player.preparing': 'The video is being prepared for playback.',
   'publish.player.help': 'Part of the video. Captions and framing are in the file.',
+  'publish.player.file': 'This is the file that is published.',
 
   'publish.channels.title': 'Channels',
   'publish.channels.help': 'Choose where the clips go.',
@@ -58,6 +62,7 @@ const publish = {
   'publish.texts.no_suggestion':
     'A suggestion is not available right now. Write the text yourself or try again.',
   'publish.texts.shared': 'Text for all channels',
+  'publish.texts.single': 'Text of the post',
   'publish.texts.name': 'Title',
   'publish.texts.name.help': 'For {channels}',
   'publish.texts.content': 'Text',
@@ -70,7 +75,7 @@ const publish = {
   'publish.texts.uses_shared': 'Uses the text above',
   'publish.texts.adjusted': 'Its own text',
   'publish.texts.adjust': 'Adjust',
-  'publish.texts.adjust.label': 'Adjust the text for {channel}',
+  'publish.texts.adjust.label': 'Adjust: text for {channel}',
   'publish.texts.unadjust': 'Use the shared text after all',
   'publish.texts.suggest': 'Fill in a suggestion for {platform}',
   'publish.texts.preview': 'How the text appears in the post',
@@ -158,7 +163,7 @@ const publish = {
   'publish.problems.one': 'One thing still needs attention. Nothing has been sent.',
   'publish.problem.unknown': 'Something is not right here. Check this post.',
   'publish.problem.not_exported':
-    'There is no file of this clip, and the video itself is gone. Choose the video again in your project.',
+    'The video of this clip is gone. Choose the file again in your project. Your clips and texts are kept.',
   'publish.problem.clip_not_approved': 'Approve this clip in your project first.',
   'publish.problem.file_too_large':
     'The file is too large, at most {limit}. Make the clip shorter and export it again.',
@@ -190,9 +195,15 @@ const publish = {
   'publish.results.title': 'Result',
   'publish.results.busy':
     'The posts are being sent to Postiz. Leave the app open. You can keep working.',
-  'publish.results.done': 'Everything worked.',
-  'publish.results.failed': '{count} posts need your attention. The others worked.',
-  'publish.results.failed.one': 'One post needs your attention. The others worked.',
+  'publish.results.sent':
+    'Postiz accepted {count} posts and is publishing them now. It is not confirmed yet that they are online.',
+  'publish.results.sent.one':
+    'Postiz accepted the post and is publishing it now. It is not confirmed yet that it is online.',
+  'publish.results.draft': 'Is a draft in Postiz. Nothing has been put online yet.',
+  'publish.results.scheduled': 'Everything is ready in Postiz.',
+  'publish.results.published': 'Everything is online.',
+  'publish.results.failed': '{count} posts need your attention. The others are in Postiz.',
+  'publish.results.failed.one': 'One post needs your attention. The others are in Postiz.',
   'publish.results.all_failed': 'It did not work, or it is unclear. See for each post what you can do.',
   'publish.results.calendar': 'View in the calendar',
   'publish.results.next': 'Prepare a new post',
@@ -206,27 +217,36 @@ const publish = {
   'publish.status.failed': 'Failed',
   'publish.status.unknown_outcome': 'Unclear',
   'publish.post.progress': 'Working on {channel}',
-  'publish.post.draft': 'Is a draft in Postiz. Nothing has been put online.',
+  'publish.post.draft':
+    'Is a draft in Postiz. Nothing has been put online. Open Postiz to finish, schedule, or publish it.',
   'publish.post.scheduled': 'Goes online on {moment}',
   'publish.post.sent':
-    'Postiz is publishing this now. Refresh the status in the calendar to see if it is online.',
+    'Postiz accepted this post and is publishing it now. It is not confirmed yet that it is online. TrendKnip keeps looking for a few minutes.',
   'publish.post.published': 'Published on {moment}',
   'publish.post.open': 'Open post',
+  'publish.post.open_postiz': 'Open Postiz',
+  'publish.post.audience': 'Who sees it: {audience}',
+  'publish.post.text': 'Text of the post',
+  'publish.post.edit': 'Edit',
+  'publish.post.edit.label': 'Edit: post on {channel}',
   'publish.post.open.failed': 'Opening does not work. Copy this address to your browser: {url}',
   'publish.post.retry.help':
     'TrendKnip continues with what has not worked yet and first checks whether the post is already in Postiz. If that is not certain, we ask you.',
   'publish.post.retry.from': 'This is possible again from {moment}.',
   'publish.post.details': 'Message from Postiz or the platform',
   'publish.post.delete': 'Delete',
-  'publish.post.delete.label': 'Delete the post on {channel}',
+  'publish.post.delete.label': 'Delete: post on {channel}',
   'publish.unknown.text':
     'It is not certain whether this post arrived, for example because the connection dropped. It may already be in Postiz or on {channel}. TrendKnip does not send it again by itself, because it could then appear twice.',
-  'publish.unknown.choice':
-    'Look in Postiz and on {channel} first. If it is already there, TrendKnip takes over the status or only removes it from this list. What is planned in Postiz stays planned.',
+  'publish.unknown.choice': 'Look in Postiz and on {channel} first. Then choose what is right.',
   'publish.unknown.check': 'Ask for the status again',
   'publish.unknown.missing': 'It is not there, send again',
   'publish.unknown.there':
     'It is already there',
+  'publish.unknown.found': 'Found in Postiz. TrendKnip now follows this post.',
+  'publish.forget.title': 'Remove the post from this list?',
+  'publish.forget.text':
+    'TrendKnip cannot find this post in Postiz, so it cannot follow it. Removing it from this list changes nothing in Postiz or on {channel}. A planned post stays planned.',
   'publish.unknown.still':
     'Postiz gives no certainty yet. Right after sending, that can still change. Ask for the status again in two minutes.',
   'publish.risk.unknown.title':
@@ -249,6 +269,12 @@ const publish = {
   'publish.post.show_other':
     'View the other post',
   'publish.delete.title': 'Delete this post?',
+  'publish.edit.title': 'Edit post',
+  'publish.edit.help': 'The clip and the channel stay the same. Your texts are below.',
+  'publish.edit.cancel': 'Cancel',
+  'publish.edit.note': 'The old post disappears from Postiz. This one takes its place.',
+  'publish.edit.no_clip':
+    'The clip of this post was deleted or is no longer approved, so you cannot edit the post. This was your text:',
   'publish.delete.waiting':
     'The post for {channel} disappears from TrendKnip and from Postiz. It will not be published.',
   'publish.delete.sent':
@@ -279,6 +305,10 @@ const publish = {
   'publish.calendar.error': 'The status is not up to date. This is the last known status.',
 
   'publish.error.key_missing': 'The connection with Postiz has no key. Fill it in in the settings.',
+  'publish.error.being_published':
+    'Postiz is publishing this post now, so it can no longer be changed.',
+  'publish.error.media_missing':
+    'The video of this clip is gone. Choose the file again in your project.',
   'publish.error.key_invalid':
     'Postiz does not accept your key. Make a new one in Postiz and fill it in in the settings.',
   'publish.error.unreachable':

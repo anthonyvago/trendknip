@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 
-import { mergeText, parseHashtags } from './text'
+import { mergeText, parseHashtags, splitText } from './text'
 
 it('cleans up hashtags', () => {
   expect(parseHashtags('ai, #Video ai  #één-ding #')).toEqual(['#ai', '#Video', '#éénding'])
@@ -20,4 +20,17 @@ it('puts text, attribution, and hashtags together', () => {
 it('repeats nothing that is already in the text', () => {
   const text = { title: '', content: 'Met #AI. Bron: Maker', hashtags: '#ai #aikido' }
   expect(mergeText(text, 'Bron: Maker')).toBe('Met #AI. Bron: Maker\n\n#aikido')
+})
+
+it('takes a posted text apart, so that merging gives the same text again', () => {
+  const credit = 'Bron: Maker'
+  for (const text of [
+    { content: 'Kijk dit.', hashtags: '#ai #video' },
+    { content: 'Regel een.\n\nRegel twee met #tag erin.', hashtags: '' },
+    { content: '', hashtags: '#ai' },
+  ]) {
+    const posted = mergeText({ title: '', ...text }, credit)
+    expect(splitText(posted, credit)).toEqual(text)
+  }
+  expect(splitText('Alleen tekst', '')).toEqual({ content: 'Alleen tekst', hashtags: '' })
 })
