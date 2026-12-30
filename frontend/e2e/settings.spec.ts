@@ -234,7 +234,10 @@ test('a stored AI key does not go to another address', async ({ page, request })
   // The server at home answers, without ever seeing the key.
   const host = new URL(other.url).host
   await expect(page.getByText(`De app stuurt hem niet naar ${host}.`)).toBeVisible()
-  await expect(page.getByLabel('Model', { exact: true })).toContainText('thuis')
+  // The first list of models takes long on a busy computer: it loads every AI library.
+  await expect(page.getByLabel('Model', { exact: true })).toContainText('thuis', {
+    timeout: 20_000,
+  })
   expect(other.keys.length).toBeGreaterThan(0)
   expect(other.keys.join()).not.toContain('sk-of-openai')
 
