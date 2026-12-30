@@ -1,269 +1,269 @@
-# Specificatie TrendKnip
+# TrendKnip specification
 
 | | |
 |---|---|
-| Versie | 1.2, concept |
-| Datum | 30 december 2026 |
-| Status | Klaar om te bouwen vanaf fase 0. Besluit B1 is genomen: import met yt-dlp na de rechtenkeuze (hoofdstuk 15). |
-| Doel van dit document | Een ontwikkelaar of AI-sessie kan hiermee zelfstandig verder bouwen. |
+| Version | 1.2, draft |
+| Date | 30 December 2026 |
+| Status | Ready to build from phase 0. Decision B1 has been taken: import with yt-dlp after the rights choice (chapter 15). |
+| Purpose of this document | A developer or AI session can use it to continue building independently. |
 
-**Leeswijzer.** Feiten hebben een bronnummer, zoals [1]. De bronnen staan in hoofdstuk 17. `[inference]` is een eigen conclusie of ontwerpkeuze. `[unverified]` is niet aan een bron getoetst en moet je controleren voordat je erop bouwt. "Moet" is verplicht, "mag" is optioneel.
+**How to read this.** Facts have a source number, such as [1]. The sources are in chapter 17. `[inference]` is our own conclusion or design choice. `[unverified]` has not been checked against a source, and you must check it before you build on it. "Must" is mandatory, "may" is optional.
 
-**Inhoud**
+**Contents**
 
-1. [Samenvatting en haalbaarheid](#1-samenvatting-en-haalbaarheid)
-2. [Doel, gebruiker en afbakening](#2-doel-gebruiker-en-afbakening)
-3. [Juridische en platformgrenzen](#3-juridische-en-platformgrenzen)
-4. [Platforms en installers](#4-platforms-en-installers)
-5. [Architectuur](#5-architectuur)
-6. [Ontdekken: de trending-feed](#6-ontdekken-de-trending-feed)
-7. [Importeren en analyseren](#7-importeren-en-analyseren)
-8. [Clips bewerken en exporteren](#8-clips-bewerken-en-exporteren)
-9. [Publiceren via Postiz](#9-publiceren-via-postiz)
-10. [Interface en thema's](#10-interface-en-themas)
+1. [Summary and feasibility](#1-summary-and-feasibility)
+2. [Goal, user and scope](#2-goal-user-and-scope)
+3. [Legal and platform limits](#3-legal-and-platform-limits)
+4. [Platforms and installers](#4-platforms-and-installers)
+5. [Architecture](#5-architecture)
+6. [Discover: the trending feed](#6-discover-the-trending-feed)
+7. [Importing and analysing](#7-importing-and-analysing)
+8. [Editing and exporting clips](#8-editing-and-exporting-clips)
+9. [Publishing through Postiz](#9-publishing-through-postiz)
+10. [Interface and themes](#10-interface-and-themes)
 11. [Updates](#11-updates)
-12. [Datamodel, API en instellingen](#12-datamodel-api-en-instellingen)
-13. [Beveiliging, privacy en kwaliteit](#13-beveiliging-privacy-en-kwaliteit)
-14. [Bouwplan](#14-bouwplan)
-15. [Besluiten](#15-besluiten)
-16. [Risico's](#16-risicos)
-17. [Bronnen](#17-bronnen)
+12. [Data model, API and settings](#12-data-model-api-and-settings)
+13. [Security, privacy and quality](#13-security-privacy-and-quality)
+14. [Build plan](#14-build-plan)
+15. [Decisions](#15-decisions)
+16. [Risks](#16-risks)
+17. [Sources](#17-sources)
 
 ---
 
-## 1. Samenvatting en haalbaarheid
+## 1. Summary and feasibility
 
-TrendKnip is een desktop-app voor macOS en Windows. De gebruiker ziet een feed met populaire YouTube-video's, kiest een video, laat highlights zoeken, bewerkt verticale clips met ondertitels en plant ze in. Alles gaat via de interface.
+TrendKnip is a desktop app for macOS and Windows. The user sees a feed of popular YouTube videos, chooses a video, has highlights found, edits vertical clips with captions and schedules them. Everything goes through the interface.
 
-**Conclusie: technisch haalbaar, met één harde beperking.** YouTube staat niet toe dat een app die zijn API gebruikt video's downloadt. De eigenaar koos op 30 december 2026 toch voor import met yt-dlp, na een verplichte rechtenkeuze per video (besluit B1). Het conflict met de voorwaarden blijft daarmee bestaan en is een bewust aanvaard risico.
+**Conclusion: technically feasible, with one hard limitation.** YouTube does not allow an app that uses its API to download videos. On 30 December 2026 the owner nevertheless chose import with yt-dlp, after a mandatory rights choice per video (decision B1). The conflict with the terms therefore remains and is a knowingly accepted risk.
 
-| Onderdeel | Haalbaar? | Toelichting |
+| Part | Feasible? | Explanation |
 |---|---|---|
-| Trending-feed die zichzelf bijwerkt | Ja, met beperking | Er is geen algemene trendinglijst meer. De officiële lijst bevat muziek, films en games [1]. Eigen onderwerpen vullen dat aan. |
-| Highlights zoeken | Ja | Bestaande open code doet dit al, lokaal of met een AI-dienst [2]. |
-| Verticale clips met ondertitels | Ja | Idem [2]. |
-| Trending video importeren met yt-dlp | Technisch vaak, volgens de regels nee | YouTube weigert veel anonieme downloads [2]. Zie 3.1, 7.2 en besluit B1. |
-| Publiceren via Postiz | Ja | TikTok-posts via een eigen, niet goedgekeurde app blijven privé [3]. |
-| Eén app voor macOS en Windows | Ja | Een vergelijkbaar project levert al zo'n app [4]. |
-| Installeren zonder waarschuwing | Alleen met betaalde of goedgekeurde ondertekening | Zie hoofdstuk 4. |
+| Trending feed that updates itself | Yes, with a limitation | There is no general trending list any more. The official list contains music, films and games [1]. Your own topics add to that. |
+| Finding highlights | Yes | Existing open code already does this, locally or with an AI service [2]. |
+| Vertical clips with captions | Yes | Same [2]. |
+| Importing a trending video with yt-dlp | Technically often, according to the rules no | YouTube refuses many anonymous downloads [2]. See 3.1, 7.2 and decision B1. |
+| Publishing through Postiz | Yes | TikTok posts through your own app that has not been approved stay private [3]. |
+| One app for macOS and Windows | Yes | A comparable project already ships such an app [4]. |
+| Installing without a warning | Only with paid or approved signing | See chapter 4. |
 
-### 1.1 Bestaande alternatieven
+### 1.1 Existing alternatives
 
-`zhouxiaoka/autoclip` is al een desktop-app met installers voor Apple Silicon-Macs en Windows 10/11, verticale clips, ondertitels en een publicatiekalender [4]. De broncode bevat een Nederlandse vertaling. Een zoekactie in de broncode vond geen trending-feed en geen Postiz-koppeling.
+`zhouxiaoka/autoclip` is already a desktop app with installers for Apple Silicon Macs and Windows 10/11, vertical clips, captions and a publishing calendar [4]. The source code contains a Dutch translation. A search of the source code found no trending feed and no Postiz connection.
 
-| Optie | Voordeel | Nadeel |
+| Option | Advantage | Disadvantage |
 |---|---|---|
-| A. AutoClip Desktop gebruiken | Vandaag bruikbaar, niets bouwen | Geen trending-feed, geen Postiz, minder aanpasbaar |
-| B. AutoClip Desktop forken | Veel functies meteen aanwezig | Ongeveer 387.000 regels code, eigen releaseproces, telemetrie die je moet verwijderen |
-| **C. Eigen app op een kleine basis (gekozen)** | Overzichtelijk, volledig aanpasbaar, precies de gewenste flow | Meer eigen bouwwerk |
+| A. Use AutoClip Desktop | Usable today, nothing to build | No trending feed, no Postiz, less customisable |
+| B. Fork AutoClip Desktop | Many features present right away | About 387,000 lines of code, its own release process, telemetry you have to remove |
+| **C. Own app on a small base (chosen)** | Easy to survey, fully customisable, exactly the desired flow | More building work of our own |
 
-**Besluit: C** `[inference]`. De verwerking komt uit `artbyjazi/autoclip`: ongeveer 16.000 regels Python, TypeScript en CSS, onder de MIT-licentie. De aanpak voor installers komt uit `zhouxiaoka/autoclip`, ook MIT. **Aanbeveling:** probeer AutoClip Desktop een uur uit vóór fase 1. Is dat goed genoeg, dan is bouwen niet nodig.
-
----
-
-## 2. Doel, gebruiker en afbakening
-
-**Gebruiker.** Eén persoon op een eigen computer, zonder technische kennis. Er is geen server, geen account en geen teamfunctie.
-
-**Hoofdflow**
-
-1. De gebruiker opent de app en ziet nieuwe video's in de feed.
-2. De gebruiker klikt een video aan en ziet de speler, de cijfers en de licentie.
-3. De gebruiker geeft aan welk recht hij op de video heeft. De app haalt de video op. Lukt dat niet, dan kiest de gebruiker zelf een bestand.
-4. De app transcribeert, zoekt highlights en toont een ranglijst.
-5. De gebruiker past clips aan en keurt ze goed.
-6. De app exporteert de clips of zet ze in Postiz.
-
-**Niet in versie 1**
-
-- Mobiele apps, een webversie en samenwerken met meerdere gebruikers
-- Synchroniseren tussen computers. "Synchroniseren" betekent hier dat de feed zichzelf bijwerkt.
-- Volledig automatisch publiceren zonder goedkeuring
-- Een volledige tijdlijneditor, AI-stemmen en gegenereerde video
-- Het omzeilen van DRM, betaalmuren of toegangsbeperkingen. Dit komt ook later niet.
+**Decision: C** `[inference]`. The processing comes from `artbyjazi/autoclip`: about 16,000 lines of Python, TypeScript and CSS, under the MIT licence. The approach for installers comes from `zhouxiaoka/autoclip`, also MIT. **Recommendation:** try AutoClip Desktop for an hour before phase 1. If that is good enough, building is not necessary.
 
 ---
 
-## 3. Juridische en platformgrenzen
+## 2. Goal, user and scope
 
-Dit is een technische vertaling van de voorwaarden, geen juridisch advies.
+**User.** One person on their own computer, without technical knowledge. There is no server, no account and no team feature.
 
-### 3.1 Regels van YouTube
+**Main flow**
 
-| Regel | Gevolg voor TrendKnip |
+1. The user opens the app and sees new videos in the feed.
+2. The user clicks a video and sees the player, the figures and the licence.
+3. The user states which right they have to the video. The app fetches the video. If that fails, the user chooses a file themselves.
+4. The app transcribes, finds highlights and shows a ranked list.
+5. The user adjusts clips and approves them.
+6. The app exports the clips or puts them in Postiz.
+
+**Not in version 1**
+
+- Mobile apps, a web version and working together with several users
+- Synchronising between computers. "Synchronising" here means that the feed updates itself.
+- Fully automatic publishing without approval
+- A full timeline editor, AI voices and generated video
+- Circumventing DRM, paywalls or access restrictions. This will not come later either.
+
+---
+
+## 3. Legal and platform limits
+
+This is a technical translation of the terms, not legal advice.
+
+### 3.1 YouTube rules
+
+| Rule | Consequence for TrendKnip |
 |---|---|
-| Downloaden, reproduceren of wijzigen mag alleen als de dienst dat uitdrukkelijk toestaat, of met voorafgaande schriftelijke toestemming van YouTube en, waar van toepassing, de rechthebbende [5]. | De importmodule wijkt hiervan af (B1). Hij staat standaard uit en vraagt een rechtenkeuze per video. |
-| Een API-client mag geen kopieën van YouTube-video's downloaden, opslaan of cachen zonder voorafgaande schriftelijke goedkeuring [6]. | De feed en de import raken elkaar hier. Scheiding in de code lost dit conflict niet op `[inference]`. |
-| Scrapen mag niet, en gescrapete YouTube-gegevens gebruiken ook niet [6]. | De feed gebruikt alleen de officiële API. Transcripts en "meest bekeken"-grafieken worden niet gescrapet. |
-| API-gegevens mag je niet langer dan 30 dagen bewaren zonder ze te vernieuwen [6]. | De cache vernieuwt of verwijdert records binnen 30 dagen. |
-| Nieuwe of afgeleide statistieken maken uit API-gegevens mag niet. Zelf berekende cijfers vragen in elk geval een duidelijke vermelding dat ze niet van YouTube komen [6]. | **Geen score zoals "views per uur" in versie 1.** Sorteren gebeurt met de sortering van YouTube zelf. |
-| Het moet duidelijk zijn dat YouTube de bron is, volgens de huisstijlregels [6]. | Bronvermelding op elke kaart en detailpagina. |
-| Gebruikers moeten akkoord gaan met een privacybeleid. Dat verwijst naar het beleid van Google, en de app verwijst naar de voorwaarden van YouTube [6]. | Onderdeel van de eerste start. |
-| Eén API-project per client. Je mag API-sleutels niet delen of in een open-sourceproject opnemen [6]. | Nooit een sleutel in de repo. De gebruiker voert een eigen sleutel in. Of dat past bij "één project per client" is onduidelijk. Vraag dit na bij YouTube vóór een openbare release. |
+| Downloading, reproducing or altering is only allowed if the service expressly permits it, or with prior written permission from YouTube and, where applicable, the rights holder [5]. | The import module deviates from this (B1). It is off by default and asks for a rights choice per video. |
+| An API client may not download, store or cache copies of YouTube videos without prior written approval [6]. | The feed and the import touch each other here. Separation in the code does not resolve this conflict `[inference]`. |
+| Scraping is not allowed, and neither is using scraped YouTube data [6]. | The feed only uses the official API. Transcripts and "most replayed" graphs are not scraped. |
+| You may not keep API data longer than 30 days without refreshing it [6]. | The cache refreshes or deletes records within 30 days. |
+| Creating new or derived statistics from API data is not allowed. Figures you calculate yourself in any case require a clear statement that they do not come from YouTube [6]. | **No score such as "views per hour" in version 1.** Sorting uses YouTube's own sort order. |
+| It must be clear that YouTube is the source, according to the branding guidelines [6]. | Attribution on every card and detail page. |
+| Users must agree to a privacy policy. It refers to Google's policy, and the app refers to YouTube's terms [6]. | Part of the first start. |
+| One API project per client. You may not share API keys or include them in an open source project [6]. | Never a key in the repo. The user enters their own key. Whether that fits "one project per client" is unclear. Ask YouTube about this before a public release. |
 
-### 3.2 Hergebruik van clips van anderen
+### 3.2 Reusing clips from others
 
-- YouTube kondigde op 1 oktober 2026 aan dat kanalen die vooral video's van anderen herplaatsen, zonder wezenlijke verandering, minder bereik krijgen in Shorts [7].
-- Hergebruikte video's kunnen inkomsten kosten voor het hele kanaal. Bewerkingen met een duidelijk eigen inbreng, zoals een kritische bespreking, mogen wel [8].
-- Meta neemt vergelijkbare maatregelen op Facebook [9].
+- On 1 October 2026 YouTube announced that channels that mainly repost videos from others, without substantial change, get less reach in Shorts [7].
+- Reused videos can cost revenue for the whole channel. Edits with a clear contribution of your own, such as a critical review, are allowed [8].
+- Meta takes comparable measures on Facebook [9].
 
-**Ontwerpgevolg:** de app stimuleert eigen inbreng. Bij materiaal van anderen toont het publicatiescherm de vraag "Wat voeg je zelf toe?" en een veld voor bronvermelding.
+**Design consequence:** the app encourages the user's own contribution. For material from others, the publishing screen shows the question "What do you add yourself?" and a field for the credit.
 
-### 3.3 Rechtenkeuze per video
+### 3.3 Rights choice per video
 
-Zonder rechtenkeuze start geen analyse. De keuze wordt met datum bij de bron opgeslagen.
+Without a rights choice, no analysis starts. The choice is stored with the source, with its date.
 
-| Keuze | Vereist | Bronvermelding in de post |
+| Choice | Required | Credit in the post |
 |---|---|---|
-| Eigen video | Bevestiging | Niet nodig |
-| Toestemming van de maker | Notitie of bestand als bewijs | Volgens afspraak |
-| Creative Commons | Licentie van de video is `creativeCommon` | Automatisch ingevuld en verplicht |
-| Geen of onbekend | n.v.t. | Analyse geblokkeerd, met uitleg |
+| Own video | Confirmation | Not needed |
+| Permission from the maker | Note or file as proof | As agreed |
+| Creative Commons | Licence of the video is `creativeCommon` | Filled in automatically and mandatory |
+| None or unknown | n/a | Analysis blocked, with an explanation |
 
-Een Creative Commons-licentie regelt het hergebruik van de video. Ze geeft geen toestemming om via elke methode te downloaden `[inference]`.
+A Creative Commons licence covers the reuse of the video. It does not give permission to use every method of downloading `[inference]`.
 
-### 3.4 Softwarelicenties
+### 3.4 Software licences
 
-| Component | Licentie | Afspraak |
+| Component | Licence | Agreement |
 |---|---|---|
-| `artbyjazi/autoclip`, `zhouxiaoka/autoclip` | MIT | Copyrightvermelding behouden in `THIRD_PARTY_NOTICES.md` |
-| Postiz | AGPL-3.0 [10] | Alleen via de API. Geen broncode overnemen. |
-| yt-dlp | Unlicense. De kant-en-klare PyInstaller-bestanden zijn GPLv3+ [11]. | Alleen het Python-pakket gebruiken |
-| FFmpeg met libx264 | GPL `[unverified]` | Als los programma aanroepen, licentietekst en verwijzing naar de broncode meeleveren |
-| Lettertypen Anton en Inter | SIL Open Font License [2] | Licentiebestand meeleveren |
+| `artbyjazi/autoclip`, `zhouxiaoka/autoclip` | MIT | Keep the copyright notice in `THIRD_PARTY_NOTICES.md` |
+| Postiz | AGPL-3.0 [10] | Only through the API. Do not take over any source code. |
+| yt-dlp | Unlicense. The ready-made PyInstaller files are GPLv3+ [11]. | Only use the Python package |
+| FFmpeg with libx264 | GPL `[unverified]` | Call it as a separate program, and ship the licence text and a reference to the source code |
+| Fonts Anton and Inter | SIL Open Font License [2] | Ship the licence file |
 
 ---
 
-## 4. Platforms en installers
+## 4. Platforms and installers
 
-### 4.1 Ondersteunde systemen
+### 4.1 Supported systems
 
-| Systeem | Versie 1 | Reden |
+| System | Version 1 | Reason |
 |---|---|---|
-| macOS op Apple Silicon | Ja, vanaf macOS 15 `[inference]` | MediaPipe werkt vanaf macOS 11.0 [12], maar de vastgezette versies van opencv, onnxruntime en av in `backend/uv.lock` zijn gemaakt voor macOS 14 en 15. De installer zelf controleert nu nog op macOS 13. |
-| macOS op Intel | Nee | MediaPipe 1.5.0 heeft geen versie voor Intel-Macs [12] |
-| Windows 11, x64 | Ja | |
-| Windows 10 22H2, x64 | Ja | WebView2 zit in Windows 10 vanaf de update van april 2018 [13] |
-| Windows op ARM | Nee, later onderzoeken | MediaPipe is er wel voor [12], de rest van de keten is niet nagekeken |
+| macOS on Apple Silicon | Yes, from macOS 15 `[inference]` | MediaPipe works from macOS 11.0 [12], but the pinned versions of opencv, onnxruntime and av in `backend/uv.lock` are made for macOS 14 and 15. The installer itself still checks for macOS 13 at the moment. |
+| macOS on Intel | No | MediaPipe 1.5.0 has no version for Intel Macs [12] |
+| Windows 11, x64 | Yes | |
+| Windows 10 22H2, x64 | Yes | WebView2 is in Windows 10 since the April 2018 update [13] |
+| Windows on ARM | No, look into it later | MediaPipe is available for it [12], the rest of the chain has not been checked |
 
-Windows 10 krijgt sinds 14 oktober 2025 geen gewone ondersteuning meer. Consumenten die zich aanmelden, krijgen beveiligingsupdates tot 12 oktober 2027 [14]. **Heroverweeg Windows 10-ondersteuning op die datum.**
+Windows 10 has had no regular support since 14 October 2025. Consumers who sign up get security updates until 12 October 2027 [14]. **Reconsider Windows 10 support on that date.**
 
-### 4.2 Verpakking
+### 4.2 Packaging
 
 | | macOS | Windows |
 |---|---|---|
-| Bestand | `TrendKnip_<versie>_aarch64.dmg` | `TrendKnip_<versie>_x64-setup.exe` (NSIS) |
-| Rechten | Slepen naar Programma's | Installatie per gebruiker, zonder beheerder [13] |
-| WebView | WKWebView van macOS | WebView2, `downloadBootstrapper` |
-| Gebruikersdata | `~/Library/Application Support/TrendKnip` | `%APPDATA%\TrendKnip` |
+| File | `TrendKnip_<version>_aarch64.dmg` | `TrendKnip_<version>_x64-setup.exe` (NSIS) |
+| Permissions | Drag to Applications | Installation per user, without an administrator [13] |
+| WebView | WKWebView of macOS | WebView2, `downloadBootstrapper` |
+| User data | `~/Library/Application Support/TrendKnip` | `%APPDATA%\TrendKnip` |
 
-**Python wordt meegeleverd met `python-build-standalone`, niet met PyInstaller.** `zhouxiaoka/autoclip` meldt dat zijn PyInstaller-workflows nooit een werkende, installeerbare app opleverden. Met een meegeleverde Python plus statische FFmpeg lukte dat wel [4].
+**Python is bundled with `python-build-standalone`, not with PyInstaller.** `zhouxiaoka/autoclip` reports that its PyInstaller workflows never produced a working, installable app. With a bundled Python plus static FFmpeg it did succeed [4].
 
-**Regels voor de build**
+**Rules for the build**
 
-- Alle downloads hebben een vaste versie en een SHA-256-controle. Bij een afwijking stopt de build.
-- FFmpeg en ffprobe zijn statische builds met `libass` en `libx264`. Kandidaten zijn `ffmpeg.martin-riedl.de` voor macOS arm64 en de builds van Gyan voor Windows [4]. De build test beide filters.
-- De installer stopt eerst de achtergrondprocessen. Daarna verwijdert hij de oude mappen `backend` en `site-packages`. Zonder die stap blijven oude bestanden achter en ontstaan versieconflicten [4].
-- Er is een bekende melding dat Tauri met NSIS een oud sidecar-bestand kan behouden bij een update [15]. Test daarom altijd een update over een bestaande installatie.
-- Spraakmodellen zitten niet in de installer. De app downloadt ze bij de eerste start.
+- All downloads have a pinned version and a SHA-256 check. If there is a mismatch, the build stops.
+- FFmpeg and ffprobe are static builds with `libass` and `libx264`. Candidates are `ffmpeg.martin-riedl.de` for macOS arm64 and the Gyan builds for Windows [4]. The build tests both filters.
+- The installer first stops the background processes. Then it deletes the old folders `backend` and `site-packages`. Without that step, old files stay behind and version conflicts arise [4].
+- There is a known report that Tauri with NSIS can keep an old sidecar file during an update [15]. Therefore always test an update over an existing installation.
+- Speech models are not in the installer. The app downloads them at the first start.
 
-### 4.3 Ondertekening
+### 4.3 Signing
 
-| Platform | Zonder ondertekening | Met ondertekening |
+| Platform | Without signing | With signing |
 |---|---|---|
-| macOS | macOS blokkeert de app. De gebruiker moet naar Systeeminstellingen, Privacy en beveiliging, Open toch [16]. | Developer ID plus notarisatie. Vereist het Apple Developer Program, $99 per jaar [17]. |
-| Windows | SmartScreen waarschuwt. De gebruiker kiest Meer informatie, Toch uitvoeren [4]. Op Windows 11 kan Smart App Control de app helemaal blokkeren, zie hieronder. | Zie hieronder |
+| macOS | macOS blocks the app. The user has to go to System Settings, Privacy & Security, Open Anyway [16]. | Developer ID plus notarisation. Requires the Apple Developer Program, $99 per year [17]. |
+| Windows | SmartScreen warns. The user chooses More info, Run anyway [4]. On Windows 11, Smart App Control can block the app completely, see below. | See below |
 
-**Smart App Control.** Dit onderdeel van Windows 11 blokkeert bestanden zonder handtekening, tenzij ze een goede reputatie hebben [37]. De gebruiker kan geen uitzondering maken voor één app. Hij kan Smart App Control alleen helemaal uitzetten, en weer aanzetten lukt niet op elke pc [38]. Op zo'n pc werkt "Toch uitvoeren" dus niet `[inference]`. De handleiding legt dit uit.
+**Smart App Control.** This part of Windows 11 blocks files without a signature, unless they have a good reputation [37]. The user cannot make an exception for one app. They can only turn Smart App Control off completely, and turning it back on does not work on every PC [38]. On such a PC "Run anyway" therefore does not work `[inference]`. The manual explains this.
 
-**Opties voor Windows**
+**Options for Windows**
 
-| Optie | Kosten | Geschikt? |
+| Option | Cost | Suitable? |
 |---|---|---|
-| Azure Artifact Signing | Vanaf $9,99 per maand | Particulieren alleen in de VS en Canada, organisaties ook in de EU. Nieuwe bestanden geven nog steeds waarschuwingen tot er reputatie is [18]. |
-| SignPath Foundation | Gratis voor open source | Aanvraag nodig. `zhouxiaoka/autoclip` wacht hier zelf nog op [4]. |
-| Microsoft Store (MSIX) | Gratis | Geen waarschuwingen, wel een ander pakketformaat [18] |
+| Azure Artifact Signing | From $9.99 per month | Individuals only in the US and Canada, organisations also in the EU. New files still give warnings until there is a reputation [18]. |
+| SignPath Foundation | Free for open source | Application needed. `zhouxiaoka/autoclip` is itself still waiting for this [4]. |
+| Microsoft Store (MSIX) | Free | No warnings, but a different package format [18] |
 
-**Voorstel** `[inference]`: bouw en test eerst zonder ondertekening, want voor eigen gebruik is dat genoeg. Regel Apple-ondertekening zodra anderen de app gebruiken. De updatehandtekening van Tauri (hoofdstuk 11) is wel vanaf de eerste release verplicht. Die staat los van de ondertekening voor macOS en Windows.
+**Proposal** `[inference]`: build and test without signing first, because that is enough for your own use. Arrange Apple signing as soon as others use the app. The update signature of Tauri (chapter 11) is mandatory from the first release, however. It is separate from signing for macOS and Windows.
 
-### 4.4 Bouwen met GitHub Actions
+### 4.4 Building with GitHub Actions
 
-Een macOS-app bouw je op een Mac en een Windows-installer op Windows. Een cloudsessie draait op Linux [19] en kan de eindproducten dus niet testen. Daarom bouwt GitHub Actions ze.
+You build a macOS app on a Mac and a Windows installer on Windows. A cloud session runs on Linux [19] and therefore cannot test the end products. That is why GitHub Actions builds them.
 
-| Taak | Runner |
+| Task | Runner |
 |---|---|
-| Lint, tests, frontend-build | `ubuntu-latest` |
-| macOS-installer | `macos-15` |
-| Windows-installer | `windows-latest` |
+| Lint, tests, frontend build | `ubuntu-latest` |
+| macOS installer | `macos-15` |
+| Windows installer | `windows-latest` |
 
-Standaard-runners zijn gratis voor openbare repo's. In een privérepo kost macOS $0,062 en Windows $0,010 per minuut na het tegoed [20]. Bouw installers in een privérepo daarom alleen handmatig of bij een versietag.
+Standard runners are free for public repos. In a private repo, macOS costs $0.062 and Windows $0.010 per minute after the credit [20]. In a private repo, therefore only build installers manually or on a version tag.
 
 ---
 
-## 5. Architectuur
+## 5. Architecture
 
-### 5.1 Overzicht
+### 5.1 Overview
 
 ```
 ┌──────────────────────────── TrendKnip.app / TrendKnip.exe ────────────────────────────┐
 │                                                                                       │
-│  Tauri 2 (Rust)                         React + TypeScript (in de WebView)            │
-│  · venster, menu, systeemvak            · Ontdekken, Projecten, Bewerken,             │
-│  · start en stopt de backend              Publiceren, Instellingen                    │
-│  · app-updates                                         │                              │
-│         │ start, geeft sessietoken                     │ HTTP + SSE op 127.0.0.1      │
+│  Tauri 2 (Rust)                         React + TypeScript (in the WebView)           │
+│  · window, menu, system tray            · Discover, Projects, Edit,                   │
+│  · starts and stops the backend           Publish, Settings                           │
+│  · app updates                                         │                              │
+│         │ starts, passes session token                 │ HTTP + SSE on 127.0.0.1      │
 │         ▼                                              ▼                              │
 │  ┌──────────────────────── Python 3.12, FastAPI ───────────────────────────────┐      │
-│  │ discover/    feed, onderwerpen, quotum     → YouTube Data API               │      │
-│  │ importers/   bestand, (optioneel) yt-dlp                                    │      │
+│  │ discover/    feed, topics, quota           → YouTube Data API               │      │
+│  │ importers/   file, (optional) yt-dlp                                        │      │
 │  │ pipeline/    prepare → transcribe → highlights → reframe → captions → export│      │
-│  │ publish/     Postiz-client                 → Postiz (cloud of zelf gehost)  │      │
-│  │ jobs/        wachtrij, voortgang, herstel                                   │      │
-│  │ updates/     onderdelen en modellen                                         │      │
+│  │ publish/     Postiz client                 → Postiz (cloud or self-hosted)  │      │
+│  │ jobs/        queue, progress, recovery                                      │      │
+│  │ updates/     components and models                                          │      │
 │  └──────────────┬──────────────────────────────┬───────────────────────────────┘      │
 │                 ▼                              ▼                                      │
-│        SQLite + mediamap              FFmpeg / ffprobe (los programma)                │
+│        SQLite + media folder          FFmpeg / ffprobe (separate program)             │
 └───────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-### 5.2 Technische keuzes
+### 5.2 Technical choices
 
-| Keuze | Gekozen | Afgewezen, en waarom `[inference]` |
+| Choice | Chosen | Rejected, and why `[inference]` |
 |---|---|---|
-| Desktopschil | Tauri 2 | Electron levert een eigen browser mee en is groter. pywebview heeft geen ingebouwde updater. |
-| Interface | React 18, TypeScript, Vite, Tailwind 4 | Sluit aan op de basiscode |
-| Backend | Python 3.12, FastAPI | De AI- en videobibliotheken zijn er in Python. Rust zou alles opnieuw vragen. |
-| Database | SQLite in WAL-modus | Een databaseserver is onnodig voor één gebruiker |
-| Transcriptie | faster-whisper | Zie 7.3 voor snelheid op de Mac |
-| Kadrering | MediaPipe FaceLandmarker en de beeldwisselherkenning van FFmpeg | MediaPipe zit in de basiscode. PySceneDetect vond bij onze tests geen beeldwissels, en FFmpeg geeft het exacte tijdstip |
-| Voortgang | Server-Sent Events | WebSockets zijn hier niet nodig |
+| Desktop shell | Tauri 2 | Electron ships its own browser and is larger. pywebview has no built-in updater. |
+| Interface | React 18, TypeScript, Vite, Tailwind 4 | Fits the base code |
+| Backend | Python 3.12, FastAPI | The AI and video libraries are available in Python. Rust would require doing everything again. |
+| Database | SQLite in WAL mode | A database server is unnecessary for one user |
+| Transcription | faster-whisper | See 7.3 for speed on the Mac |
+| Framing | MediaPipe FaceLandmarker and FFmpeg's scene change detection | MediaPipe is in the base code. PySceneDetect found no scene changes in our tests, and FFmpeg gives the exact time |
+| Progress | Server-Sent Events | WebSockets are not needed here |
 
-Python blijft op 3.12, omdat de basiscode `>=3.11,<3.13` eist [2].
+Python stays at 3.12, because the base code requires `>=3.11,<3.13` [2].
 
-### 5.3 Hergebruik uit `artbyjazi/autoclip`
+### 5.3 Reuse from `artbyjazi/autoclip`
 
-Vastgezet op commit `5d0eac36fa615b79dd2104083bf273a96f8d68bb`. Kopieer de code naar de eigen repo en vermeld de herkomst.
+Pinned to commit `5d0eac36fa615b79dd2104083bf273a96f8d68bb`. Copy the code to our own repo and state the origin.
 
-| Bestaande module | Actie |
+| Existing module | Action |
 |---|---|
-| `pipeline/` (transcribe, highlights, boundaries, captions, export, reframe, runner) | Overnemen |
-| `providers/` (Anthropic, OpenAI-compatibel, Gemini, Ollama) | Overnemen, modelnamen niet vastleggen in code |
-| `jobs/`, `db/`, `config.py`, `paths.py` | Overnemen en uitbreiden, `paths.py` met de mappen uit 4.2 |
-| `pipeline/ingest.py` | Splitsen: bestandsimport overnemen, YouTube-deel naar de optionele module uit 7.2 |
-| `frontend/` | `ClipPlayer`, `TrimBar` en `CaptionEditor` als basis, de rest nieuw ontwerpen |
-| `cli.py` | Niet overgenomen. Ontwikkeling en tests gebruiken de API en `PipelineRunner` rechtstreeks. |
-| Sprekerherkenning met WhisperX | Niet overgenomen in versie 1. Dit vraagt PyTorch en een los account. |
+| `pipeline/` (transcribe, highlights, boundaries, captions, export, reframe, runner) | Take over |
+| `providers/` (Anthropic, OpenAI-compatible, Gemini, Ollama) | Take over, do not fix model names in code |
+| `jobs/`, `db/`, `config.py`, `paths.py` | Take over and extend, `paths.py` with the folders from 4.2 |
+| `pipeline/ingest.py` | Split: take over file import, YouTube part to the optional module from 7.2 |
+| `frontend/` | `ClipPlayer`, `TrimBar` and `CaptionEditor` as a base, design the rest anew |
+| `cli.py` | Not taken over. Development and tests use the API and `PipelineRunner` directly. |
+| Speaker recognition with WhisperX | Not taken over in version 1. This requires PyTorch and a separate account. |
 
-**Behoud deze ontwerpkeuzes uit de basiscode** [2]:
+**Keep these design choices from the base code** [2]:
 
-- Het AI-model geeft woordnummers terug, geen tijden. De app zoekt de tijden zelf op.
-- Elke stap schrijft zijn resultaat weg. Een herstart gaat verder bij de stap die mislukte.
-- Het kader springt bij een nieuwe scène en schuift niet door een montageovergang heen.
-- De app draait één video tegelijk.
+- The AI model returns word numbers, not times. The app looks up the times itself.
+- Every step writes its result to disk. A restart continues at the step that failed.
+- The frame jumps at a new scene and does not slide across a cut.
+- The app runs one video at a time.
 
-**Nog te toetsen.** De basiscode noemt zichzelf pre-1.0 en heeft de kwaliteit van de kadrering niet op een vaste testset getoetst [2]. De code is voor deze specificatie gelezen, niet uitgevoerd. De kadrering is in fase 2 vervangen en wordt gemeten met een vaste testset, zie [docs/KADER.md](docs/KADER.md).
+**Still to be verified.** The base code calls itself pre-1.0 and has not checked the quality of the framing against a fixed test set [2]. For this specification the code was read, not run. The framing was replaced in phase 2 and is measured with a fixed test set, see [docs/FRAMING.md](docs/FRAMING.md).
 
-### 5.4 Mapindeling
+### 5.4 Folder layout
 
 ```
 trendknip/
@@ -274,88 +274,88 @@ trendknip/
 │   └── tests/
 ├── frontend/
 │   └── src/{app,pages,components,features,themes,i18n,api}/
-├── src-tauri/                 # Rust-schil, installerconfiguratie, iconen
+├── src-tauri/                 # Rust shell, installer configuration, icons
 ├── scripts/                   # build_macos.sh, build_windows.sh, pins.env, checks
-├── docs/                      # beslissingen, privacybeleid, handleiding
+├── docs/                      # decisions, privacy policy, manual
 └── .github/workflows/         # ci.yml, desktop.yml
 ```
 
 ---
 
-## 6. Ontdekken: de trending-feed
+## 6. Discover: the trending feed
 
-### 6.1 Bronnen
+### 6.1 Sources
 
-| Bron | API-aanroep | Levert | Kosten [21] |
+| Source | API call | Provides | Cost [21] |
 |---|---|---|---|
-| **Populair** | `videos.list`, `chart=mostPopular`, met `regionCode` en `videoCategoryId` [22] | Trending muziek, films en games [1], hooguit 4 pagina's van 50 | 1 eenheid per pagina |
-| **Onderwerpen** | `search.list`, met `type=video`, `q`, `order=viewCount`, `publishedAfter` (7 dagen terug), `regionCode` en `relevanceLanguage` [28] | De 50 meest bekeken recente video's over een eigen onderwerp | 1 van 100 zoekacties per dag |
-| **Kanalen** | `channels.list` (`id`, `forHandle` of `forUsername`) en `playlistItems.list` van de lijst met uploads [29] | De laatste 50 video's van gekozen kanalen, ook het eigen kanaal | 1 eenheid per aanroep |
-| **Details** | `videos.list` met maximaal 50 ID's [22] | Duur, statistieken en licentie | 1 eenheid |
-| **Landen** | `i18nRegions.list` | Landen om uit te kiezen. Zonder sleutel gebruikt de app een eigen lijst `[unverified]` | 1 eenheid |
-| **Categorieën** | `videoCategories.list` met `regionCode` [30] | Namen voor het filter. Ook gebruikt om de sleutel te testen | 1 eenheid |
+| **Popular** | `videos.list`, `chart=mostPopular`, with `regionCode` and `videoCategoryId` [22] | Trending music, films and games [1], at most 4 pages of 50 | 1 unit per page |
+| **Topics** | `search.list`, with `type=video`, `q`, `order=viewCount`, `publishedAfter` (7 days back), `regionCode` and `relevanceLanguage` [28] | The 50 most viewed recent videos about your own topic | 1 of 100 searches per day |
+| **Channels** | `channels.list` (`id`, `forHandle` or `forUsername`) and `playlistItems.list` of the uploads list [29] | The latest 50 videos of chosen channels, including your own channel | 1 unit per call |
+| **Details** | `videos.list` with at most 50 IDs [22] | Duration, statistics and licence | 1 unit |
+| **Countries** | `i18nRegions.list` | Countries to choose from. Without a key the app uses its own list `[unverified]` | 1 unit |
+| **Categories** | `videoCategories.list` with `regionCode` [30] | Names for the filter. Also used to test the key | 1 unit |
 
-De overige aanroepen delen 10.000 eenheden per dag. Het quotum begint opnieuw om middernacht Pacific Time. Elke volgende pagina en ook een ongeldige aanroep kost minstens 1 eenheid [21]. Alle lijsten geven maximaal 50 resultaten per pagina [31].
+The other calls share 10,000 units per day. The quota starts again at midnight Pacific Time. Every next page and also an invalid call costs at least 1 unit [21]. All lists return at most 50 results per page [31].
 
-- De sleutel gaat mee in de header `x-goog-api-key`. Google raadt dat aan, omdat een sleutel in het adres kan uitlekken [32].
-- Een regio of categorie zonder lijst geeft fout `videoChartNotFound` [33]. De app toont dat bij die bron.
-- Een oud adres van de vorm `youtube.com/c/naam` is niet op te zoeken via de API. De app vraagt dan om de naam met `@`.
-- Bij het eerste gebruik staat er één bron klaar: **Populair**, voor het land uit de instellingen.
+- The key is sent in the header `x-goog-api-key`. Google recommends that, because a key in the address can leak [32].
+- A region or category without a list gives the error `videoChartNotFound` [33]. The app shows that at the source in question.
+- An old address of the form `youtube.com/c/name` cannot be looked up through the API. The app then asks for the name with `@`.
+- At first use, one source is ready: **Popular**, for the country from the settings.
 
-### 6.2 Quotumplanning
+### 6.2 Quota planning
 
-Er zijn 100 zoekacties per dag [21]. Reserveer er 20 voor handmatig verversen. Dan blijven er 80 over voor automatische synchronisatie.
+There are 100 searches per day [21]. Reserve 20 of them for refreshing manually. That leaves 80 for automatic synchronisation.
 
-| Interval | Keer per dag | Maximaal aantal onderwerpen |
+| Interval | Times per day | Maximum number of topics |
 |---|---|---|
-| 2 uur | 12 | 6 |
-| **3 uur (standaard)** | **8** | **10** |
-| 4 uur | 6 | 13 |
-| 6 uur | 4 | 20 |
+| 2 hours | 12 | 6 |
+| **3 hours (default)** | **8** | **10** |
+| 4 hours | 6 | 13 |
+| 6 hours | 4 | 20 |
 
-De instellingen tonen dit maximum. De app weigert een combinatie die het quotum overschrijdt en stelt een langer interval voor. Passen de onderwerpen toch niet bij het interval, dan werkt de app ze minder vaak bij.
+The settings show this maximum. The app refuses a combination that exceeds the quota and suggests a longer interval. If the topics still do not fit the interval, the app updates them less often.
 
-De app telt elke aanroep vóór het versturen, omdat Google ook mislukte aanroepen rekent [21]. Alleen als er geen verbinding met Google tot stand kwam, vervalt de telling. Automatisch bijwerken stopt bij 80 zoekacties per dag, ook als er handmatig niets is gebruikt.
+The app counts every call before sending it, because Google also charges for failed calls [21]. Only if no connection with Google was made does the count lapse. Automatic updating stops at 80 searches per day, even if nothing was used manually.
 
-Is het quotum op, dan probeert de app die bron weer zodra het quotum opnieuw begint. De melding verdwijnt dan vanzelf. De dag komt van de klok van de computer. Staat de datum verkeerd, dan telt de app te vroeg opnieuw. Google houdt zelf ook een telling bij en weigert dan, wat de app behandelt als een gewone dag waarop het quotum op is.
+If the quota is used up, the app tries that source again as soon as the quota starts again. The message then disappears by itself. The day comes from the clock of the computer. If the date is wrong, the app starts counting again too early. Google also keeps its own count and then refuses, which the app treats as an ordinary day on which the quota is used up.
 
-### 6.3 Synchronisatie
+### 6.3 Synchronisation
 
-- De app werkt de feed bij tijdens gebruik, bij het openen als de laatste keer te lang geleden is, en via de knop "Nu bijwerken".
-- Met "Actief blijven in de achtergrond" werkt de feed ook bij als het venster dicht is. Dit staat standaard uit.
-- Nieuwe video's krijgen het label "Nieuw" tot de gebruiker ze heeft gezien. De lijst verspringt niet tijdens het lezen: een balk toont "12 nieuwe video's".
-- Elke bron onthoudt wanneer hij voor het laatst is geprobeerd. Na de slaapstand of een verzette klok volgt daarom één synchronisatie en geen reeks. Zonder internet probeert de app het na 5 minuten opnieuw.
-- Eén synchronisatie tegelijk. Een bron die mislukt, houdt de andere niet tegen.
-- Een lijst hoort bij de vraag waarop hij het antwoord was. Bij een andere zoekterm, categorie of een ander land begint de lijst van die bron daarom leeg.
-- Stopt de backend onverwacht, dan start de app hem hooguit twee keer opnieuw, na 2 en 10 seconden. Draait hij 5 minuten goed, dan telt dat weer vanaf nul. Lukt het niet, dan toont het venster een melding. Staat het venster uit, dan krijgt het pictogram in het systeemvak een rode stip en een regel in het menu.
-- Na 30 dagen wordt een record vernieuwd of verwijderd. Bewaarde en verborgen video's vernieuwt de app na 20 dagen, ook als alle bronnen op pauze staan. Verlopen gegevens komen nooit in beeld, ook niet als de app weken dicht was. De keuzes van de gebruiker (bewaard, verborgen, gezien) blijven. Dezelfde regel geldt voor namen van kanalen. Bestaande projecten houden alleen de titel, de link, de rechtenkeuze en de bronvermelding die de gebruiker heeft opgeslagen. Laat toetsen of dat binnen de opslagregels valt `[inference]`.
-- Bij een netwerkfout blijft de laatste feed zichtbaar, met het tijdstip van de laatste geslaagde synchronisatie.
+- The app updates the feed during use, when it opens if the last time was too long ago, and through the button "Update now".
+- With "Stay active in the background" the feed also updates when the window is closed. This is off by default.
+- New videos get the label "New" until the user has seen them. The list does not jump while reading: a bar shows "12 new videos".
+- Every source remembers when it was last tried. After sleep mode or a changed clock there is therefore one synchronisation and not a series. Without internet the app tries again after 5 minutes.
+- One synchronisation at a time. A source that fails does not hold up the others.
+- A list belongs to the question it was the answer to. With a different search term, category or country, the list of that source therefore starts empty.
+- If the backend stops unexpectedly, the app restarts it at most twice, after 2 and 10 seconds. If it runs well for 5 minutes, that count starts from zero again. If it does not succeed, the window shows a message. If the window is closed, the icon in the system tray gets a red dot and a line in the menu.
+- After 30 days a record is refreshed or deleted. The app refreshes saved and hidden videos after 20 days, even if all sources are paused. Expired data is never shown, not even if the app was closed for weeks. The user's choices (saved, hidden, seen) stay. The same rule applies to names of channels. Existing projects only keep the title, the link, the rights choice and the credit that the user stored. Have it checked whether that falls within the storage rules `[inference]`.
+- On a network error the last feed stays visible, with the time of the last successful synchronisation.
 
-### 6.4 Filters en acties
+### 6.4 Filters and actions
 
-- **Volgorde:** die van YouTube, zonder eigen score. Meerdere bronnen worden om en om samengevoegd: eerst de nummer 1 van elke bron, dan alle nummers 2, met **Populair** voorop. Staat een video in meer lijsten, dan telt de beste plaats. Alles komt van YouTube, want zoekresultaten mogen niet gemengd worden met die van anderen [6].
-- **Filters:** bron, land, categorie, periode, minimale duur, taal en licentie ("Alleen Creative Commons")
-- **Standaard verborgen:** livestreams, geplande uitzendingen en video's korter dan 3 minuten `[inference]`
-- **Acties:** openen, bewaren, verbergen, "Kanaal volgen" en "Kanaal verbergen"
-- **Kaart:** miniatuur, titel, kanaal, duur, aantal weergaven, datum, licentie en YouTube-vermelding
+- **Order:** that of YouTube, without our own score. Several sources are merged in turn: first the number 1 of every source, then all numbers 2, with **Popular** first. If a video is in several lists, the best position counts. Everything comes from YouTube, because search results may not be mixed with those of others [6].
+- **Filters:** source, country, category, period, minimum duration, language and licence ("Only Creative Commons")
+- **Hidden by default:** live streams, scheduled broadcasts and videos shorter than 3 minutes `[inference]`
+- **Actions:** open, save, hide, "Follow channel" and "Hide channel"
+- **Card:** thumbnail, title, channel, duration, number of views, date, licence and YouTube attribution
 
-### 6.5 Detailpagina
+### 6.5 Detail page
 
-De speler staat op een kleine pagina van de lokale server. YouTube weigert het afspelen met fout 153 als de pagina zich niet bekendmaakt met de header `Referer` [34], en een pagina van de app zelf (`tauri://`) stuurt die niet mee `[inference]`. De lokale pagina stuurt alleen `http://127.0.0.1:<poort>` en het app-ID mee. Een test op 30 december 2026 gaf zonder `Referer` fout 153 en met dit adres een afspeelbare video. De speler is minstens 200 bij 200 pixels, krijgt niets over zich heen en start niet vanzelf [34]. De app gebruikt `youtube-nocookie.com`, zodat kijken geen invloed heeft op aanbevelingen [35]. Links in de speler openen in de gewone browser, alleen naar `https://www.youtube.com`.
+The player is on a small page of the local server. YouTube refuses playback with error 153 if the page does not identify itself with the `Referer` header [34], and a page of the app itself (`tauri://`) does not send it `[inference]`. The local page only sends `http://127.0.0.1:<port>` and the app ID. A test on 30 December 2026 gave error 153 without `Referer` and a playable video with this address. The player is at least 200 by 200 pixels, gets nothing placed over it and does not start by itself [34]. The app uses `youtube-nocookie.com`, so that watching has no influence on recommendations [35]. Links in the player open in the regular browser, only to `https://www.youtube.com`.
 
-De detailpagina toont de officiële ingesloten speler, de cijfers van YouTube, de licentie en de rechtenkeuze. De knop **Highlights zoeken** wordt actief zodra de rechtenkeuze is gemaakt. Eén klik haalt dan de video op en start de analyse. Staat de importmodule uit, dan vraagt de knop om een bestand.
+The detail page shows the official embedded player, YouTube's figures, the licence and the rights choice. The **Find highlights** button becomes active as soon as the rights choice has been made. One click then fetches the video and starts the analysis. If the import module is off, the button asks for a file.
 
-### 6.6 API-sleutel instellen
+### 6.6 Setting up an API key
 
-Een stap-voor-stapscherm in de app legt uit hoe je een sleutel maakt in Google Cloud, met een knop die de juiste pagina opent. De knop "Sleutel testen" doet één goedkope aanroep en geeft een begrijpelijke melding. Zonder sleutel werken bestandsimport, bewerken en exporteren gewoon.
+A step-by-step screen in the app explains how to create a key in Google Cloud, with a button that opens the right page. The "Test key" button makes one cheap call and gives an understandable message. Without a key, file import, editing and exporting simply work.
 
 ---
 
-## 7. Importeren en analyseren
+## 7. Importing and analysing
 
-### 7.1 Bronnen voor video
+### 7.1 Sources for video
 
-Alle bronnen volgen dezelfde interface. Zo kan de YouTube-import uitvallen of verdwijnen zonder dat de rest van de app stopt.
+All sources follow the same interface. That way the YouTube import can fail or disappear without the rest of the app stopping.
 
 ```python
 class SourceImporter(Protocol):
@@ -364,145 +364,145 @@ class SourceImporter(Protocol):
     async def run(self, request: ImportRequest, progress: ProgressFn) -> Source: ...
 ```
 
-| Importer | Versie 1 | Beschrijving |
+| Importer | Version 1 | Description |
 |---|---|---|
-| `local_file` | Ja | Slepen of kiezen: mp4, mov, mkv, webm, m4v, mp3, wav, m4a |
-| `linked_file` | Ja | Een bestand koppelen aan een video uit de feed, zodat titel en bronvermelding meekomen |
-| `youtube_ytdlp` | Ja, vanaf fase 4 | Zie 7.2 |
+| `local_file` | Yes | Drag or choose: mp4, mov, mkv, webm, m4v, mp3, wav, m4a |
+| `linked_file` | Yes | Link a file to a video from the feed, so that title and credit come along |
+| `youtube_ytdlp` | Yes, from phase 4 | See 7.2 |
 
-### 7.2 Importmodule `youtube_ytdlp`
+### 7.2 Import module `youtube_ytdlp`
 
-Gekozen in besluit B1. De module botst met de voorwaarden uit 3.1. De app legt dat uit en presenteert de module nooit als goedgekeurd door YouTube.
+Chosen in decision B1. The module conflicts with the terms from 3.1. The app explains that and never presents the module as approved by YouTube.
 
-**Aanzetten**
+**Turning it on**
 
-- De module staat standaard uit. De gebruiker zet hem één keer aan, na een korte uitleg over de voorwaarden en het risico voor zijn API-toegang.
-- Daarna geldt per video de rechtenkeuze uit 3.3. Alleen "Eigen video", "Toestemming" en "Creative Commons" geven toegang. De backend dwingt dit af.
-- "Creative Commons" is alleen te kiezen als de API die licentie voor de video meldt.
+- The module is off by default. The user turns it on once, after a short explanation of the terms and the risk to their API access.
+- After that, the rights choice from 3.3 applies per video. Only "Own video", "Permission" and "Creative Commons" give access. The backend enforces this.
+- "Creative Commons" can only be chosen if the API reports that licence for the video.
 
-**Verloop**
+**Sequence**
 
-1. De gebruiker klikt op **Highlights zoeken** en maakt de rechtenkeuze.
-2. De app toont duur, geschatte grootte en vrije schijfruimte. Boven 3 uur of 5 GB vraagt hij om bevestiging `[inference]`.
-3. De download loopt als eigen stap in de wachtrij, met voortgang en een annuleerknop.
-4. De app controleert het bestand met ffprobe en start de analyse.
+1. The user clicks **Find highlights** and makes the rights choice.
+2. The app shows duration, estimated size and free disk space. Above 3 hours or 5 GB it asks for confirmation `[inference]`.
+3. The download runs as its own step in the queue, with progress and a cancel button.
+4. The app checks the file with ffprobe and starts the analysis.
 
-**Techniek**
+**Technique**
 
-- Gebruik `yt-dlp[default]` als Python-pakket, met `yt-dlp-ejs`. Lever Deno mee, versie 2.3.0 of nieuwer [23], met een vaste versie en hashcontrole. Het onderdeel `mutagen` blijft weg: het is GPL en alleen nodig voor miniaturen in audiobestanden.
-- Beeldkwaliteit: maximaal 1080p, gemeten aan de korte kant, dus ook bij staande video's. Samengevoegd tot mp4. Alleen losse video's, geen playlists.
-- Eén download tegelijk, alleen na een klik van de gebruiker. De feed downloadt nooit op de achtergrond.
-- Bronbestanden worden standaard 14 dagen na het laatste gebruik verwijderd: een export, een analyse, of het opnieuw kiezen of ophalen van het bestand. Dit is instelbaar. Zonder export blijft het bestand staan.
-- De module werkt los bij van de app (hoofdstuk 11).
+- Use `yt-dlp[default]` as a Python package, with `yt-dlp-ejs`. Bundle Deno, version 2.3.0 or newer [23], with a pinned version and hash check. The component `mutagen` is left out: it is GPL and only needed for thumbnails in audio files.
+- Picture quality: at most 1080p, measured along the short side, so also for vertical videos. Merged into mp4. Only single videos, no playlists.
+- One download at a time, only after a click by the user. The feed never downloads in the background.
+- Source files are by default deleted 14 days after the last use: an export, an analysis, or choosing or fetching the file again. This is adjustable. Without an export the file stays.
+- The module updates separately from the app (chapter 11).
 
-**Als YouTube weigert**
+**When YouTube refuses**
 
-De basiscode meldt dat YouTube in 2026 de meeste anonieme downloads met een botcontrole blokkeert [2]. Reken er dus op dat dit regelmatig gebeurt.
+The base code reports that in 2026 YouTube blocks most anonymous downloads with a bot check [2]. So count on this happening regularly.
 
-- De app omzeilt geen botcontroles, inlogmuren, DRM of andere beveiliging. Neem de instelling `cookies_from_browser` uit de basiscode daarom niet over.
-- yt-dlp vraagt een video standaard op als meerdere soorten YouTube-spelers en probeert er meer bij een inlogmuur of leeftijdscontrole. De app staat één soort speler toe en stopt bij de eerste weigering, ook als die al op de webpagina staat. Daardoor lukken minder video's dan met yt-dlp zelf.
-- yt-dlp bevestigt standaard zelf leeftijds- en inhoudswaarschuwingen en de cookievraag. De app laat dat weg. Video's met zo'n waarschuwing zijn dus niet op te halen.
-- Een nieuwe versie van yt-dlp wordt pas gebruikt als de zelftest bewijst dat deze regels ook daarin werken.
-- Bij een weigering stopt de app na één poging. Hij toont de reden en biedt **Bestand kiezen** aan. De rechtenkeuze en de gegevens van de video blijven staan.
-- Privévideo's, video's voor leden en verwijderde video's geven elk een eigen melding.
+- The app does not circumvent bot checks, login walls, DRM or other protection. Therefore do not take over the setting `cookies_from_browser` from the base code.
+- By default yt-dlp requests a video as several kinds of YouTube players, and tries more of them at a login wall or age check. The app allows one kind of player and stops at the first refusal, even if that is already on the web page. As a result, fewer videos succeed than with yt-dlp itself.
+- By default yt-dlp itself confirms age and content warnings and the cookie question. The app leaves that out. Videos with such a warning can therefore not be fetched.
+- A new version of yt-dlp is only used once the self-test proves that these rules also work in it.
+- On a refusal the app stops after one attempt. It shows the reason and offers **Choose file**. The rights choice and the data of the video stay in place.
+- Private videos, videos for members and deleted videos each give their own message.
 
-### 7.3 Transcriptie
+### 7.3 Transcription
 
-| | Versie 1 | Later |
+| | Version 1 | Later |
 |---|---|---|
-| Windows met NVIDIA | faster-whisper op de videokaart | |
-| Windows zonder NVIDIA | faster-whisper op de processor | |
-| Apple Silicon | faster-whisper op de processor | whisper.cpp met Metal |
+| Windows with NVIDIA | faster-whisper on the graphics card | |
+| Windows without NVIDIA | faster-whisper on the processor | |
+| Apple Silicon | faster-whisper on the processor | whisper.cpp with Metal |
 
-Op een Mac gebruikt faster-whisper alleen de processor, terwijl whisper.cpp de grafische chip benut [24]. Bouw daarom een `TranscriptionEngine`-interface, zodat een tweede engine er later bij kan. Eis aan elke engine: betrouwbare tijden per woord, want de ondertitels hangen daarvan af.
+On a Mac faster-whisper only uses the processor, while whisper.cpp makes use of the graphics chip [24]. Therefore build a `TranscriptionEngine` interface, so that a second engine can be added later. Requirement for every engine: reliable times per word, because the captions depend on them.
 
-Standaardmodel is `small`. De app raadt een model aan op basis van de computer en toont de downloadgrootte vooraf. Een `.srt`-bestand meeleveren mag ook. Dat slaat de transcriptie over, met minder nauwkeurige woordtijden.
+The default model is `small`. The app recommends a model based on the computer and shows the download size in advance. Supplying an `.srt` file is also allowed. That skips the transcription, with less precise word times.
 
 ### 7.4 Highlights
 
-| Methode | Kosten | Kwaliteit `[inference]` | Data naar buiten |
+| Method | Cost | Quality `[inference]` | Data leaving the computer |
 |---|---|---|---|
-| AI-dienst met eigen sleutel | Per gebruik | Hoogst | Alleen transcripttekst |
-| Ollama, lokaal | Gratis | Afhankelijk van het model | Niets |
-| Snelle selectie zonder AI | Gratis | Laagst, wel direct bruikbaar | Niets |
+| AI service with your own key | Per use | Highest | Only transcript text |
+| Ollama, local | Free | Depends on the model | Nothing |
+| Quick selection without AI | Free | Lowest, but usable right away | Nothing |
 
-- **AI-modellen:** de app haalt de lijst met modellen op bij de aanbieder. Leg geen modelnamen vast in de code.
-- **Ollama:** de app herkent of Ollama draait en kan een model downloaden met een knop.
-- **Snelle selectie:** kies blokken van hele zinnen op basis van lengte, spreektempo, vragen, getallen en stiltes. Label het resultaat duidelijk als "Zonder AI".
-- **Uitvoer per clip:** begin- en eindwoord, titel, openingszin, score van 0 tot 100 en een reden in één zin.
-- **Standaardinstellingen:** 20 tot 90 seconden, maximaal 10 clips.
-- **Prompt:** de tekst staat in een los bestand met versienummer. De gebruiker kan extra aanwijzingen geven, zoals "zoek vooral grappige momenten".
-- **Transcripttekst is onbetrouwbare invoer.** Opdrachten in een transcript worden nooit uitgevoerd. De app accepteert alleen JSON die aan het schema voldoet.
+- **AI models:** the app fetches the list of models from the provider. Do not fix model names in the code.
+- **Ollama:** the app detects whether Ollama is running and can download a model with a button.
+- **Quick selection:** choose blocks of whole sentences based on length, speaking pace, questions, numbers and silences. Label the result clearly as "Without AI".
+- **Output per clip:** start and end word, title, opening sentence, score from 0 to 100 and a reason in one sentence.
+- **Default settings:** 20 to 90 seconds, at most 10 clips.
+- **Prompt:** the text is in a separate file with a version number. The user can give extra instructions, such as "Mostly look for funny moments".
+- **Transcript text is untrusted input.** Instructions in a transcript are never carried out. The app only accepts JSON that complies with the schema.
 
-### 7.5 Voortgang en fouten
+### 7.5 Progress and errors
 
-Stappen: voorbereiden, transcriberen, highlights, kadreren, ondertitelen, klaar. Elke stap toont de voortgang. Annuleren en hervatten kan altijd. Elke foutmelding zegt wat er misging en wat de gebruiker kan doen.
+Steps: prepare, transcribe, highlights, framing, captions, ready. Every step shows the progress. Cancelling and resuming is always possible. Every error message says what went wrong and what the user can do.
 
 ---
 
-## 8. Clips bewerken en exporteren
+## 8. Editing and exporting clips
 
 ### 8.1 Editor
 
-- Ranglijst met score, titel, duur en status (nieuw, goedgekeurd, afgewezen, geëxporteerd)
-- Speler in 9:16 met een live voorbeeld van kader en ondertitels
-- Inkorten op woordniveau via het transcript, of met grepen op de tijdlijn
-- Kader: automatisch, vast midden, handmatig verschuiven, of passend met wazige achtergrond
-- Ondertitels: tekst corrigeren per woord, stijl en positie kiezen
-- Ongedaan maken en opnieuw, met automatisch opslaan
+- Ranked list with score, title, duration and status (new, approved, rejected, exported)
+- Player in 9:16 with a live preview of frame and captions
+- Trimming at word level through the transcript, or with handles on the timeline
+- Frame: automatic, fixed centre, moving it manually, or fitted with a blurred background
+- Captions: correct text per word, choose style and position
+- Undo and redo, with automatic saving
 
-### 8.2 Ondertitelstijlen
+### 8.2 Caption styles
 
-De vier basisstijlen uit de basiscode zijn het vertrekpunt. De gebruiker kan ze dupliceren en aanpassen: lettertype, grootte, kleuren, omlijning, achtergrondvak, hoofdletters, positie, woorden per regel en animatie. Stijlen zijn te exporteren en importeren als `.trendknip-style`, een JSON-bestand.
+The four basic styles from the base code are the starting point. The user can duplicate and adjust them: font, size, colours, outline, background box, capitals, position, words per line and animation. Styles can be exported and imported as `.trendknip-style`, a JSON file.
 
-De eigen stijlen staan als JSON-bestanden in de map `styles` van de datamap. Bij opslaan en importeren controleert de backend elk veld: alleen bekende velden met geldige waarden, en hooguit 64 kB. Klopt er iets niet, dan voegt de app niets toe en toont hij een lijst met wat er mis is. Een import vervangt nooit een bestaande stijl. Clips met een verwijderde stijl krijgen de standaardstijl.
+The user's own styles are JSON files in the folder `styles` of the data folder. When saving and importing, the backend checks every field: only known fields with valid values, and at most 64 kB. If something is wrong, the app adds nothing and shows a list of what is wrong. An import never replaces an existing style. Clips with a deleted style get the default style.
 
-Het voorbeeld in de app en de export moeten overeenkomen. Een test vergelijkt daarom beelden uit beide.
+The preview in the app and the export must match. A test therefore compares images from both.
 
 ### 8.3 Export
 
-| Instelling | Standaard |
+| Setting | Default |
 |---|---|
-| Formaat | 1080 × 1920, H.264, AAC, mp4 |
-| Geluidsniveau | −14 LUFS |
-| Codering | Hardware als een echte proefcodering slaagt, anders `libx264` |
-| Extra | Optioneel `.srt` |
-| Bestandsnaam | Instelbaar patroon, veilig voor macOS en Windows |
-| Map | Zelf te kiezen, met de knop "Toon in Finder" of "Toon in Verkenner" |
+| Format | 1080 × 1920, H.264, AAC, mp4 |
+| Loudness | −14 LUFS |
+| Encoding | Hardware if a real test encoding succeeds, otherwise `libx264` |
+| Extra | Optional `.srt` |
+| File name | Adjustable pattern, safe for macOS and Windows |
+| Folder | Your own choice, with the button "Show in Finder" or "Show in Explorer" |
 
-Ook 1:1 en 16:9 zijn mogelijk.
+1:1 and 16:9 are also possible.
 
 ---
 
-## 9. Publiceren via Postiz
+## 9. Publishing through Postiz
 
-Nagekeken op 30 december 2026 in de documentatie [25] en in de broncode van Postiz, commit `ac644b1` [10]. Er is niets met een echt Postiz-account getest.
+Checked on 30 December 2026 in the documentation [25] and in the source code of Postiz, commit `ac644b1` [10]. Nothing has been tested with a real Postiz account.
 
-### 9.1 Koppeling
+### 9.1 Connection
 
-De gebruiker kiest Postiz Cloud of een eigen server en plakt een API-sleutel. De app test de koppeling en toont de kanalen.
+The user chooses Postiz Cloud or their own server and pastes an API key. The app tests the connection and shows the channels.
 
-| | Waarde |
+| | Value |
 |---|---|
-| Basisadres cloud | `https://api.postiz.com/public/v1` [25] |
-| Basisadres zelf gehost | `https://<server>/api/public/v1` [25]. Met een eigen adres voor de backend: `https://<backend>/public/v1` [10]. De Postiz-node voor n8n vraagt om het deel tot en met `/api` [26]. De app zoekt het juiste adres zelf op. |
-| Versleuteling | `https` is verplicht. Alleen op de eigen computer en in het thuisnetwerk mag `http`, en dan nooit via een proxy: die zou de sleutel kunnen lezen. IP-adressen in een andere schrijfwijze, zoals `127.1`, worden geweigerd. |
-| Inloggen | Sleutel in de header `Authorization`, zonder "Bearer" [25] |
-| Limiet | Alleen op `POST /posts`: 100 per uur in de cloud, 90 per uur zelf gehost [25]. Het meegeleverde `docker-compose.yaml` zet `API_LIMIT` op 30 [10]. De app volgt daarom de headers `X-RateLimit-Remaining`, `X-RateLimit-Reset` en `Retry-After`, en rekent niet met een vast getal. |
-| Uploaden | Alleen mp4, tot 1 GB per video [10] |
+| Base address cloud | `https://api.postiz.com/public/v1` [25] |
+| Base address self-hosted | `https://<server>/api/public/v1` [25]. With a separate address for the backend: `https://<backend>/public/v1` [10]. The Postiz node for n8n asks for the part up to and including `/api` [26]. The app finds the right address itself. |
+| Encryption | `https` is mandatory. Only on the user's own computer and in the home network is `http` allowed, and then never through a proxy: it could read the key. IP addresses in a different notation, such as `127.1`, are refused. |
+| Logging in | Key in the header `Authorization`, without "Bearer" [25] |
+| Limit | Only on `POST /posts`: 100 per hour in the cloud, 90 per hour self-hosted [25]. The supplied `docker-compose.yaml` sets `API_LIMIT` to 30 [10]. The app therefore follows the headers `X-RateLimit-Remaining`, `X-RateLimit-Reset` and `Retry-After`, and does not calculate with a fixed number. |
+| Uploading | Only mp4, up to 1 GB per video [10] |
 
-**Gebruikte aanroepen**
+**Calls used**
 
-| Aanroep | Doel |
+| Call | Purpose |
 |---|---|
-| `GET /is-connected` | Koppeling testen. Geeft `{"connected": true}`. Een onbekende sleutel geeft 401 met een uitleg in `msg`, ook als er geen abonnement is. |
-| `GET /integrations` | Kanalen ophalen, met onder meer `id`, `name`, `identifier`, `picture`, `disabled` en `refreshNeeded` |
-| `POST /upload` | Clip uploaden als `multipart/form-data`, veld `file`. Geeft `id` en `path` terug. |
-| `POST /posts` | Bericht maken met type `draft`, `schedule` of `now`. Geeft `[{"postId", "integration"}]` terug. |
-| `GET /posts` | Status bijwerken en berichten terugvinden. `startDate` en `endDate` zijn verplicht. Geeft per bericht `id`, `content`, `publishDate`, `state` (`DRAFT`, `QUEUE`, `PUBLISHED`, `ERROR`), `error`, `releaseURL`, `settings` en `integration`, en met `includeAttachments=true` ook `attachments`. Berichten van een verwijderd kanaal ontbreken. |
-| `DELETE /posts/{id}` | Bericht verwijderen. Een bericht dat al weg is, geeft 404 of 500 [25]. |
+| `GET /is-connected` | Test the connection. Returns `{"connected": true}`. An unknown key returns 401 with an explanation in `msg`, also if there is no subscription. |
+| `GET /integrations` | Fetch channels, with among other things `id`, `name`, `identifier`, `picture`, `disabled` and `refreshNeeded` |
+| `POST /upload` | Upload a clip as `multipart/form-data`, field `file`. Returns `id` and `path`. |
+| `POST /posts` | Create a post with type `draft`, `schedule` or `now`. Returns `[{"postId", "integration"}]`. |
+| `GET /posts` | Update the status and find posts again. `startDate` and `endDate` are mandatory. Returns per post `id`, `content`, `publishDate`, `state` (`DRAFT`, `QUEUE`, `PUBLISHED`, `ERROR`), `error`, `releaseURL`, `settings` and `integration`, and with `includeAttachments=true` also `attachments`. Posts of a deleted channel are missing. |
+| `DELETE /posts/{id}` | Delete a post. A post that is already gone returns 404 or 500 [25]. |
 
-### 9.2 Voorbeeld van een bericht
+### 9.2 Example of a post
 
 ```json
 {
@@ -512,128 +512,128 @@ De gebruiker kiest Postiz Cloud of een eigen server en plakt een API-sleutel. De
   "tags": [],
   "posts": [
     {
-      "integration": { "id": "KANAAL_ID" },
+      "integration": { "id": "CHANNEL_ID" },
       "value": [
-        { "content": "<p>Tekst bij de clip</p>", "image": [{ "id": "MEDIA_ID", "path": "MEDIA_PAD" }] }
+        { "content": "<p>Text with the clip</p>", "image": [{ "id": "MEDIA_ID", "path": "MEDIA_PATH" }] }
       ],
-      "settings": { "__type": "youtube", "title": "Titel van maximaal 100 tekens", "type": "public" }
+      "settings": { "__type": "youtube", "title": "Title of at most 100 characters", "type": "public" }
     }
   ]
 }
 ```
 
-- **`content` is HTML.** Elke regel wordt een eigen `<p>`, met `&`, `<` en `>` als code. Zonder `<p>` plaatst Postiz een `&` als `&amp;` [10].
-- **Een datum in het verleden** plaatst Postiz direct [10]. De app weigert die daarom.
-- **Ook een concept** moet geldige instellingen hebben [10].
+- **`content` is HTML.** Every line becomes its own `<p>`, with `&`, `<` and `>` as code. Without `<p>`, Postiz posts an `&` as `&amp;` [10].
+- **A date in the past** is posted by Postiz immediately [10]. The app therefore refuses it.
+- **A draft too** must have valid settings [10].
 
-**Limieten en verplichte instellingen per kanaal** [10] (`settings.__type` is de `identifier` van het kanaal):
+**Limits and mandatory settings per channel** [10] (`settings.__type` is the `identifier` of the channel):
 
-| Kanaal | Tekst | Verplichte velden |
+| Channel | Text | Mandatory fields |
 |---|---|---|
-| `youtube` | 5.000 | `title` (1 tot 100 tekens), `type`: `public`, `private` of `unlisted`. YouTube weigert `<` en `>` in titel en beschrijving [36]. |
-| `instagram`, `instagram-standalone` | 2.200 | `post_type`: `post` of `story` |
-| `tiktok` | 2.000 | `privacy_level`: `PUBLIC_TO_EVERYONE`, `MUTUAL_FOLLOW_FRIENDS`, `FOLLOWER_OF_CREATOR` of `SELF_ONLY`. `duet`, `stitch`, `comment`, `brand_content_toggle` en `brand_organic_toggle`: `true` of `false`. `autoAddMusic`: `yes` of `no`, werkt alleen bij foto's. `content_posting_method`: `DIRECT_POST` of `UPLOAD`. |
-| `tiktok-business` | 2.200 | Als `tiktok` |
-| `facebook` | 63.206 | Geen |
-| `linkedin`, `linkedin-page` | 3.000 | Geen |
+| `youtube` | 5,000 | `title` (1 to 100 characters), `type`: `public`, `private` or `unlisted`. YouTube refuses `<` and `>` in title and description [36]. |
+| `instagram`, `instagram-standalone` | 2,200 | `post_type`: `post` or `story` |
+| `tiktok` | 2,000 | `privacy_level`: `PUBLIC_TO_EVERYONE`, `MUTUAL_FOLLOW_FRIENDS`, `FOLLOWER_OF_CREATOR` or `SELF_ONLY`. `duet`, `stitch`, `comment`, `brand_content_toggle` and `brand_organic_toggle`: `true` or `false`. `autoAddMusic`: `yes` or `no`, only works with photos. `content_posting_method`: `DIRECT_POST` or `UPLOAD`. |
+| `tiktok-business` | 2,200 | Same as `tiktok` |
+| `facebook` | 63,206 | None |
+| `linkedin`, `linkedin-page` | 3,000 | None |
 
-Postiz telt de tekst in UTF-16-eenheden: de meeste emoji tellen dus voor twee. Bij de YouTube-titel telt een emoji voor één.
+Postiz counts the text in UTF-16 units: most emoji therefore count as two. In the YouTube title an emoji counts as one.
 
-Andere kanalen toont de app als "niet ondersteund" `[inference]`. Elk heeft eigen regels voor video. Een gok zou pas misgaan op het moment van plaatsen.
+The app shows other channels as "not supported" `[inference]`. Each has its own rules for video. A guess would only go wrong at the moment of posting.
 
-### 9.3 Beperkingen per platform
+### 9.3 Limitations per platform
 
-- **TikTok:** zolang een eigen TikTok-app niet door de controle is, zijn berichten alleen privé zichtbaar. Dan kunnen er maximaal 5 gebruikers per 24 uur plaatsen, met accounts die op privé staan [3]. Wie Postiz zelf host, heeft hiermee te maken. De app toont deze uitleg.
-- **TikTok met `UPLOAD`:** de video komt in de inbox van de TikTok-app, zonder tekst en instellingen. De gebruiker rondt het daar binnen 24 uur af [10].
-- **YouTube:** voor zelf gehoste Postiz heb je een eigen Google-project met OAuth nodig [27].
-- **Eigen server:** Instagram haalt de video op via het adres uit `path` [10]. Een server die alleen thuis bereikbaar is, werkt daar dus niet `[inference]`.
-- **Eenvoudigste route** `[inference]`: Postiz Cloud, omdat eigen developer-apps dan niet nodig zijn. Controleer vooraf prijs en voorwaarden.
+- **TikTok:** as long as your own TikTok app has not passed the review, posts are only visible privately. At most 5 users per 24 hours can then post, with accounts that are set to private [3]. Anyone who hosts Postiz themselves has to deal with this. The app shows this explanation.
+- **TikTok with `UPLOAD`:** the video arrives in the inbox of the TikTok app, without text and settings. The user finishes it there within 24 hours [10].
+- **YouTube:** for self-hosted Postiz you need your own Google project with OAuth [27].
+- **Own server:** Instagram fetches the video through the address in `path` [10]. A server that can only be reached at home therefore does not work there `[inference]`.
+- **Easiest route** `[inference]`: Postiz Cloud, because your own developer apps are not needed then. Check price and terms beforehand.
 
 ### 9.4 Flow
 
-1. De gebruiker kiest een of meer goedgekeurde clips.
-2. De app stelt een titel, tekst en hashtags voor, per kanaal aanpasbaar.
-3. De gebruiker kiest **Concept** (standaard), **Inplannen** of **Nu plaatsen**. Voor "Nu plaatsen" is een extra bevestiging nodig.
-4. De app controleert tekenlimieten, rechten en bronvermelding vóór het uploaden. De bronvermelding die bij de rechtenkeuze is opgeslagen, moet letterlijk in de tekst staan. De app bewaart die zonder `<` en `>`, omdat YouTube die weigert. Een Instagram-story en TikTok met `UPLOAD` tonen de tekst niet en kunnen dan dus niet. Inplannen kan tot een jaar vooruit.
-5. Mislukt één kanaal, dan blijven de andere staan. Opnieuw proberen maakt geen dubbele berichten.
-6. Verwijderen haalt een concept of gepland bericht ook uit Postiz. Staat het bericht al online, dan verwijdert de app niets en meldt hij dat. "Alleen hier verwijderen" neemt geen contact op met Postiz.
+1. The user chooses one or more approved clips.
+2. The app suggests a title, text and hashtags, adjustable per channel.
+3. The user chooses **Draft** (default), **Schedule** or **Post now**. "Post now" needs an extra confirmation.
+4. The app checks character limits, rights and credit before uploading. The credit that was stored with the rights choice must be in the text literally. The app stores it without `<` and `>`, because YouTube refuses those. An Instagram story and TikTok with `UPLOAD` do not show the text and are therefore not possible in that case. Scheduling is possible up to a year ahead.
+5. If one channel fails, the others stay in place. Trying again does not create duplicate posts.
+6. Deleting also removes a draft or scheduled post from Postiz. If the post is already online, the app deletes nothing and reports that. "Remove from this list only" does not contact Postiz.
 
-### 9.5 Nooit dubbel plaatsen
+### 9.5 Never posting twice
 
-Postiz heeft geen bescherming tegen dubbele berichten: twee keer `POST /posts` geeft twee berichten [10]. De app regelt dat zelf.
+Postiz has no protection against duplicate posts: calling `POST /posts` twice gives two posts [10]. The app takes care of that itself.
 
-- Elke publicatie staat in de database vóór de eerste aanroep. Elke stap (uploaden, bericht maken) wordt opgeslagen voordat de volgende begint. Opnieuw proberen gaat verder bij de stap die mislukte.
-- Vlak vóór `POST /posts` legt de app vast dat het bericht wordt gemaakt. Breekt de verbinding dan af, of stopt de app, dan is de uitkomst onbekend (`unknown_outcome`).
-- Bij een onbekende uitkomst zoekt de app het bericht eerst in Postiz, via `GET /posts`:
-  1. op `trendknip_id`, een eigen kenmerk in `settings`. Postiz bewaart onbekende instellingen en geeft ze terug [10].
-  2. ontbreekt dat, bijvoorbeeld na een wijziging in Postiz: op kanaal en het ID van de geüploade video.
-  3. geeft een oudere server geen van beide terug: op kanaal, tekst en tijdstip.
-- Pas als het bericht zeker ontbreekt, maakt de app het opnieuw. Binnen 2 minuten na de afgebroken aanroep geldt "niet gevonden" niet als zeker, want de server kan nog bezig zijn `[inference]`. Ook als het kanaal niet meer in het account zit, is er geen zekerheid.
-- De app zoekt vanaf 2 dagen vóór het aanmaken tot ruim een jaar vooruit, want de gebruiker kan een bericht in Postiz verplaatsen.
-- Blijft er twijfel, dan zegt de app dat en beslist de gebruiker. Dat geldt ook als het platform de plaatsing niet bevestigde: Postiz geeft dan een fout zonder uitleg, of de tekst dat het kanaal opnieuw gekoppeld moet worden. Die tekst gebruikt Postiz ook als het platform het bericht al had aangenomen [10].
-- Elk risico is een eigen vraag. Wie accepteert dat een bericht misschien dubbel komt, heeft nog niet geaccepteerd dat het nu direct online gaat.
-- Staat dezelfde clip al op een andere manier klaar voor hetzelfde kanaal, dan kan de mislukte publicatie niet opnieuw.
-- Opnieuw proberen controleert de clip, de rechten en het kanaal nog een keer. Het verstuurt alleen de video die de gebruiker koos: is die weg, of is de clip sindsdien gewijzigd, dan weigert de app.
-- Na een herstart gaat niets vanzelf verder. "Nu plaatsen" van langer dan 10 minuten geleden vraagt een nieuwe bevestiging.
+- Every publication is in the database before the first call. Every step (uploading, creating the post) is stored before the next one starts. Trying again continues at the step that failed.
+- Right before `POST /posts` the app records that the post is being created. If the connection then breaks, or the app stops, the outcome is unknown (`unknown_outcome`).
+- With an unknown outcome the app first looks for the post in Postiz, through `GET /posts`:
+  1. by `trendknip_id`, a marker of our own in `settings`. Postiz keeps unknown settings and returns them [10].
+  2. if that is missing, for example after a change in Postiz: by channel and the ID of the uploaded video.
+  3. if an older server returns neither: by channel, text and time.
+- Only when the post is certainly missing does the app create it again. Within 2 minutes after the interrupted call, "not found" does not count as certain, because the server may still be busy `[inference]`. If the channel is no longer in the account, there is no certainty either.
+- The app searches from 2 days before creation to more than a year ahead, because the user can move a post in Postiz.
+- If doubt remains, the app says so and the user decides. That also applies if the platform did not confirm the posting: Postiz then gives an error without an explanation, or the text that the channel must be reconnected. Postiz also uses that text when the platform had already accepted the post [10].
+- Every risk is its own question. Someone who accepts that a post may appear twice has not yet accepted that it now goes online immediately.
+- If the same clip is already prepared in another way for the same channel, the failed publication cannot be tried again.
+- Trying again checks the clip, the rights and the channel once more. It only sends the video the user chose: if that is gone, or if the clip has been changed since, the app refuses.
+- After a restart nothing continues by itself. "Post now" from more than 10 minutes ago asks for a new confirmation.
 
-### 9.6 Een trage of vreemde server
+### 9.6 A slow or odd server
 
-Een aanroep duurt in totaal hooguit 30 seconden, of 60 bij het maken van een bericht. Uploaden mag langer, afhankelijk van de grootte. Een antwoord groter dan 16 MB wordt afgebroken. Aanroepen naar Postiz hebben eigen threads, zodat de rest van de app blijft werken `[inference]`.
+A call takes at most 30 seconds in total, or 60 when creating a post. Uploading may take longer, depending on the size. An answer larger than 16 MB is cut off. Calls to Postiz have their own threads, so that the rest of the app keeps working `[inference]`.
 
 ---
 
-## 10. Interface en thema's
+## 10. Interface and themes
 
-### 10.1 Uitgangspunten
+### 10.1 Principles
 
-- Taal: Nederlands en Engels, alle teksten in vertaalbestanden
-- De video is het middelpunt. De bediening eromheen blijft rustig.
-- Eén hoofdactie per scherm. Knoppen zeggen wat er gebeurt: "Highlights zoeken", niet "Start".
-- Lege schermen vertellen wat de volgende stap is.
-- Alles is met het toetsenbord te bedienen. Contrast is minimaal 4,5:1 voor tekst.
-- De instelling "Minder beweging" van het systeem wordt gevolgd.
+- Language: Dutch and English, all texts in translation files
+- The video is the centre of attention. The controls around it stay calm.
+- One main action per screen. Buttons say what happens: "Find highlights", not "Start".
+- Empty screens tell what the next step is.
+- Everything can be operated with the keyboard. Contrast is at least 4.5:1 for text.
+- The system setting "Reduce motion" is followed.
 
-### 10.2 Schermen
+### 10.2 Screens
 
-| Scherm | Inhoud |
+| Screen | Content |
 |---|---|
-| Eerste start | Taal, privacy en voorwaarden, YouTube-sleutel, AI-methode, model downloaden. Elke stap is over te slaan, behalve het akkoord. |
-| Ontdekken | Feed, filters, onderwerpen beheren, status van de synchronisatie |
-| Videodetail | Speler, gegevens, rechtenkeuze, bron, "Highlights zoeken" |
-| Projecten | Alle video's met voortgang en resultaten |
-| Bewerken | Ranglijst, speler, transcript, stijl |
-| Publiceren | Clips, teksten per kanaal, kalender |
-| Instellingen | App: uiterlijk, opslag, updates, over. Video's vinden: trends, importeren. Clips maken: highlights kiezen, transcriptie, clips, ondertitels, exporteren. Publiceren: Postiz. |
+| First start | Language, privacy and terms, YouTube key, AI method, download model. Every step can be skipped, except the agreement. |
+| Discover | Feed, filters, managing topics, status of the synchronisation |
+| Video detail | Player, data, rights choice, source, "Find highlights" |
+| Projects | All videos with progress and results |
+| Edit | Ranked list, player, transcript, style |
+| Publish | Clips, texts per channel, calendar |
+| Settings | App: appearance, storage, updates, about. Finding videos: trends, importing. Making clips: choosing highlights, transcription, clips, captions, exporting. Publishing: Postiz. |
 
 ```
-Ontdekken
-┌──────────┬──────────────────────────────────────────────────────────────┐
-│ TrendKnip│  Ontdekken                    Bijgewerkt 14:05  [Nu bijwerken]│
-│          │  [Alles] [Populair] [AI] [Ondernemen] [+ Onderwerp]           │
-│ Ontdekken│  Nederland ▾   Laatste 7 dagen ▾   Licentie ▾                 │
-│ Projecten│ ┌───────────────┐ ┌───────────────┐ ┌───────────────┐         │
-│ Publiceer│ │   miniatuur   │ │   miniatuur   │ │   miniatuur   │         │
+Discover
+┌──────────┬───────────────────────────────────────────────────────────────┐
+│ TrendKnip│  Discover                        Updated 14:05  [Update now]  │
+│          │  [All] [Popular] [AI] [Business] [+ Topic]                    │
+│ Discover │  Netherlands ▾   Last 7 days ▾   Licence ▾                    │
+│ Projects │ ┌───────────────┐ ┌───────────────┐ ┌───────────────┐         │
+│ Publish  │ │   thumbnail   │ │   thumbnail   │ │   thumbnail   │         │
 │          │ │         18:42 │ │       1:04:10 │ │         32:07 │         │
 │          │ ├───────────────┤ ├───────────────┤ ├───────────────┤         │
-│          │ │ Titel         │ │ Titel         │ │ Titel         │         │
-│ Instel.  │ │ Kanaal, views │ │ Kanaal, views │ │ Kanaal, views │         │
+│          │ │ Title         │ │ Title         │ │ Title         │         │
+│ Settings │ │ Channel, views│ │ Channel, views│ │ Channel, views│         │
 └──────────┴─┴───────────────┴─┴───────────────┴─┴───────────────┴─────────┘
 
-Bewerken
-┌──────────┬───────────────────┬──────────────────┬───────────────────────┐
-│          │ 10 clips          │   ┌──────────┐   │ Transcript            │
-│          │ 91  Titel   0:42  │   │          │   │ woorden, aanklikbaar  │
-│          │ 86  Titel   0:31  │   │   9:16   │   │                       │
-│          │ 78  Titel   0:58  │   │  speler  │   │ Ondertitels           │
-│          │ 74  Titel   0:25  │   │          │   │ stijl, kleur, positie │
-│          │                   │   └──────────┘   │                       │
-│          │                   │  ├──[====]────┤  │ [Goedkeuren][Exporteer]│
-└──────────┴───────────────────┴──────────────────┴───────────────────────┘
+Edit
+┌──────────┬───────────────────┬──────────────────┬────────────────────────┐
+│          │ 10 clips          │   ┌──────────┐   │ Transcript             │
+│          │ 91  Title   0:42  │   │          │   │ words, clickable       │
+│          │ 86  Title   0:31  │   │   9:16   │   │                        │
+│          │ 78  Title   0:58  │   │  player  │   │ Captions               │
+│          │ 74  Title   0:25  │   │          │   │ style, colour, position│
+│          │                   │   └──────────┘   │                        │
+│          │                   │  ├──[====]────┤  │ [Approve][Export]      │
+└──────────┴───────────────────┴──────────────────┴────────────────────────┘
 ```
 
-### 10.3 Themasysteem
+### 10.3 Theme system
 
-Een thema is een JSON-bestand met tokens. De interface gebruikt uitsluitend deze tokens, nooit losse kleurcodes. Thema's wisselen direct, zonder herstart.
+A theme is a JSON file with tokens. The interface uses only these tokens, never separate colour codes. Themes switch immediately, without a restart.
 
 ```json
 {
@@ -650,106 +650,106 @@ Een thema is een JSON-bestand met tokens. De interface gebruikt uitsluitend deze
 }
 ```
 
-| Meegeleverd thema | bg | surface | text | muted | accent | onAccent | good | bad |
+| Bundled theme | bg | surface | text | muted | accent | onAccent | good | bad |
 |---|---|---|---|---|---|---|---|---|
-| Montage (donker) | `#1B2430` | `#253142` | `#F2F5F8` | `#A9B7C6` | `#FFC94A` | `#1B2430` | `#6FD3A0` | `#FF8E84` |
-| Daglicht (licht) | `#F3F6F9` | `#FFFFFF` | `#17212C` | `#526171` | `#1F5FBF` | `#FFFFFF` | `#1B7547` | `#B3322A` |
-| Hoog contrast | `#000000` | `#000000` | `#FFFFFF` | `#E0E0E0` | `#FFE600` | `#000000` | `#5CFFA1` | `#FF9C94` |
+| Montage (dark) | `#1B2430` | `#253142` | `#F2F5F8` | `#A9B7C6` | `#FFC94A` | `#1B2430` | `#6FD3A0` | `#FF8E84` |
+| Daylight (light) | `#F3F6F9` | `#FFFFFF` | `#17212C` | `#526171` | `#1F5FBF` | `#FFFFFF` | `#1B7547` | `#B3322A` |
+| High contrast | `#000000` | `#000000` | `#FFFFFF` | `#E0E0E0` | `#FFE600` | `#000000` | `#5CFFA1` | `#FF9C94` |
 
-Alle tekst- en statuskleuren hierboven zijn doorgerekend en halen minstens 4,5:1 op `bg` en `surface`.
+All text and status colours above have been calculated and reach at least 4.5:1 on `bg` and `surface`.
 
-**De gebruiker kan**
+**The user can**
 
-- het systeemthema volgen, of een vast licht of donker thema kiezen
-- een thema dupliceren en kleuren, hoeken, lettergrootte en dichtheid aanpassen, met direct voorbeeld
-- een waarschuwing en een voorgestelde kleur krijgen als het contrast te laag is
-- thema's exporteren, importeren en herstellen
+- follow the system theme, or choose a fixed light or dark theme
+- duplicate a theme and adjust colours, corners, font size and density, with an immediate preview
+- get a warning and a suggested colour if the contrast is too low
+- export, import and restore themes
 
-Een geïmporteerd thema mag alleen bekende tokens met geldige waarden bevatten. Eigen CSS is niet toegestaan.
+An imported theme may only contain known tokens with valid values. Custom CSS is not allowed.
 
-**Grenzen voor contrast**
+**Limits for contrast**
 
-- Onder 4,5:1 toont de editor een waarschuwing met de gemeten waarde en een voorgestelde kleur. Opslaan mag.
-- Komt de gewone tekst op `bg` of `surface` niet aan 2,5:1, dan is het thema niet te kiezen en in de editor niet op te slaan. Anders kan de gebruiker de weg terug niet meer lezen `[inference]`.
+- Below 4.5:1 the editor shows a warning with the measured value and a suggested colour. Saving is allowed.
+- If the normal text on `bg` or `surface` does not reach 2.5:1, the theme cannot be chosen and cannot be saved in the editor. Otherwise the user can no longer read the way back `[inference]`.
 
 ---
 
 ## 11. Updates
 
-Er zijn drie soorten updates, samen op één scherm.
+There are three kinds of updates, together on one screen.
 
-| Soort | Hoe | Terugdraaien |
+| Kind | How | Rolling back |
 |---|---|---|
-| **App** | Tauri-updater, met `latest.json` en ondertekende bestanden op GitHub Releases | Vorige installer opnieuw installeren |
-| **yt-dlp** (als de module aan staat) | Nieuwe versie in een eigen map, eerst testen, dan pas omschakelen | Knop "Vorige versie" |
-| **Spraakmodellen** | Downloaden en verwijderen, met grootte en controle van de hash | Ander model kiezen |
+| **App** | Tauri updater, with `latest.json` and signed files on GitHub Releases | Install the previous installer again |
+| **yt-dlp** (if the module is on) | New version in its own folder, test first, only then switch over | Button "Previous version" |
+| **Speech models** | Download and delete, with size and hash check | Choose another model |
 
-**Instellingen:** automatisch controleren (standaard aan), automatisch downloaden (standaard uit), en kanaal Stabiel of Bèta. De app installeert nooit een update tijdens een lopende taak.
+**Settings:** look for updates automatically (on by default), download updates in advance (off by default), and channel Stable or Beta. The app never installs an update during a running task.
 
-- De app zoekt bij elke start en daarna één keer per dag naar een nieuwe versie van zichzelf. Voor yt-dlp gebeurt dat hooguit één keer per dag, en alleen als de module aan staat.
-- Een update van de app wordt pas geïnstalleerd als de gebruiker daarvoor kiest. yt-dlp wordt met "automatisch downloaden" vanzelf bijgewerkt, zodra er niets loopt.
-- Lopende taken zijn een analyse, een export, een modeldownload en een update van yt-dlp. Kan de app niet vaststellen of er iets loopt, dan installeert hij niet.
-- Na "Vorige versie" komt de verlaten versie van yt-dlp niet vanzelf terug.
+- The app looks for a new version of itself at every start and then once a day. For yt-dlp that happens at most once a day, and only if the module is on.
+- An update of the app is only installed when the user chooses it. With "Download updates in advance", yt-dlp is updated by itself as soon as nothing is running.
+- Running tasks are an analysis, an export, a model download and an update of yt-dlp. If the app cannot determine whether something is running, it does not install.
+- After "Previous version" the abandoned version of yt-dlp does not come back by itself.
 
-**Eisen**
+**Requirements**
 
-- Elke app-update heeft een geldige handtekening van Tauri. De privésleutel staat alleen in GitHub Secrets, met een reservekopie op een veilige plek. Zonder die sleutel kunnen bestaande installaties geen updates meer krijgen `[inference]`.
-- De updater moet de bestanden zonder inloggen kunnen ophalen. Bij een privérepo is dus een aparte openbare repo voor releases nodig, of een andere openbare locatie `[inference]`.
-- Vóór een databasewijziging maakt de app een reservekopie. Daarin staan geen gegevens van YouTube, omdat een reservekopie langer blijft dan 30 dagen. "Alle YouTube-gegevens wissen" schoont ook bestaande reservekopieën op.
-- Voor yt-dlp volgt het ontwerp het patroon van `zhouxiaoka/autoclip`: mappen per versie, een proefimport in een apart proces en daarna één wijziging van de verwijzing [4].
+- Every app update has a valid Tauri signature. The private key is only in GitHub Secrets, with a backup in a safe place. Without that key, existing installations can no longer get updates `[inference]`.
+- The updater must be able to fetch the files without logging in. With a private repo, a separate public repo for releases is therefore needed, or another public location `[inference]`.
+- Before a database change the app makes a backup. It contains no data from YouTube, because a backup stays longer than 30 days. "Delete all YouTube data" also cleans up existing backups.
+- For yt-dlp the design follows the pattern of `zhouxiaoka/autoclip`: folders per version, a trial import in a separate process and then one change of the reference [4].
 
 ---
 
-## 12. Datamodel, API en instellingen
+## 12. Data model, API and settings
 
-### 12.1 Nieuwe tabellen
+### 12.1 New tables
 
-De basiscode heeft al `sources`, `jobs`, `transcripts`, `clips`, `clip_edits` en `exports`. Voeg deze toe met een nieuwe migratie. Pas bestaande migraties nooit aan.
+The base code already has `sources`, `jobs`, `transcripts`, `clips`, `clip_edits` and `exports`. Add these with a new migration. Never change existing migrations.
 
 ```sql
 CREATE TABLE feed_sources (
   id TEXT PRIMARY KEY,
   kind TEXT NOT NULL CHECK (kind IN ('popular','topic','channel')),
-  label TEXT NOT NULL,                -- leeg bij de standaardbron, de interface geeft de naam
-  params_json TEXT NOT NULL,          -- regio, categorie, zoekterm, kanaal
+  label TEXT NOT NULL,                -- empty for the default source, the interface provides the name
+  params_json TEXT NOT NULL,          -- region, category, search term, channel
   enabled INTEGER NOT NULL DEFAULT 1,
   created_at TEXT NOT NULL,
-  last_attempt_at TEXT,               -- bepaalt wanneer de bron weer aan de beurt is
-  last_synced_at TEXT,                -- laatste keer gelukt
+  last_attempt_at TEXT,               -- determines when it is the source's turn again
+  last_synced_at TEXT,                -- last time it succeeded
   last_error TEXT
 );
 
 CREATE TABLE feed_videos (
-  video_id TEXT PRIMARY KEY,          -- YouTube-ID
+  video_id TEXT PRIMARY KEY,          -- YouTube ID
   title TEXT NOT NULL,
   channel_id TEXT NOT NULL, channel_title TEXT NOT NULL,
   category_id TEXT,
   thumbnail_url TEXT NOT NULL, published_at TEXT NOT NULL,
   duration_s INTEGER NOT NULL, view_count INTEGER,
-  license TEXT NOT NULL,              -- 'youtube' of 'creativeCommon'
-  live_state TEXT NOT NULL,           -- 'none', 'live' of 'upcoming'
+  license TEXT NOT NULL,              -- 'youtube' or 'creativeCommon'
+  live_state TEXT NOT NULL,           -- 'none', 'live' or 'upcoming'
   language TEXT,
   first_seen_at TEXT NOT NULL,
-  refreshed_at TEXT NOT NULL          -- vernieuwen of verwijderen binnen 30 dagen
+  refreshed_at TEXT NOT NULL          -- refresh or delete within 30 days
 );
 
-CREATE TABLE feed_items (             -- het antwoord van YouTube per synchronisatie
+CREATE TABLE feed_items (             -- YouTube's answer per synchronisation
   feed_source_id TEXT NOT NULL REFERENCES feed_sources(id) ON DELETE CASCADE,
-  synced_at TEXT NOT NULL,            -- vorige lijsten blijven 2 dagen, zodat niets verspringt
+  synced_at TEXT NOT NULL,            -- earlier lists stay for 2 days, so that nothing jumps
   video_id TEXT NOT NULL REFERENCES feed_videos(video_id) ON DELETE CASCADE,
   position INTEGER NOT NULL,
   PRIMARY KEY (feed_source_id, synced_at, video_id)
 );
 
-CREATE TABLE feed_marks (             -- keuze van de gebruiker, blijft bestaan
+CREATE TABLE feed_marks (             -- choice of the user, stays
   video_id TEXT PRIMARY KEY,
   state TEXT NOT NULL CHECK (state IN ('seen','saved','hidden')),
   updated_at TEXT NOT NULL
 );
 
-CREATE TABLE feed_hidden_channels (   -- keuze van de gebruiker, blijft bestaan
+CREATE TABLE feed_hidden_channels (   -- choice of the user, stays
   channel_id TEXT PRIMARY KEY,
-  channel_title TEXT,                 -- leeg als de naam ouder is dan 30 dagen
+  channel_title TEXT,                 -- empty if the name is older than 30 days
   refreshed_at TEXT NOT NULL,
   hidden_at TEXT NOT NULL
 );
@@ -760,226 +760,226 @@ CREATE TABLE source_rights (
   note TEXT, attribution TEXT,
   confirmed_at TEXT NOT NULL
 );
-ALTER TABLE sources ADD COLUMN file_changed_at TEXT NOT NULL DEFAULT '';  -- bestand gekozen, opgehaald of verwijderd
-ALTER TABLE sources ADD COLUMN large_confirmed INTEGER NOT NULL DEFAULT 0;  -- bevestiging uit 7.2
+ALTER TABLE sources ADD COLUMN file_changed_at TEXT NOT NULL DEFAULT '';  -- file chosen, fetched or deleted
+ALTER TABLE sources ADD COLUMN large_confirmed INTEGER NOT NULL DEFAULT 0;  -- confirmation from 7.2
 
 CREATE TABLE quota_usage (
   day_pacific TEXT NOT NULL,
   bucket TEXT NOT NULL CHECK (bucket IN ('search','general')),
   used INTEGER NOT NULL DEFAULT 0,
-  manual INTEGER NOT NULL DEFAULT 0,  -- deel van used waar de gebruiker om vroeg
+  manual INTEGER NOT NULL DEFAULT 0,  -- part of used that the user asked for
   PRIMARY KEY (day_pacific, bucket)
 );
 
-CREATE TABLE publications (              -- geen verwijzingen: blijft bestaan als clip en export weg zijn
-  id TEXT PRIMARY KEY,                -- ook het kenmerk waaraan de app het bericht in Postiz herkent
-  batch_id TEXT NOT NULL,             -- publicaties uit één opdracht delen de upload
+CREATE TABLE publications (              -- no references: stays when clip and export are gone
+  id TEXT PRIMARY KEY,                -- also the marker by which the app recognises the post in Postiz
+  batch_id TEXT NOT NULL,             -- publications from one request share the upload
   clip_id TEXT NOT NULL, clip_title TEXT NOT NULL,
   export_id TEXT NOT NULL,
   integration_id TEXT NOT NULL, channel_name TEXT NOT NULL, provider TEXT NOT NULL,
   mode TEXT NOT NULL CHECK (mode IN ('draft','schedule','now')),
   content TEXT NOT NULL, title TEXT NOT NULL, settings_json TEXT NOT NULL,
-  own_contribution TEXT NOT NULL,     -- antwoord op "Wat voeg je zelf toe?"
+  own_contribution TEXT NOT NULL,     -- answer to "What do you add yourself?"
   scheduled_at TEXT,
   status TEXT NOT NULL CHECK (status IN ('pending','uploaded','draft','scheduled','published','failed')),
   media_id TEXT, media_path TEXT,
-  create_started_at TEXT,             -- gezet vóór het maken van het bericht, zie 9.5
+  create_started_at TEXT,             -- set before creating the post, see 9.5
   remote_post_id TEXT, remote_url TEXT,
   error_code TEXT, error TEXT, retry_at TEXT, failed_at TEXT,
   created_at TEXT NOT NULL
 );
 ```
 
-Thema's en ondertitelstijlen van de gebruiker staan als JSON-bestanden in de datamap, zodat ze makkelijk te delen zijn.
+The user's themes and caption styles are JSON files in the data folder, so that they are easy to share.
 
-### 12.2 Interne API
+### 12.2 Internal API
 
-Alle routes staan onder `/api` en vereisen het sessietoken.
+All routes are under `/api` and require the session token.
 
-| Route | Doel |
+| Route | Purpose |
 |---|---|
-| `GET /discover/feed` | Feed met filters en paginering |
-| `POST /discover/sync` | Nu bijwerken |
-| `GET, POST, PATCH, DELETE /discover/sources` | Onderwerpen en kanalen beheren |
-| `PUT /discover/videos/{id}/mark` | Bewaren, verbergen of als gezien markeren |
-| `GET /discover/quota` | Verbruik en resterend tegoed |
-| `POST /sources/upload` | Bestand importeren |
-| `PUT /sources/{id}/rights` | Rechtenkeuze opslaan |
-| `POST /jobs`, `GET /jobs/{id}/events` | Analyse starten en voortgang volgen (SSE) |
-| `POST /jobs/{id}/cancel`, `POST /jobs/{id}/retry` | Annuleren en hervatten |
-| `GET, PATCH /clips/{id}` | Clip lezen en bewerken |
-| `POST /clips/{id}/export` | Exporteren |
-| `GET /publish/channels`, `POST /publish`, `GET /publish/calendar` | Postiz, volledig in [docs/API.md](docs/API.md) |
-| `GET, PUT /settings`, `PUT, DELETE /settings/secrets/{naam}` | Instellingen, sleutels alleen schrijven |
-| `GET /updates`, `POST /updates/{onderdeel}` | Onderdelen bijwerken |
+| `GET /discover/feed` | Feed with filters and pagination |
+| `POST /discover/sync` | Update now |
+| `GET, POST, PATCH, DELETE /discover/sources` | Manage topics and channels |
+| `PUT /discover/videos/{id}/mark` | Save, hide or mark as seen |
+| `GET /discover/quota` | Usage and remaining quota |
+| `POST /sources/upload` | Import a file |
+| `PUT /sources/{id}/rights` | Store the rights choice |
+| `POST /jobs`, `GET /jobs/{id}/events` | Start an analysis and follow its progress (SSE) |
+| `POST /jobs/{id}/cancel`, `POST /jobs/{id}/retry` | Cancel and resume |
+| `GET, PATCH /clips/{id}` | Read and edit a clip |
+| `POST /clips/{id}/export` | Export |
+| `GET /publish/channels`, `POST /publish`, `GET /publish/calendar` | Postiz, in full in [docs/API.md](docs/API.md) |
+| `GET, PUT /settings`, `PUT, DELETE /settings/secrets/{name}` | Settings, keys are write-only |
+| `GET /updates`, `POST /updates/{component}` | Update components |
 
-`POST /jobs` geeft fout `409 rights_required` als de rechtenkeuze ontbreekt. De controle zit dus ook in de backend, niet alleen in de knop.
+`POST /jobs` returns the error `409 rights_required` if the rights choice is missing. The check is therefore in the backend too, not only in the button.
 
-### 12.3 Sleutels
+### 12.3 Keys
 
-`youtube_api_key`, `anthropic`, `openai`, `gemini` en `postiz_api_key` staan in Sleutelhanger (macOS) of Referentiebeheer (Windows). De interface toont alleen of een sleutel is ingesteld. Lukt opslaan daar niet, dan meldt de app dat. Hij bewaart de sleutel nooit ongemerkt als leesbare tekst.
+`youtube_api_key`, `anthropic`, `openai`, `gemini` and `postiz_api_key` are in Keychain (macOS) or Credential Manager (Windows). The interface only shows whether a key has been set. If storing it there fails, the app reports that. It never silently stores the key as readable text.
 
 ---
 
-## 13. Beveiliging, privacy en kwaliteit
+## 13. Security, privacy and quality
 
-### 13.1 Lokale server
+### 13.1 Local server
 
-Een website in de browser van de gebruiker kan proberen de lokale server aan te spreken. Daarom:
+A website in the user's browser can try to reach the local server. Therefore:
 
-- luistert de server alleen op `127.0.0.1`, op een willekeurige vrije poort
-- maakt Tauri bij elke start een nieuw geheim token, verplicht bij elke aanroep
-- controleert de server `Host` en `Origin`, en staat CORS alleen toe voor de app zelf
-- krijgen video's in de speler een tijdelijke, ondertekende link, omdat een videospeler geen eigen headers kan meesturen
-- valideert de server bestandspaden, zodat niemand buiten de datamap kan lezen
+- the server only listens on `127.0.0.1`, on a random free port
+- Tauri creates a new secret token at every start, mandatory for every call
+- the server checks `Host` and `Origin`, and only allows CORS for the app itself
+- videos in the player get a temporary, signed link, because a video player cannot send its own headers
+- the server validates file paths, so that nobody can read outside the data folder
 
-### 13.2 Overige maatregelen
+### 13.2 Other measures
 
-- Tauri krijgt alleen de rechten die nodig zijn. De interface mag geen willekeurige opdrachten starten.
-- FFmpeg wordt aangeroepen met een lijst argumenten, nooit via een shell.
-- Titels, beschrijvingen en transcripts worden altijd als tekst getoond, nooit als HTML.
-- Logbestanden bevatten geen sleutels en geen volledige transcripts.
-- Afhankelijkheden staan vast in lockfiles. CI controleert op bekende kwetsbaarheden en gelekte sleutels.
+- Tauri only gets the permissions that are needed. The interface may not start arbitrary commands.
+- FFmpeg is called with a list of arguments, never through a shell.
+- Titles, descriptions and transcripts are always shown as text, never as HTML.
+- Log files contain no keys and no full transcripts.
+- Dependencies are pinned in lockfiles. CI checks for known vulnerabilities and leaked keys.
 
 ### 13.3 Privacy
 
-- Geen telemetrie. "Foutrapport maken" slaat een bestand op dat de gebruiker zelf kan bekijken en versturen.
-- Vóór het eerste gebruik van een AI-dienst meldt de app dat transcripttekst naar die dienst gaat.
-- "Alle YouTube-gegevens wissen" verwijdert de feed, de cache, bewaarde en verborgen video's en gevolgde kanalen. Eigen onderwerpen en projecten blijven. Daarna vult de feed zich pas weer bij de volgende synchronisatie.
-- Bij video's van herkenbare personen herinnert de app eraan dat toestemming nodig kan zijn.
+- No telemetry. "Create error report" saves a file that the user can view and send themselves.
+- Before the first use of an AI service the app states that transcript text goes to that service.
+- "Delete all YouTube data" deletes the feed, the cache, saved and hidden videos and followed channels. The user's own topics and projects stay. After that, the feed only fills again at the next synchronisation.
+- For videos of recognisable people the app reminds the user that consent may be needed.
 
-### 13.4 Kwaliteitsdoelen `[inference]`
+### 13.4 Quality goals `[inference]`
 
-| Doel | Waarde |
+| Goal | Value |
 |---|---|
-| Venster zichtbaar | Binnen 3 seconden |
-| Backend klaar | Binnen 10 seconden, met zichtbare laadstatus |
-| Feed uit de cache | Binnen 1 seconde |
-| Installer | Maximaal 500 MB, zonder spraakmodellen |
-| Afwijking tussen beeld en geluid | Maximaal 80 milliseconden |
-| Herstel na een crash | Taak gaat verder bij de laatste afgeronde stap |
+| Window visible | Within 3 seconds |
+| Backend ready | Within 10 seconds, with a visible loading status |
+| Feed from the cache | Within 1 second |
+| Installer | At most 500 MB, without speech models |
+| Deviation between picture and sound | At most 80 milliseconds |
+| Recovery after a crash | Task continues at the last completed step |
 
 ### 13.5 Tests
 
-| Soort | Dekt |
+| Kind | Covers |
 |---|---|
-| Unit | Quotum, 30-dagenregel, filters, clipgrenzen, ondertitels, thema-validatie |
-| API | Alle routes, ook zonder token, zonder rechtenkeuze en met een verkeerde `Origin`. Import met nagebootste antwoorden: gelukt, geweigerd en geannuleerd. |
-| Contract | YouTube en Postiz met nagebootste antwoorden. Geen echte berichten in CI. |
-| Beeld | Echte export van een zelf gegenereerde video, controle op formaat, ondertitels en geluid |
-| Interface | Playwright: eerste start, feed, analyse, bewerken, thema wisselen |
-| Installatie | macOS en Windows: installeren, starten, voorbeeldclip maken, updaten, verwijderen |
+| Unit | Quota, 30-day rule, filters, clip boundaries, captions, theme validation |
+| API | All routes, also without a token, without a rights choice and with a wrong `Origin`. Import with simulated answers: succeeded, refused and cancelled. |
+| Contract | YouTube and Postiz with simulated answers. No real posts in CI. |
+| Picture | Real export of a video we generated ourselves, check of format, captions and sound |
+| Interface | Playwright: first start, feed, analysis, editing, switching theme |
+| Installation | macOS and Windows: install, start, make a sample clip, update, uninstall |
 
 ---
 
-## 14. Bouwplan
+## 14. Build plan
 
-Eén cloudsessie werkt alle fasen achter elkaar uit. Elke fase is een eigen pull request, of enkele kleine. De volgorde pakt de grootste technische risico's eerst aan: een installeerbare app op twee systemen, en daarna pas functies.
+One cloud session works out all phases one after another. Every phase is its own pull request, or a few small ones. The order tackles the greatest technical risks first: an installable app on two systems, and only then features.
 
-| Fase | Resultaat | Klaar als |
+| Phase | Result | Done when |
 |---|---|---|
-| **0. Basis** | Mapindeling, lint, tests, CI, licentiebestanden | CI is groen. Overgenomen code heeft een herkomstvermelding. |
-| **1. Installeerbare app** | Tauri start Python, toont één scherm en heeft een updater | Installeren, starten, afsluiten en updaten werkt op macOS en Windows. Er blijven geen processen of oude bestanden achter. |
-| **2. Clips uit eigen bestanden** | Import, transcriptie, highlights, kader, ondertitels, export | Een testvideo levert afspeelbare 9:16-clips met leesbare ondertitels op, op beide systemen. Hervatten na afsluiten werkt. |
-| **3. Ontdekken** | Feed, onderwerpen, kanalen, synchronisatie, detailpagina | De feed werkt zichzelf bij binnen het quotum. Oude records verdwijnen na 30 dagen. |
-| **4. Van trend naar clip** | Rechtenkeuze, importmodule uit 7.2 en terugval op een eigen bestand | Eén klik na de rechtenkeuze levert highlights op. Analyse zonder rechtenkeuze is onmogelijk, ook via de API. Bij een weigering door YouTube werkt **Bestand kiezen** zonder opnieuw te beginnen. |
-| **5. Publiceren** | Postiz-koppeling, teksten per kanaal, kalender | Een concept verschijnt in een testaccount. Opnieuw proberen geeft geen dubbele berichten. |
-| **6. Aanpassen** | Thema-editor, ondertitelstijlen, talen, updatescherm | Een thema is te maken, exporteren en importeren. Contrast wordt bewaakt. |
-| **7. Release 1.0** | Handleiding, privacybeleid, ondertekening volgens B3 | Alle tests uit 13.5 zijn geslaagd op echte computers. |
+| **0. Foundation** | Folder layout, lint, tests, CI, licence files | CI is green. Code that was taken over has a statement of origin. |
+| **1. Installable app** | Tauri starts Python, shows one screen and has an updater | Installing, starting, closing and updating works on macOS and Windows. No processes or old files stay behind. |
+| **2. Clips from your own files** | Import, transcription, highlights, frame, captions, export | A test video produces playable 9:16 clips with readable captions, on both systems. Resuming after closing works. |
+| **3. Discover** | Feed, topics, channels, synchronisation, detail page | The feed updates itself within the quota. Old records disappear after 30 days. |
+| **4. From trend to clip** | Rights choice, import module from 7.2 and fallback to your own file | One click after the rights choice produces highlights. Analysis without a rights choice is impossible, also through the API. If YouTube refuses, **Choose file** works without starting over. |
+| **5. Publish** | Postiz connection, texts per channel, calendar | A draft appears in a test account. Trying again gives no duplicate posts. |
+| **6. Customise** | Theme editor, caption styles, languages, update screen | A theme can be made, exported and imported. Contrast is guarded. |
+| **7. Release 1.0** | Manual, privacy policy, signing according to B3 | All tests from 13.5 have passed on real computers. |
 
-### 14.1 Starten in een Claude-cloudsessie
+### 14.1 Starting in a Claude cloud session
 
-**Omgeving**
+**Environment**
 
-- De sessie draait op Ubuntu 24.04 (x86-64) met ongeveer 4 processorkernen, 16 GB geheugen en 30 GB schijfruimte [19]. Python, Node en Rust zijn aanwezig.
-- Zet netwerktoegang op **Limited** met **Allow package managers** aan. Dat dekt npm, PyPI, crates.io en GitHub [19].
-- Voeg bij **Allowed domains** toe: `huggingface.co` en `*.huggingface.co` voor spraakmodellen, en `ffmpeg.martin-riedl.de` als je het downloadscript wilt testen. Deze staan niet in de standaardlijst. Modelbestanden kunnen via extra domeinen lopen `[unverified]`.
-- Een installatiescript van langer dan ongeveer vijf minuten wordt niet gecachet [19]. Installeer zware onderdelen dus apart.
-- Installers bouw en test je via GitHub Actions, niet in de sessie.
+- The session runs on Ubuntu 24.04 (x86-64) with about 4 processor cores, 16 GB of memory and 30 GB of disk space [19]. Python, Node and Rust are present.
+- Set network access to **Limited** with **Allow package managers** on. That covers npm, PyPI, crates.io and GitHub [19].
+- Under **Allowed domains** add: `huggingface.co` and `*.huggingface.co` for speech models, and `ffmpeg.martin-riedl.de` if you want to test the download script. These are not in the default list. Model files may go through extra domains `[unverified]`.
+- An installation script that takes longer than about five minutes is not cached [19]. So install heavy components separately.
+- You build and test installers through GitHub Actions, not in the session.
 
-**Eerste opdracht om te plakken**
+**First instruction to paste**
 
-> Lees CLAUDE.md, README.md en SPECIFICATION.md volledig. Werk daarna het hele programma uit volgens het bouwplan in hoofdstuk 14, fase voor fase, met per fase een eigen branch en pull request. Volg de werkwijze in CLAUDE.md. Begin met fase 0.
+> Read CLAUDE.md, README.md and SPECIFICATION.md completely. Then work out the whole program according to the build plan in chapter 14, phase by phase, with a separate branch and pull request per phase. Follow the working method in CLAUDE.md. Start with phase 0.
 
-De werkafspraken voor de sessie staan in [CLAUDE.md](CLAUDE.md). Een cloudsessie leest dat bestand uit de repo [19].
+The working agreements for the session are in [CLAUDE.md](CLAUDE.md). A cloud session reads that file from the repo [19].
 
 ---
 
-## 15. Besluiten
+## 15. Decisions
 
-### 15.1 Genomen
+### 15.1 Taken
 
-| Nr. | Besluit | Datum | Afweging |
+| No. | Decision | Date | Consideration |
 |---|---|---|---|
-| **B1** | Een trending video komt in de app via import met yt-dlp, na een rechtenkeuze per video. Een eigen bestand kiezen blijft altijd mogelijk. | 30 december 2026 | Het makkelijkst in gebruik. Bekend en aanvaard: dit botst met de voorwaarden uit 3.1, ook bij Creative Commons, en kan API-toegang kosten `[inference]`. Heroverweeg dit vóór een openbare release. |
-| **B2** | De repo is privé. Dit is een voorlopige keuze. | 30 december 2026 | Privé kan later openbaar worden. Voor app-updates is vóór fase 7 een openbare repo voor releases nodig, of deze repo wordt openbaar. Test de updater tot die tijd met een lokale server. |
-| **B5** | De naam is TrendKnip. | 30 december 2026 | Zoeken op naam gaf geen GitHub-repo's. Domeinen en merken zijn niet gecontroleerd. |
+| **B1** | A trending video gets into the app through import with yt-dlp, after a rights choice per video. Choosing your own file always remains possible. | 30 December 2026 | The easiest to use. Known and accepted: this conflicts with the terms from 3.1, also with Creative Commons, and can cost API access `[inference]`. Reconsider this before a public release. |
+| **B2** | The repo is private. This is a provisional choice. | 30 December 2026 | Private can become public later. For app updates, a public repo for releases is needed before phase 7, or this repo becomes public. Until then, test the updater with a local server. |
+| **B5** | The name is TrendKnip. | 30 December 2026 | Searching by name gave no GitHub repos. Domains and trademarks have not been checked. |
 
 ### 15.2 Open
 
-| Nr. | Besluit | Opties | Advies `[inference]` | Nodig vóór |
+| No. | Decision | Options | Advice `[inference]` | Needed before |
 |---|---|---|---|---|
-| **B3** | Ondertekening | Geen, alleen Apple, of beide | Geen voor eigen gebruik. Apple zodra anderen de app installeren. | Fase 7 |
-| **B4** | Postiz Cloud of zelf hosten? | Cloud, eigen server | Cloud om te beginnen, vanwege de TikTok-controle | Fase 5 |
+| **B3** | Signing | None, only Apple, or both | None for your own use. Apple as soon as others install the app. | Phase 7 |
+| **B4** | Postiz Cloud or self-hosting? | Cloud, own server | Cloud to start with, because of the TikTok review | Phase 5 |
 
 ---
 
-## 16. Risico's
+## 16. Risks
 
-| Risico | Kans | Gevolg | Maatregel |
+| Risk | Likelihood | Consequence | Measure |
 |---|---|---|---|
-| Downloaden botst met de regels van YouTube | Hoog | API-toegang kwijt, claims | Rechtenkeuze in de backend, module standaard uit, heroverwegen vóór een openbare release |
-| YouTube weigert downloads | Hoog | Import werkt niet | Eigen bestand kiezen, yt-dlp los bijwerken |
-| Herplaatste clips krijgen weinig bereik | Hoog | Weinig resultaat voor de gebruiker | Eigen inbreng stimuleren, eigen kanaal als bron |
-| Trending bevat vooral muziek, films en games | Zeker | Feed minder relevant | Onderwerpen en kanalen |
-| Verpakken van Python geeft problemen | Middel | Vertraging | Fase 1 eerst, bewezen aanpak volgen |
-| Oude bestanden blijven achter na een update | Middel | App start niet | Opruimen in de installer, updatetest |
-| Transcriptie op de Mac is traag | Middel | Lang wachten | Klein model standaard, later whisper.cpp |
-| Kadrering volgt de verkeerde persoon | Middel | Onbruikbare clip | Handmatig kader, vaste testset |
-| API's van YouTube, Postiz of TikTok veranderen | Middel | Onderdeel valt uit | Losse modules, contracttests, updates |
-| Basiscode wordt niet meer onderhouden | Middel | Zelf onderhouden | Code staat in eigen repo, klein genoeg |
+| Downloading conflicts with YouTube's rules | High | API access lost, claims | Rights choice in the backend, module off by default, reconsider before a public release |
+| YouTube refuses downloads | High | Import does not work | Choose your own file, update yt-dlp separately |
+| Reposted clips get little reach | High | Little result for the user | Encourage the user's own contribution, own channel as a source |
+| Trending contains mainly music, films and games | Certain | Feed less relevant | Topics and channels |
+| Packaging Python causes problems | Medium | Delay | Phase 1 first, follow a proven approach |
+| Old files stay behind after an update | Medium | App does not start | Clean up in the installer, update test |
+| Transcription on the Mac is slow | Medium | Long wait | Small model by default, whisper.cpp later |
+| Framing follows the wrong person | Medium | Unusable clip | Manual frame, fixed test set |
+| APIs of YouTube, Postiz or TikTok change | Medium | Part stops working | Separate modules, contract tests, updates |
+| Base code is no longer maintained | Medium | Maintaining it ourselves | Code is in our own repo, small enough |
 
 ---
 
-## 17. Bronnen
+## 17. Sources
 
-Geraadpleegd op 30 december 2026, tenzij anders vermeld. Enkele pagina's kwamen uit een eerder opgeslagen kopie. Controleer regels en prijzen opnieuw vóór een release.
+Consulted on 30 December 2026, unless stated otherwise. A few pages came from an earlier saved copy. Check rules and prices again before a release.
 
-1. YouTube Data API, wijzigingen: [revision history](https://developers.google.com/youtube/v3/revision_history)
-2. Broncode en documentatie van [artbyjazi/autoclip](https://github.com/artbyjazi/autoclip), commit `5d0eac3`
-3. TikTok: [Content Sharing Guidelines](https://developers.tiktok.com/docs/en/content-sharing-guidelines) en [Direct Post](https://developers.tiktok.com/doc/content-posting-api-get-started)
-4. Broncode en documentatie van [zhouxiaoka/autoclip](https://github.com/zhouxiaoka/autoclip), commit `3cb261f`, met name `desktop-build.yml`, `docs/CODE_SIGNING.md`, `installer-hooks.nsh` en `ytdlp_runtime.py`
-5. [Servicevoorwaarden van YouTube](https://www.youtube.com/static?template=terms), kopie van 15 oktober 2026
-6. [YouTube API Services Developer Policies](https://developers.google.com/youtube/terms/developer-policies), met name III.A, III.D.1, III.E.1, III.E.4, III.E.6 en III.F.2
+1. YouTube Data API, changes: [revision history](https://developers.google.com/youtube/v3/revision_history)
+2. Source code and documentation of [artbyjazi/autoclip](https://github.com/artbyjazi/autoclip), commit `5d0eac3`
+3. TikTok: [Content Sharing Guidelines](https://developers.tiktok.com/docs/en/content-sharing-guidelines) and [Direct Post](https://developers.tiktok.com/doc/content-posting-api-get-started)
+4. Source code and documentation of [zhouxiaoka/autoclip](https://github.com/zhouxiaoka/autoclip), commit `3cb261f`, in particular `desktop-build.yml`, `docs/CODE_SIGNING.md`, `installer-hooks.nsh` and `ytdlp_runtime.py`
+5. [YouTube Terms of Service](https://www.youtube.com/static?template=terms), copy of 15 October 2026
+6. [YouTube API Services Developer Policies](https://developers.google.com/youtube/terms/developer-policies), in particular III.A, III.D.1, III.E.1, III.E.4, III.E.6 and III.F.2
 7. PPC Land: [Re-uploaded Shorts lose reach](https://ppc.land/re-uploaded-shorts-lose-reach-as-youtube-favours-original-clips/)
-8. YouTube Help: [beleid voor kanalen met inkomsten](https://support.google.com/youtube/answer/1311392)
-9. TechCrunch: [Meta en niet-originele content](https://techcrunch.com/2025/07/14/following-youtube-meta-announces-crackdown-on-unoriginal-facebook-content)
-10. [gitroomhq/postiz-app](https://github.com/gitroomhq/postiz-app), licentie en broncode, commit `ac644b1`
+8. YouTube Help: [policies for monetised channels](https://support.google.com/youtube/answer/1311392)
+9. TechCrunch: [Meta and unoriginal content](https://techcrunch.com/2025/07/14/following-youtube-meta-announces-crackdown-on-unoriginal-facebook-content)
+10. [gitroomhq/postiz-app](https://github.com/gitroomhq/postiz-app), licence and source code, commit `ac644b1`
 11. [yt-dlp README](https://github.com/yt-dlp/yt-dlp)
 12. PyPI: [mediapipe](https://pypi.org/project/mediapipe/)
 13. Tauri: [Windows Installer](https://v2.tauri.app/distribute/windows-installer/)
-14. BleepingComputer: [Windows 10 ESU tot oktober 2027](https://www.bleepingcomputer.com/news/microsoft/microsoft-quietly-extends-free-windows-10-esu-support-to-october-2027/amp/)
-15. Tauri-melding [#15134](https://github.com/tauri-apps/tauri/issues/15134)
-16. Apple: [runtime protection in macOS Sequoia](https://developer.apple.com/news/?id=saqachfa) en [Gatekeeper](https://support.apple.com/en-kz/guide/platform-support/review-gatekeeper-security-technology-runtime-supbb8762b42/26/web/28)
-17. Flavio Copes: [Open Anyway voorkomen](https://flaviocopes.com/macos-open-anyway/)
+14. BleepingComputer: [Windows 10 ESU until October 2027](https://www.bleepingcomputer.com/news/microsoft/microsoft-quietly-extends-free-windows-10-esu-support-to-october-2027/amp/)
+15. Tauri issue [#15134](https://github.com/tauri-apps/tauri/issues/15134)
+16. Apple: [runtime protection in macOS Sequoia](https://developer.apple.com/news/?id=saqachfa) and [Gatekeeper](https://support.apple.com/en-kz/guide/platform-support/review-gatekeeper-security-technology-runtime-supbb8762b42/26/web/28)
+17. Flavio Copes: [avoiding Open Anyway](https://flaviocopes.com/macos-open-anyway/)
 18. Microsoft Learn: [Code signing options](https://learn.microsoft.com/windows/apps/package-and-deploy/code-signing-options)
-19. Claude Code: [cloudsessies](https://code.claude.com/docs/en/claude-code-on-the-web) en [cloudomgevingen](https://code.claude.com/docs/en/cloud-environments.md)
-20. GitHub: [facturering van Actions](https://docs.github.com/billing/managing-billing-for-your-products/managing-billing-for-github-actions)
-21. YouTube Data API: [quotakosten](https://developers.google.com/youtube/v3/determine_quota_cost)
+19. Claude Code: [cloud sessions](https://code.claude.com/docs/en/claude-code-on-the-web) and [cloud environments](https://code.claude.com/docs/en/cloud-environments.md)
+20. GitHub: [billing for Actions](https://docs.github.com/billing/managing-billing-for-your-products/managing-billing-for-github-actions)
+21. YouTube Data API: [quota costs](https://developers.google.com/youtube/v3/determine_quota_cost)
 22. YouTube Data API: [videos.list](https://developers.google.com/youtube/v3/docs/videos/list)
 23. yt-dlp wiki: [EJS](https://github.com/yt-dlp/yt-dlp/wiki/EJS)
-24. Codersera: [faster-whisper en whisper.cpp vergeleken](https://codersera.com/blog/faster-whisper-vs-whisper-cpp-speech-to-text-2026/)
-25. Postiz: [Public API](https://docs.postiz.com/public-api), [OpenAPI](https://docs.postiz.com/public-api/openapi.json) en [bekende problemen](https://docs.postiz.com/general/troubleshooting/known-issues)
+24. Codersera: [faster-whisper and whisper.cpp compared](https://codersera.com/blog/faster-whisper-vs-whisper-cpp-speech-to-text-2026/)
+25. Postiz: [Public API](https://docs.postiz.com/public-api), [OpenAPI](https://docs.postiz.com/public-api/openapi.json) and [known issues](https://docs.postiz.com/general/troubleshooting/known-issues)
 26. [gitroomhq/postiz-n8n](https://github.com/gitroomhq/postiz-n8n)
-27. Postiz: [YouTube instellen](https://docs.postiz.com/providers/youtube)
+27. Postiz: [setting up YouTube](https://docs.postiz.com/providers/youtube)
 28. YouTube Data API: [search.list](https://developers.google.com/youtube/v3/docs/search/list)
-29. YouTube Data API: [channels.list](https://developers.google.com/youtube/v3/docs/channels/list) en [playlistItems.list](https://developers.google.com/youtube/v3/docs/playlistItems/list)
+29. YouTube Data API: [channels.list](https://developers.google.com/youtube/v3/docs/channels/list) and [playlistItems.list](https://developers.google.com/youtube/v3/docs/playlistItems/list)
 30. YouTube Data API: [videoCategories.list](https://developers.google.com/youtube/v3/docs/videoCategories/list)
-31. YouTube Data API: [machineleesbare beschrijving](https://www.googleapis.com/discovery/v1/apis/youtube/v3/rest), revisie 20261222. De pagina van `search.list` noemt het maximum niet, deze beschrijving wel.
-32. Google Cloud: [API-sleutels gebruiken](https://docs.cloud.google.com/docs/authentication/api-keys-use)
-33. YouTube Data API: [foutmeldingen](https://developers.google.com/youtube/v3/docs/errors)
-34. YouTube: [Required Minimum Functionality](https://developers.google.com/youtube/terms/required-minimum-functionality) en [IFrame API, fout 153](https://developers.google.com/youtube/iframe_api_reference)
-35. YouTube Help: [video's insluiten](https://support.google.com/youtube/answer/171780)
-36. YouTube Data API: [videos](https://developers.google.com/youtube/v3/docs/videos), `snippet.title` en `snippet.description`
-37. Microsoft Learn: [SmartScreen-reputatie](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation)
-38. Microsoft Support: [Smart App Control, veelgestelde vragen](https://support.microsoft.com/en-us/windows/smart-app-control-frequently-asked-questions-285ea03d-fa88-4d56-882e-6698afdb7003)
+31. YouTube Data API: [machine-readable description](https://www.googleapis.com/discovery/v1/apis/youtube/v3/rest), revision 20261222. The page of `search.list` does not mention the maximum, this description does.
+32. Google Cloud: [using API keys](https://docs.cloud.google.com/docs/authentication/api-keys-use)
+33. YouTube Data API: [error messages](https://developers.google.com/youtube/v3/docs/errors)
+34. YouTube: [Required Minimum Functionality](https://developers.google.com/youtube/terms/required-minimum-functionality) and [IFrame API, error 153](https://developers.google.com/youtube/iframe_api_reference)
+35. YouTube Help: [embedding videos](https://support.google.com/youtube/answer/171780)
+36. YouTube Data API: [videos](https://developers.google.com/youtube/v3/docs/videos), `snippet.title` and `snippet.description`
+37. Microsoft Learn: [SmartScreen reputation](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation)
+38. Microsoft Support: [Smart App Control, frequently asked questions](https://support.microsoft.com/en-us/windows/smart-app-control-frequently-asked-questions-285ea03d-fa88-4d56-882e-6698afdb7003)
