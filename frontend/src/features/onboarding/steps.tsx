@@ -1,0 +1,100 @@
+import { formatDateTime } from '../../app/format'
+import { useI18n, type MessageKey } from '../../i18n'
+import { Choices, Note } from '../settings/fields'
+import { PrivacySummary } from '../settings/PrivacySummary'
+import { useSave } from '../settings/save'
+import { YoutubeKey, YoutubeKeyGuide } from '../settings/YoutubeKey'
+import type { SetupState } from './useSetupState'
+
+export function Language() {
+  const { t, language } = useI18n()
+  const { settings, save } = useSave()
+  return (
+    <Choices
+      label={t('onboarding.language.title')}
+      value={settings.general.language ?? language}
+      options={[
+        { value: 'nl', label: 'Nederlands' },
+        { value: 'en', label: 'English' },
+      ]}
+      onChange={(value) => save({ general: { language: value } })}
+    />
+  )
+}
+
+export function Terms({
+  acceptedAt,
+  agreed,
+  onAgree,
+}: {
+  acceptedAt: string | null
+  agreed: boolean
+  onAgree: (agreed: boolean) => void
+}) {
+  const { t, language } = useI18n()
+  return (
+    <>
+      <PrivacySummary />
+      <Note>
+        {acceptedAt ? (
+          <p className="text-good">
+            {t('onboarding.terms.accepted', { date: formatDateTime(acceptedAt, language) })}
+          </p>
+        ) : (
+          <label className="flex cursor-pointer items-start gap-3">
+            <input
+              type="checkbox"
+              checked={agreed}
+              onChange={(event) => onAgree(event.target.checked)}
+              className="mt-0.5 size-4 shrink-0 accent-accent"
+            />
+            {t('onboarding.terms.agree')}
+          </label>
+        )}
+      </Note>
+    </>
+  )
+}
+
+export function Youtube() {
+  return (
+    <>
+      <YoutubeKeyGuide />
+      <Note>
+        <YoutubeKey />
+      </Note>
+    </>
+  )
+}
+
+export function Done({ setup }: { setup: SetupState }) {
+  const { t } = useI18n()
+  const { settings } = useSave()
+  const items: { label: MessageKey; ready: boolean; text: MessageKey }[] = [
+    {
+      label: 'onboarding.youtube.step',
+      ready: setup.youtube,
+      text: setup.youtube ? 'onboarding.done.youtube' : 'onboarding.done.no_youtube',
+    },
+    {
+      label: 'onboarding.ai.step',
+      ready: setup.ai,
+      text: setup.ai ? `settings.ai.${settings.active_provider}` : 'onboarding.done.no_ai',
+    },
+    {
+      label: 'onboarding.speech.step',
+      ready: setup.speech !== null,
+      text: `onboarding.done.speech_${setup.speech ?? 'missing'}`,
+    },
+  ]
+  return (
+    <dl className="divide-y divide-line border-y border-line">
+      {items.map(({ label, ready, text }) => (
+        <div key={label} className="grid grid-cols-[11rem_1fr] gap-4 py-3 text-sm">
+          <dt className="font-medium">{t(label)}</dt>
+          <dd className={ready ? 'text-good' : 'text-muted'}>{t(text)}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}

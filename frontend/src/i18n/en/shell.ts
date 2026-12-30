@@ -16,18 +16,6 @@ const shell: Record<keyof typeof nl, string> = {
     'Starting takes longer than expected. A virus scanner can slow down the first start. Try again.',
   'start.failed.no_shell': 'Open TrendKnip through the app, not in a browser.',
 
-  'status.intro': 'The app is running. The screens for clips follow in the next version.',
-  'status.title': 'Components',
-  'status.ok': 'OK',
-  'status.missing': 'Missing',
-  'status.checking': 'Checking components…',
-  'status.error': 'The check failed. Restart the app.',
-  'status.engine': 'Processing',
-  'status.ffmpeg': 'FFmpeg',
-  'status.captions': 'Burning in captions',
-  'status.analysis': 'Transcription and framing',
-  'status.cpu': 'Processor',
-
   'updates.title': 'Updates',
   'updates.installed': 'Installed version: {version}',
   'updates.check': 'Check now',
