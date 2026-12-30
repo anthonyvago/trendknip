@@ -7,7 +7,7 @@ as the code. The background is in [SPECIFICATION.md, chapter 12](../SPECIFICATIO
 
 - Every path starts with `/api` and needs the header `X-TrendKnip-Token`. Media paths start with `/media/` and carry a signature (`request.app.state.security.sign(path)`), because `<video>` and `<iframe>` cannot send headers.
 - Times are ISO 8601 in UTC. Durations and positions in a video are seconds as a number.
-- Errors: `{"detail": {"code": "snake_case", "message": "English, for logs", ...extra}}`. Raise them with `api_error(status, code, message, **extra)` from `trendknip.api.errors`. The interface translates `error.<code>`.
+- Errors: `{"detail": {"code": "snake_case", "message": "English, for logs", ...extra}}`. Raise them with `api_error(status, code, message, **extra)` from `trendknip.api.errors`. The interface translates `error.<code>`. Any route can answer `404 not_found`, `422 invalid_request {fields}`, and `500 internal`.
 - `PATCH` and `PUT /settings` merge: fields left out stay the same.
 - Blocking work runs in `asyncio.to_thread`.
 
@@ -105,7 +105,7 @@ How captions are drawn, in the preview and in the export (`H` is the frame heigh
 | `POST /jobs/{id}/cancel`, `POST /jobs/{id}/retry` | A running job answers `running` until it has stopped, then the `cancelled` event follows. Retry resumes at the stage that stopped. While there are no clips yet it takes over the current settings, because a missing key or model is fixed there; then the same `409` answers as for a start apply. `409 job_not_active`, `409 job_active` |
 | `GET /jobs/{id}/clips` | Ranked |
 | `GET /jobs/{id}/media` → `{video_url \| null, progress \| null}` | Signed path for the player. Not every webview plays mkv, webm, HEVC, or 10-bit video, so those get a copy in H.264 of at most 720p. `video_url` is null while it is being made: ask again. Because of that copy, place the crop with fractions of `source_width` and `source_height`. `404 media_missing` |
-| `/media/source/{id}`, `/media/thumbnail/{id}` | Signed. The id of a job or a source. Supports ranges |
+| `/media/source/{id}`, `/media/thumbnail/{id}` | Signed. The id of a job or a source. Supports ranges. `404 media_missing`, `409 not_ready` while a playable copy is being made |
 | `GET /clips/{id}` | |
 | `PATCH /clips/{id}` | Any of `start_word`+`end_word`, `start_s`+`end_s`, `title`, `status`, `caption_style`, `caption_position`, `ratio`, `framing`, `word_edits` (replaces all edits; an empty text leaves the word out of the captions). `end_word` is the last word of the clip. Times snap to words. `422 bad_range`, `422 unknown_style` |
 | `GET /clips/{id}/words?context_s=30` → `TranscriptWord[]` | Words of the clip plus context on both sides, for trimming |

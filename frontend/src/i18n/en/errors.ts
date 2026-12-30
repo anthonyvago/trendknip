@@ -7,6 +7,8 @@ const errors: Record<keyof typeof nl, string> = {
   'error.keyring_unavailable':
     'Your key was not saved because the keyring of your computer is not available. Unlock it and try again.',
   'error.invalid_settings': 'This setting is not valid. Check the value.',
+  'error.invalid_request':
+    'The app could not process this. Check what you entered and try again.',
   'error.not_found': 'This no longer exists. Go back and choose again.',
   'error.unsupported_format':
     'This kind of file does not work. Choose a video (mp4, mov, mkv, webm, m4v) or audio (mp3, wav, m4a).',

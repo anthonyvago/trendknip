@@ -47,6 +47,11 @@ def create_source(source: Source) -> Source:
     return source
 
 
+def list_source_ids() -> set[str]:
+    with connection() as conn:
+        return {row["id"] for row in conn.execute("SELECT id FROM sources")}
+
+
 def update_source(source: Source) -> Source:
     """Save every field of an existing source."""
     assignments = ", ".join(f"{column} = ?" for column in _SOURCE_COLUMNS)
@@ -129,6 +134,11 @@ def list_jobs(limit: int = 50, status: JobStatus | None = None) -> list[Job]:
     with connection() as conn:
         rows = conn.execute(query, params).fetchall()
     return [Job.from_row(r) for r in rows]
+
+
+def list_job_ids() -> set[str]:
+    with connection() as conn:
+        return {row["id"] for row in conn.execute("SELECT id FROM jobs")}
 
 
 def list_jobs_for_source(source_id: str) -> list[Job]:

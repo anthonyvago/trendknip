@@ -19,7 +19,8 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from . import __version__, db, paths
 from .api import api_router
-from .importers.files import remove_leftovers
+from .api.errors import InternalErrorMiddleware, add_error_handlers
+from .cleanup import remove_leftovers
 from .jobs.events import broker
 from .jobs.exports import exports
 from .jobs.previews import previews
@@ -67,8 +68,11 @@ def create_app(security: Security) -> FastAPI:
         openapi_url=None,
     )
     app.state.security = security
-    # Added last runs first: CORS answers preflight requests, which by design
-    # carry no token, and then every real request passes the security checks.
+    add_error_handlers(app)
+    # Added last runs first. CORS answers preflight requests, which by design carry no
+    # token, and then every real request passes the security checks. Closest to the
+    # routes is the one that catches their errors, so its answer passes CORS too.
+    app.add_middleware(InternalErrorMiddleware)
     app.add_middleware(SecurityMiddleware, security=security)
     app.add_middleware(
         CORSMiddleware,
