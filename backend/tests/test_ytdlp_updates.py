@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import base64
+import errno
+import functools
 import hashlib
+import importlib
 import io
 import json
 import time
@@ -20,28 +23,52 @@ from trendknip import app as app_module
 from trendknip import config, rights
 from trendknip.db import store
 from trendknip.db.models import Job, Source, new_id
-from trendknip.importers.youtube_ytdlp import download_stage
-from trendknip.importers.ytdlp_engine import in_use
+from trendknip.importers import youtube_ytdlp
+from trendknip.importers.ytdlp_engine import WorkerError, in_use
 from trendknip.updates import ytdlp
 
-FAKE = Path(__file__).parent / "fake_ytdlp"
+NEEDED_EXTRACTORS = {
+    *("__init__", "common", "extractors", "lazy_extractors"),
+    # yt-dlp itself imports these three.
+    *("adobepass", "afreecatv", "openload"),
+}
+VIDEO = "yt_dlp/extractor/youtube/_video.py"
 BUNDLED = ytdlp.bundled_version()
 
 
-def wheel(name: str, version: str, files: dict[str, str], metadata: str = "") -> bytes:
+@functools.cache
+def installed_files(package: str) -> dict[str, bytes]:
+    """The real files, so the self-test runs against the real yt-dlp.
+
+    The hundreds of extractors for other sites would only make these tests slow.
+    """
+    folder = Path(importlib.import_module(package).__file__).parent
+    return {
+        f"{package}/{path.relative_to(folder).as_posix()}": path.read_bytes()
+        for path in folder.rglob("*")
+        if path.is_file()
+        and "__pycache__" not in path.parts
+        and (path.parent.name != "extractor" or path.stem in NEEDED_EXTRACTORS)
+    }
+
+
+def wheel(name: str, version: str, files: dict[str, bytes], metadata: str = "") -> bytes:
+    """Build a wheel. The same one is needed twice, for its hash and its download."""
     info = f"{name}-{version}.dist-info"
-    files = files | {f"{info}/METADATA": f"Metadata-Version: 2.4\nName: {name}\n{metadata}"}
+    head = f"Metadata-Version: 2.4\nName: {name}\n{metadata}"
+    files = files | {f"{info}/METADATA": head.encode()}
     record = "".join(
         f"{path},sha256="
-        + base64.urlsafe_b64encode(hashlib.sha256(text.encode()).digest()).rstrip(b"=").decode()
-        + f",{len(text)}\n"
-        for path, text in files.items()
+        + base64.urlsafe_b64encode(hashlib.sha256(data).digest()).rstrip(b"=").decode()
+        + f",{len(data)}\n"
+        for path, data in files.items()
     )
+    record += f"{info}/RECORD,,\n"
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w") as archive:
-        for path, text in (files | {f"{info}/RECORD": f"{record}{info}/RECORD,,\n"}).items():
-            # A fixed date, because the same wheel is built for its hash and its download.
-            archive.writestr(zipfile.ZipInfo(path), text)
+        for path, data in (files | {f"{info}/RECORD": record.encode()}).items():
+            # The date in ZipInfo is fixed, so building twice gives the same file.
+            archive.writestr(zipfile.ZipInfo(path), data)
     return buffer.getvalue()
 
 
@@ -49,24 +76,29 @@ class FakePyPI:
     def __init__(self) -> None:
         self.latest = "2099.1.1"
         self.reported_version: str | None = None
-        self.code = (FAKE / "yt_dlp" / "__init__.py").read_text(encoding="utf-8")
+        #: Changes to the files of yt-dlp: name, old text, new text.
+        self.changes: list[tuple[str, str, str]] = []
         self.wrong_hash_for = ""
         self.host = "files.pythonhosted.org"
         self.offline = False
         self.requests: list[str] = []
 
     def _wheel(self, name: str, version: str) -> bytes:
+        files = dict(installed_files(name))
         if name == "yt_dlp_ejs":
-            return wheel(name, version, {"yt_dlp_ejs/__init__.py": f'version = "{version}"\n'})
+            files["yt_dlp_ejs/_version.py"] = f'version = "{version}"\n'.encode()
+            return wheel(name, version, files)
         module = f'__version__ = "{self.reported_version or version}"\n'
-        files = {"yt_dlp/__init__.py": self.code, "yt_dlp/version.py": module}
-        needs = "Requires-Dist: requests; extra == 'default'\n"
-        return wheel(
-            name,
-            version,
-            files,
-            f"{needs}Requires-Dist: yt-dlp-ejs==9.9.9; extra == 'default'\n",
+        extra = (
+            'CHANNEL = "stable"\nORIGIN = "x"\nRELEASE_GIT_HEAD = VARIANT = UPDATE_HINT = None\n'
         )
+        files["yt_dlp/version.py"] = (module + extra).encode()
+        for path, old, new in self.changes:
+            assert old.encode() in files[path]
+            files[path] = files[path].replace(old.encode(), new.encode())
+        needs = "Requires-Dist: requests; extra == 'default'\n"
+        needs += "Requires-Dist: yt-dlp-ejs==9.9.9; extra == 'default'\n"
+        return wheel(name, version, files, needs)
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(str(request.url))
@@ -180,21 +212,27 @@ class TestUpdate:
         assert len(pypi.requests) == 1
 
     async def test_a_download_uses_the_new_version(
-        self, client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+        self, client: TestClient, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        calls = tmp_path / "calls.txt"
-        monkeypatch.setenv("FAKE_YTDLP_CALLS", str(calls))
+        seen: list[Path] = []
+
+        async def worker(*_: object, library: Path, **__: object) -> None:
+            seen.append(library)
+            raise WorkerError("youtube_refused", "")
+
+        monkeypatch.setattr(youtube_ytdlp, "run_worker", worker)
         enable_youtube_import()
         add_feed_video("good-video1")
         run(client, "update")
 
-        source = rights.source_for_video("good-video1", "own")
-        result = await download_stage(
-            source, on_progress=lambda _: None, is_cancelled=lambda: False
-        )
+        with pytest.raises(youtube_ytdlp.DownloadFailed):
+            await youtube_ytdlp.download_stage(
+                rights.source_for_video("good-video1", "own"),
+                on_progress=lambda _: None,
+                is_cancelled=lambda: False,
+            )
 
-        assert result.file_state == "present"
-        assert calls.read_text().split() == ["extract", "download"]
+        assert [folder.name for folder in seen] == ["2099.1.1"]
 
 
 class TestFailure:
@@ -220,15 +258,40 @@ class TestFailure:
         pypi.wrong_hash_for = ""
         assert run(client, "update")["error_code"] is None
 
-    def test_version_that_does_not_load(self, client: TestClient, pypi: FakePyPI) -> None:
-        pypi.code = "raise ImportError('broken')\n"
+    @pytest.mark.parametrize(
+        "change",
+        [
+            pytest.param(("yt_dlp/__init__.py", "import", "broken import"), id="does not load"),
+            pytest.param((VIDEO, "_get_checkok_params", "_get_ok"), id="other method name"),
+            pytest.param((VIDEO, "self._extract_player_response(", "self._ask("), id="not called"),
+            pytest.param(
+                (
+                    VIDEO,
+                    "def _get_requested_clients(self, url, smuggled_data, is_premium_subscriber):",
+                    "def _get_requested_clients(self, url, smuggled_data, is_premium_subscriber):\n"
+                    "        return ['tv', 'mweb']",
+                ),
+                id="asks two players",
+            ),
+            pytest.param(
+                (VIDEO, "'html5Preference': 'HTML5_PREF_WANTS'", "'racyCheckOk': True"),
+                id="confirms elsewhere",
+            ),
+        ],
+    )
+    def test_version_that_would_not_stop_at_a_refusal(
+        self, client: TestClient, pypi: FakePyPI, change: tuple[str, str, str]
+    ) -> None:
+        pypi.changes = [change]
 
         assert self.failed_update(client) == "update_test_failed"
 
-    def test_version_that_refuses_our_options(self, client: TestClient, pypi: FakePyPI) -> None:
-        pypi.code += "\n    def __enter__(self):\n        raise ValueError('unknown option')\n"
+    def test_a_new_player_in_yt_dlp_is_ruled_out_too(
+        self, client: TestClient, pypi: FakePyPI
+    ) -> None:
+        pypi.changes = [(VIDEO, "append_client('web_embedded')", "append_client('ios')")]
 
-        assert self.failed_update(client) == "update_test_failed"
+        assert run(client, "update")["active"] == "2099.2.1"
 
     def test_another_version_than_promised(self, client: TestClient, pypi: FakePyPI) -> None:
         pypi.reported_version = "2098.1.1"
@@ -251,7 +314,7 @@ class TestFailure:
 
         assert self.failed_update(client) == "offline"
 
-    @pytest.mark.parametrize("damage", ["missing", "changed", "state"])
+    @pytest.mark.parametrize("damage", ["missing", "changed", "extra", "state", "type"])
     def test_damage_falls_back_to_the_bundled_version(
         self, client: TestClient, damage: str
     ) -> None:
@@ -260,12 +323,29 @@ class TestFailure:
             file.unlink()
         elif damage == "changed":
             file.write_text(file.read_text() + "# changed\n")
-        else:
+        elif damage == "extra":
+            file.with_name("extra.py").touch()
+        elif damage == "state":
             ytdlp._state_path().write_text('{"active": "../../x"}')
+        else:
+            ytdlp._state_path().write_text('{"active": null, "checked_at": 5}')
 
         assert ytdlp.library() is None
         assert client.get("/api/updates").json()["ytdlp"]["active"] == BUNDLED
         assert run(client, "update")["active"] == "2099.2.1"
+
+    def test_reports_that_the_outcome_was_not_saved(
+        self, client: TestClient, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        def write(_: ytdlp.State) -> None:
+            raise OSError(errno.ENOSPC, "No space left on device")
+
+        with monkeypatch.context() as patch:
+            patch.setattr(ytdlp, "_write", write)
+            status = run(client, "update")
+
+        assert (status["active"], status["error_code"]) == ("2099.1.1", "disk_full")
+        assert run(client, "update")["error_code"] is None
 
     def test_a_newer_app_wins(self, client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(ytdlp, "bundled_version", lambda: "2099.1.2")

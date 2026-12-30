@@ -73,6 +73,8 @@ class State:
 
 
 _activity: Literal["idle", "checking", "installing", "testing"] = "idle"
+#: Set when the outcome of an action could not be written to disk.
+_unsaved_error: str | None = None
 _starting = threading.Lock()
 
 
@@ -93,13 +95,16 @@ def _read() -> State:
     try:
         raw = json.loads(_state_path().read_text(encoding="utf-8"))
         state = State(**{f.name: raw.get(f.name) for f in fields(State)})
-        for name in (state.active, state.previous):
-            if name is not None:
-                _key(name)
+        for value in asdict(state).values():
+            if value is not None and not isinstance(value, str):
+                raise ValueError("Unexpected type.")
+        for version in (state.active, state.previous, state.latest):
+            if version is not None:
+                _key(version)
         return state
     except FileNotFoundError:
         return State()
-    except (OSError, ValueError, TypeError, AttributeError, UpdateFailed):
+    except (OSError, ValueError, AttributeError, UpdateFailed):
         log.warning("The yt-dlp state is damaged; using the version of the app.")
         return State()
 
@@ -113,7 +118,7 @@ def _write(state: State) -> None:
 
 
 def _key(version: str) -> tuple[int, ...]:
-    if not isinstance(version, str) or not _VERSION.fullmatch(version):
+    if not _VERSION.fullmatch(version):
         raise UpdateFailed("update_failed", "Unexpected version number.")
     return tuple(int(part) for part in version.split("."))
 
@@ -136,10 +141,11 @@ def library() -> Path | None:
 
 
 def _is_intact(folder: Path) -> bool:
-    """Compare every file with the hashes in the wheel."""
+    """Whether the folder holds exactly the files of the wheels, compared by hash."""
     records = [
         next(folder.glob(f"{name}-*.dist-info/RECORD"), None) for name in ("yt_dlp", "yt_dlp_ejs")
     ]
+    listed = set()
     try:
         for record in records:
             if record is None:
@@ -149,9 +155,10 @@ def _is_intact(folder: Path) -> bool:
                     # Only the list itself has no hash.
                     if expected and _record_hash(folder / name) != expected:
                         return False
+                    listed.add(folder / name)
+        return listed == {path for path in folder.rglob("*") if not path.is_dir()}
     except (OSError, ValueError):
         return False
-    return True
 
 
 def _record_hash(path: Path) -> str:
@@ -171,7 +178,7 @@ def status() -> dict[str, Any]:
         "latest": state.latest,
         "previous": (previous or bundled) if active else None,
         "state": activity,
-        "error_code": state.error_code,
+        "error_code": _unsaved_error or state.error_code,
         "checked_at": state.checked_at,
     }
 
@@ -205,7 +212,7 @@ def start(action: Action) -> None:
 
 
 def _run(action: Action) -> None:
-    global _activity
+    global _activity, _unsaved_error
     state = _read()
     try:
         {"check": _check, "update": _update, "rollback": _roll_back}[action](state)
@@ -218,18 +225,24 @@ def _run(action: Action) -> None:
         state.error_code = "offline"
     except Exception as exc:
         log.exception("yt-dlp %s failed.", action)
-        full = isinstance(exc, OSError) and exc.errno == errno.ENOSPC
-        state.error_code = "disk_full" if full else "update_failed"
+        state.error_code = _code_for(exc)
     try:
         _write(state)
+        _unsaved_error = None
         if action != "check":
             _prune(state)
-    except OSError:
+    except OSError as exc:
         log.exception("The yt-dlp state could not be saved.")
+        _unsaved_error = _code_for(exc)
     finally:
         if action != "check":
             in_use.release()
         _activity = "idle"
+
+
+def _code_for(error: Exception) -> str:
+    full = isinstance(error, OSError) and error.errno == errno.ENOSPC
+    return "disk_full" if full else "update_failed"
 
 
 def _check(state: State) -> dict[str, Any]:
