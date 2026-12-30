@@ -126,6 +126,8 @@ const errors = {
     'Dit AI-model werkt niet op deze computer. Vaak is er te weinig geheugen. Kies bij Instellingen een kleiner model.',
   'error.invalid_key':
     'In deze sleutel staan tekens die er niet in horen. Kopieer de sleutel opnieuw en plak hem hier.',
+  'error.faces_unavailable':
+    'De app kan nu geen gezichten zoeken, dus het kader staat in het midden. Controleer je internetverbinding en open de clip opnieuw, of kies zelf een kader.',
 }
 
 export default errors

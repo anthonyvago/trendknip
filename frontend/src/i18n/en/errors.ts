@@ -120,6 +120,8 @@ const errors: Record<keyof typeof nl, string> = {
     'This AI model does not work on this computer. Often there is too little memory. Choose a smaller model in Settings.',
   'error.invalid_key':
     'This key has characters that do not belong in it. Copy the key again and paste it here.',
+  'error.faces_unavailable':
+    'The app cannot look for faces right now, so the frame is in the centre. Check your internet connection and open the clip again, or choose a frame yourself.',
 }
 
 export default errors
