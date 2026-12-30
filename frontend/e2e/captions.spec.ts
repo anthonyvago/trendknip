@@ -12,17 +12,43 @@ const FRAMES = [
   { width: 1080, height: 1080 },
 ]
 /** Part of the frame height. */
-const TOLERANCE = 0.01
+const TOLERANCE = 0.005
 
-const sentence = 'Mijn allereerste opdrachtgever betaalde vijftig euro, en één zei nee.'
-const words = sentence.split(' ').map((text, index) => ({
-  index,
-  text,
-  start: index * 0.5,
-  end: index * 0.5 + 0.45,
-}))
-/** In the second word of the first caption, and in the last caption. */
-const TIMES = [0.74, 4.2]
+const say = (sentence: string) =>
+  sentence.split(' ').map((text, index) => ({
+    index,
+    text,
+    start: index * 0.5,
+    end: index * 0.5 + 0.45,
+  }))
+const SCENES = [
+  {
+    name: 'sentence',
+    words: say('Mijn allereerste opdrachtgever betaalde vijftig euro, en één zei nee.'),
+    // In the second word of the first caption, and in the last caption.
+    times: [0.74, 4.2],
+    position: null,
+  },
+  {
+    // Its lines used to change with the spoken word.
+    name: 'borderline',
+    words: say('Alle teksten in vertaalbestanden'),
+    times: [0.24, 1.74],
+    position: 0.4,
+  },
+  {
+    name: 'long',
+    words: say('Een arbeidsongeschiktheidsverzekering kost geld'),
+    times: [0.74],
+    position: 1,
+  },
+  {
+    name: 'cut',
+    words: say('www.voorbeeld.nl/een/heel/lang/adres/dat/nergens/op/past/en/doorgaat dus'),
+    times: [0.24],
+    position: 0,
+  },
+]
 
 interface Area {
   left: number
@@ -89,8 +115,10 @@ for (const id of STYLES) {
 
     for (const frame of FRAMES) {
       await page.setViewportSize(frame)
-      for (const time of TIMES) {
-        const scene: CaptionScene = { style, words, time, frame }
+      for (const { name, words, time, position } of SCENES.flatMap(({ times, ...scene }) =>
+        times.map((time) => ({ ...scene, time })),
+      )) {
+        const scene: CaptionScene = { style, words, time, position, frame }
         await page.evaluate((next) => window.showCaption(next), scene)
         await page.evaluate(() => document.fonts.ready)
         const shown = await page.screenshot({ clip: { x: 0, y: 0, ...frame } })
@@ -100,13 +128,14 @@ for (const id of STYLES) {
             style: id,
             words: words.map(({ text, start, end }) => ({ text, start, end })),
             time,
+            position,
             ...frame,
           }),
           maxBuffer: 1e8,
         })
-        const name = `${id}-${frame.height}-${time}`
-        await info.attach(`${name}-editor.png`, { body: shown, contentType: 'image/png' })
-        await info.attach(`${name}-export.png`, { body: exported, contentType: 'image/png' })
+        const file = `${id}-${frame.height}-${name}-${time}`
+        await info.attach(`${file}-editor.png`, { body: shown, contentType: 'image/png' })
+        await info.attach(`${file}-export.png`, { body: exported, contentType: 'image/png' })
 
         const [inEditor, inExport] = [
           await measure(page, shown, style.accent),
