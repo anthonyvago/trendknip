@@ -8,9 +8,10 @@ from __future__ import annotations
 import math
 import re
 
+import numpy as np
 import pytest
 
-from trendknip.pipeline.reframe import croppath, smoothing
+from trendknip.pipeline.reframe import camera, croppath
 from trendknip.pipeline.reframe.croppath import (
     CropKeyframe,
     CropSegment,
@@ -19,7 +20,18 @@ from trendknip.pipeline.reframe.croppath import (
     target_crop_size,
 )
 from trendknip.pipeline.reframe.faces import FaceObservation
-from trendknip.pipeline.reframe.tracker import build_tracks
+from trendknip.pipeline.reframe.scenes import Shot
+from trendknip.pipeline.reframe.speaker import choose_subjects
+from trendknip.pipeline.reframe.tracker import FaceTrack, build_tracks
+
+
+def tracked(places: list[tuple[float, float]]) -> FaceTrack:
+    """One person, seen at these times and horizontal positions."""
+    faces = [
+        FaceObservation(t=t, cx=cx, cy=400, width=200, height=260, eye_y=360, mar=0.05)
+        for t, cx in places
+    ]
+    return FaceTrack(0, faces)
 
 
 class TestTargetCropSize:
@@ -74,55 +86,60 @@ class TestCentreCrop:
         assert path.duration_s == 42.5
 
 
-class TestOneEuroFilter:
-    def test_suppresses_stationary_jitter(self) -> None:
-        # A still subject with +/-5px detection noise must not move the crop.
-        samples = [(i * 0.2, 500 + (5 if i % 2 else -5)) for i in range(40)]
+class TestCamera:
+    """Crop of 600 in a frame of 1900, and a face of 200 wide."""
 
-        smoothed = smoothing.smooth_series(samples, smoothing.SmoothingConfig())
-        values = [v for _, v in smoothed[5:]]
+    def follow(self, *centres: float, extent: float = 600, room: float = 1300) -> np.ndarray:
+        centre = np.array(centres)
+        return camera.follow(
+            centre - extent / 2, centre - 100, centre + 100, extent=extent, room=room
+        )
 
-        assert max(values) - min(values) < 3.0
+    def test_stands_still_for_someone_who_sways(self) -> None:
+        path = self.follow(*(900 + 50 * math.sin(i / 2) for i in range(60)))
 
-    def test_follows_a_genuine_pan(self) -> None:
-        # A real 400px move over 8s must actually be followed.
-        samples = [(i * 0.2, 300 + i * 10) for i in range(40)]
+        assert np.ptp(path) == 0
+        assert path[0] == pytest.approx(600, abs=2)
 
-        smoothed = smoothing.smooth_series(samples, smoothing.SmoothingConfig())
+    def test_leaves_before_the_face_reaches_the_edge(self) -> None:
+        walk = [500] * 10 + [500 + 80 * i for i in range(11)] + [1300] * 10
+        path = self.follow(*walk)
 
-        assert smoothed[-1][1] > 600
+        assert path[0] < 260
+        assert path[-1] > 940
+        for start, centre in zip(path, walk, strict=True):
+            assert start <= centre - 100
+            assert centre + 100 <= start + 600
 
-    def test_dead_zone_holds_small_movements(self) -> None:
-        config = smoothing.SmoothingConfig(dead_zone_px=20.0)
-        samples = [(i * 0.2, 500 + i * 0.5) for i in range(10)]
+    def test_one_wrong_measurement_moves_nothing(self) -> None:
+        track = tracked([(i / 5, 900 if i != 10 else 1700) for i in range(20)])
+        left, right = track.edges(np.arange(20) / 5, "left", "right")
 
-        smoothed = smoothing.smooth_series(samples, config)
+        path = camera.follow((left + right) / 2 - 300, left, right, extent=600, room=1300)
 
-        assert smoothed[0][1] == pytest.approx(smoothed[-1][1], abs=1.0)
+        assert np.ptp(path) == 0
 
-    def test_velocity_is_clamped(self) -> None:
-        # A detection glitch must never whip the frame across the shot.
-        config = smoothing.SmoothingConfig(max_velocity_px_s=100.0, dead_zone_px=1.0)
-        samples = [(0.0, 0.0), (0.2, 0.0), (0.4, 5000.0), (0.6, 5000.0)]
+    def test_a_face_larger_than_the_picture_is_centred(self) -> None:
+        centre = np.full(10, 900.0)
+        path = camera.follow(centre - 300, centre - 400, centre + 400, extent=600, room=1300)
 
-        smoothed = smoothing.smooth_series(samples, config)
+        assert path == pytest.approx(np.full(10, 600))
 
-        for (t0, v0), (t1, v1) in zip(smoothed, smoothed[1:], strict=False):
-            assert abs(v1 - v0) <= 100.0 * (t1 - t0) + 1e-6
+    def test_never_leaves_the_frame(self) -> None:
+        path = self.follow(*(50 + 90 * i for i in range(21)))
 
-    def test_single_sample_passes_through(self) -> None:
-        assert smoothing.smooth_series([(0.0, 100.0)]) == [(0.0, 100.0)]
+        assert path.min() >= 0
+        assert path.max() <= 1300
 
-    def test_empty_input(self) -> None:
-        assert smoothing.smooth_series([]) == []
+    def test_moves_the_same_in_every_resolution(self) -> None:
+        walk = np.array([500] * 5 + [500 + 60 * i for i in range(12)])
 
-    def test_filter_is_deterministic(self) -> None:
-        samples = [(i * 0.2, 300 + math.sin(i) * 50) for i in range(30)]
+        small = self.follow(*walk)
+        large = camera.follow(
+            2 * walk - 600.0, 2 * walk - 200.0, 2 * walk + 200.0, extent=1200, room=2600
+        )
 
-        first = smoothing.smooth_series(samples)
-        second = smoothing.smooth_series(samples)
-
-        assert first == second
+        assert large == pytest.approx(2 * small, abs=1)
 
 
 def crop_segment(
@@ -325,7 +342,7 @@ class TestTracking:
 
         tracks = build_tracks(big + small)
 
-        assert tracks[0].mean_area > tracks[1].mean_area
+        assert [track.size for track in tracks] == [400, 90]
 
     def test_no_observations_gives_no_tracks(self) -> None:
         assert build_tracks([]) == []
@@ -356,18 +373,74 @@ class TestTracking:
 
         assert talking.mouth_activity(0.0, 4.0) > still.mouth_activity(0.0, 4.0)
 
+    def test_a_face_that_is_lost_for_a_second_is_the_same_person(self) -> None:
+        # They keep walking while the detector does not see them.
+        observations = [
+            self._observation(i * 0.2, 300 + 60 * i) for i in range(30) if not 10 <= i < 16
+        ]
 
-def _evaluate(expression: str, t: float) -> float:
-    """Evaluate an ffmpeg-style expression in Python, for test assertions only."""
-    import re
+        (track,) = build_tracks(observations)
 
-    python_expression = re.sub(r"\blt\(", "_lt(", expression)
-    python_expression = re.sub(r"\bif\(", "_if(", python_expression)
-    return eval(  # noqa: S307 - test-only evaluation of expressions we generated
-        python_expression,
-        {
-            "_if": lambda cond, a, b: a if cond else b,
-            "_lt": lambda a, b: a < b,
-            "t": t,
-        },
-    )
+        assert track.is_visible(2.6)
+        left, right = track.edges(np.array([2.6]), "left", "right")
+        assert (left[0] + right[0]) / 2 == pytest.approx(300 + 60 * 13)
+
+
+class TestWhomToShow:
+    """Two people, a second apart in what they do. The larger scenes are elsewhere."""
+
+    def person(self, index: int, cx: float, talks: tuple[float, float]) -> FaceTrack:
+        return FaceTrack(
+            index,
+            [
+                FaceObservation(
+                    t=i / 5,
+                    cx=cx,
+                    cy=400,
+                    width=200,
+                    height=260,
+                    eye_y=360,
+                    mar=0.3 * (i % 2) if talks[0] <= i / 5 < talks[1] else 0.03,
+                )
+                for i in range(50)
+            ],
+        )
+
+    def choose(self, *people: FaceTrack, speech=None) -> list[tuple[float, list[int]]]:
+        subjects = choose_subjects(Shot(0, 10), people, room=(500, 900), speech=speech)
+        assert subjects[0].start_s == 0
+        assert subjects[-1].end_s == 10
+        return [(s.start_s, [track.id for track in s.tracks]) for s in subjects]
+
+    def test_shows_who_speaks_in_turn(self) -> None:
+        (_, first), (change, second) = self.choose(
+            self.person(0, 400, (0, 5)), self.person(1, 1500, (5, 10))
+        )
+
+        assert (first, second) == ([0], [1])
+        assert change == pytest.approx(5, abs=0.6)
+
+    def test_a_short_remark_changes_nothing(self) -> None:
+        talker, other = self.person(0, 400, (0, 10)), self.person(1, 1500, (4, 5))
+
+        assert self.choose(talker, other) == [(0, [0])]
+
+    def test_shows_everyone_when_nobody_speaks(self) -> None:
+        silent = (0, 0)
+
+        assert self.choose(self.person(0, 400, silent), self.person(1, 1500, silent)) == [
+            (0, [0, 1])
+        ]
+
+    def test_shows_everyone_who_fits_together(self) -> None:
+        assert self.choose(self.person(0, 400, (0, 5)), self.person(1, 650, (5, 10))) == [
+            (0, [0, 1])
+        ]
+
+    def test_a_mouth_that_moves_while_nothing_is_said_does_not_count(self) -> None:
+        chewer, speaker = self.person(0, 400, (0, 5)), self.person(1, 1500, (5, 10))
+
+        chosen = self.choose(chewer, speaker, speech=[(5, 10)])
+
+        assert chosen[0][1] == [0, 1]
+        assert chosen[-1][1] == [1]
