@@ -29,38 +29,39 @@ from .models import (
 # --------------------------------------------------------------------------
 
 
+_SOURCE_COLUMNS = (
+    *("type", "url", "filename", "path", "title", "channel", "duration_s", "width", "height"),
+    *("fps", "has_audio", "has_video", "created_at", "video_id", "size_bytes", "file_state"),
+    "subtitles_path",
+)
+
+
 def create_source(source: Source) -> Source:
+    columns = ("id", *_SOURCE_COLUMNS)
     with connection() as conn:
         conn.execute(
-            """
-            INSERT INTO sources (id, type, url, filename, path, title, channel,
-                                 duration_s, width, height, fps, has_audio,
-                                 has_video, created_at, video_id, size_bytes,
-                                 file_state, subtitles_path)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            (
-                source.id,
-                source.type,
-                source.url,
-                source.filename,
-                source.path,
-                source.title,
-                source.channel,
-                source.duration_s,
-                source.width,
-                source.height,
-                source.fps,
-                int(source.has_audio),
-                int(source.has_video),
-                source.created_at,
-                source.video_id,
-                source.size_bytes,
-                source.file_state,
-                source.subtitles_path,
-            ),
+            f"INSERT INTO sources ({', '.join(columns)}) "  # noqa: S608 - fixed column names
+            f"VALUES ({', '.join('?' * len(columns))})",
+            [getattr(source, column) for column in columns],
         )
     return source
+
+
+def update_source(source: Source) -> Source:
+    """Save every field of an existing source."""
+    assignments = ", ".join(f"{column} = ?" for column in _SOURCE_COLUMNS)
+    with connection() as conn:
+        conn.execute(
+            f"UPDATE sources SET {assignments} WHERE id = ?",  # noqa: S608 - fixed column names
+            [*(getattr(source, column) for column in _SOURCE_COLUMNS), source.id],
+        )
+    return source
+
+
+def delete_source(source_id: str) -> None:
+    """Remove a source with its jobs, transcripts, clips, and export records."""
+    with connection() as conn:
+        conn.execute("DELETE FROM sources WHERE id = ?", (source_id,))
 
 
 def get_source(source_id: str) -> Source | None:
@@ -127,6 +128,12 @@ def list_jobs(limit: int = 50, status: JobStatus | None = None) -> list[Job]:
 
     with connection() as conn:
         rows = conn.execute(query, params).fetchall()
+    return [Job.from_row(r) for r in rows]
+
+
+def list_jobs_for_source(source_id: str) -> list[Job]:
+    with connection() as conn:
+        rows = conn.execute("SELECT * FROM jobs WHERE source_id = ?", (source_id,)).fetchall()
     return [Job.from_row(r) for r in rows]
 
 
@@ -380,8 +387,9 @@ def create_export(export: Export) -> Export:
     with connection() as conn:
         conn.execute(
             """
-            INSERT INTO exports (id, clip_id, path, ratio, style, size_bytes, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO exports (id, clip_id, path, ratio, style, size_bytes, created_at,
+                                 fingerprint)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 export.id,
@@ -391,6 +399,7 @@ def create_export(export: Export) -> Export:
                 export.style,
                 export.size_bytes,
                 export.created_at,
+                export.fingerprint,
             ),
         )
     return export
@@ -407,4 +416,10 @@ def list_exports(clip_id: str) -> list[Export]:
         rows = conn.execute(
             "SELECT * FROM exports WHERE clip_id = ? ORDER BY created_at DESC", (clip_id,)
         ).fetchall()
+    return [Export.from_row(r) for r in rows]
+
+
+def list_all_exports() -> list[Export]:
+    with connection() as conn:
+        rows = conn.execute("SELECT * FROM exports").fetchall()
     return [Export.from_row(r) for r in rows]
