@@ -232,3 +232,25 @@ def test_youtube_details_disappear_with_the_feed_record() -> None:
     assert (kept.channel, kept.duration_s) == (None, 0)
     assert (kept.title, kept.url) == (source.title, source.url)
     assert "A talk" in rights_store.get(source.id).attribution
+
+
+def test_forgets_a_choice_whose_analysis_never_started() -> None:
+    def choose(video_id: str, days_ago: float) -> Source:
+        add_feed_video(video_id)
+        source = rights.source_for_video(video_id, "own")
+        confirmed = rights_store.Rights("own", confirmed_at=days_before(days_ago))
+        rights_store.save(source.id, confirmed)
+        return source
+
+    old, recent, analysed = (
+        choose("aaaaaaaaaaa", 2),
+        choose("bbbbbbbbbbb", 0.5),
+        choose("c" * 11, 9),
+    )
+    store.create_job(Job(id=new_id(), source_id=analysed.id, status="failed"))
+
+    retention.clean_up(now=NOW)
+
+    assert store.get_source(old.id) is None
+    assert store.get_source(recent.id) is not None
+    assert store.get_source(analysed.id) is not None
