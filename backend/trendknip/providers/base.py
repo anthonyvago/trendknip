@@ -18,11 +18,13 @@ failures into successes. That loop lives here so every provider inherits it.
 
 from __future__ import annotations
 
+import hashlib
 import ipaddress
 import json
 import logging
 import re
 from abc import ABC, abstractmethod
+from collections.abc import Awaitable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -168,6 +170,11 @@ class LLMProvider(ABC):
     concurrency: int = 3
 
     def __init__(self, model: str, *, api_key: str | None = None, base_url: str | None = None):
+        """``base_url`` is None for the address of the service itself.
+
+        Every provider names that address explicitly. Left to the SDKs, an
+        environment variable could send the key and the transcript elsewhere.
+        """
         self.model = model
         self.api_key = api_key
         self.base_url = base_url
@@ -192,19 +199,42 @@ class LLMProvider(ABC):
 
     # -- shared behaviour --------------------------------------------------
 
-    def _check_key(self) -> None:
+    def _check_access(self) -> None:
         if self.requires_key and not self.api_key:
             raise ProviderError("ai_no_key", f"No API key is set for {self.name}.")
+        if self.api_key and not is_possible_key(self.api_key):
+            raise ProviderError("ai_bad_key", f"The key for {self.name} has impossible characters.")
+        if self.base_url and _host(self.base_url) is None:
+            raise ProviderError("ai_unreachable", f"The address for {self.name} is not valid.")
 
     def check_ready(self) -> None:
         """Raise when settings are missing, before any work starts."""
-        self._check_key()
+        self._check_access()
         if not self.model:
             raise ProviderError("ai_model_missing", f"No model is chosen for {self.name}.")
 
     async def list_models(self) -> list[ModelChoice]:
-        self._check_key()
-        return await self._list_models()
+        self._check_access()
+        return await self._guarded(self._list_models())
+
+    def request_id(self, window: TranscriptWindow, config: DetectionConfig) -> str:
+        """The same for the same question to the same model."""
+        question = [self.name, self.base_url, self.model, load_prompt()]
+        question.append(render_window_prompt(window, config))
+        return hashlib.sha256(json.dumps(question).encode()).hexdigest()[:32]
+
+    async def _guarded[T](self, request: Awaitable[T]) -> T:
+        """Turn whatever an odd answer causes in an SDK into a normal error."""
+        try:
+            return await request
+        except (ProviderError, BadAnswer):
+            raise
+        except Exception as exc:
+            # The message can quote the answer, and with it the transcript.
+            log.warning("Unexpected answer from %s (%s).", self.name, type(exc).__name__)
+            raise ProviderError(
+                "ai_bad_answer", f"{self.name} gave an unexpected answer ({type(exc).__name__})."
+            ) from exc
 
     async def detect_highlights(
         self, window: TranscriptWindow, config: DetectionConfig
@@ -218,7 +248,7 @@ class LLMProvider(ABC):
         system = load_prompt()
         user = render_window_prompt(window, config)
         try:
-            return parse_answer(await self._complete(system, user), window)
+            return parse_answer(await self._guarded(self._complete(system, user)), window)
         except BadAnswer as first:
             log.warning("%s gave an unusable answer (%s); asking again.", self.name, first)
             user += (
@@ -226,20 +256,35 @@ class LLMProvider(ABC):
                 "Answer again with only the corrected JSON object."
             )
         try:
-            return parse_answer(await self._complete(system, user), window)
+            return parse_answer(await self._guarded(self._complete(system, user)), window)
         except BadAnswer as second:
             raise ProviderError(
                 "ai_bad_answer", f"{self.name} gave an unusable answer twice: {second}"
             ) from second
 
 
+def is_possible_key(value: str) -> bool:
+    """Whether a key can be sent in a header at all."""
+    return value.isascii() and value.isprintable()
+
+
+def _host(url: str | None) -> str | None:
+    """The host in a web address, or None when the address makes no sense."""
+    try:
+        parts = urlsplit(url or "")
+        _ = parts.port  # raises for an impossible port
+    except ValueError:
+        return None
+    return parts.hostname if parts.scheme in ("http", "https") else None
+
+
 def is_this_computer(url: str | None) -> bool:
-    return urlsplit(url or "").hostname in ("localhost", "127.0.0.1", "::1")
+    return _host(url) in ("localhost", "127.0.0.1", "::1")
 
 
 def is_own_network(url: str | None) -> bool:
     """Whether an address is on this computer or in the user's own network."""
-    host = urlsplit(url or "").hostname or ""
+    host = _host(url) or ""
     if host == "localhost" or host.endswith(".local"):
         return True
     try:
@@ -325,3 +370,5 @@ def extract_json_object(raw: str) -> Any:
         return json.JSONDecoder().raw_decode(text, start)[0]
     except json.JSONDecodeError as exc:
         raise BadAnswer(f"invalid JSON: {exc.msg} at character {exc.pos}") from None
+    except (ValueError, RecursionError):  # endless digits, or endless brackets
+        raise BadAnswer("invalid JSON: a value is far too large") from None

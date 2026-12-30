@@ -80,11 +80,10 @@ def patch(client: TestClient, clip_id: str, **changes: Any) -> dict[str, Any]:
     return response.json()
 
 
-def refused(client: TestClient, clip_id: str, **changes: Any) -> str | None:
+def refused(client: TestClient, clip_id: str, **changes: Any) -> str:
     response = client.patch(f"/api/clips/{clip_id}", json=changes)
     assert response.status_code == 422
-    detail = response.json()["detail"]
-    return detail["code"] if isinstance(detail, dict) else None
+    return response.json()["detail"]["code"]
 
 
 class TestReading:
@@ -216,7 +215,7 @@ class TestEditing:
             {"status": "gone"},
             {"unknown": 1},
         ):
-            refused(client, clip, title="x", **change)
+            assert refused(client, clip, title="x", **change) == "invalid_request"
 
         assert client.get(f"/api/clips/{clip}").json() == before
 

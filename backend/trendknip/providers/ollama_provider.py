@@ -83,11 +83,11 @@ class OllamaProvider(LLMProvider):
                 response = await client.post("/api/chat", json=payload)
                 response.raise_for_status()
                 answer = response.json()
-        except (httpx.HTTPError, ValueError) as exc:
+        except httpx.HTTPError as exc:
             raise _translate(exc) from exc
         if answer.get("done_reason") == "length":
             raise BadAnswer("it stopped early (length)")
-        return str(answer.get("message", {}).get("content", ""))
+        return str(answer["message"]["content"])
 
     async def _list_models(self) -> list[ModelChoice]:
         try:
@@ -101,7 +101,7 @@ class OllamaProvider(LLMProvider):
                     if not (model.get("remote_host") or model.get("remote_model"))
                     and not is_cloud_model(model["name"])
                 ]
-        except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError) as exc:
+        except httpx.HTTPError as exc:
             raise _translate(exc) from exc
         return [ModelChoice(name, name) for name in sorted(names)]
 
@@ -127,8 +127,10 @@ class OllamaProvider(LLMProvider):
                         "total": update.get("total", 0),
                         "status": str(update.get("status", "")),
                     }
-        except (httpx.HTTPError, ValueError) as exc:
+        except httpx.HTTPError as exc:
             raise _translate(exc) from exc
+        except (ValueError, TypeError, AttributeError) as exc:
+            raise ProviderError("ai_bad_answer", "This is not an answer of Ollama.") from exc
 
 
 def _context_size(text: str) -> int:
@@ -141,7 +143,13 @@ def _context_size(text: str) -> int:
     return -(-needed // 2048) * 2048
 
 
-def _translate(exc: Exception) -> ProviderError:
-    if isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code == 404:
-        return ProviderError("ai_model_missing", "Ollama does not have this model.")
+def _translate(exc: httpx.HTTPError) -> ProviderError:
+    if isinstance(exc, httpx.HTTPStatusError):
+        status = exc.response.status_code
+        if status == 404:
+            return ProviderError("ai_model_missing", "Ollama does not have this model.")
+        # Too little memory, or a model that cannot chat.
+        return ProviderError("ai_model_unusable", f"Ollama cannot run this model ({status}).")
+    if isinstance(exc, httpx.ReadTimeout):
+        return ProviderError("ai_model_unusable", "The model is too slow on this computer.")
     return ProviderError("ai_unreachable", f"Ollama is unreachable ({type(exc).__name__}).")

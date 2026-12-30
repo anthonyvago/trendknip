@@ -100,7 +100,7 @@ def build_video_graph(
     fits = [segment.fit for segment in path.segments]
     colours = f",{TONE_MAP}" if hdr else ",format=yuv420p"
     # The size as displayed: this undoes non-square pixels.
-    source = f"[0:v]scale={path.source_width}:{path.source_height},setsar=1"
+    source = f"[{ffmpeg.MAIN_PICTURE}]scale={path.source_width}:{path.source_height},setsar=1"
 
     if not fits:
         size = f"{width}x{height}"
@@ -233,6 +233,7 @@ def _render(
     sound = loudness.normalise(
         request.source,
         work_dir / "sound.wav",
+        audio_index=info.audio_index,
         start_s=request.start_s,
         duration_s=request.duration_s,
         target_lufs=settings.loudness_lufs,

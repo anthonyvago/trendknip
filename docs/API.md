@@ -7,7 +7,7 @@ as the code. The background is in [SPECIFICATION.md, chapter 12](../SPECIFICATIO
 
 - Every path starts with `/api` and needs the header `X-TrendKnip-Token`. Media paths start with `/media/` and carry a signature (`request.app.state.security.sign(path)`), because `<video>` and `<iframe>` cannot send headers.
 - Times are ISO 8601 in UTC. Durations and positions in a video are seconds as a number.
-- Errors: `{"detail": {"code": "snake_case", "message": "English, for logs", ...extra}}`. Raise them with `api_error(status, code, message, **extra)` from `trendknip.api.errors`. The interface translates `error.<code>`.
+- Errors: `{"detail": {"code": "snake_case", "message": "English, for logs", ...extra}}`. Raise them with `api_error(status, code, message, **extra)` from `trendknip.api.errors`. The interface translates `error.<code>`. Any route can answer `404 not_found`, `422 invalid_request {fields}`, and `500 internal`.
 - `PATCH` and `PUT /settings` merge: fields left out stay the same.
 - Blocking work runs in `asyncio.to_thread`.
 
@@ -39,7 +39,7 @@ type SecretName = 'anthropic' | 'openai' | 'gemini' | 'youtube_api_key' | 'posti
 
 | Route | Purpose |
 |---|---|
-| `PUT /settings/secrets/{name}` `{value}` | Store a key in the OS keyring. `503 keyring_unavailable` if that fails. |
+| `PUT /settings/secrets/{name}` `{value}` | Store a key in the OS keyring. `503 keyring_unavailable` if that fails, `422 invalid_key` for characters that no key has. |
 | `DELETE /settings/secrets/{name}` | Remove a key |
 
 ## Sources, jobs, and clips (phase 2)
@@ -104,10 +104,10 @@ How captions are drawn, in the preview and in the export (`H` is the frame heigh
 | `POST /jobs` `{source_id, confirm_large?}` → `201 Job` | Start the analysis with the current settings. The job keeps its own copy of them. `404 source_not_found`. `409 ai_notice_required` `{provider}`: text would go to a service that is not in `general.ai_notice_accepted`; show `AiNotice` and start again. Not for Ollama or an OpenAI-compatible server on this computer or the own network. `409 ai_no_key` and `409 ai_model_missing` `{provider}`: the chosen AI is not set up |
 | `GET /jobs`, `GET /jobs/{id}` | Newest first |
 | `GET /jobs/{id}/events` | SSE: `snapshot` (Job), `progress` `{stage, stage_progress, overall, detail}`, `done`, `failed` `{error_code, error}`, `cancelled`, `heartbeat`. `detail`: `model_download` while the speech model is fetched, else null. The stream ends after `done`, `failed`, `cancelled`, or the snapshot of a job that has ended |
-| `POST /jobs/{id}/cancel`, `POST /jobs/{id}/retry` | A running job answers `running` until it has stopped, then the `cancelled` event follows. Retry resumes at the stage that stopped. While there are no clips yet it takes over the current settings, because a missing key or model is fixed there; then the same `409` answers as for a start apply. `409 job_not_active`, `409 job_active` |
+| `POST /jobs/{id}/cancel`, `POST /jobs/{id}/retry` | A running job answers `running` until it has stopped, then the `cancelled` event follows. Retry resumes at the stage that stopped. Parts of the text that an AI service already judged are not sent, or paid for, again. While there are no clips yet it takes over the current settings, because a missing key or model is fixed there; then the same `409` answers as for a start apply. `409 job_not_active`, `409 job_active` |
 | `GET /jobs/{id}/clips` | Ranked |
 | `GET /jobs/{id}/media` → `{video_url \| null, progress \| null}` | Signed path for the player. Not every webview plays mkv, webm, HEVC, or 10-bit video, so those get a copy in H.264 of at most 720p. `video_url` is null while it is being made: ask again. Because of that copy, place the crop with fractions of `source_width` and `source_height`. `404 media_missing` |
-| `/media/source/{id}`, `/media/thumbnail/{id}` | Signed. The id of a job or a source. Supports ranges |
+| `/media/source/{id}`, `/media/thumbnail/{id}` | Signed. The id of a job or a source. Supports ranges. `404 media_missing`, `409 not_ready` while a playable copy is being made |
 | `GET /clips/{id}` | |
 | `PATCH /clips/{id}` | Any of `start_word`+`end_word`, `start_s`+`end_s`, `title`, `status`, `caption_style`, `caption_position`, `ratio`, `framing`, `word_edits` (replaces all edits; an empty text leaves the word out of the captions). `end_word` is the last word of the clip. Times snap to words. `422 bad_range`, `422 unknown_style` |
 | `GET /clips/{id}/words?context_s=30` → `TranscriptWord[]` | Words of the clip plus context on both sides, for trimming |
@@ -123,7 +123,7 @@ How captions are drawn, in the preview and in the export (`H` is the frame heigh
 
 Export task error codes: `disk_full`, `ffmpeg_failed`, `folder_unavailable`, `internal`. An unknown id gives `404 not_found`.
 
-Job error codes: `rights_required`, `bad_subtitles`, `no_speech`, `no_clips`, `model_missing`, `model_download_failed`, `ai_no_key`, `ai_bad_key`, `ai_rate_limited`, `ai_unreachable`, `ai_model_missing`, `ai_refused`, `ai_bad_answer`, `media_missing`, `disk_full`, `ffmpeg_failed`, `internal`.
+Job error codes: `rights_required`, `bad_subtitles`, `no_speech`, `no_clips`, `model_missing`, `model_download_failed`, `ai_no_key`, `ai_bad_key`, `ai_rate_limited`, `ai_unreachable`, `ai_model_missing`, `ai_model_unusable` (does not fit or work on this computer), `ai_refused`, `ai_bad_answer`, `media_missing`, `disk_full`, `ffmpeg_failed`, `crashed` (the app stopped twice during this job), `internal`.
 
 `Clip.reason` of a clip that was chosen without AI (`provider: 'quick'`) is a list of codes instead of a sentence, for example `quick:question,number,pace`. There is always at least one:
 

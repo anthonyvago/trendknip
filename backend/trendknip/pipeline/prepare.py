@@ -48,7 +48,8 @@ def extract_audio(
             [
                 "-i",
                 str(source),
-                "-vn",
+                "-map",
+                f"0:{ffmpeg.probe(source).audio_index}",
                 # An audio track that starts later than the video would otherwise
                 # shift every word, and with it every caption.
                 "-af",

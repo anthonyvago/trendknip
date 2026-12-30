@@ -25,6 +25,8 @@ const errors: Record<keyof typeof nl, string> = {
   'error.source_not_found': 'This item no longer exists. Open the screen again.',
   'error.video_not_found': 'This video is no longer in your list.',
   'error.bad_cursor': 'The list has changed in the meantime. Choose “All” to load it again.',
+  'error.invalid_request':
+    'The app could not process this. Check what you entered and try again.',
   'error.not_found': 'This no longer exists. Go back and choose again.',
   'error.unsupported_format':
     'This kind of file does not work. Choose a video (mp4, mov, mkv, webm, m4v) or audio (mp3, wav, m4a).',
@@ -80,6 +82,12 @@ const errors: Record<keyof typeof nl, string> = {
     'This analysis is still running. Wait until it is done, or stop it first.',
   'error.busy':
     'This is in use right now. Wait until the analysis is done and try again.',
+  'error.crashed':
+    'The app stopped twice during this analysis. Choose a smaller speech model or turn off the graphics card in Settings, and try again.',
+  'error.ai_model_unusable':
+    'This AI model does not work on this computer. Often there is too little memory. Choose a smaller model in Settings.',
+  'error.invalid_key':
+    'This key has characters that do not belong in it. Copy the key again and paste it here.',
 }
 
 export default errors

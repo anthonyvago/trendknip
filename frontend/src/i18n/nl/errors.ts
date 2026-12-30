@@ -27,6 +27,8 @@ const errors = {
   'error.video_not_found': 'Deze video staat niet meer in je lijst.',
   'error.bad_cursor':
     'De lijst is intussen veranderd. Kies “Alles” om hem opnieuw te laden.',
+  'error.invalid_request':
+    'De app kon dit niet verwerken. Controleer wat je hebt ingevuld en probeer het opnieuw.',
   'error.not_found': 'Dit bestaat niet meer. Ga terug en kies opnieuw.',
   'error.unsupported_format':
     'Dit soort bestand werkt niet. Kies een video (mp4, mov, mkv, webm, m4v) of geluid (mp3, wav, m4a).',
@@ -83,6 +85,12 @@ const errors = {
     'Deze analyse loopt nog. Wacht tot die klaar is, of stop die eerst.',
   'error.busy':
     'Dit is nu in gebruik. Wacht tot de analyse klaar is en probeer het opnieuw.',
+  'error.crashed':
+    'De app stopte twee keer tijdens deze analyse. Kies bij Instellingen een kleiner spraakmodel of zet de videokaart uit, en probeer het opnieuw.',
+  'error.ai_model_unusable':
+    'Dit AI-model werkt niet op deze computer. Vaak is er te weinig geheugen. Kies bij Instellingen een kleiner model.',
+  'error.invalid_key':
+    'In deze sleutel staan tekens die er niet in horen. Kopieer de sleutel opnieuw en plak hem hier.',
 }
 
 export default errors

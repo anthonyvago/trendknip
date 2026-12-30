@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 from collections.abc import AsyncIterator
 from typing import Any, Literal
 
@@ -14,6 +15,8 @@ from sse_starlette.sse import EventSourceResponse
 from .. import config
 from ..providers import PROVIDER_NAMES, ProviderError, build_provider
 from .errors import api_error
+
+log = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/ai", tags=["ai"])
 
@@ -56,6 +59,9 @@ async def _status(name: str, settings: config.Settings) -> ProviderOut:
         detail = "ok" if models else "no_models"
     except ProviderError as exc:
         detail = _DETAIL_CODES.get(exc.code, "error")
+    except Exception as exc:  # one odd service must not hide the others
+        log.warning("Could not list the models of %s (%s).", name, type(exc).__name__)
+        models, detail = [], "error"
     return ProviderOut(
         name=name,
         requires_key=provider.requires_key,

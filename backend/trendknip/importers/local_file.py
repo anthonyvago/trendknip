@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-import asyncio
 import shutil
 from pathlib import Path
 
 from .. import paths
 from ..db.models import Source, new_id
 from ..pipeline.captions import clean_text
+from ..threads import imports, run_in
 from .base import ImportRequest, ProgressFn
 from .files import store_media
 
@@ -23,7 +23,7 @@ class LocalFile:
 
     async def run(self, request: ImportRequest, progress: ProgressFn) -> Source:
         assert request.path is not None
-        return await asyncio.to_thread(self._run, request.path, request, progress)
+        return await run_in(imports, self._run, request.path, request, progress)
 
     def _run(self, path: Path, request: ImportRequest, progress: ProgressFn) -> Source:
         source_id = new_id()

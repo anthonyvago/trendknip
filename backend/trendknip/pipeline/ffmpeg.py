@@ -67,6 +67,9 @@ class MediaInfo:
     container: str = ""
     video_codec: str | None = None
     audio_codec: str | None = None
+    #: Position in the file of the audio track to use, for ``-map 0:<index>``.
+    audio_index: int = 0
+    audio_count: int = 0
     pixel_format: str | None = None
     #: Encoded for an HDR screen, so the colours need converting.
     is_hdr: bool = False
@@ -107,6 +110,9 @@ def ffprobe_path() -> str:
 # --------------------------------------------------------------------------
 
 PROBE_TIMEOUT_S = 60
+
+#: The first video track that is not cover art, which is the one ``probe`` describes.
+MAIN_PICTURE = "0:V:0"
 
 #: Transfer curves of HLG (phones) and PQ (HDR10).
 HDR_TRANSFERS = ("arib-std-b67", "smpte2084")
@@ -151,7 +157,7 @@ def probe(path: Path, *, formats: Sequence[str] = ()) -> MediaInfo:
         ),
         None,
     )
-    audio = next((s for s in streams if s.get("codec_type") == "audio"), None)
+    audio = _choose_audio(streams)
 
     info = MediaInfo(
         path=path,
@@ -168,7 +174,24 @@ def probe(path: Path, *, formats: Sequence[str] = ()) -> MediaInfo:
         info.is_hdr = video.get("color_transfer") in HDR_TRANSFERS
     if audio is not None:
         info.audio_codec = audio.get("codec_name")
+        info.audio_index = audio["index"]
+        info.audio_count = sum(s.get("codec_type") == "audio" for s in streams)
     return info
+
+
+def _choose_audio(streams: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """The track to listen to: marked as default, then with the most channels.
+
+    The same choice for the transcript, the player, and the export. Left to themselves
+    ffmpeg's options each choose differently.
+    """
+    # Without a codec name ffmpeg cannot decode it, such as Apple's spatial audio.
+    tracks = [s for s in streams if s.get("codec_type") == "audio" and s.get("codec_name")]
+    return max(
+        tracks,
+        key=lambda s: (s.get("disposition", {}).get("default", 0), s.get("channels", 0)),
+        default=None,
+    )
 
 
 def _displayed_size(stream: dict[str, Any]) -> tuple[int | None, int | None]:
@@ -324,6 +347,7 @@ def read_frames(
         ffmpeg_path(),
         *("-hide_banner", "-nostdin", "-loglevel", "error"),
         *("-ss", f"{start_s:.4f}", "-t", f"{end_s - start_s:.4f}", "-i", str(video)),
+        *("-map", MAIN_PICTURE),
         # round=up shows at each moment the frame that is on screen then.
         *("-vf", f"fps={fps}:start_time=0:round=up,scale={width}:{height},format=rgb24"),
         *("-f", "rawvideo", "pipe:1"),

@@ -32,6 +32,7 @@ def normalise(
     source: Path,
     destination: Path,
     *,
+    audio_index: int,
     start_s: float,
     duration_s: float,
     target_lufs: float,
@@ -42,7 +43,8 @@ def normalise(
     # source then keeps its place instead of moving to the start.
     track = (
         f"anullsrc=r={SAMPLE_RATE}:cl=stereo,atrim=duration={duration_s:.4f}[silence];"
-        f"[0:a]aresample={SAMPLE_RATE}:async=1:first_pts=0,aformat=channel_layouts=stereo[sound];"
+        f"[0:{audio_index}]aresample={SAMPLE_RATE}:async=1:first_pts=0,"
+        "aformat=channel_layouts=stereo[sound];"
         "[silence][sound]amix=inputs=2:duration=first:normalize=0"
     )
     clip = ["-ss", f"{start_s:.4f}", "-t", f"{duration_s:.4f}", "-i", str(source)]
