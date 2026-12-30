@@ -22,7 +22,6 @@ dependencies = [
   "httpx>=0.27",
   "faster-whisper>=1.1",
   "mediapipe>=1.0",
-  "scenedetect>=0.6.4",
   "numpy>=1.26",
   "pysubs2>=1.7",
   "anthropic>=0.40",
@@ -54,10 +53,6 @@ environments = [
   "sys_platform == 'linux' and platform_machine == 'x86_64'",
 ]
 
-# mediapipe needs opencv-contrib-python and scenedetect asks for opencv-python.
-# Both install the same `cv2` package on top of each other, so keep only the
-# first, which is a superset.
-override-dependencies = ["opencv-python; sys_platform == 'never'"]
 
 [tool.ruff]
 line-length = 100

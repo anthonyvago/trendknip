@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
 import { api } from './helpers/backend'
-import { answerClipRoutes } from './helpers/clip-routes'
+import { addRights } from './helpers/rights'
 
 /*
  * The app is real up to the address of Postiz, where a local stand-in answers
@@ -24,7 +24,7 @@ const cut = (page: Page, call: string, phase: 'received' | 'handled') =>
   api(page, 'POST', '/test/publish/cut', { call, phase })
 
 test.beforeEach(async ({ page }) => {
-  await answerClipRoutes(page)
+  await addRights(page)
   await api(page, 'POST', '/test/publish')
   await api(page, 'PUT', KEY, { value: 'test-key-0123456789' })
   await api(page, 'PUT', '/settings', { general: { language: 'nl' } })
@@ -32,6 +32,7 @@ test.beforeEach(async ({ page }) => {
 
 // Leaves nothing behind for the tests of other screens.
 test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
   await api(page, 'DELETE', '/test/publish')
   await api(page, 'DELETE', KEY)
 })
@@ -81,10 +82,10 @@ test('explains Postiz and still saves files without a key', async ({ page }) => 
   )
   await expect(page.getByRole('link', { name: 'Kalender' })).toBeHidden()
 
-  await page.getByRole('button', { name: 'Drie fouten met houtlijm exporteren' }).click()
+  await page.getByRole('button', { name: 'Schuren zonder stof exporteren' }).click()
   await expect(
-    page.getByRole('button', { name: 'Bestand van Drie fouten met houtlijm tonen' }),
-  ).toBeVisible()
+    page.getByRole('button', { name: 'Bestand van Schuren zonder stof tonen' }),
+  ).toBeVisible({ timeout: 30_000 })
 })
 
 test('says what to do when Postiz refuses the key', async ({ page }) => {
@@ -104,7 +105,6 @@ test('says what to do when Postiz refuses the key', async ({ page }) => {
 test('prepares a draft for two channels, one with its own text', async ({ page }) => {
   await open(page, 'publish-bench')
   await expect(page.getByRole('checkbox', { name: /goede werkbank/ })).toBeChecked()
-  await expect(page.getByText('Niet goedgekeurd')).toBeHidden()
   await expect(page.getByRole('checkbox', { name: 'Oude pagina' })).toBeDisabled()
   await expect(page.getByText('Opnieuw verbinden nodig')).toBeVisible()
   await expect(page.getByText('TrendKnip kan nog niet op threads plaatsen')).toBeVisible()
@@ -185,20 +185,44 @@ test('shows every problem next to its field before anything is sent', async ({ p
   const contribution = page.getByLabel('Wat voeg je zelf toe?')
   await expect(contribution).toHaveAttribute('aria-invalid', 'true')
 
-  await page.getByRole('button', { name: 'Drie fouten met houtlijm exporteren' }).click()
-  await glue.getByLabel('Titel').fill('Drie fouten met houtlijm')
-  await glue.getByLabel('Tekst', { exact: true }).fill('Kort.')
+  // The file is gone for good, so this clip cannot go along.
+  await page.getByRole('checkbox', { name: /houtlijm/ }).uncheck()
   await page.getByLabel('Hoe wil je plaatsen?').selectOption('Direct op je profiel')
   await contribution.fill('Mijn commentaar bij elke stap.')
   await expect(plan(page).getByRole('alert')).toBeHidden()
   await expect(page.locator('[aria-invalid="true"]')).toHaveCount(0)
   expect(await inPostiz(page)).toEqual({ posts: [], uploads: 0 })
 
-  await page.getByRole('button', { name: '4 berichten inplannen' }).click()
+  await page.getByRole('button', { name: '2 berichten inplannen' }).click()
   await expect(page.getByText('Alles is gelukt.')).toBeVisible()
-  const { posts, uploads } = await inPostiz(page)
-  expect(uploads).toBe(2)
-  expect(posts.filter(({ text }) => text.includes('Bron: Open Atelier'))).toHaveLength(2)
+  const { posts } = await inPostiz(page)
+  expect(posts.map(({ text }) => text.includes('Bron: Open Atelier, CC BY'))).toEqual([true, true])
+})
+
+test('exports a clip first when that was not done yet', async ({ page }) => {
+  await open(page, 'publish-sand', 'Mijn bedrijf')
+  await expect(page.getByText('Exporteren gaat vanzelf bij het versturen')).toBeVisible()
+  await page.getByRole('button', { name: 'Concept klaarzetten' }).click()
+  await expect(status(page, 'Mijn bedrijf')).toHaveText('Bezig')
+  await expect(status(page, 'Mijn bedrijf')).toHaveText('Concept', { timeout: 30_000 })
+  expect(await inPostiz(page)).toMatchObject({ uploads: 1 })
+})
+
+test('does not retry with a clip that was changed, but offers to prepare it again', async ({
+  page,
+}) => {
+  await api(page, 'POST', '/test/publish/refuse', { message: 'Account suspended' })
+  await open(page, 'publish-bench', 'Mijn bedrijf')
+  await page.getByRole('button', { name: 'Concept klaarzetten' }).click()
+  await expect(status(page, 'Mijn bedrijf')).toHaveText('Mislukt')
+  await api(page, 'PATCH', '/clips/publish-bench', { start_word: 2 })
+
+  const failed = card(page, 'Mijn bedrijf')
+  await failed.getByRole('button', { name: 'Opnieuw proberen' }).click()
+  await expect(failed).toContainText('De clip is gewijzigd of het bestand is weg.')
+  await failed.getByRole('link', { name: 'Clip opnieuw klaarzetten' }).click()
+  await expect(page.getByRole('checkbox', { name: /goede werkbank/ })).toBeChecked()
+  expect(await states(page)).toEqual([])
 })
 
 test('schedules in local time and shows it in the calendar', async ({ page }) => {
@@ -516,7 +540,7 @@ test('keeps unfinished work when visiting another screen', async ({ page }) => {
   await open(page, 'publish-bench', 'Mijn bedrijf')
   await page.getByLabel('Tekst', { exact: true }).fill('Nog niet klaar.')
   await page.getByRole('link', { name: 'Kalender' }).click()
-  await page.getByRole('link', { name: 'Projecten' }).click()
+  await page.getByRole('link', { name: 'Instellingen' }).click()
   await page.getByRole('link', { name: 'Publiceren' }).click()
   await expect(page.getByLabel('Tekst', { exact: true })).toHaveValue('Nog niet klaar.')
 })

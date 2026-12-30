@@ -154,7 +154,9 @@ export const useApprovedClips = () =>
 export const useClipVideo = (jobId: string) =>
   useQuery({
     queryKey: [KEY, 'media', jobId],
-    queryFn: () => request<{ video_url: string }>('GET', `/api/jobs/${jobId}/media`),
+    queryFn: () => request<{ video_url: string | null }>('GET', `/api/jobs/${jobId}/media`),
+    // Without an address, a copy that this browser can play is still being made.
+    refetchInterval: ({ state }) => (state.data?.video_url === null ? 2000 : false),
     staleTime: 60 * 60 * 1000,
   })
 

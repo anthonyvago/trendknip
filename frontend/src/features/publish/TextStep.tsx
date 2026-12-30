@@ -30,19 +30,20 @@ import { parseHashtags, type PostText } from './text'
 
 function ClipPlayer({ clip }: { clip: ApprovedClip }) {
   const { t } = useI18n()
-  const video = useClipVideo(clip.job_id)
+  const media = useClipVideo(clip.job_id).data
+  const url = media?.video_url
   return (
     <figure className="w-48 shrink-0">
       <video
         // The browser plays only this part of the source video.
-        src={video.data && `${mediaUrl(video.data.video_url)}#t=${clip.start_s},${clip.end_s}`}
+        src={url ? `${mediaUrl(url)}#t=${clip.start_s},${clip.end_s}` : undefined}
         poster={clip.thumbnail_url ? mediaUrl(clip.thumbnail_url) : undefined}
         controls
         preload="none"
         aria-label={t('publish.player', { title: clip.title })}
         className="aspect-video w-full rounded-tk bg-bg"
       />
-      <figcaption className="mt-1.5 text-xs text-muted">{t('publish.player.help')}</figcaption>
+      <figcaption className="mt-1.5 text-xs text-muted">{t(media && !url ? 'publish.player.preparing' : 'publish.player.help')}</figcaption>
     </figure>
   )
 }

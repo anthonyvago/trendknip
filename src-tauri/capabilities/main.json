@@ -20,7 +20,12 @@
         { "url": "https://www.facebook.com/*" },
         { "url": "https://www.linkedin.com/*" },
         { "url": "https://policies.google.com/*" },
-        { "url": "https://console.cloud.google.com/*" }
+        { "url": "https://console.cloud.google.com/*" },
+        { "url": "https://platform.claude.com/*" },
+        { "url": "https://platform.openai.com/*" },
+        { "url": "https://aistudio.google.com/*" },
+        { "url": "https://ollama.com/*" },
+        { "url": "https://platform.postiz.com/*" }
       ]
     }
   ]

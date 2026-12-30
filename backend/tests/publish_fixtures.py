@@ -11,9 +11,11 @@ from fake_postiz import FakePostiz
 
 from trendknip import config, paths
 from trendknip.db import rights_store, store
-from trendknip.db.models import Clip, ClipEdit, Export, Job, Source, new_id, utcnow
+from trendknip.db.models import Clip, Export, Job, Source, new_id, utcnow
 from trendknip.db.rights_store import Rights
 from trendknip.jobs import exports as export_jobs
+from trendknip.pipeline import editing
+from trendknip.pipeline.captions import get_style
 
 YOUTUBE = {"integration_id": "ch-youtube", "title": "Een titel", "settings": {"type": "public"}}
 INSTAGRAM = {"integration_id": "ch-instagram", "settings": {"post_type": "post"}}
@@ -39,20 +41,9 @@ def use_server(url: str) -> None:
     config.save(settings)
 
 
-def look_of(clip: Clip, edit: ClipEdit | None) -> str:
-    """Everything that is visible in an export, like the fingerprint of the real module."""
-    words = sorted(edit.word_edits.items()) if edit else []
-    return repr((clip.start_s, clip.end_s, words))
-
-
-def is_current(export: Export, clip: Clip, edit: ClipEdit) -> bool:
-    return Path(f"{export.path}.look").read_text() == look_of(clip, edit)
-
-
 def stand_ins(replace: Callable[[object, str, object], None]) -> None:
-    """The parts of other phases that publishing needs. Every source is the user's own."""
+    """The rights of phase 4: every source is the user's own. And exporting without FFmpeg."""
     replace(rights_store, "get", lambda _: rights())
-    replace(export_jobs, "is_current", is_current)
     replace(export_jobs, "render_clip", add_export)
 
 
@@ -86,14 +77,14 @@ def add_export(clip_id: str, *, size: int = 1000) -> Export:
     write_video(file, size)
     clip = store.get_clip(clip_id)
     assert clip is not None
-    look = look_of(clip, store.get_clip_edit(clip_id))
-    Path(f"{file}.look").write_text(look)
+    edit = editing.edit_for(clip, store.get_job(clip.job_id))
     return store.create_export(
         Export(
             id=new_id(),
             clip_id=clip_id,
             path=str(file),
             size_bytes=size,
+            fingerprint=export_jobs.fingerprint(clip, edit, get_style(edit.caption_style)),
         )
     )
 

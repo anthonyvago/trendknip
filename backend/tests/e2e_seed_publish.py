@@ -7,62 +7,105 @@ in this test server.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Any
 
 from fake_postiz import FakePostiz
 from fastapi import APIRouter
-from publish_fixtures import add_export, rights, stand_ins
+from media_files import make_video
+from publish_fixtures import add_export, rights
 
+from trendknip import paths
 from trendknip.api import api_router
 from trendknip.db import connection, rights_store, store
-from trendknip.db.models import Clip, Job, Source
+from trendknip.db.models import Clip, ClipEdit, Framing, Job, Source
+from trendknip.jobs.exports import exports
+from trendknip.pipeline import editing
+from trendknip.pipeline.transcript import Transcript, Word
 from trendknip.publish import address
 from trendknip.publish.sender import sender
 
 router = APIRouter(prefix="/api/test/publish")
 fake = FakePostiz()
 
-ATTRIBUTION = "Bron: Open Atelier, CC BY"
-SOURCES = {
-    "publish-own": ("Werkbank bouwen, deel 1", rights()),
-    "publish-cc": ("Open Atelier: hout kiezen", rights("creative_commons", ATTRIBUTION)),
+OWN = rights()
+CREATIVE_COMMONS = rights("creative_commons", "Bron: Open Atelier, CC BY")
+
+
+@dataclass(frozen=True)
+class Video:
+    title: str
+    rights: rights_store.Rights
+    exists: bool = True
+
+
+VIDEOS = {
+    "publish-own": Video("Werkbank bouwen, deel 1", OWN),
+    "publish-cc": Video("Open Atelier: hout kiezen", CREATIVE_COMMONS),
+    "publish-gone": Video("Oude opname", OWN, exists=False),
 }
+#: Per clip: its video, title, and hook.
 CLIPS = {
-    "publish-own": [
-        ("publish-bench", "Zo werkt een goede werkbank", "Bouw je eigen werkbank."),
-        ("publish-glue", "Drie fouten met houtlijm", "Lijm houdt niet van haast."),
-    ],
-    "publish-cc": [("publish-wood", "Welk hout kies je?", "Eiken of vuren?")],
+    "publish-bench": ("publish-own", "Zo werkt een goede werkbank", "Bouw je eigen werkbank."),
+    "publish-sand": ("publish-own", "Schuren zonder stof", "Zo blijft je werkplaats schoon."),
+    "publish-wood": ("publish-cc", "Welk hout kies je?", "Eiken of vuren?"),
+    "publish-glue": ("publish-gone", "Drie fouten met houtlijm", "Lijm houdt niet van haast."),
 }
-#: Its video is gone as well, so it cannot be exported while publishing.
-NOT_EXPORTED = "publish-glue"
+EXPORTED = ("publish-bench", "publish-wood")
 
 
 def _clear() -> None:
     sender.wait()
+    for task in exports.tasks():
+        task.ended.wait()
     sender._blocked_until.clear()
     fake.posts, fake.media, fake.limit = [], {}, None
     fake.calls.clear()
     fake._traps.clear()
     with connection() as conn:
         conn.execute("DELETE FROM publications")
-        for source_id in SOURCES:
-            conn.execute("DELETE FROM sources WHERE id = ?", (source_id,))
+        for video_id in VIDEOS:
+            conn.execute("DELETE FROM sources WHERE id = ?", (video_id,))
 
 
 def _seed() -> None:
-    for source_id, (title, _) in SOURCES.items():
-        store.create_source(Source(id=source_id, type="upload", path="video.mp4", title=title))
-        # Finished jobs have the same ID as their source here, one each.
-        store.create_job(Job(id=source_id, source_id=source_id, status="done"))
-        clips = [
-            Clip(id=id_, job_id=source_id, start_s=12, end_s=54, title=t, hook=hook, status="kept")
-            for id_, t, hook in CLIPS[source_id]
-        ]
-        store.replace_clips(source_id, clips)
-        for clip in clips:
-            if clip.id != NOT_EXPORTED:
-                add_export(clip.id)
+    file = paths.media_dir() / "publish.mp4"
+    if not file.exists():
+        file.parent.mkdir(parents=True, exist_ok=True)
+        make_video(file, size="640x360", fps="15", duration_s=8)
+    for video_id, video in VIDEOS.items():
+        path = file if video.exists else file.with_name("gone.mp4")
+        store.create_source(
+            Source(id=video_id, type="upload", path=str(path), title=video.title, duration_s=8)
+        )
+        # Every video has one finished job, with the same ID.
+        store.create_job(Job(id=video_id, source_id=video_id, status="done"))
+        words = [Word(f"woord{second}", second, second + 0.8) for second in range(8)]
+        Transcript(words=words).save(editing.transcript_file(video_id))
+        store.replace_clips(video_id, _clips_of(video_id))
+    for clip_id in CLIPS:
+        # Following faces takes long and is not what these tests are about.
+        store.upsert_clip_edit(ClipEdit(clip_id=clip_id, framing=Framing(mode="center")))
+    for clip_id in EXPORTED:
+        add_export(clip_id)
+
+
+def _clips_of(video_id: str) -> list[Clip]:
+    return [
+        Clip(
+            id=clip_id,
+            job_id=video_id,
+            start_s=1,
+            end_s=5,
+            start_word=1,
+            end_word=4,
+            title=title,
+            hook=hook,
+            status="kept",
+        )
+        for clip_id, (source_id, title, hook) in CLIPS.items()
+        if source_id == video_id
+    ]
 
 
 @router.post("", status_code=204)
@@ -90,12 +133,6 @@ def in_postiz() -> dict[str, Any]:
         for post in fake.posts
     ]
     return {"posts": posts, "uploads": len(fake.media)}
-
-
-@router.post("/exports/{clip_id}", status_code=204)
-def export(clip_id: str) -> None:
-    """In place of rendering a video."""
-    add_export(clip_id)
 
 
 @router.post("/cut", status_code=204)
@@ -147,7 +184,5 @@ def release(payload: dict[str, Any]) -> None:
 def install() -> None:
     address.CLOUD_URL = fake.start().url
     api_router.include_router(router)
-
-    # These parts of phase 2 and 4 are not in this branch.
-    stand_ins(setattr)
-    rights_store.get = lambda source_id: SOURCES[source_id][1] if source_id in SOURCES else None
+    # The rights of phase 4 are not in this branch.
+    rights_store.get = lambda source_id: VIDEOS[source_id].rights if source_id in VIDEOS else None

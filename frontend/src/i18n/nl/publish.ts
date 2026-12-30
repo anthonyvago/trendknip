@@ -38,6 +38,7 @@ const publish = {
   'publish.export.show': 'Bestand tonen',
   'publish.export.show.label': 'Bestand van {title} tonen',
   'publish.player': 'Voorbeeld van {title}',
+  'publish.player.preparing': 'De video wordt klaargemaakt om af te spelen.',
   'publish.player.help': 'Fragment uit de video. Ondertitels en uitsnede zie je in het bestand.',
 
   'publish.channels.title': 'Kanalen',

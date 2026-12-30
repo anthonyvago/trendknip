@@ -37,6 +37,7 @@ const publish = {
   'publish.export.show': 'Show file',
   'publish.export.show.label': 'Show the file of {title}',
   'publish.player': 'Preview of {title}',
+  'publish.player.preparing': 'The video is being prepared for playback.',
   'publish.player.help': 'Part of the video. Captions and framing are in the file.',
 
   'publish.channels.title': 'Channels',

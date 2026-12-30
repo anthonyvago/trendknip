@@ -70,7 +70,7 @@ class TestClip:
         if change == "trim":
             store.update_clip(clip.id, start_s=10, end_s=20, user_trimmed=True)
         else:
-            store.upsert_clip_edit(ClipEdit(clip_id=clip.id, word_edits={1: "nieuw"}))
+            store.upsert_clip_edit(ClipEdit(clip_id=clip.id, word_edits={0: "nieuw"}))
 
         assert problems(clip) == [(0, "clip_id", "not_exported")]
 

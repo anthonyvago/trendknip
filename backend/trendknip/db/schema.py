@@ -16,11 +16,11 @@ import sqlite3
 from datetime import UTC, datetime
 
 from .. import paths
-from .migrations import base, clips, publish
+from .migrations import base, clips, exports, publish
 
 #: Ordered migrations. Index + 1 is the resulting ``user_version``.
 #: Append only.
-MIGRATIONS: list[str] = [base.SQL, clips.SQL, publish.SQL]
+MIGRATIONS: list[str] = [base.SQL, clips.SQL, exports.SQL, publish.SQL]
 
 SCHEMA_VERSION = len(MIGRATIONS)
 

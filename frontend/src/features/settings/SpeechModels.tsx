@@ -1,0 +1,188 @@
+import { useState, type ReactNode } from 'react'
+
+import {
+  isDownloading,
+  useDeleteModel,
+  useDownloadModel,
+  useModels,
+  type Model,
+} from '../../api/models'
+import { formatBytes } from '../../app/format'
+import { Button, Dialog, ErrorNote, ProgressBar } from '../../components/ui'
+import { hasMessage, useI18n } from '../../i18n'
+import { More } from './fields'
+import { useSave } from './save'
+
+export function useModelName() {
+  const { t } = useI18n()
+  return (id: string) => {
+    const key = `settings.model.${id}`
+    return hasMessage(key) ? t(key) : id
+  }
+}
+
+/** Choose, download, and delete speech models. The recommended one comes first. */
+export function SpeechModels() {
+  const { t } = useI18n()
+  const { settings, save } = useSave()
+  const models = useModels()
+  const speech = models.data?.filter((model) => model.kind === 'speech') ?? []
+  const chosen = speech.find((model) => model.id === settings.whisper.model)
+  const onTop = speech.filter((model) => model.recommended || model === chosen)
+  const others = speech.filter((model) => !onTop.includes(model))
+
+  const row = (model: Model) => (
+    <ModelRow
+      key={model.id}
+      model={model}
+      onDownload={() => {
+        // Someone who downloads their first model wants to use it.
+        if (!chosen?.installed) save({ whisper: { model: model.id } })
+      }}
+      choice={
+        <input
+          type="radio"
+          name="speech-model"
+          checked={model === chosen}
+          aria-labelledby={`model-${model.id}`}
+          onChange={() => save({ whisper: { model: model.id } })}
+          className="mt-1 accent-accent"
+        />
+      }
+    />
+  )
+
+  return (
+    <div className="grid gap-4">
+      <ErrorNote error={models.error}>
+        <Button onClick={() => void models.refetch()}>{t('settings.retry')}</Button>
+      </ErrorNote>
+      <fieldset className="grid gap-4">
+        <legend className="sr-only">{t('settings.model.label')}</legend>
+        <ul className="grid gap-2">{onTop.map(row)}</ul>
+        {others.length > 0 && (
+          <More label={t('settings.model.others')}>
+            <ul className="grid gap-2">{others.map(row)}</ul>
+          </More>
+        )}
+      </fieldset>
+      {chosen && !chosen.installed && !isDownloading(chosen) && (
+        <p className="text-sm text-bad">{t('settings.model.missing', { name: chosen.id })}</p>
+      )}
+    </div>
+  )
+}
+
+/** The small model that finds faces, to keep people in the frame. */
+export function FaceModels() {
+  const models = useModels().data?.filter((model) => model.kind === 'face') ?? []
+  return (
+    <ul className="grid gap-2">
+      {models.map((model) => (
+        <ModelRow key={model.id} model={model} />
+      ))}
+    </ul>
+  )
+}
+
+function ModelRow({
+  model,
+  choice,
+  onDownload,
+}: {
+  model: Model
+  choice?: ReactNode
+  onDownload?: () => void
+}) {
+  const { t, language } = useI18n()
+  const modelName = useModelName()
+  const download = useDownloadModel()
+  const remove = useDeleteModel()
+  const [removing, setRemoving] = useState(false)
+  const name = modelName(model.id)
+  const helpKey = `settings.model.${model.id}.help`
+  const size = formatBytes(model.size_bytes, language)
+  const downloading = isDownloading(model)
+  const failed = download.isError || Boolean(model.download?.error_code)
+
+  return (
+    <li className="grid gap-3 rounded-tk border border-line bg-surface p-3.5 has-checked:border-accent">
+      <div className="flex items-start gap-3">
+        <label className="flex min-w-0 flex-1 items-start gap-3">
+          {choice}
+          <span>
+            <span id={`model-${model.id}`} className="text-sm font-medium">
+              {name}
+              {model.recommended && (
+                <span className="ml-2 rounded-tk border border-accent px-1.5 py-0.5 text-xs font-medium">
+                  {t('settings.model.recommended')}
+                </span>
+              )}
+            </span>
+            <span className="mt-0.5 block text-xs text-muted">
+              {hasMessage(helpKey) && `${t(helpKey)} `}
+              {t(model.installed ? 'settings.model.installed' : 'settings.model.size', { size })}
+            </span>
+          </span>
+        </label>
+        {model.installed ? (
+          <Button
+            variant="quiet"
+            aria-label={t('settings.model.delete.label', { name })}
+            onClick={() => setRemoving(true)}
+          >
+            {t('settings.model.delete')}
+          </Button>
+        ) : (
+          !downloading && (
+            <Button
+              aria-label={t('settings.model.download.label', { name })}
+              disabled={download.isPending}
+              onClick={() => {
+                onDownload?.()
+                download.mutate(model.id)
+              }}
+            >
+              {t(failed ? 'settings.retry' : 'settings.model.download')}
+            </Button>
+          )
+        )}
+      </div>
+      {downloading && (
+        <div className="grid gap-1.5">
+          <ProgressBar
+            value={model.download?.progress ?? null}
+            label={t('settings.model.downloading', { name })}
+          />
+          <p className="text-xs text-muted">{t('settings.model.background')}</p>
+        </div>
+      )}
+      {failed && !downloading && (
+        <p role="alert" className="text-xs text-bad">
+          {t(model.download?.error_code === 'disk_full' ? 'settings.model.disk_full' : 'settings.model.failed')}
+        </p>
+      )}
+      {removing && (
+        <Dialog
+          title={t('settings.model.delete.title', { name })}
+          onClose={() => setRemoving(false)}
+          footer={
+            <>
+              <Button onClick={() => setRemoving(false)}>{t('settings.cancel')}</Button>
+              <Button
+                variant="danger"
+                disabled={remove.isPending}
+                onClick={() => remove.mutate(model.id, { onSuccess: () => setRemoving(false) })}
+              >
+                {t('settings.model.delete.confirm')}
+              </Button>
+            </>
+          }
+        >
+          <p>{t('settings.model.delete.text', { size })}</p>
+          <ErrorNote error={remove.error} />
+        </Dialog>
+      )}
+    </li>
+  )
+}

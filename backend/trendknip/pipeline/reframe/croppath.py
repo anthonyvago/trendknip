@@ -1,34 +1,25 @@
 """Crop path representation and rendering to ffmpeg expressions.
 
-A crop path is a list of :class:`CropSegment` — one per shot. Within a segment
-the crop window has a fixed size and may pan; between segments the size may
-change, because each segment is scaled to the same output dimensions before
-being concatenated. That's what lets a wide two-shot and a tight single coexist
-in one clip without a mid-stream frame-size change, which ffmpeg filtergraphs
-don't allow.
+A crop path is a list of :class:`CropSegment`, one per shot. A segment either shows a
+crop window, which may pan, or the whole frame over a blurred background (``fit``).
+All windows of one path have the same size, because they come from the same source
+and ratio.
 
-Panning is emitted as a piecewise-linear expression over ``t`` rather than a
-``sendcmd`` script: it keeps everything in one filtergraph, survives seeking,
-and is far easier to inspect when a render looks wrong.
+The render never cuts the video into pieces: a position over time and an overlay that
+switches on and off leave every timestamp alone, so picture and sound cannot drift.
 """
 
 from __future__ import annotations
 
 import json
-import logging
 from dataclasses import asdict, dataclass, field
 from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
-log = logging.getLogger(__name__)
+from ... import files
 
-#: Cap on keyframes per segment. Beyond this the expression gets unwieldy and
-#: the extra precision is invisible — the path is smoothed and dead-zoned
-#: upstream, so adjacent keyframes differ by well under a pixel.
-MAX_KEYFRAMES_PER_SEGMENT = 48
-
-#: Movement below this many pixels is dropped during decimation.
+#: Movement below this many pixels is not worth a keyframe.
 KEYFRAME_EPSILON_PX = 1.0
 
 
@@ -43,13 +34,17 @@ class Strategy(StrEnum):
     TRACK = "track"
     #: Several faces with no clear active speaker; frame wide enough to hold them.
     WIDE = "wide"
-    #: No usable face; centre crop, optionally with a slow push-in.
+    #: No usable face; centre crop.
     GENERAL = "general"
 
 
 @dataclass
 class CropKeyframe:
-    """Top-left corner of the crop window at time ``t`` (clip-relative seconds)."""
+    """Top-left corner of the crop window at time ``t`` (clip-relative seconds).
+
+    The window moves in a straight line to the next keyframe and holds still before
+    the first and after the last one.
+    """
 
     t: float
     x: float
@@ -64,9 +59,6 @@ class CropSegment:
     height: int
     keyframes: list[CropKeyframe] = field(default_factory=list)
     strategy: Strategy = Strategy.GENERAL
-    #: Fractional zoom applied over the segment, for the GENERAL slow push-in.
-    #: 0.0 disables it.
-    zoom: float = 0.0
     #: Fit the whole source frame into the output instead of cropping, filling
     #: the remainder with a blurred copy. Used when the subjects are spread
     #: wider than any crop of the target ratio can hold — cropping there would
@@ -121,7 +113,6 @@ class CropPath:
                     height=raw["height"],
                     keyframes=keyframes,
                     strategy=Strategy(raw.get("strategy", "general")),
-                    zoom=raw.get("zoom", 0.0),
                     fit=raw.get("fit", False),
                 )
             )
@@ -132,8 +123,7 @@ class CropPath:
         )
 
     def save(self, path: Path) -> Path:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(self.to_dict()), encoding="utf-8")
+        files.write_text(path, json.dumps(self.to_dict()))
         return path
 
     @classmethod
@@ -177,13 +167,8 @@ def centre_crop(
     *,
     aspect_w: int = 9,
     aspect_h: int = 16,
-    zoom: float = 0.0,
 ) -> CropPath:
-    """Build a static centred crop path.
-
-    The Phase 1 fallback, and still the correct answer whenever no face is
-    detected in a shot.
-    """
+    """Build a static centred crop path."""
     width, height = target_crop_size(source_width, source_height, aspect_w, aspect_h)
     x = (source_width - width) / 2
     y = (source_height - height) / 2
@@ -199,108 +184,94 @@ def centre_crop(
                 height=height,
                 keyframes=[CropKeyframe(t=0.0, x=x, y=y)],
                 strategy=Strategy.GENERAL,
-                zoom=zoom,
             )
         ],
     )
 
 
-def decimate(
-    keyframes: list[CropKeyframe], *, limit: int = MAX_KEYFRAMES_PER_SEGMENT
-) -> list[CropKeyframe]:
-    """Reduce keyframes to at most ``limit``, keeping the ones that matter.
+def decimate(keyframes: list[CropKeyframe]) -> list[CropKeyframe]:
+    """Drop keyframes that lie on the line between the ones that stay.
 
-    Drops keyframes whose position is within :data:`KEYFRAME_EPSILON_PX` of the
-    straight line between their neighbours, then thins uniformly if still over
-    budget. Endpoints are always preserved.
+    Ramer-Douglas-Peucker: no dropped keyframe is further than
+    :data:`KEYFRAME_EPSILON_PX` from the simplified path.
     """
     if len(keyframes) <= 2:
         return list(keyframes)
 
-    kept: list[CropKeyframe] = [keyframes[0]]
-    for previous, current, following in zip(keyframes, keyframes[1:], keyframes[2:], strict=False):
-        span = following.t - previous.t
-        if span <= 0:
-            continue
-        ratio = (current.t - previous.t) / span
-        predicted_x = previous.x + (following.x - previous.x) * ratio
-        predicted_y = previous.y + (following.y - previous.y) * ratio
-        if (
-            abs(current.x - predicted_x) > KEYFRAME_EPSILON_PX
-            or abs(current.y - predicted_y) > KEYFRAME_EPSILON_PX
-        ):
-            kept.append(current)
-    kept.append(keyframes[-1])
+    first, last = keyframes[0], keyframes[-1]
 
-    if len(kept) <= limit:
-        return kept
+    def distance(frame: CropKeyframe) -> float:
+        ratio = (frame.t - first.t) / (last.t - first.t)
+        return max(
+            abs(frame.x - first.x - (last.x - first.x) * ratio),
+            abs(frame.y - first.y - (last.y - first.y) * ratio),
+        )
 
-    step = len(kept) / (limit - 1)
-    thinned = [kept[min(len(kept) - 1, round(i * step))] for i in range(limit - 1)]
-    thinned.append(kept[-1])
-
-    deduped: list[CropKeyframe] = []
-    for frame in thinned:
-        if not deduped or frame.t > deduped[-1].t:
-            deduped.append(frame)
-    return deduped
+    index = max(range(1, len(keyframes) - 1), key=lambda i: distance(keyframes[i]))
+    if distance(keyframes[index]) <= KEYFRAME_EPSILON_PX:
+        return [first, last]
+    return decimate(keyframes[: index + 1])[:-1] + decimate(keyframes[index:])
 
 
 # --------------------------------------------------------------------------
 # ffmpeg expressions
 # --------------------------------------------------------------------------
 
+#: Switch a moment before the first frame of a shot, so rounding of timestamps can
+#: never show that frame with the framing of the previous shot.
+SWITCH_EARLY_S = 0.002
 
-def axis_expression(keyframes: list[CropKeyframe], axis: str, *, offset_s: float = 0.0) -> str:
-    """Build a piecewise-linear ffmpeg expression for one axis.
 
-    ``offset_s`` is subtracted from keyframe times, which is what makes an
-    expression usable inside a ``trim``-ed segment whose PTS was reset to zero.
+@dataclass
+class _Piece:
+    """From ``start`` on, the value is ``base + slope * (t - origin)``."""
 
-    Preconditions:
-        keyframes are sorted by ``t`` and non-empty; axis is "x" or "y".
+    start: float
+    base: float
+    slope: float = 0.0
+    origin: float = 0.0
+
+    def __str__(self) -> str:
+        if not self.slope:
+            return f"{self.base:.2f}"
+        return f"({self.base:.2f}+{self.slope:.6f}*(t-{self.origin:.4f}))"
+
+
+def _expression(pieces: list[_Piece]) -> str:
+    """Choose the piece for time ``t``.
+
+    A balanced tree, because ffmpeg refuses expressions nested deeper than 100 levels.
     """
-    if not keyframes:
-        return "0"
+    if len(pieces) == 1:
+        return str(pieces[0])
+    middle = len(pieces) // 2
+    left, right = pieces[:middle], pieces[middle:]
+    return f"if(lt(t,{right[0].start:.4f}),{_expression(left)},{_expression(right)})"
 
-    values = [(round(k.t - offset_s, 4), round(getattr(k, axis), 2)) for k in keyframes]
 
-    if len(values) == 1:
-        return str(values[0][1])
-
-    # Built from the last pair backwards so each nested else-branch is the
-    # already-constructed expression for the remaining time.
-    expression = str(values[-1][1])
-    for (t0, v0), (t1, v1) in zip(reversed(values[:-1]), reversed(values[1:]), strict=True):
-        span = t1 - t0
-        if span <= 0:
+def position_expression(path: CropPath, axis: str, *, scale: float = 1.0) -> str:
+    """The left (``x``) or top (``y``) edge of the crop window over time."""
+    pieces: list[_Piece] = []
+    for segment in path.segments:
+        start = max(0.0, segment.start_s - SWITCH_EARLY_S)
+        frames = [(k.t, getattr(k, axis) * scale) for k in segment.keyframes]
+        if segment.fit or segment.is_static:
+            pieces.append(_Piece(start, frames[0][1]))
             continue
-        slope = round((v1 - v0) / span, 6)
-        ramp = f"({v0}+{slope}*(t-{t0}))"
-        expression = f"if(lt(t,{t1}),{ramp},{expression})"
+        if frames[0][0] > start:
+            pieces.append(_Piece(start, frames[0][1]))
+        for (t0, v0), (t1, v1) in zip(frames, frames[1:], strict=False):
+            pieces.append(_Piece(max(t0, start), v0, (v1 - v0) / (t1 - t0), t0))
+        if frames[-1][0] < segment.end_s:
+            pieces.append(_Piece(*frames[-1]))
+    return _expression(pieces)
 
-    return expression
 
-
-def segment_crop_filter(segment: CropSegment, *, relative: bool = True) -> str:
-    """Render one segment's ``crop`` filter.
-
-    ``relative`` reflects whether the segment's PTS has been reset to zero by a
-    preceding ``trim`` — true in the normal multi-segment render path.
-    """
-    offset = segment.start_s if relative else 0.0
-    width, height = segment.width, segment.height
-
-    if segment.is_static or len(segment.keyframes) <= 1:
-        first = segment.keyframes[0] if segment.keyframes else CropKeyframe(0.0, 0.0, 0.0)
-        x_expr, y_expr = str(round(first.x, 2)), str(round(first.y, 2))
-    else:
-        frames = decimate(segment.keyframes)
-        x_expr = axis_expression(frames, "x", offset_s=offset)
-        y_expr = axis_expression(frames, "y", offset_s=offset)
-
-    # Escape commas so the expression survives filtergraph parsing.
-    x_expr = x_expr.replace(",", "\\,")
-    y_expr = y_expr.replace(",", "\\,")
-
-    return f"crop=w={width}:h={height}:x='{x_expr}':y='{y_expr}'"
+def fit_expression(path: CropPath) -> str:
+    """1 while the whole frame is shown, 0 while it is cropped."""
+    return _expression(
+        [
+            _Piece(max(0.0, segment.start_s - SWITCH_EARLY_S), float(segment.fit))
+            for segment in path.segments
+        ]
+    )
