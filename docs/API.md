@@ -102,8 +102,8 @@ interface CaptionStyle { id: string; name: string; builtin: boolean; font: 'Anto
 | `GET /exports/tasks`, `POST /exports/tasks/{id}/cancel` | Poll while a task is active |
 | `GET /caption-styles` → `CaptionStyle[]` | |
 | `GET /ai/providers` → `{name, requires_key, has_key, available, detail_code, models: {id, name}[]}[]` | `detail_code`: `ok`, `no_key`, `bad_key`, `unreachable`, `no_models`, `rate_limited`, `error` |
-| `POST /ai/ollama/pull` `{model}` | SSE: `progress` `{completed, total, status}`, `done`, `failed` |
-| `GET /models` → `Model[]`, `POST /models/{id}/download`, `DELETE /models/{id}` | `Model = {id, kind: 'speech' \| 'face', size_bytes, installed, recommended, download: {progress, error_code} \| null}` |
+| `POST /ai/ollama/pull` `{model}` | SSE: `progress` `{completed, total, status}`, `done`, `failed` `{error_code}` |
+| `GET /models` → `Model[]`, `POST /models/{id}/download`, `DELETE /models/{id}` | `Model = {id, kind: 'speech' \| 'face', size_bytes, installed, recommended, download: {progress, error_code} \| null}`. For speech models `id` is the value of `whisper.model`. A failed download keeps `download` with its `error_code` |
 | `GET /storage` → `{root, free_bytes, media_bytes, work_bytes, exports_bytes, models_bytes}` | |
 
 Job error codes: `rights_required`, `no_speech`, `no_clips`, `model_missing`, `model_download_failed`, `ai_no_key`, `ai_bad_key`, `ai_rate_limited`, `ai_unreachable`, `ai_model_missing`, `ai_refused`, `ai_bad_answer`, `media_missing`, `disk_full`, `ffmpeg_failed`, `internal`.
