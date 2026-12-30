@@ -1,10 +1,9 @@
 import { expect, test, type Page } from '@playwright/test'
 
 import type { TranscriptWord } from '../src/api/clips'
-import { openProject, skipOnboarding } from './helpers'
+import { openProject } from './helpers'
 
 // The tests change the same clips, so they use different ones where it matters.
-test.beforeEach(({ request }) => skipOnboarding(request))
 
 const saved = (page: Page) =>
   expect(page.getByRole('status').filter({ hasText: /^Opgeslagen$/ })).toBeVisible()
@@ -24,9 +23,9 @@ const time = (page: Page) => page.evaluate(() => document.querySelector('video')
 test('plays the clip with captions and stops at its end', async ({ page }) => {
   await openProject(page, 'Ondernemen zonder investeerder')
   await expect.poll(() => page.evaluate(() => document.querySelector('video')?.readyState)).toBe(4)
-  await expect(caption(page).first()).toHaveText('IEDEREEN')
 
   await page.keyboard.press('Space')
+  await expect(preview(page).locator('[data-active]')).toHaveText('IEDEREEN')
   await expect(page.getByRole('button', { name: 'Pauzeren' })).toBeVisible()
   await expect(preview(page).locator('[data-active]')).not.toHaveText('IEDEREEN')
   await page.keyboard.press('Space')
@@ -34,7 +33,7 @@ test('plays the clip with captions and stops at its end', async ({ page }) => {
   await word(page, 'niets.').click()
   await page.getByRole('button', { name: 'Afspelen' }).click()
   await expect(page.getByRole('button', { name: 'Afspelen' })).toBeVisible()
-  // 24.6 is the end of the last word.
+  // The last word ends at 24.6 seconds.
   expect(await time(page)).toBeCloseTo(24.6, 0)
 })
 
@@ -146,7 +145,8 @@ test('approves, exports, and shows the file', async ({ page }) => {
   await expect(clip(page, 2)).toContainText('Goedgekeurd')
   await page.getByRole('button', { name: 'Clip exporteren' }).click()
   await expect(page.getByRole('progressbar')).toBeVisible()
-  await expect(clip(page, 2)).toContainText('Geëxporteerd')
+  // A real export, on a computer that may be busy.
+  await expect(clip(page, 2)).toContainText('Geëxporteerd', { timeout: 50_000 })
   await expect(page.getByRole('button', { name: /^Toon in/ })).toBeVisible()
 })
 
@@ -191,6 +191,16 @@ test('is controlled with the keyboard, with a list of the keys', async ({ page }
   await page.keyboard.press('Escape')
   await expect(help).toBeHidden()
   await expect(clip(page, 1)).toHaveAttribute('aria-current', 'true')
+})
+
+test('waits for a copy that the player can show', async ({ page }) => {
+  let asked = 0
+  await page.route('**/media', (route) =>
+    asked++ ? route.fallback() : route.fulfill({ json: { video_url: null, progress: 0.4 } }),
+  )
+  await openProject(page, 'Ondernemen zonder investeerder')
+  await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '40')
+  await expect(page.locator('video')).toBeVisible()
 })
 
 test('stays quick with three hours of transcript', async ({ page }) => {

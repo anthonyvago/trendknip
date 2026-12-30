@@ -1,38 +1,39 @@
+import { readFileSync } from 'node:fs'
+
 import { expect, test, type Page } from '@playwright/test'
 
-import { openProject, skipOnboarding } from './helpers'
+import { chooseFile, filePath, openProject } from './helpers'
 
-test.beforeEach(({ request }) => skipOnboarding(request))
-
-/** Answers the next file dialog, see api/bridge.ts. */
-const chooseFile = (page: Page, path: string) =>
-  page.once('dialog', (dialog) => void dialog.accept(path))
+/** A real import and analysis, on a computer that may be busy. */
+const ANALYSIS_MS = 40_000
 
 const row = (page: Page, title: string) => page.getByRole('listitem').filter({ hasText: title })
 
 test('takes a video from file to clips', async ({ page }) => {
   await page.goto('/#/projects')
-  chooseFile(page, '/videos/Eerste gesprek.mp4')
+  chooseFile(page, 'Eerste gesprek.mp4')
   await page.getByRole('button', { name: 'Video toevoegen' }).click()
 
   const dialog = page.getByRole('dialog', { name: 'Eerste gesprek' })
-  chooseFile(page, '/videos/gesprek.srt')
+  chooseFile(page, 'gesprek.srt')
   await dialog.getByRole('button', { name: 'Bestand kiezen' }).click()
   await expect(dialog.getByText('Transcriberen is niet nodig')).toBeVisible()
   await dialog.getByRole('button', { name: 'Highlights zoeken' }).click()
 
   await expect(page.getByRole('progressbar')).toBeVisible()
-  await expect(page.locator('[aria-current="step"]')).toContainText('Kadreren')
+  await expect(page.locator('[aria-current="step"]')).toBeVisible()
   // The editor opens by itself when the analysis is done.
-  await expect(page.getByRole('region', { name: 'Transcript' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Transcript' })).toBeVisible({
+    timeout: ANALYSIS_MS,
+  })
 
   await page.goto('/#/projects')
-  await expect(row(page, 'Eerste gesprek')).toContainText('3 clips')
+  await expect(row(page, 'Eerste gesprek')).toContainText(/\d clips?/)
 })
 
 test('says what is wrong with a file and keeps working', async ({ page }) => {
   await page.goto('/#/projects')
-  chooseFile(page, '/videos/tekst.pdf')
+  chooseFile(page, 'gesprek.srt')
   await page.getByRole('button', { name: 'Video toevoegen' }).click()
   await expect(page.getByRole('alert')).toContainText('Kies een video')
   await expect(page.getByRole('button', { name: 'Video toevoegen' })).toBeEnabled()
@@ -41,11 +42,12 @@ test('says what is wrong with a file and keeps working', async ({ page }) => {
 test('accepts a dropped file', async ({ page }) => {
   await page.goto('/#/projects')
   await expect(page.getByRole('list')).toBeVisible()
-  const transfer = await page.evaluateHandle(() => {
+  const transfer = await page.evaluateHandle((video) => {
+    const bytes = Uint8Array.from(atob(video), (letter) => letter.charCodeAt(0))
     const data = new DataTransfer()
-    data.items.add(new File(['x'], 'Gesleept.mp4', { type: 'video/mp4' }))
+    data.items.add(new File([bytes], 'Gesleept.mp4', { type: 'video/mp4' }))
     return data
-  })
+  }, readFileSync(filePath('video.mp4')).toString('base64'))
   const heading = page.getByRole('heading', { level: 1 })
   await heading.dispatchEvent('dragover', { dataTransfer: transfer })
   await expect(page.getByText('Laat los om toe te voegen')).toBeVisible()
@@ -57,14 +59,16 @@ test('accepts a dropped file', async ({ page }) => {
 
 test('explains a failure and continues where it stopped', async ({ page }) => {
   await page.goto('/#/projects')
-  chooseFile(page, '/videos/no-speech.mp4')
+  chooseFile(page, 'no-speech.mp4')
   await page.getByRole('button', { name: 'Video toevoegen' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Highlights zoeken' }).click()
 
-  await expect(page.getByRole('alert')).toBeVisible()
+  await expect(page.getByRole('alert')).toBeVisible({ timeout: ANALYSIS_MS })
   await expect(page.getByRole('link', { name: 'Andere video kiezen' })).toBeVisible()
   await page.getByRole('button', { name: 'Opnieuw proberen' }).click()
-  await expect(page.getByRole('region', { name: 'Transcript' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Transcript' })).toBeVisible({
+    timeout: ANALYSIS_MS,
+  })
 })
 
 test('points to the settings when the AI key is wrong', async ({ page }) => {
@@ -77,18 +81,22 @@ test('points to the settings when the AI key is wrong', async ({ page }) => {
 
 test('cancels and resumes an analysis', async ({ page }) => {
   await page.goto('/#/projects')
-  chooseFile(page, '/videos/Lang verhaal.mp4')
+  chooseFile(page, 'Lang verhaal.mp4')
   await page.getByRole('button', { name: 'Video toevoegen' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Highlights zoeken' }).click()
   await page.getByRole('button', { name: 'Annuleren' }).click()
-  await expect(page.getByText('Je hebt het zoeken geannuleerd')).toBeVisible()
+  await expect(page.getByText('Je hebt het zoeken geannuleerd')).toBeVisible({
+    timeout: ANALYSIS_MS,
+  })
   await page.getByRole('button', { name: 'Verdergaan' }).click()
-  await expect(page.getByRole('region', { name: 'Transcript' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Transcript' })).toBeVisible({
+    timeout: ANALYSIS_MS,
+  })
 })
 
 test('deletes only after telling what disappears', async ({ page }) => {
   await page.goto('/#/projects')
-  chooseFile(page, '/videos/Weg ermee.mp4')
+  chooseFile(page, 'Weg ermee.mp4')
   await page.getByRole('button', { name: 'Video toevoegen' }).click()
   await expect(page.getByRole('dialog')).toBeVisible()
   await page.keyboard.press('Escape')

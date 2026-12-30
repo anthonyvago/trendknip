@@ -1,18 +1,12 @@
-import { expect, type APIRequestContext, type Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
 
-const backend = `http://127.0.0.1:${8737 + Number(process.env.TK_PORT_OFFSET ?? 0)}`
-const headers = { 'X-TrendKnip-Token': 'dev-token-not-secret' }
+import { home } from '../playwright.config'
 
-/** Skip the first start, and use Dutch whatever the computer speaks. */
-export async function skipOnboarding(request: APIRequestContext) {
-  const general = {
-    language: 'nl',
-    terms_accepted_at: '2026-12-30T10:00:00Z',
-    onboarding_done: true,
-  }
-  const response = await request.put(`${backend}/api/settings`, { headers, data: { general } })
-  expect(response.ok()).toBe(true)
-}
+/** Answers the next file dialog, see api/bridge.ts. The files come from tests/e2e_projects.py. */
+export const chooseFile = (page: Page, name: string) =>
+  page.once('dialog', (dialog) => void dialog.accept(filePath(name)))
+
+export const filePath = (name: string) => `${home}/e2e/${name}`
 
 export async function openProject(page: Page, title: string) {
   await page.goto('/#/projects')
