@@ -26,6 +26,9 @@ from .validation import (
     in_past,
 )
 
+#: Too close to its moment, Postiz can publish a post while it is being replaced.
+IMMINENT = timedelta(minutes=2)
+
 #: "Post now" means now. Later than this, the user has to say so again.
 NOW_IS_OVER = timedelta(minutes=10)
 
@@ -43,6 +46,8 @@ def channels() -> list[RemoteChannel]:
 def publish(request: PublishRequest) -> list[Publication]:
     if request.mode == "now" and not request.confirmed:
         raise PublishError("not_confirmed", "Posting right away needs a confirmation.")
+    if request.replaces is not None:
+        return [_replace(request, request.replaces)]
     by_id = {channel.id: channel for channel in channels()}
 
     with sender.lock:
@@ -83,6 +88,48 @@ def _publication(
         own_contribution=request.own_contribution.strip(),
         scheduled_at=request.moment(),
     )
+
+
+def _replace(request: PublishRequest, publication_id: str) -> Publication:
+    """Send a changed version, once the earlier post is certainly gone.
+
+    The API of Postiz has no documented way to change a post. The new version is a new
+    publication, so a lost request of the earlier one is never taken for it.
+    """
+    with _claimed(publication_id):
+        old = get(publication_id)
+        item = request.items[0]
+        same = (item.clip_id, item.integration_id) == (old.clip_id, old.integration_id)
+        if len(request.items) > 1 or not same:
+            raise PublishError("invalid_request", "A post keeps its clip and its channel.")
+
+        client = connect()
+        channels = client.channels()
+        problems = find_problems(request, channels)
+        if problems:
+            raise ValidationFailed(problems)
+        channel = next(c for c in channels if c.id == item.integration_id)
+        new = _publication(request, item, channel, new_id())
+        if new.export_id and new.export_id == old.export_id:
+            new.media_id, new.media_path = old.media_id, old.media_path
+
+        _make_room(client, old, request.accept)
+        with sender.lock:
+            publish_store.replace(old.id, new)
+            sender.claim([new.id])
+            sender.start([new.id])
+        return new
+
+
+def _make_room(client: PostizClient, old: Publication, accept: Collection[str]) -> None:
+    """Delete the post of a publication in Postiz, unless it is or may go online."""
+    post = _look_again(client, old, accept) if _may_exist(old) else None
+    _refuse_published(old.id)
+    if post is None:
+        return
+    if post.state == "QUEUE" and post.publishDate <= datetime.now(UTC) + IMMINENT:
+        raise PublishError("being_published", "Postiz is publishing this post.")
+    _delete_remote(client, old, post)
 
 
 def retry(publication_id: str, accept: Collection[str] = ()) -> Publication:

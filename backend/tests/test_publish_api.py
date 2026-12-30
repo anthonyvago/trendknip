@@ -6,6 +6,7 @@ import json
 import time
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -120,7 +121,7 @@ def test_publish_and_follow(client: TestClient, fake_postiz: FakePostiz) -> None
 
     assert found["status"] == "scheduled"
     assert (found["progress"], found["error_code"], found["retry_at"]) == (None, None, None)
-    assert "own_contribution" not in found
+    assert (found["settings"], found["own_contribution"]) == (YOUTUBE["settings"], "")
     assert "media_path" not in found
 
 
@@ -336,3 +337,44 @@ def test_what_was_being_sent_is_stopped_when_the_real_server_starts(
 
     assert stopped is not None
     assert (stopped.status, stopped.error_code) == ("failed", "interrupted")
+
+
+class TestExportedVideo:
+    def test_plays_the_file_that_is_published(self, client: TestClient) -> None:
+        export = store.list_exports(make_clip().id)[0]
+
+        url = client.get(f"/api/exports/{export.id}/media").json()["video_url"]
+
+        assert client.get(url).content == Path(export.path).read_bytes()
+        assert client.get(f"/media/export/{export.id}").status_code == 403
+
+    @pytest.mark.parametrize("problem", ["outside", "link", "replaced", "gone"])
+    def test_never_another_file(self, client: TestClient, tmp_path: Path, problem: str) -> None:
+        clip = make_clip()
+        export = store.list_exports(clip.id)[0]
+        file = Path(export.path)
+        private = tmp_path / "private.mp4"
+        private.write_bytes(file.read_bytes())
+        if problem == "outside":
+            export = store.create_export(replace(export, id="outside", path=str(private)))
+        elif problem == "replaced":
+            file.write_bytes(b"something else")
+        else:
+            file.unlink()
+            if problem == "link":
+                file.symlink_to(private)
+
+        signed = client.app.state.security.sign(f"/media/export/{export.id}")  # type: ignore[attr-defined]
+
+        assert code(client.get(f"/api/exports/{export.id}/media")) == "media_missing"
+        assert client.get(signed).status_code == 404
+
+    def test_a_folder_the_user_chose(self, client: TestClient, tmp_path: Path) -> None:
+        export = store.list_exports(make_clip().id)[0]
+        chosen = tmp_path / "Mijn clips"
+        chosen.mkdir()
+        moved = Path(export.path).rename(chosen / "clip.mp4")
+        export = store.create_export(replace(export, id="chosen", path=str(moved)))
+        client.put("/api/settings", json={"export": {"directory": str(chosen)}})
+
+        assert client.get(f"/api/exports/{export.id}/media").status_code == 200
