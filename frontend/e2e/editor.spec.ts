@@ -244,5 +244,6 @@ test('says so when automatic framing is not possible', async ({ page }) => {
   await expect(panel.getByRole('status')).toHaveCount(0)
   await panel.getByText('Automatisch', { exact: true }).click()
   await expect(panel.getByRole('status')).toContainText('kan nu geen gezichten zoeken')
-  if (process.env.TK_SHOT) await page.screenshot({ path: process.env.TK_SHOT })
+  // A request can still be under way when the test ends.
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
 })
