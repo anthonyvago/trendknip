@@ -233,7 +233,7 @@ Standaard-runners zijn gratis voor openbare repo's. In een privérepo kost macOS
 | Backend | Python 3.12, FastAPI | De AI- en videobibliotheken zijn er in Python. Rust zou alles opnieuw vragen. |
 | Database | SQLite in WAL-modus | Een databaseserver is onnodig voor één gebruiker |
 | Transcriptie | faster-whisper | Zie 7.3 voor snelheid op de Mac |
-| Kadrering | MediaPipe FaceLandmarker en PySceneDetect | Zit in de basiscode |
+| Kadrering | MediaPipe FaceLandmarker en de beeldwisselherkenning van FFmpeg | MediaPipe zit in de basiscode. PySceneDetect vond bij onze tests geen beeldwissels, en FFmpeg geeft het exacte tijdstip |
 | Voortgang | Server-Sent Events | WebSockets zijn hier niet nodig |
 
 Python blijft op 3.12, omdat de basiscode `>=3.11,<3.13` eist [2].

@@ -79,13 +79,6 @@ class JobWorkspace:
     def silences(self) -> Path:
         return self.root / "silences.json"
 
-    @property
-    def captions_dir(self) -> Path:
-        return self.root / "captions"
-
-    def crop_path(self, clip_id: str) -> Path:
-        return self.root / "crops" / f"{clip_id}.json"
-
 
 class PipelineRunner:
     """Executes one job."""
