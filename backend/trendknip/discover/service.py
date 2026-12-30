@@ -25,6 +25,7 @@ from .youtube import Category, Channel, YouTube, YouTubeError
 log = logging.getLogger(__name__)
 
 SECRET = "youtube_api_key"  # noqa: S105 - the name of the key, not the key
+OUT_OF_QUOTA = "quota_exceeded"
 TICK_S = 20
 #: Topics show what was watched most among videos of the last week.
 TOPIC_WINDOW = timedelta(days=7)
@@ -32,8 +33,10 @@ TOPIC_WINDOW = timedelta(days=7)
 OFFLINE_RETRY = timedelta(minutes=5)
 #: A stored time further ahead than this comes from a clock that was wrong.
 CLOCK_SLACK = timedelta(minutes=1)
-#: Saved videos refreshed per sync, five calls at most.
+#: Saved videos refreshed at a time, five calls at most.
 REFRESH_LIMIT = 250
+#: Videos that no longer exist are asked for every time, so not too often.
+REFRESH_PAUSE = timedelta(hours=6)
 #: For the lists of countries and categories.
 LIST_CACHE = timedelta(days=1)
 
@@ -49,7 +52,12 @@ class Discover:
         self._writing: asyncio.Future[None] | None = None
         #: Source ID -> asked for by the user.
         self._waiting: dict[str, bool] = {}
+        #: The sources of the current round, and those that still need their turn.
         self._active: set[str] = set()
+        self._unfinished: dict[str, bool] = {}
+        #: No sync starts while this is held.
+        self._changing = asyncio.Lock()
+        self._kept_refreshed_at: datetime | None = None
         self._offline_since: datetime | None = None
         self._categories: dict[tuple[str, str], tuple[datetime, list[Category]]] = {}
         self._regions: tuple[datetime, list[str]] | None = None
@@ -93,11 +101,12 @@ class Discover:
         if self.syncing or self._waiting_for_connection():
             return
         due = await asyncio.to_thread(self._due_sources)
-        if not due:
+        if not due and not await asyncio.to_thread(self._kept_is_due):
             return
         has_key = await asyncio.to_thread(config.get_secret, SECRET) is not None
         if has_key:
             self.request_sync(due, manual=False)
+            self._start_sync()
 
     # -- planning ----------------------------------------------------------
 
@@ -122,12 +131,33 @@ class Discover:
         if source.last_attempt_at is None:
             return now
         last = datetime.fromisoformat(source.last_attempt_at)
-        return now if last > now + CLOCK_SLACK else last + interval
+        if last > now + CLOCK_SLACK:
+            return now
+        # More attempts today are pointless, and at midnight there is new quota.
+        return planning.resets_at(last) if source.last_error == OUT_OF_QUOTA else last + interval
 
     def _due_sources(self) -> list[str]:
         sources = feed_store.list_sources(enabled_only=True)
         interval, now = self._interval(sources), self._clock()
         return [s.id for s in sources if self._next_attempt(s, interval, now) <= now]
+
+    def current_error(self, source: FeedSource) -> str | None:
+        """The last error, unless it was about the quota of an earlier day."""
+        if source.last_error == OUT_OF_QUOTA and source.last_attempt_at:
+            last = datetime.fromisoformat(source.last_attempt_at)
+            if planning.pacific_day(last) != planning.pacific_day(self._clock()):
+                return None
+        return source.last_error
+
+    def _kept_is_due(self) -> bool:
+        """Whether saved videos or hidden channels are about to expire. Needed next to
+        the syncs of the sources, because the user can pause or delete all of those."""
+        now, last = self._clock(), self._kept_refreshed_at
+        if last and timedelta(0) <= now - last < REFRESH_PAUSE:
+            return False
+        return bool(
+            feed_store.marks_to_refresh(now, 1) or feed_store.hidden_channels_to_refresh(now, 1)
+        )
 
     def next_sync_at(self, sources: list[FeedSource]) -> datetime | None:
         """When the next enabled source is due."""
@@ -146,8 +176,28 @@ class Discover:
         for source_id in source_ids:
             if source_id not in self._active:
                 self._waiting[source_id] = manual or self._waiting.get(source_id, False)
-        if self._waiting and not self.syncing:
+        if self._waiting:
+            self._start_sync()
+
+    def _start_sync(self) -> None:
+        if not self.syncing and not self._changing.locked():
             self._sync = asyncio.create_task(self._run_sync())
+
+    async def change[**P, T](
+        self, function: Callable[P, T], *args: P.args, **kwargs: P.kwargs
+    ) -> T:
+        """Change what sources ask for. A running sync still has the old question, so it
+        stops first, and what it had not finished runs again afterwards."""
+        unfinished: dict[str, bool] = {}
+        try:
+            async with self._changing:
+                unfinished = self._unfinished | self._waiting
+                await self._stop_sync()
+                return await asyncio.to_thread(function, *args, **kwargs)
+        finally:
+            for source_id, manual in unfinished.items():
+                self.request_sync([source_id], manual=manual)
+            self.request_sync([], manual=False)  # what was asked for in the meantime
 
     async def wait(self) -> None:
         """Wait until no sync is running."""
@@ -155,15 +205,17 @@ class Discover:
             await asyncio.wait([self._sync])
 
     async def _run_sync(self) -> None:
-        while self._waiting:
+        while True:
             round_, self._waiting = self._waiting, {}
-            self._active = set(round_)
+            self._active, self._unfinished = set(round_), dict(round_)
             try:
                 await self._sync_round(round_)
             except Exception:
                 log.exception("A sync of the feed stopped.")
             finally:
-                self._active = set()
+                self._active, self._unfinished = set(), {}
+            if not self._waiting:
+                return
 
     async def _write[**P](
         self, function: Callable[P, None], *args: P.args, **kwargs: P.kwargs
@@ -190,11 +242,12 @@ class Discover:
             for source in sources:
                 error = stopped
                 if source.kind == "topic" and not searches_left:
-                    error = YouTubeError("quota_exceeded", "search")
+                    error = YouTubeError(OUT_OF_QUOTA, "search")
                 if error is None:
                     error = await self._sync_source(http, key, source, settings, round_[source.id])
                 if error is None:
                     self._offline_since = None
+                    self._unfinished.pop(source.id, None)
                     continue
                 await self._write(
                     feed_store.source_failed,
@@ -203,13 +256,14 @@ class Discover:
                     # Offline sources stay due.
                     None if error.code == "offline" else self._clock(),
                 )
+                self._unfinished.pop(source.id, None)
                 if error.code == "offline":
                     self._offline_since = self._clock()
-                if error.code == "quota_exceeded" and error.bucket == "search":
+                if error.code == OUT_OF_QUOTA and error.bucket == "search":
                     searches_left = False
-                elif error.code == "quota_exceeded" or error.code in youtube.FATAL:
+                elif error.code == OUT_OF_QUOTA or error.code in youtube.FATAL:
                     stopped = error
-            if stopped is None:
+            if stopped is None and await asyncio.to_thread(self._kept_is_due):
                 await self._refresh_kept(YouTube(http, key, Budget(False, self._clock)))
 
     async def _sync_source(
@@ -253,7 +307,7 @@ class Discover:
 
     async def _refresh_kept(self, client: YouTube) -> None:
         """Refresh saved videos and hidden channels before their 30 days are over."""
-        now = self._clock()
+        now = self._kept_refreshed_at = self._clock()
         try:
             ids = await asyncio.to_thread(feed_store.marks_to_refresh, now, REFRESH_LIMIT)
             if ids:
@@ -270,6 +324,9 @@ class Discover:
                 )
         except YouTubeError as exc:
             log.warning("Refreshing saved videos failed: %s", exc.code)
+            if exc.code == "offline":
+                self._offline_since = now
+                self._kept_refreshed_at = None
 
     # -- questions from the interface --------------------------------------
 
@@ -318,12 +375,17 @@ class Discover:
         self._regions = (self._clock(), regions)
         return regions
 
+    async def region_changed(self) -> None:
+        """Call this after saving another region in the settings."""
+        await self.change(feed_store.region_changed)
+
     async def delete_all(self) -> None:
         """Remove everything that came from YouTube, also from a sync that is running."""
-        await self._stop_sync()
         self._categories.clear()
         self._regions = None
-        await asyncio.to_thread(feed_store.delete_all, self._clock())
+        async with self._changing:
+            await self._stop_sync()
+            await asyncio.to_thread(feed_store.delete_all, self._clock())
 
 
 feed_service = Discover()

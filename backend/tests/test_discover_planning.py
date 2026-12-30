@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -96,13 +96,19 @@ class TestBudget:
         assert Budget(False, lambda: self.now).take("search")
 
     def test_a_call_that_never_left_is_returned(self, initialised_db: int) -> None:
-        budget = Budget(True, lambda: self.now)
+        # Taken just before midnight in California, returned just after.
+        moment = [datetime(2026, 6, 2, 6, 59, 59, tzinfo=UTC)]
+        budget = Budget(True, lambda: moment[0])
+        day = budget.take("search")
+        assert day == "2026-06-01"
+        moment[0] += timedelta(seconds=2)
         budget.take("search")
-        budget.give_back("search")
+        budget.give_back("search", day)
         assert feed_store.quota_used("2026-06-01")["search"] == 0
+        assert feed_store.quota_used("2026-06-02")["search"] == 1
 
     def test_simultaneous_calls_cannot_pass_the_limit(self, initialised_db: int) -> None:
         budget = Budget(False, lambda: self.now)
         with ThreadPoolExecutor(8) as pool:
-            taken = list(pool.map(lambda _: budget.take("search"), range(120)))
-        assert sum(taken) == 80
+            taken = [day for day in pool.map(lambda _: budget.take("search"), range(120)) if day]
+        assert len(taken) == 80

@@ -207,7 +207,10 @@ def parse_channel_reference(text: str) -> dict[str, str] | None:
     """
     text = unquote(text.strip())
     if "/" in text:
-        parts = urlsplit(text if "://" in text else f"https://{text}")
+        try:
+            parts = urlsplit(text if "://" in text else f"https://{text}")
+        except ValueError:
+            return None
         if (parts.hostname or "").removeprefix("www.").removeprefix("m.") != "youtube.com":
             return None
         segments = [segment for segment in parts.path.split("/") if segment]
@@ -239,7 +242,8 @@ class YouTube:
         self, path: str, params: dict[str, str | int], bucket: Bucket = "general"
     ) -> dict[str, Any]:
         # Before the call: Google also charges for requests that fail.
-        if not await asyncio.to_thread(self._budget.take, bucket):
+        day = await asyncio.to_thread(self._budget.take, bucket)
+        if day is None:
             raise YouTubeError("quota_exceeded", bucket)
         try:
             response = await self._http.get(
@@ -247,7 +251,7 @@ class YouTube:
             )
         except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
             # Nothing reached Google, so nothing was charged.
-            await asyncio.to_thread(self._budget.give_back, bucket)
+            await asyncio.to_thread(self._budget.give_back, bucket, day)
             raise YouTubeError("offline", bucket) from exc
         except httpx.HTTPError as exc:
             raise YouTubeError("offline", bucket) from exc

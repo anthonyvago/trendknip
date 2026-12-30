@@ -10,6 +10,7 @@ from pydantic import ValidationError
 
 from .. import config
 from ..discover import planning
+from ..discover.service import feed_service
 from .errors import api_error, too_many_topics
 from .schemas import SecretIn
 
@@ -66,6 +67,8 @@ async def put_settings(payload: dict[str, Any]) -> dict[str, Any]:
             raise too_many_topics(exc) from exc
 
     await asyncio.to_thread(config.save, settings)
+    if settings.discover.region != current.discover.region:
+        await feed_service.region_changed()
     return await asyncio.to_thread(_settings_out, settings)
 
 
