@@ -22,7 +22,10 @@ from .api import api_router
 from .db import feed_store
 from .discover import planning
 from .discover.service import feed_service
+from .importers.files import remove_leftovers
 from .jobs.events import broker
+from .jobs.exports import exports
+from .jobs.previews import previews
 from .jobs.queue import queue
 from .security import TOKEN_HEADER, Security, SecurityMiddleware
 
@@ -39,6 +42,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # Before the first answer, so data that expired while the app was closed is never shown.
     feed_store.cleanup(planning.now_utc())
     broker.bind_loop(asyncio.get_running_loop())
+    remove_leftovers()
+    exports.start()
+    previews.start()
 
     # Running without a worker makes API tests deterministic: jobs stay queued
     # instead of racing off.
@@ -52,6 +58,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         yield
     finally:
         await feed_service.stop()
+        await asyncio.to_thread(exports.stop)
+        await asyncio.to_thread(previews.stop)
         if worker_enabled:
             await queue.stop()
 

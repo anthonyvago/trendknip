@@ -1,26 +1,28 @@
-"""Caption generation — word timings to burned-in ASS subtitles.
+"""Caption generation: word timings to burned-in ASS subtitles.
 
-Word grouping decides readability; ASS styling decides whether it looks like a
-real short or like a subtitle track. Four presets cover the range from
-attention-grabbing to professional.
+The interface draws the same captions in CSS, from the same style. The geometry both
+sides follow is described at ``CaptionStyle`` in docs/API.md.
 
-Per-word animation (Bold Pop, Boxed) is done by emitting one Dialogue event per
-word, each showing the whole caption group with the active word overridden.
-That's how libass does word highlighting — there's no per-glyph timeline — and
-it's why event counts look high relative to word counts.
+Per-word animation is done by emitting one event per word, each showing the whole
+caption group with the active word changed. That is how libass does word
+highlighting, and why there are about as many events as words.
 """
 
 from __future__ import annotations
 
-import logging
-from dataclasses import dataclass, field
+import re
+import shutil
+import struct
+from dataclasses import dataclass, field, replace
+from functools import lru_cache
+from itertools import zip_longest
 from pathlib import Path
+from typing import Literal
 
 import pysubs2
+from pydantic import BaseModel, Field, computed_field
 
 from .transcript import Word
-
-log = logging.getLogger(__name__)
 
 FONT_DIR = Path(__file__).resolve().parent.parent / "assets" / "fonts"
 
@@ -30,149 +32,132 @@ DEFAULT_MAX_WORDS = 4
 #: A pause longer than this ends a caption group regardless of word count.
 DEFAULT_MAX_GAP_S = 0.4
 
-#: Reference canvas. Styles are authored against this and scaled to the real
-#: output size, so a preset looks identical at 9:16, 1:1, and 16:9.
+#: Outline and shadow widths are pixels at this frame height.
 REFERENCE_HEIGHT = 1920
+#: Space left and right of the text, as a fraction of the frame height.
+SIDE_MARGIN = 0.03
+#: Space around the text inside a box, as a fraction of the font size.
+BOX_PADDING = 0.12
+
+_HEX = r"^#[0-9A-Fa-f]{6}$"
 
 
-def hex_to_ass(colour: str, alpha: int = 0) -> pysubs2.Color:
-    """Convert ``#RRGGBB`` to a pysubs2 colour.
-
-    ASS stores colours as ``&HAABBGGRR`` — alpha first, then reversed RGB.
-    pysubs2 handles the byte order; we only translate from hex.
-    """
-    r, g, b = _rgb(colour)
-    return pysubs2.Color(r, g, b, alpha)
+class CaptionBox(BaseModel):
+    color: str = Field(pattern=_HEX)
+    opacity: float = Field(ge=0, le=1)
 
 
-def _rgb(colour: str) -> tuple[int, int, int]:
-    value = colour.lstrip("#")
-    if len(value) != 6:
-        raise ValueError(f"Expected #RRGGBB, got {colour!r}")
-    return tuple(int(value[i : i + 2], 16) for i in (0, 2, 4))  # type: ignore[return-value]
+class CaptionStyle(BaseModel):
+    """How captions look. The fields are explained in docs/API.md."""
 
-
-def ass_colour_override(colour: str) -> str:
-    r"""Format ``#RRGGBB`` as an inline ASS colour value, e.g. ``&H00E5FF&``.
-
-    Inline ``\c`` overrides take the raw ``&HBBGGRR&`` form — reversed byte
-    order and no alpha component, unlike the style-level colour fields.
-    """
-    r, g, b = _rgb(colour)
-    return f"&H{b:02X}{g:02X}{r:02X}&"
-
-
-@dataclass
-class CaptionStyle:
-    """A caption preset."""
-
-    key: str
-    label: str
-    description: str
-
-    font: str = "Anton"
-    font_file: str = "Anton-Regular.ttf"
-    #: Font size as a fraction of frame height, so presets scale across ratios.
-    size_ratio: float = 0.058
-    primary: str = "#FFFFFF"
-    #: Colour of the currently-spoken word. None disables per-word highlighting.
-    accent: str | None = "#FFE500"
-    outline: str = "#000000"
-    outline_width: float = 4.0
-    shadow: float = 0.0
-    bold: bool = True
+    id: str
+    name: str
+    builtin: bool = False
+    font: Literal["Anton", "Inter", "Archivo"] = "Anton"
+    size: float = Field(default=0.058, gt=0, le=0.5)
+    primary: str = Field(default="#FFFFFF", pattern=_HEX)
+    accent: str | None = Field(default="#FFE500", pattern=_HEX)
+    outline: str = Field(default="#000000", pattern=_HEX)
+    outline_width: float = Field(default=4.0, ge=0)
+    shadow: float = Field(default=0.0, ge=0)
+    bold: bool = False
     all_caps: bool = True
-    #: Distance from the bottom of the frame, as a fraction of height.
-    margin_v_ratio: float = 0.24
-    max_words: int = DEFAULT_MAX_WORDS
-    #: "none" | "scale" | "karaoke"
-    animation: str = "scale"
-    #: Percentage the active word grows to. Only used when animation is "scale".
-    scale_percent: int = 118
-    #: Opaque background box behind the text (ASS BorderStyle 3).
-    boxed: bool = False
-    box_colour: str = "#000000"
-    box_alpha: int = 40
+    position: float = Field(default=0.24, ge=0, le=1)
+    words_per_line: int = Field(default=DEFAULT_MAX_WORDS, ge=1)
+    animation: Literal["none", "scale", "karaoke"] = "scale"
+    scale_percent: int = Field(default=118, ge=100)
+    box: CaptionBox | None = None
 
+    @computed_field  # type: ignore[prop-decorator]
     @property
-    def font_path(self) -> Path:
-        return FONT_DIR / self.font_file
+    def css_font_scale(self) -> float:
+        return css_font_scale(self.font)
+
+
+@lru_cache
+def css_font_scale(font: str) -> float:
+    """Em size divided by libass font size.
+
+    CSS makes the em square as large as the font size. libass, like Windows, makes
+    the ascent plus descent from the OS/2 table that large.
+    """
+    data = (FONT_DIR / f"{font}-Regular.ttf").read_bytes()
+    tables = {}
+    for index in range(struct.unpack_from(">H", data, 4)[0]):
+        tag, _, offset, _ = struct.unpack_from(">4sIII", data, 12 + index * 16)
+        tables[tag] = offset
+    (units_per_em,) = struct.unpack_from(">H", data, tables[b"head"] + 18)
+    ascent, descent = struct.unpack_from(">HH", data, tables[b"OS/2"] + 74)
+    return round(units_per_em / (ascent + descent), 6)
 
 
 PRESETS: dict[str, CaptionStyle] = {
-    "bold_pop": CaptionStyle(
-        key="bold_pop",
-        label="Bold Pop",
-        description="Chunky white with a heavy outline; the spoken word grows and turns yellow.",
-        font="Anton",
-        font_file="Anton-Regular.ttf",
-        size_ratio=0.062,
-        primary="#FFFFFF",
-        accent="#FFE500",
-        outline_width=5.0,
-        all_caps=True,
-        animation="scale",
-        scale_percent=118,
-        max_words=4,
-    ),
-    "karaoke_fill": CaptionStyle(
-        key="karaoke_fill",
-        label="Karaoke Fill",
-        description="Words fill with colour exactly as they're spoken.",
-        font="Anton",
-        font_file="Anton-Regular.ttf",
-        size_ratio=0.058,
-        primary="#FFFFFF",
-        accent="#31E981",
-        outline_width=4.0,
-        all_caps=True,
-        animation="karaoke",
-        max_words=5,
-    ),
-    "clean_lower": CaptionStyle(
-        key="clean_lower",
-        label="Clean Lower",
-        description="Minimal lower third, no animation. For talks and professional cuts.",
-        font="Inter",
-        font_file="Inter-Variable.ttf",
-        size_ratio=0.034,
-        primary="#FFFFFF",
-        accent=None,
-        outline_width=2.0,
-        shadow=1.0,
-        bold=False,
-        all_caps=False,
-        margin_v_ratio=0.10,
-        animation="none",
-        max_words=8,
-    ),
-    "boxed": CaptionStyle(
-        key="boxed",
-        label="Boxed",
-        description="High-contrast text on a solid block. Readable on any footage.",
-        font="Anton",
-        font_file="Anton-Regular.ttf",
-        size_ratio=0.052,
-        primary="#FFFFFF",
-        accent="#FF4D4D",
-        outline_width=0.0,
-        all_caps=True,
-        animation="scale",
-        scale_percent=112,
-        max_words=4,
-        boxed=True,
-        box_colour="#000000",
-        box_alpha=30,
-    ),
+    style.id: style
+    for style in (
+        # White with a heavy outline; the spoken word grows and turns yellow.
+        CaptionStyle(id="bold_pop", name="Bold Pop", builtin=True, size=0.062, outline_width=5),
+        # Words fill with colour as they are spoken.
+        CaptionStyle(
+            id="karaoke_fill",
+            name="Karaoke Fill",
+            builtin=True,
+            accent="#31E981",
+            animation="karaoke",
+            words_per_line=5,
+        ),
+        # A quiet lower third for talks.
+        CaptionStyle(
+            id="clean_lower",
+            name="Clean Lower",
+            builtin=True,
+            font="Inter",
+            size=0.034,
+            accent=None,
+            outline_width=2,
+            shadow=1,
+            all_caps=False,
+            position=0.10,
+            animation="none",
+            words_per_line=8,
+        ),
+        # Text on a block, readable on any footage. The spoken word only changes
+        # colour, because a growing word would make the block wobble.
+        CaptionStyle(
+            id="boxed",
+            name="Boxed",
+            builtin=True,
+            size=0.052,
+            accent="#FF4D4D",
+            outline_width=0,
+            scale_percent=100,
+            box=CaptionBox(color="#000000", opacity=0.88),
+        ),
+    )
 }
+
 
 DEFAULT_STYLE = "bold_pop"
 
+#: Start of the ids of styles the user made.
+USER_PREFIX = "user-"
 
-def get_style(key: str) -> CaptionStyle:
-    style = PRESETS.get(key)
+
+class UnknownStyle(ValueError):
+    """There is no caption style with this id."""
+
+
+def list_styles() -> list[CaptionStyle]:
+    return list(PRESETS.values())
+
+
+def get_style(style_id: str) -> CaptionStyle:
+    """The single way to look up a style.
+
+    A style the user removed gives the default one, so its clips can still be exported.
+    """
+    style = PRESETS.get(DEFAULT_STYLE if style_id.startswith(USER_PREFIX) else style_id)
     if style is None:
-        raise ValueError(f"Unknown caption style {key!r}. Available: {', '.join(PRESETS)}")
+        raise UnknownStyle(f"Unknown caption style {style_id!r}.")
     return style
 
 
@@ -240,6 +225,32 @@ def group_words(
 
 STYLE_NAME = "TrendKnip"
 
+#: Breaks up a backslash and the letter after it, without showing anything.
+WORD_JOINER = "\u2060"
+
+_CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029]+")
+
+
+def clean_text(text: str) -> str:
+    """One line without control characters, which could end a line in a subtitle file."""
+    return " ".join(_CONTROL.sub(" ", text).split())
+
+
+def escape_ass(text: str) -> str:
+    """Make sure a word is shown as it is and never read as an ASS override tag."""
+    return (
+        clean_text(text).replace("\\", "\\" + WORD_JOINER).replace("{", "\\{").replace("}", "\\}")
+    )
+
+
+def _colour(value: str, *, opacity: float = 1.0) -> pysubs2.Color:
+    r, g, b = _rgb(value)
+    return pysubs2.Color(r, g, b, round((1 - opacity) * 255))
+
+
+def _rgb(value: str) -> tuple[int, int, int]:
+    return int(value[1:3], 16), int(value[3:5], 16), int(value[5:7], 16)
+
 
 def build_ass(
     words: list[Word],
@@ -248,11 +259,12 @@ def build_ass(
     width: int,
     height: int,
     time_offset_s: float = 0.0,
+    position: float | None = None,
 ) -> pysubs2.SSAFile:
-    """Build an ASS subtitle file for a clip.
+    """Build the captions of one clip.
 
-    ``time_offset_s`` is subtracted from every timestamp, so absolute transcript
-    times become clip-relative ones.
+    ``time_offset_s`` is subtracted from every timestamp, so absolute transcript times
+    become clip-relative ones. ``position`` replaces the position of the style.
 
     Preconditions:
         words are in chronological order and carry start/end timings.
@@ -262,45 +274,60 @@ def build_ass(
     subs.info["PlayResY"] = str(height)
     subs.info["ScaledBorderAndShadow"] = "yes"
     subs.info["WrapStyle"] = "0"
+    subs.styles[STYLE_NAME] = _build_ass_style(
+        style, height=height, position=style.position if position is None else position
+    )
 
-    scale = height / REFERENCE_HEIGHT
-    subs.styles[STYLE_NAME] = _build_ass_style(style, height=height, scale=scale)
-
-    groups = group_words(words, max_words=style.max_words)
-
-    for group in groups:
+    for group in group_words(_without_overlap(words), max_words=style.words_per_line):
         if style.animation == "karaoke":
             subs.events.append(_karaoke_event(group, style, time_offset_s))
-        elif style.animation == "scale" and style.accent:
+        elif style.animation == "scale":
             subs.events.extend(_per_word_events(group, style, time_offset_s))
         else:
             subs.events.append(_static_event(group, style, time_offset_s))
-
     return subs
 
 
-def _build_ass_style(style: CaptionStyle, *, height: int, scale: float) -> pysubs2.SSAStyle:
-    ass_style = pysubs2.SSAStyle()
-    ass_style.fontname = style.font
-    ass_style.fontsize = round(height * style.size_ratio)
-    ass_style.primarycolor = hex_to_ass(style.primary)
-    ass_style.secondarycolor = hex_to_ass(style.accent or style.primary)
-    ass_style.outlinecolor = hex_to_ass(style.outline)
-    ass_style.backcolor = hex_to_ass(style.box_colour, alpha=style.box_alpha)
-    ass_style.bold = style.bold
-    ass_style.outline = style.outline_width * scale
-    ass_style.shadow = style.shadow * scale
-    # BorderStyle 3 draws an opaque box using backcolor instead of an outline.
-    ass_style.borderstyle = 3 if style.boxed else 1
-    ass_style.alignment = pysubs2.Alignment.BOTTOM_CENTER
-    ass_style.marginv = round(height * style.margin_v_ratio)
-    ass_style.marginl = ass_style.marginr = round(height * 0.03)
-    return ass_style
+def _without_overlap(words: list[Word]) -> list[Word]:
+    """End each word before the next one starts: libass would stack two captions."""
+    return [
+        replace(word, end=min(word.end, following.start)) if following else word
+        for word, following in zip_longest(words, words[1:])
+    ]
+
+
+def _build_ass_style(style: CaptionStyle, *, height: int, position: float) -> pysubs2.SSAStyle:
+    scale = height / REFERENCE_HEIGHT
+    font_size = height * style.size
+    ass = pysubs2.SSAStyle()
+    ass.fontname = style.font
+    ass.fontsize = round(font_size, 2)
+    ass.primarycolor = _colour(style.primary)
+    if style.animation == "karaoke":
+        # ASS shows the secondary colour until a word is spoken, then the primary.
+        ass.primarycolor = _colour(style.accent or style.primary)
+        ass.secondarycolor = _colour(style.primary)
+    ass.outlinecolor = _colour(style.outline)
+    ass.bold = style.bold
+    ass.outline = style.outline_width * scale
+    if style.box:
+        # Style 4 is one block behind the whole caption, with the shadow as padding.
+        # Style 3 draws a block per word, and those overlap visibly.
+        ass.borderstyle = 4
+        ass.backcolor = _colour(style.box.color, opacity=style.box.opacity)
+        ass.shadow = round(font_size * BOX_PADDING, 2)
+    else:
+        ass.borderstyle = 1
+        ass.backcolor = _colour("#000000", opacity=0.5)
+        ass.shadow = style.shadow * scale
+    ass.alignment = pysubs2.Alignment.BOTTOM_CENTER
+    ass.marginv = round(height * position)
+    ass.marginl = ass.marginr = round(height * SIDE_MARGIN)
+    return ass
 
 
 def _text_of(word: Word, style: CaptionStyle) -> str:
-    text = word.text.strip()
-    return text.upper() if style.all_caps else text
+    return escape_ass(word.text.upper() if style.all_caps else word.text)
 
 
 def _event(start_s: float, end_s: float, text: str, offset: float) -> pysubs2.SSAEvent:
@@ -318,52 +345,36 @@ def _static_event(group: CaptionGroup, style: CaptionStyle, offset: float) -> py
 
 
 def _karaoke_event(group: CaptionGroup, style: CaptionStyle, offset: float) -> pysubs2.SSAEvent:
-    r"""Build a ``\kf`` karaoke line.
-
-    ``\kf`` sweeps the fill across each word over its own duration; durations
-    are in centiseconds, which is the unit ASS karaoke tags use.
-    """
+    r"""Build a line with ``\kf`` tags: each word fills over its own duration, in centiseconds."""
     parts: list[str] = []
     for index, word in enumerate(group.words):
-        duration_cs = max(1, round(word.duration * 100))
-        # Roll the inter-word gap into the preceding word so the sweep stays
-        # locked to the audio instead of drifting late across the line.
-        if index + 1 < len(group.words):
-            gap = group.words[index + 1].start - word.end
-            if 0 < gap < 0.5:
-                duration_cs += round(gap * 100)
+        # Up to the start of the next word, so the fill stays in step with the audio.
+        last = index + 1 == len(group.words)
+        end = word.end if last else group.words[index + 1].start
+        duration_cs = max(
+            1, round((end - group.start) * 100) - round((word.start - group.start) * 100)
+        )
         parts.append(f"{{\\kf{duration_cs}}}{_text_of(word, style)}")
-
     return _event(group.start, group.end, " ".join(parts), offset)
 
 
 def _per_word_events(
     group: CaptionGroup, style: CaptionStyle, offset: float
 ) -> list[pysubs2.SSAEvent]:
-    """Emit one event per word, highlighting the active one.
-
-    Every event renders the full group so the line stays stable on screen; only
-    the emphasised word changes between them.
-    """
-    accent_tag = f"\\c{ass_colour_override(style.accent or style.primary)}"
-    scale = style.scale_percent
+    r, g, b = _rgb(style.accent or style.primary)
+    emphasis = f"\\c&H{b:02X}{g:02X}{r:02X}&\\fscx{style.scale_percent}\\fscy{style.scale_percent}"
+    texts = [_text_of(word, style) for word in group.words]
     events: list[pysubs2.SSAEvent] = []
 
     for active, word in enumerate(group.words):
-        rendered: list[str] = []
-        for index, other in enumerate(group.words):
-            text = _text_of(other, style)
-            if index == active:
-                rendered.append(f"{{{accent_tag}\\fscx{scale}\\fscy{scale}}}{text}{{\\r}}")
-            else:
-                rendered.append(text)
-
-        # Hold the last word until the group ends so the caption doesn't blink
-        # out early when a word's measured end precedes the next word's start.
-        end = word.end if active + 1 < len(group.words) else group.end
-        next_start = group.words[active + 1].start if active + 1 < len(group.words) else end
-        events.append(_event(word.start, max(end, next_start), " ".join(rendered), offset))
-
+        rendered = [
+            f"{{{emphasis}}}{text}{{\\r}}" if index == active else text
+            for index, text in enumerate(texts)
+        ]
+        # Until the next word starts, so the caption does not blink in between.
+        last = active + 1 == len(group.words)
+        end = group.end if last else group.words[active + 1].start
+        events.append(_event(word.start, end, " ".join(rendered), offset))
     return events
 
 
@@ -375,25 +386,40 @@ def write_ass(
     width: int,
     height: int,
     time_offset_s: float = 0.0,
+    position: float | None = None,
 ) -> Path:
     """Render captions to an .ass file and return its path."""
-    subs = build_ass(words, style, width=width, height=height, time_offset_s=time_offset_s)
+    subs = build_ass(
+        words, style, width=width, height=height, time_offset_s=time_offset_s, position=position
+    )
     path.parent.mkdir(parents=True, exist_ok=True)
     subs.save(str(path), encoding="utf-8")
     return path
 
 
 def write_srt(path: Path, words: list[Word], *, time_offset_s: float = 0.0) -> Path:
-    """Write a plain .srt sidecar — for platforms that want an upload-time file."""
-    subs = pysubs2.SSAFile()
-    for group in group_words(words, max_words=8):
-        subs.events.append(
-            pysubs2.SSAEvent(
-                start=pysubs2.make_time(s=max(0.0, group.start - time_offset_s)),
-                end=pysubs2.make_time(s=max(0.0, group.end - time_offset_s)),
-                text=group.text,
-            )
-        )
-    path.parent.mkdir(parents=True, exist_ok=True)
-    subs.save(str(path), encoding="utf-8", format_="srt")
+    """Write a plain .srt next to the clip, for platforms that take one with an upload.
+
+    Written by hand because pysubs2 would read ``{...}`` in a word as an ASS tag.
+    """
+
+    def stamp(seconds: float) -> str:
+        total = round(max(0.0, seconds - time_offset_s) * 1000)
+        minutes, ms = divmod(total, 60_000)
+        return f"{minutes // 60:02}:{minutes % 60:02}:{ms // 1000:02},{ms % 1000:03}"
+
+    blocks = [
+        f"{number}\n{stamp(group.start)} --> {stamp(group.end)}\n{clean_text(group.text)}\n"
+        for number, group in enumerate(group_words(words, max_words=8), start=1)
+    ]
+    path.write_text("\n".join(blocks), encoding="utf-8")
     return path
+
+
+def stage_fonts(folder: Path) -> str:
+    """Copy the fonts to a subfolder of ``folder`` and return its bare name."""
+    target = folder / "fonts"
+    target.mkdir(exist_ok=True)
+    for font in FONT_DIR.glob("*.ttf"):
+        shutil.copyfile(font, target / font.name)
+    return target.name

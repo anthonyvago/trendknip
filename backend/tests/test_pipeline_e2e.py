@@ -11,6 +11,7 @@ import json
 import shutil
 import subprocess
 import tempfile
+import time
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -170,6 +171,32 @@ def test_clips_follow_the_words(result: Result) -> None:
         assert 0 <= clip["start_s"] <= start + 0.3
         assert end <= clip["end_s"] <= duration + 0.05
         assert 10 <= clip["duration_s"] <= 25.05
+
+
+def test_a_clip_can_be_edited_and_exported(result: Result, tmp_path: Path) -> None:
+    clip = result.clips[0]
+    first, last = clip["start_word"], clip["start_word"] + 8
+    with Backend(result.home) as backend:
+        settings = {"directory": str(tmp_path), "write_srt": True}
+        backend.api("PUT", "/settings", json={"export": settings})
+        backend.api(
+            "PATCH",
+            f"/clips/{clip['id']}",
+            json={"end_word": last, "word_edits": {first + 1: "CORRECTED"}, "title": "My clip"},
+        )
+        task = backend.api("POST", f"/clips/{clip['id']}/export")
+        while task["status"] in ("queued", "running"):
+            time.sleep(0.2)
+            (task,) = backend.api("GET", "/exports/tasks")
+
+    assert task["status"] == "done", task
+    exported = Path(task["export"]["path"])
+    assert exported == tmp_path / "My clip_9x16.mp4"
+    assert "CORRECTED" in exported.with_suffix(".srt").read_text(encoding="utf-8")
+    info = ffmpeg.probe(exported)
+    assert (info.width, info.height) == (1080, 1920)
+    start, end = result.transcript.time_range(first, last)
+    assert end - start <= info.duration_s <= end - start + 1
 
 
 def test_the_log_has_no_speech_or_titles(result: Result) -> None:

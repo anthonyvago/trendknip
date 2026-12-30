@@ -1,417 +1,507 @@
-"""End-to-end render tests against real ffmpeg.
-
-These are the tests that catch what unit tests structurally cannot: a
-filtergraph that parses but produces the wrong thing, a font libass can't
-resolve, a path escaping bug that only appears on Windows, an encoder flag the
-local build rejects. Marked ``slow`` — they shell out and encode video.
-"""
+"""Real exports of generated videos: what comes out, not which arguments go in."""
 
 from __future__ import annotations
 
-import subprocess
+import errno
+import os
 from pathlib import Path
 
+import numpy as np
 import pytest
+from media_files import frame_at, loudness_of, make_audio, make_video, run_ffmpeg, samples_of
 
 from trendknip.config import ExportSettings
-from trendknip.pipeline import captions, export, ffmpeg
-from trendknip.pipeline.reframe.croppath import (
-    CropKeyframe,
-    CropPath,
-    CropSegment,
-    Strategy,
-    centre_crop,
-)
+from trendknip.pipeline import captions, encoders, export, ffmpeg
+from trendknip.pipeline.framing import RATIOS
+from trendknip.pipeline.reframe.croppath import CropKeyframe, CropPath, CropSegment, centre_crop
 from trendknip.pipeline.transcript import Word
 
 pytestmark = pytest.mark.slow
 
-SOURCE_W, SOURCE_H = 1280, 720
-SOURCE_DURATION = 10.0
+SOFTWARE = ExportSettings(prefer_hardware_encoder=False)
+
+
+@pytest.fixture(autouse=True)
+def fast_encoder(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
+    """These tests look at timing, places, and sound, which do not need the slow preset."""
+    fast = encoders.Encoder("libx264", ("-preset", "ultrafast", "-crf", "{q}"))
+    if "real_encoder" not in request.fixturenames:
+        monkeypatch.setattr(encoders, "SOFTWARE", fast)
+
+
+@pytest.fixture
+def real_encoder() -> None:
+    """Keep the settings users get."""
 
 
 @pytest.fixture(scope="module")
-def source_video(tmp_path_factory) -> Path:
-    """A synthetic 1280x720 test clip with a tone, generated once per session."""
-    path = tmp_path_factory.mktemp("media") / "source.mp4"
-    subprocess.run(
-        [
-            ffmpeg.ffmpeg_path(),
-            "-hide_banner",
-            "-loglevel",
-            "error",
-            "-y",
-            "-f",
-            "lavfi",
-            "-i",
-            f"testsrc2=size={SOURCE_W}x{SOURCE_H}:rate=30:duration={SOURCE_DURATION}",
-            "-f",
-            "lavfi",
-            "-i",
-            f"sine=frequency=440:duration={SOURCE_DURATION}",
-            "-c:v",
-            "libx264",
-            "-pix_fmt",
-            "yuv420p",
-            "-c:a",
-            "aac",
-            "-shortest",
-            str(path),
-        ],
-        check=True,
-        capture_output=True,
+def source(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    return make_video(tmp_path_factory.mktemp("media") / "source.mp4", size="640x360", duration_s=8)
+
+
+@pytest.fixture(scope="module")
+def halves(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Red on the left, blue on the right."""
+    path = tmp_path_factory.mktemp("media") / "halves.mp4"
+    run_ffmpeg(
+        *("-f", "lavfi", "-i", "color=red:s=320x360:r=30:d=3,pad=640:360:color=blue"),
+        *("-f", "lavfi", "-i", "sine=duration=3", str(path)),
     )
     return path
 
 
-@pytest.fixture
-def words() -> list[Word]:
-    """Words spanning 2.0-7.0s of the source, matching the clip under test."""
-    texts = [
-        "this",
-        "is",
-        "a",
-        "test",
-        "of",
-        "the",
-        "caption",
-        "rendering",
-        "pipeline",
-        "right",
-        "now",
-    ]
-    step = 5.0 / len(texts)
-    return [
-        Word(text=text, start=2.0 + i * step, end=2.0 + i * step + step * 0.85)
-        for i, text in enumerate(texts)
-    ]
-
-
-def make_request(source: Path, destination: Path, crop_path: CropPath, words, **kwargs):
-    return export.ExportRequest(
-        source=source,
-        destination=destination,
-        start_s=2.0,
-        end_s=7.0,
-        crop_path=crop_path,
-        words=words,
-        style=kwargs.pop("style", captions.get_style("bold_pop")),
-        **kwargs,
+@pytest.fixture(scope="module")
+def grey(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """A plain picture, so everything else in a frame is a caption."""
+    return make_video(
+        tmp_path_factory.mktemp("media") / "grey.mp4",
+        size="640x360",
+        video="color=c=0x404040",
+        duration_s=4,
     )
 
 
-class TestSingleSegmentRender:
-    def test_renders_a_vertical_clip(self, source_video, words, tmp_path) -> None:
-        destination = tmp_path / "out.mp4"
-        request = make_request(
-            source_video, destination, centre_crop(SOURCE_W, SOURCE_H, 5.0), words
-        )
+def words(start_s: float = 2.0) -> list[Word]:
+    texts = ["one", "two", "three", "four", "five", "six"]
+    return [Word(t, start_s + i * 0.4, start_s + i * 0.4 + 0.35) for i, t in enumerate(texts)]
 
-        export.export_clip(request, work_dir=tmp_path / "work")
 
-        assert destination.exists()
-        info = ffmpeg.probe(destination)
-        assert (info.width, info.height) == (1080, 1920)
-        assert info.has_audio
-        assert info.duration_s == pytest.approx(5.0, abs=0.35)
+def centred(size: tuple[int, int], duration_s: float, ratio: str = "9:16") -> CropPath:
+    aspect = RATIOS[ratio]
+    return centre_crop(*size, duration_s, aspect_w=aspect[0], aspect_h=aspect[1])
 
-    @pytest.mark.parametrize("ratio", ["9:16", "1:1", "16:9"])
-    def test_every_ratio_renders(self, source_video, words, tmp_path, ratio: str) -> None:
-        destination = tmp_path / f"out_{ratio.replace(':', 'x')}.mp4"
-        aspect = tuple(int(part) for part in ratio.split(":"))
-        crop_path = centre_crop(SOURCE_W, SOURCE_H, 5.0, aspect_w=aspect[0], aspect_h=aspect[1])
 
-        export.export_clip(
-            make_request(source_video, destination, crop_path, words, ratio=ratio),
-            work_dir=tmp_path / "work",
-        )
+def shot(start_s: float, end_s: float, x: float, *, fit: bool = False) -> CropSegment:
+    size = (640, 360) if fit else (202, 360)
+    return CropSegment(start_s, end_s, *size, [CropKeyframe(start_s, x, 0)], fit=fit)
 
-        info = ffmpeg.probe(destination)
-        assert (info.width, info.height) == export.ratio_dimensions(ratio)
 
-    @pytest.mark.parametrize("style_key", list(captions.PRESETS))
-    def test_every_caption_style_burns_in(
-        self, source_video, words, tmp_path, style_key: str
+def render(source: Path, folder: Path, **changes) -> Path:
+    settings = changes.pop("settings", SOFTWARE)
+    options = {
+        "source": source,
+        "directory": folder,
+        "name": "clip",
+        "start_s": 2.0,
+        "end_s": 5.0,
+        "crop_path": centred((640, 360), 3.0, changes.get("ratio", "9:16")),
+        "words": [],
+        "style": captions.get_style("bold_pop"),
+        **changes,
+    }
+    return export.export_clip(
+        export.ExportRequest(**options), work_dir=source.parent / "work", settings=settings
+    )
+
+
+class TestFormat:
+    @pytest.mark.parametrize("ratio", list(RATIOS))
+    def test_every_ratio(
+        self, source: Path, tmp_path: Path, ratio: str, real_encoder: None
     ) -> None:
-        # A style whose font libass can't resolve still "succeeds" but renders
-        # in a substituted face, so this checks the render completes for each.
-        destination = tmp_path / f"out_{style_key}.mp4"
-        request = make_request(
-            source_video,
-            destination,
-            centre_crop(SOURCE_W, SOURCE_H, 5.0),
-            words,
-            style=captions.get_style(style_key),
+        info = ffmpeg.probe(render(source, tmp_path, ratio=ratio, words=words()))
+
+        assert (info.width, info.height) == RATIOS[ratio]
+        assert (info.video_codec, info.audio_codec) == ("h264", "aac")
+        assert info.pixel_format == "yuv420p"
+        assert "mp4" in info.container
+        assert info.fps == pytest.approx(30)
+        assert info.duration_s == pytest.approx(3.0, abs=0.05)
+
+    @pytest.mark.parametrize("size", [(360, 640), (480, 480)])
+    @pytest.mark.parametrize("fit", [True, False])
+    def test_portrait_and_square_sources(
+        self, tmp_path: Path, size: tuple[int, int], fit: bool
+    ) -> None:
+        video = make_video(tmp_path / "in.mp4", size=f"{size[0]}x{size[1]}", duration_s=2)
+        whole = CropSegment(0, 1, *size, [CropKeyframe(0, 0, 0)], fit=True)
+        path = CropPath(*size, [whole]) if fit else centred(size, 1.0, "16:9")
+
+        result = render(
+            video, tmp_path / "out", start_s=0.5, end_s=1.5, crop_path=path, ratio="16:9"
         )
 
-        export.export_clip(request, work_dir=tmp_path / "work")
+        info = ffmpeg.probe(result)
+        assert (info.width, info.height) == (1920, 1080)
+        assert info.duration_s == pytest.approx(1.0, abs=0.05)
 
-        assert destination.stat().st_size > 1000
+    def test_sound_without_a_picture(self, tmp_path: Path) -> None:
+        podcast = make_audio(tmp_path / "podcast.mp3")
 
-    def test_captions_visibly_change_the_output(self, source_video, words, tmp_path) -> None:
-        """Burned captions must actually alter the pixels.
+        result = render(podcast, tmp_path, crop_path=CropPath(0, 0), words=words())
 
-        Without this, a silently-failing `ass` filter would leave every other
-        assertion passing while shipping clips with no captions on them.
-        """
-        with_captions = tmp_path / "with.mp4"
-        without_captions = tmp_path / "without.mp4"
+        frame = frame_at(result, 0.2)
+        assert frame.shape == (1920, 1080, 3)
+        assert abs(frame[100, 100] - np.array([0x14, 0x16, 0x1A])).max() < 6
+        assert (frame.min(axis=2) > 200).any(), "no captions"
 
-        export.export_clip(
-            make_request(source_video, with_captions, centre_crop(SOURCE_W, SOURCE_H, 5.0), words),
-            work_dir=tmp_path / "work",
+    def test_a_rotated_phone_video_is_upright(self, tmp_path: Path) -> None:
+        # Left half red, right half blue; after a quarter turn one is above the other.
+        flat, rotated = tmp_path / "flat.mp4", tmp_path / "rotated.mp4"
+        run_ffmpeg(
+            *("-f", "lavfi", "-i", "color=red:s=320x360:d=2,pad=640:360:color=blue"),
+            *("-f", "lavfi", "-i", "sine=duration=2", str(flat)),
         )
-        export.export_clip(
-            make_request(
-                source_video,
-                without_captions,
-                centre_crop(SOURCE_W, SOURCE_H, 5.0),
-                words,
-                burn_captions=False,
+        run_ffmpeg("-display_rotation", "90", "-i", str(flat), "-c", "copy", str(rotated))
+
+        result = render(rotated, tmp_path, start_s=0, end_s=1, crop_path=centred((360, 640), 1.0))
+
+        frame = frame_at(result, 0.5)
+        top, bottom = frame[300, 540], frame[1600, 540]
+        assert {int(top.argmax()), int(bottom.argmax())} == {0, 2}
+
+    def test_hdr_becomes_normal_video(self, tmp_path: Path) -> None:
+        hdr = make_video(
+            tmp_path / "hdr.mp4",
+            size="320x180",
+            duration_s=1,
+            options=(
+                *(
+                    "-vf",
+                    "format=yuv420p10le,setparams=color_primaries=bt2020:"
+                    "color_trc=arib-std-b67:colorspace=bt2020nc",
+                ),
+                *("-pix_fmt", "yuv420p10le", "-c:v", "libx264", "-c:a", "aac"),
             ),
-            work_dir=tmp_path / "work",
+        )
+        assert ffmpeg.probe(hdr).is_hdr
+
+        result = render(hdr, tmp_path, start_s=0, end_s=0.5, crop_path=centred((320, 180), 0.5))
+
+        info = ffmpeg.probe(result)
+        assert (info.pixel_format, info.is_hdr) == ("yuv420p", False)
+
+    def test_a_low_frame_rate_is_raised(self, tmp_path: Path) -> None:
+        video = make_video(tmp_path / "slow.mp4", size="640x360", fps="10", duration_s=2)
+
+        result = render(video, tmp_path, start_s=0, end_s=1, crop_path=centred((640, 360), 1.0))
+
+        assert ffmpeg.probe(result).fps == pytest.approx(30)
+
+    def test_metadata_of_the_source_is_dropped(self, source: Path, tmp_path: Path) -> None:
+        tagged = tmp_path / "tagged.mp4"
+        run_ffmpeg("-i", str(source), "-c", "copy", "-metadata", "title=SECRET", str(tagged))
+
+        assert b"SECRET" not in render(tagged, tmp_path).read_bytes()
+
+
+class TestCaptions:
+    def rows(self, video: Path, seconds: float) -> np.ndarray:
+        """The rows of a frame that differ from the plain picture."""
+        frame = frame_at(video, seconds)
+        return np.flatnonzero((abs(frame - frame[5, 5]).max(axis=2) > 60).any(axis=1))
+
+    @pytest.mark.parametrize("style_id", list(captions.PRESETS))
+    def test_are_where_the_style_puts_them(self, grey: Path, tmp_path: Path, style_id: str) -> None:
+        style = captions.get_style(style_id)
+        result = render(
+            grey,
+            tmp_path,
+            start_s=0,
+            end_s=2,
+            words=words(0)[:2],
+            style=style,
+            crop_path=centred((640, 360), 2.0),
         )
 
-        assert _frame_signature(with_captions, 2.5) != _frame_signature(without_captions, 2.5)
+        rows = self.rows(result, 0.2)
 
+        assert rows.size, "no captions in the picture"
+        bottom = 1920 * (1 - style.position)
+        assert bottom - 1920 * style.size < rows.min() + 0.15 * 1920 * style.size
+        assert rows.max() <= bottom + 0.13 * 1920 * style.size
 
-class TestMultiSegmentRender:
-    def test_concatenated_segments_render(self, source_video, words, tmp_path) -> None:
-        crop_w, crop_h = 404, 720
-        crop_path = CropPath(
-            source_width=SOURCE_W,
-            source_height=SOURCE_H,
-            segments=[
-                CropSegment(
-                    start_s=0.0,
-                    end_s=2.5,
-                    width=crop_w,
-                    height=crop_h,
-                    keyframes=[CropKeyframe(0.0, 100.0, 0.0)],
-                    strategy=Strategy.TRACK,
-                ),
-                CropSegment(
-                    start_s=2.5,
-                    end_s=5.0,
-                    width=crop_w,
-                    height=crop_h,
-                    keyframes=[CropKeyframe(2.5, 700.0, 0.0)],
-                    strategy=Strategy.TRACK,
-                ),
-            ],
-        )
-        destination = tmp_path / "multi.mp4"
-
-        export.export_clip(
-            make_request(source_video, destination, crop_path, words),
-            work_dir=tmp_path / "work",
+    def test_position_and_time(self, grey: Path, tmp_path: Path) -> None:
+        result = render(
+            grey,
+            tmp_path,
+            start_s=0,
+            end_s=3,
+            words=words(1.0)[:2],
+            caption_position=0.8,
+            crop_path=centred((640, 360), 3.0),
         )
 
-        info = ffmpeg.probe(destination)
-        assert (info.width, info.height) == (1080, 1920)
-        assert info.duration_s == pytest.approx(5.0, abs=0.35)
+        assert not self.rows(result, 0.8).size
+        rows = self.rows(result, 1.2)
+        assert 1920 * 0.13 < rows.min() < rows.max() < 1920 * 0.21
+        assert not self.rows(result, 2.0).size
 
-    def test_segments_actually_show_different_regions(self, source_video, words, tmp_path) -> None:
-        """A crop that doesn't move would make the two segments identical."""
-        crop_w, crop_h = 404, 720
-        crop_path = CropPath(
-            source_width=SOURCE_W,
-            source_height=SOURCE_H,
-            segments=[
-                CropSegment(
-                    start_s=0.0,
-                    end_s=2.5,
-                    width=crop_w,
-                    height=crop_h,
-                    keyframes=[CropKeyframe(0.0, 0.0, 0.0)],
-                ),
-                CropSegment(
-                    start_s=2.5,
-                    end_s=5.0,
-                    width=crop_w,
-                    height=crop_h,
-                    keyframes=[CropKeyframe(2.5, 876.0, 0.0)],
-                ),
-            ],
-        )
-        destination = tmp_path / "regions.mp4"
-
-        export.export_clip(
-            make_request(source_video, destination, crop_path, words, burn_captions=False),
-            work_dir=tmp_path / "work",
+    def test_karaoke_fills_with_the_accent_colour(self, grey: Path, tmp_path: Path) -> None:
+        spoken = [Word("HHHH", 0.0, 1.0), Word("HHHH", 1.0, 2.0)]
+        result = render(
+            grey,
+            tmp_path,
+            start_s=0,
+            end_s=2,
+            words=spoken,
+            style=captions.get_style("karaoke_fill"),
+            crop_path=centred((640, 360), 2.0),
         )
 
-        assert _frame_signature(destination, 1.0) != _frame_signature(destination, 4.0)
+        def halves(seconds: float) -> list[str]:
+            """The colour of the letters in the left and in the right word."""
+            frame = frame_at(result, seconds)[1300:1480]
+            green = (frame[..., 1] > 180) & (frame[..., 0] < 100)
+            white = frame.min(axis=2) > 220
+            return [
+                "accent" if green[:, side].sum() > white[:, side].sum() else "primary"
+                for side in (slice(0, 540), slice(540, 1080))
+            ]
 
-    def test_animated_crop_expression_renders(self, source_video, words, tmp_path) -> None:
-        crop_path = CropPath(
-            source_width=SOURCE_W,
-            source_height=SOURCE_H,
-            segments=[
-                CropSegment(
-                    start_s=0.0,
-                    end_s=5.0,
-                    width=404,
-                    height=720,
-                    keyframes=[
-                        CropKeyframe(0.0, 0.0, 0.0),
-                        CropKeyframe(2.5, 400.0, 0.0),
-                        CropKeyframe(5.0, 876.0, 0.0),
-                    ],
-                    strategy=Strategy.TRACK,
-                )
-            ],
+        assert halves(0.03) == ["primary", "primary"]
+        assert halves(0.97) == ["accent", "primary"]
+        assert halves(1.93) == ["accent", "accent"]
+
+    @pytest.mark.parametrize("font", ["Anton", "Inter", "Archivo"])
+    def test_css_font_scale_matches_libass(self, font: str, tmp_path: Path) -> None:
+        """The capital H is as high as the font says it is at ``size * css_font_scale``."""
+        from fontTools.ttLib import TTFont
+
+        metrics = TTFont(captions.FONT_DIR / f"{font}-Regular.ttf")
+        bounds = metrics["glyf"][metrics.getBestCmap()[ord("H")]]
+        cap_height = (bounds.yMax - bounds.yMin) / metrics["head"].unitsPerEm
+        style = captions.CaptionStyle(
+            id="x", name="x", font=font, size=0.2, outline_width=0, animation="none"
         )
-        destination = tmp_path / "animated.mp4"
-
-        export.export_clip(
-            make_request(source_video, destination, crop_path, words, burn_captions=False),
-            work_dir=tmp_path / "work",
-        )
-
-        # A broken expression would evaluate to a constant, leaving these equal.
-        assert _frame_signature(destination, 0.5) != _frame_signature(destination, 4.5)
-
-    def test_fit_segment_renders_with_blurred_background(
-        self, source_video, words, tmp_path
-    ) -> None:
-        crop_path = CropPath(
-            source_width=SOURCE_W,
-            source_height=SOURCE_H,
-            segments=[
-                CropSegment(
-                    start_s=0.0,
-                    end_s=5.0,
-                    width=SOURCE_W,
-                    height=SOURCE_H,
-                    keyframes=[CropKeyframe(0.0, 0.0, 0.0)],
-                    strategy=Strategy.WIDE,
-                    fit=True,
-                )
-            ],
-        )
-        destination = tmp_path / "fit.mp4"
-
-        export.export_clip(
-            make_request(source_video, destination, crop_path, words),
-            work_dir=tmp_path / "work",
-        )
-
-        info = ffmpeg.probe(destination)
-        assert (info.width, info.height) == (1080, 1920)
-
-
-class TestEncoding:
-    def test_software_encoder_path(self, source_video, words, tmp_path) -> None:
-        settings = ExportSettings(prefer_hardware_encoder=False)
-        destination = tmp_path / "x264.mp4"
-
-        export.export_clip(
-            make_request(source_video, destination, centre_crop(SOURCE_W, SOURCE_H, 5.0), words),
-            work_dir=tmp_path / "work",
-            settings=settings,
-        )
-
-        assert ffmpeg.probe(destination).video_codec == "h264"
-
-    def test_output_is_yuv420p(self, source_video, words, tmp_path) -> None:
-        # Anything else fails to play on a surprising number of phones.
-        destination = tmp_path / "pixfmt.mp4"
-        export.export_clip(
-            make_request(source_video, destination, centre_crop(SOURCE_W, SOURCE_H, 5.0), words),
-            work_dir=tmp_path / "work",
-        )
-
-        result = subprocess.run(
+        captions.write_ass(tmp_path / "c.ass", [Word("H", 0, 1)], style, width=1080, height=1920)
+        fonts = captions.stage_fonts(tmp_path)
+        image = tmp_path / "frame.mp4"
+        ffmpeg.run(
             [
-                ffmpeg.ffprobe_path(),
-                "-v",
-                "error",
-                "-select_streams",
-                "v:0",
-                "-show_entries",
-                "stream=pix_fmt",
-                "-of",
-                "csv=p=0",
-                str(destination),
+                *("-f", "lavfi", "-i", "color=black:s=1080x1920:d=0.1"),
+                *("-vf", f"ass=filename=c.ass:fontsdir={fonts}", "-qp", "0", str(image)),
             ],
-            capture_output=True,
-            text=True,
-            check=True,
+            cwd=tmp_path,
         )
 
-        assert result.stdout.strip() == "yuv420p"
+        rows = np.flatnonzero((frame_at(image, 0) > 128).any(axis=(1, 2)))
 
-    def test_srt_sidecar_is_written_when_requested(self, source_video, words, tmp_path) -> None:
-        settings = ExportSettings(write_srt=True)
-        destination = tmp_path / "sidecar.mp4"
+        expected = 0.2 * 1920 * style.css_font_scale * cap_height
+        assert rows.max() - rows.min() + 1 == pytest.approx(expected, abs=1.5)
 
-        export.export_clip(
-            make_request(source_video, destination, centre_crop(SOURCE_W, SOURCE_H, 5.0), words),
-            work_dir=tmp_path / "work",
-            settings=settings,
+    def test_tags_in_a_word_are_shown_not_obeyed(self, grey: Path, tmp_path: Path) -> None:
+        # Obeyed, this would move the caption to the top and hide everything else.
+        result = render(
+            grey,
+            tmp_path,
+            start_s=0,
+            end_s=1,
+            words=[Word("{\\an8\\alpha&HFF&}hi", 0, 1)],
+            crop_path=centred((640, 360), 1.0),
         )
 
-        assert destination.with_suffix(".srt").exists()
+        assert self.rows(result, 0.5).min() > 1920 * 0.5
 
-    def test_progress_reaches_completion(self, source_video, words, tmp_path) -> None:
-        seen: list[float] = []
+    def test_srt_next_to_the_clip(self, source: Path, tmp_path: Path) -> None:
+        settings = SOFTWARE.model_copy(update={"write_srt": True})
+        (tmp_path / "clip.srt").write_text("mine")
 
-        export.export_clip(
-            make_request(
-                source_video, tmp_path / "progress.mp4", centre_crop(SOURCE_W, SOURCE_H, 5.0), words
-            ),
-            work_dir=tmp_path / "work",
-            on_progress=seen.append,
-        )
+        result = render(source, tmp_path, words=words(), settings=settings)
 
-        assert seen
-        assert seen[-1] == 1.0
-        assert all(0.0 <= value <= 1.0 for value in seen)
+        assert result.name == "clip (2).mp4"
+        assert result.with_suffix(".srt").read_text().startswith("1\n00:00:00,000 -->")
+        assert (tmp_path / "clip.srt").read_text() == "mine"
 
 
-class TestPathsWithSpecialCharacters:
-    def test_directory_with_spaces_and_punctuation(self, source_video, words, tmp_path) -> None:
-        """The escaping test that actually matters on Windows.
+class TestFraming:
+    def test_shots_switch_on_the_exact_frame(self, halves: Path, tmp_path: Path) -> None:
+        # Starts between two frames of the source, the hardest case.
+        path = CropPath(640, 360, [shot(0, 1, 340), shot(1, 1.5, 0, fit=True), shot(1.5, 2, 20)])
 
-        A drive letter plus a space plus an apostrophe is the combination that
-        breaks naive filtergraph quoting.
-        """
-        awkward = tmp_path / "My Clips (2026)" / "it's here"
-        awkward.mkdir(parents=True)
-        destination = awkward / "out.mp4"
+        result = render(halves, tmp_path, start_s=0.517, end_s=2.517, crop_path=path)
 
-        export.export_clip(
-            make_request(source_video, destination, centre_crop(SOURCE_W, SOURCE_H, 5.0), words),
-            work_dir=awkward / "work",
-        )
+        def colour(t: float, x: int = 540) -> int:
+            return int(frame_at(result, t)[960, x].argmax())
 
-        assert destination.exists()
-        assert ffmpeg.probe(destination).width == 1080
+        assert (colour(0.1), colour(0.94)) == (2, 2)
+        assert (colour(1.05, 100), colour(1.05, 980)) == (0, 2)
+        assert (colour(1.44, 100), colour(1.44, 980)) == (0, 2)
+        assert (colour(1.55, 100), colour(1.55, 980)) == (0, 0)
+
+    def test_a_moving_crop_moves(self, halves: Path, tmp_path: Path) -> None:
+        keyframes = [CropKeyframe(0, 0, 0), CropKeyframe(2, 438, 0)]
+        path = CropPath(640, 360, [CropSegment(0, 2, 202, 360, keyframes)])
+
+        result = render(halves, tmp_path, start_s=0, end_s=2, crop_path=path)
+
+        # Halfway the edge between the colours is in the middle of the window.
+        edge = np.flatnonzero(frame_at(result, 1.0)[960].argmax(axis=1) == 2)[0]
+        assert edge == pytest.approx(540, abs=25)
 
 
-def _frame_signature(video: Path, timestamp: float) -> str:
-    """Hash one frame's pixels, for comparing rendered output."""
-    result = subprocess.run(
+class TestSound:
+    @pytest.mark.parametrize(
+        "sound",
         [
-            ffmpeg.ffmpeg_path(),
-            "-hide_banner",
-            "-loglevel",
-            "error",
-            "-ss",
-            str(timestamp),
-            "-i",
-            str(video),
-            "-frames:v",
-            "1",
-            "-f",
-            "hash",
-            "-hash",
-            "md5",
-            "-",
+            "sine=frequency=440,volume=0.05",
+            "anoisesrc=amplitude=0.9",
+            # Speech-like: loud and quiet parts with high peaks.
+            "sine=frequency=300,volume='0.02+0.9*lt(mod(t,2),0.3)':eval=frame",
         ],
-        capture_output=True,
-        text=True,
-        check=True,
     )
-    return result.stdout.strip()
+    def test_loudness(self, tmp_path: Path, sound: str) -> None:
+        video = make_video(tmp_path / "in.mp4", size="320x180", duration_s=8, sound=sound)
+
+        result = render(video, tmp_path, start_s=0, end_s=8, crop_path=centred((320, 180), 8.0))
+
+        assert loudness_of(result) == pytest.approx(-14, abs=1.0)
+        assert np.abs(samples_of(result)).max() <= 1.0
+
+    def test_silence_stays_silent(self, tmp_path: Path) -> None:
+        video = make_video(
+            tmp_path / "in.mp4", size="320x180", duration_s=2, sound="anullsrc=r=48000"
+        )
+
+        result = render(video, tmp_path, start_s=0, end_s=1, crop_path=centred((320, 180), 1.0))
+
+        assert np.abs(samples_of(result)).max() < 0.001
+
+
+class TestSync:
+    FLASHES = (1.0, 2.5, 4.0)
+
+    @pytest.fixture(scope="class")
+    def flashes(self, tmp_path_factory: pytest.TempPathFactory) -> Path:
+        """A white flash with a beep at each of the given times (plus the clip start)."""
+        lit = "+".join(f"between(t,{3.31 + t},{3.31 + t + 0.1})" for t in self.FLASHES)
+        path = tmp_path_factory.mktemp("media") / "flash.mp4"
+        run_ffmpeg(
+            *("-f", "lavfi", "-i", "color=black:s=640x360:r=30:d=9"),
+            *("-f", "lavfi", "-i", f"sine=frequency=1000:d=9,volume='{lit}':eval=frame"),
+            *("-vf", f"drawbox=color=white:t=fill:enable='{lit}'", "-pix_fmt", "yuv420p"),
+            *("-g", "250", "-c:a", "aac", str(path)),
+        )
+        return path
+
+    def measure(self, result: Path) -> tuple[list[float], list[float]]:
+        """When the picture turns white and when the beep starts."""
+        small = run_ffmpeg("-i", str(result), "-vf", "scale=1:1,format=gray", "-f", "rawvideo", "-")
+        light = np.frombuffer(small, dtype=np.uint8) > 100
+        pictures = np.flatnonzero(light[1:] & ~light[:-1]) + 1
+        fps = ffmpeg.probe(result).fps
+        assert fps
+
+        loud = np.abs(samples_of(result)) > 0.05
+        blocks = loud[: loud.size // 240 * 240].reshape(-1, 240).any(axis=1)
+        beeps = np.flatnonzero(blocks[1:] & ~blocks[:-1]) + 1
+        return [float(i / fps) for i in pictures], [float(i * 0.005) for i in beeps]
+
+    def check(self, result: Path) -> None:
+        pictures, beeps = self.measure(result)
+        assert len(pictures) == len(beeps) == len(self.FLASHES)
+        for expected, picture, beep in zip(self.FLASHES, pictures, beeps, strict=True):
+            assert abs(picture - beep) <= 0.080
+            assert picture == pytest.approx(expected, abs=0.05)
+
+    def test_picture_and_sound_stay_together_across_shots(
+        self, flashes: Path, tmp_path: Path
+    ) -> None:
+        edges = [0, 0.7, 1.33, 1.9, 2.2, 3.05, 3.6, 4.4, 5]
+        path = CropPath(
+            640,
+            360,
+            [
+                shot(a, b, 40.0 * i, fit=i % 3 == 1)
+                for i, (a, b) in enumerate(zip(edges, edges[1:], strict=False))
+            ],
+        )
+
+        self.check(render(flashes, tmp_path, start_s=3.31, end_s=8.31, crop_path=path))
+
+    def test_with_a_variable_frame_rate(self, flashes: Path, tmp_path: Path) -> None:
+        variable = tmp_path / "variable.mp4"
+        run_ffmpeg(
+            *("-i", str(flashes), "-vf", "select='if(lt(t,5),not(mod(n,2)),1)'"),
+            *("-fps_mode", "vfr", "-c:a", "copy", str(variable)),
+        )
+        path = CropPath(640, 360, [shot(0, 2, 0), shot(2, 5, 300)])
+
+        self.check(render(variable, tmp_path, start_s=3.31, end_s=8.31, crop_path=path))
+
+    def test_when_the_sound_starts_late(self, flashes: Path, tmp_path: Path) -> None:
+        late = tmp_path / "late.mkv"
+        run_ffmpeg(
+            *("-i", str(flashes), "-ss", "1", "-i", str(flashes)),
+            *("-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "pcm_s16le"),
+            *("-af", "asetpts=PTS+1/TB", str(late)),
+        )
+
+        self.check(
+            render(late, tmp_path, start_s=3.31, end_s=8.31, crop_path=centred((640, 360), 5.0))
+        )
+
+
+class TestFailures:
+    def files(self, folder: Path) -> list[str]:
+        return sorted(p.name for p in folder.iterdir() if p.is_file())
+
+    def test_a_failed_export_leaves_nothing(self, tmp_path: Path) -> None:
+        broken = tmp_path / "broken.mp4"
+        broken.write_bytes(b"not a video")
+        folder = tmp_path / "out"
+
+        with pytest.raises(export.ExportError) as error:
+            render(broken, folder)
+
+        assert error.value.code == "ffmpeg_failed"
+        assert self.files(folder) == []
+
+    def test_a_missing_drive_is_not_created(self, source: Path, tmp_path: Path) -> None:
+        with pytest.raises(export.ExportError) as error:
+            render(source, tmp_path / "gone" / "clips")
+
+        assert error.value.code == "folder_unavailable"
+        assert not (tmp_path / "gone").exists()
+
+    def test_a_full_disk_is_seen_beforehand(
+        self, source: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        usage = type("Usage", (), {"free": 1000})
+        monkeypatch.setattr(export.shutil, "disk_usage", lambda _: usage)
+
+        with pytest.raises(export.ExportError) as error:
+            render(source, tmp_path)
+
+        assert error.value.code == "disk_full"
+
+    def test_a_folder_on_another_drive(
+        self, source: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        real = os.replace
+
+        def across_drives(a: Path, b: Path) -> None:
+            if Path(a).parent != Path(b).parent:
+                raise OSError(errno.EXDEV, "Invalid cross-device link")
+            real(a, b)
+
+        monkeypatch.setattr(export.os, "replace", across_drives)
+
+        result = render(source, tmp_path)
+
+        assert ffmpeg.probe(result).has_video
+        assert self.files(tmp_path) == ["clip.mp4"]
+
+    def test_a_hardware_encoder_that_gives_up_is_replaced(
+        self, source: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        broken = encoders.Encoder("no_such_encoder", ())
+        monkeypatch.setattr(encoders, "hardware_encoder", lambda: broken)
+
+        result = render(source, tmp_path, settings=ExportSettings())
+
+        assert ffmpeg.probe(result).video_codec == "h264"
+
+
+def test_a_listed_encoder_that_does_not_work_is_not_used(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    encoders.hardware_encoder.cache_clear()
+    monkeypatch.setattr(encoders, "_NVENC", encoders.Encoder("no_such_encoder", ()))
+    monkeypatch.setattr(encoders, "_QSV", encoders.Encoder("libx264", ("-crf", "{q}")))
+    try:
+        found = encoders.hardware_encoder()
+        assert found is not None
+        assert found.name == "libx264"
+    finally:
+        encoders.hardware_encoder.cache_clear()

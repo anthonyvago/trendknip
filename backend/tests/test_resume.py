@@ -30,7 +30,9 @@ def video(tmp_path: Path) -> Path:
     path = tmp_path / "video.mp4"
     ffmpeg.run(
         ["-f", "lavfi", "-i", f"testsrc=s=128x72:r=5:d={DURATION_S}"]
-        + ["-f", "lavfi", "-i", f"sine=d={DURATION_S}", "-shortest", str(path)]
+        + ["-f", "lavfi", "-i", f"sine=d={DURATION_S}", "-shortest"]
+        # The usual pixel format, so the player needs no copy of its own.
+        + ["-pix_fmt", "yuv420p", str(path)]
     )
     return path
 
