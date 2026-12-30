@@ -8,6 +8,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 from helpers import make_client
@@ -325,6 +326,40 @@ class TestExport:
         file.unlink()
         exports = client.get(f"/api/clips/{clip}").json()["exports"]
         assert sorted(e["exists"] for e in exports) == [False, True]
+
+    def test_a_style_of_the_user(self, client: TestClient, clip: str) -> None:
+        style = get_style("boxed").model_dump() | {
+            **{"id": "user-0a1b2c3d", "name": "Mijn stijl", "font": "Archivo", "bold": True},
+            **{"size": 0.06, "position": 0.4, "box": {"color": "#7A3B10", "opacity": 1}},
+            **{"primary": "#40FFE0", "animation": "none", "accent": None},
+        }
+        url = "/api/caption-styles/user-0a1b2c3d"
+        assert client.put(url, json=style).status_code == 200
+        assert client.get("/api/caption-styles").json()[-1] == {
+            **style,
+            **{"builtin": False, "css_font_scale": pytest.approx(0.662252)},
+        }
+
+        patch(client, clip, caption_style=style["id"], ratio="9:16")
+        export = self.finish(client, self.start(client, clip))["export"]
+        frame = frame_at(Path(export["path"]), 0.5)
+
+        def rows_with(colour: tuple[int, int, int]) -> np.ndarray:
+            near = (abs(frame - np.array(colour)) < 30).all(axis=2)
+            return np.flatnonzero(near.sum(axis=1) > 5)
+
+        box, text = rows_with((0x7A, 0x3B, 0x10)), rows_with((0x40, 0xFF, 0xE0))
+        # One line of text, with the padding of docs/API.md around it.
+        assert box.max() == pytest.approx(1920 * (0.6 + 0.12 * 0.06), abs=6)
+        assert box.max() - box.min() == pytest.approx(1920 * 0.06 * 1.24, abs=8)
+        assert box.min() < text.min() < text.max() < box.max()
+
+        # Without the style, the clip can still be exported, in the default one.
+        assert client.delete(url).status_code == 204
+        task = self.finish(client, self.start(client, clip))
+        assert task["status"] == "done"
+        frame = frame_at(Path(task["export"]["path"]), 0.5)
+        assert rows_with((0x7A, 0x3B, 0x10)).size < 10
 
     def test_cancel(self, client: TestClient, clip: str, monkeypatch: pytest.MonkeyPatch) -> None:
         # Takes minutes, so it is certainly still running when it is cancelled.

@@ -22,6 +22,7 @@ from typing import Literal
 import pysubs2
 from pydantic import BaseModel, Field, computed_field
 
+from ..customise.styles import styles as user_styles
 from .transcript import Word
 
 FONT_DIR = Path(__file__).resolve().parent.parent / "assets" / "fonts"
@@ -147,7 +148,8 @@ class UnknownStyle(ValueError):
 
 
 def list_styles() -> list[CaptionStyle]:
-    return list(PRESETS.values())
+    """The built-in styles, then those of the user."""
+    return [*PRESETS.values(), *(CaptionStyle.model_validate(style) for style in user_styles.all())]
 
 
 def get_style(style_id: str) -> CaptionStyle:
@@ -155,7 +157,10 @@ def get_style(style_id: str) -> CaptionStyle:
 
     A style the user removed gives the default one, so its clips can still be exported.
     """
-    style = PRESETS.get(DEFAULT_STYLE if style_id.startswith(USER_PREFIX) else style_id)
+    if style_id.startswith(USER_PREFIX):
+        own = user_styles.get(style_id)
+        return CaptionStyle.model_validate(own) if own else PRESETS[DEFAULT_STYLE]
+    style = PRESETS.get(style_id)
     if style is None:
         raise UnknownStyle(f"Unknown caption style {style_id!r}.")
     return style
