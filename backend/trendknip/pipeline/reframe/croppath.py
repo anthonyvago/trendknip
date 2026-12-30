@@ -88,6 +88,8 @@ class CropPath:
     source_width: int
     source_height: int
     segments: list[CropSegment] = field(default_factory=list)
+    #: Why this is not the framing that was asked for: "faces_unavailable" (docs/API.md).
+    warning: str | None = None
 
     @property
     def duration_s(self) -> float:
@@ -98,6 +100,7 @@ class CropPath:
             "source_width": self.source_width,
             "source_height": self.source_height,
             "segments": [{**asdict(s), "strategy": s.strategy.value} for s in self.segments],
+            "warning": self.warning,
         }
 
     @classmethod

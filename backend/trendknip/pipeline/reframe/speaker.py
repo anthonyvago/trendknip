@@ -1,213 +1,178 @@
-"""Active speaker selection.
+"""Who to show, and when to change.
 
-Two signals, combined:
+The signal is mouth movement: how much the opening of a mouth varies over a few seconds.
+It confuses talking with laughing and chewing, so it only counts while something is said,
+and it is weighed against how long and how large someone is in view.
 
-**Mouth movement.** The variance of a track's mouth-aspect ratio over a window
-rises while that person talks. On its own it confuses talking with chewing,
-laughing, or nodding emphatically.
-
-**Diarization.** Tells us *when* each speaker holds the floor, but not *which
-face* they are. Correlating each track's mouth activity against each diarized
-speaker's timeline resolves that once for the whole clip, after which turn
-boundaries alone drive the framing — which is far more stable than deciding
-frame by frame.
-
-A full audio-visual model (TalkNet, LR-ASD) would beat this. It's on the v2 list;
-this heuristic is what runs on a laptop without another 400 MB of weights.
+The choice is made for a whole shot at once. Every moment gives points for each person,
+and for showing everyone together. The best sequence wins, where every change costs
+points. That way a stranger who walks through the picture does not take over, two people
+who take turns are shown in turn, and nobody has to be recognised.
 """
 
 from __future__ import annotations
 
-import logging
-import statistics
+from collections.abc import Sequence
 from dataclasses import dataclass
 
+import numpy as np
+
+from .scenes import Shot
 from .tracker import FaceTrack
 
-log = logging.getLogger(__name__)
+#: Seconds between two moments at which a choice is made.
+STEP_S = 0.2
 
-#: Window over which mouth activity is measured when correlating with turns.
-ACTIVITY_WINDOW_S = 1.0
+#: Mouth movement is measured this far before and after a moment.
+WINDOW_S = 0.8
 
-#: Mouth-activity variance below this is treated as a closed, still mouth.
-SILENT_MAR_VARIANCE = 0.0004
+#: Variance of the mouth opening below which a mouth is closed or still.
+STILL_MOUTH = 0.0004
 
-#: A track must beat the runner-up by this factor to be called the speaker on
-#: mouth movement alone. Without the margin, near-ties flip frame to frame and
-#: the framing oscillates between two faces.
-DOMINANCE_MARGIN = 1.6
+#: Someone speaks from this share of all mouth movement in view, and certainly from the
+#: second. In between it is not clear who does.
+UNCLEAR_SHARE, CLEAR_SHARE = 0.6, 0.8
+
+#: Points per second.
+IN_VIEW = 0.5
+SPEAKING = 1.0
+TOGETHER = 1.6  # everyone fits in the picture, so there is nothing to choose
+WHOLE_PICTURE = 0.95  # everyone is visible, but small
+#: The person shown is not there while someone else is. Never worth it.
+EMPTY = -3.0
+
+#: Points that a change costs, so one needs about a second of clear advantage.
+CHANGE = 1.0
+
+#: Nothing is shown shorter than this, unless the shot itself is.
+MIN_HOLD_S = 1.5
+
+#: A face smaller than this share of the largest face is background.
+BACKGROUND = 0.4
 
 
 @dataclass
-class SpeakerAssignment:
-    """Which track holds the frame over a time range."""
+class Subject:
+    """What to show for a while: one person, everyone when it is not clear who, or nobody."""
 
     start_s: float
     end_s: float
-    track: FaceTrack | None
-    #: True when several faces are present and none is clearly speaking.
-    ambiguous: bool = False
+    tracks: list[FaceTrack]
 
 
-def map_tracks_to_speakers(
-    tracks: list[FaceTrack],
-    turns: list[tuple[str, float, float]],
-) -> dict[str, FaceTrack]:
-    """Associate each diarized speaker label with the face most active during it.
-
-    Done once per clip rather than per frame: a stable mapping means turn
-    changes drive clean cuts instead of the framing hunting between faces.
-
-    Preconditions:
-        turns are clip-relative ``(speaker, start, end)`` tuples.
-    """
-    if not tracks or not turns:
-        return {}
-
-    scores: dict[str, dict[int, float]] = {}
-    for speaker, start, end in turns:
-        if end - start < 0.4:
-            continue
-        per_track = scores.setdefault(speaker, {})
-        for track in tracks:
-            activity = track.mouth_activity(start, end)
-            if activity > 0:
-                per_track[track.id] = per_track.get(track.id, 0.0) + activity * (end - start)
-
-    by_id = {track.id: track for track in tracks}
-    mapping: dict[str, FaceTrack] = {}
-    claimed: set[int] = set()
-
-    # Assign strongest speaker-track pairings first so two speakers can't both
-    # claim the same face while a second face goes unused.
-    ranked = sorted(
-        (
-            (total, speaker, track_id)
-            for speaker, per_track in scores.items()
-            for track_id, total in per_track.items()
-        ),
-        reverse=True,
-    )
-    for _, speaker, track_id in ranked:
-        if speaker in mapping or track_id in claimed:
-            continue
-        mapping[speaker] = by_id[track_id]
-        claimed.add(track_id)
-
-    if mapping:
-        log.debug("Mapped %d speaker(s) to face tracks.", len(mapping))
-    return mapping
-
-
-def assign_speakers(
-    tracks: list[FaceTrack],
+def choose_subjects(
+    shot: Shot,
+    tracks: Sequence[FaceTrack],
     *,
-    shot_start_s: float,
-    shot_end_s: float,
-    turns: list[tuple[str, float, float]] | None = None,
-    speaker_map: dict[str, FaceTrack] | None = None,
-) -> list[SpeakerAssignment]:
-    """Decide which track holds the frame across a shot.
+    room: tuple[float, float],
+    speech: Sequence[tuple[float, float]] | None = None,
+) -> list[Subject]:
+    """Divide a shot over the people in it.
 
-    Returns one assignment per stable span. A single-face shot resolves to one
-    assignment covering the whole shot; a two-person shot with diarization
-    resolves to one per turn.
+    ``room`` is the width and height that faces may take up together to be shown at once.
+    ``speech`` holds the times at which something is said, or None when that is unknown.
     """
-    visible = [t for t in tracks if t.observations_between(shot_start_s, shot_end_s)]
+    if len(tracks) <= 1:
+        return [Subject(shot.start_s, shot.end_s, list(tracks))]
 
-    if not visible:
-        return [SpeakerAssignment(shot_start_s, shot_end_s, None)]
+    times = np.arange(shot.start_s, shot.end_s, STEP_S)
+    points = _points(times, tracks, room, speech) * STEP_S
+    chosen = _best_sequence(points)
+    _drop_short(chosen, points)
 
-    if len(visible) == 1:
-        return [SpeakerAssignment(shot_start_s, shot_end_s, visible[0])]
-
-    if turns and speaker_map:
-        assignments = _assignments_from_turns(visible, shot_start_s, shot_end_s, turns, speaker_map)
-        if assignments:
-            return assignments
-
-    return [_assignment_from_mouth_activity(visible, shot_start_s, shot_end_s)]
-
-
-def _assignments_from_turns(
-    visible: list[FaceTrack],
-    shot_start_s: float,
-    shot_end_s: float,
-    turns: list[tuple[str, float, float]],
-    speaker_map: dict[str, FaceTrack],
-) -> list[SpeakerAssignment]:
-    """Build assignments from diarization turns overlapping the shot."""
-    visible_ids = {t.id for t in visible}
-    assignments: list[SpeakerAssignment] = []
-
-    for speaker, start, end in turns:
-        overlap_start = max(start, shot_start_s)
-        overlap_end = min(end, shot_end_s)
-        if overlap_end <= overlap_start:
-            continue
-
-        track = speaker_map.get(speaker)
-        if track is None or track.id not in visible_ids:
-            continue
-
-        # Extend rather than append when the same face keeps the floor, so a
-        # rapid A-A-B turn sequence produces one hold, not two identical cuts.
-        if assignments and assignments[-1].track is track:
-            assignments[-1] = SpeakerAssignment(assignments[-1].start_s, overlap_end, track)
+    edges = [0, *(np.flatnonzero(np.diff(chosen)) + 1), len(times)]
+    subjects = []
+    for first, last in zip(edges, edges[1:], strict=False):
+        start = float(times[first])
+        end = shot.end_s if last == len(times) else float(times[last])
+        if chosen[first] < len(tracks):
+            shown = [tracks[chosen[first]]]
         else:
-            assignments.append(SpeakerAssignment(overlap_start, overlap_end, track))
-
-    if not assignments:
-        return []
-
-    # Close gaps so the shot is fully covered; a hole would leave the crop
-    # undefined for those frames.
-    assignments[0] = SpeakerAssignment(shot_start_s, assignments[0].end_s, assignments[0].track)
-    assignments[-1] = SpeakerAssignment(assignments[-1].start_s, shot_end_s, assignments[-1].track)
-    for index in range(len(assignments) - 1):
-        assignments[index] = SpeakerAssignment(
-            assignments[index].start_s,
-            assignments[index + 1].start_s,
-            assignments[index].track,
-        )
-
-    return [a for a in assignments if a.end_s > a.start_s]
+            main = _main(tracks)
+            shown = [track for track in main if track.start_s < end and track.end_s >= start]
+        subjects.append(Subject(start, end, shown))
+    return subjects
 
 
-def _assignment_from_mouth_activity(
-    visible: list[FaceTrack], shot_start_s: float, shot_end_s: float
-) -> SpeakerAssignment:
-    """Pick a speaker from mouth movement alone, or declare the shot ambiguous."""
-    activity = [(track, track.mouth_activity(shot_start_s, shot_end_s)) for track in visible]
-    activity.sort(key=lambda pair: pair[1], reverse=True)
-
-    best_track, best_score = activity[0]
-    runner_up = activity[1][1] if len(activity) > 1 else 0.0
-
-    if best_score < SILENT_MAR_VARIANCE:
-        # Nobody is visibly talking — an interview cutaway, or a shot of an
-        # audience. Hold everyone rather than guessing.
-        return SpeakerAssignment(shot_start_s, shot_end_s, None, ambiguous=True)
-
-    if runner_up > 0 and best_score < runner_up * DOMINANCE_MARGIN:
-        return SpeakerAssignment(shot_start_s, shot_end_s, None, ambiguous=True)
-
-    return SpeakerAssignment(shot_start_s, shot_end_s, best_track)
+def _main(tracks: Sequence[FaceTrack]) -> list[FaceTrack]:
+    largest = max(track.size for track in tracks)
+    return [track for track in tracks if track.size >= BACKGROUND * largest]
 
 
-def prominence(track: FaceTrack, frame_width: float, shot_duration_s: float) -> float:
-    """Fallback ranking when no speech signal resolves the choice.
+def _points(
+    times: np.ndarray,
+    tracks: Sequence[FaceTrack],
+    room: tuple[float, float],
+    speech: Sequence[tuple[float, float]] | None,
+) -> np.ndarray:
+    """Points per second for every track, and in the last column for everyone together."""
+    visible = np.array([[track.is_visible(t) for track in tracks] for t in times])
+    size = np.array([track.size for track in tracks])
+    main = np.isin([track.id for track in tracks], [track.id for track in _main(tracks)])
 
-    Largest, most central, most persistent — in that order of weight. This is
-    the "single face in shot" case, where any reasonable metric agrees.
-    """
-    if shot_duration_s <= 0:
-        return 0.0
-    size = track.mean_area**0.5
-    persistence = min(1.0, track.duration_s / shot_duration_s)
-    return size * (0.5 + 0.5 * track.centrality(frame_width)) * (0.4 + 0.6 * persistence)
+    activity = np.array(
+        [[track.mouth_activity(t - WINDOW_S, t + WINDOW_S) for track in tracks] for t in times]
+    )
+    activity = np.where(visible & (activity >= STILL_MOUTH), activity, 0.0)
+    if speech is not None:
+        said = [any(start - 0.3 <= t <= end + 0.3 for start, end in speech) for t in times]
+        activity[~np.array(said)] = 0.0
+    share = activity / np.maximum(activity.sum(axis=1, keepdims=True), 1e-9)
+    speaking = np.clip((share - UNCLEAR_SHARE) / (CLEAR_SHARE - UNCLEAR_SHARE), 0, 1)
+
+    points = visible * (IN_VIEW * size / size.max() + SPEAKING * speaking)
+    someone = (visible & main).any(axis=1, keepdims=True)
+    points = np.where(someone & ~visible, EMPTY, points)
+
+    together = np.zeros(len(times))
+    for index, t in enumerate(times):
+        present = [
+            track.box_at(t)
+            for track, here in zip(tracks, visible[index] & main, strict=True)
+            if here
+        ]
+        if len(present) >= 2:
+            width = max(b.right for b in present) - min(b.left for b in present)
+            height = max(b.bottom for b in present) - min(b.top for b in present)
+            fits = width <= room[0] and height <= room[1]
+            together[index] = TOGETHER if fits else WHOLE_PICTURE
+    return np.column_stack([points, together])
 
 
-def mean_mar(track: FaceTrack, start_s: float, end_s: float) -> float:
-    values = [o.mar for o in track.observations_between(start_s, end_s)]
-    return statistics.fmean(values) if values else 0.0
+def _best_sequence(points: np.ndarray) -> np.ndarray:
+    """The column to choose at every moment for the highest total, changes included."""
+    total = points[0].copy()
+    came_from = np.zeros(points.shape, dtype=int)
+    for index in range(1, len(points)):
+        best = int(total.argmax())
+        changes = total[best] - CHANGE > total
+        came_from[index] = np.where(changes, best, np.arange(len(total)))
+        total = np.where(changes, total[best] - CHANGE, total) + points[index]
+
+    chosen = np.empty(len(points), dtype=int)
+    chosen[-1] = total.argmax()
+    for index in range(len(points) - 1, 0, -1):
+        chosen[index - 1] = came_from[index, chosen[index]]
+    return chosen
+
+
+def _drop_short(chosen: np.ndarray, points: np.ndarray) -> None:
+    """Give a stretch that is too short to its best neighbour, unless that shows nobody."""
+    least = round(MIN_HOLD_S / STEP_S)
+    kept: set[int] = set()
+    while True:
+        edges = [0, *(np.flatnonzero(np.diff(chosen)) + 1), len(chosen)]
+        short = [
+            (last - first, first, last)
+            for first, last in zip(edges, edges[1:], strict=False)
+            if last - first < least and first not in kept
+        ]
+        if not short or len(edges) == 2:
+            return
+        _, first, last = min(short)
+        neighbours = [chosen[i] for i in (first - 1, last) if 0 <= i < len(chosen)]
+        best = max(neighbours, key=lambda column: points[first:last, column].sum())
+        if points[first:last, best].min() < 0:
+            kept.add(first)
+        else:
+            chosen[first:last] = best

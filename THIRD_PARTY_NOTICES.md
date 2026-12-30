@@ -116,7 +116,7 @@ Exact versions are in `backend/uv.lock` `frontend/package-lock.json`, and
 | faster-whisper, CTranslate2 | MIT | Transcription |
 | Whisper models in CTranslate2 format (Systran, dropbox-dash) | MIT | Speech models, downloaded by the app |
 | MediaPipe | Apache-2.0 | Face landmarks |
-| pysubs2 | MIT | Subtitles |
+| pysubs2, fontTools | MIT | Subtitles |
 | React, Vite, Tailwind CSS, TanStack Query | MIT | Interface |
 | Tauri and plugins | MIT or Apache-2.0 | Desktop shell |
 | python-build-standalone | MPL-2.0 (build), PSF-2.0 (Python) | Bundled Python |

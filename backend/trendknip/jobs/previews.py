@@ -16,8 +16,7 @@ from pathlib import Path
 from .. import paths
 from ..db.models import Source
 from ..files import atomic_path
-from ..pipeline import ffmpeg
-from ..pipeline.export import TONE_MAP
+from ..pipeline import colour, ffmpeg
 
 log = logging.getLogger(__name__)
 
@@ -164,9 +163,9 @@ def _picture_args(info: ffmpeg.MediaInfo) -> list[str]:
     size = (
         f"scale='if(gt(iw,ih),-2,min(iw,{PREVIEW_SIZE}))':'if(gt(iw,ih),min(ih,{PREVIEW_SIZE}),-2)'"
     )
-    colours = TONE_MAP if info.is_hdr else "format=yuv420p"
     return [
-        *("-vf", f"{size},setsar=1,{colours}"),
+        *("-vf", f"{size},setsar=1,{colour.normalise(info)}"),
+        *colour.OUTPUT_ARGS,
         *("-c:v", "libx264", "-preset", "veryfast", "-crf", "26"),
         # Frequent key frames make dragging along the timeline smooth.
         *("-force_key_frames", "expr:gte(t,n_forced*1)"),
