@@ -3,32 +3,27 @@ import { useEffect, useState } from 'react'
 import { HashRouter } from 'react-router-dom'
 
 import { useSettings } from '../api/settings'
+import { CustomiseProvider } from '../features/customise/CustomiseProvider'
+import { ThemeDraftBar } from '../features/customise/ThemeEditor'
+import { UpdatesProvider } from '../features/updates/UpdatesProvider'
 import { detectLanguage, I18nProvider } from '../i18n'
 import { StartScreen } from '../pages/StartScreen'
-import { applyTheme, selectTheme } from '../themes/themes'
 import { AppRoutes } from './routes'
 import { useBackend } from './useBackend'
 
-const lightScheme = matchMedia('(prefers-color-scheme: light)')
-
 function Main() {
   const settings = useSettings()
-  const appearance = settings.data?.appearance
-
-  useEffect(() => {
-    if (!appearance) return
-    const apply = () => applyTheme(selectTheme(appearance, lightScheme.matches))
-    apply()
-    lightScheme.addEventListener('change', apply)
-    return () => lightScheme.removeEventListener('change', apply)
-  }, [appearance])
-
   if (!settings.data) return null
   return (
     <I18nProvider language={settings.data.general.language ?? detectLanguage()}>
-      <HashRouter>
-        <AppRoutes />
-      </HashRouter>
+      <CustomiseProvider>
+        <UpdatesProvider>
+          <HashRouter>
+            <AppRoutes />
+          </HashRouter>
+          <ThemeDraftBar />
+        </UpdatesProvider>
+      </CustomiseProvider>
     </I18nProvider>
   )
 }

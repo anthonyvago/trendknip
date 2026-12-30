@@ -53,7 +53,7 @@ export function StatusScreen() {
       </Card>
       <Card>
         <h2 className="mb-2 font-display text-lg font-semibold">{t('updates.title')}</h2>
-        <AppUpdate version={health.data?.version ?? '…'} channel="stable" />
+        <AppUpdate version={health.data?.version ?? '…'} />
       </Card>
     </div>
   )
