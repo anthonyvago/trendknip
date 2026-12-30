@@ -1,0 +1,53 @@
+import { describe, expect, it } from 'vitest'
+
+import { checkAddress, checkFilenamePattern, checkNumber, exampleFilename } from './validate'
+
+describe('checkNumber', () => {
+  it('accepts whole numbers within the limits', () => {
+    expect(checkNumber('5', 5, 10)).toBeNull()
+    expect(checkNumber('10', 5, 10)).toBeNull()
+  })
+  it.each(['', '4', '11', '7.5', 'x'])('refuses "%s"', (text) => {
+    expect(checkNumber(text, 5, 10)).toEqual({
+      key: 'settings.problem.number',
+      params: { min: 5, max: 10 },
+    })
+  })
+})
+
+describe('checkAddress', () => {
+  it.each([
+    'https://api.example.com/v1',
+    'http://localhost:11434',
+    'http://127.0.0.1:1234/v1',
+    'http://192.168.1.20:4007/api',
+    'http://nas.local/api',
+  ])('accepts %s', (address) => expect(checkAddress(address)).toBeNull())
+
+  it.each(['api.example.com', 'ftp://example.com', 'javascript:alert(1)', 'https://me:key@example.com'])(
+    'refuses %s',
+    (address) => expect(checkAddress(address)?.key).toBe('settings.problem.address'),
+  )
+
+  it.each(['http://api.example.com', 'http://10.evil.example', 'http://localhost.evil.example'])(
+    'does not send a key unprotected to %s',
+    (address) => expect(checkAddress(address)?.key).toBe('settings.problem.https'),
+  )
+})
+
+describe('file name pattern', () => {
+  it('accepts known parts and plain text', () => {
+    expect(checkFilenamePattern('{rank} - {title}_{ratio}')).toBeNull()
+  })
+  it('explains what is wrong', () => {
+    expect(checkFilenamePattern(' ')?.key).toBe('settings.problem.required')
+    expect(checkFilenamePattern('{titel}')?.key).toBe('settings.export.pattern.unknown')
+    expect(checkFilenamePattern('{title')?.key).toBe('settings.export.pattern.unknown')
+    expect(checkFilenamePattern('{title}/{rank}')?.key).toBe('settings.export.pattern.characters')
+    expect(checkFilenamePattern('a'.repeat(201))?.key).toBe('settings.problem.too_long')
+  })
+  it('shows an example', () => {
+    const values = { title: 'brood', rank: '1', ratio: '9x16', date: '2026-12-30', project: 'p' }
+    expect(exampleFilename('{date} {title}_{ratio}', values)).toBe('2026-12-30 brood_9x16.mp4')
+  })
+})

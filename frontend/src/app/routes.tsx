@@ -1,18 +1,29 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 
+import { useSettings } from '../api/settings'
+import { Onboarding } from '../pages/Onboarding'
 import { Project } from '../pages/Project'
 import { Projects } from '../pages/Projects'
-import { StatusScreen } from '../pages/StatusScreen'
+import { Settings } from '../pages/Settings'
 import { Layout } from './Layout'
 
 /** Each part of the app adds its screens here. */
 export function AppRoutes() {
+  const general = useSettings().data?.general
+  if (!general?.terms_accepted_at || !general.onboarding_done) {
+    return (
+      <Routes>
+        <Route path="/welcome/:step" element={<Onboarding />} />
+        <Route path="*" element={<Navigate to="/welcome/start" replace />} />
+      </Routes>
+    )
+  }
   return (
     <Routes>
       <Route element={<Layout />}>
         <Route path="/projects" element={<Projects />} />
         <Route path="/projects/:jobId" element={<Project />} />
-        <Route path="/settings" element={<StatusScreen />} />
+        <Route path="/settings/:section?" element={<Settings />} />
         <Route path="*" element={<Navigate to="/projects" replace />} />
       </Route>
     </Routes>

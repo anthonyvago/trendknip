@@ -65,6 +65,8 @@ type Ratio = '9:16' | '1:1' | '16:9'
 interface Framing { mode: 'auto' | 'center' | 'manual' | 'fit'; x: number; y: number }   // x, y: 0..1, manual only
 
 interface TranscriptWord { index: number; text: string; original: string; start: number; end: number }
+// Times count from the start of the clip, positions are pixels of the source. The window moves in a straight line
+// between keyframes and holds still before the first and after the last. Without a picture there are no segments.
 interface CropPath { source_width: number; source_height: number; segments: { start_s: number; end_s: number
   width: number; height: number; keyframes: { t: number; x: number; y: number }[]; fit: boolean; strategy: string }[] }
 
@@ -82,31 +84,55 @@ interface CaptionStyle { id: string; name: string; builtin: boolean; font: 'Anto
   css_font_scale: number }  // read only: CSS font-size = size * frame height * css_font_scale, matches libass
 ```
 
+How captions are drawn, in the preview and in the export (`H` is the frame height):
+
+- Line height is `size * H`. The bottom of the last line is `position * H` above the bottom of the frame. Text is centred, with a margin of `0.03 * H` left and right, and lines of a caption are about equally long.
+- `outline_width` and `shadow` are pixels at `H` = 1920. The outline grows outwards. The shadow is black at 50%.
+- `box` is one block behind all lines of a caption, `0.12 * size * H` larger than the text on every side. With a box there is no shadow.
+- A caption ends after `words_per_line` words, after a word that ends a sentence, and before a pause of more than 0.4 seconds.
+- `scale`: the spoken word gets the accent colour and is `scale_percent` as large, so its neighbours move. `karaoke`: words fill from the primary to the accent colour while they are spoken.
+- Weights are 400 and 700 without kerning. Inter stays at optical size 14 (`font-optical-sizing: none`), and Anton has one weight.
+
 | Route | Purpose |
 |---|---|
 | `POST /sources/import` `{path}` | Copy a local file chosen in the system dialog. `415 unsupported_format`, `422 no_audio`, `422 unreadable_media`, `507 disk_full` |
 | `POST /sources/upload` (multipart `file`) | The same for a dropped or browser file |
 | `POST /sources/{id}/subtitles` `{path}` | Attach an `.srt`; transcription is skipped. `422 bad_subtitles` |
 | `GET /sources`, `GET /sources/{id}`, `DELETE /sources/{id}` | `DELETE` removes the media, jobs, and clips, never exported files. `409 busy` while a job runs |
-| `POST /jobs` `{source_id, confirm_large?}` → `201 Job` | Start the analysis with the current settings |
+| `POST /jobs` `{source_id, confirm_large?}` → `201 Job` | Start the analysis with the current settings. The job keeps its own copy of them. `404 source_not_found` |
 | `GET /jobs`, `GET /jobs/{id}` | Newest first |
-| `GET /jobs/{id}/events` | SSE: `snapshot` (Job), `progress` `{stage, stage_progress, overall}`, `done`, `failed` `{error_code, error}`, `cancelled`, `heartbeat` |
-| `POST /jobs/{id}/cancel`, `POST /jobs/{id}/retry` | Retry resumes at the stage that failed |
+| `GET /jobs/{id}/events` | SSE: `snapshot` (Job), `progress` `{stage, stage_progress, overall, detail}`, `done`, `failed` `{error_code, error}`, `cancelled`, `heartbeat`. `detail`: `model_download` while the speech model is fetched, else null. The stream ends after `done`, `failed`, `cancelled`, or the snapshot of a job that has ended |
+| `POST /jobs/{id}/cancel`, `POST /jobs/{id}/retry` | A running job answers `running` until it has stopped, then the `cancelled` event follows. Retry resumes at the stage that stopped. While there are no clips yet it takes over the current settings, because a missing key or model is fixed there. `409 job_not_active`, `409 job_active` |
 | `GET /jobs/{id}/clips` | Ranked |
-| `GET /jobs/{id}/media` → `{video_url}` | Signed path for the player |
+| `GET /jobs/{id}/media` → `{video_url \| null, progress \| null}` | Signed path for the player. Not every webview plays mkv, webm, HEVC, or 10-bit video, so those get a copy in H.264 of at most 720p. `video_url` is null while it is being made: ask again. Because of that copy, place the crop with fractions of `source_width` and `source_height`. `404 media_missing` |
+| `/media/source/{id}`, `/media/thumbnail/{id}` | Signed. The id of a job or a source. Supports ranges |
 | `GET /clips/{id}` | |
-| `PATCH /clips/{id}` | Any of `start_word`+`end_word`, `start_s`+`end_s`, `title`, `status`, `caption_style`, `caption_position`, `ratio`, `framing`, `word_edits` (replaces all edits). Times snap to words. |
+| `PATCH /clips/{id}` | Any of `start_word`+`end_word`, `start_s`+`end_s`, `title`, `status`, `caption_style`, `caption_position`, `ratio`, `framing`, `word_edits` (replaces all edits; an empty text leaves the word out of the captions). `end_word` is the last word of the clip. Times snap to words. `422 bad_range`, `422 unknown_style` |
 | `GET /clips/{id}/words?context_s=30` → `TranscriptWord[]` | Words of the clip plus context on both sides, for trimming |
-| `GET /clips/{id}/crop-path` → `CropPath` | For the saved range, ratio, and framing |
-| `POST /clips/{id}/export` → `202 ExportTask` | Renders in the background |
+| `GET /clips/{id}/crop-path` → `CropPath` | For the saved range, ratio, and framing. The first time takes a few seconds with `auto`. `409 media_missing` |
+| `POST /clips/{id}/export` → `202 ExportTask` | Renders the clip as it is saved now, in the background, one at a time. Asking again while the same export waits gives the same task. `409 media_missing`, `422 unknown_style` |
 | `GET /exports/tasks`, `POST /exports/tasks/{id}/cancel` | Poll while a task is active |
 | `GET /caption-styles` → `CaptionStyle[]` | |
 | `GET /ai/providers` → `{name, requires_key, has_key, available, detail_code, models: {id, name}[]}[]` | `detail_code`: `ok`, `no_key`, `bad_key`, `unreachable`, `no_models`, `rate_limited`, `error` |
-| `POST /ai/ollama/pull` `{model}` | SSE: `progress` `{completed, total, status}`, `done`, `failed` |
-| `GET /models` → `Model[]`, `POST /models/{id}/download`, `DELETE /models/{id}` | `Model = {id, kind: 'speech' \| 'face', size_bytes, installed, recommended, download: {progress, error_code} \| null}` |
+| `POST /ai/ollama/pull` `{model}` | SSE: `progress` `{completed, total, status}`, `done`, `failed` `{error_code}`. Closing the connection stops the download |
+| `GET /models` → `Model[]`, `POST /models/{id}/download` → `202 Model`, `DELETE /models/{id}` | `Model = {id, kind: 'speech' \| 'face', size_bytes, installed, recommended, download: {progress, error_code} \| null}`. For speech models `id` is the value of `whisper.model`. Poll while `download` is set without an `error_code`. `DELETE` also stops a download. `409 busy` when a running job uses the model |
+| `GET /system` | What this computer can do: versions, graphics card, hardware encoding |
 | `GET /storage` → `{root, free_bytes, media_bytes, work_bytes, exports_bytes, models_bytes}` | |
 
-Job error codes: `rights_required`, `no_speech`, `no_clips`, `model_missing`, `model_download_failed`, `ai_no_key`, `ai_bad_key`, `ai_rate_limited`, `ai_unreachable`, `ai_model_missing`, `ai_refused`, `ai_bad_answer`, `media_missing`, `disk_full`, `ffmpeg_failed`, `internal`.
+Export task error codes: `disk_full`, `ffmpeg_failed`, `folder_unavailable`, `internal`. An unknown id gives `404 not_found`.
+
+Job error codes: `rights_required`, `bad_subtitles`, `no_speech`, `no_clips`, `model_missing`, `model_download_failed`, `ai_no_key`, `ai_bad_key`, `ai_rate_limited`, `ai_unreachable`, `ai_model_missing`, `ai_refused`, `ai_bad_answer`, `media_missing`, `disk_full`, `ffmpeg_failed`, `internal`.
+
+`Clip.reason` of a clip that was chosen without AI (`provider: 'quick'`) is a list of codes instead of a sentence, for example `quick:question,number,pace`. There is always at least one:
+
+| Code | The clip |
+|---|---|
+| `question` | asks a question, often as its opening |
+| `number` | names numbers |
+| `signal` | has words that often announce something strong, such as "waarom" or "never" |
+| `pace` | is spoken faster than the rest of the video |
+| `pause` | has a silence before and after it, so it is a rounded-off part |
+| `length` | has none of the above, but is a complete block of a good length |
 
 ## Discover (phase 3)
 

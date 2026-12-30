@@ -1,216 +1,168 @@
-"""Export stage — crop path plus captions plus audio normalisation to an MP4.
+"""Render one clip: crop path, captions, and sound to an MP4.
 
-The whole render is a single ffmpeg pass. Per-shot crop segments are trimmed out
-of the source, cropped independently, scaled to a common output size, and
-concatenated in the filtergraph — which is what allows a wide two-shot and a
-tight single to sit in one clip without a mid-stream frame-size change.
+The picture is one ffmpeg pass over a continuous piece of the source. Everything is
+made in a work folder and only moved to the user's folder when it is complete, so a
+failed or cancelled export never leaves a broken file behind.
 """
 
 from __future__ import annotations
 
+import errno
 import logging
-import re
+import os
+import shutil
+import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
 from ..config import ExportSettings
-from ..system import report
-from . import captions as captions_module
-from . import ffmpeg
+from ..errors import is_disk_full
+from . import captions, encoders, ffmpeg, filenames, loudness
 from .captions import CaptionStyle
-from .reframe.croppath import CropPath, segment_crop_filter
+from .encoders import Encoder
+from .framing import RATIOS
+from .reframe.croppath import CropPath, fit_expression, position_expression
 from .transcript import Word
 
 log = logging.getLogger(__name__)
 
-#: Output dimensions per aspect ratio. 1080-wide is the platform sweet spot:
-#: high enough to avoid re-encode mush, low enough to upload quickly.
-RATIOS: dict[str, tuple[int, int]] = {
-    "9:16": (1080, 1920),
-    "1:1": (1080, 1080),
-    "16:9": (1920, 1080),
-}
-
-#: Loudness targets. -14 LUFS integrated with -1.5 dBTP is what every major
-#: platform normalises toward, so hitting it ourselves avoids their processing.
-LOUDNESS_TRUE_PEAK = -1.5
-LOUDNESS_RANGE = 11.0
+#: Behind the captions of a source without a picture.
+PLAIN_BACKGROUND = "0x14161A"
 
 AUDIO_BITRATE = "192k"
-AUDIO_SAMPLE_RATE = 48_000
+
+#: Frame rates players expect. A source in between, such as a phone recording with a
+#: variable rate, gets the nearest one.
+FRAME_RATES = {
+    24000 / 1001: "24000/1001",
+    24: "24",
+    25: "25",
+    30000 / 1001: "30000/1001",
+    30: "30",
+    50: "50",
+    60000 / 1001: "60000/1001",
+    60: "60",
+}
+
+#: Free space to insist on, per second of clip. Well above what a 1080p clip needs.
+BYTES_PER_SECOND = 4_000_000
+
+#: Share of the progress bar for the sound, which goes first.
+AUDIO_SHARE = 0.05
+
+#: Colours of an HDR source on a normal screen. Without it they look washed out.
+TONE_MAP = (
+    "zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,"
+    "tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p"
+)
 
 
 class ExportError(RuntimeError):
-    """Rendering a clip failed."""
+    """An export failed. ``code`` is one of the export error codes in docs/API.md."""
+
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
 
 
 @dataclass
 class ExportRequest:
     source: Path
-    destination: Path
+    directory: Path
+    #: File name without extension. Made safe and unique when the file is placed.
+    name: str
     start_s: float
     end_s: float
+    #: Without segments the clip gets a plain background.
     crop_path: CropPath
     words: list[Word]
     style: CaptionStyle
     ratio: str = "9:16"
-    burn_captions: bool = True
+    caption_position: float | None = None
 
     @property
     def duration_s(self) -> float:
         return self.end_s - self.start_s
 
 
-def ratio_dimensions(ratio: str) -> tuple[int, int]:
-    if ratio not in RATIOS:
-        raise ExportError(f"Unknown ratio {ratio!r}. Available: {', '.join(RATIOS)}")
-    return RATIOS[ratio]
-
-
-def slugify_title(title: str, *, max_length: int = 50) -> str:
-    """Filename-safe slug for a clip title."""
-    slug = re.sub(r"[^\w\s-]", "", title, flags=re.UNICODE).strip().lower()
-    slug = re.sub(r"[\s_-]+", "-", slug).strip("-")
-    return slug[:max_length] or "clip"
-
-
-def output_filename(title: str, ratio: str) -> str:
-    return f"{slugify_title(title)}_{ratio.replace(':', 'x')}.mp4"
-
-
 # --------------------------------------------------------------------------
-# Filtergraph construction
+# Filtergraph
 # --------------------------------------------------------------------------
 
 
-def build_video_filtergraph(
-    request: ExportRequest,
-    *,
-    subtitle_name: str | None,
-    fonts_name: str = "fonts",
+def build_video_graph(
+    request: ExportRequest, *, frame_rate: str, hdr: bool, subtitles: str | None, fonts: str
 ) -> str:
-    """Build the ``-filter_complex`` video chain for one clip."""
-    out_w, out_h = ratio_dimensions(request.ratio)
-    segments = request.crop_path.segments
-    if not segments:
-        raise ExportError("The crop path has no segments.")
+    """The filtergraph for the picture. ``subtitles`` and ``fonts`` are bare names."""
+    width, height = RATIOS[request.ratio]
+    path = request.crop_path
+    fits = [segment.fit for segment in path.segments]
+    colours = f",{TONE_MAP}" if hdr else ",format=yuv420p"
+    # The size as displayed: this undoes non-square pixels.
+    source = f"[0:v]scale={path.source_width}:{path.source_height},setsar=1"
 
-    parts: list[str] = []
-    labels: list[str] = []
-
-    for index, segment in enumerate(segments):
-        label = f"v{index}"
-        labels.append(f"[{label}]")
-
-        if len(segments) == 1:
-            # No trim needed; the input is already seeked to the clip.
-            source_label = "[0:v]"
-            prefix = ""
-        else:
-            source_label = f"[s{index}]"
-            prefix = (
-                f"[0:v]trim=start={segment.start_s:.4f}:end={segment.end_s:.4f},"
-                f"setpts=PTS-STARTPTS{source_label}"
-            )
-            parts.append(prefix)
-
-        if segment.fit:
-            parts.extend(_fit_chain(source_label, index, out_w, out_h))
-            continue
-
-        chain = [segment_crop_filter(segment)]
-        if segment.zoom > 0:
-            chain.append(_zoom_filter(segment.zoom, out_w, out_h))
-        chain.append(f"scale={out_w}:{out_h}:flags=lanczos")
-        chain.append("setsar=1,format=yuv420p")
-
-        parts.append(f"{source_label}{','.join(chain)}[{label}]")
-
-    if len(segments) == 1:
-        current = "[v0]"
+    if not fits:
+        size = f"{width}x{height}"
+        parts = [f"color=c={PLAIN_BACKGROUND}:s={size}:r={frame_rate},format=yuv420p[scene]"]
+    elif all(fits):
+        parts = [f"{source}[whole]", *_fit("whole", width, height, colours, "scene")]
+    elif not any(fits):
+        parts = [f"{source},{_crop(path, width, height)}{colours}[scene]"]
     else:
-        parts.append(f"{''.join(labels)}concat=n={len(segments)}:v=1:a=0[vcat]")
-        current = "[vcat]"
-
-    if request.burn_captions and subtitle_name is not None:
-        # Bare relative names — ffmpeg runs with its cwd set to the render
-        # workspace, so there is nothing here that needs escaping.
-        parts.append(f"{current}ass=filename={subtitle_name}:fontsdir={fonts_name}[vout]")
-    else:
-        parts.append(f"{current}null[vout]")
-
-    return ";".join(parts)
-
-
-def _fit_chain(source_label: str, index: int, out_w: int, out_h: int) -> list[str]:
-    """Fit the whole frame into the output over a blurred copy of itself.
-
-    Used when the subjects are spread wider than any crop can hold. Plain black
-    bars would be honest but look cheap on a phone; a blurred fill is what
-    viewers are used to seeing and keeps the frame full-bleed.
-    """
-    return [
-        f"{source_label}split=2[fitbg{index}][fitfg{index}]",
-        (
-            f"[fitbg{index}]scale={out_w}:{out_h}:force_original_aspect_ratio=increase,"
-            f"crop={out_w}:{out_h},boxblur=24:2[bg{index}]"
-        ),
-        (
-            f"[fitfg{index}]scale={out_w}:{out_h}:force_original_aspect_ratio=decrease:"
-            f"flags=lanczos[fg{index}]"
-        ),
-        (f"[bg{index}][fg{index}]overlay=(W-w)/2:(H-h)/2,setsar=1,format=yuv420p[v{index}]"),
-    ]
-
-
-def _zoom_filter(zoom: float, out_w: int, out_h: int) -> str:
-    """A slow push-in over the segment.
-
-    Uses ``zoompan``, which is the only filter that can change apparent scale
-    while holding a fixed output size. Off by default — at very small
-    increments it can step visibly, and a locked frame beats a stuttering one.
-    """
-    end_zoom = 1.0 + zoom
-    return f"zoompan=z='min(zoom+{zoom / 240:.6f},{end_zoom:.4f})':d=1:s={out_w}x{out_h}:fps=30"
-
-
-def build_audio_filtergraph(settings: ExportSettings) -> str:
-    return f"loudnorm=I={settings.loudness_lufs}:TP={LOUDNESS_TRUE_PEAK}:LRA={LOUDNESS_RANGE}"
-
-
-def encoder_args(settings: ExportSettings) -> list[str]:
-    """Pick the video encoder and its quality settings.
-
-    NVENC is materially faster where available. Its quality knob is ``-cq``
-    rather than ``-crf``, and the two scales are close enough that reusing the
-    configured value keeps output consistent between machines.
-    """
-    if settings.prefer_hardware_encoder and report().ffmpeg.nvenc_works:
-        return [
-            "-c:v",
-            "h264_nvenc",
-            "-preset",
-            "p5",
-            "-rc",
-            "vbr",
-            "-cq",
-            str(settings.crf),
-            "-b:v",
-            "0",
-            "-profile:v",
-            "high",
+        parts = [
+            f"{source},split[left][right]",
+            f"[left]{_crop(path, width, height)}{colours}[cropped]",
+            *_fit("right", width, height, colours, "fitted"),
+            f"[cropped][fitted]overlay=enable='{fit_expression(path)}'[scene]",
         ]
+
+    # Only now a constant frame rate: the crop needs the timestamps of the source. The
+    # last frame is held in case the picture stops before the sound.
+    final = f"[scene]fps={frame_rate}:start_time=0,tpad=stop=-1:stop_mode=clone,setsar=1"
+    if subtitles:
+        final += f",ass=filename={subtitles}:fontsdir={fonts}"
+    return ";\n".join([*parts, f"{final}[vout]"])
+
+
+def _crop(path: CropPath, width: int, height: int) -> str:
+    window = next(segment for segment in path.segments if not segment.fit)
+    if all(segment.is_static for segment in path.segments):
+        x, y = position_expression(path, "x"), position_expression(path, "y")
+        crop = f"crop={window.width}:{window.height}:x='{x}':y='{y}'"
+        return f"{crop},scale={width}:{height}:flags=lanczos"
+
+    # Scale first: the window moves in whole pixels, and those steps are smaller, so
+    # smoother, in the enlarged picture.
+    zoom = max(width / window.width, height / window.height)
+    whole = f"{_even(path.source_width * zoom)}:{_even(path.source_height * zoom)}"
+    x = position_expression(path, "x", scale=zoom)
+    y = position_expression(path, "y", scale=zoom)
+    return f"scale={whole}:flags=lanczos,crop={width}:{height}:x='{x}':y='{y}'"
+
+
+def _even(value: float) -> int:
+    """Round up to an even number, which 4:2:0 video needs."""
+    return -(-int(value + 0.999) // 2) * 2
+
+
+def _fit(source: str, width: int, height: int, colours: str, result: str) -> list[str]:
+    """The whole picture over a blurred, enlarged copy of itself."""
     return [
-        "-c:v",
-        "libx264",
-        "-preset",
-        "medium",
-        "-crf",
-        str(settings.crf),
-        "-profile:v",
-        "high",
+        f"[{source}]scale={width}:{height}:force_original_aspect_ratio=decrease"
+        f":force_divisible_by=2:flags=lanczos{colours},split[front][back]",
+        # Blurring a quarter of the size looks the same and is much faster.
+        f"[back]scale={width // 4}:{height // 4}:force_original_aspect_ratio=increase"
+        f":force_divisible_by=2,crop={width // 4}:{height // 4},gblur=sigma=8,"
+        f"scale={width}:{height}:flags=bicubic,setsar=1[blurred]",
+        f"[blurred][front]overlay=(W-w)/2:(H-h)/2[{result}]",
     ]
+
+
+def nearest_frame_rate(fps: float | None) -> str:
+    if not fps or fps < 23:
+        return "30"  # captions would change visibly late at the rate of the source
+    return FRAME_RATES[min(FRAME_RATES, key=lambda rate: abs(rate - fps))]
 
 
 # --------------------------------------------------------------------------
@@ -222,105 +174,157 @@ def export_clip(
     request: ExportRequest,
     *,
     work_dir: Path,
-    settings: ExportSettings | None = None,
+    settings: ExportSettings,
     on_progress: Callable[[float], None] | None = None,
     cancelled: Callable[[], bool] | None = None,
 ) -> Path:
-    """Render one clip to an MP4 and return the output path.
+    """Render one clip and return the path of the finished file.
 
-    Preconditions:
-        request.source exists; request.crop_path segments span the clip duration
-        in clip-relative seconds.
+    ``work_dir`` belongs to this export alone; the caller removes it. Raises
+    :class:`ExportError`, or :class:`ffmpeg.Cancelled`.
     """
-    settings = settings or ExportSettings()
-    out_w, out_h = ratio_dimensions(request.ratio)
+    work_dir.mkdir(parents=True, exist_ok=True)
+    _prepare_directory(request.directory)
+    _check_space(request, work_dir)
+    try:
+        video = _render(request, work_dir, settings, on_progress, cancelled)
+        subtitles = None
+        if settings.write_srt and request.words:
+            subtitles = captions.write_srt(
+                work_dir / "clip.srt", request.words, time_offset_s=request.start_s
+            )
+        return _place(video, subtitles, request)
+    except ffmpeg.FFmpegError as exc:
+        raise ExportError("disk_full" if exc.disk_full else "ffmpeg_failed", str(exc)) from exc
+    except OSError as exc:
+        code = "disk_full" if is_disk_full(exc) else "folder_unavailable"
+        raise ExportError(code, str(exc)) from exc
 
-    # Each clip renders in its own workspace so concurrent exports can't collide
-    # on the shared `captions.ass` name that the relative-path scheme requires.
-    workspace = work_dir / request.destination.stem
-    workspace.mkdir(parents=True, exist_ok=True)
 
-    subtitle_name: str | None = None
-    fonts_name = "fonts"
-    render_cwd: Path | None = None
+def _prepare_directory(directory: Path) -> None:
+    if not directory.is_absolute():
+        raise ExportError("folder_unavailable", "The export folder must be a full path.")
+    try:
+        # Not the parents: a missing one means a disconnected drive, and creating it
+        # would hide the clip in a place nobody looks.
+        directory.mkdir(exist_ok=True)
+        # Find out now that it is read-only, not after rendering.
+        tempfile.TemporaryFile(dir=directory).close()
+    except OSError as exc:
+        raise ExportError("folder_unavailable", f"Cannot use the export folder: {exc}") from exc
 
-    if request.burn_captions and request.words:
-        ass_path = captions_module.write_ass(
-            workspace / "captions.ass",
+
+def _check_space(request: ExportRequest, work_dir: Path) -> None:
+    needed = request.duration_s * BYTES_PER_SECOND
+    if any(shutil.disk_usage(place).free < needed for place in (work_dir, request.directory)):
+        raise ExportError("disk_full", "There is not enough free disk space for this clip.")
+
+
+def _render(
+    request: ExportRequest,
+    work_dir: Path,
+    settings: ExportSettings,
+    on_progress: Callable[[float], None] | None,
+    cancelled: Callable[[], bool] | None,
+) -> Path:
+    width, height = RATIOS[request.ratio]
+    info = ffmpeg.probe(request.source)
+
+    sound = loudness.normalise(
+        request.source,
+        work_dir / "sound.wav",
+        start_s=request.start_s,
+        duration_s=request.duration_s,
+        target_lufs=settings.loudness_lufs,
+        cancelled=cancelled,
+    )
+
+    subtitles = None
+    if request.words:
+        subtitles = captions.write_ass(
+            work_dir / "captions.ass",
             request.words,
             request.style,
-            width=out_w,
-            height=out_h,
+            width=width,
+            height=height,
             time_offset_s=request.start_s,
-        )
-        render_cwd, subtitle_name, fonts_name = ffmpeg.relative_filter_workspace(
-            ass_path, captions_module.FONT_DIR
-        )
-
-    filtergraph = build_video_filtergraph(
-        request, subtitle_name=subtitle_name, fonts_name=fonts_name
+            position=request.caption_position,
+        ).name
+    graph = build_video_graph(
+        request,
+        frame_rate=nearest_frame_rate(info.fps),
+        hdr=info.is_hdr,
+        subtitles=subtitles,
+        fonts=captions.stage_fonts(work_dir),
     )
 
-    request.destination.parent.mkdir(parents=True, exist_ok=True)
+    def video_progress(fraction: float) -> None:
+        if on_progress:
+            on_progress(AUDIO_SHARE + (1 - AUDIO_SHARE) * fraction)
 
-    # Input and output paths are ordinary argv arguments, so they stay absolute
-    # and need no escaping regardless of the working directory.
-    args = [
-        # Seeking before -i decodes from the nearest keyframe and is far faster
-        # than an output-side seek; modern ffmpeg keeps it frame-accurate.
-        "-ss",
-        f"{request.start_s:.4f}",
-        "-t",
-        f"{request.duration_s:.4f}",
-        "-i",
-        str(request.source),
-        "-filter_complex",
-        filtergraph,
-        "-map",
-        "[vout]",
-        "-map",
-        "0:a?",
-        "-af",
-        build_audio_filtergraph(settings),
-        *encoder_args(settings),
-        "-pix_fmt",
-        "yuv420p",
-        "-c:a",
-        "aac",
-        "-b:a",
-        AUDIO_BITRATE,
-        "-ar",
-        str(AUDIO_SAMPLE_RATE),
-        "-movflags",
-        "+faststart",
-        str(request.destination),
-    ]
+    result = work_dir / "clip.mp4"
 
-    try:
+    def encode(encoder: Encoder) -> None:
+        length = f"{request.duration_s:.4f}"
         ffmpeg.run(
-            args,
+            [
+                *("-ss", f"{request.start_s:.4f}", "-t", length, "-i", str(request.source)),
+                *("-i", str(sound)),
+                *ffmpeg.graph_args(graph, work_dir / "graph.txt"),
+                *("-map", "[vout]", "-map", "1:a", "-t", length),
+                *encoder.args(settings.crf),
+                *("-c:a", "aac", "-b:a", AUDIO_BITRATE),
+                # The source can hold a location or a device name.
+                *("-map_metadata", "-1", "-map_chapters", "-1"),
+                *("-movflags", "+faststart", str(result)),
+            ],
             total_duration_s=request.duration_s,
-            on_progress=on_progress,
+            on_progress=video_progress,
             cancelled=cancelled,
-            cwd=render_cwd,
+            cwd=work_dir,
         )
+
+    hardware = encoders.hardware_encoder() if settings.prefer_hardware_encoder else None
+    if hardware is None:
+        encode(encoders.SOFTWARE)
+        return result
+    try:
+        encode(hardware)
     except ffmpeg.FFmpegError as exc:
-        raise ExportError(f"Could not render {request.destination.name}.\n{exc}") from exc
+        if exc.disk_full:
+            raise
+        log.warning("%s failed during an export; using libx264 instead.", hardware.name)
+        encode(encoders.SOFTWARE)
+    return result
 
-    if not request.destination.exists() or request.destination.stat().st_size == 0:
-        raise ExportError(f"ffmpeg reported success but {request.destination.name} is empty.")
 
-    if settings.write_srt and request.words:
-        captions_module.write_srt(
-            request.destination.with_suffix(".srt"),
-            request.words,
-            time_offset_s=request.start_s,
-        )
+def _place(video: Path, subtitles: Path | None, request: ExportRequest) -> Path:
+    """Move the finished files to the user's folder, never over an existing file."""
+    suffixes = (".mp4", ".srt") if subtitles else (".mp4",)
+    destination = filenames.free_path(request.directory, request.name, suffixes)
+    if subtitles:
+        _move(subtitles, destination.with_suffix(".srt"))
+    try:
+        _move(video, destination)
+    except OSError:
+        if subtitles:
+            destination.with_suffix(".srt").unlink(missing_ok=True)
+        raise
+    return destination
 
-    log.info(
-        "Exported %s (%.1fs, %s)",
-        request.destination.name,
-        request.duration_s,
-        request.ratio,
-    )
-    return request.destination
+
+def _move(source: Path, destination: Path) -> None:
+    """Move a file so that ``destination`` is either complete or absent."""
+    try:
+        os.replace(source, destination)
+        return
+    except OSError as exc:
+        if exc.errno != errno.EXDEV:
+            raise
+    # Another drive. Copy under a temporary name first.
+    partial = destination.with_name(f".{destination.stem[:40]}.part")
+    try:
+        shutil.copyfile(source, partial)
+        os.replace(partial, destination)
+    finally:
+        partial.unlink(missing_ok=True)

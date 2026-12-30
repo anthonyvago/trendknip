@@ -19,7 +19,10 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from . import __version__, db, paths
 from .api import api_router
+from .importers.files import remove_leftovers
 from .jobs.events import broker
+from .jobs.exports import exports
+from .jobs.previews import previews
 from .jobs.queue import queue
 from .security import TOKEN_HEADER, Security, SecurityMiddleware
 
@@ -34,6 +37,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     paths.ensure_layout()
     db.init()
     broker.bind_loop(asyncio.get_running_loop())
+    remove_leftovers()
+    exports.start()
+    previews.start()
 
     # Running without a worker makes API tests deterministic: jobs stay queued
     # instead of racing off.
@@ -45,6 +51,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     try:
         yield
     finally:
+        await asyncio.to_thread(exports.stop)
+        await asyncio.to_thread(previews.stop)
         if worker_enabled:
             await queue.stop()
 
