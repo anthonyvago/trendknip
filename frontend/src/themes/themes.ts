@@ -1,3 +1,5 @@
+import { choice, color, identifier, name, number, record, validate } from './validation'
+
 /**
  * Theme tokens (SPECIFICATION.md, 10.3). The interface uses only these tokens,
  * never literal colours.
@@ -24,6 +26,30 @@ export interface Theme {
   type: { scale: number }
   density: Density
 }
+
+export const RADIUS = { min: 0, max: 24 }
+export const SCALE = { min: 0.8, max: 1.4 }
+
+const checkTheme = record<Theme>({
+  id: identifier,
+  name,
+  mode: choice('dark', 'light'),
+  colors: record<Theme['colors']>({
+    bg: color,
+    surface: color,
+    text: color,
+    muted: color,
+    accent: color,
+    onAccent: color,
+    good: color,
+    bad: color,
+  }),
+  shape: record<Theme['shape']>({ radius: number(RADIUS.min, RADIUS.max) }),
+  type: record<Theme['type']>({ scale: number(SCALE.min, SCALE.max) }),
+  density: choice('comfortable', 'compact'),
+})
+
+export const validateTheme = (value: unknown) => validate(value, checkTheme)
 
 const base = {
   shape: { radius: 6 },
@@ -85,6 +111,8 @@ export const BUILTIN_THEMES: readonly Theme[] = [
 export const DEFAULT_DARK = BUILTIN_THEMES[0]!
 export const DEFAULT_LIGHT = BUILTIN_THEMES[1]!
 
+export const isBuiltin = (id: string) => BUILTIN_THEMES.some((theme) => theme.id === id)
+
 /** Write a theme to CSS variables. Takes effect at once, no reload. */
 export function applyTheme(theme: Theme, root: HTMLElement = document.documentElement) {
   for (const token of COLOR_TOKENS) {
@@ -94,11 +122,20 @@ export function applyTheme(theme: Theme, root: HTMLElement = document.documentEl
   root.style.setProperty('--tk-scale', String(theme.type.scale))
   root.dataset.density = theme.density
   root.style.colorScheme = theme.mode
+  // Set by public/first-paint.js. From here on the background comes from the theme.
+  root.style.removeProperty('background-color')
+}
+
+export interface Appearance {
+  follow_system: boolean
+  theme: string
+  light_theme: string
+  dark_theme: string
 }
 
 /** Pick the theme for the current settings. `custom` holds the user's own themes. */
 export function selectTheme(
-  appearance: { follow_system: boolean; theme: string; light_theme: string; dark_theme: string },
+  appearance: Appearance,
   systemIsLight: boolean,
   custom: readonly Theme[] = [],
 ): Theme {
