@@ -13,7 +13,7 @@ import logging
 import shutil
 import threading
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from datetime import date
 from pathlib import Path
 from typing import Literal
@@ -25,7 +25,7 @@ from ..db import store
 from ..db.models import Clip, ClipEdit, Export, Source, new_id
 from ..pipeline import editing, export, ffmpeg, filenames
 from ..pipeline.captions import CaptionStyle, get_style
-from ..pipeline.framing import crop_path_for
+from ..pipeline.framing import crop_path_for, framing_used
 from ..pipeline.transcript import Transcript
 
 log = logging.getLogger(__name__)
@@ -221,20 +221,28 @@ def _render(task: ExportTask, work_dir: Path) -> Export:
         ratio=edit.ratio,
         style=order.style.id,
         size_bytes=path.stat().st_size,
-        fingerprint=fingerprint(clip, edit, order.style, order.settings.loudness_lufs),
+        fingerprint=fingerprint(
+            clip,
+            replace(edit, framing=framing_used(edit.framing, crop_path)),
+            order.style,
+            order.settings.loudness_lufs,
+        ),
     )
     store.create_export(record)
-    _mark_exported(order, record)
+    _mark_exported(order)
     return record
 
 
-def _mark_exported(order: Order, record: Export) -> None:
+def _mark_exported(order: Order) -> None:
     """Unless the user changed the clip or its status in the meantime: that choice stands."""
     with editing.lock:
         clip = store.get_clip(order.clip.id)
         if clip is None or clip.status != order.clip.status:
             return
-        if is_current(record, clip, editing.edit_for(clip, store.get_job(clip.job_id))):
+        edit = editing.edit_for(clip, store.get_job(clip.job_id))
+        loudness = order.settings.loudness_lufs
+        now = fingerprint(clip, edit, get_style(edit.caption_style), loudness)
+        if now == fingerprint(order.clip, order.edit, order.style, loudness):
             store.update_clip(clip.id, status="exported")
 
 

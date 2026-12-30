@@ -11,6 +11,7 @@ import json
 import logging
 import threading
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 from typing import Literal, Protocol
 
@@ -32,11 +33,17 @@ RATIOS: dict[str, tuple[int, int]] = {
 }
 
 #: Raise this when the automatic framing changes, so old results are not reused.
-AUTO_VERSION = 1
+AUTO_VERSION = 2
 
 #: Looking for faces keeps the processor busy, so do it for one clip at a time. It also
 #: makes a second request for the same clip wait for the first result.
 _auto_lock = threading.Lock()
+
+#: How often someone who waits for that checks whether they were cancelled.
+_POLL_S = 0.1
+
+#: The faces could not be looked for, so the frame is in the centre.
+FACES_UNAVAILABLE = "faces_unavailable"
 
 
 class Workspace(Protocol):
@@ -56,7 +63,8 @@ def crop_path_for(
 ) -> CropPath:
     """The crop path for the current range of a clip.
 
-    A source without a picture gives a path without segments. Raises
+    A source without a picture gives a path without segments. When automatic framing is
+    not possible the path is a centred one with a ``warning``. Raises
     :class:`ffmpeg.Cancelled` when ``cancelled`` returns True.
     """
     if not source.has_video or not source.width or not source.height:
@@ -73,6 +81,15 @@ def crop_path_for(
     width, height = target_crop_size(*size, *RATIOS[ratio])
     position = (framing.x * (size[0] - width), framing.y * (size[1] - height))
     return _single(size, clip.duration_s, (width, height), position)
+
+
+def framing_used(wanted: Framing, path: CropPath) -> Framing:
+    """What an export with this path really shows, so it can be recognised as outdated.
+
+    An automatic export without face detection is a centred one. Once faces can be found,
+    exporting again gives something better.
+    """
+    return Framing("center") if path.warning else wanted
 
 
 def _centred(size: tuple[int, int], duration_s: float, ratio: str) -> CropPath:
@@ -113,7 +130,10 @@ def _auto(
     if (cached := _load(cache)) is not None:
         return cached
 
-    with _auto_lock:
+    while not _auto_lock.acquire(timeout=_POLL_S):
+        if cancelled is not None and cancelled():
+            raise ffmpeg.Cancelled("Cancelled.")
+    try:
         if (cached := _load(cache)) is not None:
             return cached
         try:
@@ -129,9 +149,15 @@ def _auto(
         except (FaceDetectionUnavailable, ffmpeg.FFmpegError) as exc:
             # Not cached: it works once the model is there.
             log.warning("No automatic framing (%s); using the centre.", type(exc).__name__)
-            return _centred(size, clip.duration_s, ratio)
-        path.save(cache)
+            return replace(_centred(size, clip.duration_s, ratio), warning=FACES_UNAVAILABLE)
+        try:
+            path.save(cache)
+        except OSError as exc:
+            # Mostly a full disk. The result is fine, it only has to be made again.
+            log.warning("The framing could not be kept: %s", exc)
         return path
+    finally:
+        _auto_lock.release()
 
 
 def _cache_file(clip: Clip, source: Source, ratio: str, workspace: Workspace) -> Path:

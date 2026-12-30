@@ -293,6 +293,7 @@ function ClipEditor({
               framing={clip.framing}
               ratio={clip.ratio}
               source={source}
+              warning={cropPath.data?.path.warning ?? null}
               onFraming={(framing) => {
                 const shown = cropAt(clip, source, cropPath.data, playback.time)
                 edit({
