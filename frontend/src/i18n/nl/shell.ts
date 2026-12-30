@@ -14,18 +14,6 @@ const shell = {
     'Starten duurt langer dan verwacht. Een virusscanner kan de eerste start vertragen. Probeer het opnieuw.',
   'start.failed.no_shell': 'Open TrendKnip via de app, niet in een browser.',
 
-  'status.intro': 'De app draait. De schermen voor clips volgen in de volgende versie.',
-  'status.title': 'Onderdelen',
-  'status.ok': 'In orde',
-  'status.missing': 'Mist',
-  'status.checking': 'Onderdelen controleren…',
-  'status.error': 'De controle is mislukt. Start de app opnieuw.',
-  'status.engine': 'Verwerking',
-  'status.ffmpeg': 'FFmpeg',
-  'status.captions': 'Ondertitels inbranden',
-  'status.analysis': 'Transcriptie en kadrering',
-  'status.cpu': 'Processor',
-
   'updates.title': 'Updates',
   'updates.installed': 'Geïnstalleerde versie: {version}',
   'updates.check': 'Nu controleren',

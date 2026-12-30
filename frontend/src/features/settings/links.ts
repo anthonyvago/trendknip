@@ -1,0 +1,14 @@
+/** Pages outside the app. The shell only opens sites listed in src-tauri/capabilities/main.json. */
+export const LINKS = {
+  youtubeTerms: 'https://www.youtube.com/t/terms',
+  googlePrivacy: 'https://policies.google.com/privacy',
+  googleNewProject: 'https://console.cloud.google.com/projectcreate',
+  googleYoutubeApi: 'https://console.cloud.google.com/apis/library/youtube.googleapis.com',
+  googleCredentials: 'https://console.cloud.google.com/apis/credentials',
+  anthropicKeys: 'https://platform.claude.com/settings/keys',
+  openaiKeys: 'https://platform.openai.com/api-keys',
+  geminiKeys: 'https://aistudio.google.com/apikey',
+  ollamaDownload: 'https://ollama.com/download',
+  ollamaModels: 'https://ollama.com/search',
+  postiz: 'https://platform.postiz.com/settings',
+} as const

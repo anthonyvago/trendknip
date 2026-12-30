@@ -62,7 +62,11 @@ export const useSettings = () =>
 export function useUpdateSettings() {
   const queries = useQueryClient()
   return useMutation({
+    // One at a time: the backend reads, merges, and writes the whole file.
+    scope: { id: 'settings' },
     mutationFn: (patch: SettingsPatch) => request<Settings>('PUT', '/api/settings', patch),
+    // An answer that was already on its way would put the old settings back.
+    onMutate: () => queries.cancelQueries({ queryKey: KEY }),
     onSuccess: (settings) => queries.setQueryData(KEY, settings),
   })
 }
