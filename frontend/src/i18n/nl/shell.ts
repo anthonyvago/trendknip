@@ -5,6 +5,9 @@ const shell = {
   'nav.projects': 'Projecten',
   'nav.settings': 'Instellingen',
 
+  'tray.open': 'TrendKnip openen',
+  'tray.quit': 'TrendKnip afsluiten',
+
   'start.loading': 'De app wordt gestart…',
   'start.retry': 'Opnieuw proberen',
   'start.failed': 'Het onderdeel dat video verwerkt, is niet gestart.',

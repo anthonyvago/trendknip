@@ -7,6 +7,9 @@ const shell: Record<keyof typeof nl, string> = {
   'nav.projects': 'Projects',
   'nav.settings': 'Settings',
 
+  'tray.open': 'Open TrendKnip',
+  'tray.quit': 'Quit TrendKnip',
+
   'start.loading': 'Starting the app…',
   'start.retry': 'Try again',
   'start.failed': 'The part that processes video did not start.',
