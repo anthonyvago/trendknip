@@ -33,11 +33,6 @@ class WorkerError(RuntimeError):
         self.code = code
 
 
-def library() -> Path | None:
-    """Folder with a newer yt-dlp. None means the one that comes with the app."""
-    return None
-
-
 def _command() -> list[str]:
     # -I ignores the user's Python settings and packages. It also ignores the
     # variable that keeps the signed app folder free of bytecode, hence -B.
@@ -102,6 +97,7 @@ async def _end(process: asyncio.subprocess.Process) -> None:
                 check=False,
             )
     else:
-        with contextlib.suppress(ProcessLookupError):
+        # macOS answers with PermissionError when the whole group has already ended.
+        with contextlib.suppress(ProcessLookupError, PermissionError):
             os.killpg(process.pid, signal.SIGKILL)
     await process.wait()

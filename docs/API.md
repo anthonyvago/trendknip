@@ -183,6 +183,6 @@ Problem codes: `not_exported`, `clip_not_approved`, `rights_required`, `attribut
 | `PUT /caption-styles/{id}`, `DELETE /caption-styles/{id}` | Built-in styles are read only: `409 builtin` |
 | `POST /themes/import` `{path}`, `POST /themes/{id}/export` `{path}` | JSON file `.trendknip-theme`. `422 bad_theme {problems}` |
 | `POST /caption-styles/import` `{path}`, `POST /caption-styles/{id}/export` `{path}` | JSON file `.trendknip-style`. `422 bad_style {problems}` |
-| `GET /updates` → `{ytdlp: {active, bundled, latest, previous, state, error_code, checked_at}}` | `state`: `idle`, `checking`, `installing`, `testing` |
-| `POST /updates/ytdlp` `{action: 'check' \| 'update' \| 'rollback'}` | `409 busy` while a download runs |
+| `GET /updates` → `{ytdlp: {active, bundled, latest, previous, state, error_code, checked_at}}` | Versions as text. `latest` and `checked_at` are null before the first check, `previous` is null when there is nothing to go back to. `state`: `idle`, `checking`, `installing`, `testing`. `error_code` of the last action: `offline`, `disk_full`, `update_bad_hash`, `update_test_failed`, `update_failed` |
+| `POST /updates/ytdlp` `{action: 'check' \| 'update' \| 'rollback'}` → `202`, the same answer as `GET /updates` | Poll `GET /updates` until `state` is `idle`. `409 busy` while a video is processed or another action runs, `409 no_previous_version` |
 | `POST /reports` `{path}` | Save an error report the user can read first. No keys, transcripts, or titles |

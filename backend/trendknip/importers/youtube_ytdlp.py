@@ -19,8 +19,9 @@ from .. import paths, rights
 from ..db import rights_store
 from ..db.models import Source
 from ..pipeline import ffmpeg
+from ..updates.ytdlp import library
 from .base import ImportRequest, ProgressFn
-from .ytdlp_engine import WorkerError, in_use, library, run_worker
+from .ytdlp_engine import WorkerError, in_use, run_worker
 from .ytdlp_worker import OUTPUT_NAME
 
 log = logging.getLogger(__name__)

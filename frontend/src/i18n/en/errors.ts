@@ -31,6 +31,12 @@ const errors: Record<keyof typeof nl, string> = {
     'This broadcast is still going or has yet to start. Try again when it is over, or choose a file.',
   'error.download_failed':
     'Getting the video did not work. Check your internet connection and try again, or choose a file.',
+  'error.update_failed':
+    'The update did not work. The version you had stays in use. Try again later.',
+  'error.update_bad_hash': 'The download was damaged and is not installed. Try again.',
+  'error.update_test_failed':
+    'The new version does not work well on this computer. The version you had stays in use.',
+  'error.no_previous_version': 'There is no previous version to go back to.',
 }
 
 export default errors

@@ -32,6 +32,13 @@ const errors = {
     'Deze uitzending is nog bezig of moet nog beginnen. Probeer het na afloop opnieuw of kies een bestand.',
   'error.download_failed':
     'De video ophalen is niet gelukt. Controleer je internetverbinding en probeer het opnieuw, of kies een bestand.',
+  'error.update_failed':
+    'De update is niet gelukt. De versie die je had blijft in gebruik. Probeer het later opnieuw.',
+  'error.update_bad_hash':
+    'De download was beschadigd en is niet geïnstalleerd. Probeer het opnieuw.',
+  'error.update_test_failed':
+    'De nieuwe versie werkt niet goed op deze computer. De versie die je had blijft in gebruik.',
+  'error.no_previous_version': 'Er is geen vorige versie om naar terug te gaan.',
 }
 
 export default errors
