@@ -157,7 +157,8 @@ const settings = {
     'Lange video’s nemen veel ruimte in. Je geëxporteerde clips blijven altijd staan.',
   'settings.imports.cleanup.toggle': 'Bronvideo’s automatisch verwijderen',
   'settings.imports.cleanup.days': 'Aantal dagen',
-  'settings.imports.cleanup.days.help': 'Geteld vanaf de laatste export van een video.',
+  'settings.imports.cleanup.days.help':
+    'Geteld vanaf de laatste keer dat je de video gebruikte. Zolang je er geen clip van hebt geëxporteerd, blijft de video staan.',
 
   // AI
   'settings.ai.method': 'Manier om highlights te kiezen',
