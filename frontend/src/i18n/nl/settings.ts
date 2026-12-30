@@ -73,10 +73,13 @@ const settings = {
   'settings.language.system': 'Taal van je computer',
   'settings.theme': 'Thema',
 
+  'settings.return': 'Terug',
+  'settings.return.video': 'Terug naar de video',
+
   // Trends
   'settings.youtube.key': 'YouTube-sleutel',
   'settings.youtube.why':
-    'Met een gratis sleutel van Google haalt de app populaire video’s op. Zonder sleutel kun je gewoon met eigen bestanden werken.',
+    'Hiermee haalt de app populaire video’s op. Je maakt de sleutel gratis bij Google, de eigenaar van YouTube. Zonder sleutel kun je gewoon met eigen bestanden werken.',
   'settings.youtube.how': 'Hoe kom ik aan een sleutel?',
   'settings.youtube.step1': '1. Maak een project',
   'settings.youtube.step1.text':
@@ -97,15 +100,15 @@ const settings = {
   'settings.youtube.test.ok': 'De sleutel werkt.',
   'settings.youtube.test.key_missing': 'Er is nog geen sleutel. Plak hem hierboven.',
   'settings.youtube.test.key_invalid':
-    'Google herkent deze sleutel niet. Kopieer hem opnieuw en kies Vervangen.',
+    'YouTube herkent deze sleutel niet. Kopieer hem opnieuw en kies Vervangen.',
   'settings.youtube.test.api_not_enabled':
     'De sleutel klopt, maar de YouTube Data API staat nog uit. Volg stap 2 van de uitleg en wacht een paar minuten.',
   'settings.youtube.test.quota_exceeded':
     'De sleutel werkt, maar je hebt het maximum voor vandaag bereikt. Morgen kun je weer verder.',
   'settings.youtube.test.youtube_error':
-    'Google geeft nu geen bruikbaar antwoord. Je sleutel kan gewoon goed zijn. Probeer het later opnieuw.',
+    'Nog niet getest: YouTube geeft nu geen bruikbaar antwoord. Je sleutel kan gewoon goed zijn. Probeer het later opnieuw.',
   'settings.youtube.test.offline':
-    'Google is niet bereikbaar. Controleer je internetverbinding en probeer het opnieuw.',
+    'Nog niet getest: YouTube is niet bereikbaar. Controleer je internetverbinding en probeer het opnieuw.',
   'settings.discover.feed': 'Welke video’s',
   'settings.discover.region': 'Land',
   'settings.discover.region.help': 'Je ziet wat daar populair is.',

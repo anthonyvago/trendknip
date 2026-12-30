@@ -76,3 +76,38 @@ test('saves a pasted key when moving on, and downloads the model in the backgrou
   for (let step = 0; step < 4; step++) await page.getByRole('button', { name: 'Terug' }).click()
   await expect(page.getByText('Je bent akkoord gegaan op')).toBeVisible()
 })
+
+test('tests the key by itself, and never calls a refused key set up', async ({ page, request }) => {
+  await setYoutubeKey(request, null)
+  await setGeneral(request, '2026-12-30T12:00:00Z', false)
+  await page.goto('/#/welcome/youtube')
+  const field = page.locator('input[type=password]')
+  await field.fill('wrong-key')
+  await page.getByRole('button', { name: 'Bewaren' }).click()
+  await expect(page.getByText('YouTube herkent deze sleutel niet.')).toBeVisible()
+
+  // It does not stand in the way.
+  const next = page.getByRole('button', { name: /Volgende|Nu overslaan/ })
+  const toSummary = async () => {
+    for (let step = 0; step < 3; step++) await next.click()
+    await expect(page.getByRole('heading', { name: 'Je kunt beginnen' })).toBeVisible()
+  }
+  await toSummary()
+  await expect(page.getByText('YouTube accepteert je sleutel niet.')).toBeVisible()
+  await expect(page.getByText('Ingesteld', { exact: true })).toHaveCount(0)
+
+  // Without internet nothing is known yet.
+  await page.route('**/api/discover/test-key', (route) =>
+    route.fulfill({
+      headers: { 'Access-Control-Allow-Origin': '*' },
+      json: { ok: false, code: 'offline' },
+    }),
+  )
+  for (let step = 0; step < 3; step++) await page.getByRole('button', { name: 'Terug' }).click()
+  await page.getByRole('button', { name: 'Vervangen' }).click()
+  await field.fill('AIza-good-key')
+  await page.keyboard.press('Enter')
+  await expect(page.getByText('Nog niet getest: YouTube is niet bereikbaar.')).toBeVisible()
+  await toSummary()
+  await expect(page.getByText('Bewaard, maar nog niet getest.')).toBeVisible()
+})

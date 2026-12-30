@@ -5,6 +5,7 @@ import { getHealth } from '../../api/system'
 import { runYtdlp, useWorkWatch, useYtdlp, YTDLP } from '../../api/updates'
 import { formatDateTime } from '../../app/format'
 import { Button, ErrorNote, Field, ProgressBar, Select, Toggle } from '../../components/ui'
+import { useFocusAfterRemoval } from '../../components/useFocusAfterRemoval'
 import { useI18n } from '../../i18n'
 import { Group } from '../settings/fields'
 import { useSave } from '../settings/save'
@@ -84,6 +85,8 @@ function Ytdlp() {
     mutationFn: runYtdlp,
     onSettled: () => queries.invalidateQueries({ queryKey: YTDLP }),
   })
+  // The buttons to update and to go back disappear once they have done their work.
+  const { target: check, onFocus } = useFocusAfterRemoval<HTMLButtonElement>()
   // "Busy" is no longer true once the work is done.
   const refused = run.error instanceof ApiError && run.error.code === 'busy'
   useWorkWatch(refused, (working) => {
@@ -93,7 +96,7 @@ function Ytdlp() {
 
   const busy = data.state !== 'idle' || run.isPending
   return (
-    <div className="grid gap-3">
+    <div className="grid gap-3" onFocus={onFocus}>
       <p className="text-sm text-muted">
         {t('updates.installed', { version: data.active })}
         {data.checked_at && (
@@ -122,7 +125,7 @@ function Ytdlp() {
             {t('customise.updates.ytdlp.update', { version: data.latest! })}
           </Button>
         )}
-        <Button busy={busy} onClick={() => run.mutate('check')}>
+        <Button ref={check} busy={busy} onClick={() => run.mutate('check')}>
           {t('updates.check')}
         </Button>
         {data.previous && (

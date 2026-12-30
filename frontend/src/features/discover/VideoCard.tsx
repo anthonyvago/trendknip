@@ -148,14 +148,16 @@ export function VideoCard({ video, view, actions, watch }: Props) {
             <span className="truncate">{t(`discover.license.${video.license}`)}</span>
             <span className="ml-auto flex">
               <IconButton
-                aria-label={t('discover.save')}
+                aria-label={t('discover.save_name', { title: video.title })}
+                title={t('discover.save')}
                 aria-pressed={saved}
                 onClick={() => actions.setSaved(video, !saved)}
               >
                 <BookmarkIcon filled={saved} />
               </IconButton>
               <Menu
-                label={t('discover.more')}
+                label={t('discover.more_name', { title: video.title })}
+                hint={t('discover.more')}
                 items={[
                   view === 'hidden'
                     ? {

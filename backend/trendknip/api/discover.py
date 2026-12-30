@@ -9,7 +9,7 @@ from dataclasses import asdict
 from datetime import datetime
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
 from fastapi.responses import HTMLResponse
 from pydantic import AwareDatetime, BaseModel, Field
 
@@ -237,11 +237,14 @@ def _check_topics(adding: FeedSource) -> None:
         raise too_many_topics(exc) from exc
 
 
-def _enable(source: FeedSource) -> None:
-    if not source.enabled:
-        _check_topics(source)
-        source.enabled = True
-        feed_store.update_source(source)
+def _enable(source: FeedSource) -> bool:
+    """Switch a source on. False when it was on already."""
+    if source.enabled:
+        return False
+    _check_topics(source)
+    source.enabled = True
+    feed_store.update_source(source)
+    return True
 
 
 def _identity(source: FeedSource, region: str) -> dict[str, str]:
@@ -250,15 +253,15 @@ def _identity(source: FeedSource, region: str) -> dict[str, str]:
     return {"kind": source.kind} | {name: value.casefold() for name, value in params.items()}
 
 
-def _add(source: FeedSource) -> FeedSource:
-    """Store a source. Adding one that exists switches it on again."""
+def _add(source: FeedSource) -> tuple[FeedSource, bool]:
+    """Store a source, or switch one that exists on again. Also tells whether that
+    changed anything: a source that was already there costs no search."""
     region = config.load().discover.region
     for existing in feed_store.list_sources():
         if _identity(existing, region) == _identity(source, region):
-            _enable(existing)
-            return existing
+            return existing, _enable(existing)
     _check_topics(source)
-    return feed_store.add_source(source, planning.now_utc())
+    return feed_store.add_source(source, planning.now_utc()), True
 
 
 @router.get("/api/discover/sources")
@@ -268,7 +271,7 @@ def get_sources() -> list[dict[str, Any]]:
 
 
 @router.post("/api/discover/sources", status_code=201)
-async def post_source(payload: SourceIn) -> dict[str, Any]:
+async def post_source(payload: SourceIn, response: Response) -> dict[str, Any]:
     if payload.kind == "channel":
         try:
             channel = await feed_service.find_channel(payload.params.channel_id or "")
@@ -278,8 +281,11 @@ async def post_source(payload: SourceIn) -> dict[str, Any]:
     else:
         params = _clean_params(payload.kind, payload.params)
         source = FeedSource(payload.kind, payload.label.strip() or params.get("query", ""), params)
-    source = await asyncio.to_thread(_add, source)
-    feed_service.request_sync([source.id], manual=True)
+    source, changed = await asyncio.to_thread(_add, source)
+    if changed:
+        feed_service.request_sync([source.id], manual=True)
+    else:
+        response.status_code = 200
     return _source_out(source, config.load().discover.region)
 
 

@@ -75,10 +75,20 @@ def get_source(source_id: str) -> Source | None:
     return Source.from_row(row) if row else None
 
 
+#: A video from the feed whose analysis was never started: no file and no job.
+NEVER_STARTED = (
+    "sources.type = 'youtube' AND sources.file_state = 'pending'"
+    " AND NOT EXISTS (SELECT 1 FROM jobs WHERE jobs.source_id = sources.id)"
+)
+
+
 def list_sources(limit: int = 50) -> list[Source]:
+    """The projects of the user, without videos whose analysis was never started."""
     with connection() as conn:
         rows = conn.execute(
-            "SELECT * FROM sources ORDER BY created_at DESC LIMIT ?", (limit,)
+            f"SELECT * FROM sources WHERE NOT ({NEVER_STARTED})"  # noqa: S608 - fixed text
+            " ORDER BY created_at DESC LIMIT ?",
+            (limit,),
         ).fetchall()
     return [Source.from_row(r) for r in rows]
 

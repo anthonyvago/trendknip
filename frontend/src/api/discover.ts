@@ -300,3 +300,22 @@ export function useDeleteFeedData() {
     },
   })
 }
+
+export interface KeyTest {
+  ok: boolean
+  /** `ok`, or an error code. */
+  code: string
+}
+const KEY_TEST = ['youtube-key-test']
+const testKey = () => request<KeyTest>('POST', '/api/discover/test-key')
+
+/** The last test of the YouTube key in this window. It only runs when asked. */
+export const useYoutubeKeyTest = () =>
+  useQuery({ queryKey: KEY_TEST, queryFn: testKey, enabled: false, retry: false, gcTime: Infinity })
+
+/** Test a key right after saving it. Without a key only the old answer goes. */
+export async function checkYoutubeKey(queries: QueryClient, present: boolean) {
+  await queries.cancelQueries({ queryKey: KEY_TEST })
+  await queries.resetQueries({ queryKey: KEY_TEST })
+  if (present) await queries.prefetchQuery({ queryKey: KEY_TEST, queryFn: testKey, retry: false, gcTime: Infinity })
+}

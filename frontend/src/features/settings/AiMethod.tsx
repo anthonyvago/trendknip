@@ -169,7 +169,7 @@ function ProviderStatus({
         {name === 'ollama' && provider.detail_code === 'unreachable' && (
           <LinkButton href={LINKS.ollamaDownload}>{t('settings.ollama.get')}</LinkButton>
         )}
-        <Button disabled={loading} onClick={onRetry}>
+        <Button busy={loading} onClick={onRetry}>
           {loading ? t('settings.ai.checking') : t('settings.ai.retry')}
         </Button>
       </div>

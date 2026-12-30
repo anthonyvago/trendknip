@@ -78,7 +78,7 @@ You can change everything later under **Settings**.
 
 ## Making a YouTube key
 
-With a free key from Google the app shows what is popular on YouTube. If you only work with your own videos, you do not need this. It takes about ten minutes.
+With a YouTube key the app shows what is popular on YouTube. You make it for free at Google, the owner of YouTube. If you only work with your own videos, you do not need this. It takes about ten minutes.
 
 1. Go to **Settings** → **Trends** and click **How do I get a key?**
 2. Click **Open Google Cloud** and sign in with your Google account. Give the project a name, such as TrendKnip, and click "Create". You do not need a billing account.
@@ -86,7 +86,7 @@ With a free key from Google the app shows what is popular on YouTube. If you onl
 4. In TrendKnip, click **Open the page with keys**. Click "Create credentials" and then "API key".
 5. Under "API restrictions", choose only "YouTube Data API v3" and click "Create".
 6. Copy the key and paste it in TrendKnip under **YouTube key**. Click **Save**.
-7. Click **Test key**. If you see **The key works.**, you are done.
+7. The app tests the key right away. If you see **The key works.**, you are done. With **Test key** you can do this again later.
 
 Share your key with nobody, not even when you ask for help. If you did share it, delete it at Google and make a new one.
 

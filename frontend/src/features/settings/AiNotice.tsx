@@ -50,7 +50,7 @@ export function AiNotice({
       footer={
         <>
           <Button onClick={onCancel}>{t('settings.cancel')}</Button>
-          <Button variant="primary" disabled={update.isPending} onClick={accept}>
+          <Button variant="primary" busy={update.isPending} onClick={accept}>
             {t('settings.ai.notice.accept')}
           </Button>
         </>

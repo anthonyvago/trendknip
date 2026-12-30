@@ -20,6 +20,14 @@ const OWN_NETWORK = [
   /^\[(::1|f[cd][0-9a-f]{2}:.*|fe[89ab][0-9a-f]:.*)\]$/,
 ]
 
+export function isThisComputer(address: string): boolean {
+  try {
+    return /^(localhost|127(\.\d+){3}|\[::1\])$/.test(new URL(address).hostname)
+  } catch {
+    return false
+  }
+}
+
 /** Whether an address is on this computer or in the user's own network, like addresses.py. */
 export function isOwnNetwork(address: string | null): boolean {
   try {

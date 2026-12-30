@@ -85,12 +85,15 @@ test('a key is stored, tested, replaced, and removed without ever being shown', 
   await page.getByRole('button', { name: 'Bewaren' }).click()
   await expect(page.getByText('Ingesteld en veilig bewaard')).toBeVisible()
   await expect(page.locator('body')).not.toContainText('wrong-key')
-  await page.getByRole('button', { name: 'Sleutel testen' }).click()
-  await expect(page.getByText('Google herkent deze sleutel niet.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Vervangen' })).toBeFocused()
+  // Saving tests the key by itself.
+  await expect(page.getByText('YouTube herkent deze sleutel niet.')).toBeVisible()
 
   await page.getByRole('button', { name: 'Vervangen' }).click()
   await field.fill('AIza-good-key')
   await page.keyboard.press('Enter')
+  await expect(page.getByText('De sleutel werkt.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Vervangen' })).toBeFocused()
   await page.getByRole('button', { name: 'Sleutel testen' }).click()
   await expect(page.getByText('De sleutel werkt.')).toBeVisible()
 
@@ -395,9 +398,12 @@ test('a speech model downloads, can be stopped, and can be deleted', async ({ pa
 
   // Downloading the first model also chooses it.
   await page.getByText('Andere modellen').click()
-  await page.getByRole('button', { name: 'Heel groot downloaden' }).click()
+  await page.getByRole('button', { name: 'Heel groot downloaden' }).focus()
+  await page.keyboard.press('Enter')
   await expect(page.getByText('gebruikt het spraakmodel Heel groot.')).toBeVisible()
   await expect(page.getByRole('progressbar')).toBeVisible()
+  // Waiting for the answer does not take the keyboard focus away.
+  await expect(page.getByRole('button', { name: 'Download van Heel groot stoppen' })).toBeFocused()
   await page.getByRole('button', { name: 'Download van Heel groot stoppen' }).click()
   await expect(page.getByRole('progressbar')).toHaveCount(0)
 
