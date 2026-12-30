@@ -1,0 +1,59 @@
+@import 'tailwindcss';
+
+@font-face {
+  font-family: 'Inter';
+  src: url('../fonts/Inter-Variable.ttf') format('truetype');
+  font-weight: 100 900;
+}
+@font-face {
+  font-family: 'Archivo';
+  src: url('../fonts/Archivo-Variable.ttf') format('truetype');
+  font-weight: 100 900;
+}
+@font-face {
+  font-family: 'Anton';
+  src: url('../fonts/Anton-Regular.ttf') format('truetype');
+}
+
+/* Only theme tokens: clearing the palette makes any other colour class fail visibly. */
+@theme {
+  --color-*: initial;
+  --color-bg: var(--tk-bg);
+  --color-surface: var(--tk-surface);
+  --color-text: var(--tk-text);
+  --color-muted: var(--tk-muted);
+  --color-accent: var(--tk-accent);
+  --color-on-accent: var(--tk-onaccent);
+  --color-good: var(--tk-good);
+  --color-bad: var(--tk-bad);
+  --color-line: color-mix(in oklab, var(--tk-muted) 28%, transparent);
+  --font-sans: 'Inter', system-ui, sans-serif;
+  --font-display: 'Archivo', 'Inter', sans-serif;
+  --radius-tk: var(--tk-radius);
+}
+
+html {
+  font-size: calc(16px * var(--tk-scale, 1));
+}
+
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

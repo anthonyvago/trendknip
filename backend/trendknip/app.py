@@ -1,0 +1,64 @@
+"""FastAPI application factory.
+
+Based on ``app.py`` from artbyjazi/autoclip (MIT), see THIRD_PARTY_NOTICES.md.
+
+The original served the web frontend as well. Here the frontend ships inside the
+Tauri shell, so this process only offers the API.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import logging
+import os
+from collections.abc import AsyncIterator
+
+from fastapi import FastAPI
+
+from . import __version__, db, paths
+from .api import api_router
+from .jobs.events import broker
+from .jobs.queue import queue
+
+log = logging.getLogger(__name__)
+
+#: Set to "1" to serve the API without starting the background job worker.
+ENV_NO_WORKER = "TRENDKNIP_NO_WORKER"
+
+
+@contextlib.asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    paths.ensure_layout()
+    db.init()
+    broker.bind_loop(asyncio.get_running_loop())
+
+    # Running without a worker makes API tests deterministic: jobs stay queued
+    # instead of racing off.
+    worker_enabled = os.environ.get(ENV_NO_WORKER) != "1"
+    if worker_enabled:
+        await queue.start()
+
+    log.info("TrendKnip backend %s ready.", __version__)
+    try:
+        yield
+    finally:
+        if worker_enabled:
+            await queue.stop()
+
+
+def create_app() -> FastAPI:
+    app = FastAPI(title="TrendKnip", version=__version__, lifespan=lifespan)
+    app.include_router(api_router)
+
+    @app.get("/api/health")
+    async def health() -> dict[str, object]:
+        status = queue.status()
+        return {
+            "status": "ok",
+            "version": __version__,
+            "running_job": status.running_job_id,
+            "queued": status.queued,
+        }
+
+    return app

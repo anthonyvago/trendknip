@@ -249,7 +249,8 @@ Vastgezet op commit `5d0eac36fa615b79dd2104083bf273a96f8d68bb`. Kopieer de code 
 | `jobs/`, `db/`, `config.py`, `paths.py` | Overnemen en uitbreiden, `paths.py` met de mappen uit 4.2 |
 | `pipeline/ingest.py` | Splitsen: bestandsimport overnemen, YouTube-deel naar de optionele module uit 7.2 |
 | `frontend/` | `ClipPlayer`, `TrimBar` en `CaptionEditor` als basis, de rest nieuw ontwerpen |
-| `cli.py` | Alleen behouden voor ontwikkeling en tests |
+| `cli.py` | Niet overgenomen. Ontwikkeling en tests gebruiken de API en `PipelineRunner` rechtstreeks. |
+| Sprekerherkenning met WhisperX | Niet overgenomen in versie 1. Dit vraagt PyTorch en een los account. |
 
 **Behoud deze ontwerpkeuzes uit de basiscode** [2]:
 

@@ -1,0 +1,21 @@
+function channel(value: number): number {
+  const c = value / 255
+  return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+}
+
+export function luminance(hex: string): number {
+  const value = Number.parseInt(hex.slice(1), 16)
+  return (
+    0.2126 * channel((value >> 16) & 255) +
+    0.7152 * channel((value >> 8) & 255) +
+    0.0722 * channel(value & 255)
+  )
+}
+
+/** WCAG contrast ratio between two `#RRGGBB` colours, from 1 to 21. */
+export function contrastRatio(a: string, b: string): number {
+  const [high, low] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number]
+  return (high + 0.05) / (low + 0.05)
+}
+
+export const MIN_CONTRAST = 4.5

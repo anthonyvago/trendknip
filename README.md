@@ -4,7 +4,7 @@
 
 TrendKnip houdt een feed met populaire YouTube-video's bij, zoekt de sterkste momenten in een video en maakt daar 9:16-clips met meelopende ondertitels van. Goedgekeurde clips plan je via Postiz in op je social kanalen. Alles gaat via de interface, je hebt geen terminal nodig.
 
-> **Status: ontwerpfase.** Er is nog geen werkende versie. Het volledige ontwerp en het bouwplan staan in [SPECIFICATION.md](SPECIFICATION.md).
+> **Status: in aanbouw.** Er is nog geen release. Wat af is staat in [docs/VOORTGANG.md](docs/VOORTGANG.md), het ontwerp en het bouwplan in [SPECIFICATION.md](SPECIFICATION.md).
 
 ## Wat de app gaat doen
 
@@ -51,7 +51,23 @@ Gebruik alleen video's die van jou zijn of waarvoor je toestemming hebt. Een vid
 2. Werk per fase in een eigen branch en open daarvoor een pull request.
 3. Een fase is klaar als alle acceptatiecriteria zijn gehaald en de tests slagen.
 
-De ontwikkelopdrachten komen hier te staan zodra fase 0 klaar is.
+### Ontwikkelen
+
+Nodig: [uv](https://docs.astral.sh/uv/), Node 22 en FFmpeg met `libass` en `libx264`. uv haalt Python 3.12 zelf op.
+
+```bash
+cd backend
+uv sync
+uv run ruff check . && uv run ruff format --check . && uv run mypy trendknip
+uv run pytest -n auto
+```
+
+```bash
+cd frontend
+npm ci
+npm run lint && npm run typecheck && npm test
+npm run dev
+```
 
 ## Bouwt voort op
 
@@ -63,4 +79,4 @@ De ontwikkelopdrachten komen hier te staan zodra fase 0 klaar is.
 
 ## Licentie
 
-Voorstel: MIT. Overgenomen code houdt zijn eigen copyrightvermelding, en alle licenties van derden komen in `THIRD_PARTY_NOTICES.md`.
+[MIT](LICENSE). Overgenomen code houdt zijn eigen copyrightvermelding. Alle licenties van derden staan in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
