@@ -59,6 +59,8 @@ export interface CropPath {
   source_width: number
   source_height: number
   segments: CropSegment[]
+  /** Why this is not the framing that was asked for. */
+  warning: 'faces_unavailable' | null
 }
 
 export interface Export {
@@ -182,7 +184,8 @@ export const useCropPath = (
       startS: start_s,
     }),
     enabled,
-    staleTime: Infinity,
+    // With a warning it is worth another try, for example when there is internet again.
+    staleTime: (query) => (query.state.data?.path.warning ? 0 : Infinity),
     placeholderData: (previous, query) =>
       query?.queryKey[1] === id && query.queryKey[2] === ratio ? previous : undefined,
   })

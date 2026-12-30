@@ -68,7 +68,9 @@ interface TranscriptWord { index: number; text: string; original: string; start:
 // Times count from the start of the clip, positions are pixels of the source. The window moves in a straight line
 // between keyframes and holds still before the first and after the last. Without a picture there are no segments.
 interface CropPath { source_width: number; source_height: number; segments: { start_s: number; end_s: number
-  width: number; height: number; keyframes: { t: number; x: number; y: number }[]; fit: boolean; strategy: string }[] }
+  width: number; height: number; keyframes: { t: number; x: number; y: number }[]; fit: boolean; strategy: string }[]
+  // faces_unavailable: automatic framing was asked for, but faces cannot be looked for now. The frame is centred
+  warning: 'faces_unavailable' | null }
 
 interface Export { id: string; clip_id: string; path: string; filename: string; exists: boolean; ratio: Ratio
   style: string; size_bytes: number; created_at: string }

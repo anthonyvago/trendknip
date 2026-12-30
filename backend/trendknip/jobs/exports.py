@@ -13,7 +13,7 @@ import logging
 import shutil
 import threading
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from datetime import date
 from pathlib import Path
 from typing import Literal
@@ -25,7 +25,7 @@ from ..db import store
 from ..db.models import Clip, ClipEdit, Export, Source, new_id
 from ..pipeline import editing, export, ffmpeg, filenames
 from ..pipeline.captions import CaptionStyle, get_style
-from ..pipeline.framing import crop_path_for
+from ..pipeline.framing import crop_path_for, framing_used
 from ..pipeline.transcript import Transcript
 
 log = logging.getLogger(__name__)
@@ -221,7 +221,9 @@ def _render(task: ExportTask, work_dir: Path) -> Export:
         ratio=edit.ratio,
         style=order.style.id,
         size_bytes=path.stat().st_size,
-        fingerprint=fingerprint(clip, edit, order.style),
+        fingerprint=fingerprint(
+            clip, replace(edit, framing=framing_used(edit.framing, crop_path)), order.style
+        ),
     )
     store.create_export(record)
     store.update_clip(clip.id, status="exported")
