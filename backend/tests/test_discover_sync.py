@@ -325,6 +325,110 @@ class TestSchedule:
         assert next_sync() is None
 
 
+class TestQuotaIsUsedUp:
+    async def test_the_source_is_due_when_the_new_day_starts(
+        self, service: Discover, fake: FakeYouTube, clock: Clock
+    ) -> None:
+        feed_store.delete_source("popular")
+        topic = add_topic()
+        fake.interfere = lambda *_: error(403, "quotaExceeded")
+        clock.now = datetime(2026, 6, 2, 5, 30, tzinfo=UTC)  # 22:30 in California
+        await tick(service)
+        midnight = datetime(2026, 6, 2, 7, tzinfo=UTC)
+
+        def state() -> tuple[str | None, datetime | None]:
+            sources = feed_store.list_sources(enabled_only=True)
+            return service.current_error(sources[0]), service.next_sync_at(sources)
+
+        assert state() == ("quota_exceeded", midnight)
+        clock.now = midnight - timedelta(seconds=1)
+        await tick(service)
+        assert fake.calls["search"] == 1
+
+        clock.now = midnight
+        assert state() == (None, midnight)
+        fake.interfere = lambda *_: None
+        await tick(service)
+        assert titles(clock.now, source=topic.id)
+
+    async def test_no_useless_attempts_during_the_day(
+        self, service: Discover, fake: FakeYouTube, clock: Clock
+    ) -> None:
+        feed_store.delete_source("popular")
+        add_topic()
+        fake.interfere = lambda *_: error(403, "quotaExceeded")
+        clock.now = datetime(2026, 6, 2, 7, tzinfo=UTC)
+        for _ in range(23):
+            await tick(service)
+            clock.now += HOUR
+        assert fake.calls["search"] == 1
+
+
+class TestOtherQuestion:
+    """A list belongs to the question it answered."""
+
+    async def test_another_topic_starts_empty(self, service: Discover, clock: Clock) -> None:
+        topic = add_topic()
+        await sync(service)
+        topic.params = {"query": "something else"}
+        topic.label = "New name"
+        feed_store.update_source(topic)
+        assert titles(clock.now, source=topic.id) == []
+        assert titles(clock.now)
+        changed = feed_store.get_source(topic.id)
+        assert changed and (changed.last_synced_at, changed.last_attempt_at) == (None, None)
+
+    async def test_another_name_keeps_the_list(self, service: Discover, clock: Clock) -> None:
+        topic = add_topic()
+        await sync(service)
+        topic.label = "New name"
+        feed_store.update_source(topic)
+        assert titles(clock.now, source=topic.id)
+
+    async def test_another_region_empties_what_follows_it(
+        self, service: Discover, clock: Clock
+    ) -> None:
+        fixed = feed_store.add_source(FeedSource("popular", "", {"region": "US"}), START)
+        channel = feed_store.add_source(
+            FeedSource("channel", "x", {"channel_id": OWN_CHANNEL}), START
+        )
+        await sync(service)
+        settings = config.load()
+        settings.discover.region = "BE"
+        config.save(settings)
+        await service.region_changed()
+        assert titles(clock.now, source="popular") == []
+        assert titles(clock.now, source=fixed.id)
+        assert titles(clock.now, source=channel.id)
+
+    async def test_a_running_sync_cannot_bring_the_old_list_back(
+        self, service: Discover, fake: FakeYouTube, clock: Clock
+    ) -> None:
+        topic = add_topic()
+        channel = feed_store.add_source(
+            FeedSource("channel", "x", {"channel_id": OWN_CHANNEL}), START
+        )
+        searching = asyncio.Event()
+
+        def interfere(method: str, params: httpx.QueryParams) -> None:
+            if method == "search" and params["q"] == "AI":
+                searching.set()
+
+        fake.interfere = interfere
+        service.request_sync([topic.id, channel.id], manual=True)
+        await searching.wait()
+        topic.params = {"query": "something else"}
+        await service.change(feed_store.update_source, topic)
+        await service.wait()
+        assert titles(clock.now, source=topic.id) == []
+        # The interrupted topic ran again with the new question, the finished channel did not.
+        assert [r.url.params["q"] for r in fake.requests if r.url.path.endswith("search")] == [
+            "AI",
+            "something else",
+        ]
+        assert fake.calls["playlistItems"] == 1
+
+
 class TestThirtyDays:
     async def test_expired_records_are_deleted_and_never_shown(
         self, service: Discover, clock: Clock
@@ -361,6 +465,37 @@ class TestThirtyDays:
         assert titles(clock.now, view="saved") == [
             "Hoe bouw je een bedrijf met <b>AI</b> & weinig geld?"
         ]
+
+    @pytest.mark.parametrize("deleted", [True, False])
+    async def test_saved_videos_stay_without_any_source(
+        self, service: Discover, fake: FakeYouTube, clock: Clock, deleted: bool
+    ) -> None:
+        await tick(service)
+        feed_store.set_mark(video_id("talk"), "saved", clock.now)
+        feed_store.hide_channel(MUSIC_CHANNEL, clock.now)
+        if deleted:
+            feed_store.delete_source("popular")
+        else:
+            source = feed_store.list_sources()[0]
+            source.enabled = False
+            feed_store.update_source(source)
+        for _ in range(70):
+            clock.now += DAY
+            await tick(service)
+            assert len(titles(clock.now, view="saved")) == 1
+            assert feed_store.list_hidden_channels()[0].channel_title == "Muziekkanaal"
+        # Only when they are about to expire.
+        assert fake.calls["videos"] + fake.calls["channels"] <= 1 + 2 * 3
+
+    async def test_deleted_videos_are_not_asked_for_all_the_time(
+        self, service: Discover, fake: FakeYouTube, clock: Clock
+    ) -> None:
+        feed_store.delete_source("popular")
+        feed_store.set_mark("gonegonegon", "saved", clock.now)
+        for _ in range(24 * 6):
+            await tick(service)
+            clock.now += timedelta(minutes=10)
+        assert sum(fake.calls.values()) == 4
 
     async def test_marks_remain_and_saved_videos_come_back(
         self, service: Discover, fake: FakeYouTube, clock: Clock

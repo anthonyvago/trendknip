@@ -136,7 +136,7 @@ class TestErrors:
     async def test_no_call_without_quota(
         self, fake: FakeYouTube, client: YouTube, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        monkeypatch.setattr(Budget, "take", lambda *_: False)
+        monkeypatch.setattr(Budget, "take", lambda *_: None)
         with pytest.raises(YouTubeError, match="quota_exceeded"):
             await client.videos(["aaaaaaaaaaa"])
         assert not fake.requests
@@ -198,6 +198,7 @@ class TestParsing:
         ("https://www.youtube.com/watch?v=aaaaaaaaaaa", None),
         ("https://www.youtube.com.evil.example/@name", None),
         ("https://youtube.com/", None),
+        ("https://[youtube.com/@naam", None),
         ("two words", None),
         ("", None),
     ],

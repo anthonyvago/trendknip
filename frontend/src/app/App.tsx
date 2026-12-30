@@ -40,11 +40,9 @@ function Main() {
 
   if (!settings.data) return null
   return (
-    <I18nProvider language={language}>
-      <HashRouter>
-        <AppRoutes />
-      </HashRouter>
-    </I18nProvider>
+    <HashRouter>
+      <AppRoutes />
+    </HashRouter>
   )
 }
 
@@ -53,6 +51,8 @@ export function App() {
   const queries = useQueryClient()
   const [started, setStarted] = useState(false)
   const ready = status.state === 'ready'
+  // Also for the start screen, which returns when the backend stops.
+  const language = useSettings(started).data?.general.language ?? detectLanguage()
 
   useEffect(() => {
     if (!ready) return
@@ -62,7 +62,7 @@ export function App() {
   }, [ready, queries])
 
   return (
-    <>
+    <I18nProvider language={language}>
       {/* Stays in place when the backend restarts, so no work or message is lost.
           React 18 does not know the `inert` attribute yet, hence the spread. */}
       {started && (
@@ -75,6 +75,6 @@ export function App() {
           <StartScreen status={status} />
         </div>
       )}
-    </>
+    </I18nProvider>
   )
 }

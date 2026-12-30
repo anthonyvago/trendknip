@@ -315,6 +315,8 @@ De instellingen tonen dit maximum. De app weigert een combinatie die het quotum 
 
 De app telt elke aanroep vóór het versturen, omdat Google ook mislukte aanroepen rekent [21]. Alleen als er geen verbinding met Google tot stand kwam, vervalt de telling. Automatisch bijwerken stopt bij 80 zoekacties per dag, ook als er handmatig niets is gebruikt.
 
+Is het quotum op, dan probeert de app die bron weer zodra het quotum opnieuw begint. De melding verdwijnt dan vanzelf. De dag komt van de klok van de computer. Staat de datum verkeerd, dan telt de app te vroeg opnieuw. Google houdt zelf ook een telling bij en weigert dan, wat de app behandelt als een gewone dag waarop het quotum op is.
+
 ### 6.3 Synchronisatie
 
 - De app werkt de feed bij tijdens gebruik, bij het openen als de laatste keer te lang geleden is, en via de knop "Nu bijwerken".
@@ -322,7 +324,9 @@ De app telt elke aanroep vóór het versturen, omdat Google ook mislukte aanroep
 - Nieuwe video's krijgen het label "Nieuw" tot de gebruiker ze heeft gezien. De lijst verspringt niet tijdens het lezen: een balk toont "12 nieuwe video's".
 - Elke bron onthoudt wanneer hij voor het laatst is geprobeerd. Na de slaapstand of een verzette klok volgt daarom één synchronisatie en geen reeks. Zonder internet probeert de app het na 5 minuten opnieuw.
 - Eén synchronisatie tegelijk. Een bron die mislukt, houdt de andere niet tegen.
-- Na 30 dagen wordt een record vernieuwd of verwijderd. Bewaarde en verborgen video's vernieuwt de app na 20 dagen. Verlopen gegevens komen nooit in beeld, ook niet als de app weken dicht was. De keuzes van de gebruiker (bewaard, verborgen, gezien) blijven. Dezelfde regel geldt voor namen van kanalen. Bestaande projecten houden alleen de titel, de link, de rechtenkeuze en de bronvermelding die de gebruiker heeft opgeslagen. Laat toetsen of dat binnen de opslagregels valt `[inference]`.
+- Een lijst hoort bij de vraag waarop hij het antwoord was. Bij een andere zoekterm, categorie of een ander land begint de lijst van die bron daarom leeg.
+- Stopt de backend onverwacht, dan start de app hem hooguit twee keer opnieuw, na 2 en 10 seconden. Draait hij 5 minuten goed, dan telt dat weer vanaf nul. Lukt het niet, dan toont het venster een melding. Staat het venster uit, dan krijgt het pictogram in het systeemvak een rode stip en een regel in het menu.
+- Na 30 dagen wordt een record vernieuwd of verwijderd. Bewaarde en verborgen video's vernieuwt de app na 20 dagen, ook als alle bronnen op pauze staan. Verlopen gegevens komen nooit in beeld, ook niet als de app weken dicht was. De keuzes van de gebruiker (bewaard, verborgen, gezien) blijven. Dezelfde regel geldt voor namen van kanalen. Bestaande projecten houden alleen de titel, de link, de rechtenkeuze en de bronvermelding die de gebruiker heeft opgeslagen. Laat toetsen of dat binnen de opslagregels valt `[inference]`.
 - Bij een netwerkfout blijft de laatste feed zichtbaar, met het tijdstip van de laatste geslaagde synchronisatie.
 
 ### 6.4 Filters en acties
@@ -335,7 +339,7 @@ De app telt elke aanroep vóór het versturen, omdat Google ook mislukte aanroep
 
 ### 6.5 Detailpagina
 
-De speler staat op een kleine pagina van de lokale server. YouTube weigert het afspelen met fout 153 als de pagina zich niet bekendmaakt met de header `Referer` [34], en een pagina van de app zelf (`tauri://`) stuurt die niet mee `[inference]`. De lokale pagina stuurt alleen `http://127.0.0.1:<poort>` en het app-ID mee. Een test op 30 december 2026 gaf zonder `Referer` fout 153 en met dit adres een afspeelbare video. De speler is minstens 200 bij 200 pixels, krijgt niets over zich heen en start niet vanzelf [34]. De app gebruikt `youtube-nocookie.com`, zodat kijken geen invloed heeft op aanbevelingen [35].
+De speler staat op een kleine pagina van de lokale server. YouTube weigert het afspelen met fout 153 als de pagina zich niet bekendmaakt met de header `Referer` [34], en een pagina van de app zelf (`tauri://`) stuurt die niet mee `[inference]`. De lokale pagina stuurt alleen `http://127.0.0.1:<poort>` en het app-ID mee. Een test op 30 december 2026 gaf zonder `Referer` fout 153 en met dit adres een afspeelbare video. De speler is minstens 200 bij 200 pixels, krijgt niets over zich heen en start niet vanzelf [34]. De app gebruikt `youtube-nocookie.com`, zodat kijken geen invloed heeft op aanbevelingen [35]. Links in de speler openen in de gewone browser, alleen naar `https://www.youtube.com`.
 
 De detailpagina toont de officiële ingesloten speler, de cijfers van YouTube, de licentie en de rechtenkeuze. De knop **Highlights zoeken** wordt actief zodra de rechtenkeuze is gemaakt. Eén klik haalt dan de video op en start de analyse. Staat de importmodule uit, dan vraagt de knop om een bestand.
 

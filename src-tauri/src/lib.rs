@@ -6,7 +6,8 @@ mod tray;
 mod updates;
 
 use backend::{Backend, Status};
-use tauri::{AppHandle, Manager, RunEvent, State};
+use tauri::webview::NewWindowResponse;
+use tauri::{AppHandle, Manager, RunEvent, State, Url, WebviewWindowBuilder};
 
 #[tauri::command]
 fn backend_status(backend: State<'_, Backend>) -> Status {
@@ -17,6 +18,27 @@ fn backend_status(backend: State<'_, Backend>) -> Status {
 #[tauri::command(async)]
 fn backend_restart(app: AppHandle, backend: State<'_, Backend>) {
     backend.start(&app);
+}
+
+fn is_youtube(url: &Url) -> bool {
+    url.scheme() == "https" && url.host_str() == Some("www.youtube.com") && url.port().is_none()
+}
+
+/// The window from tauri.conf.json. Links in the YouTube player ask for a new window;
+/// those open in the browser of the user, and nothing else does.
+fn create_main_window(app: &AppHandle) -> tauri::Result<()> {
+    let config = &app.config().app.windows[0];
+    WebviewWindowBuilder::from_config(app, config)?
+        .on_new_window(|url, _features| {
+            if is_youtube(&url) {
+                if let Err(error) = tauri_plugin_opener::open_url(&url, None::<&str>) {
+                    log::warn!("The browser did not open: {error}");
+                }
+            }
+            NewWindowResponse::Deny
+        })
+        .build()?;
+    Ok(())
 }
 
 fn show_main_window(app: &AppHandle) {
@@ -49,6 +71,7 @@ pub fn run() {
             updates::update_install,
         ])
         .setup(|app| {
+            create_main_window(app.handle())?;
             let handle = app.handle().clone();
             // In the background, so the window is there at once.
             std::thread::spawn(move || handle.state::<Backend>().start(&handle));
@@ -63,4 +86,28 @@ pub fn run() {
             RunEvent::Reopen { .. } => show_main_window(app),
             _ => {}
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_youtube_opens_in_the_browser() {
+        let allowed = |url: &str| is_youtube(&Url::parse(url).unwrap());
+        assert!(allowed(
+            "https://www.youtube.com/watch?v=aaaaaaaaaaa&feature=emb_logo"
+        ));
+        for url in [
+            "http://www.youtube.com/watch?v=aaaaaaaaaaa",
+            "https://www.youtube.com.evil.example/",
+            "https://www.youtube.com@evil.example/",
+            "https://www.youtube.com:8443/",
+            "https://evil.example/https://www.youtube.com/",
+            "file:///etc/passwd",
+            "about:blank",
+        ] {
+            assert!(!allowed(url), "{url}");
+        }
+    }
 }

@@ -1,4 +1,9 @@
-"""Staying within the daily quota of the YouTube Data API (SPECIFICATION.md, 6.2)."""
+"""Staying within the daily quota of the YouTube Data API (SPECIFICATION.md, 6.2).
+
+The day comes from the clock of the computer. With a wrong date the count can start
+at zero too early. Google keeps its own count and then refuses, which the app
+handles like any other day on which the quota is used up.
+"""
 
 from __future__ import annotations
 
@@ -75,12 +80,15 @@ class Budget:
     manual: bool
     clock: Clock = now_utc
 
-    def take(self, bucket: Bucket) -> bool:
+    def take(self, bucket: Bucket) -> str | None:
+        """Count one call. Returns the day it counts for, or None when nothing is left."""
+        day = pacific_day(self.clock())
         limit = LIMITS[bucket]
         automatic = limit - RESERVED_SEARCHES if bucket == "search" else limit
-        return feed_store.take_quota(
-            pacific_day(self.clock()), bucket, manual=self.manual, limit=limit, automatic=automatic
+        taken = feed_store.take_quota(
+            day, bucket, manual=self.manual, limit=limit, automatic=automatic
         )
+        return day if taken else None
 
-    def give_back(self, bucket: Bucket) -> None:
-        feed_store.return_quota(pacific_day(self.clock()), bucket, manual=self.manual)
+    def give_back(self, bucket: Bucket, day: str) -> None:
+        feed_store.return_quota(day, bucket, manual=self.manual)

@@ -57,9 +57,10 @@ export type SettingsPatch = DeepPartial<Omit<Settings, 'keys_present'>>
 
 const KEY = ['settings']
 
-export const useSettings = () =>
+export const useSettings = (enabled = true) =>
   useQuery({
     queryKey: KEY,
+    enabled,
     queryFn: () => request<Settings>('GET', '/api/settings'),
     // Only the changes below change them. Asking again whenever a part of a screen
     // appears could bring back the old value while a change is being saved.
