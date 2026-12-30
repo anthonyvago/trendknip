@@ -453,6 +453,8 @@ Stappen: voorbereiden, transcriberen, highlights, kadreren, ondertitelen, klaar.
 
 De vier basisstijlen uit de basiscode zijn het vertrekpunt. De gebruiker kan ze dupliceren en aanpassen: lettertype, grootte, kleuren, omlijning, achtergrondvak, hoofdletters, positie, woorden per regel en animatie. Stijlen zijn te exporteren en importeren als `.trendknip-style`, een JSON-bestand.
 
+De eigen stijlen staan als JSON-bestanden in de map `styles` van de datamap. Bij opslaan en importeren controleert de backend elk veld: alleen bekende velden met geldige waarden, en hooguit 64 kB. Klopt er iets niet, dan voegt de app niets toe en toont hij een lijst met wat er mis is. Een import vervangt nooit een bestaande stijl. Clips met een verwijderde stijl krijgen de standaardstijl.
+
 Het voorbeeld in de app en de export moeten overeenkomen. Een test vergelijkt daarom beelden uit beide.
 
 ### 8.3 Export
@@ -560,7 +562,7 @@ De gebruiker kiest Postiz Cloud of een eigen server en plakt een API-sleutel. De
 | Projecten | Alle video's met voortgang en resultaten |
 | Bewerken | Ranglijst, speler, transcript, stijl |
 | Publiceren | Clips, teksten per kanaal, kalender |
-| Instellingen | Uiterlijk, trends, AI, transcriptie, export, Postiz, opslag, updates, over |
+| Instellingen | App: uiterlijk, opslag, updates, over. Video's vinden: trends, importeren. Clips maken: highlights kiezen, transcriptie, clips, ondertitels, exporteren. Publiceren: Postiz. |
 
 ```
 Ontdekken
@@ -623,6 +625,11 @@ Alle tekst- en statuskleuren hierboven zijn doorgerekend en halen minstens 4,5:1
 - thema's exporteren, importeren en herstellen
 
 Een geïmporteerd thema mag alleen bekende tokens met geldige waarden bevatten. Eigen CSS is niet toegestaan.
+
+**Grenzen voor contrast**
+
+- Onder 4,5:1 toont de editor een waarschuwing met de gemeten waarde en een voorgestelde kleur. Opslaan mag.
+- Komt de gewone tekst op `bg` of `surface` niet aan 2,5:1, dan is het thema niet te kiezen en in de editor niet op te slaan. Anders kan de gebruiker de weg terug niet meer lezen `[inference]`.
 
 ---
 

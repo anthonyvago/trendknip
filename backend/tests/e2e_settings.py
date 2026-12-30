@@ -6,7 +6,6 @@ They take precedence. Remove a route here once the real one works in interface t
 
 from __future__ import annotations
 
-from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter
@@ -28,11 +27,6 @@ def _key_check(name: str) -> dict[str, Any]:
 @router.post("/publish/test")
 async def test_postiz() -> dict[str, Any]:
     return _key_check("postiz_api_key")
-
-
-@router.post("/reports", status_code=204)
-async def report(payload: dict[str, str]) -> None:
-    Path(payload["path"]).write_text("TrendKnip test report\n", encoding="utf-8")
 
 
 def install() -> None:

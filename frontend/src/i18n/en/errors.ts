@@ -120,6 +120,20 @@ const errors: Record<keyof typeof nl, string> = {
     'This AI model does not work on this computer. Often there is too little memory. Choose a smaller model in Settings.',
   'error.invalid_key':
     'This key has characters that do not belong in it. Copy the key again and paste it here.',
+  'error.bad_theme':
+    'This theme is not valid. Check the values.',
+  'error.bad_style':
+    'This caption style is not valid. Check the values.',
+  'error.builtin':
+    'This is part of the app and cannot be changed. Make a copy first.',
+  'error.wrong_file_type':
+    'This file does not have the right extension. Choose a TrendKnip file or keep the suggested extension.',
+  'error.file_missing':
+    'The file was not found. It may have been moved. Choose it again.',
+  'error.cannot_read':
+    'The file cannot be opened. Check that you have access to it.',
+  'error.cannot_write':
+    'Saving here does not work. Choose another folder or free up space.',
 }
 
 export default errors

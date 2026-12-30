@@ -4,26 +4,16 @@ import { HashRouter } from 'react-router-dom'
 
 import { setBackgroundMode } from '../api/bridge'
 import { useSettings } from '../api/settings'
+import { CustomiseProvider } from '../features/customise/CustomiseProvider'
+import { ThemeDraftBar } from '../features/customise/ThemeEditor'
+import { UpdatesProvider } from '../features/updates/UpdatesProvider'
 import { detectLanguage, I18nProvider, translate } from '../i18n'
 import { StartScreen } from '../pages/StartScreen'
-import { applyTheme, selectTheme } from '../themes/themes'
 import { AppRoutes } from './routes'
 import { useBackend } from './useBackend'
 
-const lightScheme = matchMedia('(prefers-color-scheme: light)')
-
 function Main() {
   const settings = useSettings()
-  const appearance = settings.data?.appearance
-
-  useEffect(() => {
-    if (!appearance) return
-    const apply = () => applyTheme(selectTheme(appearance, lightScheme.matches))
-    apply()
-    lightScheme.addEventListener('change', apply)
-    return () => lightScheme.removeEventListener('change', apply)
-  }, [appearance])
-
   const language = settings.data?.general.language ?? detectLanguage()
   const inBackground = settings.data?.general.run_in_background
 
@@ -40,9 +30,14 @@ function Main() {
 
   if (!settings.data) return null
   return (
-    <HashRouter>
-      <AppRoutes />
-    </HashRouter>
+    <CustomiseProvider>
+      <UpdatesProvider>
+        <HashRouter>
+          <AppRoutes />
+        </HashRouter>
+        <ThemeDraftBar />
+      </UpdatesProvider>
+    </CustomiseProvider>
   )
 }
 

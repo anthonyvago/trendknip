@@ -13,6 +13,7 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
+import e2e_customise
 import e2e_import
 import e2e_projects
 import e2e_settings
@@ -27,6 +28,7 @@ FAKES: list[Callable[[], None]] = [
     fake_youtube.install,
     e2e_projects.install,
     e2e_import.install,
+    e2e_customise.install,
 ]
 
 

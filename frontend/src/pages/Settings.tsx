@@ -2,6 +2,7 @@ import type { ComponentType } from 'react'
 import { Navigate, NavLink, useParams } from 'react-router-dom'
 
 import { PageHeader } from '../components/ui'
+import { StyleSettings } from '../features/customise/StyleSettings'
 import { AiMethod } from '../features/settings/AiMethod'
 import { SaveProvider } from '../features/settings/save'
 import { About } from '../features/settings/sections/About'
@@ -13,19 +14,20 @@ import { Imports } from '../features/settings/sections/Imports'
 import { Postiz } from '../features/settings/sections/Postiz'
 import { Storage } from '../features/settings/sections/Storage'
 import { Transcription } from '../features/settings/sections/Transcription'
-import { Updates } from '../features/settings/sections/Updates'
+import { UpdateSettings } from '../features/updates/UpdateSettings'
 import { useI18n } from '../i18n'
 
 const SECTIONS = {
   appearance: Appearance,
   storage: Storage,
-  updates: Updates,
+  updates: UpdateSettings,
   about: About,
   discover: Discover,
   imports: Imports,
   ai: AiMethod,
   transcription: Transcription,
   clips: Clips,
+  captions: StyleSettings,
   export: Export,
   postiz: Postiz,
 } satisfies Record<string, ComponentType>
@@ -34,7 +36,7 @@ type SectionId = keyof typeof SECTIONS
 const GROUPS = [
   { id: 'app', sections: ['appearance', 'storage', 'updates', 'about'] },
   { id: 'videos', sections: ['discover', 'imports'] },
-  { id: 'making', sections: ['ai', 'transcription', 'clips', 'export'] },
+  { id: 'making', sections: ['ai', 'transcription', 'clips', 'captions', 'export'] },
   { id: 'publishing', sections: ['postiz'] },
 ] as const satisfies { id: string; sections: SectionId[] }[]
 

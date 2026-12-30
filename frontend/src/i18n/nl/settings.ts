@@ -26,6 +26,9 @@ const settings = {
     'De app zet spraak om in tekst op je eigen computer. Die tekst wordt gebruikt voor highlights en ondertitels.',
   'settings.section.clips': 'Clips',
   'settings.section.clips.intro': 'Deze keuzes gelden voor elke nieuwe analyse.',
+  'settings.section.captions': 'Ondertitels',
+  'settings.section.captions.intro':
+    'Kies de stijl voor nieuwe clips, of maak je eigen stijl. Per clip kun je die altijd nog veranderen.',
   'settings.section.export': 'Exporteren',
   'settings.section.export.intro': 'Bepaal hoe je clips worden opgeslagen.',
   'settings.section.postiz': 'Postiz',
@@ -64,14 +67,6 @@ const settings = {
   'settings.language.label': 'Taal van de app',
   'settings.language.system': 'Taal van je computer',
   'settings.theme': 'Thema',
-  'settings.theme.follow': 'Volg mijn computer',
-  'settings.theme.follow.help': 'Wisselt mee tussen licht en donker.',
-  'settings.theme.fixed': 'Altijd hetzelfde thema',
-  'settings.theme.when_light': 'Als je computer op licht staat',
-  'settings.theme.when_dark': 'Als je computer op donker staat',
-  'settings.theme.montage': 'Montage',
-  'settings.theme.daylight': 'Daglicht',
-  'settings.theme.high-contrast': 'Hoog contrast',
 
   // Trends
   'settings.youtube.key': 'YouTube-sleutel',
@@ -407,16 +402,6 @@ const settings = {
   'settings.storage.open': 'Map tonen',
 
   // Updates
-  'settings.updates.app': 'TrendKnip',
-  'settings.updates.automatic': 'Automatisch',
-  'settings.updates.check': 'Automatisch op updates controleren',
-  'settings.updates.download': 'Updates automatisch downloaden',
-  'settings.updates.download.help': 'Installeren gebeurt pas als jij daarvoor kiest.',
-  'settings.updates.channel': 'Soort updates',
-  'settings.updates.channel.help':
-    'Bèta geeft je nieuwe functies eerder, maar met meer kans op fouten.',
-  'settings.updates.stable': 'Stabiel (aanbevolen)',
-  'settings.updates.beta': 'Bèta',
 
   // About
   'settings.about.version': 'TrendKnip {version}',
@@ -430,13 +415,6 @@ const settings = {
   'settings.about.analysis': 'Spraak en gezichten',
   'settings.about.cpu': 'Processor',
   'settings.about.report': 'Hulp bij een probleem',
-  'settings.about.report.intro':
-    'Een foutrapport beschrijft je computer en wat er misging. Er staan geen sleutels, transcripties of titels in. Je bekijkt het zelf en beslist wie het krijgt.',
-  'settings.about.report.make': 'Foutrapport maken',
-  'settings.about.report.show': 'Bestand tonen',
-  'settings.about.report.done': 'Het rapport is opgeslagen.',
-  'settings.about.report.filename': 'TrendKnip foutrapport.txt',
-  'settings.about.report.filetype': 'Tekstbestand',
   'settings.about.privacy': 'Privacy en voorwaarden',
   'settings.about.licences': 'Licenties',
   'settings.about.licences.intro': 'TrendKnip is gebouwd met software van anderen.',
