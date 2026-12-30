@@ -378,13 +378,10 @@ class TestEvents:
     def test_progress_until_done(
         self, client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        go: list[bool] = []
-
         def slow(*_: Any, on_progress: Callable[..., None], **__: Any) -> Transcript:
             while not events.broker._subscribers:
                 time.sleep(0.01)
             on_progress(0.15, "model_download")
-            go.append(True)
             return spoken()
 
         monkeypatch.setattr(transcribe, "transcribe", slow)
@@ -394,12 +391,13 @@ class TestEvents:
         assert received[0][1]["source"]["title"] == "Titel"
         assert names[-1] == "done"
         progress = [data for name, data in received if name == "progress"]
-        assert progress[0] == {
+        # Events of the first stage may come before it, when the client is quick.
+        assert {
             "stage": "transcribe",
             "stage_progress": 0.15,
             "overall": pytest.approx(0.14),
             "detail": "model_download",
-        }
+        } in progress
         assert progress[-1]["stage"] == "captions"
         overall = [data["overall"] for data in progress]
         assert overall == sorted(overall)
