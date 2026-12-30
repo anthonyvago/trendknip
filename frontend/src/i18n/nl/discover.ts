@@ -113,7 +113,11 @@ const discover = {
   'discover.delete_name': '{name} verwijderen',
   'discover.delete.confirm':
     'Wil je {name} verwijderen? Video’s die je hebt bewaard, blijven staan.',
-  'discover.interval': 'Onderwerpen bijwerken',
+  'discover.interval': 'Lijst bijwerken',
+  'discover.interval.help': 'Hoe vaker, hoe minder ruimte voor eigen onderwerpen.',
+  'discover.interval.hours': 'Elke {hours} uur',
+  'discover.interval.refused':
+    'Zo vaak bijwerken past niet: er is dan plek voor {max} onderwerpen en je hebt er meer. Pauzeer of verwijder er eerst een paar.',
   'discover.interval.option': 'Elke {hours} uur, tot {max} onderwerpen',
   'discover.quota':
     'Vandaag gebruikt: {used} van de {limit} zoekacties van YouTube. {reserved} blijven vrij voor “Nu bijwerken”. Vanaf {time} begint het tellen opnieuw.',

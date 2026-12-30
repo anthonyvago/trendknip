@@ -1,8 +1,10 @@
 import { expect, test, type Page } from '@playwright/test'
 
+import { setYoutubeKey } from './backend'
 import { fakeThumbnails } from './thumbnails'
 
 test.use({ locale: 'nl-NL' })
+test.beforeAll(({ request }) => setYoutubeKey(request))
 test.beforeEach(({ page }) => fakeThumbnails(page))
 
 const cards = (page: Page) => page.getByRole('article')
@@ -36,13 +38,21 @@ test('starts with the feed and names YouTube on every card', async ({ page }) =>
   await expect(card.getByRole('button', { name: /bekijken op YouTube/ })).toBeVisible()
 })
 
+test('leaves out what cannot become clips: live and very short', async ({ page }) => {
+  await openDiscover(page)
+  await page.getByRole('button', { name: 'Populair' }).click()
+  await expect(cards(page).filter({ hasText: 'How lighthouses' }).first()).toBeVisible()
+  await expect(cards(page).filter({ hasText: 'Nu live' })).toHaveCount(0)
+  await expect(cards(page).filter({ hasText: 'knapperig brood' })).toHaveCount(0)
+})
+
 test('filters the list and clears the filters', async ({ page }) => {
   await openDiscover(page)
   await page.getByLabel('Licentie').selectOption({ label: 'Alleen Creative Commons' })
   await expect(cards(page).filter({ hasText: 'Standaardlicentie' })).toHaveCount(0)
   await expect(cards(page).first()).toContainText('Creative Commons')
-  await page.getByRole('button', { name: 'Moestuin' }).click()
-  await expect(page.getByRole('button', { name: 'Moestuin' })).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: 'Moestuin', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Moestuin', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await page.getByRole('button', { name: 'Filters wissen' }).click()
   await expect(cards(page).filter({ hasText: 'Standaardlicentie' }).first()).toBeVisible()
 })
@@ -122,8 +132,11 @@ test('keeps saved videos in their own list', async ({ page }) => {
   const card = cards(page).nth(1)
   const title = await card.getByRole('link').innerText()
   await card.getByRole('button', { name: 'Bewaren' }).click()
+  // Saved videos are shown whatever source or country they came from.
+  await page.getByRole('button', { name: 'Ondernemen', exact: true }).click()
   await page.getByRole('button', { name: 'Bewaard', exact: true }).click()
   await expect(cards(page)).toHaveCount(1)
+  await expect(page.getByLabel('Land', { exact: true })).toHaveCount(0)
   await expect(cards(page).first()).toContainText(title)
   await cards(page).first().getByRole('button', { name: 'Bewaren' }).click()
   await page.getByRole('button', { name: 'Verborgen', exact: true }).click()
@@ -167,7 +180,7 @@ test('manages topics and offers a longer interval when there are too many', asyn
   await expect(dialog.getByRole('alert')).toContainText('passen er 10 onderwerpen')
   await dialog.getByRole('button', { name: 'Elke 4 uur bijwerken en doorgaan' }).click()
   await expect(dialog.getByRole('button', { name: 'zonnepanelen pauzeren' })).toBeVisible()
-  await expect(dialog.getByLabel('Onderwerpen bijwerken')).toHaveValue('4')
+  await expect(dialog.getByLabel('Lijst bijwerken')).toHaveValue('4')
 
   await dialog.getByRole('button', { name: 'zonnepanelen wijzigen' }).click()
   await dialog.getByLabel('Naam').fill('Zon')
@@ -180,8 +193,27 @@ test('manages topics and offers a longer interval when there are too many', asyn
     await dialog.getByRole('button', { name: 'Verwijderen', exact: true }).first().click()
     await expect(dialog.getByText(name, { exact: true })).toHaveCount(0)
   }
-  await dialog.getByLabel('Onderwerpen bijwerken').selectOption('3')
-  await expect(dialog.getByLabel('Onderwerpen bijwerken')).toBeEnabled()
+  await dialog.getByLabel('Lijst bijwerken').selectOption('3')
+  await expect(dialog.getByLabel('Lijst bijwerken')).toHaveValue('3')
+})
+
+test('follows a channel by its name', async ({ page }) => {
+  await openDiscover(page)
+  await page.getByRole('button', { name: '+ Onderwerp' }).click()
+  await page.getByRole('button', { name: 'Kanalen', exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Kanaal', { exact: true }).fill('https://www.youtube.com/@groendichtbij')
+  await dialog.getByRole('button', { name: 'Kanaal volgen' }).click()
+  await expect(dialog.getByRole('button', { name: 'Groen Dichtbij pauzeren' })).toBeVisible()
+  await dialog.getByRole('button', { name: 'Klaar' }).click()
+
+  const chip = page.getByRole('button', { name: 'Groen Dichtbij', exact: true })
+  await chip.click()
+  await expect(cards(page).first()).toContainText('Groen Dichtbij')
+  await expect(cards(page).filter({ hasText: 'Waterwerken' })).toHaveCount(0)
+  await cards(page).first().getByRole('button', { name: 'Meer acties' }).click()
+  await page.getByRole('menuitem', { name: 'Kanaal niet meer volgen' }).click()
+  await expect(chip).toHaveCount(0)
 })
 
 test('explains a channel that does not exist', async ({ page }) => {
@@ -215,10 +247,13 @@ test('keeps the list when offline or out of searches', async ({ page }) => {
 test('shows a video in the official player', async ({ page }) => {
   await openDiscover(page)
   await cards(page).first().getByRole('link').click()
-  await expect(page.locator('iframe').contentFrame().getByText('Player')).toBeVisible()
+  await expect(page.locator('iframe').contentFrame().locator('iframe')).toHaveAttribute(
+    'src',
+    /^https:\/\/www\.youtube-nocookie\.com\/embed\//,
+  )
   await expect(page.getByRole('button', { name: 'Bekijk op YouTube' })).toBeVisible()
   await expect(page.getByText('Standaard YouTube-licentie')).toBeVisible()
 
-  await page.goto('/#/discover/unknown')
+  await page.goto('/#/discover/unknown0000')
   await expect(page.getByRole('heading', { name: 'Deze video is er niet meer' })).toBeVisible()
 })

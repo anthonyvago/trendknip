@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 
-import { ApiError } from '../../api/client'
+import type { ApiError } from '../../api/client'
 import {
   useAddSource,
   useDeleteSource,
@@ -12,16 +12,16 @@ import {
   type FeedSource,
   type SourceKind,
 } from '../../api/discover'
-import { useSettings, useUpdateSettings, type Settings } from '../../api/settings'
+import { useSettings, useUpdateSettings } from '../../api/settings'
 import { Button, Dialog, ErrorNote, Field, Select, TextInput, useErrorText } from '../../components/ui'
 import { useI18n } from '../../i18n'
 import { useCategoryOptions } from './Filters'
 import { formatMoment } from './format'
-import { regionName, regionOptions } from './places'
+import { IntervalField, isTopicLimit, type Interval } from './IntervalField'
+import { regionName, useRegionOptions } from './places'
 import { Segmented } from './Segmented'
 import { sourceName } from './sources'
 
-type Interval = Settings['discover']['interval_hours']
 type Tab = SourceKind | 'hidden'
 const TABS: Tab[] = ['topic', 'channel', 'popular', 'hidden']
 
@@ -63,7 +63,7 @@ function TopicLimit({ error, onFixed }: { error: ApiError; onFixed: () => void }
 }
 
 function Problem({ error, onFixed }: { error: unknown; onFixed: () => void }) {
-  return error instanceof ApiError && error.code === 'too_many_topics' ? (
+  return isTopicLimit(error) ? (
     <TopicLimit error={error} onFixed={onFixed} />
   ) : (
     <ErrorNote error={error} />
@@ -86,7 +86,7 @@ function SourceForm({
   onSubmit: (draft: Draft, done: () => void) => void
   onCancel?: () => void
 }) {
-  const { t, language } = useI18n()
+  const { t } = useI18n()
   const home = useSettings().data?.discover.region ?? 'NL'
   const [label, setLabel] = useState(source?.label ?? '')
   const [query, setQuery] = useState(source?.params.query ?? '')
@@ -94,6 +94,7 @@ function SourceForm({
   const [region, setRegion] = useState(source?.params.region ?? home)
   const [category, setCategory] = useState(source?.params.category_id ?? '')
   const categories = useCategoryOptions(region)
+  const regions = useRegionOptions(region)
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
@@ -183,7 +184,7 @@ function SourceForm({
                   setCategory('')
                 }}
               >
-                {regionOptions(language).map(({ value, label }) => (
+                {regions.map(({ value, label }) => (
                   <option key={value} value={value}>
                     {label}
                   </option>
@@ -303,8 +304,8 @@ function SourceRow({ source }: { source: FeedSource }) {
   )
 }
 
-/** How often topics are searched, and what that costs of the daily quota. */
-function TopicBudget({ active }: { active: number }) {
+/** How often the feed updates, and what that costs of the daily quota. */
+function TopicBudget() {
   const { t, language } = useI18n()
   const interval = useSettings().data?.discover.interval_hours
   const update = useUpdateSettings()
@@ -314,27 +315,12 @@ function TopicBudget({ active }: { active: number }) {
 
   return (
     <div className="grid gap-3 border-t border-line pt-4">
-      <Field label={t('discover.interval')}>
-        {(props) => (
-          <Select
-            {...props}
-            value={interval}
-            disabled={update.isPending}
-            onChange={(event) =>
-              update.mutate({
-                discover: { interval_hours: Number(event.target.value) as Interval },
-              })
-            }
-          >
-            {Object.entries(quota.max_topics).map(([hours, max]) => (
-              <option key={hours} value={hours} disabled={max < active}>
-                {t('discover.interval.option', { hours, max })}
-              </option>
-            ))}
-          </Select>
-        )}
-      </Field>
-      <ErrorNote error={update.error} />
+      <IntervalField
+        value={interval}
+        error={update.error}
+        onChange={(interval_hours) => update.mutate({ discover: { interval_hours } })}
+      />
+      {!isTopicLimit(update.error) && <ErrorNote error={update.error} />}
       <p className="text-xs text-muted">
         {t('discover.quota', {
           used,
@@ -373,7 +359,7 @@ function SourceList({ kind }: { kind: SourceKind }) {
           ))}
         </ul>
       )}
-      {kind === 'topic' && <TopicBudget active={shown.filter(({ enabled }) => enabled).length} />}
+      {kind === 'topic' && <TopicBudget />}
     </>
   )
 }

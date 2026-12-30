@@ -83,6 +83,7 @@ export interface HiddenChannel {
   channel_title: string | null
 }
 
+const DISCOVER = ['discover']
 const PAGE_SIZE = 24
 const FEED = ['discover', 'feed']
 const VIDEO = ['discover', 'video']
@@ -152,7 +153,8 @@ export const useFeedSources = () =>
 export const useQuota = () =>
   useQuery({ queryKey: QUOTA, queryFn: () => request<Quota>('GET', '/api/discover/quota') })
 
-export const useCategories = (region: string) =>
+/** Categories and countries come from YouTube, so they need a key. */
+export const useCategories = (region: string, enabled: boolean) =>
   useQuery({
     queryKey: ['discover', 'categories', region],
     queryFn: () =>
@@ -161,6 +163,15 @@ export const useCategories = (region: string) =>
         `/api/discover/categories?region=${encodeURIComponent(region)}`,
       ),
     staleTime: Infinity,
+    enabled,
+  })
+
+export const useRegions = (enabled: boolean) =>
+  useQuery({
+    queryKey: ['discover', 'regions'],
+    queryFn: () => request<string[]>('GET', '/api/discover/regions'),
+    staleTime: Infinity,
+    enabled,
   })
 
 export const useHiddenChannels = () =>
@@ -242,7 +253,7 @@ function useSourceMutation<Input, Output>(mutationFn: (input: Input) => Promise<
   return useMutation({
     mutationFn,
     onSuccess: () => {
-      for (const queryKey of [SOURCES, QUOTA, STATUS]) void queries.invalidateQueries({ queryKey })
+      for (const queryKey of [SOURCES, QUOTA, STATUS, FEED]) void queries.invalidateQueries({ queryKey })
     },
   })
 }
@@ -261,3 +272,21 @@ export const useDeleteSource = () =>
   useSourceMutation((id: string) =>
     request<void>('DELETE', `/api/discover/sources/${encodeURIComponent(id)}`),
   )
+
+/** For settings that shape the feed. With `sync` the lists are fetched again as well. */
+export async function refreshDiscover(queries: QueryClient, { sync }: { sync: boolean }) {
+  // A sync that cannot start is explained in Discover itself.
+  if (sync) await request<void>('POST', '/api/discover/sync').catch(() => undefined)
+  await queries.invalidateQueries({ queryKey: DISCOVER })
+}
+
+export function useDeleteFeedData() {
+  const queries = useQueryClient()
+  return useMutation({
+    mutationFn: () => request<void>('DELETE', '/api/discover/data'),
+    onSuccess: () => {
+      for (const queryKey of [FEED, VIDEO]) queries.removeQueries({ queryKey })
+      return queries.invalidateQueries({ queryKey: DISCOVER })
+    },
+  })
+}
