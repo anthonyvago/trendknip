@@ -7,6 +7,7 @@ const shell = {
   'nav.settings': 'Instellingen',
 
   'tray.open': 'TrendKnip openen',
+  'tray.failed': 'Bijwerken is gestopt. Klik om te herstellen',
   'tray.quit': 'TrendKnip afsluiten',
 
   'start.loading': 'De app wordt gestart…',

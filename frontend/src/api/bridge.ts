@@ -55,7 +55,10 @@ export const restartBackend = () => invoke<void>('backend_restart')
  * With background mode on, closing the window leaves the app in the system tray.
  * The labels are the texts of the menu there.
  */
-export const setBackgroundMode = (enabled: boolean, labels: { open: string; quit: string }) =>
+export const setBackgroundMode = (
+  enabled: boolean,
+  labels: { open: string; quit: string; failed: string },
+) =>
   isDesktop ? invoke<void>('set_background_mode', { enabled, labels }) : Promise.resolve()
 
 export const checkForUpdate = (channel: UpdateChannel) =>

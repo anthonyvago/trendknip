@@ -24,7 +24,8 @@ export function Menu({
 
   useEffect(() => {
     if (!open) return
-    list.current?.querySelector('button')?.focus()
+    list.current?.querySelector('button')?.focus({ preventScroll: true })
+    list.current?.scrollIntoView({ block: 'nearest' })
     const closeOutside = (event: PointerEvent) => {
       if (!root.current?.contains(event.target as Node)) setOpen(false)
     }
