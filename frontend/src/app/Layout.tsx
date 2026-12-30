@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 
+import { UpdateBadge } from '../features/updates/AppUpdate'
 import { useI18n, type MessageKey } from '../i18n'
 
 const ITEMS: { to: string; label: MessageKey }[] = [
@@ -41,6 +42,7 @@ export function Layout() {
             className={`nav-link ${to === '/settings' ? 'mt-auto max-[44rem]:mt-0 max-[44rem]:ml-auto' : ''}`}
           >
             {t(label)}
+            {to === '/settings' && <UpdateBadge />}
           </NavLink>
         ))}
       </nav>

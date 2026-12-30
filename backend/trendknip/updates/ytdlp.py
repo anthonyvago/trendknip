@@ -23,7 +23,6 @@ import shutil
 import threading
 import zipfile
 from dataclasses import asdict, dataclass, fields
-from datetime import UTC, datetime, timedelta
 from email.parser import Parser
 from importlib.metadata import version as installed_version
 from pathlib import Path
@@ -32,7 +31,7 @@ from urllib.parse import urlsplit
 
 import httpx
 
-from .. import config, paths, rights
+from .. import paths
 from ..db import store
 from ..db.models import utcnow
 from ..importers.ytdlp_engine import WorkerError, in_use, run_worker
@@ -46,7 +45,6 @@ FILE_HOST = "files.pythonhosted.org"
 MAX_WHEEL_BYTES = 30_000_000
 MAX_UNPACKED_BYTES = 150_000_000
 SELF_TEST_TIMEOUT_S = 60
-AUTO_CHECK_INTERVAL = timedelta(days=1)
 
 #: Only plain numbers, because the version becomes the name of a folder.
 _VERSION = re.compile(r"\d+(\.\d+)+")
@@ -65,7 +63,7 @@ class State:
     #: None is the version that comes with the app, here and in ``previous``.
     active: str | None = None
     previous: str | None = None
-    #: The user went back from this one, so it is not installed again by itself.
+    #: The newest one the user went back from. It is not installed again by itself.
     rejected: str | None = None
     latest: str | None = None
     checked_at: str | None = None
@@ -98,7 +96,7 @@ def _read() -> State:
         for value in asdict(state).values():
             if value is not None and not isinstance(value, str):
                 raise ValueError("Unexpected type.")
-        for version in (state.active, state.previous, state.latest):
+        for version in (state.active, state.previous, state.rejected, state.latest):
             if version is not None:
                 _key(version)
         return state
@@ -176,6 +174,11 @@ def status() -> dict[str, Any]:
         "active": active or bundled,
         "bundled": bundled,
         "latest": state.latest,
+        "update_available": state.latest is not None
+        and _key(state.latest) > _key(active or bundled),
+        "rejected": bool(
+            state.latest and state.rejected and _key(state.latest) <= _key(state.rejected)
+        ),
         "previous": (previous or bundled) if active else None,
         "state": activity,
         "error_code": _unsaved_error or state.error_code,
@@ -264,7 +267,8 @@ def _update(state: State) -> None:
 
 
 def _roll_back(state: State) -> None:
-    state.rejected = state.active
+    # After two steps back, the newest of the two still has to stay away.
+    state.rejected = max(filter(None, (state.rejected, state.active)), key=_key, default=None)
     state.active = state.previous if _usable(state.previous) else None
     state.previous = None
 
@@ -276,38 +280,9 @@ def _prune(state: State) -> None:
             shutil.rmtree(folder, ignore_errors=True)
 
 
-def check_automatically() -> None:
-    """Call this when the app starts. Does nothing unless the import module is on."""
-    settings = config.load()
-    state = _read()
-    recent = (datetime.now(UTC) - AUTO_CHECK_INTERVAL).isoformat(timespec="seconds")
-    if (
-        not settings.updates.auto_check
-        or not rights.youtube_import_enabled()
-        or (state.checked_at or "") > recent
-    ):
-        return
-
-    def check_then_update() -> None:
-        _run("check")
-        latest = _read().latest
-        if (
-            settings.updates.auto_download
-            and latest
-            and latest != state.rejected
-            and _key(latest) > _key(status()["active"])
-        ):
-            try:
-                start("update")
-            except UpdateFailed as exc:
-                log.info("yt-dlp is updated another time: %s", exc)
-
-    global _activity
-    with _starting:
-        if _activity != "idle":
-            return
-        _activity = "checking"
-    threading.Thread(target=check_then_update, name="ytdlp-check", daemon=True).start()
+def is_working() -> bool:
+    """Whether an update is being installed. A check can be interrupted at any time."""
+    return _activity in ("installing", "testing")
 
 
 # --------------------------------------------------------------------------

@@ -149,6 +149,20 @@ const errors: Record<keyof typeof nl, string> = {
   'error.export_changed':
     'The video you chose is gone, or the clip was changed since. Publish the clip again.',
   'error.already_published': 'This post is already online. Remove it on the platform itself.',
+  'error.bad_theme':
+    'This theme is not valid. Check the values.',
+  'error.bad_style':
+    'This caption style is not valid. Check the values.',
+  'error.builtin':
+    'This is part of the app and cannot be changed. Make a copy first.',
+  'error.wrong_file_type':
+    'This file does not have the right extension. Choose a TrendKnip file or keep the suggested extension.',
+  'error.file_missing':
+    'The file was not found. It may have been moved. Choose it again.',
+  'error.cannot_read':
+    'The file cannot be opened. Check that you have access to it.',
+  'error.cannot_write':
+    'Saving here does not work. Choose another folder or free up space.',
 }
 
 export default errors

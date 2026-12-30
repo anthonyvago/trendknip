@@ -2,6 +2,7 @@ import { memo } from 'react'
 
 import type { CaptionStyle } from '../../api/clips'
 import { useI18n } from '../../i18n'
+import { useStyleName } from '../customise/useStyleName'
 import { CaptionOverlay } from './captions/CaptionOverlay'
 import { Choice } from './Choice'
 import { EMPTY_PICTURE } from './Player'
@@ -49,6 +50,7 @@ export function CaptionSettings({
   onPosition: (position: number | null) => void
 }) {
   const { t } = useI18n()
+  const styleName = useStyleName()
   const shown = position ?? styles.find((style) => style.id === styleId)?.position ?? 0
 
   return (
@@ -63,7 +65,7 @@ export function CaptionSettings({
         onChange={onStyle}
         options={styles.map((style) => ({
           value: style.id,
-          label: style.name,
+          label: styleName(style),
           content: <StyleSample style={style} />,
         }))}
       />

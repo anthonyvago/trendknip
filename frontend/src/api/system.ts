@@ -3,8 +3,8 @@ import { request } from './client'
 export interface Health {
   status: string
   version: string
-  running_job: string | null
-  queued: number
+  /** An analysis, export, or download runs. An app update would end it. */
+  busy: boolean
 }
 
 export interface SystemReport {

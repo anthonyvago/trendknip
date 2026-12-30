@@ -1,14 +1,13 @@
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 
 import notices from '../../../../../THIRD_PARTY_NOTICES.md?raw'
-import { pickSavePath, reveal } from '../../../api/bridge'
 import { getHealth, getSystem } from '../../../api/system'
-import { Button, Dialog, ErrorNote } from '../../../components/ui'
+import { Button, Dialog } from '../../../components/ui'
 import { useI18n } from '../../../i18n'
+import { ErrorReport } from '../../customise/ErrorReport'
 import { Group } from '../fields'
 import { PrivacySummary } from '../PrivacySummary'
-import { saveReport } from '../requests'
 
 function Check({ ok, label, detail }: { ok: boolean; label: string; detail: string }) {
   const { t } = useI18n()
@@ -54,8 +53,8 @@ export function About() {
           </p>
         )}
       </Group>
-      <Group title={t('settings.about.report')} intro={t('settings.about.report.intro')}>
-        <ReportButton />
+      <Group title={t('settings.about.report')} intro={t('customise.report.text')}>
+        <ErrorReport />
       </Group>
       <Group title={t('settings.about.privacy')}>
         <PrivacySummary />
@@ -80,38 +79,5 @@ export function About() {
         </Dialog>
       )}
     </>
-  )
-}
-
-function ReportButton() {
-  const { t } = useI18n()
-  const report = useMutation({
-    mutationFn: async () => {
-      const path = await pickSavePath(t('settings.about.report.filename'), [
-        { name: t('settings.about.report.filetype'), extensions: ['txt'] },
-      ])
-      if (path) await saveReport(path)
-      return path
-    },
-  })
-  const path = report.data
-
-  return (
-    <div className="grid gap-3">
-      <div className="flex flex-wrap items-center gap-3">
-        <Button disabled={report.isPending} onClick={() => report.mutate()}>
-          {t('settings.about.report.make')}
-        </Button>
-        {path && (
-          <Button variant="quiet" onClick={() => void reveal(path)}>
-            {t('settings.about.report.show')}
-          </Button>
-        )}
-        <p role="status" className="text-sm text-good">
-          {path && t('settings.about.report.done')}
-        </p>
-      </div>
-      <ErrorNote error={report.error} />
-    </div>
   )
 }

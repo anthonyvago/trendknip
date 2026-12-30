@@ -10,7 +10,7 @@ Bijgewerkt bij elke fase. Het bouwplan staat in [SPECIFICATION.md, hoofdstuk 14]
 | 3. Ontdekken | Klaar voor review, nog te testen met een echte YouTube-sleutel | `claude/fase-3-ontdekken` |
 | 4. Van trend naar clip | Klaar voor review, nog te testen met de echte YouTube | `claude/fase-4-van-trend-naar-clip` |
 | 5. Publiceren | Klaar voor review, nog te testen met een echt Postiz-account | `claude/fase-5-publiceren` |
-| 6. Aanpassen | Nog te doen | |
+| 6. Aanpassen | Klaar voor review, nog te testen op macOS en Windows | `claude/fase-6-aanpassen` |
 | 7. Release 1.0 | Nog te doen | |
 
 ## Fase 0: basis
@@ -105,6 +105,21 @@ Bijgewerkt bij elke fase. Het bouwplan staat in [SPECIFICATION.md, hoofdstuk 14]
 
 **Niet getest:** een echt Postiz-account en echte kanalen, macOS en Windows.
 
+## Fase 6: aanpassen
+
+**Af**
+
+- Thema's maken, kopiëren, exporteren en importeren, met direct voorbeeld in de hele app
+- Bewaking van het contrast, met de gemeten waarde en een voorgestelde kleur
+- Eigen ondertitelstijlen, met een voorbeeld dat dezelfde tekening gebruikt als de editor
+- Eén scherm voor updates van de app, yt-dlp en spraakmodellen. Installeren kan niet zolang er iets loopt.
+- Foutrapport zonder sleutels, titels, transcripten, bestandsnamen en mappen
+- Het instellingenscherm werkt ook in een smal venster
+
+**Getest op Linux:** een thema maken, exporteren, verwijderen en weer importeren, vijandige bestanden, contrast over honderden kleuren, een echte export met een eigen stijl, en yt-dlp bijwerken en terugzetten met een nagebootste PyPI.
+
+**Niet getest:** macOS en Windows, een echte app-update, en bijwerken vanaf de echte PyPI.
+
 ## Wat de eigenaar moet doen
 
 - [ ] Pull requests in volgorde beoordelen en samenvoegen, te beginnen met fase 0
@@ -117,3 +132,4 @@ Bijgewerkt bij elke fase. Het bouwplan staat in [SPECIFICATION.md, hoofdstuk 14]
 - [ ] Een eigen YouTube-video ophalen en er clips van maken. Weigert YouTube, probeer dan **Bestand kiezen**.
 - [ ] Een Postiz-account koppelen, een concept naar een testkanaal sturen en kijken of het daar goed staat. Kosten: controleer vooraf de prijs van Postiz.
 - [ ] Daarna een bericht plaatsen dat alleen jij kunt zien, en controleren of de status in de kalender klopt
+- [ ] Een eigen thema en een eigen ondertitelstijl maken op een Mac en op Windows, en kijken of de kleurkiezer opent

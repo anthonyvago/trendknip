@@ -157,6 +157,20 @@ const errors = {
   'error.export_changed':
     'De video die je koos is weg, of de clip is daarna gewijzigd. Publiceer de clip opnieuw.',
   'error.already_published': 'Dit bericht staat al online. Verwijder het op het platform zelf.',
+  'error.bad_theme':
+    'Dit thema klopt niet. Controleer de waarden.',
+  'error.bad_style':
+    'Deze ondertitelstijl klopt niet. Controleer de waarden.',
+  'error.builtin':
+    'Dit onderdeel hoort bij de app en kun je niet veranderen. Maak eerst een kopie.',
+  'error.wrong_file_type':
+    'Dit bestand heeft niet de juiste extensie. Kies een TrendKnip-bestand of laat de voorgestelde extensie staan.',
+  'error.file_missing':
+    'Het bestand is niet gevonden. Misschien is het verplaatst. Kies het opnieuw.',
+  'error.cannot_read':
+    'Het bestand is niet te openen. Controleer of je er toegang toe hebt.',
+  'error.cannot_write':
+    'Opslaan op deze plek lukt niet. Kies een andere map of maak ruimte vrij.',
 }
 
 export default errors

@@ -7,12 +7,14 @@ from fastapi import APIRouter
 from . import (
     ai,
     clips,
+    customise,
     discover,
     exports,
     jobs,
     media,
     models,
     publish,
+    reports,
     rights,
     settings,
     sources,
@@ -36,3 +38,5 @@ api_router.include_router(rights.router)
 api_router.include_router(updates.router)
 api_router.include_router(discover.router)
 api_router.include_router(publish.router)
+api_router.include_router(customise.router)
+api_router.include_router(reports.router)

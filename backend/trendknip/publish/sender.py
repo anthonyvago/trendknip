@@ -50,6 +50,10 @@ class Sender:
         """Whether something is working on this publication right now."""
         return publication_id in self._active
 
+    def is_working(self) -> bool:
+        """Whether anything is being sent. What Postiz has planned does not need this app."""
+        return bool(self._active)
+
     def progress(self, publication_id: str) -> float | None:
         return self._progress.get(publication_id)
 

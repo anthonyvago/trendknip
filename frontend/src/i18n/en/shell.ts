@@ -21,7 +21,6 @@ const shell: Record<keyof typeof nl, string> = {
     'Starting takes longer than expected. A virus scanner can slow down the first start. Try again.',
   'start.failed.no_shell': 'Open TrendKnip through the app, not in a browser.',
 
-  'updates.title': 'Updates',
   'updates.installed': 'Installed version: {version}',
   'updates.check': 'Check now',
   'updates.checking': 'Checking…',
