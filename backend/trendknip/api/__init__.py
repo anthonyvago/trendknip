@@ -7,6 +7,7 @@ from fastapi import APIRouter
 from . import (
     ai,
     clips,
+    discover,
     exports,
     jobs,
     media,
@@ -32,3 +33,4 @@ api_router.include_router(ai.router)
 api_router.include_router(models.router)
 api_router.include_router(rights.router)
 api_router.include_router(updates.router)
+api_router.include_router(discover.router)

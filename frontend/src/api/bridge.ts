@@ -51,6 +51,13 @@ export function watchBackend(onStatus: (status: BackendStatus) => void): () => v
 
 export const restartBackend = () => invoke<void>('backend_restart')
 
+/**
+ * With background mode on, closing the window leaves the app in the system tray.
+ * The labels are the texts of the menu there.
+ */
+export const setBackgroundMode = (enabled: boolean, labels: { open: string; quit: string }) =>
+  isDesktop ? invoke<void>('set_background_mode', { enabled, labels }) : Promise.resolve()
+
 export const checkForUpdate = (channel: UpdateChannel) =>
   isDesktop
     ? invoke<AvailableUpdate | null>('update_check', { channel })

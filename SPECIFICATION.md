@@ -286,12 +286,18 @@ trendknip/
 
 | Bron | API-aanroep | Levert | Kosten [21] |
 |---|---|---|---|
-| **Populair** | `videos.list`, `chart=mostPopular`, met `regionCode` en `videoCategoryId` [22] | Trending muziek, films en games [1] | 1 eenheid |
-| **Onderwerpen** | `search.list`, met zoekterm, `order=viewCount` en `publishedAfter` | Meest bekeken recente video's over een eigen onderwerp | 1 van 100 zoekacties per dag |
-| **Kanalen** | `channels.list` en `playlistItems.list` | Nieuwe video's van gekozen kanalen, ook het eigen kanaal | 1 eenheid per aanroep |
-| **Details** | `videos.list` met maximaal 50 ID's `[unverified]` | Duur, statistieken en licentie | 1 eenheid |
+| **Populair** | `videos.list`, `chart=mostPopular`, met `regionCode` en `videoCategoryId` [22] | Trending muziek, films en games [1], hooguit 4 pagina's van 50 | 1 eenheid per pagina |
+| **Onderwerpen** | `search.list`, met `type=video`, `q`, `order=viewCount`, `publishedAfter` (7 dagen terug), `regionCode` en `relevanceLanguage` [28] | De 50 meest bekeken recente video's over een eigen onderwerp | 1 van 100 zoekacties per dag |
+| **Kanalen** | `channels.list` (`id`, `forHandle` of `forUsername`) en `playlistItems.list` van de lijst met uploads [29] | De laatste 50 video's van gekozen kanalen, ook het eigen kanaal | 1 eenheid per aanroep |
+| **Details** | `videos.list` met maximaal 50 ID's [22] | Duur, statistieken en licentie | 1 eenheid |
+| **Categorieën** | `videoCategories.list` met `regionCode` [30] | Namen voor het filter. Ook gebruikt om de sleutel te testen | 1 eenheid |
 
-De overige aanroepen delen 10.000 eenheden per dag. Het quotum begint opnieuw om middernacht Pacific Time [21]. Controleer de parameters van `search.list` in de documentatie `[unverified]`.
+De overige aanroepen delen 10.000 eenheden per dag. Het quotum begint opnieuw om middernacht Pacific Time. Elke volgende pagina en ook een ongeldige aanroep kost minstens 1 eenheid [21]. Alle lijsten geven maximaal 50 resultaten per pagina [31].
+
+- De sleutel gaat mee in de header `x-goog-api-key`. Google raadt dat aan, omdat een sleutel in het adres kan uitlekken [32].
+- Een regio of categorie zonder lijst geeft fout `videoChartNotFound` [33]. De app toont dat bij die bron.
+- Een oud adres van de vorm `youtube.com/c/naam` is niet op te zoeken via de API. De app vraagt dan om de naam met `@`.
+- Bij het eerste gebruik staat er één bron klaar: **Populair**, voor het land uit de instellingen.
 
 ### 6.2 Quotumplanning
 
@@ -304,24 +310,31 @@ Er zijn 100 zoekacties per dag [21]. Reserveer er 20 voor handmatig verversen. D
 | 4 uur | 6 | 13 |
 | 6 uur | 4 | 20 |
 
-De instellingen tonen dit maximum. De app weigert een combinatie die het quotum overschrijdt en stelt een langer interval voor.
+De instellingen tonen dit maximum. De app weigert een combinatie die het quotum overschrijdt en stelt een langer interval voor. Passen de onderwerpen toch niet bij het interval, dan werkt de app ze minder vaak bij.
+
+De app telt elke aanroep vóór het versturen, omdat Google ook mislukte aanroepen rekent [21]. Alleen als er geen verbinding met Google tot stand kwam, vervalt de telling. Automatisch bijwerken stopt bij 80 zoekacties per dag, ook als er handmatig niets is gebruikt.
 
 ### 6.3 Synchronisatie
 
 - De app werkt de feed bij tijdens gebruik, bij het openen als de laatste keer te lang geleden is, en via de knop "Nu bijwerken".
 - Met "Actief blijven in de achtergrond" werkt de feed ook bij als het venster dicht is. Dit staat standaard uit.
 - Nieuwe video's krijgen het label "Nieuw" tot de gebruiker ze heeft gezien. De lijst verspringt niet tijdens het lezen: een balk toont "12 nieuwe video's".
-- Na 30 dagen wordt een record vernieuwd of verwijderd. Bestaande projecten houden alleen de titel, de link, de rechtenkeuze en de bronvermelding die de gebruiker heeft opgeslagen. Laat toetsen of dat binnen de opslagregels valt `[inference]`.
+- Elke bron onthoudt wanneer hij voor het laatst is geprobeerd. Na de slaapstand of een verzette klok volgt daarom één synchronisatie en geen reeks. Zonder internet probeert de app het na 5 minuten opnieuw.
+- Eén synchronisatie tegelijk. Een bron die mislukt, houdt de andere niet tegen.
+- Na 30 dagen wordt een record vernieuwd of verwijderd. Bewaarde en verborgen video's vernieuwt de app na 20 dagen. Verlopen gegevens komen nooit in beeld, ook niet als de app weken dicht was. De keuzes van de gebruiker (bewaard, verborgen, gezien) blijven. Dezelfde regel geldt voor namen van kanalen. Bestaande projecten houden alleen de titel, de link, de rechtenkeuze en de bronvermelding die de gebruiker heeft opgeslagen. Laat toetsen of dat binnen de opslagregels valt `[inference]`.
 - Bij een netwerkfout blijft de laatste feed zichtbaar, met het tijdstip van de laatste geslaagde synchronisatie.
 
 ### 6.4 Filters en acties
 
+- **Volgorde:** die van YouTube, zonder eigen score. Meerdere bronnen worden om en om samengevoegd: eerst de nummer 1 van elke bron, dan alle nummers 2, met **Populair** voorop. Staat een video in meer lijsten, dan telt de beste plaats. Alles komt van YouTube, want zoekresultaten mogen niet gemengd worden met die van anderen [6].
 - **Filters:** bron, land, categorie, periode, minimale duur, taal en licentie ("Alleen Creative Commons")
 - **Standaard verborgen:** livestreams, geplande uitzendingen en video's korter dan 3 minuten `[inference]`
 - **Acties:** openen, bewaren, verbergen, "Kanaal volgen" en "Kanaal verbergen"
 - **Kaart:** miniatuur, titel, kanaal, duur, aantal weergaven, datum, licentie en YouTube-vermelding
 
 ### 6.5 Detailpagina
+
+De speler staat op een kleine pagina van de lokale server. YouTube weigert het afspelen met fout 153 als de pagina zich niet bekendmaakt met de header `Referer` [34], en een pagina van de app zelf (`tauri://`) stuurt die niet mee `[inference]`. De lokale pagina stuurt alleen `http://127.0.0.1:<poort>` en het app-ID mee. Een test op 30 december 2026 gaf zonder `Referer` fout 153 en met dit adres een afspeelbare video. De speler is minstens 200 bij 200 pixels, krijgt niets over zich heen en start niet vanzelf [34]. De app gebruikt `youtube-nocookie.com`, zodat kijken geen invloed heeft op aanbevelingen [35].
 
 De detailpagina toont de officiële ingesloten speler, de cijfers van YouTube, de licentie en de rechtenkeuze. De knop **Highlights zoeken** wordt actief zodra de rechtenkeuze is gemaakt. Eén klik haalt dan de video op en start de analyse. Staat de importmodule uit, dan vraagt de knop om een bestand.
 
@@ -639,36 +652,48 @@ De basiscode heeft al `sources`, `jobs`, `transcripts`, `clips`, `clip_edits` en
 CREATE TABLE feed_sources (
   id TEXT PRIMARY KEY,
   kind TEXT NOT NULL CHECK (kind IN ('popular','topic','channel')),
-  label TEXT NOT NULL,
+  label TEXT NOT NULL,                -- leeg bij de standaardbron, de interface geeft de naam
   params_json TEXT NOT NULL,          -- regio, categorie, zoekterm, kanaal
   enabled INTEGER NOT NULL DEFAULT 1,
-  last_synced_at TEXT,
+  created_at TEXT NOT NULL,
+  last_attempt_at TEXT,               -- bepaalt wanneer de bron weer aan de beurt is
+  last_synced_at TEXT,                -- laatste keer gelukt
   last_error TEXT
 );
 
 CREATE TABLE feed_videos (
   video_id TEXT PRIMARY KEY,          -- YouTube-ID
   title TEXT NOT NULL,
-  channel_id TEXT, channel_title TEXT,
-  thumbnail_url TEXT, published_at TEXT,
-  duration_s INTEGER, view_count INTEGER,
-  license TEXT,                       -- 'youtube' of 'creativeCommon'
-  live_state TEXT,
+  channel_id TEXT NOT NULL, channel_title TEXT NOT NULL,
+  category_id TEXT,
+  thumbnail_url TEXT NOT NULL, published_at TEXT NOT NULL,
+  duration_s INTEGER NOT NULL, view_count INTEGER,
+  license TEXT NOT NULL,              -- 'youtube' of 'creativeCommon'
+  live_state TEXT NOT NULL,           -- 'none', 'live' of 'upcoming'
+  language TEXT,
   first_seen_at TEXT NOT NULL,
   refreshed_at TEXT NOT NULL          -- vernieuwen of verwijderen binnen 30 dagen
 );
 
-CREATE TABLE feed_items (
+CREATE TABLE feed_items (             -- het antwoord van YouTube per synchronisatie
   feed_source_id TEXT NOT NULL REFERENCES feed_sources(id) ON DELETE CASCADE,
+  synced_at TEXT NOT NULL,            -- vorige lijsten blijven 2 dagen, zodat niets verspringt
   video_id TEXT NOT NULL REFERENCES feed_videos(video_id) ON DELETE CASCADE,
   position INTEGER NOT NULL,
-  PRIMARY KEY (feed_source_id, video_id)
+  PRIMARY KEY (feed_source_id, synced_at, video_id)
 );
 
 CREATE TABLE feed_marks (             -- keuze van de gebruiker, blijft bestaan
   video_id TEXT PRIMARY KEY,
   state TEXT NOT NULL CHECK (state IN ('seen','saved','hidden')),
   updated_at TEXT NOT NULL
+);
+
+CREATE TABLE feed_hidden_channels (   -- keuze van de gebruiker, blijft bestaan
+  channel_id TEXT PRIMARY KEY,
+  channel_title TEXT,                 -- leeg als de naam ouder is dan 30 dagen
+  refreshed_at TEXT NOT NULL,
+  hidden_at TEXT NOT NULL
 );
 
 CREATE TABLE source_rights (
@@ -684,6 +709,7 @@ CREATE TABLE quota_usage (
   day_pacific TEXT NOT NULL,
   bucket TEXT NOT NULL CHECK (bucket IN ('search','general')),
   used INTEGER NOT NULL DEFAULT 0,
+  manual INTEGER NOT NULL DEFAULT 0,  -- deel van used waar de gebruiker om vroeg
   PRIMARY KEY (day_pacific, bucket)
 );
 
@@ -755,7 +781,7 @@ Een website in de browser van de gebruiker kan proberen de lokale server aan te 
 
 - Geen telemetrie. "Foutrapport maken" slaat een bestand op dat de gebruiker zelf kan bekijken en versturen.
 - Vóór het eerste gebruik van een AI-dienst meldt de app dat transcripttekst naar die dienst gaat.
-- "Alle YouTube-gegevens wissen" verwijdert de feed en de cache.
+- "Alle YouTube-gegevens wissen" verwijdert de feed, de cache, bewaarde en verborgen video's en gevolgde kanalen. Eigen onderwerpen en projecten blijven. Daarna vult de feed zich pas weer bij de volgende synchronisatie.
 - Bij video's van herkenbare personen herinnert de app eraan dat toestemming nodig kan zijn.
 
 ### 13.4 Kwaliteitsdoelen `[inference]`
@@ -882,3 +908,11 @@ Geraadpleegd op 30 december 2026, tenzij anders vermeld. Enkele pagina's kwamen 
 25. Postiz: [Public API](https://docs.postiz.com/public-api)
 26. [gitroomhq/postiz-n8n](https://github.com/gitroomhq/postiz-n8n)
 27. Postiz: [YouTube instellen](https://docs.postiz.com/providers/youtube)
+28. YouTube Data API: [search.list](https://developers.google.com/youtube/v3/docs/search/list)
+29. YouTube Data API: [channels.list](https://developers.google.com/youtube/v3/docs/channels/list) en [playlistItems.list](https://developers.google.com/youtube/v3/docs/playlistItems/list)
+30. YouTube Data API: [videoCategories.list](https://developers.google.com/youtube/v3/docs/videoCategories/list)
+31. YouTube Data API: [machineleesbare beschrijving](https://www.googleapis.com/discovery/v1/apis/youtube/v3/rest), revisie 20261222. De pagina van `search.list` noemt het maximum niet, deze beschrijving wel.
+32. Google Cloud: [API-sleutels gebruiken](https://docs.cloud.google.com/docs/authentication/api-keys-use)
+33. YouTube Data API: [foutmeldingen](https://developers.google.com/youtube/v3/docs/errors)
+34. YouTube: [Required Minimum Functionality](https://developers.google.com/youtube/terms/required-minimum-functionality) en [IFrame API, fout 153](https://developers.google.com/youtube/iframe_api_reference)
+35. YouTube Help: [video's insluiten](https://support.google.com/youtube/answer/171780)

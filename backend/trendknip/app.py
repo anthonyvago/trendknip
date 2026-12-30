@@ -19,6 +19,9 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from . import __version__, db, paths
 from .api import api_router
+from .db import feed_store
+from .discover import planning
+from .discover.service import feed_service
 from .importers.files import remove_leftovers
 from .jobs.events import broker
 from .jobs.exports import exports
@@ -36,6 +39,8 @@ ENV_NO_WORKER = "TRENDKNIP_NO_WORKER"
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     paths.ensure_layout()
     db.init()
+    # Before the first answer, so data that expired while the app was closed is never shown.
+    feed_store.cleanup(planning.now_utc())
     broker.bind_loop(asyncio.get_running_loop())
     remove_leftovers()
     exports.start()
@@ -46,6 +51,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     worker_enabled = os.environ.get(ENV_NO_WORKER) != "1"
     if worker_enabled:
         await queue.start()
+        feed_service.start()
 
     log.info("TrendKnip backend %s ready.", __version__)
     try:
@@ -53,6 +59,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     finally:
         await asyncio.to_thread(exports.stop)
         await asyncio.to_thread(previews.stop)
+        await feed_service.stop()
         if worker_enabled:
             await queue.stop()
 
