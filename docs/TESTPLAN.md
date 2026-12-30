@@ -1,190 +1,190 @@
-# Testplan
+# Test plan
 
-Met deze lijst test je TrendKnip op een echte Mac en een echte Windows-pc. De bouw gebeurde op Linux. Wat hier niet is afgevinkt, is op macOS en Windows niet bewezen.
+Use this list to test TrendKnip on a real Mac and a real Windows PC. The app was built on Linux. What is not ticked here has not been proven on macOS and Windows.
 
-## Zo werk je
+## How to use it
 
-- Loop de lijst op beide computers van boven naar beneden door. Vul in de kolommen Mac en Win een ✓ in als het klopt en een ✗ als het misgaat.
-- Schrijf bij een ✗ op wat je zag en voeg een foutrapport toe (**Instellingen** → **Over** → **Foutrapport maken**).
-- De kolom Automatisch noemt de test die dit onderdeel al dekt. "Nee" betekent dat alleen jij dit kunt controleren.
+- Go through the list from top to bottom on both computers. In the columns Mac and Win, fill in ✓ when it is right and ✗ when it goes wrong.
+- For every ✗, write down what you saw and add an error report (**Settings** → **About** → **Create error report**).
+- The column Automatic names the test that already covers this part. "No" means that only you can check it.
 
-De meeste automatische tests draaien op Linux, met nagebootste antwoorden van YouTube, Postiz en AI-diensten. Er is niets getest met een echt YouTube-, Postiz- of AI-account.
+Most automatic tests run on Linux, with imitated answers of YouTube, Postiz, and AI services. Nothing has been tested with a real YouTube, Postiz, or AI account.
 
-## Voorbereiding
+## Preparation
 
 | | Mac | Windows |
 |---|---|---|
-| Datum | | |
-| Versie van TrendKnip | | |
-| Model en processor | | |
-| Versie van het systeem | | |
-| NVIDIA-videokaart | n.v.t. | |
+| Date | | |
+| Version of TrendKnip | | |
+| Model and processor | | |
+| Version of the system | | |
+| NVIDIA graphics card | n/a | |
 
-Dit heb je nodig:
+You need:
 
-- Een Mac met Apple-chip en macOS 15 of nieuwer. Een pc met Windows 11. Test Windows 10 22H2 apart als je dat wilt ondersteunen.
-- Een gebruiker op de computer waar TrendKnip nog nooit heeft gestaan
-- De installer van deze versie. Voor de updatetest ook een nieuwere versie. Zie [BOUWEN.md](BOUWEN.md).
-- Een eigen video van 5 tot 15 minuten, met één of twee sprekers en minstens één camerawissel. Laat iemand aan het begin zichtbaar in de handen klappen.
-- Een YouTube-sleutel, een Postiz-account met een testkanaal, en eventueel een sleutel van een AI-dienst
+- A Mac with an Apple chip and macOS 15 or newer. A PC with Windows 11. Test Windows 10 22H2 separately if you want to support it.
+- A user on the computer who has never had TrendKnip
+- The installer of this version. For the update test also a newer version. See [BUILDING.md](BUILDING.md).
+- A video of your own of 5 to 15 minutes, with one or two speakers and at least one change of camera. Have someone visibly clap their hands at the start.
+- A YouTube key, a Postiz account with a test channel, and possibly a key of an AI service
 
-Gebruik alleen video's waarop je rechten hebt. Staan er anderen herkenbaar in, vraag dan vooraf toestemming. In de EU en Illinois zijn de regels voor opnames en biometrische gegevens streng.
+Only use videos you have the rights to. If others can be recognised in them, ask for their consent beforehand. In the EU and Illinois the rules for recordings and biometric data are strict.
 
-## Fase 0: basis
+## Phase 0: foundation
 
-| Nr. | Stappen | Verwacht | Automatisch | Mac | Win |
+| No. | Steps | Expected | Automatic | Mac | Win |
 |---|---|---|---|---|---|
-| 0.1 | Open op GitHub de laatste run van CI voor deze versie. | Alle controles zijn groen: lint, typecontrole, tests, kwetsbaarheden en gelekte sleutels. | `ci.yml` | n.v.t. | n.v.t. |
-| 0.2 | Open **Instellingen** → **Over** → **Licenties bekijken**. | Je ziet de herkomst van de overgenomen code, met licentie. | Nee | | |
+| 0.1 | On GitHub, open the latest run of CI for this version. | All checks are green: lint, type checks, tests, vulnerabilities, and leaked keys. | `ci.yml` | n/a | n/a |
+| 0.2 | Open **Settings** → **About** → **View licences**. | You see the origin of the code taken from others, with its licence. | No | | |
 
-## Fase 1: installeren, starten, bijwerken en verwijderen
+## Phase 1: installing, starting, updating, and uninstalling
 
-Dit is ook de rij "Installatie" uit [hoofdstuk 13.5](../SPECIFICATION.md#135-tests). `smoke_installed.py` draait in de workflow "Desktop installers" op echte macOS- en Windows-runners. Kijk of die run voor deze versie groen is. Zo niet, dan telt "Automatisch" hier niet.
+This is also the "Installation" row of [chapter 13.5](../SPECIFICATION.md#135-tests). `smoke_installed.py` runs in the workflow "Desktop installers" on real macOS and Windows runners. Check that this run is green for this version. If not, "Automatic" does not count here.
 
-| Nr. | Stappen | Verwacht | Automatisch | Mac | Win |
+| No. | Steps | Expected | Automatic | Mac | Win |
 |---|---|---|---|---|---|
-| 1.1 | Download de installer met een browser. Volg de [handleiding](HANDLEIDING.md#wat-je-nodig-hebt) letterlijk. | De waarschuwingen en knoppen zijn precies zoals beschreven. Installeren lukt zonder beheerder op Windows. | Alleen het installeren, niet de waarschuwingen | | |
-| 1.2 | Alleen Windows 11: kijk of Smart App Control aanstaat en herhaal 1.1 op zo'n pc. | Noteer wat er gebeurt. De verwachting is dat Windows de app blokkeert `[inference]`. | Nee | n.v.t. | |
-| 1.3 | Start de app. | Het venster toont eerst **De app wordt gestart…** en daarna de eerste stap. | `smoke_installed.py`, zonder naar het scherm te kijken | | |
-| 1.4 | Doorloop de eerste start. Probeer verder te gaan zonder vinkje bij de voorwaarden. | Zonder akkoord kom je niet verder. De andere stappen kun je overslaan. | `onboarding.spec.ts` | | |
-| 1.5 | Start de app een tweede keer terwijl hij al open is. | Het bestaande venster komt naar voren. Er komt geen tweede. | Nee | | |
-| 1.6 | Sluit de app. Zoek in Activiteitenweergave (Mac) of Taakbeheer (Windows) naar TrendKnip, python, ffmpeg en deno. | Na uiterlijk 10 seconden draait er niets meer van TrendKnip. | `smoke_installed.py`, `process_tree.rs` | | |
-| 1.7 | Start een analyse en beëindig TrendKnip geforceerd. Kijk daarna weer zoals bij 1.6. | Er blijft geen proces van TrendKnip achter. | `smoke_installed.py`, zonder lopende analyse | | |
-| 1.8 | Maak een voorbeeldclip in de geïnstalleerde app. Zie 2.1 tot en met 2.6. | De clip speelt af. | Nee | | |
-| 1.9 | Installeer een nieuwere versie via **Instellingen** → **Updates**. | De app downloadt, start opnieuw en toont het nieuwe versienummer. Projecten, instellingen en sleutels zijn er nog. | Alleen vinden, downloaden en weigeren, op Linux | | |
-| 1.10 | Zoek na 1.9 naar oude bestanden. Zet daarvoor vóór de update een leeg bestand `oud.py` in de map van de app. Windows: `%LOCALAPPDATA%\TrendKnip\resources\backend\trendknip`. Mac: `/Applications/TrendKnip.app/Contents/Resources/resources/backend/trendknip`. | Dat bestand is weg na de update. De app start normaal. | `smoke_installed.py`, bij opnieuw installeren | | |
-| 1.11 | Installeer dezelfde versie nog eens over de bestaande heen. | Dat lukt. Projecten blijven staan. | `smoke_installed.py` | | |
-| 1.12 | Start een analyse en probeer intussen een update te installeren. | De app weigert, met de melding **Er loopt nog een taak. Installeer de update zodra die klaar is.** | `UpdatesProvider.test.tsx` | | |
-| 1.13 | Verwijder de app volgens de [handleiding](HANDLEIDING.md#trendknip-verwijderen), zonder je gegevens te wissen. Installeer daarna opnieuw. | Je projecten zijn er nog. | `smoke_installed.py` | | |
-| 1.14 | Verwijder app én gegevens volgens de handleiding. Zoek op "TrendKnip" in Finder of Verkenner en in de sleutelhanger. | Er is niets meer over. Noteer mappen die de handleiding niet noemt. | Nee | | |
+| 1.1 | Download the installer with a browser. Follow the [manual](MANUAL.md#what-you-need) literally. | The warnings and buttons are exactly as described. On Windows, installing works without an administrator. | Only the installing, not the warnings | | |
+| 1.2 | Windows 11 only: see whether Smart App Control is on, and repeat 1.1 on such a PC. | Write down what happens. The expectation is that Windows blocks the app `[inference]`. | No | n/a | |
+| 1.3 | Start the app. | The window first shows **Starting the app…** and then the first step. | `smoke_installed.py`, without looking at the screen | | |
+| 1.4 | Go through the first start. Try to continue without ticking the box at the terms. | You cannot continue without agreeing. You can skip the other steps. | `onboarding.spec.ts` | | |
+| 1.5 | Start the app a second time while it is already open. | The existing window comes to the front. There is no second one. | No | | |
+| 1.6 | Close the app. Look for TrendKnip, python, ffmpeg, and deno in Activity Monitor (Mac) or Task Manager (Windows). | After 10 seconds at most, nothing of TrendKnip is running anymore. | `smoke_installed.py`, `process_tree.rs` | | |
+| 1.7 | Start an analysis and force TrendKnip to quit. Then look again as in 1.6. | No process of TrendKnip stays behind. | `smoke_installed.py`, without a running analysis | | |
+| 1.8 | Make a sample clip in the installed app. See 2.1 up to and including 2.6. | The clip plays. | No | | |
+| 1.9 | Install a newer version through **Settings** → **Updates**. | The app downloads, restarts, and shows the new version number. Projects, settings, and keys are still there. | Only finding, downloading, and refusing, on Linux | | |
+| 1.10 | Look for old files after 1.9. For this, put an empty file `old.py` in the folder of the app before the update. Windows: `%LOCALAPPDATA%\TrendKnip\resources\backend\trendknip`. Mac: `/Applications/TrendKnip.app/Contents/Resources/resources/backend/trendknip`. | That file is gone after the update. The app starts normally. | `smoke_installed.py`, when installing again | | |
+| 1.11 | Install the same version once more over the existing one. | That works. Projects stay. | `smoke_installed.py` | | |
+| 1.12 | Start an analysis and try to install an update in the meantime. | The app refuses, with the message **A job is still running. Install the update once it is done.** | `UpdatesProvider.test.tsx` | | |
+| 1.13 | Remove the app as described in the [manual](MANUAL.md#removing-trendknip), without deleting your data. Then install it again. | Your projects are still there. | `smoke_installed.py` | | |
+| 1.14 | Remove the app and the data as described in the manual. Search for "TrendKnip" in Finder or File Explorer and in the keychain. | Nothing is left. Write down folders the manual does not mention. | No | | |
 
-Doe 1.13 en 1.14 als laatste.
+Do 1.13 and 1.14 last.
 
-## Fase 2: clips uit eigen bestanden
+## Phase 2: clips from your own files
 
-| Nr. | Stappen | Verwacht | Automatisch | Mac | Win |
+| No. | Steps | Expected | Automatic | Mac | Win |
 |---|---|---|---|---|---|
-| 2.1 | Voeg je testvideo toe met **Video toevoegen**. Sleep daarna een tweede video naar het venster. | Beide video's staan bij **Projecten**. | `projects.spec.ts` | | |
-| 2.2 | Kies **Het is mijn eigen video** en klik op **Highlights zoeken**, met **Zonder AI**. | Elke stap toont voortgang. Daarna verschijnen de clips, met "Zonder AI" erbij. | `analysis.spec.ts`, `test_quick.py`, `test_pipeline_e2e.py` | | |
-| 2.3 | Speel drie clips af in de app. | Het kader is 9:16. Ondertitels lopen mee en zijn leesbaar. Het kader springt bij een camerawissel en schuift er niet doorheen. | `test_framing.py`, `test_reframe.py`, `captions.spec.ts` | | |
-| 2.4 | Verander het begin en einde, verbeter een woord en kies een andere stijl. Klik op **Ongedaan maken**. Sluit het project en open het weer. | Alles werkt en is bewaard. | `editor.spec.ts` | | |
-| 2.5 | Keur een clip goed en klik op **Clip exporteren**. Klik op **Toon in Finder** of **Toon in Verkenner**. | De map opent met het bestand geselecteerd. | `editor.spec.ts`, zonder de map te openen | | |
-| 2.6 | Speel het bestand af in QuickTime of Media Player, en op je telefoon. | Het bestand speelt af in 1080 × 1920. Beeld, kader en ondertitels zijn gelijk aan het voorbeeld in de app. | `test_export_render.py`, `captions.spec.ts` | | |
-| 2.7 | Exporteer ook in 1:1 en 16:9, met **Ook een ondertitelbestand maken** aan. | Beide formaten kloppen. Naast elke video staat een `.srt`. | `test_export_render.py`, `test_captions.py` | | |
-| 2.8 | Start een analyse. Sluit de app tijdens het transcriberen en open hem weer. | De taak gaat verder. Wat klaar was, wordt niet opnieuw gedaan. | `test_resume.py`, `test_pipeline_e2e.py` | | |
-| 2.9 | Annuleer een analyse en klik op **Verdergaan**. | De taak gaat verder bij de stap waar je stopte. | `test_jobs.py` | | |
-| 2.10 | Gebruik een bestand met spaties, accenten en een emoji in de naam. Exporteer naar een map met een spatie in de naam. | Dat werkt. | `test_filenames.py` | | |
-| 2.11 | Alleen met NVIDIA: vergelijk een analyse met en zonder **Videokaart gebruiken**. | Beide werken. Met videokaart gaat het sneller. | Nee, alleen de terugval: `test_transcribe.py` | n.v.t. | |
-| 2.12 | Exporteer met **Sneller exporteren met de videokaart** aan en uit. | Beide bestanden spelen af. | `test_export_render.py`, zonder echte videokaart | | |
+| 2.1 | Add your test video with **Add video**. Then drag a second video to the window. | Both videos are under **Projects**. | `projects.spec.ts` | | |
+| 2.2 | Choose **It is my own video** and click **Find highlights**, with **Without AI**. | Every step shows progress. Then the clips appear, marked "Without AI". | `analysis.spec.ts`, `test_quick.py`, `test_pipeline_e2e.py` | | |
+| 2.3 | Play three clips in the app. | The frame is 9:16. Captions follow the speech and are readable. At a change of camera the frame jumps and does not glide through it. | `test_framing.py`, `test_reframe.py`, `captions.spec.ts` | | |
+| 2.4 | Change the start and end, correct a word, and choose another style. Click **Undo**. Close the project and open it again. | Everything works and was saved. | `editor.spec.ts` | | |
+| 2.5 | Approve a clip and click **Export clip**. Click **Show in Finder** or **Show in Explorer**. | The folder opens with the file selected. | `editor.spec.ts`, without opening the folder | | |
+| 2.6 | Play the file in QuickTime or Media Player, and on your phone. | The file plays in 1080 × 1920. Picture, frame, and captions are the same as the preview in the app. | `test_export_render.py`, `captions.spec.ts` | | |
+| 2.7 | Export in 1:1 and 16:9 too, with **Also make a subtitle file** on. | Both formats are right. Next to every video there is an `.srt`. | `test_export_render.py`, `test_captions.py` | | |
+| 2.8 | Start an analysis. Close the app during transcribing and open it again. | The job goes on. What was done is not done again. | `test_resume.py`, `test_pipeline_e2e.py` | | |
+| 2.9 | Cancel an analysis and click **Continue**. | The job goes on at the step where you stopped. | `test_jobs.py` | | |
+| 2.10 | Use a file with spaces, accents, and an emoji in its name. Export to a folder with a space in its name. | That works. | `test_filenames.py` | | |
+| 2.11 | With NVIDIA only: compare an analysis with and without **Use the graphics card**. | Both work. With the graphics card it is faster. | No, only the fallback: `test_transcribe.py` | n/a | |
+| 2.12 | Export with **Export faster with the graphics card** on and off. | Both files play. | `test_export_render.py`, without a real graphics card | | |
 
-## Fase 3: ontdekken
+## Phase 3: discover
 
-| Nr. | Stappen | Verwacht | Automatisch | Mac | Win |
+| No. | Steps | Expected | Automatic | Mac | Win |
 |---|---|---|---|---|---|
-| 3.1 | Maak een YouTube-sleutel met alleen de uitleg in de app. Klik op **Sleutel testen**. | De uitleg klopt met de schermen van Google. De app meldt **De sleutel werkt.** | Alleen met nagebootste antwoorden: `test_discover_api.py`, `settings.spec.ts` | | |
-| 3.2 | Open **Ontdekken**. | De lijst vult zich. Elke kaart heeft miniatuur, titel, kanaal, duur, weergaven, datum, licentie en YouTube-vermelding. | `test_discover_sync.py`, `discover.spec.ts` | | |
-| 3.3 | Open een video en speel hem af in de app. | De officiële speler werkt, zonder foutmelding. | De pagina wel, echt afspelen niet: `discover.spec.ts` | | |
-| 3.4 | Voeg een onderwerp en een kanaal toe. | Beide lijsten krijgen video's die passen. | `discover.spec.ts`, `test_discover_api.py` | | |
-| 3.5 | Voeg meer onderwerpen toe dan bij 3 uur passen (10). | De app weigert en stelt een langer interval voor. | `test_discover_planning.py`, `discover.spec.ts` | | |
-| 3.6 | Laat de app langer dan 3 uur open. Noteer de tijd naast **Nu bijwerken** voor en na. | De lijst is vanzelf bijgewerkt. Hij verspringt niet terwijl je leest. | `test_discover_sync.py`, met een nagebootste klok | | |
-| 3.7 | Laat de computer een nacht slapen en open hem weer. | De app werkt één keer bij, niet meerdere keren achter elkaar. | `test_discover_sync.py`, met een nagebootste klok | | |
-| 3.8 | Klik na een dag gebruik op **+ Onderwerp** en kijk naar het aantal zoekacties. | Het blijft onder de 100. Er blijven er 20 vrij voor **Nu bijwerken**. | `test_discover_planning.py`, `test_discover_sync.py` | | |
-| 3.9 | Zet het internet uit en open Ontdekken. | De laatste lijst blijft zichtbaar, met tijdstip en een duidelijke melding. | `discover.spec.ts` | | |
-| 3.10 | Oude gegevens verdwijnen na 30 dagen. | Niet met de hand te testen zonder een maand te wachten. Controleer of de automatische test groen is. | `test_discover_sync.py`, `test_retention.py` | n.v.t. | n.v.t. |
-| 3.11 | Zet bij **Instellingen** → **Trends** de schakelaar **Actief blijven in de achtergrond** aan en sluit het venster. Open de app via het pictogram en kies daarna **TrendKnip afsluiten**. | De app blijft draaien, komt terug en stopt helemaal. Controleer het stoppen zoals bij 1.6. | Alleen de schakelaar: `settings.spec.ts` | | |
+| 3.1 | Make a YouTube key with only the explanation in the app. Click **Test key**. | The explanation matches the screens of Google. The app says **The key works.** | Only with imitated answers: `test_discover_api.py`, `settings.spec.ts` | | |
+| 3.2 | Open **Discover**. | The list fills up. Every card has a thumbnail, title, channel, length, views, date, licence, and mention of YouTube. | `test_discover_sync.py`, `discover.spec.ts` | | |
+| 3.3 | Open a video and play it in the app. | The official player works, without an error. | The page is, really playing is not: `discover.spec.ts` | | |
+| 3.4 | Add a topic and a channel. | Both lists get videos that fit. | `discover.spec.ts`, `test_discover_api.py` | | |
+| 3.5 | Add more topics than fit with 3 hours (10). | The app refuses and suggests a longer interval. | `test_discover_planning.py`, `discover.spec.ts` | | |
+| 3.6 | Leave the app open for more than 3 hours. Write down the time next to **Update now** before and after. | The list updated by itself. It does not jump while you are reading. | `test_discover_sync.py`, with an imitated clock | | |
+| 3.7 | Let the computer sleep for a night and open it again. | The app updates once, not several times in a row. | `test_discover_sync.py`, with an imitated clock | | |
+| 3.8 | After a day of use, click **+ Topic** and look at the number of searches. | It stays below 100. 20 are kept free for **Update now**. | `test_discover_planning.py`, `test_discover_sync.py` | | |
+| 3.9 | Turn off the internet and open Discover. | The last list stays visible, with its time and a clear message. | `discover.spec.ts` | | |
+| 3.10 | Old data disappears after 30 days. | Cannot be tested by hand without waiting a month. Check that the automatic test is green. | `test_discover_sync.py`, `test_retention.py` | n/a | n/a |
+| 3.11 | Under **Settings** → **Trends**, turn on **Stay active in the background** and close the window. Open the app through the icon and then choose **Quit TrendKnip**. | The app keeps running, comes back, and stops completely. Check the stopping as in 1.6. | Only the switch: `settings.spec.ts` | | |
 
-## Fase 4: van trend naar clip
+## Phase 4: from trend to clip
 
-| Nr. | Stappen | Verwacht | Automatisch | Mac | Win |
+| No. | Steps | Expected | Automatic | Mac | Win |
 |---|---|---|---|---|---|
-| 4.1 | Open een video uit Ontdekken en probeer te starten zonder keuze. Kies daarna **Geen recht, of ik weet het niet**. | De knop **Highlights zoeken** werkt in beide gevallen niet. De app legt uit waarom. | `rights.spec.ts` | | |
-| 4.2 | Analyse zonder rechtenkeuze, buiten het scherm om. | Alleen automatisch. De backend weigert met `rights_required`. | `test_rights.py`, `test_youtube_import.py` | n.v.t. | n.v.t. |
-| 4.3 | Kijk bij een video met standaardlicentie naar de keuze Creative Commons. | Die is niet te kiezen. | `test_rights.py`, `RightsForm.test.tsx` | | |
-| 4.4 | Laat de importmodule uit. Kies bij je eigen YouTube-video het recht en klik op **Highlights zoeken**. | De app vraagt om een bestand. Daarna start de analyse, met titel en keuze behouden. | `rights.spec.ts` | | |
-| 4.5 | Zet **Video's ophalen met yt-dlp** aan bij **Instellingen** → **Importeren**. | De app waarschuwt eerst. Na **Uit laten** blijft hij uit. | `settings.spec.ts` | | |
-| 4.6 | Neem een andere eigen YouTube-video. Maak de rechtenkeuze en klik één keer op **Highlights zoeken**. | De video wordt opgehaald en er komen clips, of YouTube weigert (zie 4.7). | Met een nagebootste download: `test_youtube_import.py` | | |
-| 4.7 | Weigert YouTube? Klik op **Bestand kiezen**. Weigert YouTube niet, zet dan tijdens het ophalen het internet uit. | De reden is duidelijk. Na het kiezen gaat dezelfde taak verder. Je keuze en de gegevens zijn er nog. | `test_youtube_import.py`, `ImportProblem.test.tsx` | | |
-| 4.8 | Annuleer een lopende download. | De download stopt. Er blijft geen half bestand of proces achter. | `test_youtube_import.py` | | |
+| 4.1 | Open a video from Discover and try to start without a choice. Then choose **No right, or I do not know**. | The button **Find highlights** does not work in either case. The app explains why. | `rights.spec.ts` | | |
+| 4.2 | Analysis without a choice of rights, bypassing the screen. | Automatic only. The backend refuses with `rights_required`. | `test_rights.py`, `test_youtube_import.py` | n/a | n/a |
+| 4.3 | At a video with the standard licence, look at the Creative Commons choice. | It cannot be chosen. | `test_rights.py`, `RightsForm.test.tsx` | | |
+| 4.4 | Leave the import module off. For your own YouTube video, choose the right and click **Find highlights**. | The app asks for a file. Then the analysis starts, with title and choice kept. | `rights.spec.ts` | | |
+| 4.5 | Turn on **Fetch videos with yt-dlp** under **Settings** → **Importing**. | The app gives a warning first. After **Leave it off** it stays off. | `settings.spec.ts` | | |
+| 4.6 | Take another YouTube video of your own. Make the choice of rights and click **Find highlights** once. | The video is fetched and there are clips, or YouTube refuses (see 4.7). | With an imitated download: `test_youtube_import.py` | | |
+| 4.7 | Does YouTube refuse? Click **Choose file**. If YouTube does not refuse, turn off the internet while fetching. | The reason is clear. After choosing, the same job goes on. Your choice and the details are still there. | `test_youtube_import.py`, `ImportProblem.test.tsx` | | |
+| 4.8 | Cancel a running download. | The download stops. No half file or process stays behind. | `test_youtube_import.py` | | |
 
-Doe 4.6 alleen als je het risico uit [besluit B1](BESLUITEN.md) aanvaardt. De module botst met de voorwaarden van YouTube, ook bij je eigen video's.
+Only do 4.6 if you accept the risk of decision B1 in [DECISIONS.md](DECISIONS.md). The module conflicts with the terms of YouTube, also for your own videos.
 
-## Fase 5: publiceren
+## Phase 5: publish
 
-| Nr. | Stappen | Verwacht | Automatisch | Mac | Win |
+| No. | Steps | Expected | Automatic | Mac | Win |
 |---|---|---|---|---|---|
-| 5.1 | Koppel Postiz en klik op **Verbinding testen**. | **De verbinding werkt.** Je testkanalen staan bij **Publiceren**. | Met nagebootste antwoorden: `test_publish_client.py` | | |
-| 5.2 | Zet een clip klaar als **Concept**. Kijk in Postiz. | Het concept staat er één keer, met de goede video, tekst en het goede kanaal. Er is niets online. | Met nagebootste antwoorden: `test_publish_sending.py`, `publish.spec.ts` | | |
-| 5.3 | Zet een clip klaar en verbreek tijdens het uploaden het internet. Herstel het en klik op **Opnieuw proberen**. | Het bericht staat precies één keer in Postiz. | `test_publish_sending.py` | | |
-| 5.4 | Verstuur twee berichten. Schakel vooraf één kanaal uit in Postiz, na het laden van de lijst. | Het ene mislukt met uitleg, het andere lukt. | `test_publish_sending.py`, `publish.spec.ts` | | |
-| 5.5 | Plan een bericht op het testkanaal over 15 minuten. Sluit TrendKnip. | Het bericht komt op tijd online. De kalender toont de juiste lokale tijd en na verversen **Geplaatst**. | De tijdzone: `publish.spec.ts`. Echt plaatsen niet. | | |
-| 5.6 | Kies **Nu plaatsen** en daarna annuleren. | Er wordt niets geplaatst zonder extra bevestiging. | `test_publish_api.py`, `publish.spec.ts` | | |
-| 5.7 | Zet een clip van een Creative Commons-video klaar. | De bronvermelding staat er al in en je moet invullen wat je zelf toevoegt. | `test_publish_validation.py` | | |
+| 5.1 | Connect Postiz and click **Test connection**. | **The connection works.** Your test channels are under **Publish**. | With imitated answers: `test_publish_client.py` | | |
+| 5.2 | Prepare a clip as a **Draft**. Look in Postiz. | The draft is there once, with the right video, text, and channel. Nothing is online. | With imitated answers: `test_publish_sending.py`, `publish.spec.ts` | | |
+| 5.3 | Prepare a clip and cut the internet during the upload. Restore it and click **Try again**. | The post is in Postiz exactly once. | `test_publish_sending.py` | | |
+| 5.4 | Send two posts. Beforehand, turn off one channel in Postiz, after the list was loaded. | One fails with an explanation, the other succeeds. | `test_publish_sending.py`, `publish.spec.ts` | | |
+| 5.5 | Schedule a post on the test channel in 15 minutes. Close TrendKnip. | The post comes online on time. The calendar shows the right local time and, after refreshing, **Published**. | The time zone: `publish.spec.ts`. Not really posting. | | |
+| 5.6 | Choose **Post now** and then cancel. | Nothing is posted without an extra confirmation. | `test_publish_api.py`, `publish.spec.ts` | | |
+| 5.7 | Prepare a clip of a Creative Commons video. | The credit is already in it, and you have to fill in what you add yourself. | `test_publish_validation.py` | | |
 
-Verwijder na afloop de testberichten.
+Delete the test posts afterwards.
 
-## Fase 6: aanpassen
+## Phase 6: customise
 
-| Nr. | Stappen | Verwacht | Automatisch | Mac | Win |
+| No. | Steps | Expected | Automatic | Mac | Win |
 |---|---|---|---|---|---|
-| 6.1 | Maak een kopie van een thema en verander kleuren en hoeken. Sla op en herstart de app. | Je ziet wijzigingen direct. Na de herstart staat het thema er nog. | `customise.spec.ts` | | |
-| 6.2 | Exporteer het thema, verwijder het en importeer het weer. | Het thema is precies hetzelfde. | `customise.spec.ts`, `test_customise.py` | | |
-| 6.3 | Kies een tekstkleur die bijna gelijk is aan de achtergrond. | De app waarschuwt en stelt een leesbare kleur voor. Een onleesbaar thema kun je niet opslaan. | `customise.spec.ts`, `themes.test.ts` | | |
-| 6.4 | Zet je computer om van licht naar donker. | Met **Meegaan met je computer** wisselt de app mee. | Nee | | |
-| 6.5 | Ga naar **Instellingen** → **Ondertitels**. Maak, exporteer en importeer een ondertitelstijl. Maak er een clip mee. | De clip heeft jouw stijl. | `customise.spec.ts`, `test_customise.py` | | |
-| 6.6 | Zet de taal op English en loop alle schermen langs. | Alle teksten zijn Engels en passen op het scherm. | `i18n.test.ts` controleert of alle teksten bestaan | | |
-| 6.7 | Doorloop Ontdekken, Projecten en Instellingen met alleen het toetsenbord. | Alles is bereikbaar. Je ziet steeds waar je bent. | `discover.spec.ts`, `publish.spec.ts`, deels | | |
-| 6.8 | Zet "Minder beweging" aan in je systeem. | De app beweegt minder. | `discover.spec.ts`, met een nagebootste instelling | | |
-| 6.9 | Open **Instellingen** → **Updates** met **Video's ophalen met yt-dlp** aan. Werk yt-dlp bij en klik op **Vorige versie**. | Beide lukken en de app toont de juiste versie. | `test_ytdlp_updates.py`, `customise.spec.ts` | | |
+| 6.1 | Make a copy of a theme and change colours and corners. Save it and restart the app. | You see changes right away. After the restart the theme is still there. | `customise.spec.ts` | | |
+| 6.2 | Export the theme, delete it, and import it again. | The theme is exactly the same. | `customise.spec.ts`, `test_customise.py` | | |
+| 6.3 | Choose a text colour that is almost the same as the background. | The app gives a warning and suggests a readable colour. You cannot save an unreadable theme. | `customise.spec.ts`, `themes.test.ts` | | |
+| 6.4 | Switch your computer from light to dark. | With **Follow your computer** the app changes along. | No | | |
+| 6.5 | Go to **Settings** → **Captions**. Make, export, and import a caption style. Make a clip with it. | The clip has your style. | `customise.spec.ts`, `test_customise.py` | | |
+| 6.6 | Set the language to Nederlands and go through all screens. Do the same with English. | All texts are in the chosen language and fit on the screen. | `i18n.test.ts` checks that all texts exist | | |
+| 6.7 | Go through Discover, Projects, and Settings with only the keyboard. | Everything can be reached. You always see where you are. | `discover.spec.ts`, `publish.spec.ts`, partly | | |
+| 6.8 | Turn on "Reduce motion" (Mac) or turn off "Animation effects" (Windows) in your system. | The app moves less. | `discover.spec.ts`, with an imitated setting | | |
+| 6.9 | Open **Settings** → **Updates** with **Fetch videos with yt-dlp** on. Update yt-dlp and click **Previous version**. | Both succeed and the app shows the right version. | `test_ytdlp_updates.py`, `customise.spec.ts` | | |
 
-## Fase 7: documenten en privacy
+## Phase 7: documents and privacy
 
-| Nr. | Stappen | Verwacht | Automatisch | Mac | Win |
+| No. | Steps | Expected | Automatic | Mac | Win |
 |---|---|---|---|---|---|
-| 7.1 | Laat iemand zonder technische kennis met alleen de [handleiding](HANDLEIDING.md) een clip maken. | Dat lukt zonder hulp. Noteer waar diegene vastloopt. | Nee | | |
-| 7.2 | Maak een foutrapport en lees het. | Er staan geen sleutels, titels, transcripttekst of mapnamen in. | `test_reports.py` | | |
-| 7.3 | Bewaar een sleutel. Zoek hem in de datamap van TrendKnip. | De sleutel staat alleen in Sleutelhanger of Referentiebeheer, niet in een bestand. | `test_config.py`, met een nagebootste sleutelhanger | | |
-| 7.4 | Kies voor het eerst een AI-dienst. | De app meldt vooraf dat de tekst naar buiten gaat. | `settings.spec.ts` | | |
-| 7.5 | Klik bij **Instellingen** → **Trends** op **Alle YouTube-gegevens wissen**. | De lijst, bewaarde video's en gevolgde kanalen zijn weg. Projecten staan er nog. | `settings.spec.ts`, `test_discover_sync.py`, `test_backups.py` | | |
+| 7.1 | Have someone without technical knowledge make a clip with only the [manual](MANUAL.md). | That works without help. Write down where they get stuck. | No | | |
+| 7.2 | Make an error report and read it. | It holds no keys, titles, transcript text, or folder names. | `test_reports.py` | | |
+| 7.3 | Store a key. Search for it in the data folder of TrendKnip. | The key is only in Keychain or Credential Manager, not in a file. | `test_config.py`, with an imitated keychain | | |
+| 7.4 | Choose an AI service for the first time. | The app says beforehand that the text leaves your computer. | `settings.spec.ts` | | |
+| 7.5 | Under **Settings** → **Trends**, click **Delete all YouTube data**. | The list, saved videos, and followed channels are gone. Projects are still there. | `settings.spec.ts`, `test_discover_sync.py`, `test_backups.py` | | |
 
-## Kwaliteitsdoelen
+## Quality goals
 
-Zie [hoofdstuk 13.4](../SPECIFICATION.md#134-kwaliteitsdoelen-inference). Vul de gemeten waarde in. Meet met een stopwatch, drie keer, en neem de middelste waarde. Start de computer voor K1 en K2 niet steeds opnieuw, maar sla de eerste start na het installeren over.
+See [chapter 13.4](../SPECIFICATION.md#134-quality-goals-inference). Fill in the measured value. Measure with a stopwatch, three times, and take the middle value. For K1 and K2 you do not have to restart the computer each time, but skip the first start after installing.
 
-| Nr. | Stappen | Doel | Automatisch | Mac | Win |
+| No. | Steps | Goal | Automatic | Mac | Win |
 |---|---|---|---|---|---|
-| K1 | Dubbelklik op de app tot je het venster ziet. | Hooguit 3 seconden | Nee | | |
-| K2 | Dubbelklik op de app tot je kunt klikken. | Hooguit 10 seconden, met zichtbare laadstatus | `smoke_installed.py` meet dit, maar keurt niet af | | |
-| K3 | Open Ontdekken met een gevulde lijst, zonder internet. Het laden van miniaturen telt niet mee. | Hooguit 1 seconde | Nee | | |
-| K4 | Bekijk de grootte van de installer. | Hooguit 500 MB | De bouw stopt als hij groter is | | |
-| K5 | Exporteer een clip met de handklap. Bekijk hem beeld voor beeld in een videobewerker met geluidsgolf. | Beeld en geluid verschillen hooguit 80 milliseconden. Dat is ruim 2 beelden bij 30 per seconde. | `test_export_render.py` | | |
-| K6 | Beëindig de app geforceerd tijdens **Kadreren** en start hem weer. | De taak gaat verder bij kadreren. Transcriberen gebeurt niet opnieuw. | `test_resume.py`, `test_pipeline_e2e.py` | | |
+| K1 | Double-click the app until you see the window. | At most 3 seconds | No | | |
+| K2 | Double-click the app until you can click. | At most 10 seconds, with a visible loading state | `smoke_installed.py` measures this, but does not fail on it | | |
+| K3 | Open Discover with a filled list, without internet. Loading thumbnails does not count. | At most 1 second | No | | |
+| K4 | Look at the size of the installer. | At most 500 MB | The build stops when it is larger | | |
+| K5 | Export a clip with the hand clap. Look at it frame by frame in a video editor with a sound wave. | Picture and sound differ by at most 80 milliseconds. That is just over 2 frames at 30 per second. | `test_export_render.py` | | |
+| K6 | Force the app to quit during **Framing** and start it again. | The job goes on at framing. Transcribing is not done again. | `test_resume.py`, `test_pipeline_e2e.py` | | |
 
-## Wat de automatische tests dekken
+## What the automatic tests cover
 
-| Soort uit 13.5 | Waar |
+| Kind in 13.5 | Where |
 |---|---|
-| Unit | `backend/tests/`, `frontend/src/**/*.test.ts(x)` en de tests in `src-tauri/src/` |
-| API | `test_security.py` loopt alle routes na zonder token. `test_rights.py` dekt de rechtenkeuze, `test_youtube_import.py` gelukt, geweigerd en geannuleerd. |
-| Contract | `test_discover_client.py` en `test_publish_client.py`, met nagebootste antwoorden |
-| Beeld | `test_export_render.py`, met echte export van gemaakte testvideo's |
-| Interface | `frontend/e2e/`, in een gewone browser en niet in het venster van macOS of Windows |
-| Installatie | `scripts/smoke_installed.py`, in de workflow "Desktop installers" |
+| Unit | `backend/tests/`, `frontend/src/**/*.test.ts(x)`, and the tests in `src-tauri/src/` |
+| API | `test_security.py` goes through all routes without a token. `test_rights.py` covers the choice of rights, `test_youtube_import.py` success, refusal, and cancelling. |
+| Contract | `test_discover_client.py` and `test_publish_client.py`, with imitated answers |
+| Picture | `test_export_render.py`, with real exports of generated test videos |
+| Interface | `frontend/e2e/`, in an ordinary browser and not in the window of macOS or Windows |
+| Installation | `scripts/smoke_installed.py`, in the workflow "Desktop installers" |
 
-## Wat een echte computer moet uitwijzen
+## What a real computer has to show
 
-Deze punten kwamen uit de controle van de code en zijn op Linux niet te beantwoorden.
+These points came up when the code was checked and cannot be answered on Linux.
 
-| Nr. | Stappen | Verwacht | Automatisch | Mac | Win |
+| No. | Steps | Expected | Automatic | Mac | Win |
 |---|---|---|---|---|---|
-| E1 | Installeer en start de app op een Mac met macOS 13 of 14, als je die hebt. Maak een clip. | Waarschijnlijk start de verwerking niet `[inference]`: meegeleverde onderdelen zijn gemaakt voor macOS 14 en 15. Noteer wat er gebeurt. | Nee | | n.v.t. |
-| E2 | Kijk met een netwerkmonitor, zoals LuLu of Wireshark, welke adressen de app opzoekt tijdens een analyse zonder AI. | Alleen adressen uit het [privacybeleid](PRIVACY.md#welke-dienst-wat-krijgt). Noteer verbindingen met `play.googleapis.com` en `events.data.microsoft.com`. | Nee | | |
+| E1 | Install and start the app on a Mac with macOS 13 or 14, if you have one. Make a clip. | The processing probably does not start `[inference]`: bundled components were made for macOS 14 and 15. Write down what happens. | No | | n/a |
+| E2 | With a network monitor, such as LuLu or Wireshark, see which addresses the app looks up during an analysis without AI. | Only addresses from the [privacy policy](PRIVACY.md#which-service-receives-what). Write down connections to `play.googleapis.com` and `events.data.microsoft.com`. | No | | |
 
-## Uitslag
+## Result
 
 | | Mac | Windows |
 |---|---|---|
-| Alles akkoord | | |
-| Punten die misgingen | | |
-| Getest door en op | | |
+| Everything approved | | |
+| Points that went wrong | | |
+| Tested by and on | | |
 
-Versie 1.0 is klaar als alle rijen op beide computers een ✓ hebben. Klopt een rij niet en accepteer je dat, schrijf dan de reden op in [BESLUITEN.md](BESLUITEN.md).
+Version 1.0 is ready when all rows have a ✓ on both computers. If a row is not right and you accept that, write down the reason in [DECISIONS.md](DECISIONS.md).

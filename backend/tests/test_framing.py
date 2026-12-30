@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import errno
 from dataclasses import dataclass, replace
 from pathlib import Path
 from types import SimpleNamespace
@@ -190,10 +191,16 @@ class TestAuto:
 
         with monkeypatch.context() as patch:
             patch.setattr("trendknip.pipeline.reframe.sample_faces", unavailable)
-            centred = only(self.path(clip, source, workspace))
-        assert centred.keyframes[0].x == (1920 - 608) / 2
+            path = self.path(clip, source, workspace)
+        assert only(path).keyframes[0].x == (1920 - 608) / 2
+        assert path.warning == framing.FACES_UNAVAILABLE
+        # An export of it is a centred one, so it counts as outdated later.
+        assert framing.framing_used(Framing(), path) == Framing("center")
 
-        assert only(self.path(clip, source, workspace)).strategy is croppath.Strategy.TRACK
+        path = self.path(clip, source, workspace)
+        assert only(path).strategy is croppath.Strategy.TRACK
+        assert path.warning is None
+        assert framing.framing_used(Framing(), path) == Framing()
 
     def test_a_damaged_cache_is_ignored(
         self, clip: Clip, source: Source, workspace: Workspace, detector: Detector
@@ -202,6 +209,37 @@ class TestAuto:
         for file in (workspace.root / "crops").iterdir():
             file.write_text("{")
 
+        assert only(self.path(clip, source, workspace)).strategy is croppath.Strategy.TRACK
+
+    def test_a_full_disk_only_costs_the_cache(
+        self,
+        clip: Clip,
+        source: Source,
+        workspace: Workspace,
+        detector: Detector,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        def full(*_: object) -> None:
+            raise OSError(errno.ENOSPC, "No space left on device")
+
+        monkeypatch.setattr(croppath.CropPath, "save", full)
+
+        assert only(self.path(clip, source, workspace)).strategy is croppath.Strategy.TRACK
+
+    def test_cancelling_does_not_wait_for_another_clip(
+        self, clip: Clip, source: Source, workspace: Workspace, detector: Detector
+    ) -> None:
+        with framing._auto_lock, pytest.raises(ffmpeg.Cancelled):
+            crop_path_for(
+                clip,
+                source,
+                None,
+                ratio="9:16",
+                framing=Framing(),
+                workspace=workspace,
+                cancelled=lambda: True,
+            )
+        # The lock is free again, so the next one just works.
         assert only(self.path(clip, source, workspace)).strategy is croppath.Strategy.TRACK
 
     def test_a_failed_model_download_is_not_an_error(
@@ -234,13 +272,13 @@ class TestAuto:
     [
         ([], [0]),
         ([2, 5], [0, 2, 5]),
-        # The end of a dissolve or a flash: the framing changes with the first cut.
-        ([2, 2.03, 2.5], [0, 2]),
-        ([0.3, 4], [0, 4]),
-        ([4, 9.7], [0, 4]),
+        # Every cut counts, however close to another one or to the edge of the clip.
+        ([0.3, 2, 2.03, 9.7], [0, 0.3, 2, 2.03, 9.7]),
+        # But the start of the clip is not a cut, nor is the same one twice.
+        ([0, 2, 2.001], [0, 2]),
     ],
 )
-def test_cuts_close_together_count_once(cuts: list[float], starts: list[float]) -> None:
+def test_every_cut_starts_a_shot(cuts: list[float], starts: list[float]) -> None:
     shots = split_at_cuts(cuts, 10)
 
     assert [shot.start_s for shot in shots] == starts

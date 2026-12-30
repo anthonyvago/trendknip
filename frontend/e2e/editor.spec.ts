@@ -230,3 +230,20 @@ test('stays quick with three hours of transcript', async ({ page }) => {
   // Generous, because test machines are slow.
   expect(longest).toBeLessThan(700)
 })
+
+test('says so when automatic framing is not possible', async ({ page }) => {
+  await page.route('**/crop-path', async (route) => {
+    const response = await route.fetch()
+    await route.fulfill({ json: { ...(await response.json()), warning: 'faces_unavailable' } })
+  })
+  await openProject(page, 'Ondernemen zonder investeerder')
+  const panel = page.getByRole('region', { name: 'Kader' })
+  await expect(panel.getByRole('status')).toContainText('kan nu geen gezichten zoeken')
+
+  await panel.getByText('Midden', { exact: true }).click()
+  await expect(panel.getByRole('status')).toHaveCount(0)
+  await panel.getByText('Automatisch', { exact: true }).click()
+  await expect(panel.getByRole('status')).toContainText('kan nu geen gezichten zoeken')
+  // A request can still be under way when the test ends.
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+})

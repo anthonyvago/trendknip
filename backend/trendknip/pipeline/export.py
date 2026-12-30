@@ -18,7 +18,7 @@ from pathlib import Path
 
 from ..config import ExportSettings
 from ..errors import describe, is_disk_full
-from . import captions, encoders, ffmpeg, filenames, loudness
+from . import captions, colour, encoders, ffmpeg, filenames, loudness
 from .captions import CaptionStyle
 from .encoders import Encoder
 from .framing import RATIOS
@@ -45,17 +45,12 @@ FRAME_RATES = {
     60: "60",
 }
 
-#: Free space to insist on, per second of clip. Well above what a 1080p clip needs.
-BYTES_PER_SECOND = 4_000_000
+#: Free space to insist on, per second of clip: the highest bit rate of the picture, the
+#: sound, and the uncompressed sound in the work folder.
+BYTES_PER_SECOND = encoders.MAX_BITS_PER_SECOND // 8 + 300_000
 
 #: Share of the progress bar for the sound, which goes first.
 AUDIO_SHARE = 0.05
-
-#: Colours of an HDR source on a normal screen. Without it they look washed out.
-TONE_MAP = (
-    "zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,"
-    "tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p"
-)
 
 
 class ExportError(RuntimeError):
@@ -95,13 +90,12 @@ class ExportRequest:
 
 
 def build_video_graph(
-    request: ExportRequest, *, frame_rate: str, hdr: bool, subtitles: str | None, fonts: str
+    request: ExportRequest, *, frame_rate: str, colours: str, subtitles: str | None, fonts: str
 ) -> str:
     """The filtergraph for the picture. ``subtitles`` and ``fonts`` are bare names."""
     width, height = RATIOS[request.ratio]
     path = request.crop_path
     fits = [segment.fit for segment in path.segments]
-    colours = f",{TONE_MAP}" if hdr else ",format=yuv420p"
     # The size as displayed: this undoes non-square pixels.
     source = f"[{ffmpeg.MAIN_PICTURE}]scale={path.source_width}:{path.source_height},setsar=1"
 
@@ -111,11 +105,11 @@ def build_video_graph(
     elif all(fits):
         parts = [f"{source}[whole]", *_fit("whole", width, height, colours, "scene")]
     elif not any(fits):
-        parts = [f"{source},{_crop(path, width, height)}{colours}[scene]"]
+        parts = [f"{source},{_crop(path, width, height)},{colours}[scene]"]
     else:
         parts = [
             f"{source},split[left][right]",
-            f"[left]{_crop(path, width, height)}{colours}[cropped]",
+            f"[left]{_crop(path, width, height)},{colours}[cropped]",
             *_fit("right", width, height, colours, "fitted"),
             f"[cropped][fitted]overlay=enable='{fit_expression(path)}'[scene]",
         ]
@@ -153,7 +147,7 @@ def _fit(source: str, width: int, height: int, colours: str, result: str) -> lis
     """The whole picture over a blurred, enlarged copy of itself."""
     return [
         f"[{source}]scale={width}:{height}:force_original_aspect_ratio=decrease"
-        f":force_divisible_by=2:flags=lanczos{colours},split[front][back]",
+        f":force_divisible_by=2:flags=lanczos,{colours},split[front][back]",
         # Blurring a quarter of the size looks the same and is much faster.
         f"[back]scale={width // 4}:{height // 4}:force_original_aspect_ratio=increase"
         f":force_divisible_by=2,crop={width // 4}:{height // 4},gblur=sigma=8,"
@@ -259,7 +253,7 @@ def _render(
     graph = build_video_graph(
         request,
         frame_rate=nearest_frame_rate(info.fps),
-        hdr=info.is_hdr,
+        colours=colour.normalise(info),
         subtitles=subtitles,
         fonts=captions.stage_fonts(work_dir),
     )
@@ -279,6 +273,7 @@ def _render(
                 *ffmpeg.graph_args(graph, work_dir / "graph.txt"),
                 *("-map", "[vout]", "-map", "1:a", "-t", length),
                 *encoder.args(settings.crf),
+                *colour.OUTPUT_ARGS,
                 *("-c:a", "aac", "-b:a", AUDIO_BITRATE),
                 # The source can hold a location or a device name.
                 *("-map_metadata", "-1", "-map_chapters", "-1"),
