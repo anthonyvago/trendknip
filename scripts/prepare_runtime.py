@@ -3,7 +3,7 @@
     python/    a portable Python with the locked packages
     backend/   the TrendKnip backend source
     ffmpeg/    static ffmpeg and ffprobe
-    licenses/  licence texts of what is shipped
+    licenses/  licence texts of what is shipped; collect_licenses.py adds npm and Rust
 
 A portable Python rather than PyInstaller, see SPECIFICATION.md, 4.2. Runs on the
 platform it builds for and needs only the standard library plus ``uv``.

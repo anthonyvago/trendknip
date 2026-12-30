@@ -28,6 +28,7 @@ while :; do sleep 0.05; done
 
 class FakePlatform(smoke_installed.Platform):
     app_text = APP
+    license_files = smoke_installed.LICENSE_FILES
     program = property(lambda self: self.folder / "app")
     resources = property(lambda self: self.folder / "resources")
     site_packages = property(lambda self: self.folder / "site-packages")
@@ -37,6 +38,9 @@ class FakePlatform(smoke_installed.Platform):
         shutil.rmtree(self.folder, ignore_errors=True)
         (self.resources / "backend/trendknip").mkdir(parents=True)
         self.site_packages.mkdir()
+        (self.resources / "licenses").mkdir()
+        for name in self.license_files:
+            (self.resources / "licenses" / name).touch()
         self.program.write_text(self.app_text)
         self.program.chmod(0o755)
 
@@ -83,6 +87,10 @@ class WritesInFolder(FakePlatform):
     app_text = APP.replace("touch", 'touch "$(dirname "$0")/cache"; touch')
 
 
+class ForgetsLicense(FakePlatform):
+    license_files = smoke_installed.LICENSE_FILES[1:]
+
+
 class StopsAtOnce(FakePlatform):
     app_text = "#!/bin/sh\nexit 3\n"
 
@@ -117,6 +125,7 @@ class SmokeTest(unittest.TestCase):
             (LeavesFolder, "still exists after uninstalling"),
             (LeavesProcess, "Still running after closing the app"),
             (WritesInFolder, "installed files changed after using the app"),
+            (ForgetsLicense, "LICENSE was not installed"),
             (StopsAtOnce, "stopped during the start, code 3"),
             (IgnoresQuit, "still open"),
         ):
