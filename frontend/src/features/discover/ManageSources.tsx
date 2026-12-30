@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 
 import type { ApiError } from '../../api/client'
 import {
@@ -10,6 +10,7 @@ import {
   useQuota,
   useUpdateSource,
   type FeedSource,
+  type FeedSourcePatch,
   type SourceKind,
 } from '../../api/discover'
 import { useSettings, useUpdateSettings } from '../../api/settings'
@@ -20,6 +21,7 @@ import { formatMoment } from './format'
 import { IntervalField, isTopicLimit, type Interval } from './IntervalField'
 import { regionName, useRegionOptions } from './places'
 import { Segmented } from './Segmented'
+import { feedChanged } from './session'
 import { sourceName } from './sources'
 
 type Tab = SourceKind | 'hidden'
@@ -50,7 +52,7 @@ function TopicLimit({ error, onFixed }: { error: ApiError; onFixed: () => void }
       {suggested && (
         <Button
           variant="primary"
-          disabled={update.isPending}
+          busy={update.isPending}
           onClick={() =>
             update.mutate({ discover: { interval_hours: suggested } }, { onSuccess: onFixed })
           }
@@ -95,27 +97,31 @@ function SourceForm({
   const [category, setCategory] = useState(source?.params.category_id ?? '')
   const categories = useCategoryOptions(region)
   const regions = useRegionOptions(region)
+  const form = useRef<HTMLFormElement>(null)
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
     const done = () => {
       setQuery('')
       setChannel('')
+      form.current?.querySelector<HTMLElement>('input, select')?.focus()
     }
+    // Left out, the source keeps following the country in the settings.
+    const place = region === home ? {} : { region }
     if (kind === 'channel') {
       onSubmit({ params: { channel_id: channel.trim() } }, done)
     } else if (kind === 'topic') {
       onSubmit(
-        { label: label.trim() || query.trim(), params: { query: query.trim(), region } },
+        { label: label.trim() || query.trim(), params: { query: query.trim(), ...place } },
         done,
       )
     } else {
-      onSubmit({ params: { region, ...(category && { category_id: category }) } }, done)
+      onSubmit({ params: { ...place, ...(category && { category_id: category }) } }, done)
     }
   }
 
   return (
-    <form onSubmit={submit} className="grid gap-3">
+    <form ref={form} onSubmit={submit} className="grid gap-3">
       {kind === 'channel' && (
         <Field label={t('discover.channel')} help={t('discover.channel.help')}>
           {(props) => (
@@ -134,7 +140,6 @@ function SourceForm({
           {(props) => (
             <TextInput
               {...props}
-              autoFocus
               value={label}
               onChange={(event) => setLabel(event.target.value)}
             />
@@ -149,7 +154,7 @@ function SourceForm({
                 <TextInput
                   {...props}
                   required
-                  autoFocus={!source}
+                  data-autofocus
                   value={query}
                   placeholder={t('discover.topic.example')}
                   onChange={(event) => setQuery(event.target.value)}
@@ -195,7 +200,7 @@ function SourceForm({
         </div>
       )}
       <div className="flex gap-2">
-        <Button type="submit" variant={source ? 'secondary' : 'primary'} disabled={busy}>
+        <Button type="submit" variant={source ? 'secondary' : 'primary'} busy={busy}>
           {submitLabel}
         </Button>
         {onCancel && (
@@ -208,6 +213,15 @@ function SourceForm({
   )
 }
 
+/** Before a row disappears: continue at the row below or above it, or at the chosen tab. */
+function focusNeighbour(row: Element | null | undefined) {
+  const neighbour = row?.nextElementSibling ?? row?.previousElementSibling
+  const target =
+    neighbour?.querySelector('button') ??
+    row?.closest('dialog')?.querySelector<HTMLElement>('[aria-pressed="true"]')
+  target?.focus()
+}
+
 function SourceRow({ source }: { source: FeedSource }) {
   const i18n = useI18n()
   const { t, language } = i18n
@@ -216,6 +230,31 @@ function SourceRow({ source }: { source: FeedSource }) {
   const remove = useDeleteSource()
   const categories = useCategoryOptions(source.params.region)
   const [mode, setMode] = useState<'show' | 'edit' | 'delete'>('show')
+  const row = useRef<HTMLLIElement>(null)
+  const focusButton = (action: string) =>
+    row.current?.querySelector<HTMLElement>(`[data-action="${action}"]`)?.focus()
+
+  // The buttons of the row make place for others, so the focus moves along.
+  const previous = useRef(mode)
+  useEffect(() => {
+    if (previous.current === mode) return
+    if (mode === 'show') focusButton(previous.current)
+    else row.current?.querySelector<HTMLElement>('input, select, button')?.focus()
+    previous.current = mode
+  }, [mode])
+
+  const change = (patch: FeedSourcePatch, onSuccess?: () => void) => {
+    const asked = Date.now()
+    update.mutate(
+      { id: source.id, ...patch },
+      {
+        onSuccess: () => {
+          if (patch.enabled !== false) feedChanged(asked)
+          onSuccess?.()
+        },
+      },
+    )
+  }
   const { id, kind, enabled, params } = source
   const name = sourceName(source, i18n, categories)
   const details = [
@@ -225,13 +264,13 @@ function SourceRow({ source }: { source: FeedSource }) {
 
   if (mode === 'edit') {
     return (
-      <li className="grid grid-cols-1 gap-3 py-3">
+      <li ref={row} className="grid grid-cols-1 gap-3 py-3">
         <SourceForm
           kind={kind}
           source={source}
           submitLabel={t('discover.save_changes')}
           busy={update.isPending}
-          onSubmit={(draft) => update.mutate({ id, ...draft }, { onSuccess: () => setMode('show') })}
+          onSubmit={(draft) => change(draft, () => setMode('show'))}
           onCancel={() => setMode('show')}
         />
         <Problem error={update.error} onFixed={() => setMode('show')} />
@@ -240,15 +279,14 @@ function SourceRow({ source }: { source: FeedSource }) {
   }
   if (mode === 'delete') {
     return (
-      <li className="grid grid-cols-1 gap-3 py-3">
+      <li ref={row} className="grid grid-cols-1 gap-3 py-3">
         <p>{t('discover.delete.confirm', { name })}</p>
         <ErrorNote error={remove.error} />
         <div className="flex gap-2">
           <Button
             variant="danger"
-            autoFocus
-            disabled={remove.isPending}
-            onClick={() => remove.mutate(id)}
+            busy={remove.isPending}
+            onClick={() => remove.mutate(id, { onSuccess: () => focusNeighbour(row.current) })}
           >
             {t('discover.delete')}
           </Button>
@@ -260,7 +298,7 @@ function SourceRow({ source }: { source: FeedSource }) {
     )
   }
   return (
-    <li className="grid grid-cols-1 gap-2 py-2">
+    <li ref={row} className="grid grid-cols-1 gap-2 py-2">
       <div className="flex items-center gap-1">
         <div className={`min-w-0 grow ${enabled ? '' : 'text-muted'}`}>
           <p className="truncate font-medium">{name}</p>
@@ -274,9 +312,10 @@ function SourceRow({ source }: { source: FeedSource }) {
         <Button
           variant="quiet"
           className="px-2"
-          disabled={update.isPending}
+          data-action="pause"
+          busy={update.isPending}
           aria-label={t(enabled ? 'discover.pause_name' : 'discover.resume_name', { name })}
-          onClick={() => update.mutate({ id, enabled: !enabled })}
+          onClick={() => change({ enabled: !enabled })}
         >
           {t(enabled ? 'discover.pause' : 'discover.resume')}
         </Button>
@@ -284,6 +323,7 @@ function SourceRow({ source }: { source: FeedSource }) {
           <Button
             variant="quiet"
             className="px-2"
+            data-action="edit"
             aria-label={t('discover.edit_name', { name })}
             onClick={() => setMode('edit')}
           >
@@ -293,13 +333,20 @@ function SourceRow({ source }: { source: FeedSource }) {
         <Button
           variant="quiet"
           className="px-2"
+          data-action="delete"
           aria-label={t('discover.delete_name', { name })}
           onClick={() => setMode('delete')}
         >
           {t('discover.delete')}
         </Button>
       </div>
-      <Problem error={update.error} onFixed={() => update.mutate({ id, enabled: true })} />
+      <Problem
+        error={update.error}
+        onFixed={() => {
+          focusButton('pause')
+          change({ enabled: true })
+        }}
+      />
     </li>
   )
 }
@@ -338,6 +385,7 @@ function SourceList({ kind }: { kind: SourceKind }) {
   const sources = useFeedSources()
   const add = useAddSource()
   const shown = (sources.data ?? []).filter((source) => source.kind === kind)
+  const [submitAgain, setSubmitAgain] = useState<() => void>()
 
   return (
     <>
@@ -345,12 +393,24 @@ function SourceList({ kind }: { kind: SourceKind }) {
         kind={kind}
         submitLabel={t(`discover.add.${kind}`)}
         busy={add.isPending}
-        onSubmit={(draft, done) => add.mutate({ kind, ...draft }, { onSuccess: done })}
+        onSubmit={(draft, done) => {
+          const submit = () => {
+            const asked = Date.now()
+            add.mutate(
+              { kind, ...draft },
+              {
+                onSuccess: () => {
+                  feedChanged(asked)
+                  done()
+                },
+              },
+            )
+          }
+          setSubmitAgain(() => submit)
+          submit()
+        }}
       />
-      <Problem
-        error={add.error}
-        onFixed={() => add.variables && add.mutate(add.variables)}
-      />
+      <Problem error={add.error} onFixed={() => submitAgain?.()} />
       <ErrorNote error={sources.error} />
       {shown.length > 0 && (
         <ul className="divide-y divide-line border-t border-line">
@@ -385,7 +445,10 @@ function HiddenChannels() {
               aria-label={t('discover.show_channel_name', {
                 channel: channel.channel_title ?? channel.channel_id,
               })}
-              onClick={() => hide.mutate({ channel, hidden: false })}
+              onClick={(event) => {
+                focusNeighbour(event.currentTarget.closest('li'))
+                hide.mutate({ channel, hidden: false })
+              }}
             >
               {t('discover.show_channel')}
             </Button>

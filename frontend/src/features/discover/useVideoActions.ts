@@ -8,6 +8,7 @@ import {
   useHideChannel,
   useMark,
   type FeedVideo,
+  type Mark,
 } from '../../api/discover'
 import { useI18n } from '../../i18n'
 
@@ -15,6 +16,9 @@ export interface Notice {
   text?: string
   error?: unknown
 }
+
+// So that showing a hidden video again also brings its bookmark back.
+const markBeforeHiding = new Map<string, Mark>()
 
 /** What the user can do with a video and its channel, on a card and on the video's own screen. */
 export function useVideoActions() {
@@ -40,9 +44,15 @@ export function useVideoActions() {
     isFollowed: (video: FeedVideo) => followed(video) !== undefined,
     isChannelHidden: (video: FeedVideo) =>
       hiddenChannels?.some(({ channel_id }) => channel_id === video.channel_id) ?? false,
-    /** Taking a mark away leaves the video as seen, so it does not come back as new. */
-    setMark: (video: FeedVideo, value: 'saved' | 'hidden' | null) =>
-      mark({ video, mark: value ?? 'seen' }, { onError }),
+    /** Without a bookmark the video is still seen, so it does not come back as new. */
+    setSaved: (video: FeedVideo, saved: boolean) =>
+      mark({ video, mark: saved ? 'saved' : 'seen' }, { onError }),
+    hide: (video: FeedVideo) => {
+      if (video.mark) markBeforeHiding.set(video.video_id, video.mark)
+      mark({ video, mark: 'hidden' }, { onError })
+    },
+    showAgain: (video: FeedVideo) =>
+      mark({ video, mark: markBeforeHiding.get(video.video_id) ?? 'seen' }, { onError }),
     toggleFollow: (video: FeedVideo) => {
       const channel = video.channel_title
       const source = followed(video)

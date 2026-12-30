@@ -19,7 +19,7 @@ export function NoticeBar({ notice, onClose }: { notice: Notice | null; onClose:
   }, [notice, isError, onClose])
 
   return (
-    <div role="status" className="pointer-events-none fixed inset-x-0 bottom-5 z-30 pl-48">
+    <div role="status" className="pointer-events-none fixed inset-x-0 bottom-5 z-30 px-4 min-[44rem]:pl-52">
       {notice && (
         <div
           className={`pointer-events-auto mx-auto flex w-fit max-w-xl items-center gap-3 rounded-tk border bg-surface py-2 pr-2 pl-4 text-sm shadow-lg ${isError ? 'border-bad' : 'border-line'}`}

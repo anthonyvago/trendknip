@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import {
@@ -17,8 +17,9 @@ import { activeFilters, FilterBar, SourceChips } from '../features/discover/Filt
 import { ManageSources } from '../features/discover/ManageSources'
 import { NoticeBar } from '../features/discover/NoticeBar'
 import { Segmented } from '../features/discover/Segmented'
-import { useFeedSession, useRememberedScroll } from '../features/discover/session'
+import { useFeedSession, useRememberedScroll, useShowChanges } from '../features/discover/session'
 import { useVideoActions } from '../features/discover/useVideoActions'
+import { ADD_VIDEO } from '../features/projects/useAddVideos'
 import { useI18n } from '../i18n'
 
 const VIEWS: FeedView[] = ['default', 'saved', 'hidden']
@@ -55,7 +56,7 @@ function EmptyFeed({
         <Button variant="primary" onClick={() => navigate(KEY_SETTINGS)}>
           {t('discover.key_settings')}
         </Button>
-        <Button onClick={() => navigate('/projects')}>{t('discover.own_file')}</Button>
+        <Button onClick={() => navigate('/projects', { state: ADD_VIDEO })}>{t('discover.own_file')}</Button>
       </EmptyState>
     )
   }
@@ -83,11 +84,12 @@ export function Discover() {
   const screen = useRef<HTMLDivElement>(null)
   const { filters, asOf, setFilters, replaceFilters, showNew } = useFeedSession()
   const feed = useFeed(filters, asOf)
-  const status = useFeedStatus(asOf).data
+  const status = useFeedStatus(filters, asOf).data
   const sync = useSync()
   const actions = useVideoActions()
   const [managing, setManaging] = useState(false)
   useRememberedScroll(screen)
+  useShowChanges(status, showNew)
 
   const videos = useMemo(() => {
     const byId = new Map<string, FeedVideo>()
@@ -118,19 +120,19 @@ export function Discover() {
     if (sourceGone) setFilters({ source: undefined })
   })
 
-  const openNew = useCallback(() => {
+  /** For buttons that disappear once pressed: the keyboard continues at the top of the screen. */
+  const thenFocusScreen = (action: () => void) => () => {
+    action()
+    screen.current?.closest('main')?.focus({ preventScroll: true })
+  }
+  const openNew = thenFocusScreen(() => {
     showNew()
     const main = screen.current?.closest('main')
     if (main) main.scrollTop = 0
-    screen.current?.focus({ preventScroll: true })
-  }, [showNew])
+  })
 
   return (
-    <div
-      ref={screen}
-      tabIndex={-1}
-      className="mx-auto flex max-w-[110rem] flex-col px-6 pt-6 outline-none"
-    >
+    <div ref={screen} className="mx-auto flex max-w-[110rem] flex-col px-6 pt-6">
       <header className="flex flex-wrap items-center gap-x-5 gap-y-2">
         <h1 className="font-display text-2xl font-bold">{t('nav.discover')}</h1>
         <Segmented
@@ -144,7 +146,7 @@ export function Discover() {
         </div>
       </header>
 
-      <div className="mt-4 grid gap-3">
+      <div className="mt-4 grid grid-cols-1 gap-3">
         {filters.view === 'default' && (
           <SourceChips
             selected={filters.source}
@@ -181,7 +183,7 @@ export function Discover() {
         <FeedSkeleton />
       ) : feed.isError && !videos.length ? (
         <ErrorNote error={feed.error}>
-          <Button onClick={() => void feed.refetch()}>{t('discover.retry')}</Button>
+          <Button onClick={thenFocusScreen(() => void feed.refetch())}>{t('discover.retry')}</Button>
         </ErrorNote>
       ) : videos.length ? (
         <Feed videos={videos} feed={feed} view={filters.view} actions={actions} />
@@ -198,8 +200,8 @@ export function Discover() {
             view={filters.view}
             filtered={filtered}
             hasKey={status?.has_key ?? true}
-            onClear={() => replaceFilters({ view: filters.view })}
-            onSync={() => sync.mutate()}
+            onClear={thenFocusScreen(() => replaceFilters({ view: filters.view }))}
+            onSync={thenFocusScreen(() => sync.mutate())}
             onManage={() => setManaging(true)}
           />
         </div>

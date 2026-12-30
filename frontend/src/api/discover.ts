@@ -83,7 +83,7 @@ export interface HiddenChannel {
   channel_title: string | null
 }
 
-const DISCOVER = ['discover']
+export const DISCOVER = ['discover']
 const PAGE_SIZE = 24
 const FEED = ['discover', 'feed']
 const VIDEO = ['discover', 'video']
@@ -92,13 +92,17 @@ const SOURCES = ['discover', 'sources']
 const QUOTA = ['discover', 'quota']
 const HIDDEN_CHANNELS = ['discover', 'hidden-channels']
 
-function feedPath(filters: FeedFilters, asOf: string, cursor: string | null) {
-  const query = new URLSearchParams({ limit: String(PAGE_SIZE), as_of: asOf })
+function queryOf(filters: Partial<FeedFilters>, others: Record<string, string>) {
+  const query = new URLSearchParams(others)
   for (const [name, value] of Object.entries(filters)) {
     if (value !== undefined) query.set(name, String(value))
   }
-  if (cursor) query.set('cursor', cursor)
-  return `/api/discover/feed?${query}`
+  return query.toString()
+}
+
+function feedPath(filters: FeedFilters, asOf: string, cursor: string | null) {
+  const page = { limit: String(PAGE_SIZE), as_of: asOf, ...(cursor && { cursor }) }
+  return `/api/discover/feed?${queryOf(filters, page)}`
 }
 
 /** The list as it was at `asOf`. It stays the same until the user asks for newer videos. */
@@ -115,11 +119,14 @@ export const useFeed = (filters: FeedFilters, asOf: string) =>
     gcTime: 60 * 60_000,
   })
 
-export const useFeedStatus = (since: string) =>
+/** `new_count` only counts videos that these filters would show. */
+export const useFeedStatus = (filters: FeedFilters, since: string) =>
   useQuery({
-    queryKey: [...STATUS, since],
-    queryFn: () =>
-      request<FeedStatus>('GET', `/api/discover/status?since=${encodeURIComponent(since)}`),
+    queryKey: [...STATUS, filters, since],
+    queryFn: () => {
+      const query = queryOf({ ...filters, view: undefined }, { since })
+      return request<FeedStatus>('GET', `/api/discover/status?${query}`)
+    },
     placeholderData: (previous) => previous && { ...previous, new_count: 0 },
     refetchInterval: (query) => (query.state.data?.syncing ? 2_000 : 30_000),
   })
@@ -140,8 +147,11 @@ export const useVideo = (id: string) =>
     queryKey: [...VIDEO, id],
     queryFn: () =>
       request<VideoDetails>('GET', `/api/discover/videos/${encodeURIComponent(id)}`),
-    // A refetch signs the player address again, which would reload the player.
+    // A refetch signs the player address again, which reloads the player. Once a day
+    // is needed: YouTube data may not stay in view for longer than 30 days.
     staleTime: Infinity,
+    refetchInterval: 24 * 3_600_000,
+    refetchIntervalInBackground: true,
   })
 
 export const useFeedSources = () =>

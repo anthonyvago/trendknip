@@ -79,7 +79,7 @@ function Details({ video }: { video: VideoDetails }) {
             </Button>
             <Button
               aria-pressed={saved}
-              onClick={() => actions.setMark(video, saved ? null : 'saved')}
+              onClick={() => actions.setSaved(video, !saved)}
             >
               <BookmarkIcon filled={saved} />
               {t(saved ? 'discover.saved' : 'discover.save')}
@@ -117,10 +117,10 @@ export function VideoDetail() {
         <BackIcon />
         {t('discover.back')}
       </Link>
-      {video.data ? (
-        <Details key={videoId} video={video.data} />
-      ) : missing ? (
+      {missing ? (
         <EmptyState title={t('discover.gone')} text={t('discover.gone.text')} />
+      ) : video.data ? (
+        <Details key={videoId} video={video.data} />
       ) : video.isError ? (
         <ErrorNote error={video.error}>
           <Button onClick={() => void video.refetch()}>{t('discover.retry')}</Button>

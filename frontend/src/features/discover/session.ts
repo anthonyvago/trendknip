@@ -1,6 +1,7 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useLayoutEffect, useState, type RefObject } from 'react'
 
-import type { FeedFilters } from '../../api/discover'
+import { DISCOVER, type FeedFilters, type FeedStatus } from '../../api/discover'
 
 interface Session {
   filters: FeedFilters
@@ -13,18 +14,56 @@ const start = (filters: FeedFilters): Session => ({ filters, asOf: new Date().to
 // Survives a visit to a video, so the user comes back to the same place in the same list.
 let remembered: Session | null = null
 let scrollTop = 0
+let openedVideo: string | null = null
+let changedAt: number | null = null
+
+/** YouTube data may be shown for 30 days at most, also in a window that is never closed. */
+const MAX_AGE_MS = 24 * 3_600_000
+const CHECK_MS = 10 * 60_000
+const isOld = ({ asOf }: Session) => Date.now() - Date.parse(asOf) > MAX_AGE_MS
+
+/** The user changed what the feed is made of, so show the next sync without asking. */
+export function feedChanged(since = Date.now()) {
+  changedAt = since
+}
 
 /** Start with a fresh list next time, because the old one no longer fits the settings. */
 export function forgetFeed() {
   remembered = null
   scrollTop = 0
+  feedChanged()
+}
+
+/** Shows the result of a change (see feedChanged) as soon as its sync has ended. */
+export function useShowChanges(status: FeedStatus | undefined, showNew: () => void) {
+  useEffect(() => {
+    if (changedAt === null || !status || status.syncing) return
+    if (Date.parse(status.last_synced_at ?? '') > changedAt) {
+      changedAt = null
+      showNew()
+    }
+  }, [status, showNew])
 }
 
 export function useFeedSession() {
+  const queries = useQueryClient()
   const [session, setSession] = useState(() => remembered ?? start({ view: 'default' }))
   useEffect(() => {
     remembered = session
-  }, [session])
+    const renew = () => {
+      if (!isOld(session)) return
+      setSession(start(session.filters))
+      void queries.invalidateQueries({ queryKey: DISCOVER })
+    }
+    renew()
+    const timer = window.setInterval(renew, CHECK_MS)
+    // Timers stand still while the computer sleeps.
+    document.addEventListener('visibilitychange', renew)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', renew)
+    }
+  }, [session, queries])
   return {
     ...session,
     setFilters: (patch: Partial<FeedFilters>) =>
@@ -44,4 +83,19 @@ export function useRememberedScroll(ref: RefObject<HTMLElement | null>) {
       scrollTop = screen.scrollTop
     }
   }, [ref])
+}
+
+export const rememberOpened = (videoId: string) => {
+  openedVideo = videoId
+}
+
+/** Back from a video: continue at its card, instead of at the top of the screen. */
+export function useReturnToCard() {
+  useEffect(() => {
+    const id = openedVideo
+    openedVideo = null
+    if (id && document.activeElement === document.body) {
+      document.getElementById(`video-${id}`)?.focus({ preventScroll: true })
+    }
+  }, [])
 }
