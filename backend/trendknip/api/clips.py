@@ -1,327 +1,183 @@
-"""Clip review, editing, preview media, and export."""
+"""Clips: the ranked list, editing, and what the preview needs."""
 
 from __future__ import annotations
 
 import asyncio
-import logging
-from pathlib import Path
+import threading
+from dataclasses import replace
+from typing import Any
 
-from fastapi import APIRouter, HTTPException
-from fastapi.responses import FileResponse
+from fastapi import APIRouter
 
-from .. import paths
-from ..config import load as load_settings
 from ..db import store
-from ..db.models import Export, new_id
-from ..pipeline import captions as captions_module
-from ..pipeline import export as export_module
-from ..pipeline.reframe.croppath import CropPath, centre_crop
+from ..db.models import Clip, Framing
+from ..pipeline import captions, editing
+from ..pipeline.framing import crop_path_for
 from ..pipeline.runner import JobWorkspace
-from ..pipeline.transcript import Transcript, Word
-from .schemas import (
-    CaptionPatchIn,
-    CaptionStyleOut,
-    ClipOut,
-    ClipPatchIn,
-    ExportOut,
-    ExportRequestIn,
-    WordOut,
-)
-
-log = logging.getLogger(__name__)
+from ..pipeline.transcript import Transcript
+from .errors import api_error
+from .schemas import ClipOut, ClipPatchIn, TranscriptWordOut
 
 router = APIRouter(prefix="/api", tags=["clips"])
 
-
-def _clip_out(clip) -> ClipOut:
-    edit = store.get_clip_edit(clip.id)
-    exports = store.list_exports(clip.id)
-    return ClipOut.of(clip, edit=edit, exports=exports)
+#: The interface saves while the user works, so changes to one clip can overlap.
+_edit_lock = threading.Lock()
 
 
 async def list_clips_for_job(job_id: str) -> list[ClipOut]:
-    job = await asyncio.to_thread(store.get_job, job_id)
-    if job is None:
-        raise HTTPException(status_code=404, detail="Job not found.")
-    clips = await asyncio.to_thread(store.list_clips, job_id)
-    return [await asyncio.to_thread(_clip_out, clip) for clip in clips]
+    def load() -> list[ClipOut]:
+        if store.get_job(job_id) is None:
+            raise api_error(404, "not_found", "There is no such job.")
+        return [_clip_out(clip) for clip in store.list_clips(job_id)]
+
+    return await asyncio.to_thread(load)
 
 
-@router.get("/clips/{clip_id}", response_model=ClipOut)
+@router.get("/clips/{clip_id}")
 async def get_clip(clip_id: str) -> ClipOut:
-    clip = await asyncio.to_thread(store.get_clip, clip_id)
-    if clip is None:
-        raise HTTPException(status_code=404, detail="Clip not found.")
-    return await asyncio.to_thread(_clip_out, clip)
+    return await asyncio.to_thread(lambda: _clip_out(_get(clip_id)))
 
 
-@router.get("/clips/{clip_id}/words", response_model=list[WordOut])
-async def clip_words(clip_id: str) -> list[WordOut]:
-    """Words for a clip — the caption editor's source of truth.
+@router.patch("/clips/{clip_id}")
+async def patch_clip(clip_id: str, payload: ClipPatchIn) -> ClipOut:
+    try:
+        return await asyncio.to_thread(_patch, clip_id, payload)
+    except editing.BadRange as exc:
+        raise api_error(422, "bad_range", str(exc)) from exc
+    except captions.UnknownStyle as exc:
+        raise api_error(422, "unknown_style", str(exc)) from exc
 
-    Returns the user's edited words when they exist, falling back to the
-    transcript's originals.
-    """
-    clip = await asyncio.to_thread(store.get_clip, clip_id)
-    if clip is None:
-        raise HTTPException(status_code=404, detail="Clip not found.")
 
-    edit = await asyncio.to_thread(store.get_clip_edit, clip_id)
-    corrections = edit.word_edits if edit else {}
-    transcript = await asyncio.to_thread(_load_transcript, clip.job_id)
-    words = transcript.slice(clip.start_word, clip.end_word)
-    return [
-        WordOut(text=corrections.get(i, w.text), start=w.start, end=w.end, speaker=w.speaker)
-        for i, w in enumerate(words, start=clip.start_word)
-    ]
+@router.get("/clips/{clip_id}/words")
+async def clip_words(clip_id: str, context_s: float = 0) -> list[TranscriptWordOut]:
+    """The words of a clip, with those around it for making it longer."""
+    return await asyncio.to_thread(_words, clip_id, max(0.0, context_s))
 
 
 @router.get("/clips/{clip_id}/crop-path")
-async def clip_crop_path(clip_id: str) -> dict:
-    """The computed crop path for a clip, so the preview can match the export.
+async def clip_crop_path(clip_id: str) -> dict[str, Any]:
+    """The same crop path the export uses. Automatic framing can take a while the first time."""
+    return await asyncio.to_thread(_crop_path, clip_id)
 
-    Without this the review player can only centre-crop, which on a tracked shot
-    shows different framing from the file that gets rendered — sometimes with
-    the speaker half out of frame. Reviewing framing against the wrong framing
-    is worse than not previewing it at all.
-    """
-    clip = await asyncio.to_thread(store.get_clip, clip_id)
+
+@router.get("/caption-styles")
+async def caption_styles() -> list[captions.CaptionStyle]:
+    return await asyncio.to_thread(captions.list_styles)
+
+
+# --------------------------------------------------------------------------
+# Blocking work
+# --------------------------------------------------------------------------
+
+
+def _get(clip_id: str) -> Clip:
+    clip = store.get_clip(clip_id)
     if clip is None:
-        raise HTTPException(status_code=404, detail="Clip not found.")
-
-    cached = JobWorkspace(clip.job_id).crop_path(clip.id)
-    if not cached.exists():
-        # Audio-only sources and pre-reframe jobs legitimately have none; the
-        # client falls back to a centre crop.
-        raise HTTPException(status_code=404, detail="No crop path for this clip yet.")
-
-    return (await asyncio.to_thread(CropPath.load, cached)).to_dict()
+        raise api_error(404, "not_found", "There is no such clip.")
+    return clip
 
 
-@router.patch("/clips/{clip_id}", response_model=ClipOut)
-async def patch_clip(clip_id: str, payload: ClipPatchIn) -> ClipOut:
-    """Trim, retitle, or keep/discard a clip.
-
-    A trim re-derives the word range from the new times, so captions stay in
-    step with the boundaries without the client having to compute indices.
-    """
-    clip = await asyncio.to_thread(store.get_clip, clip_id)
-    if clip is None:
-        raise HTTPException(status_code=404, detail="Clip not found.")
-
-    start_s = payload.start_s if payload.start_s is not None else clip.start_s
-    end_s = payload.end_s if payload.end_s is not None else clip.end_s
-    if end_s <= start_s:
-        raise HTTPException(status_code=400, detail="End must come after start.")
-
-    trimmed = payload.start_s is not None or payload.end_s is not None
-    start_word = end_word = None
-
-    if trimmed:
-        transcript = await asyncio.to_thread(_load_transcript, clip.job_id)
-        first, last = transcript.indices_in_range(start_s, end_s)
-        start_word, end_word = first, max(first, last - 1)
-
-    await asyncio.to_thread(
-        store.update_clip,
-        clip_id,
-        start_s=start_s if trimmed else None,
-        end_s=end_s if trimmed else None,
-        start_word=start_word,
-        end_word=end_word,
-        title=payload.title,
-        status=payload.status,
-        user_trimmed=True if trimmed else None,
-    )
-
-    updated = await asyncio.to_thread(store.get_clip, clip_id)
-    return await asyncio.to_thread(_clip_out, updated)
+def _clip_out(clip: Clip) -> ClipOut:
+    edit = editing.edit_for(clip, store.get_job(clip.job_id))
+    return ClipOut.of(clip, edit=edit, exports=store.list_exports(clip.id))
 
 
-@router.patch("/clips/{clip_id}/captions", response_model=ClipOut)
-async def patch_captions(clip_id: str, payload: CaptionPatchIn) -> ClipOut:
-    """Store word-level caption edits and style choices for a clip."""
-    clip = await asyncio.to_thread(store.get_clip, clip_id)
-    if clip is None:
-        raise HTTPException(status_code=404, detail="Clip not found.")
-
-    if payload.caption_style is not None:
-        try:
-            captions_module.get_style(payload.caption_style)
-        except ValueError as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
-
-    existing = await asyncio.to_thread(store.get_clip_edit, clip_id)
-    from ..db.models import ClipEdit
-
-    edit = ClipEdit(
-        clip_id=clip_id,
-        word_edits=(
-            payload.word_edits
-            if payload.word_edits is not None
-            else (existing.word_edits if existing else {})
-        ),
-        caption_style=payload.caption_style or (existing.caption_style if existing else "bold_pop"),
-        ratio=payload.ratio or (existing.ratio if existing else "9:16"),
-    )
-    await asyncio.to_thread(store.upsert_clip_edit, edit)
-
-    return await asyncio.to_thread(_clip_out, clip)
+def _transcript(clip: Clip) -> Transcript:
+    file = editing.transcript_file(clip.job_id)
+    if not file.is_file():
+        raise api_error(409, "media_missing", "The transcript of this clip is gone.")
+    return Transcript.load(file)
 
 
-@router.post("/clips/{clip_id}/export", response_model=ExportOut, status_code=201)
-async def export_clip(clip_id: str, payload: ExportRequestIn) -> ExportOut:
-    """Render one clip and return its download link."""
-    clip = await asyncio.to_thread(store.get_clip, clip_id)
-    if clip is None:
-        raise HTTPException(status_code=404, detail="Clip not found.")
+def _patch(clip_id: str, patch: ClipPatchIn) -> ClipOut:
+    with _edit_lock:
+        clip = _get(clip_id)
+        given = patch.model_fields_set
+        edit = editing.edit_for(clip, store.get_job(clip.job_id))
+        clip_changes: dict[str, Any] = {}
 
-    job = await asyncio.to_thread(store.get_job, clip.job_id)
-    source = await asyncio.to_thread(store.get_source, job.source_id) if job else None
-    if job is None or source is None:
-        raise HTTPException(status_code=404, detail="The clip's source is missing.")
+        # Check everything before saving anything.
+        if given & {"start_word", "end_word", "start_s", "end_s"}:
+            clip_changes = _new_range(clip, patch)
+        if patch.caption_style is not None:
+            edit = replace(edit, caption_style=captions.get_style(patch.caption_style).id)
+        if "caption_position" in given:
+            edit = replace(edit, caption_position=patch.caption_position)
+        if patch.ratio is not None:
+            edit = replace(edit, ratio=patch.ratio)
+        if patch.framing is not None:
+            edit = replace(edit, framing=Framing(**patch.framing.model_dump()))
+        if patch.word_edits is not None:
+            word_edits = editing.clean_word_edits(patch.word_edits, _transcript(clip))
+            edit = replace(edit, word_edits=word_edits)
 
-    try:
-        style = captions_module.get_style(payload.style)
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        if given & {"caption_style", "caption_position", "ratio", "framing", "word_edits"}:
+            store.upsert_clip_edit(edit)
+        title = captions.clean_text(patch.title) if patch.title is not None else None
+        store.update_clip(clip_id, title=title, status=patch.status, **clip_changes)
+        return _clip_out(_get(clip_id))
 
-    words = [
-        Word(text=w.text, start=w.start, end=w.end, speaker=w.speaker)
-        for w in await clip_words(clip_id)
-    ]
 
-    settings = load_settings()
-    settings.export.write_srt = payload.write_srt
-
-    workspace = JobWorkspace(clip.job_id)
-    crop_path = await asyncio.to_thread(_crop_path_for, workspace, clip, source, payload.ratio)
-
-    destination = (
-        paths.exports_dir()
-        / clip.job_id
-        / export_module.output_filename(clip.title or f"clip-{clip.rank}", payload.ratio)
-    )
-
-    request = export_module.ExportRequest(
-        source=Path(source.path),
-        destination=destination,
-        start_s=clip.start_s,
-        end_s=clip.end_s,
-        crop_path=crop_path,
-        words=words,
-        style=style,
-        ratio=payload.ratio,
-    )
-
-    try:
-        await asyncio.to_thread(
-            export_module.export_clip,
-            request,
-            work_dir=workspace.captions_dir,
-            settings=settings.export,
+def _new_range(clip: Clip, patch: ClipPatchIn) -> dict[str, Any]:
+    transcript = _transcript(clip)
+    first, last = clip.start_word, clip.end_word
+    if patch.start_s is not None or patch.end_s is not None:
+        by_time = editing.words_for_range(
+            transcript,
+            clip.start_s if patch.start_s is None else patch.start_s,
+            clip.end_s if patch.end_s is None else patch.end_s,
         )
-    except export_module.ExportError as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+        first = first if patch.start_s is None else by_time[0]
+        last = last if patch.end_s is None else by_time[1]
+    first = first if patch.start_word is None else patch.start_word
+    last = last if patch.end_word is None else patch.end_word
 
-    record = Export(
-        id=new_id(),
-        clip_id=clip_id,
-        path=str(destination),
-        ratio=payload.ratio,
-        style=style.key,
-        size_bytes=destination.stat().st_size,
-    )
-    await asyncio.to_thread(store.create_export, record)
-    await asyncio.to_thread(store.update_clip, clip_id, status="exported")
-
-    return ExportOut.of(record)
-
-
-@router.get("/exports/{export_id}/download")
-async def download_export(export_id: str) -> FileResponse:
-    record = await asyncio.to_thread(store.get_export, export_id)
-    if record is None:
-        raise HTTPException(status_code=404, detail="Export not found.")
-
-    path = Path(record.path)
-    if not path.exists():
-        raise HTTPException(status_code=410, detail="The exported file has been moved or deleted.")
-
-    return FileResponse(path, media_type="video/mp4", filename=path.name)
+    if (first, last) == (clip.start_word, clip.end_word):
+        return {}
+    job = store.get_job(clip.job_id)
+    source = store.get_source(job.source_id) if job else None
+    duration_s = source.duration_s if source else transcript.duration
+    start_s, end_s = editing.range_for_words(transcript, first, last, duration_s=duration_s)
+    # An edge that stays keeps the cut the analysis placed in a silence.
+    return {
+        "start_word": first,
+        "end_word": last,
+        "start_s": clip.start_s if first == clip.start_word else start_s,
+        "end_s": clip.end_s if last == clip.end_word else end_s,
+        "user_trimmed": True,
+    }
 
 
-@router.get("/jobs/{job_id}/media")
-async def job_media(job_id: str) -> FileResponse:
-    """Serve the source video, so the review player can scrub the original.
-
-    Range requests are handled by FileResponse, which is what makes seeking in
-    the preview player usable on a long source.
-    """
-    job = await asyncio.to_thread(store.get_job, job_id)
-    if job is None:
-        raise HTTPException(status_code=404, detail="Job not found.")
-
-    source = await asyncio.to_thread(store.get_source, job.source_id)
-    if source is None or not Path(source.path).exists():
-        raise HTTPException(status_code=404, detail="Source media not found.")
-
-    return FileResponse(Path(source.path))
-
-
-@router.get("/caption-styles", response_model=list[CaptionStyleOut])
-async def caption_styles() -> list[CaptionStyleOut]:
-    """Style presets, with enough detail for the UI to approximate them in CSS."""
+def _words(clip_id: str, context_s: float) -> list[TranscriptWordOut]:
+    clip = _get(clip_id)
+    edits = editing.edit_for(clip, None).word_edits
+    start_s, end_s = clip.start_s - context_s, clip.end_s + context_s
     return [
-        CaptionStyleOut(
-            key=style.key,
-            label=style.label,
-            description=style.description,
-            preview={
-                "font": style.font,
-                "primary": style.primary,
-                "accent": style.accent,
-                "outline": style.outline,
-                "outlineWidth": style.outline_width,
-                "allCaps": style.all_caps,
-                "sizeRatio": style.size_ratio,
-                "marginRatio": style.margin_v_ratio,
-                "boxed": style.boxed,
-                "animation": style.animation,
-                "maxWords": style.max_words,
-            },
+        TranscriptWordOut(
+            index=index,
+            text=edits.get(index, word.text.strip()),
+            original=word.text.strip(),
+            start=word.start,
+            end=word.end,
         )
-        for style in captions_module.PRESETS.values()
+        for index, word in enumerate(_transcript(clip).words)
+        if clip.start_word <= index <= clip.end_word
+        or (context_s and word.end > start_s and word.start < end_s)
     ]
 
 
-# --------------------------------------------------------------------------
-# Helpers
-# --------------------------------------------------------------------------
-
-
-def _load_transcript(job_id: str) -> Transcript:
-    workspace = JobWorkspace(job_id)
-    if not workspace.transcript.exists():
-        raise HTTPException(status_code=404, detail="This job has no transcript yet.")
-    return Transcript.load(workspace.transcript)
-
-
-def _crop_path_for(workspace: JobWorkspace, clip, source, ratio: str) -> CropPath:
-    """Reuse the job's cached crop path, falling back to a centre crop.
-
-    A re-export at a different ratio can't reuse a path computed for the
-    original one, so the geometry is recomputed rather than stretched.
-    """
-    cached = workspace.crop_path(clip.id)
-    if cached.exists() and ratio == "9:16":
-        return CropPath.load(cached)
-
-    aspect = {"9:16": (9, 16), "1:1": (1, 1), "16:9": (16, 9)}[ratio]
-    return centre_crop(
-        source.width or 1920,
-        source.height or 1080,
-        clip.end_s - clip.start_s,
-        aspect_w=aspect[0],
-        aspect_h=aspect[1],
-    )
+def _crop_path(clip_id: str) -> dict[str, Any]:
+    clip = _get(clip_id)
+    job = store.get_job(clip.job_id)
+    source = store.get_source(job.source_id) if job else None
+    if source is None:
+        raise api_error(409, "media_missing", "The source of this clip is gone.")
+    edit = editing.edit_for(clip, job)
+    return crop_path_for(
+        clip,
+        source,
+        _transcript(clip),
+        ratio=edit.ratio,
+        framing=edit.framing,
+        workspace=JobWorkspace(clip.job_id),
+    ).to_dict()

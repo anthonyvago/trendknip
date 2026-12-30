@@ -1,0 +1,9 @@
+[extend]
+useDefault = true
+
+# Made-up values in tests that check whether keys are removed from logs. List exact
+# values here, never whole files: a real key in a test must still be found.
+[allowlist]
+description = "Made-up keys in tests"
+regexTarget = "secret"
+regexes = ['^abcdefgh12345678$']

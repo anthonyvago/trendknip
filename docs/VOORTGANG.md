@@ -5,7 +5,7 @@ Bijgewerkt bij elke fase. Het bouwplan staat in [SPECIFICATION.md, hoofdstuk 14]
 | Fase | Status | Branch |
 |---|---|---|
 | 0. Basis | Klaar voor review | `claude/fase-0-basis` |
-| 1. Installeerbare app | Nog te doen | |
+| 1. Installeerbare app | Klaar voor review, nog te testen op macOS en Windows | `claude/fase-1-installeerbare-app` |
 | 2. Clips uit eigen bestanden | Nog te doen | |
 | 3. Ontdekken | Nog te doen | |
 | 4. Van trend naar clip | Nog te doen | |
@@ -29,6 +29,23 @@ Bijgewerkt bij elke fase. Het bouwplan staat in [SPECIFICATION.md, hoofdstuk 14]
 - Sleutels als leesbare tekst bewaren als de sleutelhanger ontbreekt (hoofdstuk 12.3)
 - Opdrachtregelprogramma, Docker en sprekerherkenning met WhisperX. Die laatste vraagt PyTorch en een los account.
 
+## Fase 1: installeerbare app
+
+**Af**
+
+- Tauri start de Python-backend met een nieuw sessietoken, bewaakt hem en ruimt alle processen op bij afsluiten
+- Beveiligde lokale server volgens hoofdstuk 13.1
+- Updater met controle van de handtekening en het versienummer
+- Meegeleverde Python en FFmpeg met vaste versies en hashcontrole. Gecomprimeerd ongeveer 370 MB op Linux.
+- Buildscripts, installatietests en de workflow `Desktop installers`
+
+**Getest op Linux:** starten, afsluiten, een harde stop, een update vinden en downloaden, en een vervalste update weigeren. De Windows-installer is met lege testbestanden onder Wine gecontroleerd.
+
+**Niet getest:** bouwen en installeren op een echte Mac en op Windows, en een update vanuit de app op die systemen.
+
 ## Wat de eigenaar moet doen
 
 - [ ] Pull requests in volgorde beoordelen en samenvoegen, te beginnen met fase 0
+- [ ] Na het samenvoegen van fase 1: **Actions**, **Desktop installers**, **Run workflow**. Dit kost tegoed, zie [BOUWEN.md](BOUWEN.md#kosten).
+- [ ] De installers zelf proberen op een Mac en op Windows
+- [ ] Vóór de eerste release: sleutelpaar voor updates maken en een openbare plek voor releases kiezen, zie [BOUWEN.md](BOUWEN.md#eenmalig-instellen)

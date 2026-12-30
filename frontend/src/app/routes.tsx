@@ -1,33 +1,26 @@
-import { Navigate, Outlet, Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes } from 'react-router-dom'
 
-import { ErrorReport } from '../features/customise/ErrorReport'
-import { StyleSettings } from '../features/customise/StyleSettings'
-import { ThemeSettings } from '../features/customise/ThemeSettings'
-import { UpdateSettings } from '../features/updates/UpdateSettings'
-import { StatusScreen } from '../pages/StatusScreen'
+import { useSettings } from '../api/settings'
+import { Onboarding } from '../pages/Onboarding'
+import { Settings } from '../pages/Settings'
 import { Layout } from './Layout'
-
-const Section = () => (
-  <div className="mx-auto max-w-4xl p-8">
-    <Outlet />
-  </div>
-)
 
 /** Each part of the app adds its screens here. */
 export function AppRoutes() {
+  const general = useSettings().data?.general
+  if (!general?.terms_accepted_at || !general.onboarding_done) {
+    return (
+      <Routes>
+        <Route path="/welcome/:step" element={<Onboarding />} />
+        <Route path="*" element={<Navigate to="/welcome/start" replace />} />
+      </Routes>
+    )
+  }
   return (
     <Routes>
       <Route element={<Layout />}>
-        <Route path="/projects" element={<StatusScreen />} />
-        <Route path="/settings" element={<StatusScreen />} />
-        {/* Until the settings screen has a section for each. */}
-        <Route path="/customise" element={<Section />}>
-          <Route path="themes" element={<ThemeSettings />} />
-          <Route path="styles" element={<StyleSettings />} />
-          <Route path="updates" element={<UpdateSettings />} />
-          <Route path="report" element={<ErrorReport />} />
-        </Route>
-        <Route path="*" element={<Navigate to="/projects" replace />} />
+        <Route path="/settings/:section?" element={<Settings />} />
+        <Route path="*" element={<Navigate to="/settings" replace />} />
       </Route>
     </Routes>
   )

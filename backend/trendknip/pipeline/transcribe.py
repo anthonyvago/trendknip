@@ -1,180 +1,151 @@
-"""Transcribe stage — audio to word-level timestamps.
-
-Word-level timing is non-negotiable: clip boundaries, caption animation, and
-trim-handle snapping all derive from it.
-"""
+"""Transcribe stage — audio, or a subtitle file, to words with times."""
 
 from __future__ import annotations
 
 import logging
+import re
 from collections.abc import Callable
 from pathlib import Path
 
+import pysubs2
+
+from .. import models
 from ..config import WhisperSettings
-from ..system import GPUInfo, report
+from ..errors import JobError
+from .engines import TranscriptionEngine
+from .engines.faster_whisper import FasterWhisperEngine
 from .transcript import Segment, Transcript, Word
 
 log = logging.getLogger(__name__)
 
+#: Share of the stage's progress bar for fetching the speech model.
+DOWNLOAD_SHARE = 0.3
 
-class TranscriptionError(RuntimeError):
-    """Transcription could not be completed."""
+#: Progress detail while the speech model is being fetched (docs/API.md).
+MODEL_DOWNLOAD = "model_download"
 
-
-def resolve_compute(settings: WhisperSettings, gpu: GPUInfo | None = None) -> tuple[str, str]:
-    """Return the ``(device, compute_type)`` to run Whisper with.
-
-    An explicit ``settings.compute_type`` wins, but only if the device actually
-    supports it. An override the backend will reject fails at model load with a
-    message that points at cuDNN rather than at the setting, so an unsupported
-    override is warned about and ignored rather than honoured into a crash.
-    """
-    gpu = gpu if gpu is not None else report().gpu
-    automatic = gpu.compute_type
-
-    override = settings.compute_type
-    if not override:
-        return gpu.device, automatic
-
-    supported = gpu.supported_compute_types
-    if supported and override not in supported:
-        log.warning(
-            "whisper.compute_type is set to %r, which %s does not support "
-            "(supported: %s). Using %r instead.",
-            override,
-            gpu.device,
-            ", ".join(sorted(supported)),
-            automatic,
-        )
-        return gpu.device, automatic
-
-    return gpu.device, override
-
-
-def _model_load_error(exc: Exception, device: str, compute_type: str) -> TranscriptionError:
-    """Turn a Whisper model-load failure into something actionable.
-
-    The two causes look identical from the outside and need opposite fixes, so
-    they're distinguished rather than lumped under one guess.
-    """
-    message = str(exc)
-    lowered = message.lower()
-
-    if "compute type" in lowered or "not support" in lowered:
-        supported = report().gpu.supported_compute_types
-        options = ", ".join(sorted(supported)) if supported else "unknown"
-        return TranscriptionError(
-            f"This device does not support the '{compute_type}' compute type.\n"
-            f"Supported on {device}: {options}.\n\n"
-            "Clear whisper.compute_type in config.json to let TrendKnip choose, "
-            "or set it to one of the supported values."
-        )
-
-    if device == "cuda" and ("cudnn" in lowered or "library" in lowered or "dll" in lowered):
-        return TranscriptionError(
-            f"Could not load Whisper on the GPU: {message}\n\n"
-            "A CUDA runtime library is missing or too old. Update the NVIDIA "
-            "driver, or turn off GPU use under Settings, Transcription."
-        )
-
-    return TranscriptionError(f"Could not load the Whisper model: {message}")
+#: Reports a 0..1 fraction and what is going on, if that needs explaining.
+ProgressFn = Callable[[float, str | None], None]
 
 
 def transcribe(
     audio: Path,
-    settings: WhisperSettings | None = None,
+    settings: WhisperSettings,
     *,
-    duration_s: float | None = None,
-    on_progress: Callable[[float], None] | None = None,
-    cancelled: Callable[[], bool] | None = None,
+    on_progress: ProgressFn,
+    cancelled: Callable[[], bool],
+    engine: TranscriptionEngine | None = None,
 ) -> Transcript:
-    """Transcribe an audio file into a :class:`Transcript` with word timings.
+    """Transcribe a 16 kHz mono file, downloading the speech model if needed."""
+    if settings.model not in {spec.id for spec in models.SPEECH_MODELS}:
+        raise JobError("model_missing", f"There is no speech model called {settings.model!r}.")
 
-    Preconditions:
-        audio is a decodable audio file, ideally 16 kHz mono as produced by
-        :func:`trendknip.pipeline.prepare.extract_audio`.
-    """
-    settings = settings or WhisperSettings()
-
-    # Must happen before faster-whisper pulls in CTranslate2, which resolves its
-    # CUDA dependencies at import.
-    from ..cuda import ensure_cuda_libraries
-
-    ensure_cuda_libraries()
-
-    try:
-        from faster_whisper import WhisperModel
-    except ImportError as exc:  # pragma: no cover - faster-whisper is a core dep
-        raise TranscriptionError("faster-whisper is not installed.") from exc
-
-    device, compute_type = resolve_compute(settings)
-    log.info(
-        "Transcribing with model=%s device=%s compute_type=%s",
+    share = 0.0 if models.is_installed(settings.model) else DOWNLOAD_SHARE
+    model = models.ensure(
         settings.model,
-        device,
-        compute_type,
+        on_progress=lambda fraction: on_progress(share * fraction, MODEL_DOWNLOAD),
+        cancelled=cancelled,
     )
 
-    try:
-        model = WhisperModel(settings.model, device=device, compute_type=compute_type)
-    except Exception as exc:
-        raise _model_load_error(exc, device, compute_type) from exc
-
-    segments_iter, info = model.transcribe(
-        str(audio),
-        language=settings.language or None,
-        word_timestamps=True,
-        vad_filter=True,
-        # Trims long silences before decoding, which both speeds things up and
-        # stops Whisper hallucinating text into empty audio.
-        vad_parameters={"min_silence_duration_ms": 500},
+    on_progress(share, None)
+    transcript = (engine or FasterWhisperEngine()).transcribe(
+        audio,
+        model,
+        settings,
+        on_progress=lambda fraction: on_progress(share + (1 - share) * fraction, None),
+        cancelled=cancelled,
     )
+    if not transcript.words:
+        raise JobError("no_speech", "No speech was detected in this audio.")
 
-    total = duration_s or getattr(info, "duration", 0.0) or 0.0
-    transcript = Transcript(
-        language=getattr(info, "language", "") or settings.language,
-        model=settings.model,
-        source="whisper",
-    )
+    _order_times(transcript.words)
+    log.info("Transcribed %d words.", len(transcript.words))
+    return transcript
 
-    for segment in segments_iter:
-        if cancelled is not None and cancelled():
-            raise TranscriptionError("Transcription cancelled.")
+
+def _order_times(words: list[Word]) -> None:
+    """Make times never run backwards; lookups search the start times by bisection."""
+    previous = 0.0
+    for word in words:
+        word.start = max(word.start, previous)
+        word.end = max(word.end, word.start)
+        previous = word.start
+
+
+# --------------------------------------------------------------------------
+# Subtitles
+# --------------------------------------------------------------------------
+
+_TAGS = re.compile(r"<[^>]*>")
+#: Sound descriptions such as "[music]", which nobody says.
+_DESCRIPTIONS = re.compile(r"\[[^\]]*\]|[♪♫]")
+#: "- " and ">> " mark a change of speaker.
+_SPEAKER_MARKS = re.compile(r"^\s*(?:-|>>)\s*", re.MULTILINE)
+
+
+def load_subtitles(path: Path, *, duration_s: float | None = None) -> Transcript:
+    """Read an ``.srt`` file, spreading the words of each line over its time.
+
+    Longer words get more time. That is less precise than measured times, but
+    close enough for captions.
+    """
+    transcript = Transcript(source="subtitles")
+    cues = sorted(_read_subtitles(path), key=lambda cue: cue.start)
+    for index, cue in enumerate(cues):
+        start = cue.start / 1000
+        end = cue.end / 1000
+        if index + 1 < len(cues):
+            end = min(end, cues[index + 1].start / 1000)
+        if duration_s:
+            end = min(end, duration_s)
+        texts = _plain_text(cue).split()
+        if not texts or end <= start:
+            continue
 
         first_word = len(transcript.words)
-        for word in getattr(segment, "words", None) or []:
-            text = (word.word or "").strip()
-            if not text:
-                continue
-            transcript.words.append(Word(text=text, start=float(word.start), end=float(word.end)))
-
-        # A segment with no word timings still carries text worth keeping for
-        # display, but it can't contribute to word-indexed clip boundaries.
-        last_word = max(first_word, len(transcript.words) - 1)
+        transcript.words += _spread(texts, start, end)
         transcript.segments.append(
             Segment(
-                text=(segment.text or "").strip(),
-                start=float(segment.start),
-                end=float(segment.end),
+                text=" ".join(texts),
+                start=start,
+                end=end,
                 first_word=first_word,
-                last_word=last_word,
+                last_word=len(transcript.words) - 1,
             )
         )
 
-        if on_progress and total:
-            on_progress(min(1.0, float(segment.end) / total))
-
     if not transcript.words:
-        raise TranscriptionError(
-            "No speech was detected in this audio. If the file really does contain "
-            "speech, try a larger Whisper model or check that the correct audio track "
-            "was extracted."
-        )
-
-    if on_progress:
-        on_progress(1.0)
-
-    log.info(
-        "Transcribed %d words in %d segments.", len(transcript.words), len(transcript.segments)
-    )
+        raise JobError("bad_subtitles", "The subtitle file has no text within this video.")
     return transcript
+
+
+def _read_subtitles(path: Path) -> list[pysubs2.SSAEvent]:
+    try:
+        data = path.read_bytes()
+    except OSError as exc:
+        raise JobError("bad_subtitles", "The subtitle file cannot be opened.") from exc
+    try:
+        text = data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        # Older subtitle tools on Windows write the Western European code page.
+        text = data.decode("cp1252", errors="replace")
+    try:
+        return pysubs2.SSAFile.from_string(text, format_="srt").events
+    except Exception as exc:
+        raise JobError("bad_subtitles", "The subtitle file is not a valid SRT file.") from exc
+
+
+def _plain_text(cue: pysubs2.SSAEvent) -> str:
+    text = _DESCRIPTIONS.sub(" ", _TAGS.sub("", cue.plaintext))
+    return _SPEAKER_MARKS.sub("", text)
+
+
+def _spread(texts: list[str], start: float, end: float) -> list[Word]:
+    total = sum(len(text) for text in texts)
+    words: list[Word] = []
+    position = 0
+    for text in texts:
+        word_start = start + (end - start) * position / total
+        position += len(text)
+        words.append(Word(text, word_start, start + (end - start) * position / total))
+    return words
