@@ -15,6 +15,7 @@ class Stage(StrEnum):
     ``work/{job_id}/``.
     """
 
+    DOWNLOAD = "download"
     PREPARE = "prepare"
     TRANSCRIBE = "transcribe"
     HIGHLIGHTS = "highlights"
@@ -25,6 +26,7 @@ class Stage(StrEnum):
     @property
     def label(self) -> str:
         return {
+            Stage.DOWNLOAD: "Downloading",
             Stage.PREPARE: "Preparing media",
             Stage.TRANSCRIBE: "Transcribing",
             Stage.HIGHLIGHTS: "Finding highlights",

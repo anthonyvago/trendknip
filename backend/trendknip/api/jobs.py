@@ -13,6 +13,7 @@ from ..db import store
 from ..db.models import Job, new_id
 from ..jobs.events import broker
 from ..jobs.queue import queue
+from .rights import check_job_start
 from .schemas import JobCreateIn, JobOut, JobSettingsIn
 
 log = logging.getLogger(__name__)
@@ -49,6 +50,7 @@ async def create_job(payload: JobCreateIn) -> JobOut:
     source = await asyncio.to_thread(store.get_source, payload.source_id)
     if source is None:
         raise HTTPException(status_code=404, detail="Source not found.")
+    await check_job_start(source, payload.confirm_large)
 
     settings = _apply_overrides(load_settings(), payload.settings)
     if settings.clips.min_duration_s >= settings.clips.max_duration_s:
@@ -145,7 +147,9 @@ async def retry_job(job_id: str) -> JobOut:
             detail=f"Only failed or cancelled jobs can be retried (this one is {job.status}).",
         )
 
-    await asyncio.to_thread(store.update_job, job_id, status="queued", error=None, progress=0.0)
+    await asyncio.to_thread(
+        store.update_job, job_id, status="queued", error=None, error_code=None, progress=0.0
+    )
     queue.notify()
 
     updated = await asyncio.to_thread(store.get_job, job_id)

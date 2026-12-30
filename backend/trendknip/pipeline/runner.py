@@ -24,6 +24,7 @@ from ..config import load as load_settings
 from ..db import store
 from ..db.models import Clip, Export, Job, Source, new_id, utcnow
 from ..db.models import Transcript as TranscriptRow
+from ..importers.youtube_ytdlp import DownloadCancelled, download_stage
 from ..providers import build_provider, detection_config
 from . import Stage, captions, export, ffmpeg, highlights, prepare, transcribe
 from .prepare import Silence
@@ -36,8 +37,9 @@ log = logging.getLogger(__name__)
 #: Weight of each stage in the overall progress bar. Rough proportions of wall
 #: time on a mid-range machine — transcription and export dominate.
 STAGE_WEIGHTS: dict[Stage, float] = {
+    Stage.DOWNLOAD: 0.10,
     Stage.PREPARE: 0.05,
-    Stage.TRANSCRIBE: 0.35,
+    Stage.TRANSCRIBE: 0.25,
     Stage.HIGHLIGHTS: 0.15,
     Stage.REFRAME: 0.20,
     Stage.CAPTIONS: 0.02,
@@ -173,6 +175,7 @@ class PipelineRunner:
         store.update_job(self.job.id, status="running", started_at=utcnow(), error=None)
 
         try:
+            await self._stage_download()
             audio = self._stage_prepare()
             transcript = self._stage_transcribe(audio)
             silences = self._load_or_detect_silences(audio)
@@ -180,18 +183,33 @@ class PipelineRunner:
             crop_paths = self._stage_reframe(clips, transcript)
             self._stage_captions(clips, transcript)
             self._stage_export(clips, transcript, crop_paths)
-        except JobCancelled:
+        except (JobCancelled, DownloadCancelled) as exc:
             store.update_job(self.job.id, status="cancelled", finished_at=utcnow(), progress=0.0)
-            raise
+            raise JobCancelled("Job cancelled.") from exc
         except Exception as exc:
             log.exception("Job %s failed.", self.job.id)
-            store.update_job(self.job.id, status="failed", error=str(exc), finished_at=utcnow())
+            store.update_job(
+                self.job.id,
+                status="failed",
+                error=str(exc),
+                error_code=getattr(exc, "code", "internal"),
+                finished_at=utcnow(),
+            )
             raise
 
         store.update_job(self.job.id, status="done", progress=1.0, finished_at=utcnow())
         return clips
 
     # -- stages ------------------------------------------------------------
+
+    async def _stage_download(self) -> None:
+        self._emit(Stage.DOWNLOAD, 0.0)
+        self.source = await download_stage(
+            self.source,
+            on_progress=self._stage_progress(Stage.DOWNLOAD),
+            is_cancelled=self._is_cancelled,
+        )
+        self._finish_stage(Stage.DOWNLOAD)
 
     def _stage_prepare(self) -> Path:
         stage = Stage.PREPARE

@@ -19,8 +19,10 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from . import __version__, db, paths
 from .api import api_router
+from .importers.youtube_ytdlp import remove_partial_downloads
 from .jobs.events import broker
 from .jobs.queue import queue
+from .retention import clean_up
 from .security import TOKEN_HEADER, Security, SecurityMiddleware
 
 log = logging.getLogger(__name__)
@@ -33,6 +35,8 @@ ENV_NO_WORKER = "TRENDKNIP_NO_WORKER"
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     paths.ensure_layout()
     db.init()
+    remove_partial_downloads()
+    clean_up()
     broker.bind_loop(asyncio.get_running_loop())
 
     # Running without a worker makes API tests deterministic: jobs stay queued

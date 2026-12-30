@@ -12,7 +12,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-from ..db import models
+from ..db import models, rights_store
 
 
 class SourceOut(BaseModel):
@@ -28,7 +28,11 @@ class SourceOut(BaseModel):
     fps: float | None = None
     has_audio: bool
     has_video: bool
+    video_id: str | None = None
+    file_state: str
+    size_bytes: int
     created_at: str
+    rights: rights_store.Rights | None = None
 
     @classmethod
     def of(cls, source: models.Source) -> SourceOut:
@@ -47,7 +51,11 @@ class SourceOut(BaseModel):
             fps=source.fps,
             has_audio=source.has_audio,
             has_video=source.has_video,
+            video_id=source.video_id,
+            file_state=source.file_state,
+            size_bytes=source.size_bytes,
             created_at=source.created_at,
+            rights=rights_store.get(source.id),
         )
 
 
@@ -66,6 +74,7 @@ class JobSettingsIn(BaseModel):
 
 class JobCreateIn(BaseModel):
     source_id: str
+    confirm_large: bool = False
     settings: JobSettingsIn = Field(default_factory=JobSettingsIn)
 
 
@@ -76,6 +85,7 @@ class JobOut(BaseModel):
     current_stage: str
     progress: float
     error: str | None = None
+    error_code: str | None = None
     provider: str
     created_at: str
     updated_at: str
@@ -92,6 +102,7 @@ class JobOut(BaseModel):
             current_stage=job.current_stage,
             progress=job.progress,
             error=job.error,
+            error_code=job.error_code,
             provider=job.provider,
             created_at=job.created_at,
             updated_at=job.updated_at,
