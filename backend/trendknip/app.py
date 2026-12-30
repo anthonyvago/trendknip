@@ -15,11 +15,13 @@ import os
 from collections.abc import AsyncIterator
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
 from . import __version__, db, paths
 from .api import api_router
 from .jobs.events import broker
 from .jobs.queue import queue
+from .security import TOKEN_HEADER, Security, SecurityMiddleware
 
 log = logging.getLogger(__name__)
 
@@ -47,8 +49,26 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             await queue.stop()
 
 
-def create_app() -> FastAPI:
-    app = FastAPI(title="TrendKnip", version=__version__, lifespan=lifespan)
+def create_app(security: Security) -> FastAPI:
+    app = FastAPI(
+        title="TrendKnip",
+        version=__version__,
+        lifespan=lifespan,
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
+    )
+    app.state.security = security
+    # Added last runs first: CORS answers preflight requests, which by design
+    # carry no token, and then every real request passes the security checks.
+    app.add_middleware(SecurityMiddleware, security=security)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=sorted(security.origins),
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+        allow_headers=[TOKEN_HEADER, "Content-Type"],
+        max_age=600,
+    )
     app.include_router(api_router)
 
     @app.get("/api/health")

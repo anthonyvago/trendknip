@@ -188,8 +188,10 @@ class SystemReport:
 
 def probe_ffmpeg() -> FFmpegInfo:
     info = FFmpegInfo()
-    exe = shutil.which("ffmpeg")
-    info.ffprobe_found = shutil.which("ffprobe") is not None
+    from .pipeline.ffmpeg import find_program
+
+    exe = find_program("ffmpeg")
+    info.ffprobe_found = find_program("ffprobe") is not None
     if not exe:
         return info
 

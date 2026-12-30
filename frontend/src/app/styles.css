@@ -43,6 +43,54 @@ body {
   font-family: var(--font-sans);
 }
 
+@layer components {
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 2.25rem;
+    padding: 0.375rem 0.875rem;
+    border: 1px solid transparent;
+    border-radius: var(--tk-radius);
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: filter 120ms, background-color 120ms, border-color 120ms;
+  }
+  .btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+  .btn-primary {
+    background: var(--color-accent);
+    color: var(--color-on-accent);
+  }
+  .btn-primary:hover:not(:disabled) {
+    filter: brightness(1.08);
+  }
+  .btn-secondary {
+    border-color: color-mix(in oklab, var(--tk-muted) 55%, transparent);
+    background: transparent;
+    color: var(--color-text);
+  }
+  .btn-secondary:hover:not(:disabled) {
+    border-color: var(--color-text);
+  }
+  .btn-quiet {
+    background: transparent;
+    color: var(--color-muted);
+  }
+  .btn-quiet:hover:not(:disabled) {
+    color: var(--color-text);
+  }
+  .btn-danger {
+    border-color: var(--color-bad);
+    background: transparent;
+    color: var(--color-bad);
+  }
+}
+
 :focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;

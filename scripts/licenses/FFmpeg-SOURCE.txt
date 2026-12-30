@@ -1,0 +1,12 @@
+TrendKnip starts FFmpeg and ffprobe as separate programs. These builds contain
+libx264 and are licensed under the GNU General Public License, version 3. The full
+text is in FFmpeg-GPL-3.0.txt.
+
+Source code of FFmpeg:   https://ffmpeg.org/download.html
+Source code of x264:     https://code.videolan.org/videolan/x264
+macOS build and scripts: https://ffmpeg.martin-riedl.de
+                         https://git.martin-riedl.de/ffmpeg/build-script
+Windows build:           https://www.gyan.dev/ffmpeg/builds/
+                         https://github.com/GyanD/codexffmpeg
+
+The exact versions and hashes are in scripts/pins.env of the TrendKnip source.

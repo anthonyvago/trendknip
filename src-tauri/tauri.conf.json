@@ -1,0 +1,59 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "TrendKnip",
+  "version": "0.1.0",
+  "identifier": "app.trendknip.desktop",
+  "build": {
+    "beforeDevCommand": { "script": "npm run dev", "cwd": "../frontend" },
+    "devUrl": "http://127.0.0.1:1420",
+    "frontendDist": "../frontend/dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "TrendKnip",
+        "width": 1280,
+        "height": 820,
+        "minWidth": 960,
+        "minHeight": 640,
+        "center": true,
+        "backgroundColor": "#1B2430"
+      }
+    ],
+    "security": {
+      "csp": {
+        "default-src": "'self'",
+        "script-src": "'self'",
+        "style-src": "'self' 'unsafe-inline'",
+        "font-src": "'self'",
+        "img-src": "'self' data: blob: https://i.ytimg.com http://127.0.0.1:*",
+        "media-src": "'self' blob: http://127.0.0.1:*",
+        "frame-src": "http://127.0.0.1:*",
+        "connect-src": "'self' ipc: http://ipc.localhost http://127.0.0.1:*",
+        "object-src": "'none'",
+        "base-uri": "'none'",
+        "form-action": "'none'"
+      }
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "category": "Video",
+    "shortDescription": "Trending videos in, captioned vertical clips out.",
+    "copyright": "Copyright (c) 2026 TrendKnip contributors",
+    "createUpdaterArtifacts": false,
+    "macOS": { "minimumSystemVersion": "13.0" }
+  },
+  "plugins": {
+    "updater": { "pubkey": "", "endpoints": [], "windows": { "installMode": "passive" } }
+  }
+}

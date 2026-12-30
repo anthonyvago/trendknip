@@ -28,6 +28,9 @@ dependencies = [
   "anthropic>=0.40",
   "openai>=1.55",
   "google-genai>=0.3",
+  # Visual C++ runtime. CTranslate2 and ONNX Runtime need it, and a clean Windows
+  # installation does not have it.
+  "msvc-runtime>=14.40; sys_platform == 'win32'",
 ]
 
 [dependency-groups]
@@ -73,6 +76,7 @@ ignore = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["tests"]
 asyncio_mode = "auto"
 filterwarnings = ["ignore::DeprecationWarning"]
 markers = [

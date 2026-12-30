@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import shutil
 import subprocess
 from collections.abc import Callable, Sequence
@@ -79,8 +80,18 @@ class MediaInfo:
         return ar is not None and ar < 1.0
 
 
+#: Set by the desktop shell to the folder with the bundled programs.
+ENV_FFMPEG_DIR = "TRENDKNIP_FFMPEG_DIR"
+
+
+def find_program(name: str) -> str | None:
+    """Locate a bundled program, or fall back to PATH during development."""
+    bundled = os.environ.get(ENV_FFMPEG_DIR)
+    return shutil.which(name, path=bundled) if bundled else shutil.which(name)
+
+
 def ffmpeg_path() -> str:
-    exe = shutil.which("ffmpeg")
+    exe = find_program("ffmpeg")
     if not exe:
         raise FFmpegError(
             "ffmpeg was not found on PATH.",
@@ -90,7 +101,7 @@ def ffmpeg_path() -> str:
 
 
 def ffprobe_path() -> str:
-    exe = shutil.which("ffprobe")
+    exe = find_program("ffprobe")
     if not exe:
         raise FFmpegError(
             "ffprobe was not found on PATH.",

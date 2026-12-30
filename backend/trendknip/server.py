@@ -1,0 +1,124 @@
+"""Process entry point, started by the desktop shell.
+
+Protocol with the shell:
+
+1. The shell writes one JSON line to stdin: ``{"token": "..."}``. An argument or
+   environment variable would be readable by other programs of the same user.
+2. The server binds a free port on 127.0.0.1 and prints
+   ``TRENDKNIP_READY {"port": 12345}`` once it accepts requests.
+3. The shell keeps stdin open. When it closes, for whatever reason, the server
+   stops. That way a crashed shell never leaves a backend behind.
+
+``--dev`` skips the protocol and serves with a fixed port and token, for use with
+``npm run dev``.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import logging
+import os
+import signal
+import socket
+import sys
+import threading
+
+import uvicorn
+
+from . import logs
+from .app import create_app
+from .security import APP_ORIGINS, Security
+
+log = logging.getLogger(__name__)
+
+READY_PREFIX = "TRENDKNIP_READY"
+DEV_PORT = 8737
+DEV_TOKEN = "dev-token-not-secret"  # noqa: S105 - only used with --dev
+DEV_ORIGINS = ("http://127.0.0.1:1420", "http://localhost:1420")
+
+#: Open event streams never finish by themselves, so stop waiting for them.
+GRACEFUL_SHUTDOWN_S = 2
+
+
+class _Server(uvicorn.Server):
+    def __init__(self, config: uvicorn.Config, port: int) -> None:
+        super().__init__(config)
+        self._port = port
+
+    async def startup(self, sockets: list[socket.socket] | None = None) -> None:
+        await super().startup(sockets)
+        if self.started:
+            sys.stdout.write(f"{READY_PREFIX} {json.dumps({'port': self._port})}\n")
+            sys.stdout.flush()
+
+
+def _bind(port: int) -> socket.socket:
+    listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    if sys.platform != "win32":
+        # On Windows this option would let another program share the port.
+        listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    listener.bind(("127.0.0.1", port))
+    return listener
+
+
+def _stop_when_stdin_closes(server: uvicorn.Server) -> None:
+    def watch() -> None:
+        while sys.stdin.buffer.read(1):
+            pass
+        log.info("The app closed; stopping.")
+        server.should_exit = True
+
+    threading.Thread(target=watch, name="stdin-watch", daemon=True).start()
+
+
+def _exit_now(code: int) -> None:
+    """Leave without waiting for worker threads, taking child processes along.
+
+    A transcription or render cannot be interrupted politely. Stage results are
+    files on disk, so the next start resumes the job.
+    """
+    logging.shutdown()
+    if sys.platform != "win32" and os.getpgrp() == os.getpid():
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)
+        os.killpg(os.getpgrp(), signal.SIGTERM)
+    # On Windows the shell's job object ends any remaining child process.
+    os._exit(code)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(prog="trendknip.server")
+    parser.add_argument("--dev", action="store_true", help="fixed port and token for development")
+    parser.add_argument("--port", type=int, default=0)
+    args = parser.parse_args()
+
+    origins: tuple[str, ...]
+    if args.dev:
+        token, origins, port = DEV_TOKEN, (*APP_ORIGINS, *DEV_ORIGINS), args.port or DEV_PORT
+    else:
+        token, origins, port = json.loads(sys.stdin.buffer.readline())["token"], APP_ORIGINS, 0
+
+    logs.configure()
+    listener = _bind(port)
+    server = _Server(
+        uvicorn.Config(
+            create_app(Security(token, origins)),
+            log_config=None,
+            access_log=False,
+            timeout_graceful_shutdown=GRACEFUL_SHUTDOWN_S,
+        ),
+        listener.getsockname()[1],
+    )
+    if not args.dev:
+        _stop_when_stdin_closes(server)
+
+    try:
+        server.run(sockets=[listener])
+    except Exception:
+        log.exception("The server stopped unexpectedly.")
+        _exit_now(1)
+    _exit_now(0 if server.started else 1)
+
+
+if __name__ == "__main__":
+    main()
