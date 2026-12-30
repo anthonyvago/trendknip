@@ -13,13 +13,12 @@ from __future__ import annotations
 
 import contextlib
 import logging
-import os
 import sqlite3
 from collections.abc import Iterable
 from datetime import UTC, datetime
 from pathlib import Path
 
-from .. import paths
+from .. import files, paths
 from .migrations import base, clips, crashes, discover, exports, original_cut, publish, rights
 
 log = logging.getLogger(__name__)
@@ -78,7 +77,7 @@ def _backup(conn: sqlite3.Connection, version: int) -> None:
         for migration, statements in NOT_IN_BACKUPS:
             _run(copy, migration, statements)
         copy.execute("VACUUM INTO ?", (str(unfinished),))
-    os.replace(unfinished, target)
+    files.replace(unfinished, target)
     for old in _backups()[:-KEEP_BACKUPS]:
         old.unlink(missing_ok=True)
 
@@ -98,12 +97,23 @@ def change_backups(migration: str, statements: Iterable[str]) -> None:
             path.unlink(missing_ok=True)
 
 
+class NewerDataError(RuntimeError):
+    """A newer TrendKnip has changed the database. This one cannot read it."""
+
+
+def last_usable_backup() -> Path | None:
+    """The newest backup this version can read, for someone who went back to it."""
+    readable = {f"trendknip-v{version}-" for version in range(1, SCHEMA_VERSION + 1)}
+    usable = [path for path in _backups() if path.name.startswith(tuple(readable))]
+    return usable[-1] if usable else None
+
+
 def migrate(conn: sqlite3.Connection) -> int:
     """Apply any outstanding migrations. Returns the resulting schema version."""
     current: int = conn.execute("PRAGMA user_version").fetchone()[0]
 
     if current > SCHEMA_VERSION:
-        raise RuntimeError(
+        raise NewerDataError(
             f"Database schema version {current} is newer than this TrendKnip "
             f"build supports ({SCHEMA_VERSION}). Update TrendKnip."
         )

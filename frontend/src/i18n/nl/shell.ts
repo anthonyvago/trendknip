@@ -17,6 +17,9 @@ const shell = {
     'Het onderdeel dat video verwerkt, is gestopt. Je projecten zijn bewaard. Start het opnieuw om verder te gaan.',
   'start.failed.timeout':
     'Starten duurt langer dan verwacht. Een virusscanner kan de eerste start vertragen. Probeer het opnieuw.',
+  'start.failed.newer_data':
+    'Een nieuwere versie van TrendKnip heeft je gegevens aangepast en deze versie kan ze niet lezen. Installeer de nieuwere versie opnieuw om verder te gaan. Je projecten zijn bewaard.',
+  'start.backup': 'Een kopie van je gegevens van vóór de update staat hier: {file}',
   'start.failed.no_shell': 'Open TrendKnip via de app, niet in een browser.',
 
   'updates.installed': 'Geïnstalleerde versie: {version}',

@@ -15,9 +15,18 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from .. import paths
-from .schema import SCHEMA_VERSION, migrate
+from .schema import SCHEMA_VERSION, NewerDataError, last_usable_backup, migrate
 
-__all__ = ["SCHEMA_VERSION", "connect", "connection", "init", "migrate", "reset_connections"]
+__all__ = [
+    "SCHEMA_VERSION",
+    "NewerDataError",
+    "connect",
+    "connection",
+    "init",
+    "last_usable_backup",
+    "migrate",
+    "reset_connections",
+]
 
 _local = threading.local()
 
