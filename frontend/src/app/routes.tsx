@@ -2,6 +2,8 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 
 import { useSettings } from '../api/settings'
 import { Onboarding } from '../pages/Onboarding'
+import { Project } from '../pages/Project'
+import { Projects } from '../pages/Projects'
 import { Settings } from '../pages/Settings'
 import { Layout } from './Layout'
 
@@ -19,8 +21,10 @@ export function AppRoutes() {
   return (
     <Routes>
       <Route element={<Layout />}>
+        <Route path="/projects" element={<Projects />} />
+        <Route path="/projects/:jobId" element={<Project />} />
         <Route path="/settings/:section?" element={<Settings />} />
-        <Route path="*" element={<Navigate to="/settings" replace />} />
+        <Route path="*" element={<Navigate to="/projects" replace />} />
       </Route>
     </Routes>
   )

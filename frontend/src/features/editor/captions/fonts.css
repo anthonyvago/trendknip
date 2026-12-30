@@ -1,0 +1,26 @@
+/* The very files that the export uses, so letters cannot differ in width. */
+@font-face {
+  font-family: 'Caption Anton';
+  src: url('../../../../../backend/trendknip/assets/fonts/Anton-Regular.ttf') format('truetype');
+  font-weight: 400;
+}
+@font-face {
+  font-family: 'Caption Inter';
+  src: url('../../../../../backend/trendknip/assets/fonts/Inter-Regular.ttf') format('truetype');
+  font-weight: 400;
+}
+@font-face {
+  font-family: 'Caption Inter';
+  src: url('../../../../../backend/trendknip/assets/fonts/Inter-Bold.ttf') format('truetype');
+  font-weight: 700;
+}
+@font-face {
+  font-family: 'Caption Archivo';
+  src: url('../../../../../backend/trendknip/assets/fonts/Archivo-Regular.ttf') format('truetype');
+  font-weight: 400;
+}
+@font-face {
+  font-family: 'Caption Archivo';
+  src: url('../../../../../backend/trendknip/assets/fonts/Archivo-Bold.ttf') format('truetype');
+  font-weight: 700;
+}
