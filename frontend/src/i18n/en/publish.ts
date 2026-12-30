@@ -100,7 +100,7 @@ const publish = {
   'publish.tiktok.method.DIRECT_POST': 'Directly to your profile',
   'publish.tiktok.method.UPLOAD': 'To your TikTok app, finish it there',
   'publish.tiktok.method.help':
-    'Finish the post in the TikTok app within 24 hours. You also choose there who sees it.',
+    'The video arrives in the TikTok app without your text. Finish the post there within 24 hours and choose who sees it.',
   'publish.tiktok.privacy': 'Who can see the video?',
   'publish.tiktok.privacy.SELF_ONLY': 'Only you',
   'publish.tiktok.privacy.MUTUAL_FOLLOW_FRIENDS': 'Friends',
@@ -157,14 +157,15 @@ const publish = {
   'publish.problems': '{count} things still need attention. Nothing has been sent.',
   'publish.problems.one': 'One thing still needs attention. Nothing has been sent.',
   'publish.problem.unknown': 'Something is not right here. Check this post.',
-  'publish.problem.not_exported': 'Export this clip first.',
+  'publish.problem.not_exported':
+    'Export this clip first, or again if you changed it.',
   'publish.problem.clip_not_approved': 'Approve this clip in your project first.',
   'publish.problem.file_too_large':
     'The file is too large, at most {limit}. Make the clip shorter and export it again.',
   'publish.problem.rights_required':
     'You have not said yet whether you may use this video. Do that in the project first.',
   'publish.problem.attribution_required':
-    'Attribution is required for Creative Commons. Name the maker and the license.',
+    'Attribution is required here. Name at least the maker.',
   'publish.problem.own_contribution_required': 'Fill in what you add yourself.',
   'publish.problem.text_too_long': 'Too long for {channel}: at most {limit} characters.',
   'publish.problem.title_required': '{channel} needs a title.',
@@ -175,6 +176,10 @@ const publish = {
   'publish.problem.date_required': 'Choose a date and a time.',
   'publish.problem.date_skipped':
     'This time does not exist, because the clock moves forward an hour. Choose another time.',
+  'publish.problem.date_too_far':
+    'Choose a moment within a year.',
+  'publish.problem.attribution_not_shown':
+    'Your required attribution is not visible this way. Choose another option.',
   'publish.problem.channel_disabled': '{channel} cannot be used now. Check the channel in Postiz.',
   'publish.problem.channel_unsupported': 'TrendKnip cannot post to {channel} yet.',
   'publish.problem.duplicate':
@@ -208,21 +213,39 @@ const publish = {
   'publish.post.open': 'Open post',
   'publish.post.open.failed': 'Opening does not work. Copy this address to your browser: {url}',
   'publish.post.retry.help':
-    'You will not get a duplicate post. TrendKnip only continues with what has not worked yet.',
+    'TrendKnip continues with what has not worked yet and first checks whether the post is already in Postiz. If that is not certain, we ask you.',
   'publish.post.retry.from': 'This is possible again from {moment}.',
   'publish.post.details': 'Message from Postiz or the platform',
   'publish.post.delete': 'Delete',
   'publish.post.delete.label': 'Delete the post on {channel}',
   'publish.unknown.text':
-    'The connection dropped while sending. The post may already be in Postiz or on {channel}. TrendKnip does not send it again by itself, because it could then appear twice.',
-  'publish.unknown.choice': 'Look in Postiz and on {channel} first. Then choose what is right.',
+    'It is not certain whether this post arrived, for example because the connection dropped. It may already be in Postiz or on {channel}. TrendKnip does not send it again by itself, because it could then appear twice.',
+  'publish.unknown.choice':
+    'Look in Postiz and on {channel} first. If it is already there, TrendKnip takes over the status or only removes it from this list. What is planned in Postiz stays planned.',
   'publish.unknown.check': 'Ask for the status again',
   'publish.unknown.missing': 'It is not there, send again',
-  'publish.unknown.there': 'It is already there, remove from this list',
-  'publish.unknown.confirm.title': 'Are you sure it is not there?',
-  'publish.unknown.confirm.text':
+  'publish.unknown.there':
+    'It is already there',
+  'publish.unknown.still':
+    'Postiz gives no certainty yet. Right after sending, that can still change. Ask for the status again in two minutes.',
+  'publish.risk.unknown.title':
+    'Are you sure it is not there?',
+  'publish.risk.unknown.text':
     'If the post is already in Postiz or on {channel} after all, it will be there twice.',
-  'publish.unknown.confirm.action': 'Send again',
+  'publish.risk.unknown.action':
+    'It is not there',
+  'publish.risk.missing.title':
+    'Make the post again?',
+  'publish.risk.missing.text':
+    'This post was in Postiz, but is gone. Usually someone deleted it. If it was already online on {channel}, it will be there twice.',
+  'publish.risk.missing.action':
+    'Make it again',
+  'publish.risk.late.text':
+    'The planned moment has passed. The post therefore goes online on {channel} right away.',
+  'publish.risk.now.text':
+    'You wanted to publish this post right away earlier. If you continue, it goes online on {channel} now.',
+  'publish.post.show_other':
+    'View the other post',
   'publish.delete.title': 'Delete this post?',
   'publish.delete.waiting':
     'The post for {channel} disappears from TrendKnip and from Postiz. It will not be published.',
@@ -232,8 +255,9 @@ const publish = {
     'The post only disappears from this calendar. It stays online on {channel}. Delete it there yourself if you want to.',
   'publish.delete.failed': 'The post for {channel} disappears from this list. Your clip is kept.',
   'publish.delete.local.help':
-    'You can also remove it only from TrendKnip. What is already in Postiz stays there and can still go online.',
-  'publish.delete.local': 'Remove only from TrendKnip',
+    'You can still remove the post from this list only. If it is planned in Postiz, it stays planned there and will go online on {channel}.',
+  'publish.delete.local':
+    'Remove from this list only',
 
   'publish.calendar.month': 'Month',
   'publish.calendar.week': 'Week',
@@ -259,32 +283,15 @@ const publish = {
     'Postiz cannot be reached. Check your internet connection and try again.',
   'publish.error.bad_address':
     'There is no Postiz at the address in the settings. Check the address there.',
-  'publish.error.https_required':
-    'The address of your Postiz server must start with https, otherwise others could read your key. Change it in the settings.',
-  'publish.error.no_subscription':
-    'Your Postiz account has no subscription that works with TrendKnip. Check this in Postiz.',
-  'publish.error.postiz_error': 'Postiz has a problem right now. Try again later.',
-  'publish.error.rate_limited':
-    'Postiz does not accept new posts for a while, because many were sent shortly after each other.',
-  'publish.error.plan_limit':
-    'You reached the maximum of your Postiz subscription. Delete posts in Postiz or change your subscription.',
-  'publish.error.postiz_refused':
-    'Postiz refused this post. Read the message below and prepare a new post if needed.',
-  'publish.error.platform_failed':
-    'The platform did not publish this post. Read the message below. Often you have to reconnect the channel in Postiz.',
-  'publish.error.remote_missing': 'This post is no longer in Postiz. It was deleted there.',
-  'publish.error.interrupted':
-    'The app was closed before the post was sent. Nothing has been published.',
   'publish.error.date_in_past':
-    'The chosen moment passed before the post was ready. Prepare a new post with a later time.',
-  'publish.error.not_exported':
-    'The file of this clip is gone. Export the clip again and try once more.',
-  'publish.error.file_too_large':
-    'The file is too large for Postiz. Make the clip shorter and prepare a new post.',
+    'The chosen moment passed before the post was ready. Nothing has been published.',
   'publish.error.busy': 'This post is being sent right now. Wait until that is done.',
-  'publish.error.not_failed': 'This post already worked. Sending it again is not needed.',
-  'publish.error.unknown_outcome':
-    'It is not certain whether this post is already in Postiz. Look there first.',
+  'publish.error.internal':
+    'Something went wrong in the app before the post was sent. Nothing has been published.',
+  'publish.error.already_published':
+    'This post is online by now. You can only remove it on the platform itself.',
+  'publish.error.duplicate':
+    'This clip is already prepared for this channel or is being sent right now. So this post is not sent again.',
 }
 
 export default publish

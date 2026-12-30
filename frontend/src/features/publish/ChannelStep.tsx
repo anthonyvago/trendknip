@@ -51,7 +51,7 @@ export function ChannelStep({
       )}
       <PublishError error={channels.error}>
         <Button onClick={() => void channels.refetch()}>{t('publish.retry')}</Button>
-        <Link to="/settings" className="btn btn-quiet">
+        <Link to="/settings/postiz" className="btn btn-quiet">
           {t('publish.connect.action')}
         </Link>
       </PublishError>

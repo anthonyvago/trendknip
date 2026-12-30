@@ -7,13 +7,13 @@ import { useI18n } from '../../i18n'
 import { usePublishErrorText } from './parts'
 
 /** Save the clip as a file, or find the file that is already there. */
-function ClipFile({ clip }: { clip: ApprovedClip }) {
+function ClipFile({ clip, outdated }: { clip: ApprovedClip; outdated: boolean }) {
   const { t } = useI18n()
   const errorText = usePublishErrorText()
   const exporting = useExportClip()
   const file = clip.exports.find(({ exists }) => exists)
 
-  if (file)
+  if (file && !outdated)
     return (
       <Button
         variant="quiet"
@@ -26,7 +26,7 @@ function ClipFile({ clip }: { clip: ApprovedClip }) {
   return (
     <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
       <span role="status" className={`text-xs ${exporting.error ? 'text-bad' : 'text-muted'}`}>
-        {exporting.error ? errorText(exporting.error) : t('publish.export.none')}
+        {exporting.error ? errorText(exporting.error) : !file && t('publish.export.none')}
       </span>
       <Button
         aria-label={t('publish.export.action.label', { title: clip.title })}
@@ -45,11 +45,14 @@ export function ClipRow({
   checked,
   onToggle,
   problem,
+  outdated = false,
 }: {
   clip: ApprovedClip
   checked?: boolean
   onToggle?: () => void
   problem?: string
+  /** The file was made before the last change to the clip. */
+  outdated?: boolean
 }) {
   const { t } = useI18n()
   const details = (
@@ -85,7 +88,7 @@ export function ClipRow({
           <div className="flex min-w-60 flex-1 items-center gap-3">{details}</div>
         )}
         <div className="ml-auto">
-          <ClipFile clip={clip} />
+          <ClipFile clip={clip} outdated={outdated} />
         </div>
       </div>
       {problem && <p className="text-xs text-bad">{problem}</p>}

@@ -66,6 +66,7 @@ export function ClipStep({
                   update(({ clipIds }) => ({ clipIds: toggled(clipIds, clip.id) }))
                 }}
                 problem={problem && problemText(problem)}
+                outdated={problem?.code === 'not_exported'}
               />
             )
           })}

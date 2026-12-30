@@ -1,100 +1,56 @@
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
+
+import { api } from './helpers/backend'
+import { answerClipRoutes } from './helpers/clip-routes'
 
 /*
- * The publish API is the stand-in from backend/tests/e2e_publish.py. The clips
- * belong to other screens, so they are answered here.
+ * The app is real up to the address of Postiz, where a local stand-in answers
+ * (backend/tests/fake_postiz.py). `/api/test/publish` prepares it and shows what
+ * arrived there (backend/tests/e2e_seed_publish.py).
  */
 const ZONE = 'Europe/Amsterdam'
 test.use({ timezoneId: ZONE, locale: 'nl-NL' })
 
-const clip = (id: string, jobId: string, title: string, exported = true) => ({
-  id,
-  job_id: jobId,
-  rank: 1,
-  start_s: 12,
-  end_s: 54,
-  duration_s: 42,
-  title,
-  status: 'kept',
-  exports: exported ? [{ id: `export-${id}`, path: `/exports/${id}.mp4`, exists: true }] : [],
-})
-const job = (id: string, title: string, basis: string) => ({
-  id,
-  status: 'done',
-  clip_count: 1,
-  thumbnail_url: '/media/thumb.svg',
-  source: { title, rights: { basis, attribution: '' } },
-})
+const KEY = '/settings/secrets/postiz_api_key'
 
-const answers = (exported: Set<string>): Record<string, unknown> => ({
-  '/api/jobs': [
-    job('own', 'Werkbank bouwen, deel 1', 'own'),
-    job('other', 'Open Atelier: hout kiezen', 'creative_commons'),
-  ],
-  '/api/jobs/own/clips': [
-    clip('bench', 'own', 'Zo werkt een goede werkbank'),
-    clip('publish-todo', 'own', 'Drie fouten met houtlijm', exported.has('publish-todo')),
-    clip('todo-file', 'own', 'Schuren zonder stof', exported.has('todo-file')),
-    { ...clip('no', 'own', 'Niet goedgekeurd'), status: 'candidate' },
-  ],
-  '/api/jobs/other/clips': [clip('cc', 'other', 'Welk hout kies je?')],
-  '/api/jobs/own/media': { video_url: '/media/source.mp4' },
-  '/api/jobs/other/media': { video_url: '/media/source.mp4' },
-  '/api/exports/tasks': [{ id: 'task', status: 'done', error_code: null }],
-})
-
-const THUMBNAIL =
-  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 9"><rect width="16" height="9" fill="#57708c"/><circle cx="8" cy="5" r="2.5" fill="#c9d6e2"/></svg>'
-
-const api = async (page: Page, method: string, path: string, data?: unknown) => {
-  const offset = Number(process.env.TK_PORT_OFFSET ?? 0)
-  return page.request.fetch(`http://127.0.0.1:${8737 + offset}/api${path}`, {
-    method,
-    data,
-    headers: { 'X-TrendKnip-Token': 'dev-token-not-secret' },
-  })
+interface InPostiz {
+  posts: { channel: string; state: string; date: string; text: string; settings: string }[]
+  uploads: number
 }
-
-const connect = (page: Page) =>
-  api(page, 'PUT', '/settings/secrets/postiz_api_key', { value: 'test-key' })
+const inPostiz = (page: Page) => api<InPostiz>(page, 'GET', '/test/publish')
+const states = async (page: Page) =>
+  (await inPostiz(page)).posts.map(({ channel, state }) => `${channel} ${state}`)
+const cut = (page: Page, call: string, phase: 'received' | 'handled') =>
+  api(page, 'POST', '/test/publish/cut', { call, phase })
 
 test.beforeEach(async ({ page }) => {
-  const exported = new Set<string>()
-  await page.route(/\/(api\/(jobs|clips|exports)|media)\b/, async (route) => {
-    const request = route.request()
-    const path = new URL(request.url()).pathname
-    const headers = { 'access-control-allow-origin': '*' }
-    if (request.method() === 'OPTIONS') return route.continue()
-    if (path === '/media/thumb.svg')
-      return route.fulfill({ body: THUMBNAIL, contentType: 'image/svg+xml', headers })
-    if (path.endsWith('/export')) {
-      const id = path.split('/').at(-2)!
-      exported.add(id)
-      if (id === 'publish-todo') return route.continue()
-      const task = { id: 'task', status: 'running', error_code: null }
-      return route.fulfill({ status: 202, json: task, headers })
-    }
-    const answer = answers(exported)[path]
-    return answer ? route.fulfill({ json: answer, headers }) : route.fulfill({ status: 404, headers })
-  })
-
-  await connect(page)
+  await answerClipRoutes(page)
+  await api(page, 'POST', '/test/publish')
+  await api(page, 'PUT', KEY, { value: 'test-key-0123456789' })
   await api(page, 'PUT', '/settings', { general: { language: 'nl' } })
-  const everything = 'from=2000-01-01T00:00:00%2B00:00&to=2100-01-01T00:00:00%2B00:00'
-  const posts = (await (await api(page, 'GET', `/publish/calendar?${everything}`)).json()) as {
-    id: string
-  }[]
-  for (const { id } of posts) await api(page, 'DELETE', `/publish/${id}?confirmed=true`)
+})
+
+// Leaves nothing behind for the tests of other screens.
+test.afterEach(async ({ page }) => {
+  await api(page, 'DELETE', '/test/publish')
+  await api(page, 'DELETE', KEY)
 })
 
 const plan = (page: Page) => page.getByRole('complementary', { name: 'Wat gaat er gebeuren' })
 const card = (page: Page, channel: string) =>
   page.getByRole('article', { name: new RegExp(`, ${channel}$`) })
-const channel = (page: Page, name: string) => page.getByRole('checkbox', { name })
+const status = (page: Page, channel: string) =>
+  card(page, channel).getByRole('status').first()
+const calendarDay = (page: Page) => page.getByRole('gridcell', { selected: true })
 
 /** `days` from now in the time zone of the test, as the date field wants it. */
 const dateIn = (days: number) =>
   new Intl.DateTimeFormat('sv-SE', { timeZone: ZONE }).format(Date.now() + days * 86_400_000)
+
+async function open(page: Page, clips: string, ...channels: string[]) {
+  await page.goto(`/#/publish?clips=${clips}`)
+  for (const name of channels) await page.getByRole('checkbox', { name }).check()
+}
 
 async function schedule(page: Page, day: string, time: string) {
   await plan(page).getByRole('radio', { name: 'Inplannen' }).check()
@@ -102,115 +58,115 @@ async function schedule(page: Page, day: string, time: string) {
   await plan(page).getByLabel('Tijd').fill(time)
 }
 
-async function expectNoSidewaysScrolling(area: Locator) {
-  expect(await area.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0)
+async function postNow(page: Page, action: string) {
+  await plan(page).getByRole('radio', { name: 'Nu plaatsen' }).check()
+  await plan(page).getByRole('button', { name: action }).click()
+  await page.getByRole('dialog').getByRole('button', { name: action }).click()
 }
 
-test('explains Postiz and still saves files when it is not connected', async ({ page }) => {
-  await api(page, 'DELETE', '/settings/secrets/postiz_api_key')
+async function expectNoSidewaysScrolling(page: Page) {
+  const main = page.getByRole('main')
+  expect(await main.evaluate((area) => area.scrollWidth - area.clientWidth)).toBe(0)
+}
+
+test('explains Postiz and still saves files without a key', async ({ page }) => {
+  await api(page, 'DELETE', KEY)
   await page.goto('/')
   await page.getByRole('link', { name: 'Publiceren' }).click()
 
   await expect(page.getByText('Koppel eerst Postiz')).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Postiz instellen' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Postiz instellen' })).toHaveAttribute(
+    'href',
+    '#/settings/postiz',
+  )
   await expect(page.getByRole('link', { name: 'Kalender' })).toBeHidden()
 
-  await page.getByRole('button', { name: 'Schuren zonder stof exporteren' }).click()
+  await page.getByRole('button', { name: 'Drie fouten met houtlijm exporteren' }).click()
   await expect(
-    page.getByRole('button', { name: 'Bestand van Schuren zonder stof tonen' }),
+    page.getByRole('button', { name: 'Bestand van Drie fouten met houtlijm tonen' }),
   ).toBeVisible()
 })
 
-test('prepares a draft by default, with its own text for one channel', async ({ page }) => {
-  await page.goto('/#/publish?clips=bench')
+test('says what to do when Postiz refuses the key', async ({ page }) => {
+  await api(page, 'PUT', KEY, { value: 'an-old-key' })
+  await open(page, 'publish-bench')
+  await expect(page.getByRole('alert')).toContainText('Postiz accepteert je sleutel niet.')
+  await expect(page.getByRole('alert').getByRole('link')).toHaveAttribute(
+    'href',
+    '#/settings/postiz',
+  )
 
+  await api(page, 'PUT', KEY, { value: 'test-key-0123456789' })
+  await page.getByRole('button', { name: 'Opnieuw proberen' }).click()
+  await expect(page.getByRole('checkbox', { name: 'Mijn kanaal' })).toBeEnabled()
+})
+
+test('prepares a draft for two channels, one with its own text', async ({ page }) => {
+  await open(page, 'publish-bench')
   await expect(page.getByRole('checkbox', { name: /goede werkbank/ })).toBeChecked()
   await expect(page.getByText('Niet goedgekeurd')).toBeHidden()
-  await expect(channel(page, 'Werkplaats Facebook')).toBeDisabled()
+  await expect(page.getByRole('checkbox', { name: 'Oude pagina' })).toBeDisabled()
   await expect(page.getByText('Opnieuw verbinden nodig')).toBeVisible()
   await expect(page.getByText('TrendKnip kan nog niet op threads plaatsen')).toBeVisible()
 
-  await channel(page, 'Werkplaats TV').check()
-  await channel(page, '@werkplaats').check()
+  await page.getByRole('checkbox', { name: 'Mijn kanaal' }).check()
+  await page.getByRole('checkbox', { name: 'mijntiktok' }).check()
   await expect(plan(page).getByRole('radio', { name: 'Concept' })).toBeChecked()
   await expect(plan(page)).toContainText('Alleen jij (privé)')
 
   const shared = page.getByLabel('Tekst', { exact: true }).first()
-  await expect(shared).toHaveValue('Voorstel voor youtube.')
-  await expect(page.getByLabel('Hashtags').first()).toHaveValue('#werkplaats #hout #tips')
-  await page.getByRole('button', { name: '#zelfmaken toevoegen' }).click()
-  await shared.fill('Bouw je eigen werkbank.')
-
-  await page.getByRole('button', { name: 'Tekst voor @werkplaats aanpassen' }).click()
-  await page.getByRole('button', { name: 'Voorstel voor TikTok invullen' }).click()
-  await expect(page.getByLabel('Tekst', { exact: true }).nth(1)).toHaveValue(
-    'Voorstel voor tiktok.',
-  )
   await expect(shared).toHaveValue('Bouw je eigen werkbank.')
+  await expect(page.getByLabel('Hashtags').first()).toHaveValue('#werkbank')
+  await page.getByLabel('Hashtags').first().fill('hout <b>werkbank')
 
-  const sent = page.waitForRequest(
-    (request) => request.url().endsWith('/api/publish') && request.method() === 'POST',
-  )
+  await page.getByRole('button', { name: 'Tekst voor mijntiktok aanpassen' }).click()
+  await page.getByRole('button', { name: 'Voorstel voor TikTok invullen' }).click()
+  // TikTok has no title, so its suggestion starts with it.
+  const own = page.getByLabel('Tekst', { exact: true }).nth(1)
+  await expect(own).toHaveValue('Zo werkt een goede werkbank\n\nBouw je eigen werkbank.')
+  await own.fill('Maten & tips: 2 < 3 👍')
+  await page.getByLabel('Hashtags').nth(1).fill('')
+
   await page.getByRole('button', { name: '2 concepten klaarzetten' }).click()
-  expect((await sent).postDataJSON()).toEqual({
-    mode: 'draft',
-    items: [
-      {
-        clip_id: 'bench',
-        integration_id: 'yt',
-        content: 'Bouw je eigen werkbank.\n\n#werkplaats #hout #tips #zelfmaken',
-        title: 'Zo werkt een goede werkbank',
-        settings: { type: 'private' },
-      },
-      {
-        clip_id: 'bench',
-        integration_id: 'tt',
-        content: 'Voorstel voor tiktok.\n\n#werkplaats #hout #tips',
-        settings: {
-          privacy_level: 'SELF_ONLY',
-          comment: false,
-          duet: false,
-          stitch: false,
-          brand_organic_toggle: false,
-          brand_content_toggle: false,
-          content_posting_method: 'DIRECT_POST',
-        },
-      },
-    ],
-  })
-
   await expect(page.getByText('Alles is gelukt.')).toBeVisible()
-  await expect(card(page, 'Werkplaats TV')).toContainText('Er is niets online geplaatst')
+  await expect(card(page, 'Mijn kanaal')).toContainText('Er is niets online geplaatst')
 
-  await page.getByRole('button', { name: 'Bericht op @werkplaats verwijderen' }).click()
-  const dialog = page.getByRole('dialog', { name: 'Bericht verwijderen?' })
-  await dialog.getByRole('button', { name: 'Verwijderen' }).click()
-  await expect(dialog).toContainText('Postiz is niet bereikbaar.')
-  await dialog.getByRole('button', { name: 'Alleen uit TrendKnip halen' }).click()
-  await expect(card(page, '@werkplaats')).toBeHidden()
-  await expect(card(page, 'Werkplaats TV')).toBeVisible()
+  const { posts, uploads } = await inPostiz(page)
+  expect(uploads).toBe(1)
+  expect(posts.map(({ channel, state, text }) => ({ channel, state, text }))).toEqual([
+    {
+      channel: 'ch-youtube',
+      state: 'DRAFT',
+      text: 'Bouw je eigen werkbank.\n\n#hout #bwerkbank',
+    },
+    { channel: 'ch-tiktok', state: 'DRAFT', text: 'Maten & tips: 2 < 3 👍' },
+  ])
+  expect(JSON.parse(posts[0]!.settings)).toMatchObject({
+    title: 'Zo werkt een goede werkbank',
+    type: 'private',
+  })
+  expect(JSON.parse(posts[1]!.settings)).toMatchObject({
+    privacy_level: 'SELF_ONLY',
+    comment: false,
+    duet: false,
+    stitch: false,
+  })
 })
 
 test('shows every problem next to its field before anything is sent', async ({ page }) => {
-  await page.goto('/#/publish?clips=publish-todo,cc')
-  await channel(page, 'Werkplaats TV').check()
-  await channel(page, '@werkplaats').check()
+  await open(page, 'publish-glue,publish-wood', 'Mijn kanaal', 'mijntiktok')
 
-  const hout = page.getByRole('article', { name: 'Welk hout kies je?' })
-  await expect(hout.getByLabel('Bronvermelding')).toHaveValue('Bron: Open Atelier, CC BY')
-  await expect(hout.getByLabel('Tekst', { exact: true })).toHaveValue('Voorstel voor youtube.')
-  await hout.getByLabel('Bronvermelding').fill('')
+  const wood = page.getByRole('article', { name: 'Welk hout kies je?' })
+  await expect(wood.getByLabel('Bronvermelding')).toHaveValue('Bron: Open Atelier, CC BY')
+  await expect(wood.getByLabel('Tekst', { exact: true })).toHaveValue('Eiken of vuren?')
+  await wood.getByLabel('Bronvermelding').fill('')
 
-  const lijm = page.getByRole('article', { name: 'Drie fouten met houtlijm' })
-  await lijm.getByLabel('Titel').fill('')
-  await lijm.getByLabel('Tekst', { exact: true }).fill('a'.repeat(2100))
-  await expect(lijm).toContainText('Te lang voor @werkplaats: maximaal 2.000 tekens.')
-  await lijm.getByLabel('Tekst', { exact: true }).fill('Kort.')
+  const glue = page.getByRole('article', { name: 'Drie fouten met houtlijm' })
+  await glue.getByLabel('Titel').fill('')
+  await glue.getByLabel('Tekst', { exact: true }).fill('a'.repeat(2100))
+  await expect(glue).toContainText('Te lang voor mijntiktok: maximaal 2.000 tekens.')
+  await glue.getByLabel('Tekst', { exact: true }).fill('2 < 3')
 
-  let published = false
-  page.on('request', (request) => {
-    published ||= request.url().endsWith('/api/publish') && request.method() === 'POST'
-  })
   await plan(page).getByRole('radio', { name: 'Inplannen' }).check()
   await page.getByRole('button', { name: '4 berichten inplannen' }).click()
   await expect(plan(page).getByLabel('Datum')).toBeFocused()
@@ -220,83 +176,46 @@ test('shows every problem next to its field before anything is sent', async ({ p
   await expect(plan(page)).toContainText('Dit moment is al voorbij')
   await schedule(page, dateIn(2), '12:00')
 
-  await expect(plan(page)).toContainText('Nog 4 punten te regelen. Er is niets verstuurd.')
-  await expect(page.getByText('Exporteer deze clip eerst.').first()).toBeVisible()
-  await expect(lijm).toContainText('Werkplaats TV heeft een titel nodig.')
-  await expect(hout).toContainText('Bronvermelding is verplicht bij Creative Commons.')
-  await expect(page.getByLabel('Wat voeg je zelf toe?')).toHaveAttribute('aria-invalid', 'true')
+  await expect(plan(page)).toContainText('Nog 5 punten te regelen. Er is niets verstuurd.')
+  await expect(page.getByText('Exporteer deze clip eerst').first()).toBeVisible()
+  await expect(glue).toContainText('Mijn kanaal heeft een titel nodig.')
+  await expect(glue).toContainText('Mijn kanaal accepteert de tekens < en > niet.')
+  await expect(wood).toContainText('Bronvermelding is hier verplicht.')
+  const contribution = page.getByLabel('Wat voeg je zelf toe?')
+  await expect(contribution).toHaveAttribute('aria-invalid', 'true')
 
   await page.getByRole('button', { name: 'Drie fouten met houtlijm exporteren' }).click()
-  await lijm.getByLabel('Titel').fill('Drie fouten met houtlijm')
-  await hout.getByLabel('Bronvermelding').fill('Bron: Open Atelier')
-  await page.getByLabel('Wat voeg je zelf toe?').fill('Mijn commentaar bij elke stap.')
+  await glue.getByLabel('Titel').fill('Drie fouten met houtlijm')
+  await glue.getByLabel('Tekst', { exact: true }).fill('Kort.')
+  await wood.getByLabel('Bronvermelding').fill('Bron: Open Atelier')
+  await contribution.fill('Mijn commentaar bij elke stap.')
   await expect(plan(page).getByRole('alert')).toBeHidden()
   await expect(page.locator('[aria-invalid="true"]')).toHaveCount(0)
-  expect(published).toBe(false)
-})
+  expect(await inPostiz(page)).toEqual({ posts: [], uploads: 0 })
 
-test('posts now only after naming the channels, and keeps the others when one fails', async ({
-  page,
-}) => {
-  await page.goto('/#/publish?clips=bench')
-  await channel(page, 'Werkplaats TV').check()
-  await channel(page, 'werkplaats.foto').check()
-  await channel(page, 'Werkplaats BV').check()
-  await page.getByLabel('Wie kan de video zien?').selectOption('Iedereen (openbaar)')
-  await plan(page).getByRole('radio', { name: 'Nu plaatsen' }).check()
-
-  const submit = plan(page).getByRole('button', { name: '3 berichten nu plaatsen' })
-  await submit.click()
-  const dialog = page.getByRole('dialog', { name: 'Nu online plaatsen?' })
-  await expect(dialog).toContainText('Werkplaats TV · YouTube')
-  await expect(dialog).toContainText('Iedereen (openbaar)')
-  await expect(dialog).toContainText('werkplaats.foto · Instagram')
-  // Enter without reading must not post anything.
-  await expect(dialog.getByRole('button', { name: 'Terug' })).toBeFocused()
-  await page.keyboard.press('Enter')
-  await expect(dialog).toBeHidden()
-
-  await submit.click()
-  await dialog.getByRole('button', { name: '3 berichten nu plaatsen' }).click()
-
-  await expect(page.getByText('2 berichten zijn niet gelukt.')).toBeVisible()
-  await expect(card(page, 'Werkplaats TV')).toContainText('Onderweg')
-
-  const instagram = card(page, 'werkplaats.foto')
-  await expect(instagram).toContainText('Postiz heeft dit bericht geweigerd')
-  await expect(instagram).toContainText('Je krijgt geen dubbel bericht')
-  await instagram.getByText('Melding van Postiz of het platform').click()
-  await expect(instagram).toContainText('Media type is not allowed')
-  await instagram.getByRole('button', { name: 'Opnieuw proberen' }).click()
-  await expect(instagram.getByRole('status')).toHaveText('Onderweg')
-
-  const linkedin = card(page, 'Werkplaats BV')
-  await expect(linkedin.getByRole('status')).toHaveText('Onduidelijk')
-  await expect(linkedin.getByRole('button', { name: 'Opnieuw proberen' })).toBeHidden()
-  await linkedin.getByRole('button', { name: 'Het staat er niet, opnieuw versturen' }).click()
-  const sure = page.getByRole('dialog', { name: 'Weet je zeker dat het er niet staat?' })
-  await sure.getByRole('button', { name: 'Opnieuw versturen' }).click()
-  await expect(linkedin.getByRole('status')).toHaveText('Onderweg')
+  await page.getByRole('button', { name: '4 berichten inplannen' }).click()
   await expect(page.getByText('Alles is gelukt.')).toBeVisible()
+  const { posts, uploads } = await inPostiz(page)
+  expect(uploads).toBe(2)
+  expect(posts.filter(({ text }) => text.includes('Bron: Open Atelier'))).toHaveLength(2)
 })
 
 test('schedules in local time and shows it in the calendar', async ({ page }) => {
-  await page.goto('/#/publish?clips=bench')
-  await channel(page, 'Werkplaats TV').check()
+  await open(page, 'publish-bench', 'Mijn kanaal')
   await schedule(page, dateIn(3), '18:05')
   await expect(plan(page)).toContainText(/Online op .* om 18:05/)
   await expect(plan(page)).toContainText(ZONE)
-
-  const sent = page.waitForRequest((request) => request.url().endsWith('/api/publish'))
   await page.getByRole('button', { name: 'Bericht inplannen' }).click()
-  const { scheduled_at: moment } = (await sent).postDataJSON() as { scheduled_at: string }
-  const local = new Date(moment).toLocaleString('sv-SE', { timeZone: ZONE })
-  expect(local).toBe(`${dateIn(3)} 18:05:00`)
+  await expect(card(page, 'Mijn kanaal')).toContainText('Gaat online op')
 
-  await expect(card(page, 'Werkplaats TV')).toContainText('Gaat online op')
+  const [post] = (await inPostiz(page)).posts
+  expect(post?.state).toBe('QUEUE')
+  expect(new Date(post!.date).toLocaleString('sv-SE', { timeZone: ZONE })).toBe(
+    `${dateIn(3)} 18:05:00`,
+  )
+
   await page.getByRole('button', { name: 'Bekijk in de kalender' }).click()
-
-  const chosen = page.getByRole('gridcell', { selected: true })
+  const chosen = calendarDay(page)
   await expect(chosen).toContainText('18:05')
   await expect(chosen).toHaveAccessibleName(/, 1 bericht$/)
 
@@ -304,46 +223,193 @@ test('schedules in local time and shows it in the calendar', async ({ page }) =>
   await page.keyboard.press('ArrowLeft')
   await expect(chosen).toBeFocused()
   await expect(chosen).toHaveAccessibleName(/, 0 berichten$/)
-  await expect(card(page, 'Werkplaats TV')).toBeHidden()
+  await expect(card(page, 'Mijn kanaal')).toBeHidden()
   await page.keyboard.press('ArrowRight')
-  await expect(card(page, 'Werkplaats TV')).toBeVisible()
+  await expect(card(page, 'Mijn kanaal')).toBeVisible()
 
   await page.getByRole('button', { name: 'Week' }).click()
   await expect(page.getByRole('gridcell')).toHaveCount(7)
   await expect(chosen).toContainText('Zo werkt een goede werkbank')
 
-  await page.getByRole('button', { name: 'Bericht op Werkplaats TV verwijderen' }).click()
+  await page.getByRole('button', { name: 'Bericht op Mijn kanaal verwijderen' }).click()
   const dialog = page.getByRole('dialog', { name: 'Bericht verwijderen?' })
   await expect(dialog).toContainText('Het wordt niet geplaatst.')
   await dialog.getByRole('button', { name: 'Verwijderen' }).click()
-  await expect(card(page, 'Werkplaats TV')).toBeHidden()
+  await expect(card(page, 'Mijn kanaal')).toBeHidden()
   await expect(chosen).toHaveAccessibleName(/, 0 berichten$/)
+  expect(await states(page)).toEqual([])
+})
+
+test('removes a post only here when Postiz cannot be asked', async ({ page }) => {
+  await open(page, 'publish-bench', 'Mijn bedrijf')
+  await page.getByRole('button', { name: 'Concept klaarzetten' }).click()
+  await expect(status(page, 'Mijn bedrijf')).toHaveText('Concept')
+
+  await cut(page, 'DELETE /posts', 'received')
+  await page.getByRole('button', { name: 'Bericht op Mijn bedrijf verwijderen' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Bericht verwijderen?' })
+  await dialog.getByRole('button', { name: 'Verwijderen' }).click()
+  await expect(dialog).toContainText('Postiz is niet bereikbaar.')
+  await expect(dialog).toContainText('blijft het daar gepland')
+  await dialog.getByRole('button', { name: 'Alleen uit deze lijst halen' }).click()
+  await expect(card(page, 'Mijn bedrijf')).toBeHidden()
+  expect(await states(page)).toEqual(['ch-linkedin DRAFT'])
+})
+
+test('posts now only after naming the channels', async ({ page }) => {
+  await open(page, 'publish-bench', 'Mijn kanaal', 'mijn.insta')
+  await page.getByLabel('Wie kan de video zien?').selectOption('Iedereen (openbaar)')
+  await plan(page).getByRole('radio', { name: 'Nu plaatsen' }).check()
+
+  const submit = plan(page).getByRole('button', { name: '2 berichten nu plaatsen' })
+  await submit.click()
+  const dialog = page.getByRole('dialog', { name: 'Nu online plaatsen?' })
+  await expect(dialog).toContainText('Mijn kanaal · YouTube')
+  await expect(dialog).toContainText('Iedereen (openbaar)')
+  await expect(dialog).toContainText('mijn.insta · Instagram')
+  // Enter without reading must not post anything.
+  await expect(dialog.getByRole('button', { name: 'Terug' })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(dialog).toBeHidden()
+  expect(await inPostiz(page)).toEqual({ posts: [], uploads: 0 })
+
+  await submit.click()
+  await dialog.getByRole('button', { name: '2 berichten nu plaatsen' }).click()
+  await expect(page.getByText('Alles is gelukt.')).toBeVisible()
+  expect(await states(page)).toEqual(['ch-youtube QUEUE', 'ch-instagram QUEUE'])
 })
 
 test('links to a published post, and works in the smallest window', async ({ page }) => {
   await page.setViewportSize({ width: 960, height: 640 })
-  await page.goto('/#/publish?clips=bench')
-  await channel(page, 'Werkplaats TV').check()
+  await open(page, 'publish-bench', 'Mijn kanaal')
   await schedule(page, dateIn(2), '17:30')
-  await expectNoSidewaysScrolling(page.getByRole('main'))
-  await plan(page).getByRole('radio', { name: 'Nu plaatsen' }).check()
-  await plan(page).getByRole('button', { name: 'Bericht nu plaatsen' }).click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Bericht nu plaatsen' }).click()
-  await expect(card(page, 'Werkplaats TV')).toContainText('Onderweg')
+  await expectNoSidewaysScrolling(page)
+  await postNow(page, 'Bericht nu plaatsen')
+  await expect(status(page, 'Mijn kanaal')).toHaveText('Onderweg')
 
+  const url = 'https://www.youtube.com/watch?v=x'
+  await api(page, 'POST', '/test/publish/release', { url })
   await page.getByRole('link', { name: 'Kalender' }).click()
-  await expect(card(page, 'Werkplaats TV').getByRole('status')).toHaveText('Geplaatst')
-  await expectNoSidewaysScrolling(page.getByRole('main'))
+  await expect(status(page, 'Mijn kanaal')).toHaveText('Geplaatst')
+  await expectNoSidewaysScrolling(page)
 
   await page.context().route('https://www.youtube.com/**', (route) => route.fulfill({ body: 'ok' }))
   const opened = page.waitForEvent('popup')
   await page.getByRole('button', { name: 'Bericht openen' }).click()
-  await expect(await opened).toHaveURL('https://www.youtube.com/shorts/x')
+  await expect(await opened).toHaveURL(url)
+
+  await page.getByRole('button', { name: 'Bericht op Mijn kanaal verwijderen' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toContainText('Op Mijn kanaal blijft het online staan.')
+  await dialog.getByRole('button', { name: 'Alleen uit deze lijst halen' }).click()
+  await expect(card(page, 'Mijn kanaal')).toBeHidden()
+  expect(await states(page)).toEqual(['ch-youtube PUBLISHED'])
+})
+
+test('keeps the other channels when one fails, and retries without a duplicate', async ({
+  page,
+}) => {
+  await api(page, 'POST', '/test/publish/refuse', { message: 'Account suspended' })
+  await open(page, 'publish-bench', 'mijn.insta', 'Mijn bedrijf')
+  await page.getByRole('button', { name: '2 concepten klaarzetten' }).click()
+
+  await expect(page.getByText('Eén bericht is niet gelukt.')).toBeVisible()
+  await expect(status(page, 'Mijn bedrijf')).toHaveText('Concept')
+  const instagram = card(page, 'mijn.insta')
+  await expect(instagram).toContainText('Postiz weigert dit bericht.')
+  await expect(instagram).toContainText('kijkt eerst of het bericht al in Postiz staat')
+  await instagram.getByText('Melding van Postiz of het platform').click()
+  await expect(instagram).toContainText('Account suspended')
+
+  await instagram.getByRole('button', { name: 'Opnieuw proberen' }).click()
+  await expect(status(page, 'mijn.insta')).toHaveText('Concept')
+  expect(await states(page)).toEqual(['ch-linkedin DRAFT', 'ch-instagram DRAFT'])
+  expect((await inPostiz(page)).uploads).toBe(1)
+})
+
+test('explains the hourly limit and continues later', async ({ page }) => {
+  await api(page, 'POST', '/test/publish/limit', { posts: 1 })
+  await open(page, 'publish-bench', 'mijn.insta', 'Mijn bedrijf')
+  await page.getByRole('button', { name: '2 concepten klaarzetten' }).click()
+
+  const linkedin = card(page, 'Mijn bedrijf')
+  await expect(linkedin).toContainText('een beperkt aantal berichten per uur')
+  await expect(linkedin).toContainText('Dat kan weer vanaf')
+  // Nothing the app says to itself is shown as if Postiz said it.
+  await expect(linkedin.getByText('Melding van Postiz')).toBeHidden()
+
+  await api(page, 'POST', '/test/publish/limit', { posts: null })
+  await linkedin.getByRole('button', { name: 'Opnieuw proberen' }).click()
+  await expect(status(page, 'Mijn bedrijf')).toHaveText('Concept')
+  expect(await states(page)).toEqual(['ch-instagram DRAFT', 'ch-linkedin DRAFT'])
+  expect((await inPostiz(page)).uploads).toBe(1)
+})
+
+test.describe('when the connection breaks while posting', () => {
+  /** The post arrived or not, and the app could not find out which. */
+  async function postIntoTheUnknown(page: Page, arrived: boolean) {
+    await cut(page, 'POST /posts', arrived ? 'handled' : 'received')
+    await cut(page, 'GET /posts', 'received')
+    await open(page, 'publish-bench', 'Mijn bedrijf')
+    await postNow(page, 'Bericht nu plaatsen')
+    await expect(status(page, 'Mijn bedrijf')).toHaveText('Onduidelijk')
+    await expect(card(page, 'Mijn bedrijf')).toContainText('dan kan het er dubbel komen')
+    await expect(
+      card(page, 'Mijn bedrijf').getByRole('button', { name: 'Opnieuw proberen' }),
+    ).toBeHidden()
+  }
+  const choose = (page: Page, choice: string) =>
+    card(page, 'Mijn bedrijf').getByRole('button', { name: choice }).click()
+
+  test('finds the post when asking again', async ({ page }) => {
+    await postIntoTheUnknown(page, true)
+    await choose(page, 'Status opnieuw opvragen')
+    await expect(status(page, 'Mijn bedrijf')).toHaveText('Onderweg')
+    expect(await states(page)).toEqual(['ch-linkedin QUEUE'])
+  })
+
+  test('says so when Postiz does not show the post', async ({ page }) => {
+    await postIntoTheUnknown(page, false)
+    await choose(page, 'Status opnieuw opvragen')
+    await expect(card(page, 'Mijn bedrijf')).toContainText('Postiz geeft nog geen zekerheid.')
+    await expect(status(page, 'Mijn bedrijf')).toHaveText('Onduidelijk')
+  })
+
+  test('never deletes a post that the user says is there', async ({ page }) => {
+    await postIntoTheUnknown(page, true)
+    await choose(page, 'Het staat er al')
+    await expect(status(page, 'Mijn bedrijf')).toHaveText('Onderweg')
+    expect(await states(page)).toEqual(['ch-linkedin QUEUE'])
+  })
+
+  test('takes it off the list when only the user can see it', async ({ page }) => {
+    await postIntoTheUnknown(page, false)
+    await choose(page, 'Het staat er al')
+    await expect(card(page, 'Mijn bedrijf')).toBeHidden()
+    expect(await states(page)).toEqual([])
+  })
+
+  test('does not send again what turns out to be there', async ({ page }) => {
+    await postIntoTheUnknown(page, true)
+    await choose(page, 'Het staat er niet, opnieuw versturen')
+    await expect(status(page, 'Mijn bedrijf')).toHaveText('Onderweg')
+    expect(await states(page)).toEqual(['ch-linkedin QUEUE'])
+  })
+
+  test('sends again after a last question, once', async ({ page }) => {
+    await postIntoTheUnknown(page, false)
+    await choose(page, 'Het staat er niet, opnieuw versturen')
+    const dialog = page.getByRole('dialog', { name: 'Weet je zeker dat het er niet staat?' })
+    await expect(dialog.getByRole('button', { name: 'Terug' })).toBeFocused()
+    expect(await states(page)).toEqual([])
+    await dialog.getByRole('button', { name: 'Het staat er niet' }).click()
+    await expect(status(page, 'Mijn bedrijf')).toHaveText('Onderweg')
+    expect(await states(page)).toEqual(['ch-linkedin QUEUE'])
+  })
 })
 
 test('keeps unfinished work when visiting another screen', async ({ page }) => {
-  await page.goto('/#/publish?clips=bench')
-  await channel(page, 'Werkplaats BV').check()
+  await open(page, 'publish-bench', 'Mijn bedrijf')
   await page.getByLabel('Tekst', { exact: true }).fill('Nog niet klaar.')
   await page.getByRole('link', { name: 'Kalender' }).click()
   await page.getByRole('link', { name: 'Projecten' }).click()

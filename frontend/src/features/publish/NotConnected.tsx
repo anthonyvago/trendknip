@@ -12,7 +12,7 @@ export function NotConnected({ approved }: { approved: ApprovedClip[] | undefine
   return (
     <div className="grid gap-5">
       <EmptyState title={t('publish.connect.title')} text={t('publish.connect.text')}>
-        <Link to="/settings" className="btn btn-primary">
+        <Link to="/settings/postiz" className="btn btn-primary">
           {t('publish.connect.action')}
         </Link>
       </EmptyState>

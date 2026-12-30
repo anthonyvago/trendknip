@@ -176,13 +176,13 @@ export const suggestionQuery = (clipId: string, provider: string) =>
   })
 
 function toProblems(items: PublishItem[], raw: unknown): Problem[] {
-  const list = raw as { index: number; field: string; code: string; limit?: number }[]
+  const list = raw as { index: number; field: string; code: string; limit: number | null }[]
   return list.map(({ index, field, code, limit }) => ({
     clipId: items[index]?.clip_id,
     channelId: items[index]?.integration_id,
     field,
     code,
-    limit,
+    limit: limit ?? undefined,
   }))
 }
 
@@ -223,7 +223,7 @@ export const usePublications = (started: Publication[]) =>
   useQueries({
     queries: started.map((publication) => ({
       queryKey: postKey(publication.id),
-      queryFn: () => request<Publication>('GET', `/api/publish/${publication.id}`),
+      queryFn: () => getPublication(publication.id),
       initialData: publication,
       refetchInterval: ({ state }: { state: { data?: Publication } }) =>
         state.data && isBusy(state.data) ? 1000 : false,
@@ -262,8 +262,9 @@ export function useRefreshStatus() {
 export function useRetryPublication() {
   const queries = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, confirmed }: { id: string; confirmed: boolean }) =>
-      request<Publication>('POST', `/api/publish/${id}/retry`, { confirmed }),
+    /** `accept` holds the risks the user agreed to, by their error code. */
+    mutationFn: ({ id, accept }: { id: string; accept: string[] }) =>
+      request<Publication>('POST', `/api/publish/${id}/retry`, { accept }),
     onSuccess: (publication) => {
       queries.setQueryData(postKey(publication.id), publication)
       return showChanges(queries)
@@ -274,12 +275,17 @@ export function useRetryPublication() {
 export function useDeletePublication() {
   const queries = useQueryClient()
   return useMutation({
-    /** With `localOnly` it goes from the app even when Postiz cannot be asked. */
+    /** With `localOnly` Postiz is not told, so a planned post there stays planned. */
     mutationFn: ({ id, localOnly }: { id: string; localOnly: boolean }) =>
-      request<void>('DELETE', `/api/publish/${id}${localOnly ? '?confirmed=true' : ''}`),
+      request<void>('DELETE', `/api/publish/${id}${localOnly ? '?local_only=true' : ''}`),
     onSuccess: () => queries.invalidateQueries({ queryKey: [KEY, 'calendar'] }),
+    // The backend may have found out that the post is online by now.
+    onError: () => showChanges(queries),
   })
 }
+
+export const getPublication = (id: string) =>
+  request<Publication>('GET', `/api/publish/${id}`)
 
 interface ExportTask {
   id: string

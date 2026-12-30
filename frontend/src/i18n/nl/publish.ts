@@ -101,7 +101,7 @@ const publish = {
   'publish.tiktok.method.DIRECT_POST': 'Direct op je profiel',
   'publish.tiktok.method.UPLOAD': 'Naar je TikTok-app, daar zelf afmaken',
   'publish.tiktok.method.help':
-    'In de TikTok-app maak je het bericht binnen 24 uur af. Daar kies je ook wie het ziet.',
+    'De video komt zonder je tekst in de TikTok-app. Maak het bericht daar binnen 24 uur af en kies er ook wie het ziet.',
   'publish.tiktok.privacy': 'Wie kan de video zien?',
   'publish.tiktok.privacy.SELF_ONLY': 'Alleen jij',
   'publish.tiktok.privacy.MUTUAL_FOLLOW_FRIENDS': 'Vrienden',
@@ -158,14 +158,15 @@ const publish = {
   'publish.problems': 'Nog {count} punten te regelen. Er is niets verstuurd.',
   'publish.problems.one': 'Nog één punt te regelen. Er is niets verstuurd.',
   'publish.problem.unknown': 'Hier klopt iets niet. Controleer dit bericht.',
-  'publish.problem.not_exported': 'Exporteer deze clip eerst.',
+  'publish.problem.not_exported':
+    'Exporteer deze clip eerst, of opnieuw als je hem hebt aangepast.',
   'publish.problem.clip_not_approved': 'Keur deze clip eerst goed in je project.',
   'publish.problem.file_too_large':
     'Het bestand is te groot, maximaal {limit}. Maak de clip korter en exporteer hem opnieuw.',
   'publish.problem.rights_required':
     'Je hebt nog niet aangegeven of je deze video mag gebruiken. Doe dat eerst bij het project.',
   'publish.problem.attribution_required':
-    'Bronvermelding is verplicht bij Creative Commons. Noem de maker en de licentie.',
+    'Bronvermelding is hier verplicht. Noem in elk geval de maker.',
   'publish.problem.own_contribution_required': 'Vul in wat je zelf toevoegt.',
   'publish.problem.text_too_long': 'Te lang voor {channel}: maximaal {limit} tekens.',
   'publish.problem.title_required': '{channel} heeft een titel nodig.',
@@ -175,6 +176,10 @@ const publish = {
   'publish.problem.date_required': 'Kies een datum en een tijd.',
   'publish.problem.date_skipped':
     'Deze tijd bestaat niet, omdat de klok dan een uur vooruitgaat. Kies een andere tijd.',
+  'publish.problem.date_too_far':
+    'Kies een moment binnen een jaar.',
+  'publish.problem.attribution_not_shown':
+    'Zo is je verplichte bronvermelding niet te zien. Kies een andere mogelijkheid.',
   'publish.problem.channel_disabled':
     '{channel} is nu niet te gebruiken. Controleer het kanaal in Postiz.',
   'publish.problem.channel_unsupported': 'TrendKnip kan nog niet op {channel} plaatsen.',
@@ -211,21 +216,39 @@ const publish = {
   'publish.post.open': 'Bericht openen',
   'publish.post.open.failed': 'Openen lukt niet. Kopieer dit adres naar je browser: {url}',
   'publish.post.retry.help':
-    'Je krijgt geen dubbel bericht. TrendKnip gaat alleen verder met wat nog niet is gelukt.',
+    'TrendKnip gaat verder met wat nog niet is gelukt en kijkt eerst of het bericht al in Postiz staat. Is dat niet zeker, dan vragen we het je.',
   'publish.post.retry.from': 'Dat kan weer vanaf {moment}.',
   'publish.post.details': 'Melding van Postiz of het platform',
   'publish.post.delete': 'Verwijderen',
   'publish.post.delete.label': 'Bericht op {channel} verwijderen',
   'publish.unknown.text':
-    'De verbinding viel weg tijdens het versturen. Het bericht kan dus al in Postiz of op {channel} staan. TrendKnip verstuurt het niet vanzelf opnieuw, want dan kan het er dubbel komen.',
-  'publish.unknown.choice': 'Kijk eerst in Postiz en op {channel}. Kies daarna wat klopt.',
+    'Het is niet zeker of dit bericht is aangekomen, bijvoorbeeld omdat de verbinding wegviel. Het kan dus al in Postiz of op {channel} staan. TrendKnip verstuurt het niet vanzelf opnieuw, want dan kan het er dubbel komen.',
+  'publish.unknown.choice':
+    'Kijk eerst in Postiz en op {channel}. Staat het er al, dan neemt TrendKnip de status over of haalt het alleen uit deze lijst. Wat in Postiz gepland staat, blijft gepland.',
   'publish.unknown.check': 'Status opnieuw opvragen',
   'publish.unknown.missing': 'Het staat er niet, opnieuw versturen',
-  'publish.unknown.there': 'Het staat er al, haal uit deze lijst',
-  'publish.unknown.confirm.title': 'Weet je zeker dat het er niet staat?',
-  'publish.unknown.confirm.text':
+  'publish.unknown.there':
+    'Het staat er al',
+  'publish.unknown.still':
+    'Postiz geeft nog geen zekerheid. Direct na het versturen kan dat veranderen. Vraag de status over twee minuten nog eens op.',
+  'publish.risk.unknown.title':
+    'Weet je zeker dat het er niet staat?',
+  'publish.risk.unknown.text':
     'Staat het bericht toch al in Postiz of op {channel}, dan staat het er straks twee keer.',
-  'publish.unknown.confirm.action': 'Opnieuw versturen',
+  'publish.risk.unknown.action':
+    'Het staat er niet',
+  'publish.risk.missing.title':
+    'Het bericht opnieuw maken?',
+  'publish.risk.missing.text':
+    'Dit bericht stond in Postiz, maar is daar verdwenen. Meestal heeft iemand het verwijderd. Was het al online op {channel}, dan komt het er dubbel te staan.',
+  'publish.risk.missing.action':
+    'Opnieuw maken',
+  'publish.risk.late.text':
+    'Het geplande moment is voorbij. Het bericht gaat daarom direct online op {channel}.',
+  'publish.risk.now.text':
+    'Je wilde dit bericht eerder direct plaatsen. Als je doorgaat, komt het nu alsnog online op {channel}.',
+  'publish.post.show_other':
+    'Bekijk het andere bericht',
   'publish.delete.title': 'Bericht verwijderen?',
   'publish.delete.waiting':
     'Het bericht voor {channel} verdwijnt uit TrendKnip en uit Postiz. Het wordt niet geplaatst.',
@@ -236,8 +259,9 @@ const publish = {
   'publish.delete.failed':
     'Het bericht voor {channel} verdwijnt uit deze lijst. Je clip blijft bewaard.',
   'publish.delete.local.help':
-    'Je kunt het ook alleen uit TrendKnip halen. Wat al in Postiz staat, blijft daar staan en kan dus nog online komen.',
-  'publish.delete.local': 'Alleen uit TrendKnip halen',
+    'Je kunt het bericht wel alleen uit deze lijst halen. Staat het in Postiz gepland, dan blijft het daar gepland en komt het gewoon online op {channel}.',
+  'publish.delete.local':
+    'Alleen uit deze lijst halen',
 
   'publish.calendar.month': 'Maand',
   'publish.calendar.week': 'Week',
@@ -264,33 +288,15 @@ const publish = {
     'Postiz is niet bereikbaar. Controleer je internetverbinding en probeer het opnieuw.',
   'publish.error.bad_address':
     'Op het ingestelde adres is geen Postiz gevonden. Controleer het adres bij de instellingen.',
-  'publish.error.https_required':
-    'Het adres van je Postiz-server moet met https beginnen, anders is je sleutel onderweg te lezen. Pas het aan bij de instellingen.',
-  'publish.error.no_subscription':
-    'Je Postiz-account heeft geen abonnement waarmee TrendKnip kan werken. Controleer dat in Postiz.',
-  'publish.error.postiz_error':
-    'Er is een storing bij Postiz. Probeer het later opnieuw.',
-  'publish.error.rate_limited':
-    'Postiz neemt even geen nieuwe berichten aan, omdat er kort na elkaar veel zijn verstuurd.',
-  'publish.error.plan_limit':
-    'Je zit aan het maximum van je Postiz-abonnement. Verwijder berichten in Postiz of pas je abonnement aan.',
-  'publish.error.postiz_refused':
-    'Postiz heeft dit bericht geweigerd. Lees de melding hieronder en zet zo nodig een nieuw bericht klaar.',
-  'publish.error.platform_failed':
-    'Het platform heeft dit bericht niet geplaatst. Lees de melding hieronder. Vaak moet je het kanaal in Postiz opnieuw verbinden.',
-  'publish.error.remote_missing': 'Dit bericht staat niet meer in Postiz. Het is daar verwijderd.',
-  'publish.error.interrupted':
-    'De app is gesloten voordat het bericht was verstuurd. Er is niets geplaatst.',
   'publish.error.date_in_past':
-    'Het gekozen moment was voorbij voordat het bericht klaarstond. Zet een nieuw bericht klaar met een later tijdstip.',
-  'publish.error.not_exported':
-    'Het bestand van deze clip is weg. Exporteer de clip opnieuw en probeer het nog eens.',
-  'publish.error.file_too_large':
-    'Het bestand is te groot voor Postiz. Maak de clip korter en zet een nieuw bericht klaar.',
+    'Het gekozen moment was voorbij voordat het bericht klaarstond. Er is niets geplaatst.',
   'publish.error.busy': 'Dit bericht wordt net verstuurd. Wacht tot dat klaar is.',
-  'publish.error.not_failed': 'Dit bericht is al gelukt. Opnieuw versturen is niet nodig.',
-  'publish.error.unknown_outcome':
-    'Het is niet zeker of dit bericht al in Postiz staat. Kijk daar eerst.',
+  'publish.error.internal':
+    'Er ging iets mis in de app voordat het bericht was verstuurd. Er is niets geplaatst.',
+  'publish.error.already_published':
+    'Dit bericht staat intussen online. Je kunt het alleen nog op het platform zelf verwijderen.',
+  'publish.error.duplicate':
+    'Deze clip staat al klaar voor dit kanaal of wordt net verstuurd. Daarom versturen we dit bericht niet nog eens.',
 }
 
 export default publish
