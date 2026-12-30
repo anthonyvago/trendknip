@@ -24,6 +24,7 @@ from .jobs.events import broker
 from .jobs.queue import queue
 from .retention import clean_up
 from .security import TOKEN_HEADER, Security, SecurityMiddleware
+from .updates.ytdlp import check_automatically
 
 log = logging.getLogger(__name__)
 
@@ -37,6 +38,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     db.init()
     remove_partial_downloads()
     clean_up()
+    check_automatically()
     broker.bind_loop(asyncio.get_running_loop())
 
     # Running without a worker makes API tests deterministic: jobs stay queued
