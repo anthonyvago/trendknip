@@ -31,6 +31,9 @@ dependencies = [
   # Visual C++ runtime. CTranslate2 and ONNX Runtime need it, and a clean Windows
   # installation does not have it.
   "msvc-runtime>=14.40; sys_platform == 'win32'",
+  # The Python package, not the ready-made programs, which are GPL. "deno" brings
+  # the Deno program as a wheel, with its hash in uv.lock (SPECIFICATION.md, 7.2).
+  "yt-dlp[default,deno]>=2026.12.12",
 ]
 
 [dependency-groups]
@@ -57,7 +60,11 @@ environments = [
 # mediapipe needs opencv-contrib-python and scenedetect asks for opencv-python.
 # Both install the same `cv2` package on top of each other, so keep only the
 # first, which is a superset.
-override-dependencies = ["opencv-python; sys_platform == 'never'"]
+# mutagen is GPL and yt-dlp only uses it to write thumbnails into audio files.
+override-dependencies = [
+  "opencv-python; sys_platform == 'never'",
+  "mutagen; sys_platform == 'never'",
+]
 
 [tool.ruff]
 line-length = 100
