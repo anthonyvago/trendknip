@@ -111,6 +111,12 @@ class TestAnswerValidation:
         assert "secret" not in str(caught.value)
         assert "clips.0.score" in str(caught.value)
 
+    def test_the_error_does_not_quote_made_up_names(self) -> None:
+        with pytest.raises(BadAnswer) as caught:
+            parse_answer(json.dumps({"clips": [clip(secret=1)]}), WINDOW)
+        assert "secret" not in str(caught.value)
+        assert "clips.0.unknown field" in str(caught.value)
+
     def test_indices_are_clamped_into_the_window(self) -> None:
         raw = json.dumps({"clips": [clip(start_word_index=0, end_word_index=9999)]})
         accepted = parse_answer(raw, WINDOW)[0]

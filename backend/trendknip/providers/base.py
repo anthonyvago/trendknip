@@ -273,7 +273,7 @@ def parse_answer(raw: str, window: TranscriptWindow) -> list[ClipCandidate]:
     except ValidationError as exc:
         # Only the place and the rule: the rejected values quote the transcript.
         problems = [
-            f"{'.'.join(str(part) for part in error['loc'])}: {error['msg']}"
+            f"{_place(error['loc'])}: {error['msg']}"
             for error in exc.errors(include_input=False, include_url=False)[:5]
         ]
         raise BadAnswer("; ".join(problems)) from None
@@ -285,6 +285,15 @@ def parse_answer(raw: str, window: TranscriptWindow) -> list[ClipCandidate]:
         if clip.end_word_index > clip.start_word_index:
             accepted.append(clip)
     return accepted
+
+
+def _place(location: tuple[int | str, ...]) -> str:
+    """Where an answer is wrong. The model makes up unknown names, so those stay out."""
+    known = {"clips", *ClipCandidate.model_fields}
+    return ".".join(
+        str(part) if isinstance(part, int) or part in known else "unknown field"
+        for part in location
+    )
 
 
 _JSON_FENCE = re.compile(r"```(?:json)?\s*(.*?)```", re.DOTALL)

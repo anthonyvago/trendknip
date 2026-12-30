@@ -116,7 +116,6 @@ Exact versions are in `backend/uv.lock` `frontend/package-lock.json`, and
 | faster-whisper, CTranslate2 | MIT | Transcription |
 | Whisper models in CTranslate2 format (Systran, dropbox-dash) | MIT | Speech models, downloaded by the app |
 | MediaPipe | Apache-2.0 | Face landmarks |
-| PySceneDetect | BSD-3-Clause | Scene detection |
 | pysubs2 | MIT | Subtitles |
 | yt-dlp, yt-dlp-ejs | Unlicense (yt-dlp-ejs also contains MIT and ISC code) | Optional import of a video |
 | Deno | MIT | JavaScript runtime for yt-dlp, a separate program |

@@ -204,7 +204,7 @@ def trim(python: Path) -> None:
 def check_backend(python: Path) -> None:
     step("Testing the bundled backend")
     code = (
-        "import cv2, faster_whisper, mediapipe, scenedetect, keyring;"
+        "import cv2, faster_whisper, mediapipe, keyring;"
         "from mediapipe.tasks.python import vision;"
         "import trendknip.server, trendknip.pipeline.runner;"
         "print('OK', trendknip.__version__)"

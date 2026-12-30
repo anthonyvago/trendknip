@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import time
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -160,7 +159,8 @@ class TestModels:
 
         monkeypatch.setattr(models, "_fetch_all", fail)
         assert client.post("/api/models/tiny/download").status_code == 202
-        time.sleep(0.1)
+        download = models.current_download("tiny")
+        assert download is not None and download.finished.wait(5)
         listed = {model["id"]: model for model in client.get("/api/models").json()}
         assert listed["tiny"]["download"] == {
             "progress": 0.5,

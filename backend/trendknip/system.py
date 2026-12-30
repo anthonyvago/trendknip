@@ -154,7 +154,6 @@ class GPUInfo:
 @dataclass
 class OptionalDeps:
     mediapipe: bool = False
-    scenedetect: bool = False
     faster_whisper: bool = False
     keyring_backend: bool = False
 
@@ -176,7 +175,6 @@ class SystemReport:
             and self.ffmpeg.usable
             and self.deps.faster_whisper
             and self.deps.mediapipe
-            and self.deps.scenedetect
         )
 
 
@@ -325,7 +323,6 @@ def probe_optional_deps() -> OptionalDeps:
 
     for attr, module in (
         ("mediapipe", "mediapipe"),
-        ("scenedetect", "scenedetect"),
         ("faster_whisper", "faster_whisper"),
     ):
         setattr(deps, attr, _module_available(module))
