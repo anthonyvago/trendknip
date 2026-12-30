@@ -4,7 +4,7 @@ Everything starts below the face detector: a scene says where every face really 
 gives the framing what the detector would report five times per second, with its noise
 and its gaps. The score compares the resulting crop with the truth for every frame.
 
-``uv run python tests/framing_scenes.py`` prints the table that is in docs/KADER.md.
+``uv run python tests/framing_scenes.py`` prints the table that is in docs/FRAMING.md.
 """
 
 from __future__ import annotations
