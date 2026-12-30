@@ -9,8 +9,17 @@ export function checkNumber(text: string, min: number, max: number): Problem {
   return valid ? null : { key: 'settings.problem.number', params: { min, max } }
 }
 
-const LOCAL_HOST =
+const OWN_NETWORK =
   /^(localhost|127(\.\d+){3}|10(\.\d+){3}|192\.168(\.\d+){2}|172\.(1[6-9]|2\d|3[01])(\.\d+){2}|\[::1\]|.+\.local)$/
+
+/** Whether an address is on this computer or in the user's own network, like in the backend. */
+export function isOwnNetwork(address: string | null): boolean {
+  try {
+    return OWN_NETWORK.test(new URL(address ?? '').hostname)
+  } catch {
+    return false
+  }
+}
 
 /** Keys travel to this address, so outside the own network it has to be https. */
 export function checkAddress(text: string): Problem {
@@ -23,7 +32,7 @@ export function checkAddress(text: string): Problem {
   if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) {
     return { key: 'settings.problem.address' }
   }
-  if (url.protocol === 'http:' && !LOCAL_HOST.test(url.hostname)) {
+  if (url.protocol === 'http:' && !isOwnNetwork(text)) {
     return { key: 'settings.problem.https' }
   }
   return null

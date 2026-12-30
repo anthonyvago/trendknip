@@ -14,10 +14,12 @@ from collections.abc import Callable
 from pathlib import Path
 
 import e2e_settings
+import e2e_world
 
 from trendknip import config, server
 
 FAKES: list[Callable[[], None]] = [
+    e2e_world.install,
     e2e_settings.install,
 ]
 

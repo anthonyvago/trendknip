@@ -2,10 +2,12 @@ import { useState } from 'react'
 
 import { useAiProviders, useRefreshAiProviders, type AiProvider } from '../../api/ai'
 import type { ProviderName } from '../../api/settings'
-import { Button, Dialog, ErrorNote, Field, Select } from '../../components/ui'
+import { Button, ErrorNote, Field, Select } from '../../components/ui'
 import { hasMessage, useI18n, type MessageKey } from '../../i18n'
+import { AiNotice, needsNotice, type AiService } from './AiNotice'
 import { Choices, LinkButton, More, TextSetting, type Choice } from './fields'
 import { LINKS } from './links'
+import { NextAi } from './NextAnalysis'
 import { OllamaDownload } from './OllamaDownload'
 import { useSave } from './save'
 import { SecretField } from './SecretField'
@@ -25,18 +27,11 @@ const isCloud = (name: ProviderName): name is CloudProvider => name in KEY_PAGES
 export function AiMethod() {
   const { t } = useI18n()
   const { settings, save } = useSave()
-  const [asking, setAsking] = useState<CloudProvider | null>(null)
+  const [asking, setAsking] = useState<AiService | null>(null)
 
   const choose = (name: ProviderName) => {
-    if (isCloud(name) && !settings.general.ai_notice_accepted.includes(name)) setAsking(name)
+    if (needsNotice(settings, name)) setAsking(name)
     else save({ active_provider: name })
-  }
-  const accept = (name: CloudProvider) => {
-    save({
-      active_provider: name,
-      general: { ai_notice_accepted: [...settings.general.ai_notice_accepted, name] },
-    })
-    setAsking(null)
   }
 
   const options = METHODS.map<Choice<ProviderName>>((name) => ({
@@ -48,6 +43,7 @@ export function AiMethod() {
 
   return (
     <>
+      <NextAi />
       <Choices
         label={t('settings.ai.method')}
         value={settings.active_provider}
@@ -55,22 +51,14 @@ export function AiMethod() {
         onChange={choose}
       />
       {asking && (
-        <Dialog
-          title={t('settings.ai.notice.title')}
-          onClose={() => setAsking(null)}
-          footer={
-            <>
-              <Button onClick={() => setAsking(null)}>{t('settings.cancel')}</Button>
-              <Button variant="primary" onClick={() => accept(asking)}>
-                {t('settings.ai.notice.accept')}
-              </Button>
-            </>
-          }
-        >
-          <p>{t('settings.ai.notice.text', { service: t(`settings.ai.service.${asking}`) })}</p>
-          <p>{t('settings.ai.notice.people')}</p>
-          <p className="text-muted">{t('settings.ai.notice.cost')}</p>
-        </Dialog>
+        <AiNotice
+          provider={asking}
+          onAccepted={() => {
+            save({ active_provider: asking })
+            setAsking(null)
+          }}
+          onCancel={() => setAsking(null)}
+        />
       )}
     </>
   )
@@ -93,11 +81,14 @@ function ProviderSetup({ name }: { name: Exclude<ProviderName, 'quick'> }) {
             label={t('settings.ai.key')}
             onChange={() => void refresh()}
           />
-          {!settings.keys_present[name] && (
-            <div>
-              <LinkButton href={KEY_PAGES[name]}>{t('settings.ai.key.open')}</LinkButton>
-            </div>
-          )}
+          {!settings.keys_present[name] &&
+            (provider?.requires_key === false ? (
+              <p className="text-sm text-muted">{t('settings.ai.key.not_needed')}</p>
+            ) : (
+              <div>
+                <LinkButton href={KEY_PAGES[name]}>{t('settings.ai.key.open')}</LinkButton>
+              </div>
+            ))}
         </div>
       )}
 
@@ -109,14 +100,14 @@ function ProviderSetup({ name }: { name: Exclude<ProviderName, 'quick'> }) {
         onRetry={() => void refresh()}
       />
 
-      {provider?.available && (provider.models.length > 0 || saved.model) && (
+      {provider?.available && (
         <ModelSelect
           provider={provider}
           value={saved.model}
           onChange={(model) => save({ providers: { [name]: { model } } })}
         />
       )}
-      {name === 'ollama' && provider?.available && (
+      {name === 'ollama' && ['ok', 'no_models'].includes(provider?.detail_code ?? '') && (
         <OllamaDownload
           onDone={(model) => {
             if (!saved.model) save({ providers: { ollama: { model } } })
@@ -172,7 +163,7 @@ function ProviderStatus({
     <div className="grid gap-3 text-sm">
       <p className="text-bad">{t(message)}</p>
       <div className="flex flex-wrap gap-2">
-        {name === 'ollama' && (
+        {name === 'ollama' && provider.detail_code === 'unreachable' && (
           <LinkButton href={LINKS.ollamaDownload}>{t('settings.ollama.get')}</LinkButton>
         )}
         <Button disabled={loading} onClick={onRetry}>
@@ -198,7 +189,7 @@ function ModelSelect({
     <Field
       label={t('settings.ai.model')}
       help={t('settings.ai.model.help')}
-      error={value ? undefined : t('settings.ai.model.missing')}
+      error={known ? undefined : t(`settings.next.problem.${value ? 'model_gone' : 'no_model'}`)}
     >
       {(props) => (
         <Select {...props} value={value} onChange={(event) => onChange(event.target.value)}>

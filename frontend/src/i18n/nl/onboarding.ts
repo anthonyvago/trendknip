@@ -26,7 +26,7 @@ const onboarding = {
   'onboarding.speech.step': 'Spraakmodel',
   'onboarding.speech.title': 'Download het spraakmodel',
   'onboarding.speech.intro':
-    'Hiermee zet de app spraak om in tekst, op je eigen computer. Zonder model kan de app geen clips maken.',
+    'Hiermee zet de app spraak om in tekst, op je eigen computer. Sla je dit over, dan downloadt de app het model bij je eerste analyse.',
   'onboarding.done.step': 'Klaar',
   'onboarding.done.title': 'Je kunt beginnen',
   'onboarding.done.intro':
@@ -36,7 +36,7 @@ const onboarding = {
   'onboarding.done.no_ai': 'Nog niet compleet. Er ontbreekt een sleutel, model of verbinding.',
   'onboarding.done.speech_installed': 'Staat op je computer',
   'onboarding.done.speech_downloading': 'Wordt gedownload',
-  'onboarding.done.speech_missing': 'Overgeslagen',
+  'onboarding.done.speech_missing': 'Wordt gedownload bij je eerste analyse',
 }
 
 export default onboarding

@@ -15,6 +15,7 @@ from .base import (
     ModelChoice,
     ProviderError,
     TranscriptWindow,
+    is_own_network,
 )
 
 __all__ = [
@@ -27,6 +28,7 @@ __all__ = [
     "TranscriptWindow",
     "build_provider",
     "detection_config",
+    "needs_notice",
 ]
 
 PROVIDER_NAMES = ("anthropic", "openai", "gemini", "ollama")
@@ -62,6 +64,20 @@ def build_provider(name: str, settings: Settings) -> LLMProvider:
         api_key=None if name == "ollama" else get_secret(name),
         base_url=chosen.base_url or None,
     )
+
+
+def needs_notice(settings: Settings) -> bool:
+    """Whether text would go to a service the user was not told about (13.3).
+
+    Ollama and OpenAI-compatible servers can also run at home; then nothing leaves.
+    """
+    name = settings.active_provider
+    if name == "quick" or name in settings.general.ai_notice_accepted:
+        return False
+    address = settings.provider(name).base_url
+    if name == "ollama":
+        return bool(address) and not is_own_network(address)
+    return name != "openai" or not is_own_network(address)
 
 
 def detection_config(settings: Settings) -> DetectionConfig:

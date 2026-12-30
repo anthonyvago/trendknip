@@ -13,6 +13,7 @@ from sse_starlette.sse import EventSourceResponse
 
 from .. import config
 from ..providers import PROVIDER_NAMES, ProviderError, build_provider
+from .errors import api_error
 
 router = APIRouter(prefix="/api/ai", tags=["ai"])
 
@@ -75,7 +76,10 @@ async def providers() -> list[ProviderOut]:
 @router.post("/ollama/pull")
 async def pull_ollama_model(payload: PullIn) -> EventSourceResponse:
     """Let Ollama download a model. Closing the connection stops the download."""
-    from ..providers.ollama_provider import OllamaProvider
+    from ..providers.ollama_provider import OllamaProvider, is_cloud_model
+
+    if is_cloud_model(payload.model):
+        raise api_error(422, "cloud_model", "This Ollama model runs in the cloud.")
 
     settings = await asyncio.to_thread(config.load)
     provider = OllamaProvider(payload.model, base_url=settings.provider("ollama").base_url)

@@ -5,12 +5,20 @@ const saved = (page: Page) => expect(page.getByText('Opgeslagen', { exact: true 
 
 const backend = `http://127.0.0.1:${8737 + Number(process.env.TK_PORT_OFFSET ?? 0)}`
 
-// One failed test should not leave the next one in another language.
+const headers = { 'X-TrendKnip-Token': 'dev-token-not-secret' }
+
+// A test should not depend on what the one before it left behind.
 test.beforeEach(async ({ request }) => {
   await request.put(`${backend}/api/settings`, {
-    headers: { 'X-TrendKnip-Token': 'dev-token-not-secret' },
-    data: { general: { language: 'nl' }, appearance: { follow_system: true } },
+    headers,
+    data: {
+      general: { language: 'nl', ai_notice_accepted: [] },
+      active_provider: 'quick',
+      providers: { anthropic: { model: '' }, ollama: { model: '' } },
+      appearance: { follow_system: true },
+    },
   })
+  await request.delete(`${backend}/api/settings/secrets/anthropic`, { headers })
 })
 
 test('every section opens from the menu and has its own address', async ({ page }) => {
@@ -97,7 +105,7 @@ test('a keyring that refuses is explained and the key is not lost', async ({ pag
 
 test('a cloud AI is only used after the notice', async ({ page }) => {
   await open(page, 'ai')
-  await expect(page.getByRole('radio', { name: 'Zonder AI' })).toBeChecked()
+  await expect(page.getByText('De volgende analyse kiest highlights zonder AI.')).toBeVisible()
   const claude = page.getByRole('radio', { name: 'Claude van Anthropic' })
   await claude.click()
   const notice = page.getByRole('dialog', { name: 'De tekst van je video gaat naar buiten' })
@@ -107,43 +115,99 @@ test('a cloud AI is only used after the notice', async ({ page }) => {
   await claude.click()
   await notice.getByRole('button', { name: 'Begrepen, deze AI gebruiken' }).click()
   await expect(claude).toBeChecked()
+  await expect(page.getByText('Er ontbreekt nog een sleutel.')).toBeVisible()
+
+  // The notice was read, so it does not come back.
+  await page.getByRole('button', { name: 'Verder zonder AI' }).click()
+  await expect(page.getByRole('radio', { name: 'Zonder AI' })).toBeChecked()
+  await claude.check()
+  await expect(notice).toHaveCount(0)
+})
+
+test('the user always knows what the next analysis will use', async ({ page }) => {
+  await open(page, 'ai')
+  await page.getByRole('radio', { name: 'Claude van Anthropic' }).click()
+  await page.getByRole('button', { name: 'Begrepen, deze AI gebruiken' }).click()
   await page.getByLabel('Sleutel van de dienst').fill('good-key')
   await page.getByRole('button', { name: 'Bewaren' }).click()
   await expect(page.getByText('Verbonden', { exact: true })).toBeVisible()
-  await page.getByLabel('Model', { exact: true }).selectOption('anthropic-snel')
+  await expect(page.getByText('Zo lukt de volgende analyse niet.')).toBeVisible()
+  await page.getByLabel('Model', { exact: true }).selectOption('voorbeeld-snel')
+  const ready = page.getByText(
+    'De volgende analyse gebruikt Claude van Anthropic met het model Voorbeeld snel.',
+  )
+  await expect(ready).toBeVisible()
   await page.reload()
-  await expect(page.getByLabel('Model', { exact: true })).toHaveValue('anthropic-snel')
+  await expect(ready).toBeVisible()
 
-  // The notice was read, so it does not come back.
-  await page.getByRole('radio', { name: 'Zonder AI' }).check()
-  await claude.check()
-  await expect(notice).toHaveCount(0)
-  await page.getByRole('radio', { name: 'Zonder AI' }).check()
+  await page.getByRole('button', { name: 'Vervangen' }).click()
+  await page.getByLabel('Sleutel van de dienst').fill('wrong-key')
+  await page.getByRole('button', { name: 'Bewaren' }).click()
+  await expect(page.getByText('De dienst accepteert je sleutel niet.')).toBeVisible()
+  await expect(ready).toHaveCount(0)
+  await page.getByRole('button', { name: 'Verder zonder AI' }).click()
 })
 
-test('an Ollama model can be downloaded', async ({ page }) => {
+test('an address outside the own network asks for the notice after all', async ({ page }) => {
   await open(page, 'ai')
   await page.getByRole('radio', { name: 'AI op je eigen computer (Ollama)' }).check()
-  await page.getByLabel('Nog een model downloaden').fill('bestaat-niet')
-  await page.getByRole('button', { name: 'Downloaden', exact: true }).click()
-  await expect(page.getByRole('progressbar')).toBeVisible()
-  await expect(page.getByText('bestaat-niet is niet gedownload.')).toBeVisible()
-
-  await page.getByLabel('Nog een model downloaden').fill('voorbeeld-groot')
-  await page.getByRole('button', { name: 'Downloaden', exact: true }).click()
-  await expect(page.getByLabel('Model', { exact: true })).toHaveValue('voorbeeld-groot')
+  await page.getByText('Ollama draait ergens anders').click()
+  const address = page.getByLabel('Adres')
+  const own = await address.inputValue()
+  await address.fill('https://ollama.invalid')
+  await address.press('Enter')
+  await expect(page.getByText('Lees eerst wat er naar deze AI gaat.')).toBeVisible()
+  await page.getByRole('button', { name: 'Lees wat er naar buiten gaat' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Annuleren' }).click()
+  await address.fill(own)
+  await address.press('Enter')
+  await expect(page.getByText('Lees eerst wat er naar deze AI gaat.')).toHaveCount(0)
   await page.getByRole('radio', { name: 'Zonder AI' }).check()
 })
 
-test('a speech model shows its size, downloads, and can be deleted', async ({ page }) => {
-  await open(page, 'transcription')
-  await expect(page.getByText('484 MB om te downloaden')).toBeVisible()
-  await page.getByRole('button', { name: 'Normaal downloaden' }).click()
+test('an Ollama model can be downloaded, but not one in the cloud', async ({ page }) => {
+  await open(page, 'ai')
+  await page.getByRole('radio', { name: 'AI op je eigen computer (Ollama)' }).check()
+  const model = page.getByLabel('Model', { exact: true })
+  await expect(model.getByRole('option')).toHaveText(['Kies een model', 'klein:1b'])
+
+  const name = page.getByLabel('Nog een model downloaden')
+  const download = page.getByRole('button', { name: 'Downloaden', exact: true })
+  await name.fill('groot:120b-cloud')
+  await download.click()
+  await expect(page.getByText('Dit model draait op de servers van Ollama')).toBeVisible()
+  await name.fill('bestaat-niet')
+  await download.click()
+  await expect(page.getByText('bestaat-niet is niet gedownload.')).toBeVisible()
+
+  await name.fill('voorbeeld:7b')
+  await download.click()
   await expect(page.getByRole('progressbar')).toBeVisible()
-  await expect(page.getByText('Staat op je computer (484 MB).')).toBeVisible()
+  await expect(model).toHaveValue('voorbeeld:7b')
+  await expect(page.getByText('(Ollama) met het model voorbeeld:7b.')).toBeVisible()
+  await page.getByRole('radio', { name: 'Zonder AI' }).check()
+})
+
+test('a speech model downloads, can be stopped, and can be deleted', async ({ page }) => {
+  await open(page, 'transcription')
+  await expect(page.getByText('De volgende analyse gebruikt het spraakmodel Normaal.')).toBeVisible()
+  await expect(page.getByText('De app downloadt het dan eerst (486 kB).')).toBeVisible()
+
+  // Downloading the first model also chooses it.
+  await page.getByText('Andere modellen').click()
+  await page.getByRole('button', { name: 'Heel groot downloaden' }).click()
+  await expect(page.getByText('gebruikt het spraakmodel Heel groot.')).toBeVisible()
+  await expect(page.getByRole('progressbar')).toBeVisible()
+  await page.getByRole('button', { name: 'Download van Heel groot stoppen' }).click()
+  await expect(page.getByRole('progressbar')).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Normaal downloaden' }).click()
+  await expect(page.getByText('gebruikt het spraakmodel Normaal.')).toBeVisible()
+  await expect(page.getByText('Staat op je computer (486 kB).')).toBeVisible()
+  await expect(page.getByText('De app downloadt het dan eerst')).toHaveCount(0)
   await page.getByRole('button', { name: 'Normaal verwijderen' }).click()
   await page.getByRole('button', { name: 'Model verwijderen' }).click()
-  await expect(page.getByText('Het gekozen model staat nog niet op je computer.')).toBeVisible()
+  await expect(page.getByText('De app downloadt het dan eerst')).toBeVisible()
 })
 
 test('the file name shows an example and refuses unsafe characters', async ({ page }) => {
@@ -203,6 +267,11 @@ test('an error report is saved where the user wants it', async ({ page }, info) 
   page.once('dialog', (dialog) => void dialog.accept(info.outputPath('report.txt')))
   await page.getByRole('button', { name: 'Foutrapport maken' }).click()
   await expect(page.getByText('Het rapport is opgeslagen.')).toBeVisible()
+  await page.getByText('Volledig privacybeleid lezen').click()
+  await expect(page.getByRole('heading', { name: 'Waar je sleutels staan' })).toBeVisible()
+  await page.getByRole('link', { name: 'hieronder' }).click()
+  await expect(page.getByRole('heading', { name: 'Gegevens van YouTube' })).toBeInViewport()
+  await expect(page).toHaveURL(/settings\/about$/)
   await page.getByRole('button', { name: 'Licenties bekijken' }).click()
   await expect(page.getByRole('dialog')).toContainText('SIL Open Font License')
 })
