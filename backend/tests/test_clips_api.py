@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 import time
 from collections.abc import Iterator
 from dataclasses import replace
@@ -14,7 +15,7 @@ from helpers import make_client
 from media_files import frame_at, make_video
 
 from trendknip import app as app_module
-from trendknip import paths
+from trendknip import config, paths
 from trendknip.db import store
 from trendknip.db.models import Clip, ClipEdit, Export, Framing, Job, new_id
 from trendknip.jobs.exports import MediaMissing, fingerprint, is_current, render_clip
@@ -145,6 +146,15 @@ class TestTrimming:
 
         assert body["start_s"] == 1.85
 
+    def test_undoing_a_trim_restores_the_original_cut(self, client: TestClient, clip: str) -> None:
+        before = client.get(f"/api/clips/{clip}").json()
+
+        patch(client, clip, start_word=0, end_word=9)
+        patch(client, clip, start_word=3)
+        patch(client, clip, end_word=4)
+
+        assert patch(client, clip, start_word=2, end_word=6) == before
+
     def test_times_snap_to_words(self, client: TestClient, clip: str) -> None:
         body = patch(client, clip, start_s=3.2, end_s=5.6)
 
@@ -213,6 +223,7 @@ class TestEditing:
             {"framing": {"mode": "manual", "x": 2, "y": 0}},
             {"caption_position": 1.5},
             {"status": "gone"},
+            {"status": "exported"},
             {"unknown": 1},
         ):
             assert refused(client, clip, title="x", **change) == "invalid_request"
@@ -244,7 +255,7 @@ class TestIsCurrent:
     EDIT = ClipEdit(clip_id="c", word_edits={2: "x", 9: "outside"})
 
     def exported(self) -> Export:
-        mark = fingerprint(self.CLIP, self.EDIT, get_style(self.EDIT.caption_style))
+        mark = fingerprint(self.CLIP, self.EDIT, get_style(self.EDIT.caption_style), -14)
         return Export(id="e", clip_id="c", path="/x.mp4", fingerprint=mark)
 
     @pytest.mark.parametrize(
@@ -264,6 +275,12 @@ class TestIsCurrent:
 
     def test_notices_a_trim(self) -> None:
         assert not is_current(self.exported(), replace(self.CLIP, end_s=4), self.EDIT)
+
+    def test_notices_another_loudness(self) -> None:
+        exported = self.exported()
+        config.save(config.Settings(export=config.ExportSettings(loudness_lufs=-20)))
+
+        assert not is_current(exported, self.CLIP, self.EDIT)
 
     def test_ignores_what_is_not_in_the_video(self) -> None:
         clip = replace(self.CLIP, title="new", status="exported")
@@ -360,6 +377,42 @@ class TestExport:
         assert list((paths.work_dir() / "exports").iterdir()) == []
         assert client.get(f"/api/clips/{clip}").json()["status"] == "candidate"
         assert client.delete(f"/api/sources/{source_id}").status_code == 204
+
+    @pytest.mark.parametrize(
+        ("meanwhile", "status"),
+        [
+            ({"status": "discarded"}, "discarded"),
+            ({"end_word": 4}, "kept"),
+            ({"word_edits": {"3": "anders"}}, "kept"),
+            ({"title": "Nieuwe titel"}, "exported"),
+        ],
+    )
+    def test_what_the_user_does_during_an_export_stands(
+        self,
+        client: TestClient,
+        clip: str,
+        monkeypatch: pytest.MonkeyPatch,
+        meanwhile: dict[str, Any],
+        status: str,
+    ) -> None:
+        patch(client, clip, end_word=3, status="kept")
+        rendering, finish = threading.Event(), threading.Event()
+
+        def slow(request: Any, **_: Any) -> Path:
+            rendering.set()
+            assert finish.wait(10)
+            file = request.directory / "clip.mp4"
+            file.touch()
+            return file
+
+        monkeypatch.setattr("trendknip.jobs.exports.export.export_clip", slow)
+        task = self.start(client, clip)
+        assert rendering.wait(10)
+        patch(client, clip, **meanwhile)
+        finish.set()
+
+        assert self.finish(client, task)["status"] == "done"
+        assert client.get(f"/api/clips/{clip}").json()["status"] == status
 
     def test_for_the_publish_part(
         self, client: TestClient, clip: str, monkeypatch: pytest.MonkeyPatch
