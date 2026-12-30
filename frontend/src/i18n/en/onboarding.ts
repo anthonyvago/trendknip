@@ -20,7 +20,7 @@ const onboarding: Record<keyof typeof nl, string> = {
   'onboarding.youtube.step': 'YouTube key',
   'onboarding.youtube.title': 'See what is popular on YouTube',
   'onboarding.youtube.intro':
-    'For that, the app needs a free key from Google. Creating one takes about ten minutes. If you only work with your own files, skip this.',
+    'For that, the app needs a YouTube key. You make it for free at Google, the owner of YouTube, in about ten minutes. If you only work with your own files, skip this.',
   'onboarding.ai.step': 'Choosing highlights',
   'onboarding.ai.title': 'Who picks the best moments?',
   'onboarding.ai.intro':
@@ -33,8 +33,12 @@ const onboarding: Record<keyof typeof nl, string> = {
   'onboarding.done.title': 'You are ready to start',
   'onboarding.done.intro':
     'This is what you set up. You can find anything still missing in Settings.',
-  'onboarding.done.youtube': 'Set',
-  'onboarding.done.no_youtube': 'Skipped',
+  'onboarding.done.youtube_ok': 'Set',
+  'onboarding.done.youtube_testing': 'Being tested…',
+  'onboarding.done.youtube_refused':
+    'Does not work yet. YouTube does not accept your key. The step YouTube key shows why.',
+  'onboarding.done.youtube_untested': 'Saved, but not tested yet.',
+  'onboarding.done.youtube_none': 'Skipped',
   'onboarding.done.no_ai': 'Not complete yet. A key, model, or connection is missing.',
   'onboarding.done.speech_installed': 'On your computer',
   'onboarding.done.speech_downloading': 'Downloading',

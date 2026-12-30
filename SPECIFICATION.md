@@ -347,7 +347,7 @@ The detail page shows the official embedded player, YouTube's figures, the licen
 
 ### 6.6 Setting up an API key
 
-A step-by-step screen in the app explains how to create a key in Google Cloud, with a button that opens the right page. The "Test key" button makes one cheap call and gives an understandable message. Without a key, file import, editing and exporting simply work.
+A step-by-step screen in the app explains how to create a key in Google Cloud, with a button that opens the right page. The app tests a key as soon as it is saved, and again with the "Test key" button: one cheap call, with an understandable message. A key that is refused, or that could not be tested, never blocks the user, and the app never calls it set up. Without a key, file import, editing and exporting simply work.
 
 ---
 
@@ -844,7 +844,7 @@ A website in the user's browser can try to reach the local server. Therefore:
 ### 13.3 Privacy
 
 - No telemetry. "Create error report" saves a file that the user can view and send themselves.
-- Before the first use of an AI service the app states that transcript text goes to that service.
+- Before the first use of an AI service the app states that transcript text goes to that service. Above every button that starts an analysis it says which method is used, whether text leaves the computer, and whether that costs money. The app does not estimate the amount.
 - "Delete all YouTube data" deletes the feed, the cache, saved and hidden videos and followed channels. The user's own topics and projects stay. After that, the feed only fills again at the next synchronisation.
 - For videos of recognisable people the app reminds the user that consent may be needed.
 

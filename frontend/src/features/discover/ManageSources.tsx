@@ -381,11 +381,13 @@ function TopicBudget() {
 }
 
 function SourceList({ kind }: { kind: SourceKind }) {
-  const { t } = useI18n()
+  const i18n = useI18n()
+  const { t } = i18n
   const sources = useFeedSources()
   const add = useAddSource()
   const shown = (sources.data ?? []).filter((source) => source.kind === kind)
   const [submitAgain, setSubmitAgain] = useState<() => void>()
+  const [notice, setNotice] = useState('')
 
   return (
     <>
@@ -396,11 +398,17 @@ function SourceList({ kind }: { kind: SourceKind }) {
         onSubmit={(draft, done) => {
           const submit = () => {
             const asked = Date.now()
+            setNotice('')
             add.mutate(
               { kind, ...draft },
               {
-                onSuccess: () => {
-                  feedChanged(asked)
+                onSuccess: (source) => {
+                  const present = shown.find(({ id }) => id === source.id)
+                  if (present?.enabled) {
+                    setNotice(t('discover.already_there', { name: sourceName(source, i18n) }))
+                  } else {
+                    feedChanged(asked)
+                  }
                   done()
                 },
               },
@@ -410,6 +418,9 @@ function SourceList({ kind }: { kind: SourceKind }) {
           submit()
         }}
       />
+      <p role="status" className="text-muted empty:hidden">
+        {notice}
+      </p>
       <Problem error={add.error} onFixed={() => submitAgain?.()} />
       <ErrorNote error={sources.error} />
       {shown.length > 0 && (

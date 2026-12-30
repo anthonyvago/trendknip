@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { request } from './client'
-import { refreshDiscover } from './discover'
+import { checkYoutubeKey, refreshDiscover } from './discover'
 
 export type Ratio = '9:16' | '1:1' | '16:9'
 export type ProviderName = 'quick' | 'anthropic' | 'openai' | 'gemini' | 'ollama'
@@ -93,7 +93,10 @@ export function useSetSecret() {
         ? request<void>('DELETE', `/api/settings/secrets/${name}`)
         : request<void>('PUT', `/api/settings/secrets/${name}`, { value }),
     onSuccess: (_answer, { name, value }) => {
-      if (name === 'youtube_api_key') void refreshDiscover(queries, { sync: value !== null })
+      if (name === 'youtube_api_key') {
+        void checkYoutubeKey(queries, value !== null)
+        void refreshDiscover(queries, { sync: value !== null })
+      }
       return queries.invalidateQueries({ queryKey: KEY })
     },
   })

@@ -18,7 +18,7 @@ const onboarding = {
   'onboarding.youtube.step': 'YouTube-sleutel',
   'onboarding.youtube.title': 'Zie wat er populair is op YouTube',
   'onboarding.youtube.intro':
-    'Daarvoor heeft de app een gratis sleutel van Google nodig. Een sleutel maken duurt ongeveer tien minuten. Werk je alleen met eigen bestanden, sla dit dan over.',
+    'Daarvoor heeft de app een YouTube-sleutel nodig. Die maak je gratis bij Google, de eigenaar van YouTube, in ongeveer tien minuten. Werk je alleen met eigen bestanden, sla dit dan over.',
   'onboarding.ai.step': 'Highlights kiezen',
   'onboarding.ai.title': 'Wie kiest de beste momenten?',
   'onboarding.ai.intro':
@@ -31,8 +31,12 @@ const onboarding = {
   'onboarding.done.title': 'Je kunt beginnen',
   'onboarding.done.intro':
     'Dit heb je ingesteld. Wat nog ontbreekt, vind je terug bij Instellingen.',
-  'onboarding.done.youtube': 'Ingesteld',
-  'onboarding.done.no_youtube': 'Overgeslagen',
+  'onboarding.done.youtube_ok': 'Ingesteld',
+  'onboarding.done.youtube_testing': 'Wordt getest…',
+  'onboarding.done.youtube_refused':
+    'Werkt nog niet. YouTube accepteert je sleutel niet. Bij de stap YouTube-sleutel zie je waarom.',
+  'onboarding.done.youtube_untested': 'Bewaard, maar nog niet getest.',
+  'onboarding.done.youtube_none': 'Overgeslagen',
   'onboarding.done.no_ai': 'Nog niet compleet. Er ontbreekt een sleutel, model of verbinding.',
   'onboarding.done.speech_installed': 'Staat op je computer',
   'onboarding.done.speech_downloading': 'Wordt gedownload',

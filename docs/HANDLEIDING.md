@@ -80,7 +80,7 @@ Alles is later te wijzigen bij **Instellingen**.
 
 ## Een YouTube-sleutel maken
 
-Met een gratis sleutel van Google laat de app zien wat er populair is op YouTube. Werk je alleen met eigen video's, dan heb je dit niet nodig. Reken op ongeveer tien minuten. De pagina's van Google zijn in het Engels.
+Met een YouTube-sleutel laat de app zien wat er populair is op YouTube. Je maakt hem gratis bij Google, de eigenaar van YouTube. Werk je alleen met eigen video's, dan heb je dit niet nodig. Reken op ongeveer tien minuten. De pagina's van Google zijn in het Engels.
 
 1. Ga naar **Instellingen** → **Trends** en klik op **Hoe kom ik aan een sleutel?**
 2. Klik op **Google Cloud openen** en log in met je Google-account. Geef het project een naam, bijvoorbeeld TrendKnip, en klik op "Create". Een betaalrekening is niet nodig.
@@ -88,7 +88,7 @@ Met een gratis sleutel van Google laat de app zien wat er populair is op YouTube
 4. Klik in TrendKnip op **Pagina met sleutels openen**. Klik op "Create credentials" en daarna op "API key".
 5. Kies bij "API restrictions" alleen "YouTube Data API v3" en klik op "Create".
 6. Kopieer de sleutel en plak hem in TrendKnip bij **YouTube-sleutel**. Klik op **Bewaren**.
-7. Klik op **Sleutel testen**. Zie je **De sleutel werkt.**, dan ben je klaar.
+7. De app test de sleutel meteen. Zie je **De sleutel werkt.**, dan ben je klaar. Met **Sleutel testen** kan dat later opnieuw.
 
 Deel je sleutel met niemand, ook niet als je hulp vraagt. Heb je hem toch gedeeld, verwijder hem dan bij Google en maak een nieuwe.
 

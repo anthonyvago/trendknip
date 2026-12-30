@@ -10,10 +10,13 @@ export interface MenuItem {
 /** A button that opens a short list of actions above itself. */
 export function Menu({
   label,
+  hint,
   items,
   children,
 }: {
   label: string
+  /** Shorter text that shows on hover. */
+  hint: string
   items: MenuItem[]
   children: ReactNode
 }) {
@@ -53,6 +56,7 @@ export function Menu({
       <IconButton
         ref={button}
         aria-label={label}
+        title={hint}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen(!open)}

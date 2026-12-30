@@ -24,6 +24,15 @@ const rights: Record<keyof typeof nl, string> = {
   'rights.people': 'Can people be recognised in the video? You may need their consent too.',
   'rights.start': 'Find highlights',
   'rights.starting': 'One moment…',
+  'rights.method.quick': 'Choosing highlights without AI',
+  'rights.method.local': 'Everything stays on this computer.',
+  'rights.method.network':
+    'The text of the video goes to {service} and stays within your own network.',
+  'rights.method.sends': 'The text of the video goes to {service}. Picture and sound do not.',
+  'rights.method.cost':
+    'This costs money: {service} charges it to your own account. A longer video costs more.',
+  'rights.method.change': 'Choose another way',
+  'rights.ai_settings': 'Go to the AI settings',
   'rights.live': 'This broadcast has not ended yet. After that you can make clips from it.',
   'rights.project': 'You already have a project of this video.',
   'rights.project.open': 'Open project',

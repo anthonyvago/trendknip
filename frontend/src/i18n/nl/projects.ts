@@ -33,11 +33,6 @@ const projects = {
 
   'projects.start': 'Highlights zoeken',
   'projects.method.quick': 'Zonder AI',
-  'projects.method.quick.help':
-    'De app kiest momenten op zinslengte, tempo, vragen en stiltes. Dat gaat snel en alles blijft op je computer.',
-  'projects.method.ai': 'Met {name}',
-  'projects.method.ai.help': 'Het AI-model leest het transcript en kiest de sterkste momenten.',
-  'projects.method.change': 'Andere methode kiezen',
   'projects.subtitles': 'Ondertitelbestand (.srt)',
   'projects.subtitles.help':
     'Heb je er al een? Dan slaat de app het transcriberen over. De tijden per woord zijn dan minder precies.',

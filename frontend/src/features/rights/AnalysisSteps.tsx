@@ -2,10 +2,12 @@ import type { ReactNode } from 'react'
 
 import type { FeedVideo } from '../../api/discover'
 import type { Job, Source } from '../../api/projects'
-import { Button, ErrorNote } from '../../components/ui'
+import { Button } from '../../components/ui'
 import { useI18n } from '../../i18n'
+import { MethodNote } from './MethodNote'
 import { PendingDialogs } from './PendingDialogs'
 import { RightsForm } from './RightsForm'
+import { StartError } from './StartError'
 import { useStartAnalysis } from './useStartAnalysis'
 
 /**
@@ -29,7 +31,7 @@ export function AnalysisSteps({
     return (
       <div className="grid gap-4 text-sm">
         <p>{t('rights.file')}</p>
-        <ErrorNote error={choose.error} />
+        <StartError error={choose.error} onSolved={choose.reset} />
         <Button
           variant="primary"
           busy={choose.isPending}
@@ -44,8 +46,17 @@ export function AnalysisSteps({
     <div className="grid gap-4">
       <RightsForm {...subject} onConfirmed={start}>
         {children}
+        <MethodNote />
       </RightsForm>
-      {pending?.step !== 'confirm' && <ErrorNote error={resume.error ?? choose.error} />}
+      {pending?.step !== 'confirm' && (
+        <StartError
+          error={resume.error ?? choose.error}
+          onSolved={() => {
+            resume.reset()
+            choose.reset()
+          }}
+        />
+      )}
       <PendingDialogs flow={flow} />
     </div>
   )

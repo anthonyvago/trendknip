@@ -22,7 +22,9 @@ export function SpeechModels() {
   const models = useModels()
   const speech = models.data?.filter((model) => model.kind === 'speech') ?? []
   const chosen = speech.find((model) => model.id === settings.whisper.model)
-  const onTop = speech.filter((model) => model.recommended || model === chosen)
+  // Rows stay where they are while the user chooses, so nothing moves away under the hand.
+  const [chosenAtFirst] = useState(settings.whisper.model)
+  const onTop = speech.filter((model) => model.recommended || model.id === chosenAtFirst)
   const others = speech.filter((model) => !onTop.includes(model))
 
   const row = (model: Model) => (
@@ -133,7 +135,7 @@ function ModelRow({
           <Button
             variant="quiet"
             aria-label={t('settings.model.stop.label', { name })}
-            disabled={remove.isPending}
+            busy={remove.isPending}
             onClick={() => remove.mutate(model.id)}
           >
             {t('settings.model.stop')}
@@ -141,7 +143,7 @@ function ModelRow({
         ) : (
           <Button
             aria-label={t('settings.model.download.label', { name })}
-            disabled={download.isPending}
+            busy={download.isPending}
             onClick={() => {
               onDownload?.()
               download.mutate(model.id)
@@ -175,7 +177,7 @@ function ModelRow({
               <Button onClick={closeDialog}>{t('settings.cancel')}</Button>
               <Button
                 variant="danger"
-                disabled={remove.isPending}
+                busy={remove.isPending}
                 onClick={() => remove.mutate(model.id, { onSuccess: () => setRemoving(false) })}
               >
                 {t('settings.model.delete.confirm')}

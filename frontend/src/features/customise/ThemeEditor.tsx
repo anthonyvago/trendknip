@@ -50,7 +50,7 @@ export function ThemeEditor() {
   return (
     <div className="grid gap-6">
       <header>
-        <EditorHeading>{t(isNew ? 'customise.theme.editNew' : 'customise.theme.edit')}</EditorHeading>
+        <EditorHeading level={3}>{t(isNew ? 'customise.theme.editNew' : 'customise.theme.edit')}</EditorHeading>
         <p className="mt-1 max-w-prose text-sm text-muted">{t('customise.theme.previewNote')}</p>
       </header>
 

@@ -12,6 +12,14 @@ export function checkNumber(text: string, min: number, max: number): Problem {
 const OWN_NETWORK =
   /^(localhost|127(\.\d+){3}|10(\.\d+){3}|192\.168(\.\d+){2}|172\.(1[6-9]|2\d|3[01])(\.\d+){2}|\[::1\]|.+\.local)$/
 
+export function isThisComputer(address: string): boolean {
+  try {
+    return /^(localhost|127(\.\d+){3}|\[::1\])$/.test(new URL(address).hostname)
+  } catch {
+    return false
+  }
+}
+
 /** Whether an address is on this computer or in the user's own network, like in the backend. */
 export function isOwnNetwork(address: string | null): boolean {
   try {

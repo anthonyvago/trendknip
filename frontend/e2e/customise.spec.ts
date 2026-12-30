@@ -165,6 +165,11 @@ test('make, share, and delete a caption style', async ({ page }) => {
   const file = join(folder, 'fel.trendknip-style')
   await page.goto('/#/settings/captions')
   await page.getByRole('button', { name: 'Kopie aanpassen: Groot en fel' }).click()
+  const levels = await page
+    .getByRole('main')
+    .getByRole('heading')
+    .evaluateAll((headings) => headings.map(({ tagName }) => Number(tagName[1])))
+  expect(levels.slice(0, 2)).toEqual([1, 2])
   await page.getByLabel('Naam').fill('Fel')
   await page.getByLabel('Lettertype').selectOption('Archivo')
   await setColor(page, 'Kleur van dat woord', '#00E5FF')
@@ -208,9 +213,12 @@ test('updates yt-dlp for real and goes back', async ({ page, request }) => {
   await part.getByRole('button', { name: 'Bijwerken naar 2099.1.1' }).click()
   await expect(part.getByText('Geïnstalleerde versie: 2099.1.1')).toBeVisible({ timeout: 30_000 })
   await expect(part.getByText('Je hebt de nieuwste versie.')).toBeVisible()
+  // The buttons to update and to go back disappear after use.
+  await expect(part.getByRole('button', { name: 'Nu controleren' })).toBeFocused()
   await part.getByRole('button', { name: 'Vorige versie' }).click()
   await expect(part.getByText(before!.split('Laatst')[0]!)).toBeVisible()
   await expect(part.getByRole('button', { name: 'Vorige versie' })).toHaveCount(0)
+  await expect(part.getByRole('button', { name: 'Nu controleren' })).toBeFocused()
   await saveSettings(request, { imports: { youtube_enabled: false } })
 })
 

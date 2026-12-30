@@ -24,9 +24,40 @@ export function ConnectionTest({
   messages: string
   disabled?: boolean
 }) {
+  const test = useMutation({ mutationFn: run })
+  return (
+    <TestButton
+      label={label}
+      messages={messages}
+      disabled={disabled}
+      running={test.isPending}
+      result={test.data}
+      error={test.error}
+      onRun={() => test.mutate()}
+    />
+  )
+}
+
+/** The button and the answer, for a test that is kept somewhere else. */
+export function TestButton({
+  label,
+  messages,
+  disabled,
+  running,
+  result,
+  error,
+  onRun,
+}: {
+  label: string
+  messages: string
+  disabled?: boolean
+  running: boolean
+  result: TestResult | undefined
+  error: unknown
+  onRun: () => void
+}) {
   const { t } = useI18n()
   const errorText = useErrorText()
-  const test = useMutation({ mutationFn: run })
   const answer = ({ code }: TestResult) => {
     const key = `${messages}.${code}`
     return hasMessage(key) ? t(key) : errorText(code)
@@ -34,11 +65,11 @@ export function ConnectionTest({
 
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <Button disabled={disabled} busy={test.isPending} onClick={() => test.mutate()}>
-        {test.isPending ? t('settings.test.running') : label}
+      <Button disabled={disabled} busy={running} onClick={onRun}>
+        {running ? t('settings.test.running') : label}
       </Button>
-      <p role="status" className={`min-w-0 flex-1 basis-60 text-sm ${test.data?.ok ? 'text-good' : 'text-bad'}`}>
-        {test.data ? answer(test.data) : test.error && !test.isPending ? errorText(test.error) : ''}
+      <p role="status" className={`min-w-0 flex-1 basis-60 text-sm ${result?.ok ? 'text-good' : 'text-bad'}`}>
+        {running ? '' : result ? answer(result) : error ? errorText(error) : ''}
       </p>
     </div>
   )
