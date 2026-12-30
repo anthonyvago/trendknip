@@ -67,12 +67,13 @@ async def clip_words(clip_id: str) -> list[WordOut]:
         raise HTTPException(status_code=404, detail="Clip not found.")
 
     edit = await asyncio.to_thread(store.get_clip_edit, clip_id)
-    if edit is not None and edit.edited_words:
-        return [WordOut(**word) for word in edit.edited_words]
-
+    corrections = edit.word_edits if edit else {}
     transcript = await asyncio.to_thread(_load_transcript, clip.job_id)
     words = transcript.slice(clip.start_word, clip.end_word)
-    return [WordOut(text=w.text, start=w.start, end=w.end, speaker=w.speaker) for w in words]
+    return [
+        WordOut(text=corrections.get(i, w.text), start=w.start, end=w.end, speaker=w.speaker)
+        for i, w in enumerate(words, start=clip.start_word)
+    ]
 
 
 @router.get("/clips/{clip_id}/crop-path")
@@ -155,10 +156,10 @@ async def patch_captions(clip_id: str, payload: CaptionPatchIn) -> ClipOut:
 
     edit = ClipEdit(
         clip_id=clip_id,
-        edited_words=(
-            [w.model_dump() for w in payload.words]
-            if payload.words is not None
-            else (existing.edited_words if existing else None)
+        word_edits=(
+            payload.word_edits
+            if payload.word_edits is not None
+            else (existing.word_edits if existing else {})
         ),
         caption_style=payload.caption_style or (existing.caption_style if existing else "bold_pop"),
         ratio=payload.ratio or (existing.ratio if existing else "9:16"),

@@ -188,7 +188,7 @@ class ClipPatchIn(BaseModel):
 class CaptionPatchIn(BaseModel):
     """Word-level caption edits for one clip."""
 
-    words: list[WordOut] | None = None
+    word_edits: dict[int, str] | None = None
     caption_style: str | None = None
     ratio: Literal["9:16", "1:1", "16:9"] | None = None
 

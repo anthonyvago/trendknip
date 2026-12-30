@@ -8,6 +8,7 @@ wrap them in ``asyncio.to_thread``.
 from __future__ import annotations
 
 import json
+from dataclasses import asdict
 from typing import Any
 
 from . import connection
@@ -34,8 +35,9 @@ def create_source(source: Source) -> Source:
             """
             INSERT INTO sources (id, type, url, filename, path, title, channel,
                                  duration_s, width, height, fps, has_audio,
-                                 has_video, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                 has_video, created_at, video_id, size_bytes,
+                                 file_state, subtitles_path)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 source.id,
@@ -52,6 +54,10 @@ def create_source(source: Source) -> Source:
                 int(source.has_audio),
                 int(source.has_video),
                 source.created_at,
+                source.video_id,
+                source.size_bytes,
+                source.file_state,
+                source.subtitles_path,
             ),
         )
     return source
@@ -81,9 +87,9 @@ def create_job(job: Job) -> Job:
         conn.execute(
             """
             INSERT INTO jobs (id, source_id, status, current_stage, progress, error,
-                              provider, settings_json, created_at, updated_at,
+                              error_code, provider, settings_json, created_at, updated_at,
                               started_at, finished_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 job.id,
@@ -92,6 +98,7 @@ def create_job(job: Job) -> Job:
                 job.current_stage,
                 job.progress,
                 job.error,
+                job.error_code,
                 job.provider,
                 json.dumps(job.settings),
                 job.created_at,
@@ -144,6 +151,7 @@ def update_job(
     current_stage: str | None = None,
     progress: float | None = None,
     error: str | None | _Unset = UNSET,
+    error_code: str | None | _Unset = UNSET,
     started_at: str | None | _Unset = UNSET,
     finished_at: str | None | _Unset = UNSET,
 ) -> None:
@@ -165,6 +173,7 @@ def update_job(
 
     nullable: tuple[tuple[str, str | None | _Unset], ...] = (
         ("error", error),
+        ("error_code", error_code),
         ("started_at", started_at),
         ("finished_at", finished_at),
     )
@@ -245,8 +254,9 @@ def replace_clips(job_id: str, clips: list[Clip]) -> list[Clip]:
         conn.executemany(
             """
             INSERT INTO clips (id, job_id, rank, start_s, end_s, start_word, end_word,
-                               title, hook, score, reason, status, user_trimmed, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                               title, hook, score, reason, status, user_trimmed, created_at,
+                               provider)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             [
                 (
@@ -264,6 +274,7 @@ def replace_clips(job_id: str, clips: list[Clip]) -> list[Clip]:
                     c.status,
                     int(c.user_trimmed),
                     c.created_at,
+                    c.provider,
                 )
                 for c in clips
             ],
@@ -330,19 +341,24 @@ def upsert_clip_edit(edit: ClipEdit) -> ClipEdit:
     with connection() as conn:
         conn.execute(
             """
-            INSERT INTO clip_edits (clip_id, edited_words_json, caption_style, ratio, updated_at)
-            VALUES (?, ?, ?, ?, ?)
+            INSERT INTO clip_edits (clip_id, edited_words_json, caption_style, ratio,
+                                    caption_position, framing_json, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(clip_id) DO UPDATE SET
                 edited_words_json = excluded.edited_words_json,
                 caption_style = excluded.caption_style,
                 ratio = excluded.ratio,
+                caption_position = excluded.caption_position,
+                framing_json = excluded.framing_json,
                 updated_at = excluded.updated_at
             """,
             (
                 edit.clip_id,
-                json.dumps(edit.edited_words) if edit.edited_words is not None else None,
+                json.dumps(edit.word_edits),
                 edit.caption_style,
                 edit.ratio,
+                edit.caption_position,
+                json.dumps(asdict(edit.framing)),
                 utcnow(),
             ),
         )

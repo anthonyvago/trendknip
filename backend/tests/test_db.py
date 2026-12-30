@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import sqlite3
+from dataclasses import replace
 
 import pytest
 
 from trendknip import db, paths
-from trendknip.db import store
-from trendknip.db.models import Clip, ClipEdit, Export, Job, Source, Transcript, new_id
+from trendknip.db import schema, store
+from trendknip.db.models import Clip, ClipEdit, Export, Framing, Job, Source, Transcript, new_id
 
 
 def test_init_creates_database_at_schema_version() -> None:
@@ -38,6 +39,54 @@ def test_foreign_keys_are_enforced(initialised_db: int) -> None:
 
     with pytest.raises(sqlite3.IntegrityError):
         store.create_job(job)
+
+
+def _database_at(version: int) -> sqlite3.Connection:
+    paths.ensure_layout()
+    conn = sqlite3.connect(paths.db_path())
+    for sql in schema.MIGRATIONS[:version]:
+        conn.executescript(sql)
+    conn.execute(f"PRAGMA user_version = {version}")
+    conn.commit()
+    return conn
+
+
+@pytest.mark.parametrize("version", range(1, db.SCHEMA_VERSION))
+def test_upgrading_keeps_data_and_makes_a_backup(version: int) -> None:
+    old = _database_at(version)
+    old.execute(
+        "INSERT INTO sources (id, type, path, title, created_at)"
+        " VALUES ('s', 'upload', 'p', 't', 'x')"
+    )
+    old.commit()
+    old.close()
+
+    assert db.init() == db.SCHEMA_VERSION
+    source = store.get_source("s")
+    assert source is not None
+    assert source.title == "t"
+
+    backups = list(paths.backups_dir().glob(f"trendknip-v{version}-*.db"))
+    assert len(backups) == 1
+    with sqlite3.connect(backups[0]) as copy:
+        assert copy.execute("PRAGMA user_version").fetchone()[0] == version
+        assert copy.execute("SELECT title FROM sources").fetchone()[0] == "t"
+
+
+def test_a_new_database_needs_no_backup() -> None:
+    db.init()
+    assert not paths.backups_dir().exists()
+
+
+def test_a_failing_migration_changes_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    _database_at(1).close()
+    monkeypatch.setattr(schema, "MIGRATIONS", [*schema.MIGRATIONS[:1], "CREATE TABLE a (x); NOPE;"])
+    monkeypatch.setattr(schema, "SCHEMA_VERSION", 2)
+    with pytest.raises(sqlite3.Error):
+        db.init()
+    with db.connection() as conn:
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == 1
+        assert not conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'a'").fetchall()
 
 
 def test_newer_schema_version_is_refused(initialised_db: int) -> None:
@@ -256,15 +305,18 @@ class TestTranscriptsEditsAndExports:
         clip = Clip(id=new_id(), job_id=job.id, start_s=0.0, end_s=30.0)
         store.replace_clips(job.id, [clip])
 
-        words = [{"word": "Hello", "start": 0.0, "end": 0.4}]
-        store.upsert_clip_edit(
-            ClipEdit(clip_id=clip.id, edited_words=words, caption_style="karaoke_fill")
+        edit = ClipEdit(
+            clip_id=clip.id,
+            word_edits={3: "Hello"},
+            caption_style="karaoke_fill",
+            caption_position=0.4,
+            framing=Framing("manual", 0.2, 0.5),
         )
+        store.upsert_clip_edit(edit)
 
         loaded = store.get_clip_edit(clip.id)
         assert loaded is not None
-        assert loaded.edited_words == words
-        assert loaded.caption_style == "karaoke_fill"
+        assert replace(loaded, updated_at=edit.updated_at) == edit
 
     def test_exports_are_listed_for_a_clip(self, job: Job) -> None:
         clip = Clip(id=new_id(), job_id=job.id, start_s=0.0, end_s=30.0)
