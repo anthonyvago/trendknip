@@ -39,6 +39,11 @@ PYTHON_MIRRORS = (
     "https://releases.astral.sh/github/python-build-standalone/releases/download",
 )
 
+#: Windows allows 259 characters in a path. In front of a file in the resources come
+#: C:\Users\<name>\AppData\Local\TrendKnip\resources\, 64 with the 20 characters a
+#: user name can have, or the folder of the build. Checked on every platform.
+MAX_PATH_LENGTH = 180
+
 IS_WINDOWS = os.name == "nt"
 EXE = ".exe" if IS_WINDOWS else ""
 
@@ -201,6 +206,43 @@ def trim(python: Path) -> None:
         shutil.rmtree(home / name, ignore_errors=True)
 
 
+def compile_python(python: Path, version: str) -> None:
+    """Store the bytecode, because the app may not write it later (backend.rs).
+
+    Without it, every start compiles all source again, which takes seconds. The
+    source is not checked at the start, so an update has to replace all of it.
+    """
+    step("Compiling the Python source")
+    tag = "cpython-" + "".join(version.split(".")[:2])
+    compiled = {
+        path: path.parent / "__pycache__" / f"{path.stem}.{tag}.pyc"
+        for path in sorted(RESOURCES.rglob("*.py"))
+    }
+    fitting = [path for path, target in compiled.items() if fits(target)]
+    subprocess.run(
+        [str(python), "-m", "compileall", "-qq", "--invalidation-mode", "unchecked-hash"]
+        + ["-s", str(RESOURCES), "-i", "-"],
+        input="\n".join(map(str, fitting)),
+        text=True,
+        encoding="utf-8",
+        env={**os.environ, "PYTHONUTF8": "1"},
+    )
+    # Packages may contain a file that is no valid Python, such as a broken test.
+    missing = [path for path in fitting if not compiled[path].is_file()]
+    print(f"    Path too long: {len(compiled) - len(fitting)}, not valid: {len(missing)}")
+    if any(path.is_relative_to(RESOURCES / "backend") for path in missing):
+        raise SystemExit("The backend was not compiled.")
+
+
+def fits(path: Path) -> bool:
+    return len(str(path.relative_to(RESOURCES))) <= MAX_PATH_LENGTH
+
+
+def check_path_lengths() -> None:
+    if long := [str(path) for path in RESOURCES.rglob("*") if not fits(path)]:
+        raise SystemExit("These paths are too long for Windows:\n  " + "\n  ".join(long))
+
+
 def check_backend(python: Path) -> None:
     step("Testing the bundled backend")
     code = (
@@ -238,6 +280,8 @@ def main() -> None:
     copy_licenses(python)
     check_backend(python)
     trim(python)
+    compile_python(python, pins["PYTHON_VERSION"])
+    check_path_lengths()
 
     size = sum(f.stat().st_size for f in RESOURCES.rglob("*") if f.is_file())
     step(f"Runtime ready: {size / 1e6:.0f} MB uncompressed")
