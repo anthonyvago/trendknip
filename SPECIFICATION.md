@@ -140,11 +140,11 @@ A Creative Commons licence covers the reuse of the video. It does not give permi
 
 | System | Version 1 | Reason |
 |---|---|---|
-| macOS on Apple Silicon | Yes, from macOS 15 `[inference]` | MediaPipe works from macOS 11.0 [12], but the pinned versions of opencv, onnxruntime and av in `backend/uv.lock` are made for macOS 14 and 15. The installer itself still checks for macOS 13 at the moment. |
-| macOS on Intel | No | MediaPipe 1.5.0 has no version for Intel Macs [12] |
+| macOS on Apple Silicon | Yes, from macOS 14 | ONNX Runtime 1.32 and NumPy 2.6 require macOS 14 [12]. Older versions get no security updates `[inference]`. The build checks this |
+| macOS on Intel | No | ONNX Runtime 1.32 has no version for Intel Macs [12] |
 | Windows 11, x64 | Yes | |
 | Windows 10 22H2, x64 | Yes | WebView2 is in Windows 10 since the April 2018 update [13] |
-| Windows on ARM | No, look into it later | MediaPipe is available for it [12], the rest of the chain has not been checked |
+| Windows on ARM | No, look into it later | ONNX Runtime is available for it [12], the rest of the chain has not been checked |
 
 Windows 10 has had no regular support since 14 October 2025. Consumers who sign up get security updates until 12 October 2027 [14]. **Reconsider Windows 10 support on that date.**
 
@@ -235,7 +235,7 @@ Standard runners are free for public repos. In a private repo, macOS costs $0.06
 | Backend | Python 3.12, FastAPI | The AI and video libraries are available in Python. Rust would require doing everything again. |
 | Database | SQLite in WAL mode | A database server is unnecessary for one user |
 | Transcription | faster-whisper | See 7.3 for speed on the Mac |
-| Framing | MediaPipe FaceLandmarker and FFmpeg's scene change detection | MediaPipe is in the base code. PySceneDetect found no scene changes in our tests, and FFmpeg gives the exact time |
+| Framing | The face models of MediaPipe in ONNX Runtime, and FFmpeg's scene change detection | MediaPipe itself reports every use to Google and has no off switch, so the app does not ship it. ONNX Runtime is already included for speech. PySceneDetect found no scene changes in our tests, and FFmpeg gives the exact time |
 | Progress | Server-Sent Events | WebSockets are not needed here |
 
 Python stays at 3.12, because the base code requires `>=3.11,<3.13` [2].
@@ -960,7 +960,7 @@ Consulted on 30 December 2026, unless stated otherwise. A few pages came from an
 9. TechCrunch: [Meta and unoriginal content](https://techcrunch.com/2025/07/14/following-youtube-meta-announces-crackdown-on-unoriginal-facebook-content)
 10. [gitroomhq/postiz-app](https://github.com/gitroomhq/postiz-app), licence and source code, commit `ac644b1`
 11. [yt-dlp README](https://github.com/yt-dlp/yt-dlp)
-12. PyPI: [mediapipe](https://pypi.org/project/mediapipe/)
+12. PyPI: [onnxruntime](https://pypi.org/project/onnxruntime/) en [numpy](https://pypi.org/project/numpy/)
 13. Tauri: [Windows Installer](https://v2.tauri.app/distribute/windows-installer/)
 14. BleepingComputer: [Windows 10 ESU until October 2027](https://www.bleepingcomputer.com/news/microsoft/microsoft-quietly-extends-free-windows-10-esu-support-to-october-2027/amp/)
 15. Tauri issue [#15134](https://github.com/tauri-apps/tauri/issues/15134)

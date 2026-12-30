@@ -34,7 +34,7 @@ The interface is in Dutch and English.
 
 | | macOS | Windows |
 |---|---|---|
-| Version | macOS 15 or newer | Windows 11, or Windows 10 22H2 |
+| Version | macOS 14 or newer | Windows 11, or Windows 10 22H2 |
 | Processor | Apple Silicon (M1 or newer) | 64-bit Intel or AMD |
 | Installer | `.dmg` | `-setup.exe`, without administrator rights |
 
@@ -44,14 +44,14 @@ Macs with an Intel processor are not supported in version 1. The reason is in [S
 
 - **Interface:** TypeScript and React
 - **Desktop shell:** Tauri 2
-- **Processing:** Python 3.12 with FastAPI, FFmpeg, faster-whisper, and MediaPipe
+- **Processing:** Python 3.12 with FastAPI, FFmpeg, faster-whisper, and ONNX Runtime
 - **Storage:** SQLite, locally on your computer
 - **Publishing:** Postiz, through its public API
 
 ## Privacy and rights
 
 - Your videos stay on your computer until you publish something yourself. If you choose an AI service, only the text of the transcript goes there.
-- Two bundled components still send technical usage data to Google and Microsoft. See the [privacy policy](docs/PRIVACY.md#components-from-other-makers).
+- The app and its components send no usage data. A test checks this. See the [privacy policy](docs/PRIVACY.md).
 - Only use videos that are yours or that you have permission for. Fetching from YouTube is off by default, because it conflicts with the terms of YouTube. The details are in [SPECIFICATION.md, chapter 3](SPECIFICATION.md#3-legal-and-platform-limits).
 
 ## Contributing
@@ -84,7 +84,7 @@ npm run dev
 - [zhouxiaoka/autoclip](https://github.com/zhouxiaoka/autoclip) (MIT): example for packaging with Tauri
 - [Postiz](https://github.com/gitroomhq/postiz-app) (AGPL-3.0): publishing, only through its API
 - [yt-dlp](https://github.com/yt-dlp/yt-dlp) (Unlicense): importing videos, once the import module is turned on
-- [FFmpeg](https://ffmpeg.org), [faster-whisper](https://github.com/SYSTRAN/faster-whisper), and [MediaPipe](https://pypi.org/project/mediapipe/)
+- [FFmpeg](https://ffmpeg.org), [faster-whisper](https://github.com/SYSTRAN/faster-whisper), [ONNX Runtime](https://onnxruntime.ai), and the face models of [MediaPipe](https://github.com/google-ai-edge/mediapipe)
 
 ## Licence
 

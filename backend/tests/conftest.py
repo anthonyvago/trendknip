@@ -6,6 +6,7 @@ user's real data directory or their real OS keyring.
 
 from __future__ import annotations
 
+import tempfile
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -13,8 +14,11 @@ import publish_fixtures
 import pytest
 from fake_postiz import FakePostiz
 
-from trendknip import config, db, paths, system
+from trendknip import config, db, models, paths, system
 from trendknip.publish.sender import sender
+
+#: The smallest real models, kept between runs.
+MODEL_CACHE = Path(tempfile.gettempdir()) / "trendknip-test-models"
 
 
 @pytest.fixture(autouse=True)
@@ -93,3 +97,16 @@ def fake_postiz(
         publish_fixtures.use_server(fake.address)
         yield fake
         sender.wait()
+
+
+@pytest.fixture(scope="session")
+def cached_models() -> Path:
+    """A folder with real models. Skips the test when they cannot be downloaded."""
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv(paths.ENV_HOME, str(MODEL_CACHE))
+        try:
+            models.ensure("tiny")
+            models.ensure("face_landmarker")
+        except models.ModelDownloadError as exc:
+            pytest.skip(f"The models cannot be downloaded: {exc}")
+        return paths.models_dir()
