@@ -47,6 +47,8 @@ export interface Job {
   started_at: string | null
   finished_at: string | null
   clip_count: number
+  /** Clips that are ready to publish: approved, or exported already. */
+  approved_count: number
   thumbnail_url: string | null
   source: Source | null
 }

@@ -1,33 +1,39 @@
 import { Link } from 'react-router-dom'
 
-import { mediaUrl } from '../../api/client'
 import { isActive, useCancelJob, type Job, type Source } from '../../api/projects'
 import { formatDateTime, formatDuration } from '../../app/format'
+import { useFocusAfterChange } from '../../app/useFocusAfterChange'
 import { Button, ProgressBar, useErrorText } from '../../components/ui'
 import { useI18n } from '../../i18n'
+import { Thumbnail } from './Thumbnail'
 import { useJobProgress } from './useJobProgress'
 
 export function ProjectRow({
   source,
-  job,
+  jobs,
   onStart,
+  onAgain,
   onDelete,
 }: {
   source: Source
-  /** The latest analysis. */
-  job: Job | undefined
+  /** Its analyses, the latest first. */
+  jobs: Job[]
   onStart: () => void
+  onAgain: () => void
   onDelete: () => void
 }) {
   const { t, language } = useI18n()
   const cancel = useCancelJob()
+  const focus = useFocusAfterChange<HTMLLIElement>()
+  const job = jobs[0]
 
   return (
-    <li className="relative grid grid-cols-[9rem_minmax(0,1fr)_auto] items-center gap-5 rounded-tk border border-line bg-surface p-3 pr-4 max-[44rem]:grid-cols-[6rem_minmax(0,1fr)] max-[44rem]:gap-3">
+    <li
+      {...focus}
+      className="relative grid grid-cols-[9rem_minmax(0,1fr)_auto] items-center gap-5 rounded-tk border border-line bg-surface p-3 pr-4 max-[44rem]:grid-cols-[6rem_minmax(0,1fr)] max-[44rem]:gap-3"
+    >
       <div className="relative aspect-video overflow-hidden rounded-tk bg-bg">
-        {job?.thumbnail_url && (
-          <img src={mediaUrl(job.thumbnail_url)} alt="" className="size-full object-cover" />
-        )}
+        <Thumbnail path={job?.thumbnail_url} />
         <span className="absolute right-1 bottom-1 rounded-tk bg-bg/85 px-1.5 text-xs tabular-nums">
           {formatDuration(source.duration_s)}
         </span>
@@ -43,7 +49,10 @@ export function ProjectRow({
             source.title
           )}
         </h2>
-        <p className="mt-0.5 text-xs text-muted">{formatDateTime(source.created_at, language)}</p>
+        <p className="mt-0.5 text-xs text-muted">
+          {formatDateTime(source.created_at, language)}
+          {jobs.length > 1 && `, ${t('projects.analyses.count', { count: jobs.length })}`}
+        </p>
         <div className="mt-2 text-sm">
           {job ? <JobStatus job={job} /> : <p className="text-muted">{t('projects.new')}</p>}
         </div>
@@ -52,6 +61,15 @@ export function ProjectRow({
         {!job && (
           <Button variant="primary" onClick={onStart}>
             {t('projects.start')}
+          </Button>
+        )}
+        {job?.status === 'done' && (
+          <Button
+            variant="quiet"
+            onClick={onAgain}
+            aria-label={t('projects.again.label', { title: source.title })}
+          >
+            {t('projects.again.short')}
           </Button>
         )}
         {job && isActive(job) ? (

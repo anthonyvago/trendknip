@@ -86,6 +86,10 @@ export interface Export {
 export interface ExportTask {
   id: string
   clip_id: string
+  clip_title: string
+  job_id: string
+  /** Part of sending a post, not started by the user. */
+  for_post: boolean
   status: 'queued' | 'running' | 'done' | 'failed' | 'cancelled'
   progress: number
   error_code: string | null

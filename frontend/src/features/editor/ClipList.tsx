@@ -73,9 +73,13 @@ export function ClipList({
                   </span>
                   <span className="mt-1 flex justify-between gap-2 text-xs text-muted">
                     <span className="tabular-nums">{formatDuration(clip.duration_s)}</span>
-                    <span className={STATUS_COLOR[clip.status]}>
-                      {t(`editor.status.${clip.status}`)}
-                    </span>
+                    {clip.status === 'exported' && !clip.exports[0]?.is_current ? (
+                      <span>{t('editor.status.changed')}</span>
+                    ) : (
+                      <span className={STATUS_COLOR[clip.status]}>
+                        {t(`editor.status.${clip.status}`)}
+                      </span>
+                    )}
                   </span>
                   {selected && reason && (
                     <span className="mt-2 block border-t border-line pt-2 text-xs text-muted">

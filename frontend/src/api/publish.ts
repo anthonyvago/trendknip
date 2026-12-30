@@ -99,10 +99,19 @@ export interface ApprovedClip extends Clip {
 
 const KEY = 'publish'
 
+/** Posts of a project that still have to go online, or wait as a draft. */
+export const useWaitingPosts = (sourceId: string) =>
+  useQuery({
+    queryKey: [KEY, 'waiting', sourceId],
+    queryFn: () => request<Publication[]>('GET', `/api/sources/${sourceId}/posts`),
+    gcTime: 0,
+  })
+
 /** Approved clips of every project, in the order of the projects. */
 export function useApprovedClips() {
   const jobs = useJobs()
-  const done = jobs.data?.filter(({ status }) => status === 'done') ?? []
+  const done =
+    jobs.data?.filter(({ status, approved_count }) => status === 'done' && approved_count > 0) ?? []
   const lists = useQueries({ queries: done.map(({ id }) => clipsQuery(id)) })
   const complete = jobs.data !== undefined && lists.every(({ data }) => data)
   return {

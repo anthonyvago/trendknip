@@ -25,7 +25,11 @@ export function useEditor(jobId: string) {
     return () => {
       window.removeEventListener('pagehide', save)
       document.removeEventListener('visibilitychange', save)
-      void store.saveNow().then(() => queries.invalidateQueries({ queryKey: clipsKey(jobId) }))
+      void store.saveNow().then(() => {
+        void queries.invalidateQueries({ queryKey: clipsKey(jobId) })
+        // The list of projects says how many clips are approved.
+        void queries.invalidateQueries({ queryKey: ['jobs'] })
+      })
     }
   }, [store, queries, jobId])
 

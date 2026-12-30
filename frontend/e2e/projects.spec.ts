@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 
 import { expect, test, type Page } from '@playwright/test'
 
-import { projectSources, saveSettings, setKey, startJob } from './backend'
+import { callApi, projectSources, saveSettings, setKey, startJob } from './backend'
 import { chooseFile, filePath, openProject } from './helpers'
 
 /** A real import and analysis, on a computer that may be busy. */
@@ -96,6 +96,8 @@ test('cancels and resumes an analysis', async ({ page }) => {
   await expect(page.getByText('Je hebt het zoeken geannuleerd')).toBeVisible({
     timeout: ANALYSIS_MS,
   })
+  // The button that had the focus is gone, but the keyboard stays where the work is.
+  await expect(page.getByRole('button', { name: 'Verdergaan' })).toBeFocused()
   await page.getByRole('button', { name: 'Verdergaan' }).click()
   await expect(page.getByRole('region', { name: 'Transcript' })).toBeVisible({
     timeout: ANALYSIS_MS,
@@ -211,4 +213,103 @@ test('keeps clips without their video, and works again with the file', async ({ 
   await expect(page.getByText('Opgeslagen', { exact: true })).toBeVisible()
   await page.reload()
   await expect(exportButton).toBeEnabled()
+})
+
+test('shows every project, and comes back to the same place', async ({ page, request }) => {
+  await callApi(request, 'POST', '/test/projects', { count: 500 })
+  try {
+    await page.goto('/#/projects')
+    await expect(page.getByText(/^5\d\d projecten$/)).toBeVisible()
+    const middle = page.getByRole('link', { name: 'Archief 250', exact: true })
+    await middle.scrollIntoViewIfNeeded()
+    const place = () => page.locator('main').evaluate((screen) => screen.scrollTop)
+    const before = await place()
+    await middle.click()
+    await expect(page.getByRole('region', { name: 'Het videobestand is opgeruimd' })).toBeVisible()
+    await page.getByRole('link', { name: '← Projecten' }).click()
+    await expect(middle).toBeInViewport()
+    expect(Math.abs((await place()) - before)).toBeLessThan(50)
+
+    // Publish uses the same list, so an old clip can still be posted.
+    const clips = await callApi<{ approved_count: number }[]>(request, 'GET', '/jobs')
+    expect(clips.filter(({ approved_count }) => approved_count).length).toBeGreaterThanOrEqual(500)
+  } finally {
+    await callApi(request, 'DELETE', '/test/projects')
+  }
+})
+
+test('names the posts that stay in Postiz when a project is deleted', async ({ page, request }) => {
+  const key = '/settings/secrets/postiz_api_key'
+  await callApi(request, 'POST', '/test/publish')
+  await callApi(request, 'PUT', key, { value: 'test-key-0123456789' })
+  try {
+    const item = { clip_id: 'publish-bench', integration_id: 'ch-youtube', title: 'Bank', content: 'Bank' }
+    await callApi(request, 'POST', '/publish', {
+      mode: 'schedule',
+      scheduled_at: '2027-03-05T16:00:00Z',
+      items: [{ ...item, settings: { type: 'private' } }],
+    })
+    await expect
+      .poll(async () => (await callApi<{ status: string }[]>(request, 'GET', '/publish/calendar'))[0]?.status)
+      .toBe('scheduled')
+
+    await page.goto('/#/projects')
+    await page.getByRole('button', { name: 'Werkbank bouwen, deel 1 verwijderen' }).click()
+    const posts = page.getByRole('region', { name: '1 bericht staat nog klaar in Postiz' })
+    await expect(posts).toContainText('5 maart 2027')
+    await expect(posts).toContainText('Zo werkt een goede werkbank')
+    await posts.getByRole('link', { name: 'Kalender openen' }).click()
+    await expect(page).toHaveURL(/view=calendar&day=2027-03-05/)
+  } finally {
+    await callApi(request, 'DELETE', '/test/publish')
+    await callApi(request, 'DELETE', key)
+  }
+})
+
+test('finds highlights again next to the clips that are there', async ({ page }) => {
+  const title = 'Podcast aflevering 12'
+  await page.goto('/#/projects')
+  await page.getByRole('button', { name: `Opnieuw highlights zoeken in ${title}` }).click()
+  const dialog = page.getByRole('dialog', { name: 'Opnieuw highlights zoeken' })
+  await expect(dialog).toContainText('naast de huidige')
+  await chooseOwn(page)
+  await dialog.getByRole('button', { name: 'Highlights zoeken', exact: true }).click()
+  await expect(page.getByRole('region', { name: 'Transcript' })).toBeVisible({
+    timeout: ANALYSIS_MS,
+  })
+  const analyses = page.getByRole('region', { name: 'Analyses van deze video' })
+  await expect(analyses.getByRole('link')).toHaveCount(2)
+  await expect(analyses.getByRole('button', { name: 'Opnieuw highlights zoeken' })).toBeVisible()
+
+  await analyses.getByRole('link').nth(1).click()
+  await expect(page.getByRole('heading', { name: '3 clips' })).toBeVisible()
+  await page.goto('/#/projects')
+  await expect(row(page, title)).toContainText('2 analyses')
+})
+
+test('says elsewhere in the app that an analysis has finished', async ({ page }) => {
+  await page.goto('/#/projects')
+  chooseFile(page, 'Eerste gesprek.mp4')
+  await page.getByRole('button', { name: 'Video toevoegen' }).click()
+  await chooseOwn(page)
+  await page.getByRole('dialog').getByRole('button', { name: 'Highlights zoeken' }).click()
+  await expect(page.getByRole('progressbar')).toBeVisible()
+
+  const menu = page.getByRole('navigation', { name: 'Hoofdmenu' })
+  await menu.getByRole('link', { name: 'Instellingen' }).click()
+  await expect(menu.getByRole('status')).toContainText('De highlights van Eerste gesprek zijn klaar', {
+    timeout: ANALYSIS_MS,
+  })
+  await expect(menu.getByRole('link', { name: 'Projecten' })).toContainText('1 ding klaar')
+  await menu.getByRole('link', { name: 'Bekijken' }).click()
+  await expect(page.getByRole('region', { name: 'Transcript' })).toBeVisible()
+  await expect(menu.getByRole('status')).toBeEmpty()
+  await expect(menu.getByRole('link', { name: 'Projecten' })).not.toContainText('klaar')
+})
+
+test('shows no broken picture when a still is missing', async ({ page }) => {
+  await page.route('**/media/thumbnail/**', (route) => route.fulfill({ status: 404 }))
+  await page.goto('/#/projects')
+  await expect(row(page, 'Podcast aflevering 12')).toBeVisible()
+  await expect(page.locator('main img')).toHaveCount(0)
 })

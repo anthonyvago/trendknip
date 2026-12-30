@@ -14,6 +14,7 @@ import type { Job } from '../../api/projects'
 import { Button, EmptyState, ErrorNote, ProgressBar } from '../../components/ui'
 import { useI18n } from '../../i18n'
 import { CaptionSettings } from './CaptionSettings'
+import { Analyses } from '../projects/Analyses'
 import { Credit } from '../projects/Credit'
 import { ClipActions } from './ClipActions'
 import { ClipList } from './ClipList'
@@ -27,6 +28,7 @@ import { MissingVideo } from './MissingVideo'
 import { Player } from './Player'
 import { ShortcutHelp } from './ShortcutHelp'
 import { Timeline } from './Timeline'
+import { TitleField } from './TitleField'
 import { Transcript } from './Transcript'
 import { Transport } from './Transport'
 import { useEditor, useReloadAfterExport, useShortcuts } from './useEditor'
@@ -50,12 +52,15 @@ export function Editor({ job }: { job: Job }) {
   }
 
   return (
-    <div className="grid h-full grid-rows-[auto_minmax(0,1fr)]">
+    <div className="grid h-full grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)]">
       <header className="flex h-12 items-center gap-1 border-b border-line px-4 text-sm">
-        <Link to="/projects" className="text-muted hover:text-text">
+        <Link to="/projects" className="shrink-0 text-muted hover:text-text">
           ← {t('nav.projects')}
         </Link>
-        <h1 className="ml-3 min-w-0 flex-1 truncate font-display font-semibold">
+        <h1
+          title={job.source?.title}
+          className="ml-3 min-w-0 flex-1 truncate font-display font-semibold"
+        >
           {job.source?.title}
         </h1>
         <SaveNote state={state} />
@@ -101,6 +106,7 @@ export function Editor({ job }: { job: Job }) {
           </ErrorNote>
           {loaded.data?.length === 0 && (
             <EmptyState title={t('editor.empty.title')} text={t('editor.empty.text')}>
+              <Analyses job={job} />
               <Link to="/settings/clips" className="btn btn-secondary">
                 {t('projects.settings')}
               </Link>
@@ -230,6 +236,10 @@ function ClipEditor({
             className="max-h-40 shrink-0 overflow-y-auto border-t border-line px-4 py-3"
           />
         )}
+        <Analyses
+          job={job}
+          className="max-h-44 shrink-0 overflow-y-auto border-t border-line px-4 py-3"
+        />
       </div>
 
       <div className="flex min-h-0 min-w-0 flex-col gap-3 p-4">
@@ -244,12 +254,10 @@ function ClipEditor({
             {t('projects.reload')}
           </Button>
         </ErrorNote>
-        <input
-          className="w-full rounded-tk border border-transparent bg-transparent px-2 py-1 text-center font-display font-semibold text-ellipsis hover:border-line focus:border-line"
-          aria-label={t('editor.title')}
-          value={clip.title}
-          onChange={(event) => edit({ title: event.target.value }, true)}
-          onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
+        <TitleField
+          key={clip.id}
+          title={clip.title}
+          onTitle={(title, continuous) => edit({ title }, continuous)}
         />
         <div className="min-h-0 flex-1 max-[44rem]:h-96 max-[44rem]:flex-none">
           {job.source && !hasFile ? (
