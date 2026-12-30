@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import threading
 from dataclasses import replace
 from typing import Any
 
@@ -20,9 +19,6 @@ from .errors import api_error
 from .schemas import ClipOut, ClipPatchIn, TranscriptWordOut
 
 router = APIRouter(prefix="/api", tags=["clips"])
-
-#: The interface saves while the user works, so changes to one clip can overlap.
-_edit_lock = threading.Lock()
 
 
 async def list_clips_for_job(job_id: str) -> list[ClipOut]:
@@ -91,7 +87,7 @@ def _transcript(clip: Clip) -> Transcript:
 
 
 def _patch(clip_id: str, patch: ClipPatchIn) -> ClipOut:
-    with _edit_lock:
+    with editing.lock:
         clip = _get(clip_id)
         given = patch.model_fields_set
         edit = editing.edit_for(clip, store.get_job(clip.job_id))
@@ -139,12 +135,16 @@ def _new_range(clip: Clip, patch: ClipPatchIn) -> dict[str, Any]:
     source = store.get_source(job.source_id) if job else None
     duration_s = source.duration_s if source else transcript.duration
     start_s, end_s = editing.range_for_words(transcript, first, last, duration_s=duration_s)
-    # An edge that stays keeps the cut the analysis placed in a silence.
+    # Back at the word the analysis chose, the cut is again in the silence it found.
+    if clip.found_start_s is not None and first == clip.found_start_word:
+        start_s = clip.found_start_s
+    if clip.found_end_s is not None and last == clip.found_end_word:
+        end_s = clip.found_end_s
     return {
         "start_word": first,
         "end_word": last,
-        "start_s": clip.start_s if first == clip.start_word else start_s,
-        "end_s": clip.end_s if last == clip.end_word else end_s,
+        "start_s": start_s,
+        "end_s": end_s,
         "user_trimmed": True,
     }
 

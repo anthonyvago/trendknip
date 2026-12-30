@@ -1,20 +1,19 @@
 """Caption generation: word timings to burned-in ASS subtitles.
 
-The interface draws the same captions in CSS, from the same style. The geometry both
-sides follow is described at ``CaptionStyle`` in docs/API.md.
+The interface draws the same captions from the same style; ``caption_layout`` says where
+everything goes. libass only draws: every line is an event of its own at a fixed place,
+so libass never breaks or moves a line itself.
 
-Per-word animation is done by emitting one event per word, each showing the whole
-caption group with the active word changed. That is how libass does word
-highlighting, and why there are about as many events as words.
+Per-word animation is done by emitting the lines again for every word, with the active
+word changed. That is how libass does word highlighting, and why there are more events
+than words.
 """
 
 from __future__ import annotations
 
 import re
 import shutil
-import struct
 from dataclasses import dataclass, field, replace
-from functools import lru_cache
 from itertools import zip_longest
 from pathlib import Path
 from typing import Literal
@@ -23,9 +22,8 @@ import pysubs2
 from pydantic import BaseModel, Field, computed_field
 
 from ..customise.styles import styles as user_styles
+from .caption_layout import FONT_DIR, Layout, Line, font_metrics, is_right_to_left, lay_out
 from .transcript import Word
-
-FONT_DIR = Path(__file__).resolve().parent.parent / "assets" / "fonts"
 
 #: Words are grouped into caption events; more than this is hard to read at a
 #: glance on a phone.
@@ -35,10 +33,8 @@ DEFAULT_MAX_GAP_S = 0.4
 
 #: Outline and shadow widths are pixels at this frame height.
 REFERENCE_HEIGHT = 1920
-#: Space left and right of the text, as a fraction of the frame height.
-SIDE_MARGIN = 0.03
-#: Space around the text inside a box, as a fraction of the font size.
-BOX_PADDING = 0.12
+#: Whisper often gives a short word no length. Nobody can read a caption that short.
+MIN_CAPTION_S = 0.3
 
 _HEX = r"^#[0-9A-Fa-f]{6}$"
 
@@ -75,21 +71,14 @@ class CaptionStyle(BaseModel):
         return css_font_scale(self.font)
 
 
-@lru_cache
 def css_font_scale(font: str) -> float:
     """Em size divided by libass font size.
 
     CSS makes the em square as large as the font size. libass, like Windows, makes
     the ascent plus descent from the OS/2 table that large.
     """
-    data = (FONT_DIR / f"{font}-Regular.ttf").read_bytes()
-    tables = {}
-    for index in range(struct.unpack_from(">H", data, 4)[0]):
-        tag, _, offset, _ = struct.unpack_from(">4sIII", data, 12 + index * 16)
-        tables[tag] = offset
-    (units_per_em,) = struct.unpack_from(">H", data, tables[b"head"] + 18)
-    ascent, descent = struct.unpack_from(">HH", data, tables[b"OS/2"] + 74)
-    return round(units_per_em / (ascent + descent), 6)
+    metrics = font_metrics(font)
+    return round(1 / metrics.line_height, 6)
 
 
 PRESETS: dict[str, CaptionStyle] = {
@@ -278,19 +267,32 @@ def build_ass(
     subs.info["PlayResX"] = str(width)
     subs.info["PlayResY"] = str(height)
     subs.info["ScaledBorderAndShadow"] = "yes"
-    subs.info["WrapStyle"] = "0"
-    subs.styles[STYLE_NAME] = _build_ass_style(
-        style, height=height, position=style.position if position is None else position
-    )
+    subs.info["WrapStyle"] = "2"
+    # Colours as written, instead of as the BT.601 that old subtitle files assume.
+    subs.info["YCbCr Matrix"] = "None"
+    subs.styles[STYLE_NAME] = _build_ass_style(style, height=height)
 
-    for group in group_words(_without_overlap(words), max_words=style.words_per_line):
-        if style.animation == "karaoke":
-            subs.events.append(_karaoke_event(group, style, time_offset_s))
-        elif style.animation == "scale":
-            subs.events.extend(_per_word_events(group, style, time_offset_s))
-        else:
-            subs.events.append(_static_event(group, style, time_offset_s))
+    for group in caption_groups(words, max_words=style.words_per_line):
+        subs.events += _caption_events(
+            group,
+            style,
+            frame=(width, height),
+            position=style.position if position is None else position,
+            offset=time_offset_s,
+        )
     return subs
+
+
+def caption_groups(words: list[Word], *, max_words: int) -> list[CaptionGroup]:
+    """Group the words and make sure that every caption can be read."""
+    groups = group_words(_without_overlap(words), max_words=max_words)
+    for group, following in zip_longest(groups, groups[1:]):
+        last = group.words[-1]
+        end = max(last.end, group.start + MIN_CAPTION_S, last.start + MIN_CAPTION_S)
+        if following:
+            end = max(last.end, min(end, following.start))
+        group.words[-1] = replace(last, end=end)
+    return groups
 
 
 def _without_overlap(words: list[Word]) -> list[Word]:
@@ -301,38 +303,26 @@ def _without_overlap(words: list[Word]) -> list[Word]:
     ]
 
 
-def _build_ass_style(style: CaptionStyle, *, height: int, position: float) -> pysubs2.SSAStyle:
+def _build_ass_style(style: CaptionStyle, *, height: int) -> pysubs2.SSAStyle:
     scale = height / REFERENCE_HEIGHT
-    font_size = height * style.size
     ass = pysubs2.SSAStyle()
     ass.fontname = style.font
-    ass.fontsize = round(font_size, 2)
+    ass.fontsize = height * style.size
     ass.primarycolor = _colour(style.primary)
     if style.animation == "karaoke":
         # ASS shows the secondary colour until a word is spoken, then the primary.
         ass.primarycolor = _colour(style.accent or style.primary)
         ass.secondarycolor = _colour(style.primary)
     ass.outlinecolor = _colour(style.outline)
-    ass.bold = style.bold
+    ass.backcolor = _colour("#000000", opacity=0.5)
+    # Anton has one weight; libass would make up a bolder one.
+    ass.bold = style.bold and style.font != "Anton"
+    ass.borderstyle = 1
     ass.outline = style.outline_width * scale
-    if style.box:
-        # Style 4 is one block behind the whole caption, with the shadow as padding.
-        # Style 3 draws a block per word, and those overlap visibly.
-        ass.borderstyle = 4
-        ass.backcolor = _colour(style.box.color, opacity=style.box.opacity)
-        ass.shadow = round(font_size * BOX_PADDING, 2)
-    else:
-        ass.borderstyle = 1
-        ass.backcolor = _colour("#000000", opacity=0.5)
-        ass.shadow = style.shadow * scale
+    ass.shadow = 0 if style.box else style.shadow * scale
     ass.alignment = pysubs2.Alignment.BOTTOM_CENTER
-    ass.marginv = round(height * position)
-    ass.marginl = ass.marginr = round(height * SIDE_MARGIN)
+    ass.marginl = ass.marginr = ass.marginv = 0
     return ass
-
-
-def _text_of(word: Word, style: CaptionStyle) -> str:
-    return escape_ass(word.text.upper() if style.all_caps else word.text)
 
 
 def _event(start_s: float, end_s: float, text: str, offset: float) -> pysubs2.SSAEvent:
@@ -341,46 +331,117 @@ def _event(start_s: float, end_s: float, text: str, offset: float) -> pysubs2.SS
         end=pysubs2.make_time(s=max(0.0, end_s - offset)),
         text=text,
         style=STYLE_NAME,
+        layer=1,
     )
 
 
-def _static_event(group: CaptionGroup, style: CaptionStyle, offset: float) -> pysubs2.SSAEvent:
-    text = " ".join(_text_of(w, style) for w in group.words)
-    return _event(group.start, group.end, text, offset)
-
-
-def _karaoke_event(group: CaptionGroup, style: CaptionStyle, offset: float) -> pysubs2.SSAEvent:
-    r"""Build a line with ``\kf`` tags: each word fills over its own duration, in centiseconds."""
-    parts: list[str] = []
-    for index, word in enumerate(group.words):
-        # Up to the start of the next word, so the fill stays in step with the audio.
-        last = index + 1 == len(group.words)
-        end = word.end if last else group.words[index + 1].start
-        duration_cs = max(
-            1, round((end - group.start) * 100) - round((word.start - group.start) * 100)
-        )
-        parts.append(f"{{\\kf{duration_cs}}}{_text_of(word, style)}")
-    return _event(group.start, group.end, " ".join(parts), offset)
-
-
-def _per_word_events(
-    group: CaptionGroup, style: CaptionStyle, offset: float
+def _caption_events(
+    group: CaptionGroup,
+    style: CaptionStyle,
+    *,
+    frame: tuple[int, int],
+    position: float,
+    offset: float,
 ) -> list[pysubs2.SSAEvent]:
-    r, g, b = _rgb(style.accent or style.primary)
-    emphasis = f"\\c&H{b:02X}{g:02X}{r:02X}&\\fscx{style.scale_percent}\\fscy{style.scale_percent}"
-    texts = [_text_of(word, style) for word in group.words]
-    events: list[pysubs2.SSAEvent] = []
+    texts = [clean_text(word.text) for word in group.words]
+    if style.all_caps:
+        texts = [text.upper() for text in texts]
+    # Effects per word would put the words of these scripts in the wrong order.
+    still = style.animation == "none" or is_right_to_left("".join(texts))
+    grow = 1.0 if still or style.animation != "scale" else style.scale_percent / 100
+    metrics = font_metrics(style.font, style.bold)
+    layout = lay_out(
+        texts,
+        metrics,
+        frame=frame,
+        size=style.size,
+        position=position,
+        grow=grow,
+        edge=style.outline_width * frame[1] / REFERENCE_HEIGHT,
+    )
 
-    for active, word in enumerate(group.words):
-        rendered = [
-            f"{{{emphasis}}}{text}{{\\r}}" if index == active else text
-            for index, text in enumerate(texts)
-        ]
-        # Until the next word starts, so the caption does not blink in between.
-        last = active + 1 == len(group.words)
-        end = group.end if last else group.words[active + 1].start
-        events.append(_event(word.start, end, " ".join(rendered), offset))
-    return events
+    def place(line: Line, *, scale: float = 1.0) -> str:
+        # libass puts the bottom of the largest text at this height, so its baseline
+        # would move up with a larger word.
+        share = metrics.descent / metrics.line_height
+        y = line.baseline + share * layout.line_height * scale
+        return rf"\pos({frame[0] / 2:.2f},{y:.2f})\fs{layout.line_height:.2f}"
+
+    events = [_box_event(group, style, layout, offset)] if style.box else []
+    if still:
+        colour = rf"\c{_tag_colour(style.primary)}" if style.animation == "karaoke" else ""
+        for line in layout.lines:
+            text = " ".join(escape_ass(piece.text) for piece in line.pieces)
+            # -1 lets the text decide in which direction it runs.
+            events.append(
+                _event(group.start, group.end, f"{{{place(line)}\\fe-1{colour}}}{text}", offset)
+            )
+    elif style.animation == "karaoke":
+        for line in layout.lines:
+            text = f"{{{place(line)}}}{_karaoke_text(group, line)}"
+            events.append(_event(group.start, group.end, text, offset))
+    else:
+        for active, (start, end) in enumerate(_turns(group)):
+            for line in layout.lines:
+                scale = grow if any(piece.word == active for piece in line.pieces) else 1.0
+                text = f"{{{place(line, scale=scale)}}}{_emphasised_text(line, style, active)}"
+                events.append(_event(start, end, text, offset))
+    return [event for event in events if event.end > event.start]
+
+
+def _turns(group: CaptionGroup) -> list[tuple[float, float]]:
+    """From when until when each word is the spoken one: until the next word starts."""
+    starts = [word.start for word in group.words]
+    return list(zip(starts, [*starts[1:], group.end], strict=True))
+
+
+def _box_event(
+    group: CaptionGroup, style: CaptionStyle, layout: Layout, offset: float
+) -> pysubs2.SSAEvent:
+    """One block behind all lines. Drawn, because libass would make a block per line."""
+    assert style.box is not None
+    box = layout.box
+    width, height = round(box.width), round(box.height)
+    alpha = round((1 - style.box.opacity) * 255)
+    tags = (
+        rf"\an7\pos({box.x:.2f},{box.y:.2f})\bord0\shad0"
+        rf"\1c{_tag_colour(style.box.color)}\1a&H{alpha:02X}&\p1"
+    )
+    shape = f"m 0 0 l {width} 0 {width} {height} 0 {height}"
+    event = _event(group.start, group.end, f"{{{tags}}}{shape}", offset)
+    event.layer = 0
+    return event
+
+
+def _tag_colour(value: str) -> str:
+    r, g, b = _rgb(value)
+    return f"&H{b:02X}{g:02X}{r:02X}&"
+
+
+def _karaoke_text(group: CaptionGroup, line: Line) -> str:
+    r"""A line with ``\kf`` tags, which fill each piece over its own time in centiseconds."""
+    turns = _turns(group)
+    parts: list[str] = []
+    done = 0
+    for piece in line.pieces:
+        start, end = turns[piece.word]
+        begin = round((start + (end - start) * piece.start - group.start) * 100)
+        finish = round((start + (end - start) * piece.end - group.start) * 100)
+        # The wait for earlier lines, and rounding, in a tag without text.
+        parts.append(rf"{{\k{begin - done}\kf{finish - begin}}}{escape_ass(piece.text)}")
+        done = finish
+    return " ".join(parts)
+
+
+def _emphasised_text(line: Line, style: CaptionStyle, active: int) -> str:
+    size = style.scale_percent
+    colour = _tag_colour(style.accent or style.primary)
+    start = rf"{{\c{colour}\fscx{size}\fscy{size}}}"
+    stop = rf"{{\c{_tag_colour(style.primary)}\fscx100\fscy100}}"
+    return " ".join(
+        f"{start}{escape_ass(piece.text)}{stop}" if piece.word == active else escape_ass(piece.text)
+        for piece in line.pieces
+    )
 
 
 def write_ass(
@@ -415,7 +476,7 @@ def write_srt(path: Path, words: list[Word], *, time_offset_s: float = 0.0) -> P
 
     blocks = [
         f"{number}\n{stamp(group.start)} --> {stamp(group.end)}\n{clean_text(group.text)}\n"
-        for number, group in enumerate(group_words(words, max_words=8), start=1)
+        for number, group in enumerate(caption_groups(words, max_words=8), start=1)
     ]
     path.write_text("\n".join(blocks), encoding="utf-8")
     return path

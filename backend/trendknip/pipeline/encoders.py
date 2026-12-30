@@ -15,6 +15,11 @@ from . import ffmpeg
 
 log = logging.getLogger(__name__)
 
+#: Grain and confetti would otherwise take 50 megabits per second, which no platform
+#: keeps and some refuse. Not for every encoder: quality and a limit do not always mix.
+MAX_BITS_PER_SECOND = 25_000_000
+_LIMIT = ("-maxrate", str(MAX_BITS_PER_SECOND), "-bufsize", str(2 * MAX_BITS_PER_SECOND))
+
 
 @dataclass(frozen=True)
 class Encoder:
@@ -30,9 +35,11 @@ class Encoder:
         return ["-c:v", self.name, *options, "-profile:v", "high", "-pix_fmt", self.pixel_format]
 
 
-SOFTWARE = Encoder("libx264", ("-preset", "medium", "-crf", "{q}"))
+#: At the same CRF this preset looks the same as "medium" in measurements (SSIM within
+#: 0.002) for about half of the processor time. The platforms encode it again anyway.
+SOFTWARE = Encoder("libx264", ("-preset", "veryfast", "-crf", "{q}", *_LIMIT))
 
-_NVENC = Encoder("h264_nvenc", ("-preset", "p5", "-rc", "vbr", "-cq", "{q}", "-b:v", "0"))
+_NVENC = Encoder("h264_nvenc", ("-preset", "p5", "-rc", "vbr", "-cq", "{q}", "-b:v", "0", *_LIMIT))
 _QSV = Encoder("h264_qsv", ("-preset", "slow", "-global_quality", "{q}"), "nv12")
 _AMF = Encoder(
     "h264_amf",

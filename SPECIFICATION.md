@@ -261,7 +261,7 @@ Vastgezet op commit `5d0eac36fa615b79dd2104083bf273a96f8d68bb`. Kopieer de code 
 - Het kader springt bij een nieuwe scène en schuift niet door een montageovergang heen.
 - De app draait één video tegelijk.
 
-**Nog te toetsen.** De basiscode noemt zichzelf pre-1.0 en heeft de kwaliteit van de kadrering niet op een vaste testset getoetst [2]. De code is voor deze specificatie gelezen, niet uitgevoerd.
+**Nog te toetsen.** De basiscode noemt zichzelf pre-1.0 en heeft de kwaliteit van de kadrering niet op een vaste testset getoetst [2]. De code is voor deze specificatie gelezen, niet uitgevoerd. De kadrering is in fase 2 vervangen en wordt gemeten met een vaste testset, zie [docs/KADER.md](docs/KADER.md).
 
 ### 5.4 Mapindeling
 
