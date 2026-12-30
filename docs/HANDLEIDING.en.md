@@ -396,7 +396,8 @@ Do not delete files from the TrendKnip folder yourself. The app will no longer f
 | The search takes long | Choose a smaller model under **Settings** → **Transcription**. It does make more mistakes. |
 | There are many mistakes in the text | Choose a larger model or set the **Spoken language**. You correct single words in the transcript. |
 | The wrong person is in the frame | Under **Frame**, choose **Choose** or **Whole picture**. |
-| Your key was not stored | Unlock the keychain of your computer and try again. |
+| Your key was not stored or removed | Unlock the keychain of your computer and try again. |
+| The app asks for a key again | You changed the address. A key only goes to the server you entered it for. Paste the key for the new address, or go back to the old one. |
 | Your computer has too little space | See [Freeing up space](#freeing-up-space). |
 | Postiz cannot be reached | Check your internet connection. If you use your own server, check the address. |
 | You cannot choose a channel | Connect it again in Postiz and then refresh the list of channels. |
