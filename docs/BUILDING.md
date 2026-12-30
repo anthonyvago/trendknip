@@ -1,78 +1,78 @@
-# Installers bouwen
+# Building installers
 
-Een macOS-installer bouw je op een Mac, een Windows-installer op Windows. GitHub Actions doet beide. Je hebt dus zelf geen Mac en Windows-pc nodig.
+You build a macOS installer on a Mac and a Windows installer on Windows. GitHub Actions does both, so you do not need a Mac and a Windows PC yourself.
 
-## Eenmalig instellen
+## Set up once
 
-**Kan later.** Zonder deze stappen bouwen de installers ook. De app meldt dan dat updates niet zijn ingesteld.
+**This can wait.** The installers also build without these steps. The app then says that updates are not set up.
 
-1. Maak op je eigen computer het sleutelpaar voor updates. Kies een wachtwoord als daarom wordt gevraagd.
+1. Create the key pair for updates on your own computer. Choose a password when asked for one.
 
    ```bash
    npx @tauri-apps/cli@2.13.1 signer generate -w ~/trendknip-updater.key
    ```
 
-2. Bewaar `trendknip-updater.key` en het wachtwoord in je wachtwoordkluis. Zet ze nooit in de repo of in een chat. **Zonder deze sleutel kunnen bestaande installaties geen updates meer krijgen.**
-3. Ga op GitHub naar **Settings**, **Secrets and variables**, **Actions** en vul in:
+2. Keep `trendknip-updater.key` and the password in your password manager. Never put them in the repository or in a chat. **Without this key, existing installations can no longer receive updates.**
+3. On GitHub, go to **Settings**, **Secrets and variables**, **Actions** and fill in:
 
-| Tabblad | Naam | Waarde |
+| Tab | Name | Value |
 |---|---|---|
-| Secrets | `TAURI_SIGNING_PRIVATE_KEY` | Inhoud van `trendknip-updater.key` |
-| Secrets | `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | Het wachtwoord |
-| Variables | `TRENDKNIP_UPDATE_PUBKEY` | Inhoud van `trendknip-updater.key.pub` |
-| Variables | `TRENDKNIP_UPDATE_URL` | Adres van `latest.json`, met `{channel}` erin |
-| Variables | `TRENDKNIP_DOWNLOAD_URL` | Adres van de map met installers, met `{version}` erin |
+| Secrets | `TAURI_SIGNING_PRIVATE_KEY` | Contents of `trendknip-updater.key` |
+| Secrets | `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | The password |
+| Variables | `TRENDKNIP_UPDATE_PUBKEY` | Contents of `trendknip-updater.key.pub` |
+| Variables | `TRENDKNIP_UPDATE_URL` | Address of `latest.json`, with `{channel}` in it |
+| Variables | `TRENDKNIP_DOWNLOAD_URL` | Address of the folder with installers, with `{version}` in it |
 
-De app vervangt `{channel}` door `stable` of `beta`. Beide adressen moeten zonder inloggen werken. Deze repo is privé, dus daarvoor is een aparte openbare repo nodig ([besluit B2](../SPECIFICATION.md#15-besluiten)). Bijvoorbeeld:
+The app replaces `{channel}` with `stable` or `beta`. Both addresses must work without logging in. This repository is private, so that takes a separate public repository (decision B2 in [DECISIONS.md](DECISIONS.md)). For example:
 
 ```
-TRENDKNIP_UPDATE_URL    https://github.com/<eigenaar>/<releases-repo>/releases/download/{channel}/latest.json
-TRENDKNIP_DOWNLOAD_URL  https://github.com/<eigenaar>/<releases-repo>/releases/download/v{version}
+TRENDKNIP_UPDATE_URL    https://github.com/<owner>/<releases-repo>/releases/download/{channel}/latest.json
+TRENDKNIP_DOWNLOAD_URL  https://github.com/<owner>/<releases-repo>/releases/download/v{version}
 ```
 
-De openbare repo heeft dan een vaste release `stable` en een vaste release `beta`, met alleen `latest.json` erin.
+The public repository then has a fixed release `stable` and a fixed release `beta`, with only `latest.json` in them.
 
-## Installers laten bouwen
+## Having installers built
 
-1. Ga op GitHub naar **Actions**, **Desktop installers**, **Run workflow**. De knop verschijnt pas als de workflow in `main` staat.
-2. Kies de branch en het platform: `both`, `macos` of `windows`.
-3. De installers staan na afloop onderaan de run, 7 dagen lang.
+1. On GitHub, go to **Actions**, **Desktop installers**, **Run workflow**. The button only appears once the workflow is in `main`.
+2. Choose the branch and the platform: `both`, `macos`, or `windows`.
+3. When the run is done, the installers are at the bottom of its page, for 7 days.
 
-De workflow test elke installer ook: installeren, starten, afsluiten, een crash, over een bestaande versie installeren en verwijderen.
+The workflow also tests every installer: installing, starting, quitting, a crash, installing over an existing version, and uninstalling.
 
-### Kosten
+### Costs
 
-De workflow start nooit vanzelf bij een pull request. In een privérepo kost macOS $0,062 en Windows $0,010 per minuut na het tegoed ([hoofdstuk 4.4](../SPECIFICATION.md#44-bouwen-met-github-actions)). Bij 25 minuten macOS en 30 minuten Windows is dat ongeveer $1,85 per keer `[inference]`. De echte duur is nog niet gemeten.
+The workflow never starts by itself with a pull request. In a private repository, macOS costs $0.062 and Windows $0.010 per minute once the included credit is used up ([chapter 4.4](../SPECIFICATION.md#44-building-with-github-actions)). With 25 minutes of macOS and 30 minutes of Windows that is about $1.85 per run `[inference]`. The real duration has not been measured yet.
 
-## Een versie uitbrengen
+## Releasing a version
 
-1. Zet het nieuwe versienummer in alle bestanden: `python3 scripts/set_version.py 1.2.0`
-2. Schrijf eventueel de tekst voor het updatescherm in `docs/releases/1.2.0.md`.
-3. Voeg dit samen met `main` en zet er een tag op: `git tag v1.2.0 && git push origin v1.2.0`
-4. De workflow maakt een **conceptrelease** met de installers en `latest.json`. Alleen mensen met toegang tot de repo zien die.
-5. Test de installers zelf. Zet daarna alle bestanden in release `v1.2.0` van de openbare repo en als laatste `latest.json` in `stable`, `beta` of allebei. Pas dan zien gebruikers de update.
+1. Put the new version number in all files: `python3 scripts/set_version.py 1.2.0`
+2. If you like, write the text for the update screen in `docs/releases/1.2.0.md`.
+3. Merge this into `main` and tag it: `git tag v1.2.0 && git push origin v1.2.0`
+4. The workflow creates a **draft release** with the installers and `latest.json`. Only people with access to the repository can see it.
+5. Test the installers yourself. Then put all files in release `v1.2.0` of the public repository and, last of all, `latest.json` in `stable`, `beta`, or both. Only then do users see the update.
 
-Een update die gebruikers al hebben, haal je niet terug. Zit er een fout in, breng dan een hogere versie uit.
+An update that users already have cannot be taken back. If it has a mistake, release a higher version.
 
-## Zelf bouwen
+## Building it yourself
 
 | | macOS (Apple Silicon) | Windows (x64) |
 |---|---|---|
-| Nodig | uv, Node 22, Rust, Xcode Command Line Tools | uv, Node 22, Rust, Visual Studio Build Tools met C++, Git Bash |
-| Bouwen | `scripts/build_macos.sh` | `scripts/build_windows.sh` |
-| Testen | `uv run --no-project --python 3.12 scripts/smoke_installed.py build/artifacts/TrendKnip_<versie>_aarch64.dmg` | `uv run --no-project --python 3.12 scripts/smoke_installed.py build/artifacts/TrendKnip_<versie>_x64-setup.exe` |
+| Needed | uv, Node 22, Rust, Xcode Command Line Tools | uv, Node 22, Rust, Visual Studio Build Tools with C++, Git Bash |
+| Build | `scripts/build_macos.sh` | `scripts/build_windows.sh` |
+| Test | `uv run --no-project --python 3.12 scripts/smoke_installed.py build/artifacts/TrendKnip_<version>_aarch64.dmg` | `uv run --no-project --python 3.12 scripts/smoke_installed.py build/artifacts/TrendKnip_<version>_x64-setup.exe` |
 
-Het resultaat staat in `build/artifacts/`. De bouw stopt als een download niet klopt of als de installer groter is dan 500 MB. De test stopt als TrendKnip al is geïnstalleerd.
+The result is in `build/artifacts/`. The build stops when a download is not what it should be or when the installer is larger than 500 MB. The test stops when TrendKnip is already installed.
 
-De app is niet ondertekend door Apple of Microsoft ([besluit B3](../SPECIFICATION.md#15-besluiten)). Bij de eerste start geeft het systeem dus een waarschuwing. `build_macos.sh` kan al wel met een Developer ID ondertekenen en notariseren. Zet daarvoor `APPLE_SIGNING_IDENTITY`, `APPLE_API_KEY`, `APPLE_API_ISSUER` en `APPLE_API_KEY_PATH`. De workflow gebruikt dit nog niet.
+The app is not signed by Apple or Microsoft (decision B3 in [DECISIONS.md](DECISIONS.md)), so the system gives a warning at the first start. `build_macos.sh` can already sign with a Developer ID and notarise. For that, set `APPLE_SIGNING_IDENTITY`, `APPLE_API_KEY`, `APPLE_API_ISSUER`, and `APPLE_API_KEY_PATH`. The workflow does not use this yet.
 
-## Wat is getest
+## What has been tested
 
-| Onderdeel | Status |
+| Part | Status |
 |---|---|
-| Starten, afsluiten en een crash van de app op Linux | Getest, ook in CI met `scripts/test_shell_linux.sh` |
-| Opruimen door de Windows-installer | Getest met Wine en lege testbestanden: oude bestanden weg, gebruikersdata blijft |
-| Achtergrondprocessen stoppen door de Windows-installer | Niet getest, Wine heeft geen PowerShell |
-| Bouwen en installeren op een echte Mac en op Windows | Niet getest. Start daarvoor de workflow. |
-| Een update vanuit de app op macOS en Windows | Niet getest. De workflow test alleen opnieuw installeren. |
-| Ondertekenen en notariseren bij Apple | Niet getest |
+| Starting, quitting, and a crash of the app on Linux | Tested, also in CI with `scripts/test_shell_linux.sh` |
+| Cleaning up by the Windows installer | Tested with Wine and empty test files: old files gone, user data stays |
+| Stopping background processes by the Windows installer | Not tested, Wine has no PowerShell |
+| Building and installing on a real Mac and on Windows | Not tested. Start the workflow for that. |
+| An update from within the app on macOS and Windows | Not tested. The workflow only tests installing again. |
+| Signing and notarising with Apple | Not tested |
