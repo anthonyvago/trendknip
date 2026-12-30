@@ -2,7 +2,7 @@ name: Desktop installers
 
 # macOS and Windows runners cost money in this private repository (SPECIFICATION.md,
 # 4.4). So this only runs by hand or for a version tag, never for a pull request.
-# How to use it: docs/BOUWEN.md.
+# How to use it: docs/BUILDING.md.
 on:
   workflow_dispatch:
     inputs:

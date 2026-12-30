@@ -1,7 +1,5 @@
 # TrendKnip manual
 
-[Nederlandse versie](HANDLEIDING.md)
-
 TrendKnip cuts short vertical clips with captions out of long videos. This manual takes you from installing to posting. Words in bold are exactly as they are in the app. An arrow means: click the first, then the second.
 
 - [What you need](#what-you-need)
@@ -94,7 +92,7 @@ Share your key with nobody, not even when you ask for help. If you did share it,
 
 ## Finding a video
 
-![The Discover screen with video cards, topics, and filters](beelden/discover.png)
+![The Discover screen with video cards, topics, and filters](images/discover.png)
 
 Open **Discover**. The list **Popular** is already there. YouTube mostly fills it with music, films, and games. For other videos, add topics or channels yourself.
 
@@ -131,7 +129,7 @@ Turn on **Stay active in the background** under **Settings** → **Trends**. If 
 
 ## Making a clip from your own video
 
-![The window in which you say why you may use a video](beelden/rights.png)
+![The window in which you say why you may use a video](images/rights.png)
 
 1. Open **Projects** and click **Add video**. You can also drag a file to the window.
 2. Under **Why may you use this video?** choose **It is my own video**.
@@ -181,13 +179,13 @@ YouTube often refuses a download. The app tries once and does not work around an
 
 Can people be recognised by sight or voice? Then you may need their consent too, besides that of the maker. Ask for it beforehand: before you record, process, or post.
 
-The rules differ per country. Take extra care in the EU and in the US state of Illinois. They have strict rules for data about faces and voices and for recording conversations. The [privacy policy](PRIVACY.en.md#faces-voices-and-consent) says more about this.
+The rules differ per country. Take extra care in the EU and in the US state of Illinois. They have strict rules for data about faces and voices and for recording conversations. The [privacy policy](PRIVACY.md#faces-voices-and-consent) says more about this.
 
 TrendKnip looks for the position of faces on your own computer, to keep people in the frame. The app does not recognise who someone is.
 
 ## Choosing and editing clips
 
-![The screen for editing clips, with the clips on the left, the video in the middle, and the transcript on the right](beelden/edit.png)
+![The screen for editing clips, with the clips on the left, the video in the middle, and the transcript on the right](images/edit.png)
 
 Open your project. The clips are on the left, the best first. The number is a score from 0 to 100. If you chose **Without AI**, the score is about pace, questions, numbers, and silences. The app does not understand the content then. So always watch and listen yourself.
 
@@ -265,6 +263,8 @@ Postiz is a separate service that posts to your channels, such as YouTube, TikTo
 
 ### Preparing a post
 
+![The Publish screen, with clips, channels, and what will happen](images/publish.png)
+
 1. Open **Publish** and choose one or more approved clips.
 2. Under **Channels**, choose where they go.
 3. Under **Texts**, check the title, text, and hashtags. The app fills in a suggestion. **Adjust** gives a channel its own text.
@@ -330,7 +330,7 @@ Go to **Settings** → **Clips** and enter something under **What should the AI 
 
 ## Changing how the app looks
 
-![The screen for editing a theme, with a preview](beelden/theme.png)
+![The screen for editing a theme, with a preview](images/theme.png)
 
 Go to **Settings** → **Appearance**. There you choose the language and a theme: **Montage**, **Daylight**, or **High contrast**. With **Follow your computer** the app changes between light and dark along with your computer.
 
@@ -437,5 +437,5 @@ What you have posted or prepared through Postiz, you delete in Postiz or on the 
 
 ## More information
 
-- [Privacy policy](PRIVACY.en.md): what stays on your computer and what goes to which service. In the app you find it under **Settings** → **About**.
+- [Privacy policy](PRIVACY.md): what stays on your computer and what goes to which service. In the app you find it under **Settings** → **About**.
 - [YouTube Terms of Service](https://www.youtube.com/t/terms)

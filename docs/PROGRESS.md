@@ -1,0 +1,167 @@
+# Progress
+
+Updated with every phase. The build plan is in [SPECIFICATION.md, chapter 14](../SPECIFICATION.md#14-build-plan).
+
+| Phase | Status | Branch |
+|---|---|---|
+| 0. Foundation | Ready for review | `claude/fase-0-basis` |
+| 1. Installable app | Ready for review, still to be tested on macOS and Windows | `claude/fase-1-installeerbare-app` |
+| 2. Clips from your own files | Ready for review, still to be tested on macOS and Windows | `claude/fase-2-clips` |
+| 3. Discover | Ready for review, still to be tested with a real YouTube key | `claude/fase-3-ontdekken` |
+| 4. From trend to clip | Ready for review, still to be tested with the real YouTube | `claude/fase-4-van-trend-naar-clip` |
+| 5. Publish | Ready for review, still to be tested with a real Postiz account | `claude/fase-5-publiceren` |
+| 6. Customise | Ready for review, still to be tested on macOS and Windows | `claude/fase-6-aanpassen` |
+| 7. Release 1.0 | Documents ready for review. The release itself waits for tests on macOS and Windows. | `claude/fase-7-release` |
+
+## Phase 0: foundation
+
+**Done**
+
+- Folder structure as in chapter 5.4
+- Processing code from `artbyjazi/autoclip`, pinned to commit `5d0eac3`, with tests and its origin in `THIRD_PARTY_NOTICES.md`
+- Lint, type checks, and tests for Python and TypeScript
+- CI with checks for vulnerabilities and leaked keys
+- MIT licence, as proposed in the README
+
+**Left out on purpose**
+
+- Downloading with browser cookies (chapter 7.2 forbids this)
+- Storing keys as readable text when the keychain is missing (chapter 12.3)
+- Command line program, Docker, and speaker recognition with WhisperX. The last one needs PyTorch and a separate account.
+
+## Phase 1: installable app
+
+**Done**
+
+- Tauri starts the Python backend with a new session token, watches it, and cleans up all processes when the app closes
+- Secured local server as in chapter 13.1
+- Updater that checks the signature and the version number
+- Bundled Python and FFmpeg with fixed versions and hash checks. About 370 MB compressed on Linux.
+- Build scripts, installation tests, and the workflow `Desktop installers`
+
+**Tested on Linux:** starting, quitting, a hard stop, finding and downloading an update, and refusing a forged update. The Windows installer was checked under Wine with empty test files.
+
+**Not tested:** building and installing on a real Mac and on Windows, and an update from within the app on those systems.
+
+## Phase 2: clips from your own files
+
+**Done**
+
+- Adding a video with a button or by dragging, optionally with an `.srt` file
+- Analysis in steps: prepare, transcribe, highlights, framing, captions. After a crash or quitting it goes on at the last finished step.
+- Highlights without AI, or with Ollama, Anthropic, Gemini, or a service that works like OpenAI
+- Editor with a ranked list, live preview, trimming by word, captions, frame, undo, and automatic saving
+- Export in 9:16, 1:1, and 16:9, at -14 LUFS, with safe file names
+- First start and settings, in Dutch and English
+
+**Tested on Linux:** a spoken video from upload to exported clip with real speech recognition, resuming after `kill -9` in every step, picture and sound within 80 ms, and captions in the app compared with the export.
+
+**Not tested:** macOS, Windows, a real AI service, an NVIDIA card, and Dutch speech of a real voice.
+
+## Phase 3: discover
+
+**Done**
+
+- Feed with popular videos, own topics, and followed channels, with filters, saving, and hiding
+- Updating within the quota of YouTube: at most 80 automatic searches a day, 20 for "Update now"
+- Data from YouTube is deleted or refreshed within 30 days, also in backups and an open window
+- Video page with the official player
+- Working on in the background through the system tray, with automatic recovery when the processing stops
+
+**Tested on Linux:** with an imitation of YouTube, also over months of simulated time, around the change to daylight saving time, and with a crashed backend.
+
+**Not tested:** the real YouTube service and player, the system tray on macOS and Windows.
+
+## Phase 4: from trend to clip
+
+**Done**
+
+- A required choice of rights for every video, also for own files and also through the API
+- Fetching a video with yt-dlp as in chapter 7.2: after the choice of rights, without cookies, and stopping at the first refusal
+- **Choose file** when YouTube refuses. The same analysis then goes on.
+- Confirmation for large videos, with estimated size and free space
+- Credit: fixed for Creative Commons, filled in by the user for permission
+- By default source files disappear 14 days after they were last used. Clips, texts, and the thumbnail stay.
+- Updating yt-dlp separately, with a hash check, self-test, and rollback
+
+**Tested on Linux:** with an imitation of yt-dlp and YouTube, through the real routes and screens. The bundled Python starts yt-dlp and Deno.
+
+**Not tested:** fetching from the real YouTube, macOS and Windows.
+
+## Phase 5: publish
+
+**Done**
+
+- Connection with Postiz, in the cloud or on an own server
+- Preparing clips for several channels, with a suggestion for title, text, and hashtags, adjustable per channel
+- Draft, schedule, or post now. "Post now" first asks for a confirmation that names the channels.
+- Safe defaults: a draft, and on YouTube and TikTok only visible to yourself
+- Checks of length, rights, and credit before anything is sent
+- Trying again without duplicate posts. If the outcome is uncertain, the app first looks in Postiz and then the user decides.
+- Calendar with a month and a week view
+- Without Postiz every clip can still be saved as a file
+
+**Tested on Linux:** with an imitation of Postiz, from the screen to the post: draft, schedule, post now, one channel that fails, the hourly limit, a wrong key, and a connection that drops while sending.
+
+**Not tested:** a real Postiz account and real channels, macOS and Windows.
+
+## Phase 6: customise
+
+**Done**
+
+- Making, copying, exporting, and importing themes, with a direct preview in the whole app
+- Guarding the contrast, with the measured value and a suggested colour
+- Own caption styles, with a preview that uses the same drawing as the editor
+- One screen for updates of the app, yt-dlp, and speech models. Installing is not possible while something is running.
+- Error report without keys, titles, transcripts, file names, and folders
+- The settings screen also works in a narrow window
+
+**Tested on Linux:** making, exporting, deleting, and importing a theme again, hostile files, contrast over hundreds of colours, a real export with an own style, and updating and rolling back yt-dlp with an imitation of PyPI.
+
+**Not tested:** macOS and Windows, a real app update, and updating from the real PyPI.
+
+## Phase 7: release 1.0
+
+**Done**
+
+- Manual, with pictures from the running app
+- Privacy policy in English and Dutch, checked against the code. The app shows all of it at the first start and under **About**, in the language of the interface.
+- Test plan with steps and expected results for a real Mac and a real Windows PC
+- Overview of decisions and of what must happen before a public release
+- A test that checks whether every bold text in the manual and the test plan is literally in the app
+
+**Not done yet**
+
+- **There is no release 1.0.** The version number stays 0.1.0 until the test plan is finished on both systems.
+- Two bundled components send usage data to Google and Microsoft. That conflicts with chapter 13.3, see [DECISIONS.md](DECISIONS.md#solve-in-the-app-first).
+- The app can be installed from macOS 13, but the bundled components were made for macOS 14 and 15.
+
+**Not tested:** macOS and Windows. Nobody has followed the manual on a real computer yet, and no lawyer has read the privacy policy.
+
+## What the owner has to do
+
+**Now**
+
+- [ ] Review and merge the pull requests in order, starting with phase 0
+- [ ] Have the installers built: **Actions**, **Desktop installers**, **Run workflow**. This costs credit, see [BUILDING.md](BUILDING.md#costs).
+- [ ] Decide about the telemetry of MediaPipe, see [DECISIONS.md](DECISIONS.md#solve-in-the-app-first)
+
+**Testing on a Mac and a Windows PC**
+
+- [ ] Go through all of the [test plan](TESTPLAN.md) on both computers. It includes these points, which need your accounts or your judgement:
+  - process a Dutch video of your own, and judge the transcript, the clips, and the framing
+  - make a YouTube key, watch for a few days whether the feed updates itself, and try the player
+  - fetch a YouTube video of your own, or use **Choose file** if YouTube refuses
+  - connect a Postiz account, send a draft, and then post something only you can see. Check the price of Postiz first.
+  - make an own theme and caption style, and see whether the colour picker opens
+- [ ] Have someone without technical knowledge follow the manual
+
+**Before the first release**
+
+- [ ] Make the key pair for updates and choose a public place for releases, see [BUILDING.md](BUILDING.md#set-up-once)
+- [ ] Test an update from within the app, from one version to the next
+
+**Only if others get the app**
+
+- [ ] Fill in a contact address at the marked place in [PRIVACY.md](PRIVACY.md) and [PRIVACY.nl.md](PRIVACY.nl.md)
+- [ ] Settle the other points in [DECISIONS.md](DECISIONS.md#to-settle-before-a-public-release), such as yt-dlp, the question to YouTube, signing, trademark, and a lawyer

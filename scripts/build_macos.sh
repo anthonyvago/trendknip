@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build the macOS app and disk image (Apple Silicon). See docs/BOUWEN.md.
+# Build the macOS app and disk image (Apple Silicon). See docs/BUILDING.md.
 #
 # Without APPLE_SIGNING_IDENTITY the app gets an ad-hoc signature, which is enough
 # for your own use (SPECIFICATION.md, decision B3). With it, the app is signed with

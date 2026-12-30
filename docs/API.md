@@ -1,7 +1,7 @@
 # Internal API
 
 Contract between the interface and the backend. Change this file in the same commit
-as the code. The background is in [SPECIFICATION.md, chapter 12](../SPECIFICATION.md#12-datamodel-api-en-instellingen).
+as the code. The background is in [SPECIFICATION.md, chapter 12](../SPECIFICATION.md#12-data-model-api-and-settings).
 
 ## Conventions
 
