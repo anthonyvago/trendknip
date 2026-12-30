@@ -140,7 +140,7 @@ Een Creative Commons-licentie regelt het hergebruik van de video. Ze geeft geen 
 
 | Systeem | Versie 1 | Reden |
 |---|---|---|
-| macOS op Apple Silicon | Ja, vanaf macOS 13 `[inference]` | MediaPipe levert een versie voor macOS arm64 vanaf 11.0 [12] |
+| macOS op Apple Silicon | Ja, vanaf macOS 15 `[inference]` | MediaPipe werkt vanaf macOS 11.0 [12], maar de vastgezette versies van opencv, onnxruntime en av in `backend/uv.lock` zijn gemaakt voor macOS 14 en 15. De installer zelf controleert nu nog op macOS 13. |
 | macOS op Intel | Nee | MediaPipe 1.5.0 heeft geen versie voor Intel-Macs [12] |
 | Windows 11, x64 | Ja | |
 | Windows 10 22H2, x64 | Ja | WebView2 zit in Windows 10 vanaf de update van april 2018 [13] |
@@ -172,7 +172,9 @@ Windows 10 krijgt sinds 14 oktober 2025 geen gewone ondersteuning meer. Consumen
 | Platform | Zonder ondertekening | Met ondertekening |
 |---|---|---|
 | macOS | macOS blokkeert de app. De gebruiker moet naar Systeeminstellingen, Privacy en beveiliging, Open toch [16]. | Developer ID plus notarisatie. Vereist het Apple Developer Program, $99 per jaar [17]. |
-| Windows | SmartScreen waarschuwt. De gebruiker kiest Meer informatie, Toch uitvoeren [4]. | Zie hieronder |
+| Windows | SmartScreen waarschuwt. De gebruiker kiest Meer informatie, Toch uitvoeren [4]. Op Windows 11 kan Smart App Control de app helemaal blokkeren, zie hieronder. | Zie hieronder |
+
+**Smart App Control.** Dit onderdeel van Windows 11 blokkeert bestanden zonder handtekening, tenzij ze een goede reputatie hebben [37]. De gebruiker kan geen uitzondering maken voor één app. Hij kan Smart App Control alleen helemaal uitzetten, en weer aanzetten lukt niet op elke pc [38]. Op zo'n pc werkt "Toch uitvoeren" dus niet `[inference]`. De handleiding legt dit uit.
 
 **Opties voor Windows**
 
@@ -933,3 +935,5 @@ Geraadpleegd op 30 december 2026, tenzij anders vermeld. Enkele pagina's kwamen 
 33. YouTube Data API: [foutmeldingen](https://developers.google.com/youtube/v3/docs/errors)
 34. YouTube: [Required Minimum Functionality](https://developers.google.com/youtube/terms/required-minimum-functionality) en [IFrame API, fout 153](https://developers.google.com/youtube/iframe_api_reference)
 35. YouTube Help: [video's insluiten](https://support.google.com/youtube/answer/171780)
+37. Microsoft Learn: [SmartScreen-reputatie](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation)
+38. Microsoft Support: [Smart App Control, veelgestelde vragen](https://support.microsoft.com/en-us/windows/smart-app-control-frequently-asked-questions-285ea03d-fa88-4d56-882e-6698afdb7003)
