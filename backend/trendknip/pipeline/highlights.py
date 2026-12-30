@@ -16,34 +16,34 @@ import logging
 from collections.abc import Callable
 
 from ..db.models import Clip, new_id
-from ..providers import ClipCandidate, DetectionConfig, LLMProvider, TranscriptWindow
+from ..providers import (
+    ClipCandidate,
+    DetectionConfig,
+    LLMProvider,
+    ProviderError,
+    TranscriptWindow,
+)
+from ..providers.base import without_tags
 from . import boundaries
 from .prepare import Silence
 from .transcript import Transcript
 
 log = logging.getLogger(__name__)
 
-#: Window length and overlap in seconds of speech.
-WINDOW_S = 8 * 60
+#: Seconds of speech that two neighbouring windows share.
 OVERLAP_S = 60
 
 #: Two candidates covering this much of the same words are the same clip.
 DEDUPE_IOU = 0.4
 
-#: Hosted providers tolerate parallel windows; a local model is already
-#: saturating the GPU, so extra concurrency only adds contention.
-HOSTED_CONCURRENCY = 3
-LOCAL_CONCURRENCY = 1
-
-
-class HighlightError(RuntimeError):
-    """Highlight detection produced nothing usable."""
+#: Errors that every window would run into, so asking further is pointless.
+_FATAL_CODES = frozenset({"ai_no_key", "ai_bad_key", "ai_model_missing"})
 
 
 def build_windows(
     transcript: Transcript,
     *,
-    window_s: float = WINDOW_S,
+    window_s: float,
     overlap_s: float = OVERLAP_S,
 ) -> list[TranscriptWindow]:
     """Split a transcript into overlapping windows.
@@ -109,7 +109,7 @@ def render_window_text(transcript: Transcript, first: int, last: int) -> str:
         if word.speaker and word.speaker != current_speaker:
             current_speaker = word.speaker
             parts.append(f"\n<{word.speaker}>")
-        parts.append(f"[{index}]{word.text}")
+        parts.append(f"[{index}]{without_tags(word.text)}")
 
     return " ".join(parts).strip()
 
@@ -124,55 +124,37 @@ async def detect(
     provider: LLMProvider,
     config: DetectionConfig,
     *,
-    job_id: str,
-    silences: list[Silence] | None = None,
-    on_progress: Callable[[float], None] | None = None,
-) -> list[Clip]:
-    """Run detection across the whole transcript and return ranked clips."""
-    windows = build_windows(transcript)
-    if not windows:
-        raise HighlightError("The transcript is empty, so there is nothing to clip.")
-
+    on_progress: Callable[[float], None],
+) -> list[ClipCandidate]:
+    """Ask the provider for candidates across the whole transcript."""
+    windows = build_windows(transcript, window_s=provider.window_s)
     log.info("Detecting highlights across %d window(s) with %s.", len(windows), provider.name)
 
-    concurrency = LOCAL_CONCURRENCY if provider.name == "ollama" else HOSTED_CONCURRENCY
-    semaphore = asyncio.Semaphore(concurrency)
+    semaphore = asyncio.Semaphore(provider.concurrency)
+    candidates: list[ClipCandidate] = []
+    errors: list[ProviderError] = []
     completed = 0
-    lock = asyncio.Lock()
 
-    async def run_window(window: TranscriptWindow) -> list[ClipCandidate]:
+    async def run_window(window: TranscriptWindow) -> None:
         nonlocal completed
         async with semaphore:
+            if any(error.code in _FATAL_CODES for error in errors):
+                return
             try:
-                result = await provider.detect_highlights(window, config)
-                candidates = result.clips
-            except Exception as exc:
-                # One bad window shouldn't lose the whole video's other windows.
-                log.warning(
-                    "Window %d-%d failed (%s); continuing with the remaining windows.",
-                    window.first_word,
-                    window.last_word,
-                    exc,
-                )
-                candidates = []
-            async with lock:
-                completed += 1
-                if on_progress:
-                    on_progress(completed / len(windows))
-            return candidates
+                candidates.extend(await provider.detect_highlights(window, config))
+            except ProviderError as exc:
+                # One bad window shouldn't lose the other windows of the video.
+                log.warning("Words %d-%d failed: %s", window.first_word, window.last_word, exc.code)
+                errors.append(exc)
+        completed += 1
+        on_progress(completed / len(windows))
 
-    results = await asyncio.gather(*(run_window(w) for w in windows))
-    candidates = [c for group in results for c in group]
+    await asyncio.gather(*(run_window(window) for window in windows))
 
-    if not candidates:
-        raise HighlightError(
-            "No clips were found. This can mean the video genuinely has no "
-            "self-contained highlights, or that the model struggled with the "
-            "transcript — try a larger model or a different provider."
-        )
-
-    log.info("Providers proposed %d raw candidates.", len(candidates))
-    return build_clips(transcript, candidates, config, job_id=job_id, silences=silences or [])
+    if errors and not candidates:
+        raise next((error for error in errors if error.code in _FATAL_CODES), errors[0])
+    log.info("%d candidates, %d failed window(s).", len(candidates), len(errors))
+    return candidates
 
 
 def build_clips(
@@ -181,6 +163,8 @@ def build_clips(
     config: DetectionConfig,
     *,
     job_id: str,
+    provider: str,
+    duration_s: float,
     silences: list[Silence] | None = None,
 ) -> list[Clip]:
     """Deduplicate, refine, rank, and truncate raw candidates into clips."""
@@ -196,6 +180,7 @@ def build_clips(
             silences=silences or [],
             min_duration_s=config.min_duration_s,
             max_duration_s=config.max_duration_s,
+            media_duration_s=duration_s,
         )
         if boundary is None:
             log.debug(
@@ -220,6 +205,7 @@ def build_clips(
                 hook=candidate.hook.strip(),
                 score=candidate.score,
                 reason=candidate.reason.strip(),
+                provider=provider,
             )
         )
 

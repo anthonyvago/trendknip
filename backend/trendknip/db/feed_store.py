@@ -315,6 +315,10 @@ def delete_all(now: datetime) -> None:
             "UPDATE feed_sources SET last_synced_at = NULL, last_error = NULL, last_attempt_at = ?",
             (stamp(now),),
         )
+    with connection() as conn:
+        # The write-ahead log still holds the old pages until it is emptied.
+        conn.commit()
+        conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
     schema.change_backups(discover.SQL, _DELETE_ALL)
 
 

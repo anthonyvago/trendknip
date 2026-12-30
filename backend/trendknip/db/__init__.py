@@ -31,6 +31,8 @@ def _configure(conn: sqlite3.Connection) -> None:
     # NORMAL is the right durability trade for local artifacts we can regenerate.
     conn.execute("PRAGMA synchronous = NORMAL")
     conn.execute("PRAGMA busy_timeout = 5000")
+    # Overwrite deleted rows, so data the user removed is really gone from the file.
+    conn.execute("PRAGMA secure_delete = ON")
 
 
 def connect(db_path: Path | None = None) -> sqlite3.Connection:

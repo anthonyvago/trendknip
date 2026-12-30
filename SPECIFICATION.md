@@ -634,7 +634,7 @@ Er zijn drie soorten updates, samen op één scherm.
 
 - Elke app-update heeft een geldige handtekening van Tauri. De privésleutel staat alleen in GitHub Secrets, met een reservekopie op een veilige plek. Zonder die sleutel kunnen bestaande installaties geen updates meer krijgen `[inference]`.
 - De updater moet de bestanden zonder inloggen kunnen ophalen. Bij een privérepo is dus een aparte openbare repo voor releases nodig, of een andere openbare locatie `[inference]`.
-- Vóór een databasewijziging maakt de app een reservekopie.
+- Vóór een databasewijziging maakt de app een reservekopie. Daarin staan geen gegevens van YouTube, omdat een reservekopie langer blijft dan 30 dagen. "Alle YouTube-gegevens wissen" schoont ook bestaande reservekopieën op.
 - Voor yt-dlp volgt het ontwerp het patroon van `zhouxiaoka/autoclip`: mappen per versie, een proefimport in een apart proces en daarna één wijziging van de verwijzing [4].
 
 ---

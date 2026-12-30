@@ -119,3 +119,10 @@ def test_deleting_all_data_cleans_the_backups_too(upgrade: Path) -> None:
     for backup in (upgrade, full):
         assert _rows(backup, "SELECT count(*) FROM feed_marks") == [(0,)]
         assert ("Mijn onderwerp",) in _rows(backup, "SELECT label FROM feed_sources")
+
+
+def test_deleting_all_data_also_empties_the_files_in_use(filled: None) -> None:
+    """Deleted rows can linger in free pages and in the write-ahead log."""
+    feed_store.delete_all(NOW)
+    contents = b"".join(path.read_bytes() for path in paths.root().glob(f"{paths.DB_NAME}*"))
+    assert [text for text in FROM_YOUTUBE if text in contents] == []
