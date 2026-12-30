@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import hashlib
 import shutil
-import threading
 import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
@@ -171,12 +170,12 @@ def test_a_job_joins_a_download_and_does_not_stop_it(service: Use) -> None:
 
 def test_remove_stops_a_download_and_cleans_up(service: Use) -> None:
     service(slowly)
-    models.start_download("test")
+    download, _ = models.start_download("test")
     time.sleep(0.2)
     models.remove("test")
+    assert download.finished.is_set()
     assert not models.MODELS["test"].partial_folder.exists()
     assert models.current_download("test") is None
-    assert not any(thread.name == "download-test" for thread in threading.enumerate())
 
 
 def test_remove_an_installed_model(service: Use) -> None:

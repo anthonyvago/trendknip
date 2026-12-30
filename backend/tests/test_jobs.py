@@ -5,6 +5,7 @@ from __future__ import annotations
 import errno
 import json
 import logging
+import threading
 import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
@@ -16,6 +17,7 @@ from helpers import make_client
 
 from trendknip import app as app_module
 from trendknip import models
+from trendknip.api import jobs as jobs_api
 from trendknip.config import Settings
 from trendknip.db import store
 from trendknip.db.models import Clip, Job, Source, new_id
@@ -375,16 +377,35 @@ class TestCancel:
 
 
 class TestEvents:
-    def test_progress_until_done(
-        self, client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        go: list[bool] = []
+    @pytest.fixture
+    def snapshot_read(self, monkeypatch: pytest.MonkeyPatch) -> threading.Event:
+        """Set once the stream is subscribed and has read the state of the job.
 
+        Work that ends earlier is already part of the snapshot, which is right but
+        not what these tests are about.
+        """
+        done = threading.Event()
+        respond = jobs_api._respond
+
+        async def spy(*args: Any) -> jobs_api.JobOut:
+            job = await respond(*args)
+            if events.broker._subscribers.get(job.id):
+                done.set()
+            return job
+
+        monkeypatch.setattr(jobs_api, "_respond", spy)
+        return done
+
+    def test_progress_until_done(
+        self,
+        client: TestClient,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        snapshot_read: threading.Event,
+    ) -> None:
         def slow(*_: Any, on_progress: Callable[..., None], **__: Any) -> Transcript:
-            while not events.broker._subscribers:
-                time.sleep(0.01)
+            assert snapshot_read.wait(10)
             on_progress(0.15, "model_download")
-            go.append(True)
             return spoken()
 
         monkeypatch.setattr(transcribe, "transcribe", slow)
@@ -407,11 +428,14 @@ class TestEvents:
         assert overall[-1] == 1
 
     def test_failed_has_the_code(
-        self, client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+        self,
+        client: TestClient,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        snapshot_read: threading.Event,
     ) -> None:
         def fail(*_: Any, **__: Any) -> Transcript:
-            while not events.broker._subscribers:
-                time.sleep(0.01)
+            assert snapshot_read.wait(10)
             raise JobError("no_speech", "Nothing was said.")
 
         monkeypatch.setattr(transcribe, "transcribe", fail)
