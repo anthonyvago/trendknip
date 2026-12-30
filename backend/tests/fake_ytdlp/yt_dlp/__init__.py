@@ -51,8 +51,8 @@ class YoutubeDL:
     def __exit__(self, *args):
         pass
 
-    def get_info_extractor(self, name):
-        return name
+    def add_info_extractor(self, extractor):
+        pass
 
     @staticmethod
     def sanitize_info(info, remove_private_keys=False):
@@ -65,6 +65,8 @@ class YoutubeDL:
         if video_id in REFUSALS:
             raise DownloadError(f"ERROR: [youtube] {video_id}: {REFUSALS[video_id]}")
         if video_id == "crash-video":
+            child = subprocess.Popen(["sleep", "60"])
+            _record(str(child.pid))
             os._exit(139)
         info = {
             "id": video_id,

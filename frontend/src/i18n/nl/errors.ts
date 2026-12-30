@@ -39,6 +39,16 @@ const errors = {
   'error.update_test_failed':
     'De nieuwe versie werkt niet goed op deze computer. De versie die je had blijft in gebruik.',
   'error.no_previous_version': 'Er is geen vorige versie om naar terug te gaan.',
+  'error.video_paid':
+    'Voor deze video moet je betalen of YouTube Premium hebben. Kies een bestand op je computer.',
+  'error.video_content_warning':
+    'YouTube vraagt bij deze video eerst een bevestiging vanwege de inhoud. De app geeft die niet voor je. Kies een bestand op je computer.',
+  'error.unsupported_format':
+    'Dit soort bestand werkt hier niet. Kies een mp4, mov, mkv, webm, m4v, mp3, wav of m4a.',
+  'error.unreadable_media':
+    'Dit bestand is niet te openen. Misschien is het beschadigd of verplaatst. Kies een ander bestand.',
+  'error.no_audio':
+    'Dit bestand heeft geen geluid. Highlights zoeken gaat op spraak, dus kies een bestand met geluid.',
 }
 
 export default errors

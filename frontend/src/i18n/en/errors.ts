@@ -37,6 +37,16 @@ const errors: Record<keyof typeof nl, string> = {
   'error.update_test_failed':
     'The new version does not work well on this computer. The version you had stays in use.',
   'error.no_previous_version': 'There is no previous version to go back to.',
+  'error.video_paid':
+    'This video needs a payment or YouTube Premium. Choose a file on your computer.',
+  'error.video_content_warning':
+    'YouTube asks for a confirmation first because of the content of this video. The app does not give it for you. Choose a file on your computer.',
+  'error.unsupported_format':
+    'This kind of file does not work here. Choose an mp4, mov, mkv, webm, m4v, mp3, wav, or m4a.',
+  'error.unreadable_media':
+    'This file cannot be opened. It may be damaged or moved. Choose another file.',
+  'error.no_audio':
+    'This file has no sound. The app finds highlights by speech, so choose a file with sound.',
 }
 
 export default errors

@@ -8,6 +8,7 @@ attempt. The user can then choose a file, and everything already known stays.
 from __future__ import annotations
 
 import asyncio
+import errno
 import logging
 import os
 import shutil
@@ -69,8 +70,8 @@ async def _download(source: Source, video_id: str, progress: ProgressFn) -> Sour
     folder = paths.source_media_dir(source.id)
     partial = folder / PARTIAL_FOLDER
     shutil.rmtree(partial, ignore_errors=True)
-    partial.mkdir(parents=True)
     try:
+        partial.mkdir(parents=True)
         await run_worker(
             "download",
             partial,
@@ -87,6 +88,9 @@ async def _download(source: Source, video_id: str, progress: ProgressFn) -> Sour
         # This text is for the log only: it can contain advice to log in.
         log.warning("yt-dlp stopped with %s: %s", exc.code, exc)
         raise DownloadFailed(exc.code) from exc
+    except OSError as exc:
+        full = exc.errno == errno.ENOSPC
+        raise DownloadFailed("disk_full" if full else "download_failed") from exc
     finally:
         shutil.rmtree(partial, ignore_errors=True)
 
@@ -99,6 +103,8 @@ def _accept(source: Source, downloaded: Path, target: Path) -> Source:
         raise DownloadFailed("download_failed") from exc
     if not (info.has_video and info.has_audio and info.duration_s > 0):
         raise DownloadFailed("download_failed")
+    if not rights.fits_clips(source, info.duration_s):
+        raise DownloadFailed("file_mismatch")
     os.replace(downloaded, target)
     return replace(
         source,
@@ -141,7 +147,9 @@ async def download_stage(
     return updated
 
 
-def remove_partial_downloads() -> None:
+def remove_partial_files() -> None:
     """Remove what a crash left behind. Only call this when nothing runs yet."""
     for folder in paths.media_dir().glob(f"*/{PARTIAL_FOLDER}"):
         shutil.rmtree(folder, ignore_errors=True)
+    for file in paths.media_dir().glob("*/source.*.part"):
+        file.unlink(missing_ok=True)

@@ -6,12 +6,16 @@ Nothing here contacts YouTube.
 from __future__ import annotations
 
 import asyncio
+import errno
 import functools
 import http.server
+import io
 import json
+import subprocess
 import threading
 import time
 from collections.abc import Iterator
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -20,7 +24,7 @@ from helpers import add_feed_video, enable_youtube_import, make_video
 import trendknip
 from trendknip import paths, rights
 from trendknip.db import rights_store, store
-from trendknip.db.models import Job, Source, new_id
+from trendknip.db.models import Clip, Job, Source, new_id
 from trendknip.importers import youtube_ytdlp, ytdlp_engine, ytdlp_worker
 from trendknip.importers.youtube_ytdlp import DownloadCancelled, DownloadFailed, download_stage
 from trendknip.jobs.queue import JobQueue
@@ -95,7 +99,6 @@ class TestDownload:
             ("live-now-01", "video_is_live"),
             ("no-format-1", "download_failed"),
             ("offline-001", "download_failed"),
-            ("crash-video", "download_failed"),
             ("other-video", "video_unavailable"),
             ("long-video1", "confirm_large"),
             ("large-video", "confirm_large"),
@@ -114,6 +117,20 @@ class TestDownload:
         assert media(source) == []
         assert store.get_source(source.id) == source
         assert rights_store.get(source.id).basis == "own"
+
+    async def test_a_crash_leaves_no_programs_behind(self, calls: Path) -> None:
+        source = new_source("crash-video")
+
+        with pytest.raises(DownloadFailed) as error:
+            await fetch(source)
+
+        assert error.value.code == "download_failed"
+        attempt, child = calls.read_text().split()
+        assert attempt == "extract"
+        state = subprocess.run(
+            ["ps", "-o", "state=", "-p", child], capture_output=True, text=True, check=False
+        )
+        assert state.stdout.strip() in ("", "Z")
 
     async def test_confirmed_large_video(self, calls: Path) -> None:
         source = new_source("long-video1")
@@ -137,6 +154,36 @@ class TestDownload:
             await fetch(source)
 
         assert error.value.code == "download_failed"
+        assert media(source) == []
+
+    async def test_a_full_disk_at_the_very_start(
+        self, calls: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        source = new_source()
+        real = Path.mkdir
+
+        def mkdir(self: Path, *args: object, **kwargs: object) -> None:
+            if self.name == youtube_ytdlp.PARTIAL_FOLDER:
+                raise OSError(errno.ENOSPC, "No space left on device")
+            real(self, *args, **kwargs)
+
+        monkeypatch.setattr(Path, "mkdir", mkdir)
+
+        with pytest.raises(DownloadFailed) as error:
+            await fetch(source)
+
+        assert error.value.code == "disk_full"
+
+    async def test_existing_clips_need_the_same_video(self, calls: Path) -> None:
+        source = replace(new_source(), duration_s=30.0, file_state="removed")
+        rights_store.save_file(source)
+        job = store.create_job(Job(id=new_id(), source_id=source.id, status="done"))
+        store.replace_clips(job.id, [Clip(id=new_id(), job_id=job.id, start_s=20, end_s=30)])
+
+        with pytest.raises(DownloadFailed) as error:
+            await fetch(source)
+
+        assert error.value.code == "file_mismatch"
         assert media(source) == []
 
     async def test_cancel_stops_everything_and_cleans_up(self, calls: Path) -> None:
@@ -249,27 +296,8 @@ class TestOptions:
         assert {options[k] for k in ("retries", "extractor_retries", "fragment_retries")} == {0}
         assert options["js_runtimes"] == {"deno": {"path": "/deno"}}
         assert options["paths"] == {"home": "/media/x"}
-        assert "1080" in options["format"]
-
-    def test_player_clients_are_only_taken_away(self) -> None:
-        arguments = self.options()["extractor_args"]
-        first, *others = arguments["youtube"].pop("player_client")
-
-        assert first == "default"
-        assert all(name.startswith("-") for name in others)
-        assert arguments == {"youtube": {"fetch_pot": ["never"]}}
-
-    def test_every_client_yt_dlp_falls_back_to_is_excluded(self) -> None:
-        """Fails when an update of yt-dlp brings a new way around a refusal."""
-        import re
-
-        from yt_dlp.extractor.youtube import _video
-
-        source = Path(_video.__file__).read_text(encoding="utf-8")
-        used = re.findall(r"append_client\(f?'(\w+)", source)
-
-        assert used
-        assert set(used) <= set(ytdlp_worker.FALLBACK_CLIENTS)
+        assert options["extractor_args"]["youtube"].keys() == {"player_client", "fetch_pot"}
+        assert options["extractor_args"]["youtube"]["fetch_pot"] == ["never"]
 
     def test_no_forbidden_option_anywhere_in_the_code(self) -> None:
         forbidden = (
@@ -306,10 +334,184 @@ class TestOptions:
 
         request = {"folder": str(tmp_path), "ffmpeg_dir": "", "deno": ytdlp_engine.find_deno_bin()}
         with YoutubeDL(ytdlp_worker.options(request, lambda _: None)) as ydl:
+            ydl.add_info_extractor(ytdlp_worker.one_attempt())
             assert list(ydl._ies) == ["Youtube"]
             assert not ydl.params.get("proxy")
             assert ydl._js_runtimes["deno"].info.supported
         assert plugin_ies.value == {}
+
+
+def refused(reason: str, status: str = "LOGIN_REQUIRED") -> dict:
+    return {"status": status, "reason": reason}
+
+
+BOT = refused("Sign in to confirm you\u2019re not a bot")
+AGE = refused("Sign in to confirm your age")
+WARNING = refused("Viewer discretion is advised", "CONTENT_CHECK_REQUIRED")
+PLAYABLE = {"status": "OK"}
+
+
+class TestOneAttempt:
+    """What the real yt-dlp asks YouTube, with every network call replaced."""
+
+    def look_up(
+        self, page: dict, player: dict, answer=None
+    ) -> tuple[str | None, ytdlp_worker.Rehearsal]:
+        rehearsal = ytdlp_worker.Rehearsal(page, player)
+        if answer:
+            original = rehearsal._answer
+            rehearsal._answer = lambda request: answer(request) or original(request)
+        request = {"folder": "/", "ffmpeg_dir": "", "deno": ytdlp_engine.find_deno_bin()}
+        return rehearsal.run(request), rehearsal
+
+    def test_a_playable_video_is_asked_for_once(self) -> None:
+        code, rehearsal = self.look_up(PLAYABLE, PLAYABLE)
+
+        assert code is None
+        assert rehearsal.asked == ["TVHTML5"]
+
+    @pytest.mark.parametrize(
+        ("answer", "code"),
+        [
+            (BOT, "youtube_refused"),
+            (AGE, "video_age_restricted"),
+            (WARNING, "video_content_warning"),
+            (refused("Please sign in"), "youtube_refused"),
+            (refused("Private video"), "video_private"),
+            (refused("", "AGE_CHECK_REQUIRED"), "video_age_restricted"),
+            (refused("", "ERROR"), "video_unavailable"),
+            (refused("Something new", "UNPLAYABLE"), "video_unavailable"),
+            (refused("Something new", "SOMETHING_NEW"), "youtube_refused"),
+            (refused("Offline", "LIVE_STREAM_OFFLINE"), "video_is_live"),
+        ],
+    )
+    def test_stops_at_the_first_refusal(self, answer: dict, code: str) -> None:
+        on_page, first = self.look_up(answer, PLAYABLE)
+        by_player, second = self.look_up(PLAYABLE, answer)
+
+        assert (on_page, first.asked) == (code, [])
+        assert (by_player, second.asked) == (code, ["TVHTML5"])
+
+    @pytest.mark.parametrize("path", ["/watch", "/youtubei/v1/player"])
+    def test_a_refusal_by_the_server_stops_too(self, path: str) -> None:
+        from yt_dlp.networking.common import Response
+        from yt_dlp.networking.exceptions import HTTPError
+
+        requests: list[str] = []
+
+        def answer(request: object) -> None:
+            url = getattr(request, "url", request)
+            requests.append(url)
+            if path in url:
+                raise HTTPError(Response(io.BytesIO(b"{}"), url=url, headers={}, status=429))
+
+        code, _ = self.look_up(PLAYABLE, PLAYABLE, answer)
+
+        assert code == "youtube_refused"
+        assert path in requests[-1]
+        assert sum(path in url for url in requests) == 1
+
+    def test_confirms_nothing_for_the_user(self) -> None:
+        _, rehearsal = self.look_up(PLAYABLE, PLAYABLE)
+
+        assert not rehearsal.confirmed
+
+    def test_the_rehearsal_notices_a_yt_dlp_without_our_changes(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from yt_dlp.extractor.youtube import YoutubeIE
+
+        monkeypatch.setattr(ytdlp_worker, "one_attempt", YoutubeIE)
+        monkeypatch.setattr(ytdlp_worker, "one_client", lambda: ["default"])
+
+        code, rehearsal = self.look_up(PLAYABLE, BOT)
+
+        assert len(rehearsal.asked) == 2
+        assert rehearsal.confirmed
+
+    def test_every_other_player_is_ruled_out(self) -> None:
+        from yt_dlp.extractor.youtube._base import INNERTUBE_CLIENTS
+
+        chosen, *others = ytdlp_worker.one_client()
+
+        assert not INNERTUBE_CLIENTS[chosen].get("REQUIRE_AUTH")
+        assert {name.removeprefix("-") for name in others} == INNERTUBE_CLIENTS.keys() - {chosen}
+
+    def test_does_not_run_without_the_changes(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        from yt_dlp.extractor.youtube import YoutubeIE
+
+        monkeypatch.delattr(YoutubeIE, "_extract_player_response")
+
+        with pytest.raises(RuntimeError, match="_extract_player_response"):
+            ytdlp_worker.one_attempt()
+
+
+@pytest.mark.parametrize(
+    ("text", "code"),
+    [
+        ("[youtube] aDRMx123456: Unable to download webpage: timed out", "download_failed"),
+        ("[youtube] x: This video is only available to Music Premium members", "video_paid"),
+        ("[youtube] x: This video requires payment to watch", "video_paid"),
+        ("[youtube] x: Video unavailable. This video is private", "video_private"),
+        (
+            "[youtube] x: The following content is not available on this app. Watch on the latest "
+            "version of YouTube",
+            "youtube_refused",
+        ),
+        (
+            "[youtube] x: This video is available to this channel's members on level: Foo",
+            "video_members_only",
+        ),
+        ("[youtube] x: Failed to extract any player response", "download_failed"),
+        ("Postprocessing: Error writing trailer: No space left on device", "disk_full"),
+        ("[youtube] x: This live stream recording is not available.", "video_unavailable"),
+    ],
+)
+def test_reason_of_a_message(text: str, code: str) -> None:
+    assert ytdlp_worker.classify(Exception(f"ERROR: {text}")) == code
+
+
+@pytest.mark.parametrize(
+    ("sizes", "expected"),
+    [
+        ([(640, 360), (1280, 720), (1920, 1080), (2560, 1440)], "1920x1080"),
+        ([(360, 640), (720, 1280), (1080, 1920), (1440, 2560)], "1080x1920"),
+        ([(360, 360), (720, 720), (1080, 1080), (1440, 1440)], "1080x1080"),
+        ([(360, 640), (480, 854)], "480x854"),
+    ],
+)
+def test_the_short_side_is_at_most_1080(sizes: list, expected: str, tmp_path: Path) -> None:
+    from yt_dlp import YoutubeDL
+
+    formats = [
+        {
+            "format_id": f"{width}x{height}",
+            "url": "http://x/v",
+            "ext": "mp4",
+            "vcodec": codec,
+            "acodec": "none",
+            "width": width,
+            "height": height,
+            "tbr": width * height / 500,
+        }
+        for width, height in sizes
+        for codec in ("vp09.00.40.08", "avc1.640028")
+    ]
+    sound = {"format_id": "a", "url": "http://x/a", "ext": "m4a", "vcodec": "none"}
+    info = {
+        "id": "x",
+        "title": "x",
+        "extractor": "youtube",
+        "extractor_key": "Youtube",
+        "webpage_url": "http://x",
+        "formats": [*formats, sound | {"acodec": "mp4a.40.2", "abr": 128}],
+    }
+    request = {"folder": str(tmp_path), "ffmpeg_dir": "", "deno": ""}
+    with YoutubeDL(ytdlp_worker.options(request, lambda _: None)) as ydl:
+        chosen = ydl.process_ie_result(info, download=False)
+
+    picture, _ = chosen["requested_formats"]
+    assert (f"{picture['width']}x{picture['height']}", picture["vcodec"][:4]) == (expected, "avc1")
 
 
 class LocalServer(http.server.SimpleHTTPRequestHandler):
@@ -430,11 +632,12 @@ async def test_worker_stops_when_the_app_is_gone(calls: Path, tmp_path: Path) ->
     assert await asyncio.wait_for(process.wait(), 10) != 0
 
 
-def test_partial_downloads_of_a_crash_are_removed(initialised_db: int) -> None:
+def test_partial_files_of_a_crash_are_removed(initialised_db: int) -> None:
     folder = paths.source_media_dir("abc")
     (folder / youtube_ytdlp.PARTIAL_FOLDER).mkdir(parents=True)
     (folder / "source.mp4").write_bytes(b"x")
+    (folder / "source.mov.part").write_bytes(b"x")
 
-    youtube_ytdlp.remove_partial_downloads()
+    youtube_ytdlp.remove_partial_files()
 
     assert [p.name for p in folder.iterdir()] == ["source.mp4"]

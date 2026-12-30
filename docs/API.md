@@ -143,15 +143,16 @@ interface ImportEstimate { duration_s: number; estimated_bytes: number; free_byt
 
 | Route | Purpose |
 |---|---|
-| `PUT /sources/{id}/rights` `{basis, note?, attribution?}` → `Source` | `422 note_required` (permission), `422 license_not_cc`. For Creative Commons the attribution is always the one the app fills in |
+| `PUT /sources/{id}/rights` `{basis, note?, attribution?}` → `Source` | `422 note_required` (permission), `422 license_not_cc`. Leaving out `note` or `attribution` keeps the earlier text while `basis` stays the same. For Creative Commons the attribution is always the one the app fills in |
 | `POST /discover/videos/{id}/source` `{basis, note?}` → `Source` | Create or reuse the source of a feed video, rights included. The same errors, and `404 video_not_found` |
 | `GET /discover/videos/{id}/import-estimate`, `GET /sources/{id}/import-estimate` → `ImportEstimate` | Calculated from the duration, without contacting YouTube, so it may be shown before any click. Show the size as "about" |
 | `POST /sources/{id}/file` `{path}` → `Source` | Choose a file for a source that has none. Rights and video details stay. The errors of `/sources/import`, `409 file_present`, `409 busy` while a job uses the source, `422 file_mismatch` when there are clips and the length differs. Continue with `POST /jobs/{id}/retry` |
-| `POST /jobs` | Adds `409 rights_required` (local files too), `409 file_required` (no file, and the module is off or it is not a YouTube video), `409 confirm_large` and `507 disk_full` (both with the fields of `ImportEstimate`) |
+| `POST /jobs` | Adds `409 rights_required` (local files too), `409 file_required` (no file, and the module is off or it is not a YouTube video), `409 confirm_large` and `507 disk_full` (both with the fields of `ImportEstimate`), `409 busy` while a file is being attached |
+| `POST /jobs/{id}/retry` | The same extra errors, because a retry also starts an analysis |
 
 The import module is on when `imports.youtube_enabled` is true **and** `imports.youtube_consent_at` is set.
 
-Extra job error codes: `youtube_refused`, `video_private`, `video_members_only`, `video_unavailable`, `video_drm`, `video_age_restricted`, `video_is_live`, `download_failed`. All of them offer **Choose file**. A job can also fail with `file_required`, and with `confirm_large` when the real size is larger than the estimate: ask, then `POST /jobs` again with `confirm_large`.
+Extra job error codes: `youtube_refused`, `video_private`, `video_members_only`, `video_paid`, `video_unavailable`, `video_drm`, `video_age_restricted`, `video_content_warning`, `video_is_live`, `download_failed`, `file_mismatch` (the clips were made from a video of another length). All of them offer **Choose file**. A job can also fail with `file_required`, and with `confirm_large` when the real size is larger than the estimate: ask, then `POST /jobs` again with `confirm_large`.
 
 ## Publish (phase 5)
 

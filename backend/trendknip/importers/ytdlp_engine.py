@@ -34,10 +34,9 @@ class WorkerError(RuntimeError):
 
 
 def _command() -> list[str]:
-    # -I ignores the user's Python settings and packages. It also ignores the
-    # variable that keeps the signed app folder free of bytecode, hence -B.
-    flags = ["-I", "-X", "utf8"] + (["-B"] if sys.dont_write_bytecode else [])
-    return [sys.executable, *flags, str(WORKER)]
+    # -I ignores the user's Python settings and packages. -B adds no files to the
+    # signed app folder and to the folders of newer versions, which are checked.
+    return [sys.executable, "-I", "-B", "-X", "utf8", str(WORKER)]
 
 
 async def run_worker(
