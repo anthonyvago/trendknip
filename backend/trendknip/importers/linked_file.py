@@ -6,12 +6,12 @@ and rights of the source stay; only the file is new.
 
 from __future__ import annotations
 
-import asyncio
 from dataclasses import replace
 from pathlib import Path
 
 from ..db.models import Source
 from ..jobs.previews import previews
+from ..threads import imports, run_in
 from .base import ImportRequest, ProgressFn
 from .files import store_media
 
@@ -25,7 +25,7 @@ class LinkedFile:
     async def run(self, request: ImportRequest, progress: ProgressFn) -> Source:
         assert request.path is not None
         assert request.source is not None
-        return await asyncio.to_thread(self._run, request.path, request.source, request, progress)
+        return await run_in(imports, self._run, request.path, request.source, request, progress)
 
     def _run(
         self, path: Path, source: Source, request: ImportRequest, progress: ProgressFn

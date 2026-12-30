@@ -6,11 +6,10 @@ does not stop the rest of the app.
 
 from __future__ import annotations
 
-import asyncio
-
 from ..db import store
 from ..db.models import Source
 from ..jobs.previews import make_thumbnail, previews
+from ..threads import imports, run_in
 from .base import ImportFailed, ImportRequest, ProgressFn, SourceImporter
 from .linked_file import LinkedFile
 from .local_file import LocalFile
@@ -43,5 +42,5 @@ async def run_import(request: ImportRequest, progress: ProgressFn = lambda _: No
         make_thumbnail(source)
         previews.get(source)
 
-    await asyncio.to_thread(finish)
+    await run_in(imports, finish)
     return source
