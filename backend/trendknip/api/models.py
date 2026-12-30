@@ -1,0 +1,129 @@
+"""Speech and face models, and what this computer can run."""
+
+from __future__ import annotations
+
+import asyncio
+import os
+from typing import Literal
+
+from fastapi import APIRouter
+from pydantic import BaseModel
+
+from .. import config, models, system
+from ..db import store
+from .errors import api_error
+
+router = APIRouter(prefix="/api", tags=["models"])
+
+
+class DownloadOut(BaseModel):
+    progress: float
+    error_code: str | None
+
+
+class ModelOut(BaseModel):
+    id: str
+    kind: Literal["speech", "face"]
+    size_bytes: int
+    installed: bool
+    recommended: bool
+    download: DownloadOut | None
+
+
+class SystemOut(BaseModel):
+    ready: bool
+    python_version: str
+    platform: str
+    ffmpeg_version: str | None
+    has_libass: bool
+    nvenc_works: bool
+    accel: str
+    gpu_name: str | None
+    compute_type: str
+
+
+def _recommended_model() -> str:
+    gpu = system.gpu()
+    usable = config.load().whisper.use_gpu and gpu.accel == "cuda"
+    return models.recommend(
+        memory_bytes=system.total_memory_bytes(),
+        cores=os.cpu_count() or 1,
+        vram_mb=gpu.vram_mb if usable else None,
+    )
+
+
+def _model_out(spec: models.ModelSpec, recommended: str) -> ModelOut:
+    download = models.current_download(spec.id)
+    return ModelOut(
+        id=spec.id,
+        kind=spec.kind,
+        size_bytes=spec.size_bytes,
+        installed=models.is_installed(spec.id),
+        # There is only one face model, and framing needs it.
+        recommended=spec.kind == "face" or spec.id == recommended,
+        download=DownloadOut(
+            progress=round(download.progress, 4),
+            error_code=download.error.code if download.error else None,
+        )
+        if download
+        else None,
+    )
+
+
+def _spec(model_id: str) -> models.ModelSpec:
+    spec = models.MODELS.get(model_id)
+    if spec is None:
+        raise api_error(404, "model_missing", "There is no such model.")
+    return spec
+
+
+@router.get("/models")
+async def list_models() -> list[ModelOut]:
+    def read() -> list[ModelOut]:
+        recommended = _recommended_model()
+        return [_model_out(spec, recommended) for spec in models.MODELS.values()]
+
+    return await asyncio.to_thread(read)
+
+
+@router.post("/models/{model_id}/download", status_code=202)
+async def download_model(model_id: str) -> ModelOut:
+    """Start a download, or continue one that stopped. ``GET /models`` shows progress."""
+    spec = _spec(model_id)
+
+    def start() -> ModelOut:
+        if not models.is_installed(model_id):
+            models.start_download(model_id)
+        return _model_out(spec, _recommended_model())
+
+    return await asyncio.to_thread(start)
+
+
+@router.delete("/models/{model_id}", status_code=204)
+async def delete_model(model_id: str) -> None:
+    """Remove a model, or stop its download."""
+    spec = _spec(model_id)
+
+    def remove() -> None:
+        for job in store.list_jobs(status="running"):
+            if spec.kind == "face" or job.settings["whisper"]["model"] == model_id:
+                raise api_error(409, "busy", "A running job uses this model.")
+        models.remove(model_id)
+
+    await asyncio.to_thread(remove)
+
+
+@router.get("/system")
+async def system_status() -> SystemOut:
+    report = await asyncio.to_thread(system.refresh)
+    return SystemOut(
+        ready=report.ready,
+        python_version=report.python_version,
+        platform=report.platform,
+        ffmpeg_version=report.ffmpeg.version,
+        has_libass=report.ffmpeg.has_libass,
+        nvenc_works=report.ffmpeg.nvenc_works,
+        accel=report.gpu.accel,
+        gpu_name=report.gpu.name,
+        compute_type=report.gpu.compute_type,
+    )

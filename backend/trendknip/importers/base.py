@@ -1,4 +1,4 @@
-"""What every importer has in common (SPECIFICATION.md, 7.1)."""
+"""What every importer has in common."""
 
 from __future__ import annotations
 
@@ -9,11 +9,12 @@ from typing import Protocol
 
 from ..db.models import Source
 
+#: Receives how far the import is, from 0 to 1. Called from any thread.
 ProgressFn = Callable[[float], None]
 
 
 class ImportFailed(RuntimeError):
-    """``code`` is one of the error codes in docs/API.md."""
+    """An import failed. ``code`` is an error code from docs/API.md."""
 
     def __init__(self, code: str, message: str) -> None:
         super().__init__(message)
@@ -22,9 +23,14 @@ class ImportFailed(RuntimeError):
 
 @dataclass(frozen=True)
 class ImportRequest:
+    #: The file to import. None when the importer has to fetch it.
     path: Path | None = None
-    #: An existing source that still needs its file.
+    #: The source this video belongs to, whose title, channel, and link stay.
     source: Source | None = None
+    #: The file is a temporary one of our own, so it can be moved instead of copied.
+    owned: bool = False
+    #: Name to show. By default the name of the file.
+    filename: str | None = None
 
 
 class SourceImporter(Protocol):
@@ -32,4 +38,6 @@ class SourceImporter(Protocol):
 
     def can_handle(self, request: ImportRequest) -> bool: ...
 
-    async def run(self, request: ImportRequest, progress: ProgressFn) -> Source: ...
+    async def run(self, request: ImportRequest, progress: ProgressFn) -> Source:
+        """Get the video into the media folder. The caller saves the source."""
+        ...

@@ -47,7 +47,7 @@ class ProviderSettings(BaseModel):
 
 
 class WhisperSettings(BaseModel):
-    #: tiny | base | small | medium | large-v3 — or a local path.
+    #: ID of a speech model, see SPEECH_MODELS in models.py.
     model: str = "small"
     #: Force a CTranslate2 compute type. Empty means "let hardware detection pick".
     compute_type: str = ""

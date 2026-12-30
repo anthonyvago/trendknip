@@ -1,78 +1,125 @@
-"""Source ingestion endpoints."""
+"""Sources: importing videos, attaching subtitles, and removing them."""
 
 from __future__ import annotations
 
 import asyncio
 import logging
 import shutil
-import tempfile
+import time
+from dataclasses import replace
 from pathlib import Path
 
-from fastapi import APIRouter, File, HTTPException, UploadFile
+from fastapi import APIRouter, Request
 
+from .. import paths
 from ..db import store
-from ..pipeline import ingest
-from .schemas import SourceOut
+from ..db.models import Source
+from ..errors import is_disk_full
+from ..importers import ImportFailed, ImportRequest, run_import
+from ..importers.files import check_space, check_suffix, staging_folder
+from ..importers.subtitles import BadSubtitles, store_subtitles
+from ..jobs.exports import exports
+from ..jobs.previews import previews
+from .errors import api_error
+from .schemas import PathIn, SourceOut
+from .uploads import receive_file
 
 log = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/sources", tags=["sources"])
 
-#: Uploads stream to disk in chunks rather than being buffered whole — source
-#: videos routinely exceed available RAM.
-UPLOAD_CHUNK = 4 * 1024 * 1024
+IMPORT_STATUS = {"unsupported_format": 415, "disk_full": 507}
 
 
-@router.get("", response_model=list[SourceOut])
-async def list_sources(limit: int = 50) -> list[SourceOut]:
-    sources = await asyncio.to_thread(store.list_sources, limit)
-    return [SourceOut.of(s) for s in sources]
+def import_error(exc: ImportFailed) -> Exception:
+    return api_error(IMPORT_STATUS.get(exc.code, 422), exc.code, str(exc))
 
 
-@router.get("/{source_id}", response_model=SourceOut)
-async def get_source(source_id: str) -> SourceOut:
+async def _get(source_id: str) -> Source:
     source = await asyncio.to_thread(store.get_source, source_id)
     if source is None:
-        raise HTTPException(status_code=404, detail="Source not found.")
-    return SourceOut.of(source)
+        raise api_error(404, "not_found", "There is no such source.")
+    return source
 
 
-@router.post("/upload", response_model=SourceOut, status_code=201)
-async def upload_source(file: UploadFile = File(...)) -> SourceOut:
-    """Accept a media upload and register it as a source."""
-    filename = Path(file.filename or "upload")
-    suffix = filename.suffix.lower()
-    if suffix not in ingest.ACCEPTED_SUFFIXES:
-        raise HTTPException(
-            status_code=415,
-            detail={
-                "message": f"{suffix or 'This file'} is not a supported format.",
-                "hint": f"Accepted: {', '.join(sorted(ingest.ACCEPTED_SUFFIXES))}",
-            },
-        )
+@router.get("")
+async def list_sources(limit: int = 50) -> list[SourceOut]:
+    return [SourceOut.of(s) for s in await asyncio.to_thread(store.list_sources, limit)]
 
-    # Stage to a temp file first so a failed or abandoned upload never leaves a
-    # half-written file in the media store.
-    with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as staging:
-        staging_path = Path(staging.name)
-        try:
-            while chunk := await file.read(UPLOAD_CHUNK):
-                staging.write(chunk)
-        except Exception as exc:
-            staging_path.unlink(missing_ok=True)
-            raise HTTPException(status_code=500, detail="Upload failed.") from exc
 
+@router.get("/{source_id}")
+async def get_source(source_id: str) -> SourceOut:
+    return SourceOut.of(await _get(source_id))
+
+
+@router.post("/import", status_code=201)
+async def import_file(payload: PathIn) -> SourceOut:
+    """Copy a file the user chose in the system dialog."""
     try:
-        source = await asyncio.to_thread(
-            ingest.ingest_file, staging_path, move=True, title=filename.stem
-        )
-    except ingest.IngestError as exc:
-        staging_path.unlink(missing_ok=True)
-        raise HTTPException(
-            status_code=422, detail={"message": str(exc), "hint": exc.hint}
-        ) from exc
-    finally:
-        shutil.rmtree(staging_path.parent / staging_path.name, ignore_errors=True)
+        return SourceOut.of(await run_import(ImportRequest(path=Path(payload.path))))
+    except ImportFailed as exc:
+        raise import_error(exc) from exc
 
-    await asyncio.to_thread(store.create_source, source)
-    return SourceOut.of(source)
+
+@router.post("/upload", status_code=201)
+async def upload_file(request: Request) -> SourceOut:
+    """The same for a file that arrives as form data."""
+    try:
+        with staging_folder() as staging:
+            size = request.headers.get("content-length", "")
+            check_space(staging, int(size) if size.isdigit() else 0)
+            received = staging / "upload"
+            filename = await receive_file(request, received)
+            # The importer goes by the suffix; the rest of the name is only for show.
+            name = filename.replace("\\", "/").rsplit("/", 1)[-1]
+            path = received.rename(staging / f"upload{check_suffix(name)}")
+            return SourceOut.of(
+                await run_import(ImportRequest(path=path, owned=True, filename=name))
+            )
+    except ImportFailed as exc:
+        raise import_error(exc) from exc
+    except OSError as exc:
+        if is_disk_full(exc):
+            raise api_error(507, "disk_full", "The disk is full.") from exc
+        raise
+
+
+@router.post("/{source_id}/subtitles")
+async def attach_subtitles(source_id: str, payload: PathIn) -> SourceOut:
+    """Attach an .srt, which the analysis uses instead of transcribing."""
+    source = await _get(source_id)
+    try:
+        stored = await asyncio.to_thread(store_subtitles, Path(payload.path), source.id)
+    except BadSubtitles as exc:
+        raise api_error(422, "bad_subtitles", str(exc)) from exc
+    updated = replace(source, subtitles_path=str(stored))
+    return SourceOut.of(await asyncio.to_thread(store.update_source, updated))
+
+
+@router.delete("/{source_id}", status_code=204)
+async def delete_source(source_id: str) -> None:
+    """Remove a source with everything made from it, except exported files."""
+    await asyncio.to_thread(_delete, await _get(source_id))
+
+
+def _delete(source: Source) -> None:
+    jobs = store.list_jobs_for_source(source.id)
+    if any(job.status in ("queued", "running") for job in jobs) or exports.is_busy_with(source.id):
+        raise api_error(409, "busy", "This video is still being worked on.")
+    previews.discard(source.id)
+    store.delete_source(source.id)
+    for folder in (
+        paths.source_media_dir(source.id),
+        *(paths.job_work_dir(job.id) for job in jobs),
+    ):
+        _remove(folder)
+
+
+def _remove(folder: Path) -> None:
+    """Remove a folder. Windows refuses while the player still has a file open."""
+    for _ in range(10):
+        shutil.rmtree(folder, ignore_errors=True)
+        if not folder.exists():
+            return
+        time.sleep(0.2)
+    log.warning("Could not remove %s completely.", folder)

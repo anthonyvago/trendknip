@@ -228,6 +228,8 @@ class Export:
     style: str = "bold_pop"
     size_bytes: int = 0
     created_at: str = field(default_factory=utcnow)
+    #: See ``jobs.exports.is_current``.
+    fingerprint: str = ""
 
     @classmethod
     def from_row(cls, row: sqlite3.Row) -> Export:
@@ -239,4 +241,5 @@ class Export:
             style=row["style"],
             size_bytes=row["size_bytes"],
             created_at=row["created_at"],
+            fingerprint=row["fingerprint"],
         )

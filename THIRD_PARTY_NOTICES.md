@@ -59,7 +59,8 @@ SOFTWARE.
 | `src-tauri/src/windows_job.rs` | `src-tauri/src/process_tree.rs` (Windows part) |
 | `src-tauri/windows/installer-hooks.nsh` | `src-tauri/windows/hooks.nsh` |
 
-The approach for the portable Python build also comes from this project. No other code was copied.
+The approach for the portable Python build and the order of the macOS packaging steps also
+come from this project. No other code was copied.
 
 ```
 MIT License
@@ -90,8 +91,10 @@ SOFTWARE.
 | Font | Files | License text |
 |---|---|---|
 | Anton | `Anton-Regular.ttf` | `backend/trendknip/assets/fonts/Anton-OFL.txt` |
-| Inter | `Inter-Variable.ttf` | `backend/trendknip/assets/fonts/Inter-OFL.txt` |
-| Archivo | `Archivo-Variable.ttf` | `frontend/src/fonts/Archivo-OFL.txt` |
+| Inter | `Inter-Variable.ttf`, and `Inter-Regular.ttf` and `Inter-Bold.ttf` cut from it | `backend/trendknip/assets/fonts/Inter-OFL.txt` |
+| Archivo | `Archivo-Variable.ttf`, and `Archivo-Regular.ttf` and `Archivo-Bold.ttf` cut from it | `frontend/src/fonts/Archivo-OFL.txt` |
+
+`scripts/make_caption_fonts.py` makes the static files.
 
 ## 3. Bundled programs
 
@@ -111,6 +114,7 @@ Exact versions are in `backend/uv.lock` `frontend/package-lock.json`, and
 |---|---|---|
 | FastAPI, Uvicorn, Pydantic, HTTPX | MIT / BSD-3-Clause | Local API |
 | faster-whisper, CTranslate2 | MIT | Transcription |
+| Whisper models in CTranslate2 format (Systran, dropbox-dash) | MIT | Speech models, downloaded by the app |
 | MediaPipe | Apache-2.0 | Face landmarks |
 | PySceneDetect | BSD-3-Clause | Scene detection |
 | pysubs2 | MIT | Subtitles |

@@ -1,0 +1,487 @@
+"""Jobs through the API, with the worker running and the slow parts replaced."""
+
+from __future__ import annotations
+
+import errno
+import json
+import logging
+import time
+from collections.abc import Callable, Iterator
+from pathlib import Path
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+from helpers import make_client
+
+from trendknip import app as app_module
+from trendknip import models
+from trendknip.config import Settings
+from trendknip.db import store
+from trendknip.db.models import Clip, Job, Source, new_id
+from trendknip.errors import JobCancelled, JobError
+from trendknip.jobs import events
+from trendknip.jobs.events import Event, EventBroker
+from trendknip.pipeline import ffmpeg, framing, prepare, transcribe
+from trendknip.pipeline.transcript import Transcript, Word
+from trendknip.providers.anthropic_provider import AnthropicProvider
+from trendknip.providers.ollama_provider import OllamaProvider
+
+SECRET_WORDS = "geheime woorden"
+
+
+def spoken() -> Transcript:
+    words = [
+        Word(f"woord{'.' if index % 6 == 5 else ''}", index * 0.5, index * 0.5 + 0.4)
+        for index in range(120)
+    ]
+    return Transcript(words=words, language="nl", model="small")
+
+
+@pytest.fixture
+def pipeline(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every stage succeeds at once. Tests replace the part they are about."""
+
+    def extract_audio(source: Path, destination: Path, **_: Any) -> Path:
+        destination.write_bytes(b"audio")
+        return destination
+
+    monkeypatch.setattr(prepare, "extract_audio", extract_audio)
+    monkeypatch.setattr(prepare, "detect_silences", lambda *_, **__: [])
+    monkeypatch.setattr(transcribe, "transcribe", lambda *_, **__: spoken())
+    monkeypatch.setattr(framing, "crop_path_for", lambda *_, **__: None)
+    monkeypatch.setattr(models, "ensure", lambda model_id, **_: Path(model_id))
+
+
+@pytest.fixture
+def client(trendknip_home: Path, pipeline: None) -> Iterator[TestClient]:
+    with make_client() as test_client:
+        yield test_client
+
+
+@pytest.fixture
+def idle_client(trendknip_home: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
+    """Without the worker, so jobs stay queued."""
+    monkeypatch.setenv(app_module.ENV_NO_WORKER, "1")
+    with make_client() as test_client:
+        yield test_client
+
+
+def add_source(tmp_path: Path, **changes: Any) -> Source:
+    media = tmp_path / "video.mp4"
+    media.write_bytes(b"video")
+    details = {"path": str(media), "title": "Titel", "duration_s": 60.0} | changes
+    return store.create_source(Source(id=new_id(), type="upload", **details))
+
+
+def start(client: TestClient, source: Source) -> str:
+    response = client.post("/api/jobs", json={"source_id": source.id})
+    assert response.status_code == 201, response.text
+    return response.json()["id"]
+
+
+def wait_for(client: TestClient, job_id: str, *statuses: str) -> dict[str, Any]:
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:
+        job = client.get(f"/api/jobs/{job_id}").json()
+        if job["status"] in statuses:
+            return job
+        time.sleep(0.02)
+    raise AssertionError(job)
+
+
+def finish(client: TestClient, source: Source) -> dict[str, Any]:
+    return wait_for(client, start(client, source), "done", "failed", "cancelled")
+
+
+def raising(error: Exception) -> Callable[..., Any]:
+    def fail(*_: Any, **__: Any) -> Any:
+        raise error
+
+    return fail
+
+
+def read_events(client: TestClient, job_id: str) -> list[tuple[str, dict[str, Any]]]:
+    text = client.get(f"/api/jobs/{job_id}/events").text.replace("\r\n", "\n")
+    found = []
+    for block in text.strip().split("\n\n"):
+        fields = dict(line.split(": ", 1) for line in block.splitlines() if ": " in line)
+        found.append((fields["event"], json.loads(fields["data"])))
+    return found
+
+
+class TestLifecycle:
+    def test_a_job_ends_with_ranked_clips_and_no_exports(
+        self, client: TestClient, tmp_path: Path
+    ) -> None:
+        job = finish(client, add_source(tmp_path))
+        assert job["status"] == "done", job
+        assert job["current_stage"] == "captions"
+        assert job["progress"] == 1
+        assert job["error_code"] is None
+        assert job["finished_at"]
+        clips = client.get(f"/api/jobs/{job['id']}/clips").json()
+        assert len(clips) == job["clip_count"] > 0
+        assert [clip["rank"] for clip in clips] == list(range(1, len(clips) + 1))
+        assert all(clip["exports"] == [] for clip in clips)
+        assert store.list_clips(job["id"])[0].provider == "quick"
+
+    def test_the_job_keeps_the_settings_it_started_with(
+        self, client: TestClient, tmp_path: Path
+    ) -> None:
+        client.put("/api/settings", json={"clips": {"max_clips": 1}})
+        job = finish(client, add_source(tmp_path))
+        assert job["clip_count"] == 1
+        stored = store.get_job(job["id"])
+        assert stored is not None
+        client.put("/api/settings", json={"clips": {"max_clips": 9}})
+        assert Settings.model_validate(stored.settings).clips.max_clips == 1
+
+    def test_subtitles_replace_transcription(
+        self, client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(transcribe, "transcribe", raising(AssertionError("not needed")))
+        lines = [
+            f"{i}\n00:00:{i * 5:02},000 --> 00:00:{i * 5 + 4:02},000\nDit is regel {i}.\n"
+            for i in range(11)
+        ]
+        subtitles = tmp_path / "s.srt"
+        subtitles.write_text("\n".join(lines))
+        job = finish(client, add_source(tmp_path, subtitles_path=str(subtitles)))
+        assert job["status"] == "done", job
+        row = store.get_transcript(job["id"])
+        assert row is not None and row.source == "subtitles"
+
+    def test_a_deleted_caption_style_falls_back(self, client: TestClient, tmp_path: Path) -> None:
+        client.put("/api/settings", json={"export": {"caption_style": "gone"}})
+        job = store.get_job(finish(client, add_source(tmp_path))["id"])
+        assert job is not None and job.status == "done"
+        assert job.settings["export"]["caption_style"] == "bold_pop"
+
+    def test_without_the_face_model_there_are_still_clips(
+        self, client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(models, "ensure", raising(models.ModelDownloadError("offline")))
+        assert finish(client, add_source(tmp_path))["status"] == "done"
+
+
+class TestFailures:
+    @pytest.mark.parametrize(
+        ("error", "code"),
+        [
+            (JobError("no_speech", "x"), "no_speech"),
+            (models.ModelDownloadError("x"), "model_download_failed"),
+            (ffmpeg.FFmpegError("x", command=[]), "ffmpeg_failed"),
+            (ffmpeg.FFmpegError("x", command=[], stderr="No space left on device"), "disk_full"),
+            (OSError(errno.ENOSPC, "x"), "disk_full"),
+            (ValueError(SECRET_WORDS), "internal"),
+        ],
+    )
+    def test_every_failure_has_a_code(
+        self,
+        client: TestClient,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        caplog: pytest.LogCaptureFixture,
+        error: Exception,
+        code: str,
+    ) -> None:
+        monkeypatch.setattr(transcribe, "transcribe", raising(error))
+        with caplog.at_level(logging.DEBUG):
+            job = finish(client, add_source(tmp_path, title=SECRET_WORDS))
+        assert (job["status"], job["error_code"]) == ("failed", code)
+        assert job["current_stage"] == "transcribe"
+        assert SECRET_WORDS not in job["error"]
+        assert SECRET_WORDS not in caplog.text
+
+    def test_the_source_file_is_gone(self, client: TestClient, tmp_path: Path) -> None:
+        job = finish(client, add_source(tmp_path, path=str(tmp_path / "gone.mp4")))
+        assert job["error_code"] == "media_missing"
+
+    def test_nothing_long_enough(self, client: TestClient, tmp_path: Path) -> None:
+        client.put("/api/settings", json={"clips": {"min_duration_s": 70}})
+        assert finish(client, add_source(tmp_path))["error_code"] == "no_clips"
+
+    @pytest.mark.parametrize(
+        ("key", "code"), [(None, "ai_no_key"), ("sk-test", "ai_model_missing")]
+    )
+    def test_missing_ai_settings(
+        self, client: TestClient, tmp_path: Path, fake_keyring, key: str | None, code: str
+    ) -> None:
+        if key:
+            client.put("/api/settings/secrets/anthropic", json={"value": key})
+        client.put("/api/settings", json={"active_provider": "anthropic"})
+        assert finish(client, add_source(tmp_path))["error_code"] == code
+
+    def test_an_unreachable_provider_is_not_called_no_clips(
+        self, client: TestClient, tmp_path: Path
+    ) -> None:
+        ollama = {"model": "some:7b", "base_url": "http://127.0.0.1:9"}
+        client.put(
+            "/api/settings", json={"active_provider": "ollama", "providers": {"ollama": ollama}}
+        )
+        assert finish(client, add_source(tmp_path))["error_code"] == "ai_unreachable"
+
+    def test_a_failure_does_not_stop_the_next_job(
+        self, client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        with monkeypatch.context() as patch:
+            patch.setattr(transcribe, "transcribe", raising(RuntimeError("x")))
+            finish(client, add_source(tmp_path))
+        assert finish(client, add_source(tmp_path))["status"] == "done"
+
+
+class TestRetry:
+    def test_retry_uses_corrected_settings_and_earlier_results(
+        self, client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, no_keyring
+    ) -> None:
+        client.put("/api/settings", json={"active_provider": "openai"})
+        failed = finish(client, add_source(tmp_path))
+        assert failed["error_code"] == "ai_no_key"
+
+        client.put("/api/settings", json={"active_provider": "quick"})
+        monkeypatch.setattr(transcribe, "transcribe", raising(AssertionError("again")))
+        assert client.post(f"/api/jobs/{failed['id']}/retry").status_code == 200
+        job = wait_for(client, failed["id"], "done", "failed")
+        assert job["status"] == "done", job
+        assert job["error"] is None
+        assert job["provider"] == "quick"
+
+    def test_with_clips_the_settings_stay(self, idle_client: TestClient, tmp_path: Path) -> None:
+        source = add_source(tmp_path)
+        settings = Settings(active_provider="ollama").model_dump(mode="json")
+        job = store.create_job(
+            Job(
+                id=new_id(),
+                source_id=source.id,
+                status="failed",
+                provider="ollama",
+                settings=settings,
+            )
+        )
+        store.replace_clips(job.id, [Clip(id=new_id(), job_id=job.id, start_s=0, end_s=30)])
+        body = idle_client.post(f"/api/jobs/{job.id}/retry").json()
+        assert (body["status"], body["provider"]) == ("queued", "ollama")
+
+    @pytest.mark.parametrize("status", ["queued", "running", "done"])
+    def test_only_stopped_jobs(self, idle_client: TestClient, tmp_path: Path, status: Any) -> None:
+        job = store.create_job(Job(new_id(), add_source(tmp_path).id, status=status))
+        assert idle_client.post(f"/api/jobs/{job.id}/retry").status_code == 409
+
+
+class TestCancel:
+    def wait_in(
+        self, monkeypatch: pytest.MonkeyPatch, module: Any, name: str
+    ) -> Callable[[], bool]:
+        """Replace one step by one that works until it is cancelled."""
+        reached: list[bool] = []
+
+        def work(*_: Any, cancelled: Callable[[], bool], **__: Any) -> Any:
+            reached.append(True)
+            while not cancelled():
+                time.sleep(0.01)
+            raise (ffmpeg.Cancelled if module is not transcribe else JobCancelled)("stop")
+
+        monkeypatch.setattr(module, name, work)
+        return lambda: bool(reached)
+
+    @pytest.mark.parametrize(
+        ("module", "name"),
+        [
+            (prepare, "extract_audio"),
+            (prepare, "detect_silences"),
+            (transcribe, "transcribe"),
+            (framing, "crop_path_for"),
+        ],
+    )
+    def test_in_every_stage(
+        self,
+        client: TestClient,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        module: Any,
+        name: str,
+    ) -> None:
+        with monkeypatch.context() as patch:
+            is_reached = self.wait_in(patch, module, name)
+            job_id = start(client, add_source(tmp_path))
+            while not is_reached():
+                time.sleep(0.01)
+            assert client.post(f"/api/jobs/{job_id}/cancel").status_code == 200
+            job = wait_for(client, job_id, "cancelled", "failed", "done")
+        assert (job["status"], job["error_code"]) == ("cancelled", None)
+
+        client.post(f"/api/jobs/{job_id}/retry")
+        assert wait_for(client, job_id, "done", "failed", "cancelled")["status"] == "done"
+
+    def test_while_a_provider_thinks(
+        self, client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        import asyncio
+
+        asked: list[bool] = []
+
+        async def think(*_: Any) -> str:
+            asked.append(True)
+            await asyncio.sleep(60)
+            return ""
+
+        monkeypatch.setattr(OllamaProvider, "_complete", think)
+        client.put(
+            "/api/settings",
+            json={"active_provider": "ollama", "providers": {"ollama": {"model": "m"}}},
+        )
+        job_id = start(client, add_source(tmp_path))
+        while not asked:
+            time.sleep(0.01)
+        client.post(f"/api/jobs/{job_id}/cancel")
+        assert wait_for(client, job_id, "cancelled", "failed")["status"] == "cancelled"
+
+    def test_a_waiting_job_can_be_cancelled_and_retried(
+        self, client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        with monkeypatch.context() as patch:
+            is_reached = self.wait_in(patch, transcribe, "transcribe")
+            first = start(client, add_source(tmp_path))
+            while not is_reached():
+                time.sleep(0.01)
+            second = start(client, add_source(tmp_path))
+            assert client.post(f"/api/jobs/{second}/cancel").json()["status"] == "cancelled"
+            assert client.get(f"/api/jobs/{first}").json()["status"] == "running"
+            client.post(f"/api/jobs/{first}/cancel")
+            wait_for(client, first, "cancelled")
+        client.post(f"/api/jobs/{second}/retry")
+        assert wait_for(client, second, "done", "cancelled")["status"] == "done"
+
+    def test_a_finished_job(self, idle_client: TestClient, tmp_path: Path) -> None:
+        job = store.create_job(Job(new_id(), add_source(tmp_path).id, status="done"))
+        response = idle_client.post(f"/api/jobs/{job.id}/cancel")
+        assert response.status_code == 409
+        assert response.json()["detail"]["code"] == "job_not_active"
+
+    def test_closing_the_app_keeps_the_job(
+        self, trendknip_home: Path, pipeline: None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        with monkeypatch.context() as patch:
+            is_reached = self.wait_in(patch, transcribe, "transcribe")
+            with make_client() as first:
+                job_id = start(first, add_source(tmp_path))
+                while not is_reached():
+                    time.sleep(0.01)
+            stopped = store.get_job(job_id)
+            assert stopped is not None and stopped.status == "queued"
+        with make_client() as second:
+            assert wait_for(second, job_id, "done", "failed")["status"] == "done"
+
+
+class TestEvents:
+    def test_progress_until_done(
+        self, client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        go: list[bool] = []
+
+        def slow(*_: Any, on_progress: Callable[..., None], **__: Any) -> Transcript:
+            while not events.broker._subscribers:
+                time.sleep(0.01)
+            on_progress(0.15, "model_download")
+            go.append(True)
+            return spoken()
+
+        monkeypatch.setattr(transcribe, "transcribe", slow)
+        received = read_events(client, start(client, add_source(tmp_path)))
+        names = [name for name, _ in received]
+        assert names[0] == "snapshot"
+        assert received[0][1]["source"]["title"] == "Titel"
+        assert names[-1] == "done"
+        progress = [data for name, data in received if name == "progress"]
+        # Not necessarily the first: the stream may open while media is still prepared.
+        assert {
+            "stage": "transcribe",
+            "stage_progress": 0.15,
+            "overall": pytest.approx(0.14),
+            "detail": "model_download",
+        } in progress
+        assert progress[-1]["stage"] == "captions"
+        overall = [data["overall"] for data in progress]
+        assert overall == sorted(overall)
+        assert overall[-1] == 1
+
+    def test_failed_has_the_code(
+        self, client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        def fail(*_: Any, **__: Any) -> Transcript:
+            while not events.broker._subscribers:
+                time.sleep(0.01)
+            raise JobError("no_speech", "Nothing was said.")
+
+        monkeypatch.setattr(transcribe, "transcribe", fail)
+        received = read_events(client, start(client, add_source(tmp_path)))
+        assert received[-1] == (
+            "failed",
+            {"error_code": "no_speech", "error": "Nothing was said."},
+        )
+
+    def test_a_finished_job_gives_its_state_and_ends(
+        self, idle_client: TestClient, tmp_path: Path
+    ) -> None:
+        job = store.create_job(Job(new_id(), add_source(tmp_path).id, status="done"))
+        ((name, data),) = read_events(idle_client, job.id)
+        assert (name, data["status"]) == ("snapshot", "done")
+
+    async def test_a_slow_reader_still_gets_the_end(self) -> None:
+        import asyncio
+
+        broker = EventBroker()
+        broker.bind_loop(asyncio.get_running_loop())
+        with broker.subscribe("job") as received:
+            for _ in range(events.QUEUE_SIZE * 2):
+                broker.publish(Event("progress", "job"))
+            broker.publish(Event("done", "job"))
+            await asyncio.sleep(0.05)
+            names = [event.type async for event in received]
+        assert names[-1] == "done"
+        assert broker._subscribers == {}
+
+
+class TestRoutes:
+    def test_unknown_jobs_and_sources(self, idle_client: TestClient) -> None:
+        response = idle_client.post("/api/jobs", json={"source_id": "nope"})
+        assert response.status_code == 404
+        assert response.json()["detail"]["code"] == "source_not_found"
+        for method, path in [
+            ("GET", ""),
+            ("GET", "/events"),
+            ("POST", "/cancel"),
+            ("POST", "/retry"),
+        ]:
+            response = idle_client.request(method, f"/api/jobs/nope{path}")
+            assert response.status_code == 404
+            assert response.json()["detail"]["code"] == "job_not_found"
+
+    def test_newest_first(self, idle_client: TestClient, tmp_path: Path) -> None:
+        source = add_source(tmp_path)
+        for day in (1, 2):
+            store.create_job(Job(f"job{day}", source.id, created_at=f"2026-01-0{day}T00:00:00"))
+        jobs = idle_client.get("/api/jobs").json()
+        assert [job["id"] for job in jobs] == ["job2", "job1"]
+        assert jobs[0]["source"]["id"] == source.id
+
+
+def test_the_key_never_reaches_the_job(
+    client: TestClient, tmp_path: Path, fake_keyring, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def fail(self: AnthropicProvider, system: str, user: str) -> str:
+        assert self.api_key == "sk-secret-value"
+        raise RuntimeError(self.api_key)
+
+    monkeypatch.setattr(AnthropicProvider, "_complete", fail)
+    client.put("/api/settings/secrets/anthropic", json={"value": "sk-secret-value"})
+    client.put(
+        "/api/settings",
+        json={"active_provider": "anthropic", "providers": {"anthropic": {"model": "m"}}},
+    )
+    job = finish(client, add_source(tmp_path))
+    assert job["error_code"] == "internal"
+    assert "sk-secret-value" not in json.dumps(job)
+    stored = store.get_job(job["id"])
+    assert stored is not None and "sk-secret-value" not in json.dumps(stored.settings)
