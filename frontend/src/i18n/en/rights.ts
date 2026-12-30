@@ -42,7 +42,6 @@ const rights: Record<keyof typeof nl, string> = {
   'rights.file':
     'Choose the file of this video on your computer. Your choice and the details of the video are saved.',
   'rights.file.choose': 'Choose file',
-  'rights.file_type': 'Video or audio',
 }
 
 export default rights

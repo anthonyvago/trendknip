@@ -1,17 +1,21 @@
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 
-import { mediaUrl } from '../../api/client'
+import { ApiError, mediaUrl } from '../../api/client'
 import {
   isActive,
   useCancelJob,
-  useRetryJob,
   type Job,
   type JobStatus,
+  type Source,
   type Stage,
 } from '../../api/projects'
-import { Button, ErrorNote, PageHeader, ProgressBar } from '../../components/ui'
+import { Button, Dialog, ErrorNote, PageHeader, ProgressBar } from '../../components/ui'
 import { useI18n, type MessageKey } from '../../i18n'
-import { AiNotice, noticeFor } from '../settings/AiNotice'
+import { ImportProblem, isImportProblem } from '../rights/ImportProblem'
+import { PendingDialogs } from '../rights/PendingDialogs'
+import { RightsForm } from '../rights/RightsForm'
+import { useStartAnalysis, type AnalysisFlow } from '../rights/useStartAnalysis'
+import { Credit } from './Credit'
 import { nextStep } from './nextStep'
 import { useJobProgress } from './useJobProgress'
 
@@ -27,14 +31,17 @@ const INTRO: Record<Exclude<JobStatus, 'done'>, MessageKey> = {
 /** Shown until the clips are ready: what is happening, or what went wrong. */
 export function Progress({ job }: { job: Job }) {
   const { t } = useI18n()
+  const navigate = useNavigate()
   const cancel = useCancelJob()
-  const retry = useRetryJob()
-  // A retry can use other settings than the first attempt, so it can need the notice too.
-  const notice = noticeFor(retry.error)
+  // The same job goes on, unless a large download is confirmed: that is a new one.
+  const flow = useStartAnalysis((next) => {
+    cancel.reset()
+    void navigate(`/projects/${next.id}`)
+  }, job.id)
   const progress = useJobProgress(job)
-  const stages: Stage[] = job.source?.type === 'youtube' ? ['download', ...STAGES] : STAGES
+  const { source } = job
+  const stages: Stage[] = source?.type === 'youtube' ? ['download', ...STAGES] : STAGES
   const current = progress.stage ? stages.indexOf(progress.stage) : 0
-  const step = nextStep(job.error_code)
 
   return (
     <div className="mx-auto grid max-w-2xl gap-6 p-8">
@@ -42,30 +49,22 @@ export function Progress({ job }: { job: Job }) {
         ← {t('nav.projects')}
       </Link>
       <PageHeader
-        title={job.source?.title ?? ''}
+        title={source?.title ?? ''}
         intro={job.status === 'done' ? undefined : t(INTRO[job.status])}
       />
-      {job.status === 'failed' && (
-        <ErrorNote error={job.error_code ?? 'internal'}>
-          {step.settings && (
-            <Link to={`/settings/${step.settings}`} className="btn btn-secondary">
-              {t('projects.settings')}
-            </Link>
+      {!isActive(job) && source && <Problem job={job} source={source} flow={flow} />}
+      <div className="flex flex-wrap items-start gap-6 rounded-tk border border-line bg-surface p-5">
+        <div className="grid w-56 shrink-0 gap-4 empty:hidden">
+          {(job.thumbnail_url || isActive(job)) && (
+            <div className="aspect-video overflow-hidden rounded-tk bg-bg">
+              {job.thumbnail_url && (
+                <img src={mediaUrl(job.thumbnail_url)} alt="" className="size-full object-cover" />
+              )}
+            </div>
           )}
-          {step.otherFile && (
-            <Link to="/projects" className="btn btn-secondary">
-              {t('projects.other')}
-            </Link>
-          )}
-        </ErrorNote>
-      )}
-      <div className="grid items-start gap-6 rounded-tk border border-line bg-surface p-5 sm:grid-cols-[14rem_minmax(0,1fr)]">
-        <div className="aspect-video overflow-hidden rounded-tk bg-bg">
-          {job.thumbnail_url && (
-            <img src={mediaUrl(job.thumbnail_url)} alt="" className="size-full object-cover" />
-          )}
+          {source && <Credit source={source} />}
         </div>
-        <ol className="grid gap-1" aria-label={t('projects.stages')}>
+        <ol className="grid min-w-48 flex-1 gap-1" aria-label={t('projects.stages')}>
           {[...stages, 'ready' as const].map((stage, index) => (
             <StageRow
               key={stage}
@@ -82,34 +81,73 @@ export function Progress({ job }: { job: Job }) {
           ))}
         </ol>
       </div>
-      <ErrorNote error={cancel.error ?? (notice ? null : retry.error)} />
-      <div>
-        {isActive(job) ? (
-          // Stopping can take a moment: the job runs on until it notices.
-          <Button disabled={cancel.isPending || cancel.isSuccess} onClick={() => cancel.mutate(job.id)}>
-            {t('projects.cancel')}
-          </Button>
-        ) : (
-          job.error_code !== 'media_missing' && (
-            <Button
-              variant="primary"
-              disabled={retry.isPending}
-              onClick={() => {
-                cancel.reset()
-                retry.mutate(job.id)
-              }}
-            >
-              {t(job.status === 'failed' ? 'projects.retry' : 'projects.resume')}
-            </Button>
-          )
-        )}
-      </div>
-      {notice && (
-        <AiNotice
-          provider={notice}
-          onCancel={retry.reset}
-          onAccepted={() => retry.mutate(job.id)}
-        />
+      <ErrorNote error={cancel.error} />
+      {isActive(job) && (
+        // Stopping can take a moment: the job runs on until it notices.
+        <Button
+          className="justify-self-start"
+          disabled={cancel.isPending || cancel.isSuccess}
+          onClick={() => cancel.mutate(job.id)}
+        >
+          {t('projects.cancel')}
+        </Button>
+      )}
+      <PendingDialogs flow={flow} />
+    </div>
+  )
+}
+
+/** Why a job stopped, and every way to go on. */
+function Problem({ job, source, flow }: { job: Job; source: Source; flow: AnalysisFlow }) {
+  const { t } = useI18n()
+  const { pending, resume, start } = flow
+  const step = nextStep(job.error_code)
+  // Continuing can show that the file is gone since the first attempt.
+  const code = pending?.step === 'file' ? 'file_required' : job.error_code
+  const needsFile = isImportProblem(code) && source.file_state !== 'present'
+  const needsRights = resume.error instanceof ApiError && resume.error.code === 'rights_required'
+
+  return (
+    <div className="grid gap-4">
+      {needsFile ? (
+        <ImportProblem source={source} code={code} flow={flow} />
+      ) : (
+        job.status === 'failed' && (
+          <ErrorNote error={code ?? 'internal'}>
+            {step.settings && (
+              <Link to={`/settings/${step.settings}`} className="btn btn-secondary">
+                {t('projects.settings')}
+              </Link>
+            )}
+            {step.otherFile && (
+              <Link to="/projects" className="btn btn-secondary">
+                {t('projects.other')}
+              </Link>
+            )}
+          </ErrorNote>
+        )
+      )}
+      {pending?.step !== 'confirm' && !needsRights && <ErrorNote error={resume.error} />}
+      {!step.noRetry && (
+        <Button
+          variant={needsFile ? 'secondary' : 'primary'}
+          className="justify-self-start"
+          disabled={resume.isPending}
+          onClick={() => resume.mutate({ source, confirmLarge: false })}
+        >
+          {t(job.status === 'failed' ? 'projects.retry' : 'projects.resume')}
+        </Button>
+      )}
+      {needsRights && (
+        <Dialog title={t('error.rights_required')} onClose={resume.reset}>
+          <RightsForm
+            source={source}
+            onConfirmed={async (confirmed) => {
+              await start(confirmed)
+              resume.reset()
+            }}
+          />
+        </Dialog>
       )}
     </div>
   )

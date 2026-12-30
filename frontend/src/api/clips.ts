@@ -143,8 +143,9 @@ export interface JobMedia {
   progress: number | null
 }
 
-export const useJobMedia = (jobId: string) =>
+export const useJobMedia = (jobId: string, enabled: boolean) =>
   useQuery({
+    enabled,
     queryKey: ['media', jobId],
     queryFn: () => request<JobMedia>('GET', `/api/jobs/${jobId}/media`),
     staleTime: Infinity,

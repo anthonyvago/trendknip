@@ -4,11 +4,9 @@ import type { FeedVideo } from '../../api/discover'
 import { useVideoEstimate, useVideoProject } from '../../api/rights'
 import { useSettings } from '../../api/settings'
 import { formatBytes, formatDuration } from '../../app/format'
-import { Button, Card, ErrorNote } from '../../components/ui'
+import { Card } from '../../components/ui'
 import { useI18n } from '../../i18n'
-import { LargeVideo } from './LargeVideo'
-import { RightsForm } from './RightsForm'
-import { useStartAnalysis } from './useStartAnalysis'
+import { AnalysisSteps } from './AnalysisSteps'
 
 const IMPORT_SETTINGS = '/settings/imports'
 
@@ -47,9 +45,6 @@ export function AnalyseVideo({ video }: { video: FeedVideo }) {
   const { t } = useI18n()
   const navigate = useNavigate()
   const project = useVideoProject(video.video_id)
-  const { pending, start, choose, confirm, cancel } = useStartAnalysis((job) =>
-    navigate(`/projects/${job.id}`),
-  )
 
   if (video.live_state !== 'none') {
     return (
@@ -70,38 +65,15 @@ export function AnalyseVideo({ video }: { video: FeedVideo }) {
           </Link>
         </p>
       )}
-      {pending?.step === 'file' ? (
-        <div className="grid gap-4 text-sm">
-          <p>{t('rights.file')}</p>
-          <ErrorNote error={choose.error} />
-          <Button
-            variant="primary"
-            disabled={choose.isPending}
-            onClick={() => choose.mutate(pending.source)}
-          >
-            {t('rights.file.choose')}
-          </Button>
-        </div>
-      ) : (
-        <RightsForm
-          // The choice of an earlier project arrives later than the video.
-          key={project.data?.id}
-          video={video}
-          source={project.data?.source ?? undefined}
-          onConfirmed={start}
-        >
-          <ImportNote video={video} />
-        </RightsForm>
-      )}
-      {pending?.step === 'confirm' && (
-        <LargeVideo
-          estimate={pending.estimate}
-          busy={confirm.isPending}
-          error={confirm.error}
-          onCancel={cancel}
-          onConfirm={() => confirm.mutate(pending.source)}
-        />
-      )}
+      <AnalysisSteps
+        // The choice of an earlier project arrives later than the video.
+        key={project.data?.id}
+        video={video}
+        source={project.data?.source ?? undefined}
+        onStarted={(job) => void navigate(`/projects/${job.id}`)}
+      >
+        <ImportNote video={video} />
+      </AnalysisSteps>
     </Card>
   )
 }

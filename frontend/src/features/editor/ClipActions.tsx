@@ -19,11 +19,14 @@ export function ClipActions({
   clip,
   onStatus,
   saveFirst,
+  canExport,
 }: {
   clip: Clip
   onStatus: (status: ClipStatus) => void
   /** Export uses what is saved. False when saving failed. */
   saveFirst: () => Promise<boolean>
+  /** False while the video file is missing. */
+  canExport: boolean
 }) {
   const { t } = useI18n()
   const [options, setOptions] = useState(false)
@@ -52,7 +55,7 @@ export function ClipActions({
   }
 
   const exportButton = (variant: 'primary' | 'secondary', label: 'editor.export' | 'editor.export.again') => (
-    <Button variant={variant} className="flex-1" disabled={exportClip.isPending} onClick={() => void start()}>
+    <Button variant={variant} className="flex-1" disabled={exportClip.isPending || !canExport} onClick={() => void start()}>
       {t(label)}
     </Button>
   )
@@ -71,6 +74,9 @@ export function ClipActions({
             name: latest.filename,
           })}
         </p>
+      )}
+      {!canExport && (clip.status === 'kept' || clip.status === 'exported') && (
+        <p className="text-xs text-muted">{t('editor.export.no_file')}</p>
       )}
       <div className="flex flex-wrap gap-2">
         {(clip.status === 'candidate' || clip.status === 'discarded') && (

@@ -65,6 +65,10 @@ const projects: Record<keyof typeof nl, string> = {
   'projects.resume': 'Continue',
   'projects.settings': 'Go to settings',
   'projects.other': 'Choose another video',
+  'projects.file_removed': 'Video file cleaned up',
+  'projects.credit': 'Credit',
+  'projects.credit.none': 'Not filled in yet. You can do that when publishing.',
+  'projects.credit.permission': 'Permission: {note}',
 }
 
 export default projects

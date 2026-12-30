@@ -23,7 +23,7 @@ const errors: Record<keyof typeof nl, string> = {
     'This many topics do not fit within the daily number of searches. Pause a topic or update less often.',
   'error.invalid_source': 'Enter a search term of one or more words.',
   'error.source_not_found': 'This item no longer exists. Open the screen again.',
-  'error.video_not_found': 'This video is no longer in your list.',
+  'error.video_not_found': 'This video is no longer in the feed. Refresh the feed and try again.',
   'error.bad_cursor': 'The list has changed in the meantime. Choose “All” to load it again.',
   'error.not_found': 'This no longer exists. Go back and choose again.',
   'error.unsupported_format':
@@ -86,7 +86,6 @@ const errors: Record<keyof typeof nl, string> = {
   'error.note_required': 'Describe how the maker gave permission.',
   'error.license_not_cc':
     'YouTube reports no Creative Commons licence for this video. Choose another right.',
-  'error.video_not_found': 'This video is no longer in the feed. Refresh the feed and try again.',
   'error.file_present': 'This video already has a file.',
   'error.file_mismatch':
     'This file has a different length than the video your clips come from. Choose the original file.',

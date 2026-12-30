@@ -92,7 +92,14 @@ function JobStatus({ job }: { job: Job }) {
     )
   }
   if (job.status === 'done') {
-    return <p className="text-good">{t('projects.clips', { count: job.clip_count })}</p>
+    return (
+      <p className="flex flex-wrap gap-x-3">
+        <span className="text-good">{t('projects.clips', { count: job.clip_count })}</span>
+        {job.source?.file_state === 'removed' && (
+          <span className="text-muted">{t('projects.file_removed')}</span>
+        )}
+      </p>
+    )
   }
   if (job.status === 'failed') {
     return <p className="line-clamp-2 text-bad">{text(job.error_code)}</p>
