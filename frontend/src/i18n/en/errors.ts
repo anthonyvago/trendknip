@@ -15,6 +15,10 @@ const errors: Record<keyof typeof nl, string> = {
     'This speech model no longer exists. Choose another model in Settings.',
   'error.model_download_failed':
     'The model could not be downloaded. Check your internet connection and try again.',
+  'error.ai_notice_required':
+    'The text of your video goes to an AI service. Read what that means in Settings, under Choosing highlights.',
+  'error.cloud_model':
+    'This model runs on the servers of Ollama, so the text of your video would leave your computer. Choose a model without cloud in its name.',
   'error.ai_no_key':
     'There is no key for this AI service yet. Add one in Settings, or choose Without AI.',
   'error.ai_bad_key':

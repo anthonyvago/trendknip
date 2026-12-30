@@ -14,6 +14,10 @@ const errors = {
     'Dit spraakmodel bestaat niet meer. Kies een ander model bij Instellingen.',
   'error.model_download_failed':
     'Het model kon niet worden gedownload. Controleer je internetverbinding en probeer het opnieuw.',
+  'error.ai_notice_required':
+    'De tekst van je video gaat naar een AI-dienst. Lees bij Instellingen, onder Highlights kiezen, wat dat betekent.',
+  'error.cloud_model':
+    'Dit model draait op de servers van Ollama, dus de tekst van je video zou je computer verlaten. Kies een model zonder cloud in de naam.',
   'error.ai_no_key':
     'Er is nog geen sleutel ingesteld voor deze AI-dienst. Voeg die toe bij Instellingen, of kies Zonder AI.',
   'error.ai_bad_key':

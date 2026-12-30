@@ -61,6 +61,21 @@ class TestProviders:
         assert found["available"] is True
         assert found["models"] == [{"id": "some:7b", "name": "some:7b"}]
 
+    def test_ollama_models_that_run_in_the_cloud_are_left_out(
+        self, client: TestClient, no_keyring
+    ) -> None:
+        listed: list[dict[str, Any]] = [
+            {"name": "some:7b"},
+            {"name": "large:cloud"},
+            {"name": "large:120b-cloud"},
+            {"name": "mine:latest", "remote_host": "https://ollama.com", "remote_model": "large"},
+            {"name": "cloud-expert:7b"},
+        ]
+        with serve(lambda _: Reply(body={"models": listed})) as fake:
+            use(client, "ollama", fake.url)
+            found = providers(client)["ollama"]["models"]
+        assert [model["id"] for model in found] == ["cloud-expert:7b", "some:7b"]
+
     @pytest.mark.parametrize(
         ("status", "code"),
         [(401, "bad_key"), (429, "rate_limited"), (500, "unreachable"), (418, "error")],
@@ -112,6 +127,12 @@ class TestOllamaPull:
         assert self.pull(client, Reply(body=body)) == [
             ("failed", {"error_code": "ai_model_missing"})
         ]
+
+    @pytest.mark.parametrize("name", ["large:cloud", "team/large:120b-Cloud"])
+    def test_a_cloud_model_is_refused(self, client: TestClient, name: str) -> None:
+        response = client.post("/api/ai/ollama/pull", json={"model": name})
+        assert response.status_code == 422
+        assert response.json()["detail"]["code"] == "cloud_model"
 
     def test_ollama_is_not_running(self, client: TestClient) -> None:
         use(client, "ollama", "http://127.0.0.1:9")
