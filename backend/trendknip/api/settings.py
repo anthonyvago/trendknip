@@ -1,21 +1,16 @@
-"""Settings, secrets, provider health, and system status."""
+"""Settings and secrets."""
 
 from __future__ import annotations
 
 import asyncio
-import logging
 from typing import Any
 
 from fastapi import APIRouter, HTTPException
 from pydantic import ValidationError
 
-from .. import config, models, system
-from ..providers import PROVIDERS, build_provider
-from ..providers.base import ProviderStatus
+from .. import config
 from .errors import api_error
-from .schemas import ProviderStatusOut, SecretIn, SystemOut
-
-log = logging.getLogger(__name__)
+from .schemas import SecretIn
 
 router = APIRouter(prefix="/api", tags=["settings"])
 
@@ -88,56 +83,3 @@ async def delete_secret(name: str) -> None:
     if name not in config.SECRET_NAMES:
         raise HTTPException(status_code=404, detail="Unknown secret.")
     await asyncio.to_thread(config.delete_secret, name)
-
-
-@router.get("/providers/status", response_model=list[ProviderStatusOut])
-async def providers_status() -> list[ProviderStatusOut]:
-    """Live health for every provider, checked concurrently."""
-    settings = config.load()
-
-    async def check(name: str) -> ProviderStatusOut:
-        provider_cls = PROVIDERS[name]
-        has_key = config.get_secret(name) is not None if provider_cls.requires_key else True
-        try:
-            provider = build_provider(name, settings)
-            status: ProviderStatus = await provider.health_check()
-        except Exception as exc:
-            status = ProviderStatus(name=name, available=False, detail=str(exc)[:200])
-
-        return ProviderStatusOut(
-            name=name,
-            available=status.available,
-            detail=status.detail,
-            models=status.models,
-            requires_key=provider_cls.requires_key,
-            has_key=has_key,
-        )
-
-    return list(await asyncio.gather(*(check(name) for name in PROVIDERS)))
-
-
-@router.get("/system", response_model=SystemOut)
-async def system_status() -> SystemOut:
-    report = await asyncio.to_thread(system.refresh)
-    return SystemOut(
-        ready=report.ready,
-        python_version=report.python_version,
-        platform=report.platform,
-        ffmpeg_version=report.ffmpeg.version,
-        has_libass=report.ffmpeg.has_libass,
-        nvenc_works=report.ffmpeg.nvenc_works,
-        accel=report.gpu.accel,
-        gpu_name=report.gpu.name,
-        compute_type=report.gpu.compute_type,
-    )
-
-
-@router.post("/system/models", status_code=204)
-async def fetch_models() -> None:
-    """Download any missing ML model bundles."""
-    for key in models.MODELS:
-        if not models.is_available(key):
-            try:
-                await asyncio.to_thread(models.ensure, key)
-            except models.ModelDownloadError as exc:
-                raise HTTPException(status_code=502, detail=str(exc)) from exc

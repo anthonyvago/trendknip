@@ -2,129 +2,124 @@
 
 Talks to Ollama's HTTP API directly rather than through its SDK, keeping the
 dependency surface to httpx (already required elsewhere).
-
-Clip quality tracks model quality closely here. A 3B model will return
-syntactically valid JSON full of mediocre clips; the recommendation list below
-reflects what actually produces usable selections.
 """
 
 from __future__ import annotations
 
-import logging
+import json
+from collections.abc import AsyncIterator
+from typing import Any
 
 import httpx
 
-from .base import DetectionConfig, LLMProvider, ProviderError, ProviderStatus
-
-log = logging.getLogger(__name__)
+from .base import (
+    ANSWER_SCHEMA,
+    BadAnswer,
+    LLMProvider,
+    ModelChoice,
+    ProviderError,
+    is_this_computer,
+)
 
 DEFAULT_BASE_URL = "http://localhost:11434"
 
-#: Models with enough instruction-following to hold the JSON contract and enough
-#: judgement to rank clips sensibly. Below roughly 7B, selection quality falls
-#: off sharply even when the JSON stays valid.
-RECOMMENDED_MODELS = [
-    "llama3.1:8b",
-    "qwen2.5:14b",
-    "mistral-nemo:12b",
-    "gemma2:9b",
-]
+#: Reading a window and answering is slow on consumer hardware.
+_REQUEST_TIMEOUT = httpx.Timeout(900.0, connect=5.0)
+_LIST_TIMEOUT = httpx.Timeout(5.0)
+#: A pull reports nothing while it checks a large file.
+_PULL_TIMEOUT = httpx.Timeout(300.0, connect=5.0)
 
-#: Highlight detection over an 8-minute window is slow on consumer hardware.
-_REQUEST_TIMEOUT = httpx.Timeout(600.0, connect=5.0)
+#: Room for the answer in the context, in tokens.
+_ANSWER_TOKENS = 4096
 
 
 class OllamaProvider(LLMProvider):
     name = "ollama"
-    requires_key = False
+    # A local model already uses the whole computer, and copes better with less text.
+    window_s = 4 * 60
+    concurrency = 1
 
-    def __init__(self, model: str = "", *, api_key: str | None = None, base_url: str | None = None):
-        super().__init__(model, api_key=api_key, base_url=base_url or DEFAULT_BASE_URL)
+    def __init__(self, model: str, *, api_key: str | None = None, base_url: str | None = None):
+        super().__init__(model, api_key=api_key, base_url=(base_url or DEFAULT_BASE_URL))
 
     @property
-    def url(self) -> str:
-        return (self.base_url or DEFAULT_BASE_URL).rstrip("/")
+    def requires_key(self) -> bool:
+        return False
 
-    async def _complete(self, system: str, user: str, config: DetectionConfig) -> str:
-        if not self.model:
-            raise ProviderError(
-                "No Ollama model is selected.",
-                provider=self.name,
-                hint=f"Pull one first, e.g. `ollama pull {RECOMMENDED_MODELS[0]}`.",
-            )
+    def _client(self, timeout: httpx.Timeout) -> httpx.AsyncClient:
+        url = self.base_url or DEFAULT_BASE_URL
+        # The proxy of a company network cannot reach this computer.
+        return httpx.AsyncClient(base_url=url, timeout=timeout, trust_env=not is_this_computer(url))
 
+    async def _complete(self, system: str, user: str) -> str:
         payload = {
             "model": self.model,
-            "system": system,
-            "prompt": user,
+            "messages": [
+                {"role": "system", "content": system},
+                {"role": "user", "content": user},
+            ],
             "stream": False,
-            # Ollama's JSON mode constrains decoding to valid JSON, which is the
-            # single biggest reliability win for small local models.
-            "format": "json",
-            "options": {"temperature": config.temperature},
+            "format": ANSWER_SCHEMA,
+            "options": {"num_ctx": _context_size(system + user)},
         }
-
         try:
-            async with httpx.AsyncClient(timeout=_REQUEST_TIMEOUT) as client:
-                response = await client.post(f"{self.url}/api/generate", json=payload)
+            async with self._client(_REQUEST_TIMEOUT) as client:
+                response = await client.post("/api/chat", json=payload)
                 response.raise_for_status()
-                data = response.json()
-        except httpx.ConnectError as exc:
-            raise ProviderError(
-                f"Could not reach Ollama at {self.url}.",
-                provider=self.name,
-                hint="Start it with `ollama serve`, or install it from ollama.com.",
-            ) from exc
-        except httpx.TimeoutException as exc:
-            raise ProviderError(
-                "Ollama timed out.",
-                provider=self.name,
-                hint=(
-                    "Large transcripts on a small GPU can exceed the limit. Try a smaller "
-                    "model, or use a hosted provider for this video."
-                ),
-            ) from exc
-        except httpx.HTTPStatusError as exc:
-            raise _translate_status(exc, self.name, self.model) from exc
+                answer = response.json()
+        except (httpx.HTTPError, ValueError) as exc:
+            raise _translate(exc) from exc
+        if answer.get("done_reason") == "length":
+            raise BadAnswer("it stopped early (length)")
+        return str(answer.get("message", {}).get("content", ""))
 
-        return data.get("response", "")
-
-    async def health_check(self) -> ProviderStatus:
+    async def _list_models(self) -> list[ModelChoice]:
         try:
-            async with httpx.AsyncClient(timeout=httpx.Timeout(5.0)) as client:
-                response = await client.get(f"{self.url}/api/tags")
+            async with self._client(_LIST_TIMEOUT) as client:
+                response = await client.get("/api/tags")
                 response.raise_for_status()
-                data = response.json()
-        except httpx.ConnectError:
-            return ProviderStatus(
-                name=self.name,
-                available=False,
-                detail=f"Not running at {self.url}",
-            )
-        except Exception as exc:
-            return ProviderStatus(name=self.name, available=False, detail=str(exc)[:200])
+                names = [model["name"] for model in response.json()["models"]]
+        except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
+            raise _translate(exc) from exc
+        return [ModelChoice(name, name) for name in sorted(names)]
 
-        models = [m.get("name", "") for m in data.get("models", [])]
-        models = [m for m in models if m]
+    async def pull(self, model: str) -> AsyncIterator[dict[str, Any]]:
+        """Download a model, yielding ``completed``, ``total``, and ``status``.
 
-        if not models:
-            return ProviderStatus(
-                name=self.name,
-                available=False,
-                detail=f"Running, but no models pulled. Try `ollama pull {RECOMMENDED_MODELS[0]}`.",
-                models=[],
-            )
+        Ollama stops the download when this generator is closed.
+        """
+        try:
+            async with (
+                self._client(_PULL_TIMEOUT) as client,
+                client.stream("POST", "/api/pull", json={"model": model}) as response,
+            ):
+                response.raise_for_status()
+                async for line in response.aiter_lines():
+                    if not line:
+                        continue
+                    update = json.loads(line)
+                    if "error" in update:
+                        raise ProviderError("ai_model_missing", "Ollama could not fetch the model.")
+                    yield {
+                        "completed": update.get("completed", 0),
+                        "total": update.get("total", 0),
+                        "status": str(update.get("status", "")),
+                    }
+        except (httpx.HTTPError, ValueError) as exc:
+            raise _translate(exc) from exc
 
-        return ProviderStatus(
-            name=self.name, available=True, detail=f"{len(models)} model(s)", models=sorted(models)
-        )
+
+def _context_size(text: str) -> int:
+    """Tokens needed for a prompt. Ollama silently cuts off what does not fit.
+
+    The index tags are mostly digits and brackets, which cost about a token for
+    every one and a half characters.
+    """
+    needed = int(len(text) / 1.5) + _ANSWER_TOKENS
+    return -(-needed // 2048) * 2048
 
 
-def _translate_status(exc: httpx.HTTPStatusError, provider: str, model: str) -> ProviderError:
-    if exc.response.status_code == 404:
-        return ProviderError(
-            f"Ollama has no model named '{model}'.",
-            provider=provider,
-            hint=f"Pull it with `ollama pull {model}`, or pick one you already have.",
-        )
-    return ProviderError(f"Ollama returned HTTP {exc.response.status_code}.", provider=provider)
+def _translate(exc: Exception) -> ProviderError:
+    if isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code == 404:
+        return ProviderError("ai_model_missing", "Ollama does not have this model.")
+    return ProviderError("ai_unreachable", f"Ollama is unreachable ({type(exc).__name__}).")

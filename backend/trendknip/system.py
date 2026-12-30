@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import contextlib
 import logging
+import os
 import platform
 import re
 import shutil
@@ -156,8 +157,6 @@ class OptionalDeps:
     scenedetect: bool = False
     faster_whisper: bool = False
     keyring_backend: bool = False
-    ollama_running: bool = False
-    ollama_models: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -334,8 +333,6 @@ def probe_optional_deps() -> OptionalDeps:
     from .config import _keyring
 
     deps.keyring_backend = _keyring() is not None
-
-    deps.ollama_running, deps.ollama_models = _probe_ollama()
     return deps
 
 
@@ -349,17 +346,19 @@ def _module_available(name: str) -> bool:
         return False
 
 
-def _probe_ollama(base_url: str = "http://localhost:11434") -> tuple[bool, list[str]]:
-    """Return (running, model names). Never raises."""
-    try:
-        import httpx
+def total_memory_bytes() -> int:
+    """Physical memory of this computer, or 0 when it cannot be read."""
+    if sys.platform == "win32":
+        import ctypes
 
-        resp = httpx.get(f"{base_url}/api/tags", timeout=2.0)
-        resp.raise_for_status()
-        models = [m.get("name", "") for m in resp.json().get("models", [])]
-        return True, [m for m in models if m]
-    except Exception:
-        return False, []
+        kilobytes = ctypes.c_ulonglong(0)
+        if ctypes.windll.kernel32.GetPhysicallyInstalledSystemMemory(ctypes.byref(kilobytes)):
+            return kilobytes.value * 1024
+        return 0
+    try:
+        return os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")
+    except (OSError, ValueError):
+        return 0
 
 
 def _platform_string() -> str:
@@ -376,6 +375,12 @@ def _platform_string() -> str:
 
 
 @lru_cache(maxsize=1)
+def gpu() -> GPUInfo:
+    """The graphics card. Cached separately, because the full report takes seconds."""
+    return probe_gpu()
+
+
+@lru_cache(maxsize=1)
 def report() -> SystemReport:
     """Build the full system report. Cached — call :func:`refresh` to re-probe."""
     version = f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}"
@@ -385,7 +390,7 @@ def report() -> SystemReport:
         python_ok=python_ok,
         platform=_platform_string(),
         ffmpeg=probe_ffmpeg(),
-        gpu=probe_gpu(),
+        gpu=gpu(),
         deps=probe_optional_deps(),
     )
 
@@ -393,4 +398,5 @@ def report() -> SystemReport:
 def refresh() -> SystemReport:
     """Discard the cached report and probe again."""
     report.cache_clear()
+    gpu.cache_clear()
     return report()
