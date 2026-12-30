@@ -13,9 +13,11 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
+import e2e_publish
+
 from trendknip import config, server
 
-FAKES: list[Callable[[], None]] = []
+FAKES: list[Callable[[], None]] = [e2e_publish.install]
 
 
 class MemoryKeyring:
