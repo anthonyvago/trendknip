@@ -43,11 +43,14 @@ export function mergeProblems(local: Problem[], server: Problem[]): Problem[] {
 
 export function useProblemText() {
   const { t, language } = useI18n()
-  return ({ code, field, limit = 0 }: Problem, channel = ''): string => {
+  return ({ code, field, limit }: Problem, channel = ''): string => {
     const key = `publish.problem.${code}`
     return t(hasMessage(key) ? key : 'publish.problem.unknown', {
       channel,
-      limit: field === 'clip_id' ? formatBytes(limit, language) : limit.toLocaleString(language),
+      limit:
+        field === 'clip_id'
+          ? formatBytes(limit ?? 0, language)
+          : (limit ?? 0).toLocaleString(language),
     })
   }
 }

@@ -4,11 +4,15 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-from collections.abc import AsyncIterator, Callable
+import threading
+from collections.abc import AsyncIterator, Callable, Coroutine, Iterator
+from concurrent.futures import Future, ThreadPoolExecutor
 from datetime import UTC
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Request, Response
+from fastapi.exceptions import RequestValidationError
+from fastapi.routing import APIRoute
 from pydantic import AwareDatetime, BaseModel
 
 from ..db import publish_store, store
@@ -18,7 +22,7 @@ from ..publish.client import RemoteChannel
 from ..publish.errors import PublishError
 from ..publish.providers import PROVIDERS
 from ..publish.sender import sender
-from ..publish.validation import Problem, PublishRequest, find_problems
+from ..publish.validation import Id, Problem, PublishRequest, find_problems
 from .errors import api_error
 
 
@@ -28,7 +32,47 @@ async def _lifespan(_: Any) -> AsyncIterator[None]:
     yield
 
 
-router = APIRouter(prefix="/api/publish", tags=["publish"], lifespan=_lifespan)
+class _Route(APIRoute):
+    """Names the invalid fields without repeating their values.
+
+    The standard answer does repeat them, and fails on text that is not valid Unicode.
+    """
+
+    def get_route_handler(self) -> Callable[[Request], Coroutine[Any, Any, Response]]:
+        handle = super().get_route_handler()
+
+        async def checked(request: Request) -> Response:
+            try:
+                return await handle(request)
+            except RequestValidationError as exc:
+                fields = [".".join(str(part) for part in e["loc"][1:]) for e in exc.errors()]
+                raise api_error(422, "invalid_request", "Invalid request.", fields=fields) from None
+
+        return checked
+
+
+router = APIRouter(prefix="/api/publish", tags=["publish"], lifespan=_lifespan, route_class=_Route)
+
+#: Calls to Postiz wait here. In the shared pool, a slow server would leave no
+#: threads for the rest of the app.
+_postiz_calls = ThreadPoolExecutor(max_workers=4, thread_name_prefix="postiz")
+
+
+class _SharedRefresh:
+    """Everyone who asks for a refresh while one is running gets that one."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._running: Future[None] | None = None
+
+    def start(self) -> Future[None]:
+        with self._lock:
+            if self._running is None or self._running.done():
+                self._running = _postiz_calls.submit(service.ask_postiz)
+            return self._running
+
+
+_refresh = _SharedRefresh()
 
 #: Everything not listed here is a conflict the user can solve: 409.
 _STATUS = {
@@ -100,7 +144,7 @@ class TestOut(BaseModel):
 
 
 class SuggestIn(BaseModel):
-    clip_id: str
+    clip_id: Id
     provider: str
 
 
@@ -116,33 +160,55 @@ class ProblemsOut(BaseModel):
 
 
 class RetryIn(BaseModel):
-    confirmed: bool = False
+    accept: list[str] = []
 
 
-async def _run[T](work: Callable[[], T]) -> T:
-    """Run blocking work and turn its failures into answers."""
-    try:
+async def _ask_postiz[T](work: Callable[[], T]) -> T:
+    """Run work that waits for Postiz, and turn its failures into answers."""
+    with _explained():
+        return await asyncio.get_running_loop().run_in_executor(_postiz_calls, work)
+
+
+async def _read[T](work: Callable[[], T]) -> T:
+    """Run work that only needs this computer."""
+    with _explained():
         return await asyncio.to_thread(work)
+
+
+@contextlib.contextmanager
+def _explained() -> Iterator[None]:
+    try:
+        yield
+    except service.ValidationFailed as exc:
+        raise api_error(
+            422,
+            "validation_failed",
+            "The request has problems.",
+            problems=[problem.model_dump() for problem in exc.problems],
+        ) from None
     except PublishError as exc:
-        raise _http_error(exc) from None
-
-
-def _http_error(exc: PublishError) -> HTTPException:
-    return api_error(_STATUS.get(exc.code, 409), exc.code, exc.message)
+        extra: dict[str, Any] = {}
+        if exc.publication_id is not None:
+            extra["publication_id"] = exc.publication_id
+        raise api_error(_STATUS.get(exc.code, 409), exc.code, exc.message, **extra) from None
 
 
 @router.post("/test")
 async def test_connection() -> TestOut:
-    try:
-        await asyncio.to_thread(connection.test)
-    except PublishError as exc:
-        return TestOut(ok=False, code=exc.code)
-    return TestOut(ok=True, code="ok")
+    def test() -> str:
+        try:
+            connection.test()
+        except PublishError as exc:
+            return exc.code
+        return "ok"
+
+    code = await _ask_postiz(test)
+    return TestOut(ok=code == "ok", code=code)
 
 
 @router.get("/channels")
 async def channels() -> list[ChannelOut]:
-    return [ChannelOut.of(channel) for channel in await _run(service.channels)]
+    return [ChannelOut.of(channel) for channel in await _ask_postiz(service.channels)]
 
 
 @router.post("/suggest")
@@ -152,28 +218,20 @@ async def suggest(payload: SuggestIn) -> SuggestOut:
     clip = await asyncio.to_thread(store.get_clip, payload.clip_id)
     if clip is None:
         raise api_error(404, "not_found", "Clip not found.")
-    suggestion = await _run(lambda: suggestions.for_clip(clip, payload.provider))
+    suggestion = await _read(lambda: suggestions.for_clip(clip, payload.provider))
     return SuggestOut(**vars(suggestion))
 
 
 @router.post("/validate")
 async def validate(payload: PublishRequest) -> ProblemsOut:
     return ProblemsOut(
-        problems=await _run(lambda: find_problems(payload, service.channels())),
+        problems=await _ask_postiz(lambda: find_problems(payload, service.channels())),
     )
 
 
 @router.post("", status_code=202)
 async def publish(payload: PublishRequest) -> list[PublicationOut]:
-    try:
-        publications = await _run(lambda: service.publish(payload))
-    except service.ValidationFailed as exc:
-        raise api_error(
-            422,
-            "validation_failed",
-            "The request has problems.",
-            problems=[problem.model_dump() for problem in exc.problems],
-        ) from None
+    publications = await _ask_postiz(lambda: service.publish(payload))
     return [PublicationOut.of(publication) for publication in publications]
 
 
@@ -183,28 +241,44 @@ async def calendar(
     end: AwareDatetime | None = Query(default=None, alias="to"),
     refresh: bool = False,
 ) -> list[PublicationOut]:
-    publications = await _run(
-        lambda: service.calendar(_stored(start), _stored(end), ask_postiz=refresh)
-    )
+    since, until = _stored(start), _stored(end)
+    if refresh:
+        with _explained():
+            # Shielded: one browser that gives up must not stop it for the others.
+            await asyncio.shield(asyncio.wrap_future(_refresh.start()))
+    publications = await _read(lambda: service.calendar(since, until))
     return [PublicationOut.of(publication) for publication in publications]
 
 
 @router.get("/{publication_id}")
 async def get_publication(publication_id: str) -> PublicationOut:
-    return PublicationOut.of(await _run(lambda: service.get(publication_id)))
+    return PublicationOut.of(await _read(lambda: service.get(publication_id)))
 
 
 @router.post("/{publication_id}/retry")
 async def retry(publication_id: str, payload: RetryIn | None = None) -> PublicationOut:
-    confirmed = payload is not None and payload.confirmed
-    return PublicationOut.of(await _run(lambda: service.retry(publication_id, confirmed=confirmed)))
+    accept = payload.accept if payload else []
+    return PublicationOut.of(await _ask_postiz(lambda: service.retry(publication_id, accept)))
 
 
 @router.delete("/{publication_id}", status_code=204)
-async def delete(publication_id: str, confirmed: bool = False) -> None:
-    await _run(lambda: service.remove(publication_id, confirmed=confirmed))
+async def delete(publication_id: str, local_only: bool = False) -> None:
+    run = _read if local_only else _ask_postiz
+    try:
+        await run(lambda: service.remove(publication_id, local_only=local_only))
+    except HTTPException as exc:
+        detail: Any = exc.detail
+        if detail["code"] == "already_published":
+            now = await _read(lambda: service.get(publication_id))
+            detail["publication"] = PublicationOut.of(now).model_dump()
+        raise
 
 
 def _stored(moment: AwareDatetime | None) -> str | None:
     """A time in the form the database compares with."""
-    return moment.astimezone(UTC).isoformat(timespec="seconds") if moment else None
+    if moment is None:
+        return None
+    try:
+        return moment.astimezone(UTC).isoformat(timespec="seconds")
+    except OverflowError:
+        raise api_error(422, "invalid_request", "This date is out of range.") from None

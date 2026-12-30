@@ -11,7 +11,7 @@ from typing import Any
 
 from fake_postiz import FakePostiz
 from fastapi import APIRouter
-from publish_fixtures import add_export, rights
+from publish_fixtures import add_export, rights, stand_ins
 
 from trendknip.api import api_router
 from trendknip.db import connection, rights_store, store
@@ -34,6 +34,7 @@ CLIPS = {
     ],
     "publish-cc": [("publish-wood", "Welk hout kies je?", "Eiken of vuren?")],
 }
+#: Its video is gone as well, so it cannot be exported while publishing.
 NOT_EXPORTED = "publish-glue"
 
 
@@ -117,6 +118,24 @@ def limit(payload: dict[str, Any]) -> None:
         sender._blocked_until.clear()
 
 
+@router.post("/age", status_code=204)
+def age(payload: dict[str, list[str]]) -> None:
+    """Move these moments of every publication two days back."""
+    with connection() as conn:
+        for name in set(payload["moments"]) & {"scheduled_at", "failed_at"}:
+            # The same form as the app stores: in UTC, with an offset.
+            conn.execute(
+                f"UPDATE publications SET {name} = "  # noqa: S608 - fixed names
+                f"strftime('%Y-%m-%dT%H:%M:%S+00:00', {name}, '-2 days') WHERE {name} IS NOT NULL"
+            )
+
+
+@router.delete("/posts", status_code=204)
+def delete_in_postiz() -> None:
+    """Someone deletes every post in Postiz itself."""
+    fake.posts = []
+
+
 @router.post("/release", status_code=204)
 def release(payload: dict[str, Any]) -> None:
     """The platforms publish everything that waits."""
@@ -129,9 +148,6 @@ def install() -> None:
     address.CLOUD_URL = fake.start().url
     api_router.include_router(router)
 
-    real = rights_store.get_rights
-
-    def get_rights(source_id: str) -> rights_store.Rights | None:
-        return SOURCES[source_id][1] if source_id in SOURCES else real(source_id)
-
-    rights_store.get_rights = get_rights
+    # These parts of phase 2 and 4 are not in this branch.
+    stand_ins(setattr)
+    rights_store.get = lambda source_id: SOURCES[source_id][1] if source_id in SOURCES else None

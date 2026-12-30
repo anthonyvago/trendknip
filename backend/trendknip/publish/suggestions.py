@@ -8,11 +8,10 @@ from ..db import store
 from ..db.models import Clip
 from ..pipeline.transcript import Transcript
 from .texts import Suggestion, suggest
-from .validation import needs_attribution, rights_of
+from .validation import attribution_for, rights_of
 
 
 def for_clip(clip: Clip, provider: str) -> Suggestion:
-    rights = rights_of(clip)
     text, language = _transcript(clip)
     return suggest(
         provider,
@@ -20,7 +19,7 @@ def for_clip(clip: Clip, provider: str) -> Suggestion:
         hook=clip.hook,
         transcript=text,
         language=language,
-        attribution=rights.attribution if rights and needs_attribution(rights) else "",
+        attribution=attribution_for(rights_of(clip), provider),
     )
 
 

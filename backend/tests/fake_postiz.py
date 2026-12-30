@@ -7,6 +7,7 @@ how the tests prove that a post is never made twice.
 
 from __future__ import annotations
 
+import contextlib
 import html
 import json
 import re
@@ -15,7 +16,7 @@ import struct
 import threading
 import uuid
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Literal
 from urllib.parse import parse_qs, unquote, urlsplit
@@ -70,11 +71,14 @@ class FakePostiz:
         self.posts: list[dict[str, Any]] = []
         self.media: dict[str, int] = {}
         self.calls: list[str] = []
+        #: Everything that came in, also what was not meant for the API.
+        self.requests = 0
         #: Posts allowed per hour. None is unlimited.
         self.limit: int | None = None
         #: Servers from before `settings` and `attachments` were in the list.
         self.old_version = False
         self._traps: dict[tuple[str, Phase], list[Callable[[], None] | Refused | None]] = {}
+        self._trickling: dict[str, threading.Event] = {}
         self._server = ThreadingHTTPServer(("127.0.0.1", 0), self._handler())
         self._server.daemon_threads = True
 
@@ -111,6 +115,12 @@ class FakePostiz:
     def do(self, call: str, phase: Phase, action: Callable[[], None]) -> None:
         """Run something once at this point, then break the connection."""
         self._traps.setdefault((call, phase), []).append(action)
+
+    def trickle(self, call: str) -> threading.Event:
+        """Send the answer one byte at a time, from now on, until the event is set."""
+        stop = threading.Event()
+        self._trickling[call] = stop
+        return stop
 
     def count(self, call: str) -> int:
         return self.calls.count(call)
@@ -154,6 +164,7 @@ class FakePostiz:
         for item in body["posts"]:
             channel = next((c for c in self.channels if c["id"] == item["integration"]["id"]), None)
             if channel is None:
+                # The same for a removed channel and for one of another account.
                 raise Refused(400, {"message": "Integration not found", "statusCode": 400})
             settings = item["settings"]
             for name in _REQUIRED_SETTINGS.get(channel["identifier"], ()):
@@ -166,6 +177,9 @@ class FakePostiz:
             created.append(
                 {
                     "id": uuid.uuid4().hex,
+                    # One upload with comments is a group. Deleting takes all of it.
+                    "group": uuid.uuid4().hex,
+                    "intervalInDays": None,
                     "content": value["content"],
                     "publishDate": now.isoformat() if body["type"] == "now" else body["date"],
                     "releaseURL": None,
@@ -186,16 +200,31 @@ class FakePostiz:
     def _list(self, query: dict[str, str]) -> dict[str, Any]:
         start, end = (datetime.fromisoformat(query[k]) for k in ("startDate", "endDate"))
         posts = [
-            dict(post)
+            occurrence
             for post in self._visible()
-            if start <= datetime.fromisoformat(post["publishDate"]) <= end
+            for occurrence in self._occurrences(post, end)
+            if start <= datetime.fromisoformat(occurrence["publishDate"]) <= end
         ]
         for post in posts:
+            if post["state"] != "ERROR":
+                post["error"] = None
             if self.old_version or query.get("includeAttachments") != "true":
                 del post["attachments"]
             if self.old_version:
                 del post["settings"]
         return {"posts": posts, "total": len(posts), "hasMore": False}
+
+    @staticmethod
+    def _occurrences(post: dict[str, Any], end: datetime) -> list[dict[str, Any]]:
+        """A repeating post is listed once per repetition, with the same ID."""
+        if not post["intervalInDays"]:
+            return [dict(post)]
+        found = []
+        moment = datetime.fromisoformat(post["publishDate"])
+        while moment <= end:
+            found.append({**post, "publishDate": moment.isoformat()})
+            moment += timedelta(days=post["intervalInDays"])
+        return found
 
     def _visible(self) -> list[dict[str, Any]]:
         """Posts of a removed channel, or of another account, are hidden."""
@@ -203,9 +232,10 @@ class FakePostiz:
         return [post for post in self.posts if post["integration"]["id"] in known]
 
     def _delete(self, post_id: str) -> dict[str, str]:
-        if not any(post["id"] == post_id for post in self._visible()):
+        group = next((post["group"] for post in self._visible() if post["id"] == post_id), None)
+        if group is None:
             raise Refused(404, {"message": "Post not found", "statusCode": 404})
-        self.posts = [post for post in self.posts if post["id"] != post_id]
+        self.posts = [post for post in self.posts if post["group"] != group]
         return {"id": post_id}
 
     # -- HTTP --------------------------------------------------------------
@@ -218,6 +248,7 @@ class FakePostiz:
                 pass
 
             def _serve(self) -> None:
+                fake.requests += 1
                 url = urlsplit(self.path)
                 # Read first, as a client that is still sending misses the answer.
                 body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
@@ -228,6 +259,9 @@ class FakePostiz:
                 call = f"{self.command} /{path.split('/')[1]}"
                 fake.calls.append(call)
                 query = {name: values[0] for name, values in parse_qs(url.query).items()}
+                if call in fake._trickling:
+                    self._drip(fake._trickling[call])
+                    return
                 try:
                     if self.headers.get("Authorization") != fake.key:
                         raise Refused(401, {"msg": "Invalid API key"})
@@ -237,11 +271,20 @@ class FakePostiz:
                     answer = fake.handle(call, path, query, body)
                     if fake._spring(call, "handled", self):
                         return
-                    self._reply(200, answer, headers)
+                    self._reply(201 if self.command == "POST" else 200, answer, headers)
                 except Refused as refused:
                     self._reply(refused.status, refused.body, refused.headers)
 
             do_GET = do_POST = do_DELETE = _serve  # noqa: N815
+
+            def _drip(self, stop: threading.Event) -> None:
+                self.send_response(200)
+                self.send_header("Content-Length", "100000")
+                self.end_headers()
+                self.close_connection = True
+                with contextlib.suppress(OSError):
+                    while not stop.wait(0.05):
+                        self.wfile.write(b" ")
 
             def _reply(self, status: int, answer: Any, headers: dict[str, str]) -> None:
                 data = (answer if isinstance(answer, str) else json.dumps(answer)).encode()

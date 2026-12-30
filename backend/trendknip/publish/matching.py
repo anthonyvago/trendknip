@@ -22,7 +22,8 @@ from .errors import PublishError
 #: time does "not in the list" mean that the post will not appear any more.
 SETTLE_S = 120
 
-#: Wide, because the user can move a post to another date in Postiz.
+#: Wide, because the user can move a post to another date in Postiz. The clock of
+#: the server can differ, but nothing can be older than the publication itself.
 _BEFORE = timedelta(days=2)
 _AFTER = timedelta(days=400)
 
@@ -32,10 +33,23 @@ _CLOCK_GAP = timedelta(minutes=5)
 
 
 def fetch_posts(client: PostizClient, publications: list[Publication]) -> list[RemotePost]:
-    """The posts in Postiz around the dates of these publications."""
+    """The posts in Postiz from before these publications were made until far ahead.
+
+    A repeating post is listed once per repetition. Only the first one counts.
+    """
     now = datetime.now(UTC)
-    moments = [datetime.fromisoformat(p.scheduled_at or p.created_at) for p in publications]
-    return client.posts(min([now, *moments]) - _BEFORE, max([now, *moments]) + _AFTER)
+    moments = [
+        datetime.fromisoformat(moment)
+        for p in publications
+        for moment in (p.created_at, p.scheduled_at)
+        if moment is not None
+    ]
+    posts: dict[str, RemotePost] = {}
+    for post in client.posts(min([now, *moments]) - _BEFORE, max([now, *moments]) + _AFTER):
+        known = posts.setdefault(post.id, post)
+        if post.publishDate < known.publishDate:
+            posts[post.id] = post
+    return list(posts.values())
 
 
 def is_ours(post: RemotePost, publication: Publication) -> bool | None:

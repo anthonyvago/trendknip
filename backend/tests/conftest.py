@@ -14,7 +14,6 @@ import pytest
 from fake_postiz import KEY, FakePostiz
 
 from trendknip import config, db, paths, system
-from trendknip.db import rights_store
 from trendknip.publish.sender import sender
 
 
@@ -88,8 +87,8 @@ def failing_keyring(monkeypatch: pytest.MonkeyPatch) -> FakeKeyring:
 def fake_postiz(
     trendknip_home: Path, fake_keyring: FakeKeyring, monkeypatch: pytest.MonkeyPatch
 ) -> Iterator[FakePostiz]:
-    """A Postiz server the app is connected to. Every source counts as the user's own."""
-    monkeypatch.setattr(rights_store, "get_rights", lambda _: publish_fixtures.rights())
+    """A Postiz server the app is connected to."""
+    publish_fixtures.stand_ins(monkeypatch.setattr)
     config.set_secret("postiz_api_key", KEY)
     with FakePostiz() as fake:
         publish_fixtures.use_server(fake.address)

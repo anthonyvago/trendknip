@@ -19,6 +19,7 @@ export interface Draft {
   shared: Record<string, PostText>
   /** Text for one channel, by `textKey`. */
   own: Record<string, PostText>
+  /** Only for clips without an agreed attribution. */
   attribution: Record<string, string>
   contribution: string
   settings: Record<string, ChannelSettings>
@@ -90,14 +91,13 @@ export const sharedText = (
   suggestion: Suggestion | undefined,
 ): PostText => draft.shared[clip.id] ?? suggestedText(clip, suggestion)
 
-export const attributionOf = (
-  draft: Draft,
-  clip: ApprovedClip,
-  suggestion: Suggestion | undefined,
-): string =>
-  isFromOthers(clip)
-    ? (draft.attribution[clip.id] ?? (suggestion?.attribution || clip.rights?.attribution || ''))
-    : ''
+/** The credit that belongs to the rights of the video. It has to be in the post as it is. */
+export const agreedAttribution = (clip: ApprovedClip, suggestion: Suggestion | undefined) =>
+  isFromOthers(clip) ? suggestion?.attribution || clip.rights?.attribution || '' : ''
+
+const attributionOf = (draft: Draft, clip: ApprovedClip, suggestion: Suggestion | undefined) =>
+  agreedAttribution(clip, suggestion) ||
+  (isFromOthers(clip) ? (draft.attribution[clip.id] ?? '') : '')
 
 /** Nobody sees more than intended until the user chooses so. */
 export function defaultSettings(provider: string): ChannelSettings {
@@ -188,12 +188,11 @@ export function buildPosts(
 }
 
 export const toItems = (draft: Draft, posts: Post[]): PublishItem[] =>
-  posts.map(({ clip, channel, text, attribution, content }) => ({
+  posts.map(({ clip, channel, text, content }) => ({
     clip_id: clip.id,
     integration_id: channel.id,
     content,
     ...(channel.title_limit !== null && { title: text.title.trim() }),
-    ...(isFromOthers(clip) && { attribution: attribution.trim() }),
     settings: settingsOf(draft, channel),
   }))
 

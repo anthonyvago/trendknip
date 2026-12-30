@@ -164,7 +164,7 @@ interface Publication { id: string; export_id: string; clip_id: string; clip_tit
   remote_url: string | null; created_at: string }
 interface PublishItem { clip_id: string; integration_id: string
   content: string                  // the final text, hashtags and attribution included
-  title?: string; attribution?: string; settings?: Record<string, string | boolean> }
+  title?: string; settings?: Record<string, string | boolean> }
 ```
 
 | Route | Purpose |
@@ -174,15 +174,27 @@ interface PublishItem { clip_id: string; integration_id: string
 | `POST /publish/suggest` `{clip_id, provider}` → `{title, content, hashtags, attribution}` | `content` ends with `attribution` when the rights require it, and does not contain the hashtags. `hashtags`: `string[]`, with `#` |
 | `POST /publish/validate` and `POST /publish` `{mode, scheduled_at?, confirmed?, own_contribution?, items: PublishItem[]}` | `validate` → `{problems: {index, field, code, limit?}[]}`. `publish` → `202 Publication[]`; `422 validation_failed {problems}`, `409 not_confirmed` for `now` |
 | `GET /publish/{id}` → `Publication` | Poll while `pending` or `uploaded` |
-| `POST /publish/{id}/retry` `{confirmed?}` → `Publication` | Continues at the step that failed. `409 not_failed`, `409 busy`, and without `confirmed`: `409 unknown_outcome`, `409 date_in_past`. With `confirmed` it posts again, or right away when the planned time passed |
-| `DELETE /publish/{id}?confirmed` → `204` | Also removes the post from Postiz, unless it was published. When Postiz cannot be asked: its error, or `409 unknown_outcome`. With `confirmed=true` it is then removed here only. `409 busy` while sending |
-| `GET /publish/calendar?from&to&refresh` → `Publication[]` | `from` inclusive, `to` exclusive. The moment of a publication is `scheduled_at ?? created_at`. `refresh=true` first asks Postiz for the status |
+| `POST /publish/{id}/retry` `{accept?: string[]}` → `Publication` | Continues at the step that failed. `409 not_failed`, `409 busy`, `422 validation_failed {problems}` when the clip, rights, channel, or export changed. `409 duplicate {publication_id}` when another publication of the same clip and channel is being sent, unknown, or not failed; cannot be accepted. Risks: see below |
+| `DELETE /publish/{id}` → `204` | Also removes the post from Postiz. Errors: those of the connection, `409 unknown_outcome` when the post cannot be found with certainty, `409 busy`. For a post that is online: `409 already_published {publication}`, nothing is deleted |
+| `DELETE /publish/{id}?local_only=true` → `204` | Removes the publication here only and never contacts Postiz. `409 busy` |
+| `GET /publish/calendar?from&to&refresh` → `Publication[]` | `from` inclusive, `to` exclusive. The moment of a publication is `scheduled_at ?? created_at`. `refresh=true` first asks Postiz for the status; requests at the same time share one refresh |
+
+Risks of a retry: the answer is `409` with the next code that is not in `accept`, one at a time.
+
+| Code | The user accepts that |
+|---|---|
+| `unknown_outcome` | the post may be online already, and would then be there twice |
+| `remote_missing` | the post was deleted in Postiz, and is made again |
+| `date_in_past` | the planned time passed, and it is posted right away |
+| `not_confirmed` | it is posted right away, although "post now" failed more than 10 minutes ago |
 
 Limits count UTF-16 units, as Postiz does (`text.length` in JavaScript). Only the title of YouTube counts characters (`[...title].length`).
 
+A call to Postiz takes at most 30 seconds, or 60 when a post is made. Text with control characters or broken Unicode, and other malformed requests: `422 invalid_request {fields}`.
+
 `problems[].index` points into `items`; `-1` is about the whole request. `field`: `clip_id`, `integration_id`, `content`, `title`, `attribution`, `own_contribution`, `scheduled_at`, or `settings.<name>`.
 
-Problem codes: `not_exported`, `clip_not_approved`, `rights_required`, `attribution_required`, `own_contribution_required`, `text_too_long`, `title_required`, `title_too_long`, `forbidden_characters` (YouTube refuses `<` and `>`), `file_too_large` (`limit` in bytes), `date_in_past`, `date_required`, `channel_disabled` (also gone, or to be reconnected), `channel_unsupported`, `setting_required`, `duplicate` (this clip is already on its way to this channel, or the same post exists).
+Problem codes: `not_exported` (and the source is gone, otherwise the clip is exported first), `clip_not_approved`, `rights_required`, `attribution_required` (`content` must contain the attribution stored with the rights), `attribution_not_shown` (field `settings.post_type` or `settings.content_posting_method`: an Instagram story and TikTok `UPLOAD` drop the text), `own_contribution_required`, `text_too_long`, `title_required`, `title_too_long`, `forbidden_characters` (YouTube refuses `<` and `>`), `file_too_large` (`limit` in bytes), `date_in_past`, `date_too_far` (at most 365 days ahead), `date_required`, `channel_disabled` (also gone, or to be reconnected), `channel_unsupported`, `setting_required`, `duplicate` (this clip is already on its way to this channel, or the same post exists). Only for a retry: `export_changed` (the chosen video is gone, or the clip changed since).
 
 Required settings, for drafts too. The backend adds `__type` and the title:
 
@@ -193,7 +205,7 @@ Required settings, for drafts too. The backend adds `__type` and the title:
 | `tiktok`, `tiktok-business` | `privacy_level`: `PUBLIC_TO_EVERYONE`, `MUTUAL_FOLLOW_FRIENDS`, `FOLLOWER_OF_CREATOR`, `SELF_ONLY`; `duet`, `stitch`, `comment`, `brand_content_toggle`, `brand_organic_toggle`: boolean; `content_posting_method`: `DIRECT_POST`, `UPLOAD` (to the inbox of the TikTok app, without the text) |
 | `facebook`, `linkedin`, `linkedin-page` | none |
 
-Error codes of a failed publication: `unknown_outcome` (the post may exist), `interrupted` (the app closed before it was sent), `rate_limited`, `plan_limit`, `postiz_refused`, `platform_failed`, `remote_missing` (deleted in Postiz), `not_exported`, `file_too_large`, `date_in_past`, `internal`, and the connection codes above. A post with mode `now` stays `scheduled` until a refresh sees that the platform published it.
+Error codes of a failed publication: `unknown_outcome` (the post may exist or be online; `error` can be empty), `interrupted` (the app closed before it was sent), `rate_limited`, `plan_limit`, `postiz_refused`, `platform_failed`, `remote_missing` (deleted in Postiz), `export_changed`, `not_exported`, those of an export task, `file_too_large`, `date_in_past`, `internal`, and the connection codes above. A post with mode `now` stays `scheduled` until a refresh sees that the platform published it.
 
 ## Customise (phase 6)
 

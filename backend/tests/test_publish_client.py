@@ -5,7 +5,9 @@ from __future__ import annotations
 import logging
 import socket
 import threading
+import time
 import tracemalloc
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -16,6 +18,7 @@ from publish_fixtures import use_server, write_video
 
 from trendknip import config
 from trendknip.publish import address, connection
+from trendknip.publish import client as client_module
 from trendknip.publish.client import Media, PostizClient, to_html
 from trendknip.publish.errors import PublishError
 
@@ -60,6 +63,34 @@ class TestAddress:
     def test_the_local_network_may_use_http(self, host: str) -> None:
         assert f"http://{host}/api/public/v1" in address.candidates(f"http://{host}")
         assert f"http://{host}/api/public/v1" in address.candidates(host)
+
+    @pytest.mark.parametrize(
+        "host",
+        ["127.1", "010.8.8.8", "134744072", "0x08080808", "0x8.8.8.8", "8.8.8.0x8", "134744072."],
+    )
+    def test_refuses_addresses_in_disguise(self, host: str) -> None:
+        assert _code(f"http://{host}") == "bad_address"
+        assert _code(f"https://{host}/api") == "bad_address"
+
+    @pytest.mark.parametrize(
+        "host",
+        [
+            "[::ffff:8.8.8.8]",
+            "[2002:808:808::1]",  # 6to4 of 8.8.8.8
+            "[2001:0:808:808::1]",  # Teredo
+            "[64:ff9b::808:808]",  # NAT64
+            "[2001:4860:4860::8888]",
+            "8.8.8.8.",
+            "nas.local.example.com",
+            "ⓝas",
+        ],
+    )
+    def test_what_leads_to_the_internet_is_not_private(self, host: str) -> None:
+        assert _code(f"http://{host}") in ("https_required", "bad_address")
+
+    @pytest.mark.parametrize("host", ["[::ffff:192.168.1.2]", "[fe80::1]", "[fd00::1]", "nas."])
+    def test_other_forms_of_private_addresses(self, host: str) -> None:
+        assert address.candidates(f"http://{host}")
 
     @pytest.mark.parametrize(
         "pasted", ["", "   ", "ftp://example.com", "https://me:pw@example.com", "a b", "http://[x"]
@@ -122,8 +153,7 @@ def _test_code() -> str:
 
 class TestKey:
     def test_is_sent_without_bearer(self, fake_postiz: FakePostiz) -> None:
-        with PostizClient(fake_postiz.url, f" Bearer {KEY}\n") as client:
-            client.check()
+        PostizClient(fake_postiz.url, f" Bearer {KEY}\n").check()
 
     @pytest.mark.parametrize("key", ["geheim\nX-Evil: 1", "geheimé", "ge heim", ""])
     def test_an_unusable_key_is_refused_without_repeating_it(self, key: str) -> None:
@@ -140,18 +170,74 @@ class TestKey:
         fake_postiz.cut("GET /integrations", "received")
         fake_postiz.answer("GET /integrations", 500, {"message": "boom"}, phase="received")
 
-        with PostizClient(fake_postiz.url, KEY) as client:
-            client.check()
-            for _ in range(2):
-                with pytest.raises(PublishError) as error:
-                    client.channels()
-                chain = f"{error.value!r} {error.value.__cause__!r} {error.value.message}"
-                assert KEY not in chain
-        with pytest.raises(PublishError), PostizClient(fake_postiz.url, "wrong-key") as client:
-            client.check()
+        client = PostizClient(fake_postiz.url, KEY)
+        client.check()
+        for _ in range(2):
+            with pytest.raises(PublishError) as error:
+                client.channels()
+            chain = f"{error.value!r} {error.value.__cause__!r} {error.value.message}"
+            assert KEY not in chain
+        with pytest.raises(PublishError):
+            PostizClient(fake_postiz.url, "wrong-key").check()
 
         assert KEY not in caplog.text
         assert "wrong-key" not in caplog.text
+
+    def test_does_not_pass_a_proxy_on_the_way_to_a_private_address(
+        self, fake_postiz: FakePostiz, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        for name in ("NO_PROXY", "no_proxy"):
+            monkeypatch.delenv(name, raising=False)
+        with FakePostiz() as proxy:
+            for name in ("HTTP_PROXY", "http_proxy", "ALL_PROXY", "all_proxy"):
+                monkeypatch.setenv(name, proxy.address)
+
+            PostizClient(fake_postiz.url, KEY).check()
+
+            assert proxy.requests == 0
+
+
+class TestAnswers:
+    def test_a_server_that_drips(
+        self, fake_postiz: FakePostiz, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(client_module, "_DEADLINE_S", 0.5)
+        fake_postiz.trickle("GET /integrations")
+        started = time.monotonic()
+
+        with pytest.raises(PublishError) as error:
+            PostizClient(fake_postiz.url, KEY).channels()
+
+        assert (error.value.code, error.value.uncertain) == ("unreachable", True)
+        assert time.monotonic() - started < 3
+
+    def test_an_endless_answer(
+        self, fake_postiz: FakePostiz, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(client_module, "_LARGEST_ANSWER", 100)
+
+        with pytest.raises(PublishError, match="too large"):
+            PostizClient(fake_postiz.url, KEY).channels()
+
+    @pytest.mark.parametrize(
+        ("value", "seconds"),
+        [("30", 30), ("99999", 3600), ("9" * 5000, None), ("٣٠", None), ("-1", None), (None, None)],
+    )
+    def test_waiting_time(self, value: str | None, seconds: int | None) -> None:
+        assert client_module._seconds(value) == seconds
+
+
+def test_finding_and_testing_at_the_same_time(fake_postiz: FakePostiz) -> None:
+    """``test`` forgets the address while others look it up."""
+
+    def work(index: int) -> None:
+        if index % 2:
+            connection.test()
+        else:
+            connection.connect().channels()
+
+    with ThreadPoolExecutor(8) as pool:
+        list(pool.map(work, range(40)))
 
 
 class TestUpload:
@@ -161,9 +247,9 @@ class TestUpload:
         write_video(file, size)
         steps: list[float] = []
 
-        with _Sink() as sink, PostizClient(sink.url, KEY) as client:
+        with _Sink() as sink:
             tracemalloc.start()
-            media = client.upload(file, steps.append)
+            media = PostizClient(sink.url, KEY).upload(file, steps.append)
             _, peak = tracemalloc.get_traced_memory()
             tracemalloc.stop()
 
@@ -180,11 +266,8 @@ class TestUpload:
         file = tmp_path / "clip.mp4"
         write_video(file, 1024**3 + 1)
 
-        with (
-            PostizClient(fake_postiz.url, KEY) as client,
-            pytest.raises(PublishError, match="1 GB"),
-        ):
-            client.upload(file, lambda _: None)
+        with pytest.raises(PublishError, match="1 GB"):
+            PostizClient(fake_postiz.url, KEY).upload(file, lambda _: None)
 
         assert fake_postiz.count("POST /upload") == 0
 
@@ -236,8 +319,8 @@ def test_refusals_of_a_new_post(
 ) -> None:
     fake_postiz.answer("POST /posts", status, body, phase="received")
 
-    with PostizClient(fake_postiz.url, KEY) as client, pytest.raises(PublishError) as error:
-        client.create_post(
+    with pytest.raises(PublishError) as error:
+        PostizClient(fake_postiz.url, KEY).create_post(
             mode="draft",
             date=datetime.now(UTC),
             integration_id="ch-linkedin",
@@ -252,8 +335,8 @@ def test_refusals_of_a_new_post(
 def test_a_redirect_is_not_followed(fake_postiz: FakePostiz) -> None:
     fake_postiz.answer("GET /is-connected", 302, {}, phase="received")
 
-    with PostizClient(fake_postiz.url, KEY) as client, pytest.raises(PublishError) as error:
-        client.check()
+    with pytest.raises(PublishError) as error:
+        PostizClient(fake_postiz.url, KEY).check()
 
     assert error.value.code == "bad_address"
 

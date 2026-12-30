@@ -61,7 +61,6 @@ export interface PublishItem {
   integration_id: string
   content: string
   title?: string
-  attribution?: string
   settings?: ChannelSettings
 }
 

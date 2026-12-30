@@ -125,7 +125,7 @@ test('prepares a draft for two channels, one with its own text', async ({ page }
   const own = page.getByLabel('Tekst', { exact: true }).nth(1)
   await expect(own).toHaveValue('Zo werkt een goede werkbank\n\nBouw je eigen werkbank.')
   await own.fill('Maten & tips: 2 < 3 👍')
-  await page.getByLabel('Hashtags').nth(1).fill('')
+  await page.getByRole('textbox', { name: 'Hashtags' }).nth(1).fill('')
 
   await page.getByRole('button', { name: '2 concepten klaarzetten' }).click()
   await expect(page.getByText('Alles is gelukt.')).toBeVisible()
@@ -159,7 +159,8 @@ test('shows every problem next to its field before anything is sent', async ({ p
   const wood = page.getByRole('article', { name: 'Welk hout kies je?' })
   await expect(wood.getByLabel('Bronvermelding')).toHaveValue('Bron: Open Atelier, CC BY')
   await expect(wood.getByLabel('Tekst', { exact: true })).toHaveValue('Eiken of vuren?')
-  await wood.getByLabel('Bronvermelding').fill('')
+  await expect(wood.getByLabel('Bronvermelding')).not.toBeEditable()
+  await page.getByLabel('Hoe wil je plaatsen?').selectOption('Naar je TikTok-app, daar zelf afmaken')
 
   const glue = page.getByRole('article', { name: 'Drie fouten met houtlijm' })
   await glue.getByLabel('Titel').fill('')
@@ -177,17 +178,17 @@ test('shows every problem next to its field before anything is sent', async ({ p
   await schedule(page, dateIn(2), '12:00')
 
   await expect(plan(page)).toContainText('Nog 5 punten te regelen. Er is niets verstuurd.')
-  await expect(page.getByText('Exporteer deze clip eerst').first()).toBeVisible()
+  await expect(page.getByText('Er is geen bestand van deze clip').first()).toBeVisible()
   await expect(glue).toContainText('Mijn kanaal heeft een titel nodig.')
   await expect(glue).toContainText('Mijn kanaal accepteert de tekens < en > niet.')
-  await expect(wood).toContainText('Bronvermelding is hier verplicht.')
+  await expect(page.getByText('Zo is je verplichte bronvermelding niet te zien.').first()).toBeVisible()
   const contribution = page.getByLabel('Wat voeg je zelf toe?')
   await expect(contribution).toHaveAttribute('aria-invalid', 'true')
 
   await page.getByRole('button', { name: 'Drie fouten met houtlijm exporteren' }).click()
   await glue.getByLabel('Titel').fill('Drie fouten met houtlijm')
   await glue.getByLabel('Tekst', { exact: true }).fill('Kort.')
-  await wood.getByLabel('Bronvermelding').fill('Bron: Open Atelier')
+  await page.getByLabel('Hoe wil je plaatsen?').selectOption('Direct op je profiel')
   await contribution.fill('Mijn commentaar bij elke stap.')
   await expect(plan(page).getByRole('alert')).toBeHidden()
   await expect(page.locator('[aria-invalid="true"]')).toHaveCount(0)
@@ -313,7 +314,7 @@ test('keeps the other channels when one fails, and retries without a duplicate',
   await open(page, 'publish-bench', 'mijn.insta', 'Mijn bedrijf')
   await page.getByRole('button', { name: '2 concepten klaarzetten' }).click()
 
-  await expect(page.getByText('Eén bericht is niet gelukt.')).toBeVisible()
+  await expect(page.getByText('Eén bericht vraagt je aandacht.')).toBeVisible()
   await expect(status(page, 'Mijn bedrijf')).toHaveText('Concept')
   const instagram = card(page, 'mijn.insta')
   await expect(instagram).toContainText('Postiz weigert dit bericht.')
@@ -406,6 +407,109 @@ test.describe('when the connection breaks while posting', () => {
     await expect(status(page, 'Mijn bedrijf')).toHaveText('Onderweg')
     expect(await states(page)).toEqual(['ch-linkedin QUEUE'])
   })
+})
+
+test.describe('asks for every risk of trying again by itself', () => {
+  const dialog = (page: Page, name: string) => page.getByRole('dialog', { name })
+  const retry = (page: Page, channel: string) =>
+    card(page, channel).getByRole('button', { name: 'Opnieuw proberen' }).click()
+
+  test('a doubtful post that is also too late', async ({ page }) => {
+    await cut(page, 'POST /posts', 'received')
+    await open(page, 'publish-bench', 'Mijn bedrijf')
+    await schedule(page, dateIn(1), '12:00')
+    await page.getByRole('button', { name: 'Bericht inplannen' }).click()
+    await expect(status(page, 'Mijn bedrijf')).toHaveText('Onduidelijk')
+    await api(page, 'POST', '/test/publish/age', { moments: ['scheduled_at'] })
+
+    const tryAgain = async () => {
+      await card(page, 'Mijn bedrijf').getByRole('button', { name: 'Het staat er niet' }).click()
+      const sure = dialog(page, 'Weet je zeker dat het er niet staat?')
+      await expect(sure).not.toContainText('direct online')
+      await sure.getByRole('button', { name: 'Het staat er niet' }).click()
+      const late = dialog(page, 'Nu online plaatsen?')
+      await expect(late).toContainText('Het geplande moment is voorbij.')
+      await expect(late.getByRole('button', { name: 'Terug' })).toBeFocused()
+      return late
+    }
+    await (await tryAgain()).getByRole('button', { name: 'Terug' }).click()
+    await expect(page.getByRole('dialog')).toBeHidden()
+    expect(await states(page)).toEqual([])
+
+    await (await tryAgain()).getByRole('button', { name: 'Bericht nu plaatsen' }).click()
+    await expect(status(page, 'Mijn bedrijf')).toHaveText('Onderweg')
+    expect(await states(page)).toEqual(['ch-linkedin QUEUE'])
+  })
+
+  test('a post that someone deleted in Postiz', async ({ page }) => {
+    await open(page, 'publish-bench', 'Mijn bedrijf')
+    await page.getByRole('button', { name: 'Concept klaarzetten' }).click()
+    await expect(status(page, 'Mijn bedrijf')).toHaveText('Concept')
+    await api(page, 'DELETE', '/test/publish/posts')
+    await page.getByRole('button', { name: 'Bekijk in de kalender' }).click()
+    await expect(status(page, 'Mijn bedrijf')).toHaveText('Mislukt')
+
+    await retry(page, 'Mijn bedrijf')
+    const again = dialog(page, 'Het bericht opnieuw maken?')
+    expect(await states(page)).toEqual([])
+    await again.getByRole('button', { name: 'Opnieuw maken' }).click()
+    await expect(status(page, 'Mijn bedrijf')).toHaveText('Concept')
+    expect(await states(page)).toEqual(['ch-linkedin DRAFT'])
+  })
+
+  test('posting now, long after it failed', async ({ page }) => {
+    await api(page, 'POST', '/test/publish/refuse', { message: 'Account suspended' })
+    await open(page, 'publish-bench', 'Mijn bedrijf')
+    await postNow(page, 'Bericht nu plaatsen')
+    await expect(status(page, 'Mijn bedrijf')).toHaveText('Mislukt')
+    await api(page, 'POST', '/test/publish/age', { moments: ['failed_at'] })
+
+    await retry(page, 'Mijn bedrijf')
+    const now = dialog(page, 'Nu online plaatsen?')
+    await expect(now).toContainText('Je wilde dit bericht eerder direct plaatsen.')
+    expect(await states(page)).toEqual([])
+    await now.getByRole('button', { name: 'Bericht nu plaatsen' }).click()
+    await expect(status(page, 'Mijn bedrijf')).toHaveText('Onderweg')
+    expect(await states(page)).toEqual(['ch-linkedin QUEUE'])
+  })
+})
+
+test('does not retry next to another post of the same clip', async ({ page }) => {
+  await api(page, 'POST', '/test/publish/refuse', { message: 'Account suspended' })
+  await open(page, 'publish-bench', 'Mijn bedrijf')
+  await page.getByRole('button', { name: 'Concept klaarzetten' }).click()
+  await expect(status(page, 'Mijn bedrijf')).toHaveText('Mislukt')
+
+  await page.getByRole('button', { name: 'Nieuw bericht klaarzetten' }).click()
+  await page.getByRole('checkbox', { name: /goede werkbank/ }).check()
+  await schedule(page, dateIn(4), '09:15')
+  await page.getByRole('button', { name: 'Bericht inplannen' }).click()
+  await expect(status(page, 'Mijn bedrijf')).toHaveText('Ingepland')
+
+  await page.getByRole('link', { name: 'Kalender' }).click()
+  const failed = card(page, 'Mijn bedrijf')
+  await failed.getByRole('button', { name: 'Opnieuw proberen' }).click()
+  await expect(failed).toContainText('Deze clip is al onderweg naar dit kanaal')
+  await failed.getByRole('button', { name: 'Bekijk het andere bericht' }).click()
+  await expect(calendarDay(page)).toContainText('09:15')
+  await expect(status(page, 'Mijn bedrijf')).toHaveText('Ingepland')
+  expect(await states(page)).toEqual(['ch-linkedin QUEUE'])
+})
+
+test('does not pretend to take back what is online by now', async ({ page }) => {
+  await open(page, 'publish-bench', 'Mijn kanaal')
+  await postNow(page, 'Bericht nu plaatsen')
+  await expect(status(page, 'Mijn kanaal')).toHaveText('Onderweg')
+  await api(page, 'POST', '/test/publish/release', { url: 'https://www.youtube.com/watch?v=x' })
+
+  await page.getByRole('button', { name: 'Bericht op Mijn kanaal verwijderen' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('button', { name: 'Verwijderen' }).click()
+  await expect(dialog).toContainText('Dit bericht staat al online.')
+  await expect(status(page, 'Mijn kanaal')).toHaveText('Geplaatst')
+  await dialog.getByRole('button', { name: 'Alleen uit deze lijst halen' }).click()
+  await expect(card(page, 'Mijn kanaal')).toBeHidden()
+  expect(await states(page)).toEqual(['ch-youtube PUBLISHED'])
 })
 
 test('keeps unfinished work when visiting another screen', async ({ page }) => {

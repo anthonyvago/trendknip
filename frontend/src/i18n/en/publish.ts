@@ -30,6 +30,7 @@ const publish = {
   'publish.clips.more': 'Choose other clips',
   'publish.clips.less': 'Show only chosen clips',
   'publish.export.none': 'Not exported yet',
+  'publish.export.automatic': 'Exported automatically when sending',
   'publish.export.action': 'Export clip',
   'publish.export.action.label': 'Export {title}',
   'publish.export.busy': 'Exporting…',
@@ -81,10 +82,10 @@ const publish = {
     'For example an explanation, criticism, or a reaction. Your answer is not part of the post.',
   'publish.others.applies': 'This is about: {clips}',
   'publish.attribution': 'Attribution',
-  'publish.attribution.cc':
-    'Required for Creative Commons. This goes below your text, on every channel.',
-  'publish.attribution.permission':
-    'Fill in what you agreed with the maker. This goes below your text, on every channel.',
+  'publish.attribution.fixed':
+    'This belongs to the rights of the video and always goes below your text, on every channel. You can change it with the rights in your project.',
+  'publish.attribution.optional':
+    'Not required. What you fill in goes below your text, on every channel.',
 
   'publish.settings.title': 'Settings per channel',
   'publish.settings.help':
@@ -158,14 +159,14 @@ const publish = {
   'publish.problems.one': 'One thing still needs attention. Nothing has been sent.',
   'publish.problem.unknown': 'Something is not right here. Check this post.',
   'publish.problem.not_exported':
-    'Export this clip first, or again if you changed it.',
+    'There is no file of this clip, and the video itself is gone. Choose the video again in your project.',
   'publish.problem.clip_not_approved': 'Approve this clip in your project first.',
   'publish.problem.file_too_large':
     'The file is too large, at most {limit}. Make the clip shorter and export it again.',
   'publish.problem.rights_required':
     'You have not said yet whether you may use this video. Do that in the project first.',
   'publish.problem.attribution_required':
-    'Attribution is required here. Name at least the maker.',
+    'The attribution is missing. Fill it in with the rights of this video, in your project.',
   'publish.problem.own_contribution_required': 'Fill in what you add yourself.',
   'publish.problem.text_too_long': 'Too long for {channel}: at most {limit} characters.',
   'publish.problem.title_required': '{channel} needs a title.',
@@ -176,8 +177,7 @@ const publish = {
   'publish.problem.date_required': 'Choose a date and a time.',
   'publish.problem.date_skipped':
     'This time does not exist, because the clock moves forward an hour. Choose another time.',
-  'publish.problem.date_too_far':
-    'Choose a moment within a year.',
+  'publish.problem.date_too_far': 'Choose a moment within a year.',
   'publish.problem.attribution_not_shown':
     'Your required attribution is not visible this way. Choose another option.',
   'publish.problem.channel_disabled': '{channel} cannot be used now. Check the channel in Postiz.',
@@ -185,18 +185,20 @@ const publish = {
   'publish.problem.duplicate':
     'This post is already prepared for {channel}. Look in the calendar. This prevents a duplicate.',
   'publish.problem.setting_required': 'Make one more choice in the settings of {channel}.',
+  'publish.problem.export_changed':
+    'The clip was changed or the file is gone.',
 
   'publish.results.title': 'Result',
   'publish.results.busy':
     'The posts are being sent to Postiz. Leave the app open. You can keep working.',
   'publish.results.done': 'Everything worked.',
-  'publish.results.failed': '{count} posts did not work. The other posts are fine.',
-  'publish.results.failed.one': 'One post did not work. The other posts are fine.',
-  'publish.results.all_failed': 'It did not work. See for each post what you can do.',
+  'publish.results.failed': '{count} posts need your attention. The others worked.',
+  'publish.results.failed.one': 'One post needs your attention. The others worked.',
+  'publish.results.all_failed': 'It did not work, or it is unclear. See for each post what you can do.',
   'publish.results.calendar': 'View in the calendar',
   'publish.results.next': 'Prepare a new post',
 
-  'publish.status.pending': 'Uploading',
+  'publish.status.pending': 'In progress',
   'publish.status.uploaded': 'Making the post',
   'publish.status.draft': 'Draft',
   'publish.status.scheduled': 'Scheduled',
@@ -204,7 +206,7 @@ const publish = {
   'publish.status.published': 'Published',
   'publish.status.failed': 'Failed',
   'publish.status.unknown_outcome': 'Unclear',
-  'publish.post.progress': 'Uploading for {channel}',
+  'publish.post.progress': 'Working on {channel}',
   'publish.post.draft': 'Is a draft in Postiz. Nothing has been put online.',
   'publish.post.scheduled': 'Goes online on {moment}',
   'publish.post.sent':
@@ -244,6 +246,7 @@ const publish = {
     'The planned moment has passed. The post therefore goes online on {channel} right away.',
   'publish.risk.now.text':
     'You wanted to publish this post right away earlier. If you continue, it goes online on {channel} now.',
+  'publish.post.prepare_again': 'Prepare the clip again',
   'publish.post.show_other':
     'View the other post',
   'publish.delete.title': 'Delete this post?',
@@ -288,10 +291,7 @@ const publish = {
   'publish.error.busy': 'This post is being sent right now. Wait until that is done.',
   'publish.error.internal':
     'Something went wrong in the app before the post was sent. Nothing has been published.',
-  'publish.error.already_published':
-    'This post is online by now. You can only remove it on the platform itself.',
-  'publish.error.duplicate':
-    'This clip is already prepared for this channel or is being sent right now. So this post is not sent again.',
+  'publish.error.validation_failed': 'This post cannot be sent again like this.',
 }
 
 export default publish

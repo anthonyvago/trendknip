@@ -31,6 +31,7 @@ const publish = {
   'publish.clips.more': 'Andere clips kiezen',
   'publish.clips.less': 'Alleen gekozen clips tonen',
   'publish.export.none': 'Nog niet geëxporteerd',
+  'publish.export.automatic': 'Exporteren gaat vanzelf bij het versturen',
   'publish.export.action': 'Clip exporteren',
   'publish.export.action.label': '{title} exporteren',
   'publish.export.busy': 'Exporteren…',
@@ -82,10 +83,10 @@ const publish = {
     'Bijvoorbeeld uitleg, kritiek of een reactie. Je antwoord komt niet in het bericht.',
   'publish.others.applies': 'Dit gaat over: {clips}',
   'publish.attribution': 'Bronvermelding',
-  'publish.attribution.cc':
-    'Verplicht bij Creative Commons. Dit komt onder je tekst, op elk kanaal.',
-  'publish.attribution.permission':
-    'Vul in wat je met de maker hebt afgesproken. Dit komt onder je tekst, op elk kanaal.',
+  'publish.attribution.fixed':
+    'Deze hoort bij de rechten van de video en staat verplicht onder je tekst, op elk kanaal. Aanpassen kan bij de rechten in je project.',
+  'publish.attribution.optional':
+    'Niet verplicht. Wat je invult, komt onder je tekst, op elk kanaal.',
 
   'publish.settings.title': 'Instellingen per kanaal',
   'publish.settings.help':
@@ -159,14 +160,14 @@ const publish = {
   'publish.problems.one': 'Nog één punt te regelen. Er is niets verstuurd.',
   'publish.problem.unknown': 'Hier klopt iets niet. Controleer dit bericht.',
   'publish.problem.not_exported':
-    'Exporteer deze clip eerst, of opnieuw als je hem hebt aangepast.',
+    'Er is geen bestand van deze clip, en de video zelf is weg. Kies de video opnieuw in je project.',
   'publish.problem.clip_not_approved': 'Keur deze clip eerst goed in je project.',
   'publish.problem.file_too_large':
     'Het bestand is te groot, maximaal {limit}. Maak de clip korter en exporteer hem opnieuw.',
   'publish.problem.rights_required':
     'Je hebt nog niet aangegeven of je deze video mag gebruiken. Doe dat eerst bij het project.',
   'publish.problem.attribution_required':
-    'Bronvermelding is hier verplicht. Noem in elk geval de maker.',
+    'De bronvermelding ontbreekt. Vul die in bij de rechten van deze video, in je project.',
   'publish.problem.own_contribution_required': 'Vul in wat je zelf toevoegt.',
   'publish.problem.text_too_long': 'Te lang voor {channel}: maximaal {limit} tekens.',
   'publish.problem.title_required': '{channel} heeft een titel nodig.',
@@ -176,8 +177,7 @@ const publish = {
   'publish.problem.date_required': 'Kies een datum en een tijd.',
   'publish.problem.date_skipped':
     'Deze tijd bestaat niet, omdat de klok dan een uur vooruitgaat. Kies een andere tijd.',
-  'publish.problem.date_too_far':
-    'Kies een moment binnen een jaar.',
+  'publish.problem.date_too_far': 'Kies een moment binnen een jaar.',
   'publish.problem.attribution_not_shown':
     'Zo is je verplichte bronvermelding niet te zien. Kies een andere mogelijkheid.',
   'publish.problem.channel_disabled':
@@ -186,20 +186,20 @@ const publish = {
   'publish.problem.duplicate':
     'Dit bericht staat al klaar voor {channel}. Kijk in de kalender. Zo voorkomen we dat het er dubbel komt.',
   'publish.problem.setting_required': 'Maak nog een keuze bij de instellingen van {channel}.',
+  'publish.problem.export_changed':
+    'De clip is gewijzigd of het bestand is weg.',
 
   'publish.results.title': 'Resultaat',
   'publish.results.busy':
     'De berichten worden naar Postiz gestuurd. Laat de app open. Je kunt gewoon verder werken.',
   'publish.results.done': 'Alles is gelukt.',
-  'publish.results.failed':
-    '{count} berichten zijn niet gelukt. De andere berichten staan er gewoon.',
-  'publish.results.failed.one':
-    'Eén bericht is niet gelukt. De andere berichten staan er gewoon.',
-  'publish.results.all_failed': 'Het is niet gelukt. Kijk per bericht wat je kunt doen.',
+  'publish.results.failed': '{count} berichten vragen je aandacht. De andere zijn gelukt.',
+  'publish.results.failed.one': 'Eén bericht vraagt je aandacht. De andere zijn gelukt.',
+  'publish.results.all_failed': 'Niet gelukt of onduidelijk. Kijk per bericht wat je kunt doen.',
   'publish.results.calendar': 'Bekijk in de kalender',
   'publish.results.next': 'Nieuw bericht klaarzetten',
 
-  'publish.status.pending': 'Uploaden',
+  'publish.status.pending': 'Bezig',
   'publish.status.uploaded': 'Bericht maken',
   'publish.status.draft': 'Concept',
   'publish.status.scheduled': 'Ingepland',
@@ -207,7 +207,7 @@ const publish = {
   'publish.status.published': 'Geplaatst',
   'publish.status.failed': 'Mislukt',
   'publish.status.unknown_outcome': 'Onduidelijk',
-  'publish.post.progress': 'Uploaden voor {channel}',
+  'publish.post.progress': 'Bezig met {channel}',
   'publish.post.draft': 'Staat als concept in Postiz. Er is niets online geplaatst.',
   'publish.post.scheduled': 'Gaat online op {moment}',
   'publish.post.sent':
@@ -247,6 +247,7 @@ const publish = {
     'Het geplande moment is voorbij. Het bericht gaat daarom direct online op {channel}.',
   'publish.risk.now.text':
     'Je wilde dit bericht eerder direct plaatsen. Als je doorgaat, komt het nu alsnog online op {channel}.',
+  'publish.post.prepare_again': 'Clip opnieuw klaarzetten',
   'publish.post.show_other':
     'Bekijk het andere bericht',
   'publish.delete.title': 'Bericht verwijderen?',
@@ -293,10 +294,7 @@ const publish = {
   'publish.error.busy': 'Dit bericht wordt net verstuurd. Wacht tot dat klaar is.',
   'publish.error.internal':
     'Er ging iets mis in de app voordat het bericht was verstuurd. Er is niets geplaatst.',
-  'publish.error.already_published':
-    'Dit bericht staat intussen online. Je kunt het alleen nog op het platform zelf verwijderen.',
-  'publish.error.duplicate':
-    'Deze clip staat al klaar voor dit kanaal of wordt net verstuurd. Daarom versturen we dit bericht niet nog eens.',
+  'publish.error.validation_failed': 'Dit bericht kan zo niet opnieuw worden verstuurd.',
 }
 
 export default publish

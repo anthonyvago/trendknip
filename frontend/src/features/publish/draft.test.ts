@@ -50,24 +50,21 @@ it('shares one text, except on a channel with its own', () => {
   const items = toItems(draft, posts)
   expect(items[0]).toMatchObject({ title: 'Titel', settings: { type: 'private' } })
   expect(items[1]).not.toHaveProperty('title')
-  expect(items[1]).not.toHaveProperty('attribution')
 })
 
-it('replaces the suggested attribution when the user edits it', () => {
-  const build = (attribution: Record<string, string>) => {
-    const draft = { ...EMPTY_DRAFT, attribution }
-    const posts = buildPosts(draft, [clip('1', 'creative_commons')], [tiktok], { '1': suggestion })
-    return toItems(draft, posts)[0]!
-  }
-  expect(build({})).toMatchObject({
-    content: 'Voorstel.\n\nBron: Maker\n\n#a #b #c',
-    attribution: 'Bron: Maker',
-  })
-  expect(build({ '1': 'Van: Maker' })).toMatchObject({
-    content: 'Voorstel.\n\nVan: Maker\n\n#a #b #c',
-    attribution: 'Van: Maker',
-  })
-  expect(build({ '1': '' })).toMatchObject({ content: 'Voorstel.\n\n#a #b #c', attribution: '' })
+it('keeps the agreed attribution, once, whatever the user writes', () => {
+  const contentOf = (draft: Partial<typeof EMPTY_DRAFT>, from: Suggestion | undefined) =>
+    buildPosts({ ...EMPTY_DRAFT, ...draft }, [clip('1', 'creative_commons')], [tiktok], {
+      '1': from,
+    })[0]!.content
+  expect(contentOf({}, suggestion)).toBe('Voorstel.\n\nBron: Maker\n\n#a #b #c')
+  expect(contentOf({ attribution: { '1': 'Iets anders' } }, suggestion)).toContain('Bron: Maker')
+  const written = { '1': { title: '', content: 'Zelf.', hashtags: '' } }
+  expect(contentOf({ shared: written }, suggestion)).toBe('Zelf.\n\nBron: Maker')
+  // Nothing agreed: what the user adds is used.
+  expect(contentOf({ shared: written, attribution: { '1': 'Met dank' } }, undefined)).toBe(
+    'Zelf.\n\nMet dank',
+  )
 })
 
 it('starts with nobody else able to see or change anything', () => {

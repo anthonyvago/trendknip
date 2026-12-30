@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -9,9 +10,10 @@ from typing import Any
 from fake_postiz import FakePostiz
 
 from trendknip import config, paths
-from trendknip.db import store
-from trendknip.db.models import Clip, Export, Job, Source, new_id, utcnow
+from trendknip.db import rights_store, store
+from trendknip.db.models import Clip, ClipEdit, Export, Job, Source, new_id, utcnow
 from trendknip.db.rights_store import Rights
+from trendknip.jobs import exports as export_jobs
 
 YOUTUBE = {"integration_id": "ch-youtube", "title": "Een titel", "settings": {"type": "public"}}
 INSTAGRAM = {"integration_id": "ch-instagram", "settings": {"post_type": "post"}}
@@ -37,8 +39,30 @@ def use_server(url: str) -> None:
     config.save(settings)
 
 
-def make_clip(*, exported: bool = True, size: int = 1000, **values: Any) -> Clip:
-    source = store.create_source(Source(id=new_id(), type="upload", path="video.mp4"))
+def look_of(clip: Clip, edit: ClipEdit | None) -> str:
+    """Everything that is visible in an export, like the fingerprint of the real module."""
+    words = sorted(edit.word_edits.items()) if edit else []
+    return repr((clip.start_s, clip.end_s, words))
+
+
+def is_current(export: Export, clip: Clip, edit: ClipEdit) -> bool:
+    return Path(f"{export.path}.look").read_text() == look_of(clip, edit)
+
+
+def stand_ins(replace: Callable[[object, str, object], None]) -> None:
+    """The parts of other phases that publishing needs. Every source is the user's own."""
+    replace(rights_store, "get", lambda _: rights())
+    replace(export_jobs, "is_current", is_current)
+    replace(export_jobs, "render_clip", add_export)
+
+
+def make_clip(
+    *, exported: bool = True, source_kept: bool = True, size: int = 1000, **values: Any
+) -> Clip:
+    video = paths.media_dir() / f"{new_id()}.mp4"
+    if source_kept:
+        write_video(video, 1000)
+    source = store.create_source(Source(id=new_id(), type="upload", path=str(video)))
     job = store.create_job(Job(id=new_id(), source_id=source.id, status="done"))
     clip = Clip(
         **{
@@ -57,16 +81,19 @@ def make_clip(*, exported: bool = True, size: int = 1000, **values: Any) -> Clip
     return clip
 
 
-def add_export(clip_id: str, *, size: int = 1000, created_at: str | None = None) -> Export:
+def add_export(clip_id: str, *, size: int = 1000) -> Export:
     file = paths.exports_dir() / f"{new_id()}.mp4"
     write_video(file, size)
+    clip = store.get_clip(clip_id)
+    assert clip is not None
+    look = look_of(clip, store.get_clip_edit(clip_id))
+    Path(f"{file}.look").write_text(look)
     return store.create_export(
         Export(
             id=new_id(),
             clip_id=clip_id,
             path=str(file),
             size_bytes=size,
-            created_at=created_at or utcnow(),
         )
     )
 

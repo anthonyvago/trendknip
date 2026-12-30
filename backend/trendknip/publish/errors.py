@@ -21,6 +21,7 @@ class PublishError(Exception):
         retry_after_s: int | None = None,
         retry_at: datetime | None = None,
         quote: str | None = None,
+        publication_id: str | None = None,
     ) -> None:
         super().__init__(message)
         self.code = code
@@ -29,3 +30,5 @@ class PublishError(Exception):
         self.retry_after_s = retry_after_s
         self.retry_at = retry_at
         self.quote = quote
+        #: The publication this is about, for ``duplicate`` and ``already_published``.
+        self.publication_id = publication_id

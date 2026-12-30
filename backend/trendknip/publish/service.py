@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-import threading
-from dataclasses import replace
+from collections.abc import Collection, Iterator
+from contextlib import contextmanager
+from datetime import UTC, datetime, timedelta
 
 from ..db import publish_store, store
 from ..db.models import new_id
@@ -12,9 +13,21 @@ from . import exports, matching
 from .client import PostizClient, RemoteChannel, RemotePost
 from .connection import connect
 from .errors import PublishError
-from .remote import adopt, refresh
+from .providers import PROVIDERS
+from .refresh import refresh
+from .remote import adopt
 from .sender import claimed_ids, sender
-from .validation import Problem, PublishRequest, find_problems, in_past
+from .validation import (
+    Problem,
+    PublishItem,
+    PublishRequest,
+    content_problems,
+    find_problems,
+    in_past,
+)
+
+#: "Post now" means now. Later than this, the user has to say so again.
+NOW_IS_OVER = timedelta(minutes=10)
 
 
 class ValidationFailed(Exception):
@@ -23,14 +36,8 @@ class ValidationFailed(Exception):
         self.problems = problems
 
 
-#: Two requests at the same time must not both pass the check for duplicates, and
-#: two retries must not both send.
-_one_at_a_time = threading.Lock()
-
-
 def channels() -> list[RemoteChannel]:
-    with connect() as client:
-        return client.channels()
+    return connect().channels()
 
 
 def publish(request: PublishRequest) -> list[Publication]:
@@ -38,148 +45,230 @@ def publish(request: PublishRequest) -> list[Publication]:
         raise PublishError("not_confirmed", "Posting right away needs a confirmation.")
     by_id = {channel.id: channel for channel in channels()}
 
-    with _one_at_a_time:
+    with sender.lock:
         problems = find_problems(request, list(by_id.values()))
         if problems:
             raise ValidationFailed(problems)
 
         batch_id = new_id()
-        publications = []
-        for item in request.items:
-            clip = store.get_clip(item.clip_id)
-            export = exports.current(item.clip_id)
-            channel = by_id[item.integration_id]
-            publications.append(
-                Publication(
-                    id=new_id(),
-                    batch_id=batch_id,
-                    clip_id=item.clip_id,
-                    clip_title=clip.title if clip else "",
-                    export_id=export.id if export else "",
-                    integration_id=channel.id,
-                    channel_name=channel.name,
-                    provider=channel.identifier,
-                    mode=request.mode,
-                    content=item.content,
-                    title=item.title.strip(),
-                    settings=item.settings,
-                    own_contribution=request.own_contribution.strip(),
-                    scheduled_at=request.moment(),
-                )
-            )
+        publications = [
+            _publication(request, item, by_id[item.integration_id], batch_id)
+            for item in request.items
+        ]
         publish_store.create(publications)
-        sender.submit([publication.id for publication in publications])
+        ids = [publication.id for publication in publications]
+        sender.claim(ids)
+        sender.start(ids)
     return publications
 
 
-def retry(publication_id: str, *, confirmed: bool = False) -> Publication:
+def _publication(
+    request: PublishRequest, item: PublishItem, channel: RemoteChannel, batch_id: str
+) -> Publication:
+    clip = store.get_clip(item.clip_id)
+    export = exports.current(clip) if clip else None
+    return Publication(
+        id=new_id(),
+        batch_id=batch_id,
+        clip_id=item.clip_id,
+        clip_title=clip.title if clip else "",
+        export_id=export.id if export else "",
+        integration_id=channel.id,
+        channel_name=channel.name,
+        provider=channel.identifier,
+        mode=request.mode,
+        content=item.content,
+        title=item.title.strip(),
+        settings={name: item.settings[name] for name in PROVIDERS[channel.identifier].required},
+        own_contribution=request.own_contribution.strip(),
+        scheduled_at=request.moment(),
+    )
+
+
+def retry(publication_id: str, accept: Collection[str] = ()) -> Publication:
     """Continue at the step that failed, without ever posting twice.
 
-    ``confirmed`` accepts the two things only the user can decide: posting while a
-    first attempt may have worked, and posting now when the planned time passed.
+    Some risks only the user can take. Each has a code, and is raised as an error
+    until that code is in ``accept``.
     """
-    with _one_at_a_time:
-        publication = _idle(publication_id)
+    with _claimed(publication_id) as claim:
+        publication = get(publication_id)
         if publication.status != "failed":
             raise PublishError("not_failed", "Only a failed publication can be retried.")
+        _refuse_duplicate(publication)
 
-        existing = None
+        client = connect()
+        refused_post = None
         if _may_exist(publication):
-            existing = _look_again(publication, confirmed=confirmed)
+            refused_post = _look_again(client, publication, accept)
             publication = get(publication_id)
             if publication.status != "failed":
                 return publication
 
+        _check_again(client, publication)
         mode, scheduled_at = publication.mode, publication.scheduled_at
         if mode == "schedule" and scheduled_at is not None and in_past(scheduled_at):
-            if not confirmed:
-                raise PublishError("date_in_past", "The planned time has passed.")
+            _require("date_in_past", accept, "The planned time has passed.")
             mode, scheduled_at = "now", None
+        elif mode == "now" and _is_long_ago(publication.failed_at):
+            _require("not_confirmed", accept, "This was meant to be posted a while ago.")
 
-        if existing is not None:
-            with connect() as client:
-                _delete_remote(client, publication, existing.id)
-        publish_store.update(
-            publication_id,
-            status="uploaded" if publication.media_id else "pending",
-            mode=mode,
-            scheduled_at=scheduled_at,
-            create_started_at=None,
-            remote_post_id=None,
-            remote_url=None,
-            error_code=None,
-            error=None,
-            retry_at=None,
-        )
-        sender.submit([publication_id])
+        if refused_post is not None:
+            _delete_remote(client, publication, refused_post)
+        with sender.lock:
+            # Asking Postiz took a while, and the clip can be published again since.
+            _refuse_duplicate(publication)
+            publish_store.update(
+                publication_id,
+                status="uploaded" if publication.media_id else "pending",
+                mode=mode,
+                scheduled_at=scheduled_at,
+                create_started_at=None,
+                remote_post_id=None,
+                remote_url=None,
+                error_code=None,
+                error=None,
+                retry_at=None,
+                failed_at=None,
+            )
+            claim.hand_over()
+            sender.start([publication_id])
         return get(publication_id)
+
+
+def _refuse_duplicate(publication: Publication) -> None:
+    with sender.lock:
+        for other in publish_store.list_for_clip(publication.clip_id, publication.integration_id):
+            open_or_done = (
+                other.status != "failed"
+                or other.error_code == "unknown_outcome"
+                or sender.is_active(other.id)
+            )
+            if other.id != publication.id and open_or_done:
+                raise PublishError(
+                    "duplicate",
+                    "Another publication of this clip goes to the same channel.",
+                    publication_id=other.id,
+                )
 
 
 def _may_exist(publication: Publication) -> bool:
     return publication.remote_post_id is not None or publication.outcome_unknown
 
 
-def _look_again(publication: Publication, *, confirmed: bool) -> RemotePost | None:
+def _look_again(
+    client: PostizClient, publication: Publication, accept: Collection[str]
+) -> RemotePost | None:
     """Look for the post in Postiz and take over its state.
 
     None means it can be created. A post in the state ERROR can be replaced.
     """
     try:
-        with connect() as client:
-            post = matching.look_up(client, publication, claimed_ids())
+        post = matching.look_up(client, publication, claimed_ids())
     except PublishError as exc:
-        if confirmed and exc.code in ("unknown_outcome", "postiz_error"):
+        if exc.code == "unknown_outcome" and exc.code in accept:
             return None
         raise
     if post is None:
+        if publication.remote_post_id is not None:
+            _require("remote_missing", accept, "The post is no longer in Postiz.")
         return None
     adopt(publication, post)
-    if get(publication.id).error_code == "unknown_outcome" and not confirmed:
-        raise PublishError("unknown_outcome", "The platform did not confirm the post.")
+    if get(publication.id).error_code == "unknown_outcome":
+        _require("unknown_outcome", accept, "The platform did not confirm the post.")
     return post
 
 
-def remove(publication_id: str, *, confirmed: bool = False) -> None:
-    """Remove a publication, and its post in Postiz when that is not online yet.
+def _check_again(client: PostizClient, publication: Publication) -> None:
+    """The clip, the rights, and the channel can have changed since publishing."""
+    request = PublishRequest.model_construct(
+        mode=publication.mode,
+        own_contribution=publication.own_contribution,
+        items=[
+            PublishItem.model_construct(
+                clip_id=publication.clip_id,
+                integration_id=publication.integration_id,
+                content=publication.content,
+                title=publication.title,
+                settings=publication.settings,
+            )
+        ],
+    )
+    problems = content_problems(request, client.channels())
+    if _export_changed(publication):
+        problems.append(Problem(index=0, field="clip_id", code="export_changed"))
+    if problems:
+        raise ValidationFailed(problems)
 
-    ``confirmed`` removes it here even when Postiz cannot be asked.
+
+def _export_changed(publication: Publication) -> bool:
+    """Whether the video the user chose is gone, or no longer shows the clip."""
+    if not publication.export_id:
+        return False
+    export = store.get_export(publication.export_id)
+    clip = store.get_clip(publication.clip_id)
+    if publication.media_id is None and (export is None or not exports.is_intact(export)):
+        return True
+    return export is not None and clip is not None and not exports.is_current(export, clip)
+
+
+def _is_long_ago(moment: str | None) -> bool:
+    return moment is None or datetime.fromisoformat(moment) < datetime.now(UTC) - NOW_IS_OVER
+
+
+def _require(code: str, accept: Collection[str], message: str) -> None:
+    if code not in accept:
+        raise PublishError(code, message)
+
+
+def remove(publication_id: str, *, local_only: bool = False) -> None:
+    """Remove a publication and its post in Postiz, unless that post is online.
+
+    ``local_only`` never contacts Postiz.
     """
-    with _one_at_a_time:
-        publication = _idle(publication_id)
-        if publication.status != "published" and _may_exist(publication):
-            try:
+    with _claimed(publication_id):
+        publication = get(publication_id)
+        if not local_only:
+            if publication.status != "published" and _may_exist(publication):
                 _remove_remote(publication)
-            except PublishError:
-                if not confirmed:
-                    raise
+            _refuse_published(publication_id)
         publish_store.delete(publication_id)
 
 
 def _remove_remote(publication: Publication) -> None:
-    with connect() as client:
-        post_id = publication.remote_post_id
-        if post_id is None:
-            post = matching.look_up(client, publication, claimed_ids())
-            if post is None:
-                return
-            post_id = post.id
-        _delete_remote(client, publication, post_id)
+    client = connect()
+    post = matching.look_up(client, publication, claimed_ids())
+    if post is None:
+        return
+    # What we knew can be old: the post may be online by now.
+    adopt(publication, post)
+    _refuse_published(publication.id)
+    _delete_remote(client, publication, post)
 
 
-def _delete_remote(client: PostizClient, publication: Publication, post_id: str) -> None:
+def _refuse_published(publication_id: str) -> None:
+    if get(publication_id).status == "published":
+        raise PublishError(
+            "already_published", "This post is already online.", publication_id=publication_id
+        )
+
+
+def _delete_remote(client: PostizClient, publication: Publication, post: RemotePost) -> None:
     try:
-        client.delete_post(post_id)
+        client.delete_post(post.id)
     except PublishError:
         # Postiz also answers with an error when the post is already gone.
-        known = replace(publication, remote_post_id=post_id)
-        if matching.look_up(client, known, ()) is not None:
+        if any(p.id == post.id for p in matching.fetch_posts(client, [publication])):
             raise
 
 
-def calendar(start: str | None, end: str | None, *, ask_postiz: bool) -> list[Publication]:
-    if ask_postiz:
-        with _one_at_a_time, connect() as client:
-            refresh(client)
+def ask_postiz() -> None:
+    refresh(connect())
+
+
+def calendar(start: str | None, end: str | None) -> list[Publication]:
+    for publication in publish_store.list_between(start, end):
+        _recover(publication)
     return publish_store.list_between(start, end)
 
 
@@ -187,11 +276,43 @@ def get(publication_id: str) -> Publication:
     publication = publish_store.get(publication_id)
     if publication is None:
         raise PublishError("not_found", "There is no such publication.")
+    if _recover(publication):
+        return get(publication_id)
     return publication
 
 
-def _idle(publication_id: str) -> Publication:
-    publication = get(publication_id)
-    if publication.sending or sender.is_active(publication_id):
-        raise PublishError("busy", "This publication is being sent.")
-    return publication
+def _recover(publication: Publication) -> bool:
+    """Free a publication that nothing works on although it says so."""
+    if not publication.sending:
+        return False
+    with sender.lock:
+        if sender.is_active(publication.id):
+            return False
+        # Finished in the meantime: then this changes nothing.
+        publish_store.fail_interrupted(publication.id)
+    return True
+
+
+class _Claim:
+    def __init__(self) -> None:
+        self.handed_over = False
+
+    def hand_over(self) -> None:
+        """Leave the release to the sender."""
+        self.handed_over = True
+
+
+@contextmanager
+def _claimed(publication_id: str) -> Iterator[_Claim]:
+    """Keep every other action away from a publication, without waiting for one."""
+    with sender.lock:
+        if sender.is_active(publication_id):
+            raise PublishError("busy", "This publication is being sent or removed.")
+        get(publication_id)
+        sender.claim([publication_id])
+    claim = _Claim()
+    try:
+        yield claim
+    finally:
+        if not claim.handed_over:
+            sender.release(publication_id)

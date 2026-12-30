@@ -13,6 +13,7 @@ import { formatDuration } from '../../app/format'
 import { Button, Card, TextInput } from '../../components/ui'
 import { useI18n } from '../../i18n'
 import {
+  agreedAttribution,
   isFromOthers,
   platformName,
   sharedText,
@@ -231,6 +232,42 @@ function ChannelText({
   )
 }
 
+/** The agreed credit is fixed. Without one, the user can still name the maker. */
+function Attribution({
+  clip,
+  agreed,
+  added,
+  onChange,
+  problem,
+}: {
+  clip: ApprovedClip
+  agreed: string
+  added: string
+  onChange: (text: string) => void
+  problem: string | undefined
+}) {
+  const { t } = useI18n()
+  const fixed = agreed !== '' || clip.rights?.basis === 'creative_commons'
+  return (
+    <CheckedField
+      label={t('publish.attribution')}
+      help={t(fixed ? 'publish.attribution.fixed' : 'publish.attribution.optional')}
+      error={problem}
+    >
+      {(control) => (
+        <TextArea
+          {...control}
+          rows={2}
+          readOnly={fixed}
+          className="read-only:border-dashed"
+          value={agreed || added}
+          onChange={(event) => onChange(event.target.value)}
+        />
+      )}
+    </CheckedField>
+  )
+}
+
 /** Everything that is written for one clip. */
 export function ClipTexts({
   clip,
@@ -308,29 +345,15 @@ export function ClipTexts({
           </div>
         )}
         {isFromOthers(clip) && (
-          <CheckedField
-            label={t('publish.attribution')}
-            help={t(
-              clip.rights?.basis === 'creative_commons'
-                ? 'publish.attribution.cc'
-                : 'publish.attribution.permission',
-            )}
-            error={attributionProblem && problemText(attributionProblem)}
-          >
-            {(control) => (
-              <TextArea
-                {...control}
-                rows={2}
-                required={clip.rights?.basis === 'creative_commons'}
-                value={posts[0]?.attribution ?? ''}
-                onChange={(event) =>
-                  update(({ attribution }) => ({
-                    attribution: { ...attribution, [clip.id]: event.target.value },
-                  }))
-                }
-              />
-            )}
-          </CheckedField>
+          <Attribution
+            clip={clip}
+            agreed={agreedAttribution(clip, suggestion)}
+            added={draft.attribution[clip.id] ?? ''}
+            onChange={(text) =>
+              update(({ attribution }) => ({ attribution: { ...attribution, [clip.id]: text } }))
+            }
+            problem={attributionProblem && problemText(attributionProblem)}
+          />
         )}
         <div>
           <h4 className="text-sm font-semibold">{t('publish.texts.per_channel')}</h4>

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 
 import { openExternal } from '../../api/bridge'
 import { ApiError } from '../../api/client'
@@ -9,6 +9,7 @@ import {
   useDeletePublication,
   useRefreshStatus,
   useRetryPublication,
+  type Problem,
   type Publication,
 } from '../../api/publish'
 import { Button, Dialog, ProgressBar } from '../../components/ui'
@@ -16,6 +17,7 @@ import { useI18n, type MessageKey } from '../../i18n'
 import { addDays, dayKey, formatMoment } from './dates'
 import { platformName } from './draft'
 import { PublishError, usePublishErrorText } from './parts'
+import { useProblemText } from './problems'
 
 const isUnknown = ({ status, error_code: code }: Publication) =>
   status === 'failed' && code === 'unknown_outcome'
@@ -180,11 +182,12 @@ function ShowOther({ id }: { id: string }) {
 /** Tries again. The backend names every risk, and each needs its own answer. */
 function RetryButton({ publication, label }: { publication: Publication; label: MessageKey }) {
   const { t } = useI18n()
+  const problemText = useProblemText()
   const retry = useRetryPublication()
   const code = codeOf(retry.error)
   const risk = RISKS[code]
   const accepted = retry.variables?.accept ?? []
-  const other = retry.error instanceof ApiError ? retry.error.data.publication_id : null
+  const details = retry.error instanceof ApiError ? retry.error.data : {}
   return (
     <>
       <Button
@@ -217,7 +220,23 @@ function RetryButton({ publication, label }: { publication: Publication; label: 
         </Dialog>
       ) : (
         <PublishError error={retry.error}>
-          {typeof other === 'string' && <ShowOther id={other} />}
+          {typeof details.publication_id === 'string' && (
+            <ShowOther id={details.publication_id} />
+          )}
+          {code === 'validation_failed' && (
+            <>
+              <ul className="grid basis-full list-disc gap-1 pl-4">
+                {(details.problems as Problem[]).map((problem) => (
+                  <li key={problem.field + problem.code}>
+                    {problemText(problem, publication.channel_name)}
+                  </li>
+                ))}
+              </ul>
+              <Link to={`/publish?clips=${publication.clip_id}`} className="btn btn-secondary">
+                {t('publish.post.prepare_again')}
+              </Link>
+            </>
+          )}
         </PublishError>
       )}
     </>

@@ -4,8 +4,11 @@ from __future__ import annotations
 
 import json
 import os
+import sqlite3
 import subprocess
 import sys
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -23,11 +26,11 @@ from publish_fixtures import (
     request,
 )
 
-from trendknip import db, paths
-from trendknip.db import publish_store, store
+from trendknip import config, db, paths
+from trendknip.db import publish_store, rights_store, store
 from trendknip.db.models import Clip
 from trendknip.db.publish_store import Publication
-from trendknip.publish import exports, matching, service
+from trendknip.publish import matching, refresh, service
 from trendknip.publish.errors import PublishError
 from trendknip.publish.sender import Sender, sender
 from trendknip.publish.validation import PublishRequest
@@ -42,8 +45,8 @@ def send(clip: Clip, *channels: dict[str, Any], **options: Any) -> list[Publicat
     return [service.get(p.id) for p in created]
 
 
-def retry(publication: Publication, *, confirmed: bool = False) -> Publication:
-    service.retry(publication.id, confirmed=confirmed)
+def retry(publication: Publication, *accept: str) -> Publication:
+    service.retry(publication.id, accept)
     sender.wait()
     return service.get(publication.id)
 
@@ -112,10 +115,7 @@ class TestSending:
         assert fake_postiz.count("POST /upload") == 1
         assert one_per_channel(fake_postiz)
 
-    def test_clips_without_export_are_rendered_first(
-        self, fake_postiz: FakePostiz, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        monkeypatch.setattr(exports, "render", add_export)
+    def test_clips_without_export_are_rendered_first(self, fake_postiz: FakePostiz) -> None:
         clips = [make_clip(exported=False), make_clip(exported=False)]
         payload = request(clips[0], YOUTUBE, INSTAGRAM)
         payload["items"] += request(clips[1], YOUTUBE)["items"]
@@ -140,8 +140,8 @@ class TestSending:
         assert refused(service.retry, failed.id) == "date_in_past"
         assert fake_postiz.posts == []
 
-        # Confirmed: it goes out now.
-        sent = retry(failed, confirmed=True)
+        # Accepted: it goes out now.
+        sent = retry(failed, "date_in_past")
         assert (sent.mode, sent.scheduled_at, sent.status) == ("now", None, "scheduled")
 
     def test_records_survive_the_clean_up_of_the_clip(self, fake_postiz: FakePostiz) -> None:
@@ -198,7 +198,7 @@ class TestNeverTwice:
 
         # Still no answer: not sent, not even when the user insists.
         assert refused(service.retry, sent.id) == "unreachable"
-        assert refused(service.retry, sent.id, confirmed=True) == "unreachable"
+        assert refused(service.retry, sent.id, ["unknown_outcome"]) == "unreachable"
 
         assert retry(sent).status == "draft"
         assert len(fake_postiz.posts) == 1
@@ -253,11 +253,12 @@ class TestNeverTwice:
     def test_a_post_deleted_in_postiz_can_be_made_again(self, fake_postiz: FakePostiz) -> None:
         [sent] = send(make_clip())
         fake_postiz.posts.clear()
-        service.calendar(None, None, ask_postiz=True)
+        service.ask_postiz()
         gone = service.get(sent.id)
         assert (gone.status, gone.error_code) == ("failed", "remote_missing")
 
-        assert retry(gone).status == "draft"
+        assert refused(service.retry, gone.id) == "remote_missing"
+        assert retry(gone, "remote_missing").status == "draft"
         assert len(fake_postiz.posts) == 1
 
     def test_another_account_does_not_make_posts_look_absent(self, fake_postiz: FakePostiz) -> None:
@@ -269,7 +270,7 @@ class TestNeverTwice:
 
         assert refused(service.retry, sent.id) == "unknown_outcome"
         assert refused(service.remove, scheduled.id) == "unknown_outcome"
-        service.calendar(None, None, ask_postiz=True)
+        service.ask_postiz()
         assert service.get(scheduled.id).status == "scheduled"
 
         fake_postiz.channels = channels
@@ -289,7 +290,7 @@ def test_a_request_that_may_still_be_running_is_not_repeated(fake_postiz: FakePo
     assert sent.error_code == "unknown_outcome"
     assert refused(service.retry, sent.id) == "unknown_outcome"
 
-    assert retry(sent, confirmed=True).status == "draft"
+    assert retry(sent, "unknown_outcome").status == "draft"
     assert len(fake_postiz.posts) == 1
 
 
@@ -363,25 +364,33 @@ class TestRetry:
     def test_a_post_the_platform_refused_is_replaced(self, fake_postiz: FakePostiz) -> None:
         [sent] = send(make_clip())
         fake_postiz.posts[0] |= {"state": "ERROR", "error": "Video too short"}
-        service.calendar(None, None, ask_postiz=True)
+        service.ask_postiz()
         failed = service.get(sent.id)
         assert (failed.error_code, failed.error) == ("platform_failed", "Video too short")
 
         assert retry(failed).status == "draft"
         assert [post["state"] for post in fake_postiz.posts] == ["DRAFT"]
 
-    def test_a_post_that_may_be_online_needs_a_confirmation(self, fake_postiz: FakePostiz) -> None:
+    @pytest.mark.parametrize(
+        "error",
+        [
+            None,
+            "",
+            "Your post was sent to Tiktok, but we couldn't confirm it was published.",
+            "We couldn't post to Tiktok because your x channel needs to be reconnected.",
+        ],
+    )
+    def test_a_post_that_may_be_online_needs_a_confirmation(
+        self, fake_postiz: FakePostiz, error: str | None
+    ) -> None:
         [sent] = send(make_clip())
-        fake_postiz.posts[0] |= {
-            "state": "ERROR",
-            "error": "Your post was sent to Tiktok, but we couldn't confirm it was published.",
-        }
-        service.calendar(None, None, ask_postiz=True)
+        fake_postiz.posts[0] |= {"state": "ERROR", "error": error}
+        service.ask_postiz()
         assert service.get(sent.id).error_code == "unknown_outcome"
 
         assert refused(service.retry, sent.id) == "unknown_outcome"
         assert len(fake_postiz.posts) == 1
-        assert retry(sent, confirmed=True).status == "draft"
+        assert retry(sent, "unknown_outcome").status == "draft"
 
     def test_only_after_a_failure(self, fake_postiz: FakePostiz) -> None:
         [sent] = send(make_clip())
@@ -391,10 +400,156 @@ class TestRetry:
 
     def test_not_while_sending(self, fake_postiz: FakePostiz) -> None:
         [sent] = send(make_clip())
-        publish_store.update(sent.id, status="pending")
+        sender.claim([sent.id])
 
         assert refused(service.retry, sent.id) == "busy"
         assert refused(service.remove, sent.id) == "busy"
+        assert refused(service.remove, sent.id, local_only=True) == "busy"
+        sender.release(sent.id)
+
+    def test_a_stranded_publication_can_be_retried(self, fake_postiz: FakePostiz) -> None:
+        [sent] = send(make_clip())
+        fake_postiz.posts.clear()
+        publish_store.update(sent.id, status="pending", remote_post_id=None, create_started_at=None)
+
+        assert service.get(sent.id).error_code == "interrupted"
+        assert retry(sent).status == "draft"
+
+    def test_not_when_the_clip_was_published_again(self, fake_postiz: FakePostiz) -> None:
+        clip = make_clip()
+        fake_postiz.answer("POST /posts", 400, {"message": "x"}, phase="received")
+        [failed] = send(clip, mode="now")
+        [again] = send(clip, mode="now")
+
+        with pytest.raises(PublishError) as error:
+            service.retry(failed.id, ["unknown_outcome", "remote_missing", "not_confirmed"])
+
+        assert (error.value.code, error.value.publication_id) == ("duplicate", again.id)
+        assert len(fake_postiz.posts) == 1
+
+    def test_published_again_while_the_retry_asks_postiz(self, fake_postiz: FakePostiz) -> None:
+        clip = make_clip()
+        fake_postiz.answer("POST /posts", 400, {"message": "x"}, phase="received")
+        [failed] = send(clip, mode="now")
+        real = service.content_problems
+        others: list[Publication] = []
+
+        def slow(*args: Any) -> Any:
+            if not others:
+                others.extend(service.publish(PublishRequest(**request(clip, mode="now"))))
+            return real(*args)
+
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(service, "content_problems", slow)
+            assert refused(service.retry, failed.id) == "duplicate"
+        sender.wait()
+        assert len(fake_postiz.posts) == 1
+
+    def test_many_retries_at_once_send_once(self, fake_postiz: FakePostiz) -> None:
+        fake_postiz.answer("POST /posts", 400, {"message": "x"}, phase="received")
+        [failed] = send(make_clip())
+
+        def attempt(_: int) -> str:
+            try:
+                service.retry(failed.id)
+            except PublishError as exc:
+                return exc.code
+            return "sent"
+
+        with ThreadPoolExecutor(8) as pool:
+            answers = Counter(pool.map(attempt, range(8)))
+        sender.wait()
+
+        assert answers["sent"] == 1
+        assert set(answers) <= {"sent", "busy", "not_failed"}
+        assert len(fake_postiz.posts) == 1
+
+    def test_each_risk_is_asked_separately(self, fake_postiz: FakePostiz) -> None:
+        fake_postiz.cut("POST /posts", "received")
+        [sent] = send(make_clip(), mode="schedule")
+        publish_store.update(sent.id, scheduled_at=later(hours=-20))
+
+        assert refused(service.retry, sent.id) == "unknown_outcome"
+        assert refused(service.retry, sent.id, ["unknown_outcome"]) == "date_in_past"
+        assert refused(service.retry, sent.id, ["date_in_past"]) == "unknown_outcome"
+        assert fake_postiz.posts == []
+
+        assert retry(sent, "unknown_outcome", "date_in_past").mode == "now"
+
+    def test_now_from_days_ago_needs_a_new_confirmation(self, fake_postiz: FakePostiz) -> None:
+        fake_postiz.cut("POST /upload", "received")
+        [sent] = send(make_clip(), mode="now")
+        publish_store.update(sent.id, failed_at=later(minutes=-11))
+
+        assert refused(service.retry, sent.id) == "not_confirmed"
+        assert retry(sent, "not_confirmed").status == "scheduled"
+
+    def test_an_interrupted_now_counts_from_its_start(self) -> None:
+        [sent] = send(make_clip(), mode="now")
+        publish_store.update(
+            sent.id,
+            status="pending",
+            created_at=later(days=-5),
+            remote_post_id=None,
+            create_started_at=None,
+        )
+
+        assert refused(service.retry, sent.id) == "not_confirmed"
+
+    @pytest.fixture
+    def not_uploaded(self, fake_postiz: FakePostiz) -> tuple[Clip, Publication]:
+        clip = make_clip()
+        fake_postiz.answer("POST /upload", 500, {}, phase="received")
+        [failed] = send(clip)
+        return clip, failed
+
+    def test_checks_the_clip_and_the_rights_again(
+        self, not_uploaded: tuple[Clip, Publication], monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        clip, failed = not_uploaded
+        store.update_clip(clip.id, status="discarded")
+        monkeypatch.setattr(rights_store, "get", lambda _: None)
+
+        assert retry_problems(failed) == ["clip_not_approved", "rights_required"]
+
+    def test_checks_the_channel_again(
+        self, fake_postiz: FakePostiz, not_uploaded: tuple[Clip, Publication]
+    ) -> None:
+        fake_postiz.channels[3]["disabled"] = True
+
+        assert retry_problems(not_uploaded[1]) == ["channel_disabled"]
+
+    @pytest.mark.parametrize("change", ["gone", "replaced", "trimmed"])
+    def test_does_not_send_another_video_than_was_chosen(
+        self, fake_postiz: FakePostiz, not_uploaded: tuple[Clip, Publication], change: str
+    ) -> None:
+        clip, failed = not_uploaded
+        file = Path(store.list_exports(clip.id)[0].path)
+        if change == "gone":
+            file.unlink()
+        elif change == "replaced":
+            file.write_bytes(b"something else")
+        else:
+            store.update_clip(clip.id, start_s=5)
+        add_export(clip.id)
+
+        assert retry_problems(failed) == ["export_changed"]
+        assert fake_postiz.posts == []
+
+    def test_an_uploaded_video_no_longer_needs_the_file(self, fake_postiz: FakePostiz) -> None:
+        clip = make_clip()
+        fake_postiz.answer("POST /posts", 400, {"message": "x"}, phase="received")
+        [failed] = send(clip)
+        Path(store.list_exports(clip.id)[0].path).unlink()
+
+        assert retry(failed).status == "draft"
+
+
+def retry_problems(publication: Publication) -> list[str]:
+    with pytest.raises(service.ValidationFailed) as error:
+        service.retry(publication.id)
+    assert {p.index for p in error.value.problems} == {0}
+    return [p.code for p in error.value.problems]
 
 
 class TestLimit:
@@ -439,18 +594,30 @@ class TestRemove:
     def test_a_published_post_stays_online(self, fake_postiz: FakePostiz) -> None:
         [sent] = send(make_clip(), mode="now")
         fake_postiz.posts[0]["state"] = "PUBLISHED"
-        service.calendar(None, None, ask_postiz=True)
+
+        # We do not know yet that it is online.
+        assert service.get(sent.id).status == "scheduled"
+        assert refused(service.remove, sent.id) == "already_published"
+        assert service.get(sent.id).status == "published"
+        assert refused(service.remove, sent.id) == "already_published"
+        assert fake_postiz.count("DELETE /posts") == 0
+
+        service.remove(sent.id, local_only=True)
+        assert len(fake_postiz.posts) == 1
+        assert publish_store.list_all() == []
+
+    def test_already_gone_in_postiz(self, fake_postiz: FakePostiz) -> None:
+        [sent] = send(make_clip())
+        fake_postiz.posts.clear()
 
         service.remove(sent.id)
 
-        assert fake_postiz.count("DELETE /posts") == 0
         assert publish_store.list_all() == []
 
     @pytest.mark.parametrize("status", [404, 500])
-    def test_already_gone_in_postiz(self, fake_postiz: FakePostiz, status: int) -> None:
+    def test_gone_at_the_last_moment(self, fake_postiz: FakePostiz, status: int) -> None:
         [sent] = send(make_clip())
-        fake_postiz.posts.clear()
-        fake_postiz.answer("DELETE /posts", status, {"message": "Post not found"}, phase="received")
+        fake_postiz.answer("DELETE /posts", status, {"message": "Post not found"}, phase="handled")
 
         service.remove(sent.id)
 
@@ -462,8 +629,17 @@ class TestRemove:
         assert refused(service.remove, sent.id) == "postiz_error"
         assert service.get(sent.id).status == "draft"
 
-        fake_postiz.answer("DELETE /posts", 500, {}, phase="received")
-        service.remove(sent.id, confirmed=True)
+    def test_only_here_never_contacts_postiz(self, fake_postiz: FakePostiz) -> None:
+        fake_postiz.cut("POST /posts", "handled")
+        fake_postiz.cut("GET /posts", "received")
+        [sent] = send(make_clip(), mode="schedule")
+        assert sent.error_code == "unknown_outcome"
+        before = len(fake_postiz.calls)
+
+        service.remove(sent.id, local_only=True)
+
+        assert len(fake_postiz.calls) == before
+        assert len(fake_postiz.posts) == 1
         assert publish_store.list_all() == []
 
     def test_an_unknown_outcome_is_looked_up_first(
@@ -485,7 +661,7 @@ class TestRefresh:
         link = "https://youtu.be/abc"
         fake_postiz.posts[0] |= {"state": "PUBLISHED", "releaseURL": link, "publishDate": moved}
 
-        service.calendar(None, None, ask_postiz=True)
+        service.ask_postiz()
 
         now = service.get(sent.id)
         assert (now.status, now.remote_url, now.scheduled_at) == ("published", link, moved)
@@ -494,7 +670,7 @@ class TestRefresh:
         [sent] = send(make_clip())
         fake_postiz.posts[0] |= {"state": "PUBLISHED", "releaseURL": "javascript:alert(1)"}
 
-        service.calendar(None, None, ask_postiz=True)
+        service.ask_postiz()
 
         assert service.get(sent.id).remote_url is None
 
@@ -503,15 +679,87 @@ class TestRefresh:
         fake_postiz.cut("GET /posts", "received")
         [sent] = send(make_clip())
 
-        service.calendar(None, None, ask_postiz=True)
+        service.ask_postiz()
 
         found = service.get(sent.id)
         assert (found.status, found.error_code) == ("draft", None)
 
+    def test_a_post_moved_to_an_earlier_day_is_found(self, fake_postiz: FakePostiz) -> None:
+        [sent] = send(make_clip(), mode="schedule", scheduled_at=later(days=40))
+        fake_postiz.posts[0] |= {"state": "PUBLISHED", "publishDate": later(days=-8)}
+        publish_store.update(sent.id, created_at=later(days=-10))
+
+        service.ask_postiz()
+
+        assert service.get(sent.id).status == "published"
+
+    def test_a_repeating_post_keeps_its_first_date(self, fake_postiz: FakePostiz) -> None:
+        [sent] = send(make_clip(), mode="schedule")
+        fake_postiz.posts[0]["intervalInDays"] = 7
+
+        service.ask_postiz()
+
+        assert service.get(sent.id).scheduled_at == sent.scheduled_at
+
+    def test_does_not_undo_what_happened_meanwhile(
+        self, fake_postiz: FakePostiz, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        [sent] = send(make_clip())
+        real = refresh.fetch_posts
+
+        def slow(*args: Any) -> Any:
+            posts = real(*args)
+            publish_store.update(sent.id, status="failed", error_code="platform_failed")
+            return posts
+
+        monkeypatch.setattr(refresh, "fetch_posts", slow)
+        service.ask_postiz()
+
+        assert service.get(sent.id).error_code == "platform_failed"
+
     def test_asks_nothing_when_nothing_can_change(self, fake_postiz: FakePostiz) -> None:
-        service.calendar(None, None, ask_postiz=True)
+        service.ask_postiz()
 
         assert fake_postiz.count("GET /posts") == 0
+
+
+@pytest.mark.parametrize("failures", [1, 2, 3])
+def test_a_database_error_does_not_leave_anything_stuck(
+    fake_postiz: FakePostiz, monkeypatch: pytest.MonkeyPatch, failures: int
+) -> None:
+    real = publish_store.update
+    left = [failures]
+
+    def update(publication_id: str, **values: Any) -> None:
+        if left[0]:
+            left[0] -= 1
+            raise sqlite3.OperationalError("database is locked")
+        real(publication_id, **values)
+
+    monkeypatch.setattr(publish_store, "update", update)
+    sent = send(make_clip(), YOUTUBE, INSTAGRAM, LINKEDIN)
+
+    assert all(p.status in ("failed", "draft") for p in sent)
+    assert sent[-1].status == "draft"
+    for publication in sent:
+        if publication.status == "failed":
+            assert retry(publication).status == "draft"
+    assert len(fake_postiz.posts) == 3
+    assert one_per_channel(fake_postiz)
+
+
+def test_a_publication_is_only_blocked_for_the_account_that_is_full(
+    fake_postiz: FakePostiz,
+) -> None:
+    fake_postiz.limit = 0
+    [sent] = send(make_clip())
+    assert sent.error_code == "rate_limited"
+
+    fake_postiz.limit = None
+    fake_postiz.key = "another-key-0123456789"
+    config.set_secret("postiz_api_key", fake_postiz.key)
+
+    assert retry(sent).status == "draft"
 
 
 def test_every_test_channel_has_an_id() -> None:

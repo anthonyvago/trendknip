@@ -21,7 +21,7 @@ from publish_fixtures import (
 
 from trendknip.db import publish_store, rights_store, store
 from trendknip.db.models import Clip, ClipEdit
-from trendknip.publish import exports, service
+from trendknip.publish import service
 from trendknip.publish.providers import text_length
 from trendknip.publish.sender import sender
 from trendknip.publish.validation import PublishRequest, find_problems
@@ -51,29 +51,31 @@ class TestClip:
         ]
 
     def test_must_be_exported(self) -> None:
-        assert problems(make_clip(exported=False)) == [(0, "clip_id", "not_exported")]
+        assert problems(make_clip(exported=False, source_kept=False)) == [
+            (0, "clip_id", "not_exported")
+        ]
+
+    def test_is_exported_first_when_the_source_is_still_there(self) -> None:
+        assert problems(make_clip(exported=False)) == []
 
     def test_a_deleted_file_does_not_count(self) -> None:
-        clip = make_clip()
+        clip = make_clip(source_kept=False)
         Path(store.list_exports(clip.id)[0].path).unlink()
 
         assert problems(clip) == [(0, "clip_id", "not_exported")]
 
-    def test_an_export_from_before_the_last_edit_does_not_count(self) -> None:
-        clip = make_clip(exported=False)
-        add_export(clip.id, created_at=later(hours=-1))
-        assert problems(clip) == []
-
-        store.upsert_clip_edit(ClipEdit(clip_id=clip.id))
+    @pytest.mark.parametrize("change", ["trim", "words"])
+    def test_an_export_from_before_a_change_does_not_count(self, change: str) -> None:
+        clip = make_clip(source_kept=False)
+        if change == "trim":
+            store.update_clip(clip.id, start_s=10, end_s=20, user_trimmed=True)
+        else:
+            store.upsert_clip_edit(ClipEdit(clip_id=clip.id, word_edits={1: "nieuw"}))
 
         assert problems(clip) == [(0, "clip_id", "not_exported")]
 
-    def test_a_missing_export_is_fine_when_the_app_can_render(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        monkeypatch.setattr(exports, "render", add_export)
-
-        assert problems(make_clip(exported=False)) == []
+        add_export(clip.id)
+        assert problems(clip) == []
 
     def test_size_limit(self) -> None:
         assert problems(make_clip(size=1024**3 + 1)) == [(0, "clip_id", "file_too_large")]
@@ -83,7 +85,7 @@ class TestRights:
     @pytest.fixture(autouse=True)
     def _rights(self, monkeypatch: pytest.MonkeyPatch, fake_postiz: FakePostiz) -> None:
         self.current: Any = None
-        monkeypatch.setattr(rights_store, "get_rights", lambda _: self.current)
+        monkeypatch.setattr(rights_store, "get", lambda _: self.current)
 
     def test_are_required(self) -> None:
         assert problems(make_clip()) == [(0, "clip_id", "rights_required")]
@@ -95,26 +97,54 @@ class TestRights:
 
     @pytest.mark.parametrize("basis", ["permission", "creative_commons"])
     def test_material_of_others_needs_an_own_contribution(self, basis: str) -> None:
-        self.current = rights(basis)
-        channel = {**LINKEDIN, "content": f"Tekst\n\n{BY}", "attribution": BY}
+        self.current = rights(basis, BY)
+        channel = {**LINKEDIN, "content": f"Tekst\n\n{BY}"}
         missing = (-1, "own_contribution", "own_contribution_required")
 
         assert problems(make_clip(), channel) == [missing]
         assert problems(make_clip(), channel, own_contribution="  ") == [missing]
         assert problems(make_clip(), channel, own_contribution="Commentaar") == []
 
-    @pytest.mark.parametrize(
-        ("content", "attribution"),
-        [("Tekst", ""), ("Tekst", BY), (f"Tekst {BY}", ""), ("Tekst", "   ")],
-    )
-    def test_creative_commons_needs_the_attribution_in_the_text(
-        self, content: str, attribution: str
-    ) -> None:
+    @pytest.mark.parametrize("content", ["Tekst", "Tekst.", "Bron: Kanaal"])
+    def test_creative_commons_needs_the_stored_attribution_in_the_text(self, content: str) -> None:
         self.current = rights("creative_commons", BY)
-        channel = {**LINKEDIN, "content": content, "attribution": attribution}
+        # What the request says about it does not count.
+        channel = {**LINKEDIN, "content": content, "attribution": "."}
 
         assert problems(make_clip(), channel, own_contribution="Commentaar") == [
             (0, "attribution", "attribution_required")
+        ]
+
+    def test_creative_commons_without_a_stored_attribution_is_refused(self) -> None:
+        self.current = rights("creative_commons")
+
+        assert problems(make_clip(), own_contribution="Commentaar") == [
+            (0, "attribution", "attribution_required")
+        ]
+
+    def test_an_attribution_youtube_cannot_show_exactly(self) -> None:
+        self.current = rights("creative_commons", "Bron: <Kanaal>")
+        channel = {**YOUTUBE, "content": "Tekst\n\nBron: Kanaal"}
+
+        assert problems(make_clip(), channel, own_contribution="Commentaar") == []
+
+    @pytest.mark.parametrize(
+        ("channel", "name", "value"),
+        [(INSTAGRAM, "post_type", "story"), (TIKTOK, "content_posting_method", "UPLOAD")],
+    )
+    def test_not_where_the_text_does_not_arrive(
+        self, channel: dict[str, Any], name: str, value: str
+    ) -> None:
+        settings = {**channel["settings"], name: value}
+        channel = {**channel, "content": f"Tekst {BY}", "settings": settings}
+        assert problems(make_clip(), channel) == [(0, "clip_id", "rights_required")]
+
+        self.current = rights("own")
+        assert problems(make_clip(), channel) == []
+
+        self.current = rights("creative_commons", BY)
+        assert problems(make_clip(), channel, own_contribution="Commentaar") == [
+            (0, f"settings.{name}", "attribution_not_shown")
         ]
 
     def test_agreed_attribution_is_required_too(self) -> None:
@@ -211,6 +241,14 @@ class TestDate:
         assert problems(clip, mode="schedule", scheduled_at=later(minutes=-1)) == [
             (-1, "scheduled_at", "date_in_past")
         ]
+
+    @pytest.mark.parametrize("mode", ["schedule", "draft"])
+    @pytest.mark.parametrize("moment", ["9999-06-01T00:00:00Z", "9999-12-31T23:59:59-05:00"])
+    def test_at_most_a_year_ahead(self, mode: str, moment: str) -> None:
+        assert problems(make_clip(), mode=mode, scheduled_at=moment) == [
+            (-1, "scheduled_at", "date_too_far")
+        ]
+        assert problems(make_clip(), mode=mode, scheduled_at=later(days=364)) == []
 
     def test_other_modes_need_none(self) -> None:
         assert problems(make_clip(), mode="draft") == []

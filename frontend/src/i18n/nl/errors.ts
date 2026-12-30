@@ -25,15 +25,20 @@ const errors = {
     'De app werd gesloten voordat dit bericht was verstuurd. Je kunt het veilig opnieuw proberen.',
   'error.unknown_outcome':
     'We weten niet zeker of dit bericht is geplaatst. Kijk in Postiz of op het platform voordat je het opnieuw plaatst.',
-  'error.not_failed':
-    'Dit bericht is niet mislukt, dus opnieuw proberen is niet nodig.',
+  'error.not_failed': 'Dit bericht is niet mislukt, dus opnieuw proberen is niet nodig.',
   'error.not_confirmed': 'Bevestig eerst dat je dit nu wilt plaatsen.',
-  'error.forbidden_characters':
-    'YouTube staat de tekens < en > niet toe. Haal ze weg.',
+  'error.forbidden_characters': 'YouTube staat de tekens < en > niet toe. Haal ze weg.',
   'error.file_too_large':
     'Deze video is groter dan 1 GB en past niet in Postiz. Maak de clip korter.',
-  'error.duplicate':
-    'Deze clip is al onderweg naar dit kanaal, of hetzelfde bericht staat er al.',
+  'error.duplicate': 'Deze clip is al onderweg naar dit kanaal, of hetzelfde bericht staat er al.',
+  'error.attribution_not_shown':
+    'Hier komt je tekst niet mee, dus de bronvermelding ook niet. Kies een andere manier van plaatsen.',
+  'error.date_too_far': 'Je kunt tot een jaar vooruit plannen. Kies een eerdere datum.',
+  'error.export_changed':
+    'De video die je koos is weg, of de clip is daarna gewijzigd. Publiceer de clip opnieuw.',
+  'error.already_published': 'Dit bericht staat al online. Verwijder het op het platform zelf.',
+  'error.invalid_request':
+    'Er staan tekens in de tekst die niet verstuurd kunnen worden. Typ dat stuk opnieuw.',
 }
 
 export default errors
