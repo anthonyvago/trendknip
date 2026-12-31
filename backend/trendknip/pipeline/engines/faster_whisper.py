@@ -26,6 +26,9 @@ log = logging.getLogger(__name__)
 #: More threads than this hardly help CTranslate2 and make the computer sluggish.
 MAX_CPU_THREADS = 8
 
+#: Which silences are left out, for faster-whisper's voice detection.
+VAD = {"min_silence_duration_ms": 500}
+
 
 def cpu() -> GPUInfo:
     return GPUInfo(accel="cpu", supported_compute_types=system.query_compute_types("cpu"))
@@ -109,13 +112,13 @@ def _run(
         raise JobCancelled("Transcription cancelled.")
 
     segments, info = whisper.transcribe(
-        _load_audio(audio),
+        load_audio(audio),
         language=language or None,
         word_timestamps=True,
         # Trims long silences before decoding, which both speeds things up and
         # stops Whisper hallucinating text into empty audio.
         vad_filter=True,
-        vad_parameters={"min_silence_duration_ms": 500},
+        vad_parameters=VAD,
     )
 
     transcript = Transcript(language=info.language, model=model.name, source="whisper")
@@ -160,7 +163,7 @@ def _stand_in_for_pyav() -> None:
     sys.modules.setdefault("av", ModuleType("av"))
 
 
-def _load_audio(path: Path) -> np.ndarray:
+def load_audio(path: Path) -> np.ndarray:
     """Read a 16 kHz mono WAV file."""
     with wave.open(str(path)) as audio:
         samples = np.frombuffer(audio.readframes(audio.getnframes()), dtype="<i2")

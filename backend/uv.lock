@@ -1053,6 +1053,23 @@ wheels = [
 ]
 
 [[package]]
+name = "pywhispercpp"
+version = "1.5.3"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "numpy" },
+    { name = "platformdirs" },
+    { name = "requests" },
+    { name = "tqdm" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/da/12/d7a608a39bfce8838481288896e79cfc5510a9f3d6f8cb13959c2f149f75/pywhispercpp-1.5.3.tar.gz", hash = "sha256:0f87758e81e9e4d5232d483d58cec13fc3a431e0d1734131db9f9c1b2269c35d", size = 9758443, upload-time = "2026-12-26T06:08:14.685Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/29/46/03e3d3706e52a58ac34f19e345cd21bdae7a5afb642e318dd00c5bbea994/pywhispercpp-1.5.3-cp312-cp312-macosx_11_0_arm64.whl", hash = "sha256:d8a07e170fe0668561e90fc4b969d6fe3860faa7906fe419c4ea581e46a543c0", size = 4107069, upload-time = "2026-12-26T06:07:08.764Z" },
+    { url = "https://files.pythonhosted.org/packages/53/37/454fa20c1131637a7ba33564b7560701a83317ef7d71ac834db5f7a6e1b4/pywhispercpp-1.5.3-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:8fd5d05aa4a95eee1900de239b2da04f8cdab1695323197c993c8dc9568fb024", size = 4670707, upload-time = "2026-12-26T06:07:11.212Z" },
+    { url = "https://files.pythonhosted.org/packages/38/3e/b356a75362fbf161e4be4df67747b4c5cd46079deed0e26df5a8949ae2aa/pywhispercpp-1.5.3-cp312-cp312-musllinux_1_2_x86_64.whl", hash = "sha256:7400eeca29c6eca192382eb9a2e0d0c6ba12609fd1075bd441400506c5d5b4ed", size = 5452310, upload-time = "2026-12-26T06:07:14.177Z" },
+]
+
+[[package]]
 name = "pywin32-ctypes"
 version = "0.2.3"
 source = { registry = "https://pypi.org/simple" }
@@ -1249,6 +1266,7 @@ dependencies = [
     { name = "pydantic" },
     { name = "pysubs2" },
     { name = "python-multipart" },
+    { name = "pywhispercpp", marker = "sys_platform != 'linux' and sys_platform != 'win32'" },
     { name = "sse-starlette" },
     { name = "starlette" },
     { name = "tzdata" },
@@ -1263,6 +1281,7 @@ dev = [
     { name = "pytest" },
     { name = "pytest-asyncio" },
     { name = "pytest-xdist" },
+    { name = "pywhispercpp", marker = "sys_platform != 'win32'" },
     { name = "ruff" },
 ]
 
@@ -1284,6 +1303,7 @@ requires-dist = [
     { name = "pydantic", specifier = ">=2.9" },
     { name = "pysubs2", specifier = ">=1.7" },
     { name = "python-multipart", specifier = ">=0.0.9" },
+    { name = "pywhispercpp", marker = "sys_platform == 'darwin'", specifier = ">=1.5.3" },
     { name = "sse-starlette", specifier = ">=2.1" },
     { name = "starlette", specifier = ">=0.40" },
     { name = "tzdata", specifier = ">=2025.2" },
@@ -1298,6 +1318,7 @@ dev = [
     { name = "pytest", specifier = ">=8.3" },
     { name = "pytest-asyncio", specifier = ">=0.24" },
     { name = "pytest-xdist", specifier = ">=3.6" },
+    { name = "pywhispercpp", marker = "sys_platform != 'win32'", specifier = ">=1.5.3" },
     { name = "ruff", specifier = ">=0.7" },
 ]
 

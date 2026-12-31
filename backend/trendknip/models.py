@@ -82,6 +82,11 @@ def _speech(
     )
 
 
+def metal_id(model_id: str) -> str:
+    """The files of a speech model for the graphics chip of a Mac."""
+    return f"{model_id}-metal"
+
+
 # Files that several models share.
 _TOKENIZER = (2_203_239, "fb7b63191e9bb045082c79fd742a3106a12c99513ab30df4a0d47fa6cb6fd0ab")
 _VOCABULARY = (459_861, "34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913")
@@ -203,6 +208,55 @@ SPEECH_MODELS: tuple[ModelSpec, ...] = (
     ),
 )
 
+#: The same models for whisper.cpp, which reads another kind of file (MIT licensed).
+METAL_MODELS: tuple[ModelSpec, ...] = tuple(
+    ModelSpec(
+        id=metal_id(model_id),
+        kind="speech",
+        files=(
+            ModelFile(
+                "model.bin",
+                f"{HUGGING_FACE}/ggerganov/whisper.cpp/resolve/"
+                f"5359861c739e955e79d9a303bcbc70fb988958b1/ggml-{model_id}.bin",
+                size,
+                sha256,
+            ),
+        ),
+    )
+    for model_id, size, sha256 in (
+        (
+            "tiny",
+            77_691_713,
+            "be07e048e1e599ad46341c8d2a135645097a538221678b7acdd1b1919c6e1b21",
+        ),
+        (
+            "base",
+            147_951_465,
+            "60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe",
+        ),
+        (
+            "small",
+            487_601_967,
+            "1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b",
+        ),
+        (
+            "medium",
+            1_533_763_059,
+            "6c14d5adee5f86394037b4e4e8b59f1673b6cee10e3cf0b11bbdbee79c156208",
+        ),
+        (
+            "large-v3-turbo",
+            1_624_555_275,
+            "1fc70f774d38eb169993ac391eea357ef47c88757ef72ee5943879b7e8e2bc69",
+        ),
+        (
+            "large-v3",
+            3_095_033_483,
+            "64d182b440b98d5203c4f9bd541544d84c605196c4f7b845dfa11fb23594d1e2",
+        ),
+    )
+)
+
 FACE_LANDMARKER = ModelSpec(
     id="face_landmarker",
     kind="face",
@@ -219,7 +273,9 @@ FACE_LANDMARKER = ModelSpec(
     ),
 )
 
-MODELS: dict[str, ModelSpec] = {spec.id: spec for spec in (*SPEECH_MODELS, FACE_LANDMARKER)}
+MODELS: dict[str, ModelSpec] = {
+    spec.id: spec for spec in (*SPEECH_MODELS, *METAL_MODELS, FACE_LANDMARKER)
+}
 
 
 def is_installed(model_id: str) -> bool:

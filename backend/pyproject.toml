@@ -27,6 +27,8 @@ dependencies = [
   "tzdata>=2025.2",
   "faster-whisper>=1.1",
   "ctranslate2>=4.5",
+  # whisper.cpp, for the graphics chip of a Mac. Only its compiled module is used.
+  "pywhispercpp>=1.5.3; sys_platform == 'darwin'",
   # Finds faces, with models of MediaPipe but without MediaPipe itself, and speech.
   "onnxruntime>=1.23",
   "numpy>=1.26",
@@ -53,6 +55,8 @@ dev = [
   "ruff>=0.7",
   "mypy>=1.13",
   "pip-audit>=2.7",
+  # Also on Linux, to test the engine for the Mac there.
+  "pywhispercpp>=1.5.3; sys_platform != 'win32'",
 ]
 
 [tool.hatch.build.targets.wheel]
