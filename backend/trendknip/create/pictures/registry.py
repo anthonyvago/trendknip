@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from .base import PictureSource
+from .drawn import Drawn
 
 
 def sources() -> dict[str, PictureSource]:
-    return {}
+    every: tuple[PictureSource, ...] = (Drawn(),)
+    return {source.id: source for source in every}

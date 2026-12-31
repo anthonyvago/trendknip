@@ -143,6 +143,7 @@ Exact versions are in `backend/uv.lock`, `frontend/package-lock.json`, and
 | ONNX Runtime | MIT | Runs the face models and finds speech. Its usage reports are switched off |
 | MediaPipe Face Landmarker models (Google) | Apache-2.0 | Face landmarks, downloaded by the app and converted to ONNX on the computer of the user. MediaPipe itself is not shipped |
 | pysubs2, fontTools | MIT | Subtitles |
+| skia-python, with Skia (Google) and the parts it contains | BSD-3-Clause; not every part has been checked yet | Draws the pictures of videos from a prompt |
 | yt-dlp, yt-dlp-ejs | Unlicense (yt-dlp-ejs also contains MIT and ISC code) | Optional import of a video |
 | Deno | MIT | JavaScript runtime for yt-dlp, a separate program |
 | React, Vite, Tailwind CSS, TanStack Query | MIT | Interface |
