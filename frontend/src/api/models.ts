@@ -4,7 +4,7 @@ import { request } from "./client";
 
 export interface Model {
   id: string;
-  kind: "speech" | "face";
+  kind: "speech" | "face" | "voice";
   size_bytes: number;
   installed: boolean;
   recommended: boolean;
