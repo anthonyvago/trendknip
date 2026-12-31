@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import os
+import shutil
 import time
 import uuid
 from collections.abc import Iterator
@@ -57,6 +58,18 @@ def replace(source: Path, destination: Path) -> None:
             if attempt == _REPLACE_ATTEMPTS:
                 raise
             time.sleep(_REPLACE_WAIT_S)
+
+
+def remove_folder(folder: Path) -> None:
+    """Remove a folder with everything in it, as far as possible.
+
+    Windows can hold the files of a program for a moment after it was stopped.
+    """
+    for _ in range(_REPLACE_ATTEMPTS):
+        shutil.rmtree(folder, ignore_errors=True)
+        if not folder.exists():
+            return
+        time.sleep(_REPLACE_WAIT_S)
 
 
 def write_text(destination: Path, text: str) -> None:
