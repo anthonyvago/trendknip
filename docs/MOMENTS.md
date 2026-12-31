@@ -26,7 +26,9 @@ Each text is measured twice. **Written** uses the text with made-up word times. 
 | Filler refused | No clip at all from talk about nothing | 80% |
 | Title whole | At most 60 characters, not cut off, and not the ending | 95% |
 
-Three imitated AIs show what the app does with their answers. The perfect one points at the right words. The sloppy one is up to six words off, quotes only one of the two sentences correctly, and gives titles that are too long. The wrong one invents places and quotes.
+Four imitated AIs show what the app does with their answers. The perfect one points at the right words. The sloppy one is up to six words off, quotes only one of the two sentences correctly, and gives titles that are too long. The wrong one invents places and quotes.
+
+A fourth one, since 0.1.2, answers the shorter question that Ollama gets: it only knows the number of every line, and quotes the ending wrongly half of the time. The app loses nothing by that. What a real small model does with the shorter question is a different matter, see [below](#a-real-small-model).
 
 ## An independent measurement
 
@@ -77,12 +79,26 @@ The first version of this improvement, and **the second**:
 | all, written | Without AI | 62 of 65 → **64 of 65** | 74% → **91%** | 75% → **91%** | 81% → **88%** | 56% → **82%** | 6 of 10 → **10 of 10** | 100% → **98%** |
 | all, written | Perfect AI | 65 of 65 → **65 of 65** | 97% → **98%** | 100% → **100%** | 100% → **100%** | 97% → **98%** | 10 of 10 → **10 of 10** | 100% → **100%** |
 | all, written | Sloppy AI | 65 of 65 → **65 of 65** | 78% → **82%** | 75% → **82%** | 72% → **75%** | 54% → **63%** | 10 of 10 → **10 of 10** | 100% → **100%** |
+| all, written | AI with a number per line (0.1.2) | **65 of 65** | **98%** | **100%** | **100%** | **98%** | **10 of 10** | **100%** |
 | all, written | Wrong AI | 0 of 65 → **0 of 65** | no clips | no clips | no clips | no clips | 10 of 10 → **10 of 10** | no clips |
 | all, spoken | Without AI | 56 of 65 → **64 of 65** | 67% → **86%** | 82% → **86%** | 82% → **82%** | 55% → **74%** | 6 of 10 → **9 of 10** | 100% → **98%** |
 
 "All in one video" puts all texts of a language after each other. The app then makes at most 10 clips, so it cannot find every moment.
 
 It got worse in some places. In the spoken **review** texts, more clips hold a bit of the talk around them (one subject 88% → 68%). In the written **holdout** texts, not every clip is right anymore (100% → 94%). And now and then a title is no longer a whole phrase, or gives the ending away.
+
+## A real small model
+
+One small measurement with a real model, for people who use Ollama on a computer without a graphics card: Gemma 3 4B (Q4_K_M), the first part of 4 minutes of the written texts in each language, asked once per question. That is far too little for percentages.
+
+| Question | Tokens in the question | Dutch: moments touched | English: moments touched |
+|---|---|---|---|
+| 0.1.1, a number per word | about 4,700 | 0 of 4 | none usable |
+| 0.1.2, a number per line | about 1,950 | 3 of 4 | 1 of 3 |
+
+With the long question the model twice copied the example from the instructions, which the app refused. In the runs that were timed, the whole Dutch answer took half as long with the short question. The number of moments it finds changes from one wording of the question to the next.
+
+**It still cut nearly every story off before its outcome.** None of these clips was right in all three ways. On these texts, choosing without AI does better than a model this small. A larger model was not measured.
 
 ## What the score means
 
@@ -101,7 +117,7 @@ The score should say how likely it is that a clip is right. It counted too much 
 - **Speakers who do not pause between subjects.** See above. Without AI, the app then finds almost nothing that is right.
 - **Other hard patterns.** The reviewer also saw it go wrong with conversations in questions and answers, long stories that are cut at a quiet turning point, calm stories, jokes whose set-up sounds ordinary, and speech without punctuation.
 - **Whether people like it.** Nobody can measure that beforehand.
-- **A real AI.** That depends on the model. The app can only check and repair its answer.
+- **A real AI.** That depends on the model. The app can only check and repair its answer. Only one small model was tried, see [above](#a-real-small-model).
 - **Other languages.** The choice without AI knows words in Dutch and English. In other languages it mostly has questions, numbers, and pauses to go on.
 
 To measure again yourself: `cd backend && uv run python tests/moment_set.py`. With `--clips review` it also shows what was chosen in that set.

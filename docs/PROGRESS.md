@@ -230,6 +230,15 @@ The app promises nothing about results. It builds on what YouTube itself says, a
 1. **Choosing without AI leans on a pause around a story.** With a pause of 1.1 seconds it got 19 of 24 written moments right, and without a pause 1 of 24. See [MOMENTS.md](MOMENTS.md#an-independent-measurement).
 2. Other patterns that often go wrong without AI: conversations in questions and answers, long stories that are cut at a quiet turning point, calm stories, jokes whose set-up sounds ordinary, and speech without punctuation.
 
+## Version 0.1.2: your own AI on another computer
+
+- **Where Ollama runs** is the first choice. An address such as `homeserver` or `192.168.1.20` is enough, and the answer is right below it: connected, another program, only without https, or a short list of what to check.
+- **Before the start**, the app says when the chosen AI does not work. You then solve it, or do without AI once.
+- **During the work** you see a percentage, about how long a step still takes, and what the AI is thinking about.
+- **Shorter questions to Ollama:** about 1,900 instead of 5,000 tokens per part. The app also notices within about a minute that the other computer was turned off.
+- **Gemma 3 4B, a small model, still ends most clips too early.** Choosing without AI did better on our texts ([figures](MOMENTS.md#a-real-small-model)).
+- **Tested on Linux** with imitated Ollama servers. **Not tested:** a real Ollama on another computer, and an https address with a certificate of its own.
+
 ## What the owner has to do
 
 **Now**

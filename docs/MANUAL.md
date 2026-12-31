@@ -479,7 +479,7 @@ Without AI the app looks at how a part opens, where its subject ends, and words 
 | Choice | Cost | What leaves your computer |
 |---|---|---|
 | **Without AI** | Free | Nothing |
-| **AI on your own computer (Ollama)** | Free | Nothing, as long as Ollama runs on your own computer |
+| **Your own AI, at home (Ollama)** | Free | Nothing with Ollama on this computer. With Ollama on another computer, the text goes to that one |
 | **Claude by Anthropic** | The prices of Anthropic | The text of what is said |
 | **OpenAI or a similar service** | The prices of the service | The text of what is said |
 | **Gemini by Google** | The prices of Google | The text of what is said |
@@ -495,11 +495,13 @@ The notice names the server that gets the text. If you fill in another address, 
 
 ### Using Ollama
 
-1. Choose **AI on your own computer (Ollama)** and click **Get Ollama**.
+1. Choose **Your own AI, at home (Ollama)** and click **Get Ollama**.
 2. Install and start Ollama. In TrendKnip, click **Check again**.
 3. Click **Download another model** and enter the name of a model. Take one that is smaller than the memory of your computer.
 
-Ollama can also run on another computer in your home, for example as an add-on of Home Assistant. Fill in its address under **Ollama runs somewhere else**. The text of your video then goes to that computer. Ollama itself asks for no password, so only use it in your own network. If TrendKnip says that two settings of Ollama do not fit together, set `OLLAMA_FLASH_ATTENTION` to 1 there and start Ollama again.
+Ollama can also run on another computer in your home, for example as an add-on of Home Assistant. Choose **On another computer in my network** and fill in its name or number, such as `homeserver` or `192.168.1.20`. The app adds the rest, and says right below it whether Ollama answers. The text of your video then goes to that computer. Ollama itself asks for no password, so only use it in your own network. If TrendKnip says that two settings of Ollama do not fit together, set `OLLAMA_FLASH_ATTENTION` to 1 there and start Ollama again.
+
+While the AI works, the app says which part of the video it is thinking about. On a computer without a fast graphics card that can take minutes per part. If Ollama does not answer when you want to start, the app says so first. You then choose **Fix this** or **This time without AI**.
 
 Ollama also offers models that run on its own servers. TrendKnip does not use those, because your text would leave your computer.
 
