@@ -75,12 +75,15 @@ interface Clip { id: string; job_id: string; rank: number; start_s: number; end_
   caption_style: string; caption_position: number | null   // distance from the bottom, 0..1; null = style default
   ratio: Ratio; framing: Framing; word_edits: Record<string, string>   // word index -> corrected text
   pauses: PauseStrength; kept_pauses: number[]   // pauses that stay, by the index of the word after each
+  cut_fillers: boolean; kept_fillers: number[]   // filler words that stay, by the index of the first word of each
+  clear_captions: boolean   // built-in styles keep out of the areas that apps cover. false for clips from before 0.1.1
   logo: boolean | null      // null follows settings.branding.logo_default
   title_card: { show: 'never' | 'start' | 'always'; text: string | null }   // start: the first 4 seconds of the clip, without the pauses that are cut out. null: the title of the clip
   exports: Export[] }
 type Ratio = '9:16' | '1:1' | '16:9'
 type PauseStrength = 'keep' | 'long' | 'all'
 interface Pause { word: number; start_s: number; end_s: number; long: boolean }   // word: index of the word after it
+interface Filler { word: number; last_word: number; text: string; start_s: number; end_s: number }   // word: index of its first word
 interface Framing { mode: 'auto' | 'center' | 'manual' | 'fit'; x: number; y: number }   // x, y: 0..1, manual only
 
 interface TranscriptWord { index: number; text: string; original: string; start: number; end: number }
@@ -89,7 +92,8 @@ interface TranscriptWord { index: number; text: string; original: string; start:
 interface CropPath { source_width: number; source_height: number; segments: { start_s: number; end_s: number
   width: number; height: number; keyframes: { t: number; x: number; y: number }[]; fit: boolean; strategy: string }[]
   // faces_unavailable: automatic framing was asked for, but faces cannot be looked for now. The frame is centred
-  warning: 'faces_unavailable' | null }
+  warning: 'faces_unavailable' | null
+  faces: [number, number] | null }   // top and bottom of the faces for most of the clip, as fractions of the frame
 
 interface Export { id: string; clip_id: string; path: string; filename: string; exists: boolean; ratio: Ratio
   is_current: boolean       // false once the clip looks or sounds different from this file
@@ -115,6 +119,8 @@ How pauses are cut out, in the preview and in the export:
 
 - `GET /jobs/{id}/pauses` has every pause in the video. `start_s` to `end_s` is what disappears: the breath around the words is already left out. `long` means that the whole silence lasts a second or more. Two pauses with the same `word` have a sound in between and are one choice.
 - They are measured from `audio.wav` of the analysis when first asked for, and kept in `pauses.json` next to it. That takes a few seconds for a video of hours. Without the sound the list is empty.
+- `GET /jobs/{id}/fillers` has every filler word that can be cut out, with the silence around it. A clip with `cut_fillers` loses those with `start_word < word` and `last_word < end_word`, except those in `kept_fillers`, and their words are not in the captions.
+- Cuts that overlap, or with less than 0.05 seconds in between, become one.
 - A clip loses the pauses with `start_word < word <= end_word` that are `long`, or all of them with `all`, except those in `kept_pauses`.
 - **From source to clip:** the time since `start_s`, minus everything cut out before that moment. A moment inside a cut gives the place of the cut. **From clip to source:** the other way around; at a cut, the first moment after it.
 - Captions use the time of the clip everywhere, also for grouping. So a caption can run on across a pause that is gone.
@@ -123,6 +129,7 @@ How pauses are cut out, in the preview and in the export:
 How captions are drawn, in the preview and in the export (`H` is the frame height):
 
 - Line height is `size * H`. The bottom of the last line is `position * H` above the bottom of the frame, but the caption always stays inside the picture, with the outline or `0.12` line height around it. Text is centred, with a margin of `0.03 * H` left and right.
+- **Out of the way:** with `clear_captions`, a built-in style, and 9:16, the style gets `position` 0.36 and a side margin of 20% of the width. If that caption area overlaps `faces` by more than 10% of their height at the chin, and no title shows, everything goes up until the area ends 1% above the faces, provided it stays below the top 15%. `caption_position` replaces the height, not the margin. The code and the areas are in `pipeline/safe_area.py` and `features/editor/safeArea.ts`; `backend/tests/data/safe_area.json` tests both.
 - `outline_width` and `shadow` are pixels at `H` = 1920. The outline grows outwards. The shadow is black at 50%.
 - `box` is one block behind all lines of a caption, `0.12` line height larger than the text on every side. It keeps one size during a caption. With a box there is no shadow.
 - A caption ends after `words_per_line` words, after a word that ends a sentence, and before a pause of more than 0.4 seconds. It stays for at least 0.3 seconds after its last word starts, but never into the next caption.
@@ -149,9 +156,10 @@ How captions are drawn, in the preview and in the export (`H` is the frame heigh
 | `GET /jobs/{id}/media` → `{video_url \| null, progress \| null}` | Signed path for the player. Not every webview plays mkv, webm, HEVC, or 10-bit video, so those get a copy in H.264 of at most 720p. `video_url` is null while it is being made: ask again. Because of that copy, place the crop with fractions of `source_width` and `source_height`. `404 media_missing` |
 | `/media/source/{id}`, `/media/thumbnail/{id}` | Signed. The id of a job or a source. Supports ranges. `404 media_missing`, `409 not_ready` while a playable copy is being made |
 | `GET /clips/{id}` | |
-| `PATCH /clips/{id}` | Any of `start_word`+`end_word`, `start_s`+`end_s`, `title`, `status`, `caption_style`, `caption_position`, `ratio`, `framing`, `logo`, `title_card`, `pauses`, `kept_pauses` (replaces the list), `word_edits` (replaces all edits; an empty text leaves the word out of the captions). An empty `title` keeps the earlier one. `end_word` is the last word of the clip. Times snap to words. A clip that is trimmed back to the words the analysis chose gets its original cut again. `status` cannot be set to `exported`: an export does that, unless the clip or its status changed in the meantime. `422 bad_range`, `422 unknown_style` |
+| `PATCH /clips/{id}` | Any of `start_word`+`end_word`, `start_s`+`end_s`, `title`, `status`, `caption_style`, `caption_position`, `ratio`, `framing`, `logo`, `title_card`, `pauses`, `kept_pauses` and `kept_fillers` (replace the list), `cut_fillers`, `clear_captions`, `word_edits` (replaces all edits; an empty text leaves the word out of the captions). An empty `title` keeps the earlier one. `end_word` is the last word of the clip. Times snap to words. A clip that is trimmed back to the words the analysis chose gets its original cut again. `status` cannot be set to `exported`: an export does that, unless the clip or its status changed in the meantime. `422 bad_range`, `422 unknown_style` |
 | `GET /clips/{id}/words?context_s=30` → `TranscriptWord[]` | Words of the clip plus context on both sides, for trimming |
 | `GET /jobs/{id}/pauses` → `Pause[]` | Every pause in the video that can be cut out |
+| `GET /jobs/{id}/fillers` → `Filler[]` | Every filler word in the video that can be cut out |
 | `GET /clips/{id}/crop-path` → `CropPath` | For the saved range, ratio, and framing. The first time takes a few seconds with `auto`. `409 media_missing` |
 | `POST /clips/{id}/export` → `202 ExportTask` | Renders the clip as it is saved now, in the background, one at a time. Asking again while the same export waits gives the same task. `409 media_missing`, `422 unknown_style` |
 | `POST /jobs/{id}/export` → `202 {tasks: ExportTask[], skipped}` | Renders every approved clip, one after another. `skipped`: clips that already have a file that matches. `507 batch_disk_full` `{needed_bytes, free_bytes}` when they do not all fit; then nothing starts. `409 media_missing`, `422 unknown_style`, `404 job_not_found` |

@@ -119,6 +119,8 @@ const customise = {
   'customise.style.bold.oneWeight': 'Anton is altijd even dik.',
   'customise.style.words_per_line': 'Woorden tegelijk',
   'customise.style.position': 'Afstand tot de onderkant',
+  'customise.style.covered':
+    'In een staande video staat de tekst zo achter de knoppen en tekst van de apps. Vanaf 36% niet meer.',
   'customise.style.colors': 'Kleur en rand',
   'customise.style.primary': 'Tekst',
   'customise.style.accent': 'Kleur van dat woord',

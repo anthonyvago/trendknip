@@ -83,6 +83,8 @@ Do 1.13 and 1.14 last.
 | 2.17 | Start an export. Quit with Cmd+Q on a Mac, and with **Stay active in the background** on, from the icon with **Quit TrendKnip**. | The app asks what you want, in its window. | No, only the choice itself: `close.rs` | | |
 | 2.18 | Export all approved clips. Change the pauses, the logo, or the title of one clip, and click "Export all approved clips" again. | Only the changed clip is exported again. | `batch.spec.ts`, `test_batches.py` | | |
 | 2.19 | On a Mac: turn on **Use the graphics chip (experimental)** with the model `small`. Analyse a video of more than 5 minutes with much speech. Look at **Settings** → **Transcription** again. | The analysis works and the captions follow the speech. Below the switch you read whether the chip is faster on this Mac. Write down that sentence and the type of Mac. | `test_apple_gpu.py`, without the chip | | n/a |
+| 2.20 | Make a new clip and tick **Show where apps put their buttons**. Export it, and look at it in the YouTube app as a private Short. | The captions are not behind buttons or texts of the app, and not over a face if there is room. | `test_safe_area.py`, `captions.spec.ts`, without the apps | | |
+| 2.21 | Use a video in which you clearly say "um" a few times. Under **Pauses**, tick "Remove filler words" if you see it. Play the clip and export it. | The words in the list are gone from the sound and the captions, without a cut-off word. An "um" that is not in the transcript stays. | `test_fillers.py`, `pauses.spec.ts`, with a computer voice | | |
 
 ## Phase 3: discover
 

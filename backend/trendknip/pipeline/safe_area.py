@@ -76,11 +76,18 @@ def clear_style(
     area = captions_area(words, style, frame=frame, position=None)
     if area is None:
         return style
-    top, bottom = area.y / height, (area.y + area.height) / height
+    up = above_face(area.y / height, (area.y + area.height) / height, faces)
+    return style.model_copy(update={"position": low + up})
+
+
+def above_face(top: float, bottom: float, faces: Faces) -> float:
+    """How far captions between these heights go up to leave the faces free.
+
+    All are fractions of the frame, counted from the top. 0 when they are not in the way,
+    or when there is no room above.
+    """
     face_top, face_bottom = faces
     if top >= face_bottom - CHIN * (face_bottom - face_top) or bottom <= face_top:
-        return style
+        return 0.0
     up = bottom - (face_top - GAP)
-    if top - up < safe.top:
-        return style
-    return style.model_copy(update={"position": low + up})
+    return up if top - up >= UPRIGHT.top else 0.0

@@ -40,12 +40,26 @@ export function CaptionSettings({
   styles,
   styleId,
   position,
+  placedAt,
+  covered,
+  guide,
+  onGuide,
+  onClear,
   onStyle,
   onPosition,
 }: {
   styles: CaptionStyle[]
   styleId: string
   position: number | null
+  /** Where the captions are when the user did not choose a height. */
+  placedAt: number | undefined
+  /** Apps put their own texts over the captions. */
+  covered: boolean
+  /** Whether the guide shows, or `null` when this shape has no covered areas. */
+  guide: boolean | null
+  onGuide: (show: boolean) => void
+  /** Put the captions where nothing covers them. */
+  onClear: () => void
   onStyle: (id: string) => void
   /** `null` goes back to the position of the style. */
   onPosition: (position: number | null) => void
@@ -53,7 +67,7 @@ export function CaptionSettings({
   const { t } = useI18n()
   const styleName = useStyleName()
   const current = styles.find((style) => style.id === styleId)
-  const shown = position ?? current?.position ?? 0
+  const shown = position ?? placedAt ?? 0
 
   return (
     <Section
@@ -96,6 +110,29 @@ export function CaptionSettings({
           {t('editor.captions.reset')}
         </button>
       </div>
+      {covered && (
+        <p className="text-xs">
+          {t('editor.captions.covered')}{' '}
+          <button
+            type="button"
+            className="underline underline-offset-2 hover:text-accent"
+            onClick={onClear}
+          >
+            {t('editor.captions.clear')}
+          </button>
+        </p>
+      )}
+      {guide !== null && (
+        <label className="flex cursor-pointer items-center gap-2 text-xs">
+          <input
+            type="checkbox"
+            className="accent-accent"
+            checked={guide}
+            onChange={(event) => onGuide(event.target.checked)}
+          />
+          {t('editor.captions.guide')}
+        </label>
+      )}
     </Section>
   )
 }

@@ -91,7 +91,7 @@ def find(words: Sequence[Word], runs: Sequence[Span], recording: quiet.Recording
             continue
         cut_from = min(max(before.end + AFTER_WORD_S, start[0] + INSIDE_S), start[1] - INSIDE_S)
         cut_to = max(min(after.start - BEFORE_WORD_S, end[1] - INSIDE_S), end[0] + INSIDE_S)
-        text = " ".join(word.text.strip() for word in words[first : last + 1])
+        text = " ".join(word.text.strip() for word in words[first : last + 1]).strip(".,;: ")
         found.append(Filler(round(cut_from, 3), round(cut_to, 3), first, last, text))
     return found
 

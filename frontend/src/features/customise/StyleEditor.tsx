@@ -10,6 +10,8 @@ import type { CaptionStyle } from '../../api/clips'
 import { useUpdateSettings } from '../../api/settings'
 import { Button, ErrorNote, Field, Select, Toggle } from '../../components/ui'
 import { useI18n } from '../../i18n'
+import { RATIOS } from '../editor/framing'
+import { safeArea } from '../editor/safeArea'
 import { Choice, ColorField, EditorHeading, Group, isName, NameField, Slider } from './controls'
 import { useCustomise } from './CustomiseProvider'
 import { StylePreview } from './StylePreview'
@@ -96,6 +98,9 @@ export function StyleEditor() {
               {slider('size', 0.002, (value) => `${plain(Math.round(value * 1000) / 10)}%`)}
               {slider('words_per_line', 1, plain)}
               {slider('position', 0.01, percent)}
+              {style.position < safeArea(RATIOS['9:16']).bottom && (
+                <p className="col-span-full text-xs text-muted">{t('customise.style.covered')}</p>
+              )}
               <Toggle
                 label={t('customise.style.all_caps')}
                 checked={style.all_caps}

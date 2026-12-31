@@ -501,7 +501,7 @@ Steps: prepare, transcribe, highlights, framing, captions, ready. Every step sho
 - Trimming at word level through the transcript, or with handles on the timeline
 - Frame: automatic, fixed centre, moving it manually, or fitted with a blurred background
 - Captions: correct text per word, choose style and position
-- Pauses: leave them, remove the long ones, or remove all, see 8.4
+- Pauses: leave them, remove the long ones, or remove all, and remove filler words, see 8.4
 - Logo and title: on or off per clip, see 8.5
 - Undo and redo, with automatic saving
 - The sections for captions, pauses, logo and title, and frame fold. A folded section shows what is chosen, and the app remembers which ones the user opened. At first captions and frame are open, and in a low window all are folded, so everything stays in view.
@@ -513,6 +513,17 @@ The four basic styles from the base code are the starting point. The user can du
 The user's own styles are JSON files in the folder `styles` of the data folder. When saving and importing, the backend checks every field: only known fields with valid values, and at most 64 kB. If something is wrong, the app adds nothing and shows a list of what is wrong. An import never replaces an existing style. Clips with a deleted style get the default style.
 
 The preview in the app and the export must match. A test therefore compares images from both.
+
+**Out of the way of the apps.** Apps put their own buttons and texts over an upright video. In 9:16 the basic styles therefore keep out of the areas in 8.5:
+
+- The whole block, all lines and the outline included, stands 1% above the 35% at the bottom. It leaves 20% free on both sides, so it is clear of the buttons on the right and stays in the middle. More captions get a second line because of that.
+- If that covers a face, the captions go above the face when there is room below the area at the top. One place for the whole clip, chosen by where the faces are for most of it. The chin may be touched by 10% of the height of the face. This uses what automatic framing already found, so it does not work with another frame, or with a video that is upright itself. If the clip shows a title, the title gets that place and the captions stay below.
+- A height that the user chooses always counts.
+- The user's own styles keep their place and width. The style editor and the editor say so when a caption is in a covered area, and the editor can move it with one click.
+- Clips and exports from before version 0.1.1 keep their place, with the same hint.
+- The preview can show the covered areas, on request.
+
+A strongest word in a colour of its own was tried and left out: next to the spoken word, which already changes colour, it made it harder to see which word is spoken.
 
 ### 8.3 Export
 
@@ -537,7 +548,7 @@ The preview in the app and the export must match. A test therefore compares imag
 
 ### 8.4 Removing pauses
 
-A clip plays tighter without its long silences. This is off by default. The user chooses it per clip, and in the settings for new clips. Existing clips do not change.
+A clip plays tighter without its long silences. By default new clips lose the long ones. The user chooses it per clip, and in the settings for new clips. Existing clips do not change. The editor explains it once. Settings from before version 0.1.1 that say "leave them" also get the new default, because the app wrote that down without anyone choosing it. "Remove all" and "remove long" stay.
 
 | Choice | Removes `[inference]` |
 |---|---|
@@ -562,6 +573,15 @@ A clip plays tighter without its long silences. This is off by default. The user
 - **Captions and `.srt`:** follow the shorter clip. Captions may run on across a removed pause.
 - **Preview:** skips the same pauses while playing. A short hitch at the jump is normal there; the exported clip has none.
 - **Accuracy:** picture and sound differ at most 40 milliseconds from their place, at every join. Nothing adds up over a clip.
+
+**Filler words.** Off by default, per clip. The app offers to cut out:
+
+- "um", "uh", "eh", "ehm" and the like, in Dutch and English;
+- the first of a word said twice when someone starts again, such as "I, I" or "en, en", also with an "um" in between. Only for a short list of words that nobody doubles on purpose. "Ja ja", "that that", and "als je je" stay.
+
+It only offers a word when the sound drops at least 20 dB below the speech for 0.06 seconds or longer on both sides, at most 0.15 seconds from where the transcript puts it `[inference]`. The cut is always inside that drop. The silence around the word goes too, except for the same breath as at a pause. The word also disappears from the captions and the `.srt`. The first and last word of a clip never go. The user sees every word, can listen to it, and can keep a single one.
+
+**What it cannot do:** Whisper often leaves "um" out of the text, most with the small models. Such a word is not found and stays audible. In a recording with much noise nothing is offered. The app says so and does not promise more.
 
 One mapping from the time of the source to the time of the clip is used for everything. It exists once in the backend and once in the interface, and both are tested with the same examples.
 
@@ -899,6 +919,9 @@ CREATE TABLE links (                     -- pasted links that were looked up, se
 
 ALTER TABLE clip_edits ADD COLUMN pauses TEXT NOT NULL DEFAULT 'keep';          -- 'keep', 'long' or 'all', see 8.4
 ALTER TABLE clip_edits ADD COLUMN kept_pauses_json TEXT NOT NULL DEFAULT '[]';  -- exceptions, by the word after the pause
+ALTER TABLE clips ADD COLUMN clear_captions INTEGER NOT NULL DEFAULT 0;         -- captions keep out of the covered areas, see 8.2
+ALTER TABLE clip_edits ADD COLUMN cut_fillers INTEGER NOT NULL DEFAULT 0;       -- filler words are cut out, see 8.4
+ALTER TABLE clip_edits ADD COLUMN kept_fillers_json TEXT NOT NULL DEFAULT '[]'; -- exceptions, by the first word of each
 
 CREATE TABLE quota_usage (
   day_pacific TEXT NOT NULL,

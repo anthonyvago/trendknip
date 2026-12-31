@@ -49,6 +49,9 @@ const editor = {
   'editor.captions.position': 'Hoogte',
   'editor.captions.height': '{percent} procent vanaf de onderkant',
   'editor.captions.reset': 'Standaard',
+  'editor.captions.covered': 'Apps zetten hier hun eigen knoppen en tekst overheen.',
+  'editor.captions.clear': 'Zet ze erboven',
+  'editor.captions.guide': 'Laat zien waar apps hun knoppen zetten',
 
   'editor.pauses': 'Pauzes',
   'editor.pauses.strength': 'Welke pauzes verdwijnen',
@@ -63,6 +66,17 @@ const editor = {
   'editor.pauses.list': 'Pauzes die weg kunnen. Haal het vinkje weg om er een te houden.',
   'editor.pauses.after': '{seconds} s na “{word}”',
   'editor.pauses.listen': 'Beluister de pauze na “{word}”',
+  'editor.pauses.note':
+    'De app haalt lange stiltes voortaan zelf weg, zodat je clip vlot blijft. Terugzetten kan hieronder, bij Pauzes.',
+  'editor.pauses.note.close': 'Begrepen',
+  'editor.fillers.remove': 'Stopwoordjes weghalen ({count})',
+  'editor.fillers.help':
+    'Zoals “eh” en een dubbel “ik, ik”, als er stilte omheen zit. Wat niet in het transcript staat, vindt de app niet.',
+  'editor.fillers.none':
+    'Geen stopwoordjes gevonden die netjes weg kunnen. Het spraakmodel laat “eh” vaak uit het transcript weg, en dan blijft het hoorbaar.',
+  'editor.fillers.list': 'Stopwoordjes die weg kunnen. Haal het vinkje weg om er een te houden.',
+  'editor.fillers.item': '“{word}”, {seconds} s',
+  'editor.fillers.listen': 'Beluister de plek van “{word}”',
 
   'editor.framing': 'Kader',
   'editor.framing.mode': 'Uitsnede',

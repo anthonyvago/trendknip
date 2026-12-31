@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
 import type { TranscriptWord } from '../src/api/clips'
-import { openProject } from './helpers'
+import { openProject, unfold } from './helpers'
 
 // The tests change the same clips, so they use different ones where it matters.
 
@@ -318,4 +318,24 @@ test('says so when automatic framing is not possible', async ({ page }) => {
   await expect(panel.getByRole('status')).toContainText('kan nu geen gezichten zoeken')
   // A request can still be under way when the test ends.
   await page.unrouteAll({ behavior: 'ignoreErrors' })
+})
+
+test('keeps the captions out of the way of the buttons of apps', async ({ page }) => {
+  await openProject(page, 'Podcast aflevering 12')
+  await unfold(page, 'Ondertitels')
+  const captions = page.getByRole('region', { name: 'Ondertitels' })
+  const height = captions.getByRole('slider', { name: 'Hoogte' })
+  await expect(height).toHaveValue('0.36')
+  await expect(page.getByText(/^Apps zetten hier hun eigen/)).toHaveCount(0)
+
+  const guide = captions.getByRole('checkbox', { name: 'Laat zien waar apps hun knoppen zetten' })
+  await guide.check()
+  await expect(page.locator('[data-guide]')).toHaveCount(1)
+  await guide.uncheck()
+  await expect(page.locator('[data-guide]')).toHaveCount(0)
+
+  await height.fill('0.1')
+  await captions.getByRole('button', { name: 'Zet ze erboven' }).click()
+  await expect(height).toHaveValue('0.36')
+  await expect(page.getByText(/^Apps zetten hier hun eigen/)).toHaveCount(0)
 })

@@ -328,7 +328,7 @@ class TestCropPath:
 
 
 class TestIsCurrent:
-    CLIP = Clip(id="c", job_id="j", start_s=1, end_s=5, start_word=1, end_word=4)
+    CLIP = Clip("c", "j", 1, 5, start_word=1, end_word=4, clear_captions=False)
     EDIT = ClipEdit(clip_id="c", word_edits={2: "x", 9: "outside"})
 
     def exported(self) -> Export:
@@ -416,7 +416,7 @@ class TestExport:
         assert (info.width, info.height) == (1080, 1920)
         assert info.duration_s == pytest.approx(5.92 - 2.88, abs=0.05)
         assert "heel lange test" in file.with_suffix(".srt").read_text(encoding="utf-8")
-        assert (frame_at(file, 0.5)[1300:1470].min(axis=2) > 240).any(), "no captions"
+        assert (frame_at(file, 0.5)[1090:1240].min(axis=2) > 240).any(), "no captions"
 
         body = client.get(f"/api/clips/{clip}").json()
         assert body["status"] == "exported"

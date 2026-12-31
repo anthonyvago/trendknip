@@ -5,6 +5,7 @@ import {
   useCaptionStyles,
   useClipWords,
   useCropPath,
+  useFillers,
   useJobMedia,
   usePauses,
   type Clip,
@@ -27,23 +28,26 @@ import type { EditorStore } from './editorStore'
 import { cropAt, manualFrom } from './framing'
 import { FramingSettings } from './FramingSettings'
 import { Icon } from './icons'
-import { removedPauses } from './pauses'
+import { joinCuts, removedFillers, removedPauses, withoutFillers } from './pauses'
 import { PauseSettings } from './PauseSettings'
 import { Playback } from './playback'
 import { MissingVideo } from './MissingVideo'
 import { Player } from './Player'
+import { CLEAR_POSITION } from './safeArea'
 import { ShortcutHelp } from './ShortcutHelp'
 import { Timeline } from './Timeline'
 import { TitleField } from './TitleField'
 import { Transcript } from './Transcript'
 import { Transport } from './Transport'
 import { useSelection } from './useSelection'
+import { usePlacedCaptions } from './usePlacedCaptions'
 import { useEditor, useReloadAfterExport, useShortcuts } from './useEditor'
 import { captionWords, moveEdge, timesOf, wordAt, type Range } from './words'
 
 const SEEK_STEP_S = 1
 const NO_WORDS: never[] = []
 const NO_PAUSES: never[] = []
+const NO_FILLERS: never[] = []
 
 export function Editor({ job }: { job: Job }) {
   const { t } = useI18n()
@@ -180,21 +184,37 @@ function ClipEditor({
     [clip.start_word, clip.end_word],
   )
   const pauses = usePauses(job.id)
-  const { pauses: strength, kept_pauses } = clip
+  const fillers = useFillers(job.id)
+  const { pauses: strength, kept_pauses, cut_fillers, kept_fillers } = clip
+  const fillersOf = useCallback(
+    (within: Range) =>
+      removedFillers(fillers.data ?? NO_FILLERS, within, { cut_fillers, kept_fillers }),
+    [fillers.data, cut_fillers, kept_fillers],
+  )
   const cutsIn = useCallback(
     (within: Range) =>
-      removedPauses(pauses.data ?? NO_PAUSES, within, { pauses: strength, kept_pauses }),
-    [pauses.data, strength, kept_pauses],
+      joinCuts([
+        ...removedPauses(pauses.data ?? NO_PAUSES, within, { pauses: strength, kept_pauses }),
+        ...fillersOf(within),
+      ]),
+    [pauses.data, strength, kept_pauses, fillersOf],
   )
   const timeline = useMemo(() => ({ start, end, cuts: cutsIn(range) }), [start, end, cutsIn, range])
   const spoken = useMemo(
-    () => captionWords(words, { ...range, word_edits: clip.word_edits }, timeline),
-    [words, range, clip.word_edits, timeline],
+    () => {
+      const word_edits = withoutFillers(clip.word_edits, fillersOf(range))
+      return captionWords(words, { ...range, word_edits }, timeline)
+    },
+    [words, range, clip.word_edits, timeline, fillersOf],
   )
   const source = useMemo(
     () => ({ width: job.source?.width || 1920, height: job.source?.height || 1080 }),
     [job.source?.width, job.source?.height],
   )
+
+  const chosen = styles.data?.find(({ id }) => id === clip.caption_style)
+  const captions = usePlacedCaptions(clip, chosen, spoken, cropPath.data)
+  const [guide, setGuide] = useState(false)
 
   const edit = useCallback(
     (change: Partial<ClipEdits>, continuous?: boolean) => store.edit(clip.id, change, continuous),
@@ -290,8 +310,8 @@ function ClipEditor({
             <Button onClick={() => void store.saveNow()}>{t('editor.save.retry')}</Button>
           </ErrorNote>
         )}
-        <ErrorNote error={transcript.error ?? styles.error ?? pauses.error}>
-          <Button onClick={() => void Promise.all([transcript.refetch(), styles.refetch(), pauses.refetch()])}>
+        <ErrorNote error={transcript.error ?? styles.error ?? pauses.error ?? fillers.error}>
+          <Button onClick={() => void Promise.all([transcript.refetch(), styles.refetch(), pauses.refetch(), fillers.refetch()])}>
             {t('projects.reload')}
           </Button>
         </ErrorNote>
@@ -316,7 +336,8 @@ function ClipEditor({
               cropPath={cropPath.data}
               timeline={timeline}
               words={spoken}
-              style={styles.data?.find(({ id }) => id === clip.caption_style)}
+              style={captions.style}
+              guide={guide}
               onFraming={(framing) => edit({ framing }, true)}
             />
           )}
@@ -351,6 +372,17 @@ function ClipEditor({
             styles={styles.data ?? []}
             styleId={clip.caption_style}
             position={clip.caption_position}
+            placedAt={captions.style?.position}
+            covered={captions.covered}
+            guide={clip.ratio === '9:16' ? guide : null}
+            onGuide={setGuide}
+            onClear={() =>
+              edit(
+                chosen?.builtin
+                  ? { clear_captions: true, caption_position: null }
+                  : { caption_position: CLEAR_POSITION },
+              )
+            }
             onStyle={(caption_style) => edit({ caption_style })}
             onPosition={(caption_position) => edit({ caption_position }, true)}
           />
@@ -358,6 +390,7 @@ function ClipEditor({
             clip={clip}
             range={range}
             pauses={pauses.data ?? NO_PAUSES}
+            fillers={fillers.data ?? NO_FILLERS}
             words={words}
             playback={playback}
             onChange={edit}

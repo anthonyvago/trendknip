@@ -51,6 +51,9 @@ const editor: Record<keyof typeof nl, string> = {
   'editor.captions.position': 'Height',
   'editor.captions.height': '{percent} percent from the bottom',
   'editor.captions.reset': 'Default',
+  'editor.captions.covered': 'Apps put their own buttons and text over this spot.',
+  'editor.captions.clear': 'Move them above it',
+  'editor.captions.guide': 'Show where apps put their buttons',
 
   'editor.pauses': 'Pauses',
   'editor.pauses.strength': 'Which pauses disappear',
@@ -65,6 +68,17 @@ const editor: Record<keyof typeof nl, string> = {
   'editor.pauses.list': 'Pauses that can be removed. Clear a box to keep that one.',
   'editor.pauses.after': '{seconds} s after “{word}”',
   'editor.pauses.listen': 'Listen to the pause after “{word}”',
+  'editor.pauses.note':
+    'The app now takes out long silences by itself, so your clip keeps its pace. You can put them back below, under Pauses.',
+  'editor.pauses.note.close': 'Got it',
+  'editor.fillers.remove': 'Remove filler words ({count})',
+  'editor.fillers.help':
+    'Such as “um” and a double “I, I”, when there is silence around them. The app cannot find what is not in the transcript.',
+  'editor.fillers.none':
+    'No filler words found that can be cut out cleanly. The speech model often leaves “um” out of the transcript, and then you still hear it.',
+  'editor.fillers.list': 'Filler words that can be removed. Clear a box to keep that one.',
+  'editor.fillers.item': '“{word}”, {seconds} s',
+  'editor.fillers.listen': 'Listen to the place of “{word}”',
 
   'editor.framing': 'Frame',
   'editor.framing.mode': 'Crop',
