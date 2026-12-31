@@ -29,6 +29,7 @@ The app does not ask for access to your Google or YouTube account. It only uses 
 | A copy of your logo | To put it in your clips | Until you remove or replace it |
 | Your choice per video: the right you have, your note, and the credit | To look up why you were allowed to use the video | Until you delete the project |
 | Posts for Postiz: text, channel, time, status, and what you add yourself to the material of others | Calendar, and preventing duplicate posts | Until you delete the post |
+| Figures from YouTube Studio that you fill in yourself, and what the clip was like | Comparing your own clips | Until you empty the fields or delete the project |
 | Data from YouTube about videos and channels | Discover | At most 30 days without a refresh, see [below](#data-from-youtube) |
 | Links you paste, with the title, maker, length, and licence | To show what a link leads to, and to make a project of it | A day if you make no project of it. Otherwise the project keeps the title, link, your choice of rights, and the credit until you delete it, and the rest for 30 days at most. Never in a backup. |
 | Settings, themes, speech models | To make the app work | Until you delete them |
@@ -100,7 +101,7 @@ Whether these laws apply to your video depends on your situation. Ask a lawyer w
 
 | What | How |
 |---|---|
-| A project | **Projects**, **Delete**. This deletes the copy of the video, the transcript, the clips, and your choice of rights, also from the backups. Exported clips and posts for Postiz stay. |
+| A project | **Projects**, **Delete**. This deletes the copy of the video, the transcript, the clips, the figures you filled in, and your choice of rights, also from the backups. Exported clips and posts for Postiz stay. |
 | Data from YouTube | **Settings**, **Trends**, **Delete all YouTube data**. This deletes the list, saved and hidden videos, followed and hidden channels, and the channel name in your projects, also from the backups. Your topics, key, and projects stay, with the title, link, and credit. Nothing changes on YouTube itself. |
 | A key | **Settings**, at the service, **Remove**. Then revoke it at the service as well. For YouTube you do that in [Google Cloud](https://console.cloud.google.com/apis/credentials). |
 | A speech model | **Settings**, **Transcription**, **Delete** |

@@ -47,6 +47,8 @@ class PublishItem(BaseModel):
     content: _Text
     title: _Text = ""
     settings: dict[str, Any] = Field(default_factory=dict)
+    #: Its own moment, when the clips of one request are spread over days.
+    scheduled_at: AwareDatetime | None = None
 
 
 class PublishRequest(BaseModel):
@@ -62,11 +64,12 @@ class PublishRequest(BaseModel):
     #: Risks of replacing that the user agreed to, by their error code.
     accept: list[str] = Field(default_factory=list)
 
-    def moment(self) -> str | None:
-        """The planned time, in the form the database stores."""
-        if self.scheduled_at is None or self.mode == "now":
+    def moment(self, item: PublishItem) -> str | None:
+        """The planned time of an item, in the form the database stores."""
+        planned = item.scheduled_at or self.scheduled_at
+        if planned is None or self.mode == "now":
             return None
-        return self.scheduled_at.astimezone(UTC).isoformat(timespec="seconds")
+        return planned.astimezone(UTC).isoformat(timespec="seconds")
 
 
 class Problem(BaseModel):
@@ -97,8 +100,7 @@ def attribution_for(rights: Rights | None, provider: str) -> str:
 
 def find_problems(request: PublishRequest, channels: list[RemoteChannel]) -> list[Problem]:
     problems = date_problems(request)
-    # A date that cannot be used can also not be compared or stored.
-    moment = None if problems else request.moment()
+    dates_are_fine = not problems
     problems += content_problems(request, channels)
 
     seen: set[tuple[str, str]] = set()
@@ -106,6 +108,8 @@ def find_problems(request: PublishRequest, channels: list[RemoteChannel]) -> lis
         clip = store.get_clip(item.clip_id)
         if clip is not None:
             problems += _export_problems(index, clip)
+        # A date that cannot be used can also not be compared or stored.
+        moment = request.moment(item) if dates_are_fine else None
         key = (item.clip_id, item.integration_id)
         if key in seen or _already_there(item, request, moment):
             problems.append(Problem(index=index, field="integration_id", code="duplicate"))
@@ -114,16 +118,29 @@ def find_problems(request: PublishRequest, channels: list[RemoteChannel]) -> lis
 
 
 def date_problems(request: PublishRequest) -> list[Problem]:
+    """What is wrong with the shared date, or with the dates that clips have themselves."""
     if request.mode == "now":
         return []
-    code = None
-    if request.scheduled_at is None:
-        code = "date_required" if request.mode == "schedule" else None
-    elif request.scheduled_at > datetime.now(UTC) + FARTHEST:
-        code = "date_too_far"
-    elif request.scheduled_at <= datetime.now(UTC) and request.mode == "schedule":
-        code = "date_in_past"
-    return [Problem(index=WHOLE_REQUEST, field="scheduled_at", code=code)] if code else []
+    planned = [(index, item.scheduled_at) for index, item in enumerate(request.items)]
+    dates: list[tuple[int, datetime | None]] = [item for item in planned if item[1] is not None]
+    if len(dates) < len(planned):
+        dates.append((WHOLE_REQUEST, request.scheduled_at))
+    problems = []
+    for index, date in dates:
+        code = _date_problem(date, request.mode)
+        if code is not None:
+            problems.append(Problem(index=index, field="scheduled_at", code=code))
+    return problems
+
+
+def _date_problem(date: datetime | None, mode: Mode) -> str | None:
+    if date is None:
+        return "date_required" if mode == "schedule" else None
+    if date > datetime.now(UTC) + FARTHEST:
+        return "date_too_far"
+    if date <= datetime.now(UTC) and mode == "schedule":
+        return "date_in_past"
+    return None
 
 
 def content_problems(request: PublishRequest, channels: list[RemoteChannel]) -> list[Problem]:

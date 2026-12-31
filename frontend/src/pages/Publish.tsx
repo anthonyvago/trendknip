@@ -9,15 +9,23 @@ import { Compose } from '../features/publish/Compose'
 import { dayKey, parseDay } from '../features/publish/dates'
 import { useDraft } from '../features/publish/draft'
 import { EditPost } from '../features/publish/EditPost'
+import { FiguresView } from '../features/publish/FiguresView'
 import { NotConnected } from '../features/publish/NotConnected'
 import { PublishError } from '../features/publish/parts'
 import { momentOf } from '../features/publish/PublicationCard'
 import { Results } from '../features/publish/Results'
 import { useI18n } from '../i18n'
 
+const VIEWS = [
+  { name: null, label: 'publish.view.prepare' },
+  { name: 'calendar', label: 'publish.view.calendar' },
+  { name: 'results', label: 'publish.view.results' },
+] as const
+
 /**
  * `/publish?clips=<id,id>` starts with those clips.
  * `/publish?view=calendar&day=2027-01-15` opens the calendar on a day.
+ * `/publish?view=results` is for the figures of YouTube Studio, also without Postiz.
  * `/publish?edit=<id>` changes a post that was sent before.
  * With `focus` in the state, the screen takes the keyboard focus from what is gone.
  */
@@ -31,7 +39,9 @@ export function Publish() {
   const settings = useSettings()
   const { clips, error, retry } = useApprovedClips()
   const connected = settings.data?.keys_present.postiz_api_key === true
-  const showCalendar = params.get('view') === 'calendar'
+  const view = params.get('view')
+  const showResults = view === 'results'
+  const showCalendar = connected && view === 'calendar'
   const requested = params.get('clips')
   const edited = params.get('edit')
 
@@ -99,30 +109,28 @@ export function Publish() {
   return (
     <div className="mx-auto grid max-w-6xl gap-6 p-6">
       <PageHeader title={t('publish.title')}>
-        {connected && (
-          <nav aria-label={t('publish.views')} className="flex gap-1 rounded-tk bg-surface p-1">
-            <Link
-              to="/publish"
-              aria-current={showCalendar ? undefined : 'page'}
-              className={`nav-link ${showCalendar ? '' : 'active'}`}
-            >
-              {t('publish.view.prepare')}
-            </Link>
-            <Link
-              to="/publish?view=calendar"
-              aria-current={showCalendar ? 'page' : undefined}
-              className={`nav-link ${showCalendar ? 'active' : ''}`}
-            >
-              {t('publish.view.calendar')}
-            </Link>
-          </nav>
-        )}
+        <nav aria-label={t('publish.views')} className="flex gap-1 rounded-tk bg-surface p-1">
+          {VIEWS.filter(({ name }) => connected || name !== 'calendar').map(({ name, label }) => {
+            const isShown = name === (showResults ? 'results' : showCalendar ? 'calendar' : null)
+            return (
+              <Link
+                key={label}
+                to={name ? `/publish?view=${name}` : '/publish'}
+                aria-current={isShown ? 'page' : undefined}
+                className={`nav-link ${isShown ? 'active' : ''}`}
+              >
+                {t(label)}
+              </Link>
+            )
+          })}
+        </nav>
       </PageHeader>
-      {!connected && settings.data && <NotConnected approved={clips} />}
+      {showResults && <FiguresView />}
+      {!connected && !showResults && settings.data && <NotConnected approved={clips} />}
       {connected && (
         <>
           {/* Stays in place behind the calendar, so results and open fields are kept. */}
-          <div hidden={showCalendar || edited !== null}>{prepare()}</div>
+          <div hidden={showCalendar || showResults || edited !== null}>{prepare()}</div>
           {edited !== null && clips && (
             <EditPost id={edited} approved={clips} onClose={closeEdit} />
           )}

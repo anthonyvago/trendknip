@@ -324,6 +324,91 @@ const publish = {
   'publish.error.internal':
     'Er ging iets mis in de app voordat het bericht was verstuurd. Er is niets geplaatst.',
   'publish.error.validation_failed': 'Dit bericht kan zo niet opnieuw worden verstuurd.',
+
+  'publish.view.results': 'Resultaten',
+  'publish.texts.titles': 'Of kies een andere titel:',
+  'publish.plan.dates': 'Wanneer',
+  'publish.plan.no_date': 'Nog geen geldig moment',
+  'publish.plan.many':
+    'Postiz neemt per uur maar een beperkt aantal berichten aan. Wat er niet bij past, verstuur je later met Opnieuw proberen.',
+  'publish.spread.title': 'Volgorde en spreiding',
+  'publish.spread.help': 'Zet de clips op volgorde en kies hoe ver ze uit elkaar komen.',
+  'publish.spread.how': 'Spreiden',
+  'publish.spread.same': 'Alles op hetzelfde moment',
+  'publish.spread.day': 'Eén per dag, zelfde tijd',
+  'publish.spread.two_days': 'Eén per twee dagen, zelfde tijd',
+  'publish.spread.weekdays': 'Eén per gekozen weekdag, zelfde tijd',
+  'publish.spread.days': 'Op deze dagen',
+  'publish.spread.first':
+    'Kies bij Inplannen de datum en tijd van de eerste clip. De andere datums volgen daaruit.',
+  'publish.spread.only_schedule': 'Kies Inplannen om de clips over dagen te spreiden.',
+  'publish.spread.day_of': 'Datum van {title}',
+  'publish.spread.time_of': 'Tijd van {title}',
+  'publish.spread.up': 'Eerder: {title}',
+  'publish.spread.down': 'Later: {title}',
+  'publish.series.toggle': 'Dit is een serie',
+  'publish.series.help':
+    'Zet het nummer van het deel achter de titel, of achter de eerste regel waar geen titel is.',
+  'publish.series.default': 'Deel {part} van {total}',
+  'publish.series.text': 'Tekst voor het deel',
+  'publish.series.text.help': 'Op de eerste clip: {example}',
+  'publish.related.title': 'Kijkers naar je hele video sturen',
+  'publish.related.text':
+    'Komt deze clip uit een video op je eigen kanaal? Open de Short in YouTube Studio bij Content en kies bij Gerelateerde video je hele video. Kijkers zien dan een link in de Short. Je hebt daarvoor geavanceerde functies van YouTube nodig.',
+  'publish.figures.clip': 'Clip',
+  'publish.figures.views': 'Weergaven',
+  'publish.figures.engaged_views': 'Betrokken weergaven',
+  'publish.figures.viewed_percent': '% bekeken',
+  'publish.figures.average_percent': 'Gemiddeld % bekeken',
+  'publish.figures.by_hand': 'Zelf geüpload',
+  'publish.figures.next': 'Volgende zonder cijfers invullen',
+  'publish.figures.saved': 'Opgeslagen',
+  'publish.figures.wrong': 'Dit lijkt geen goed getal: {names}',
+  'publish.figures.where': 'Waar vind ik deze cijfers?',
+  'publish.figures.where.1':
+    'Open YouTube Studio en kies Content, tabblad Shorts. Klik op de Short en kies Analytics.',
+  'publish.figures.where.2':
+    'Weergaven staat bovenaan. Betrokken weergaven telt alleen mensen die bleven kijken.',
+  'publish.figures.where.3':
+    'Zoek het blok over kiezen om te kijken. Neem het percentage bekeken, niet het percentage weggeswipet. YouTube noemt dit soms ook "bleven kijken".',
+  'publish.figures.where.4':
+    'Bij de betrokkenheid staat het gemiddelde percentage bekeken. Boven 100% kan, als mensen de Short vaker afspelen.',
+  'publish.figures.studio': 'YouTube Studio openen',
+  'publish.figures.local':
+    'Vul in wat je weet, de rest mag leeg blijven. Met Enter ga je naar de volgende clip. Deze cijfers blijven op je computer.',
+  'publish.figures.none': 'Nog geen clips om bij te houden',
+  'publish.figures.none.text':
+    'Hier komen clips die je hebt geëxporteerd of via Postiz op YouTube hebt geplaatst.',
+  'publish.learn.title': 'Wat je eigen clips laten zien',
+  'publish.learn.wait':
+    'Nog te weinig om iets te zeggen. Vanaf {enough} clips met cijfers vergelijkt de app ze. Nu zijn het er {filled}.',
+  'publish.learn.caution':
+    'Dit vergelijkt alleen je eigen clips op dit kanaal. Het zegt niet waardoor een verschil komt, en met zo weinig clips kan ook toeval een verschil geven. Een percentage hier is de middelste waarde van een groep.',
+  'publish.learn.too_few':
+    'Te weinig om iets te zeggen. Er zijn te weinig clips van een van beide soorten.',
+  'publish.learn.unclear': 'Geen duidelijk verschil ({first}% en {second}%).',
+  'publish.learn.viewed_percent':
+    '{group} werden vaker bekeken in plaats van weggeswipet: {better}% tegenover {worse}%.',
+  'publish.learn.average_percent':
+    '{group} werden verder uitgekeken: {better}% tegenover {worse}%.',
+  'publish.learn.question': 'Openen met een vraag',
+  'publish.learn.question.first': 'Clips die met een vraag openen',
+  'publish.learn.question.second': 'Clips die niet met een vraag openen',
+  'publish.learn.opening': 'Sterke opening volgens de app',
+  'publish.learn.opening.first': 'Clips zonder waarschuwing over de opening',
+  'publish.learn.opening.second': 'Clips met een waarschuwing over de opening',
+  'publish.learn.text': 'Tekst in beeld aan het begin',
+  'publish.learn.text.first': 'Clips met tekst in beeld',
+  'publish.learn.text.second': 'Clips zonder tekst in beeld',
+  'publish.learn.pauses': 'Pauzes eruit',
+  'publish.learn.pauses.first': 'Clips zonder pauzes',
+  'publish.learn.pauses.second': 'Clips met pauzes',
+  'publish.learn.length': 'Lengte',
+  'publish.learn.length.first': 'Clips korter dan {split} seconden',
+  'publish.learn.length.second': 'Clips van {split} seconden of langer',
+  'publish.learn.score': 'Score van de app',
+  'publish.learn.score.first': 'Clips met een score onder {split}',
+  'publish.learn.score.second': 'Clips met een score van {split} of hoger',
 }
 
 export default publish

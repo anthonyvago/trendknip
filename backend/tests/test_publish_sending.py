@@ -82,6 +82,19 @@ class TestSending:
 
         assert (sent.status, fake_postiz.posts[0]["state"]) == (status, state)
 
+    def test_clips_spread_over_days(self, fake_postiz: FakePostiz) -> None:
+        days = [later(days=2), later(days=3)]
+        items = [
+            {"clip_id": make_clip().id, **LINKEDIN, "content": "x", "scheduled_at": day}
+            for day in days
+        ]
+        service.publish(PublishRequest(mode="schedule", items=items))
+        sender.wait()
+
+        assert [p.scheduled_at for p in publish_store.list_all()] == days
+        dates = [post["publishDate"][:16] for post in fake_postiz.posts]
+        assert dates == [day[:16] for day in days]
+
     def test_the_post_as_postiz_gets_it(self, fake_postiz: FakePostiz) -> None:
         text = "Tom & Jerry <3\n\nRegel twee #tag"
         send(make_clip(), {**TIKTOK, "content": text}, mode="schedule", scheduled_at=later(days=2))

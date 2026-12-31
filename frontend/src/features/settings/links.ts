@@ -10,5 +10,6 @@ export const LINKS = {
   geminiKeys: 'https://aistudio.google.com/apikey',
   ollamaDownload: 'https://ollama.com/download',
   ollamaModels: 'https://ollama.com/search',
+  youtubeStudio: 'https://studio.youtube.com/',
   postiz: 'https://platform.postiz.com/settings',
 } as const

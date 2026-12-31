@@ -3,6 +3,7 @@ import { formatBytes } from '../../app/format'
 import { hasMessage, useI18n } from '../../i18n'
 import { toMoment } from './dates'
 import type { Draft, Post } from './draft'
+import { isSpread, momentsOf } from './spread'
 
 /** What the interface can see for itself, while the user is still typing. */
 export function localProblems(draft: Draft, posts: Post[], now: Date): Problem[] {
@@ -18,14 +19,25 @@ export function localProblems(draft: Draft, posts: Post[], now: Date): Problem[]
         : []),
     ]
   })
-  const moment = draft.mode === 'schedule' ? toMoment(draft.day, draft.time, now) : now
-  if (typeof moment === 'string') problems.push({ field: 'scheduled_at', code: moment })
+  if (draft.mode !== 'schedule') return problems
+  const moment = toMoment(draft.day, draft.time, now)
+  const clips = [...new Map(posts.map(({ clip }) => [clip.id, clip])).values()]
+  // Without a first day there is nothing to spread yet.
+  if (!isSpread(draft, clips) || moment === 'date_required') {
+    if (typeof moment === 'string') problems.push({ field: 'scheduled_at', code: moment })
+    return problems
+  }
+  momentsOf(draft, clips, now).forEach((own, index) => {
+    if (typeof own === 'string') {
+      problems.push({ clipId: clips[index]!.id, field: 'scheduled_at', code: own })
+    }
+  })
   return problems
 }
 
 /** Problems of the clip itself come back once per channel, but need solving once. */
-const PER_CLIP = ['clip_id', 'attribution']
-const PER_REQUEST = ['own_contribution', 'scheduled_at']
+const PER_CLIP = ['clip_id', 'attribution', 'scheduled_at']
+const PER_REQUEST = ['own_contribution']
 
 /** One entry for everything the user has to solve, local answers first. */
 export function mergeProblems(local: Problem[], server: Problem[]): Problem[] {

@@ -17,6 +17,7 @@ from . import (
     models,
     publish,
     reports,
+    results,
     rights,
     settings,
     sources,
@@ -44,3 +45,4 @@ api_router.include_router(publish.router)
 api_router.include_router(customise.router)
 api_router.include_router(reports.router)
 api_router.include_router(branding.router)
+api_router.include_router(results.router)

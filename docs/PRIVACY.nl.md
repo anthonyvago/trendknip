@@ -29,6 +29,7 @@ De app vraagt geen toegang tot je Google- of YouTube-account. Hij gebruikt allee
 | Een kopie van je logo | In je clips zetten | Tot je het weghaalt of vervangt |
 | Je keuze per video: welk recht je hebt, je notitie en de bronvermelding | Terugzien waarom je de video mocht gebruiken | Tot je het project verwijdert |
 | Berichten voor Postiz: tekst, kanaal, tijdstip, status en wat je zelf toevoegt aan materiaal van anderen | Kalender, en dubbele berichten voorkomen | Tot je het bericht verwijdert |
+| Cijfers uit YouTube Studio die je zelf invult, en hoe de clip was | Je eigen clips vergelijken | Tot je de velden leegmaakt of het project verwijdert |
 | Gegevens van YouTube over video's en kanalen | Ontdekken | Hooguit 30 dagen zonder vernieuwing, zie [hieronder](#gegevens-van-youtube) |
 | Links die je plakt, met titel, maker, lengte en licentie | Laten zien waar een link naartoe gaat, en er een project van maken | Een dag als je er geen project van maakt. Anders houdt het project de titel, link, je rechtenkeuze en de bronvermelding tot je het verwijdert, en de rest hooguit 30 dagen. Nooit in een reservekopie. |
 | Instellingen, thema's, spraakmodellen | De app laten werken | Tot je ze verwijdert |
@@ -100,7 +101,7 @@ Of deze wetten voor jouw video gelden, hangt af van je situatie. Vraag bij twijf
 
 | Wat | Hoe |
 |---|---|
-| Een project | **Projecten**, **Verwijderen**. Dit wist de kopie van de video, het transcript, de clips en je rechtenkeuze, ook uit de reservekopieën. Geëxporteerde clips en berichten voor Postiz blijven staan. |
+| Een project | **Projecten**, **Verwijderen**. Dit wist de kopie van de video, het transcript, de clips, de cijfers die je hebt ingevuld en je rechtenkeuze, ook uit de reservekopieën. Geëxporteerde clips en berichten voor Postiz blijven staan. |
 | Gegevens van YouTube | **Instellingen**, **Trends**, **Alle YouTube-gegevens wissen**. Dit wist de lijst, bewaarde en verborgen video's, gevolgde en verborgen kanalen en de kanaalnaam in je projecten, ook uit de reservekopieën. Je onderwerpen, sleutel en projecten blijven staan, met de titel, link en bronvermelding. Aan YouTube zelf verandert niets. |
 | Een sleutel | **Instellingen**, bij de dienst, **Verwijderen**. Trek hem daarna ook in bij de dienst zelf. Voor YouTube doe je dat in [Google Cloud](https://console.cloud.google.com/apis/credentials). |
 | Een spraakmodel | **Instellingen**, **Transcriptie**, **Verwijderen** |

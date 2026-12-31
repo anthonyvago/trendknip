@@ -13,6 +13,7 @@
       "identifier": "opener:allow-open-url",
       "allow": [
         { "url": "https://www.youtube.com/*" },
+        { "url": "https://studio.youtube.com/*" },
         { "url": "https://www.tiktok.com/*" },
         { "url": "https://www.instagram.com/*" },
         { "url": "https://www.facebook.com/*" },

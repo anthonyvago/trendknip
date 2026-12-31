@@ -50,7 +50,15 @@ const dateIn = (days: number) =>
 
 async function open(page: Page, clips: string, ...channels: string[]) {
   await page.goto(`/#/publish?clips=${clips}`)
+  // Only the hash changes, so an earlier choice stays in view until the app has read this one.
+  await expect(page).toHaveURL(/#\/publish$/)
   for (const name of channels) await page.getByRole('checkbox', { name }).check()
+}
+
+/** The card in the results hides but stays in the page, so wait until it is out of view. */
+async function showInCalendar(page: Page) {
+  await page.getByRole('button', { name: 'Bekijk in de kalender' }).click()
+  await expect(page.getByRole('grid')).toBeVisible()
 }
 
 async function schedule(page: Page, day: string, time: string) {
@@ -116,7 +124,7 @@ test('prepares a draft for two channels, one with its own text', async ({ page }
 
   const shared = page.getByLabel('Tekst', { exact: true }).first()
   await expect(shared).toHaveValue('Bouw je eigen werkbank.')
-  await expect(page.getByLabel('Hashtags').first()).toHaveValue('#werkbank')
+  await expect(page.getByLabel('Hashtags').first()).toHaveValue('#werkplaats')
   await page.getByLabel('Hashtags').first().fill('hout <b>werkbank')
 
   await page.getByRole('button', { name: 'Aanpassen: tekst voor mijntiktok' }).click()
@@ -262,7 +270,7 @@ test('schedules in local time and shows it in the calendar', async ({ page }) =>
     `${dateIn(3)} 18:05:00`,
   )
 
-  await page.getByRole('button', { name: 'Bekijk in de kalender' }).click()
+  await showInCalendar(page)
   const chosen = calendarDay(page)
   await expect(chosen).toContainText('18:05')
   await expect(chosen).toHaveAccessibleName(/, 1 bericht\b/)
@@ -507,7 +515,7 @@ test.describe('asks for every risk of trying again by itself', () => {
     await page.getByRole('button', { name: 'Concept klaarzetten' }).click()
     await expect(status(page, 'Mijn bedrijf')).toHaveText('Concept')
     await api(page, 'DELETE', '/test/publish/posts')
-    await page.getByRole('button', { name: 'Bekijk in de kalender' }).click()
+    await showInCalendar(page)
     await expect(status(page, 'Mijn bedrijf')).toHaveText('Mislukt')
 
     await retry(page, 'Mijn bedrijf')
@@ -613,7 +621,7 @@ test.describe('edits a post that exists', () => {
     await open(page, 'publish-bench', 'Mijn kanaal')
     await schedule(page, dateIn(3), '18:05')
     await page.getByRole('button', { name: 'Bericht inplannen' }).click()
-    await page.getByRole('button', { name: 'Bekijk in de kalender' }).click()
+    await showInCalendar(page)
     const planned = card(page, 'Mijn kanaal')
     await expect(planned).toContainText('Wie ziet het: Alleen jij (privé)')
     await expect(planned).toContainText('Bouw je eigen werkbank.')
@@ -704,6 +712,7 @@ test('keeps the export button in view next to a long title', async ({ page }) =>
     await page.setViewportSize({ width, height: 820 })
     await open(page, clip)
     const button = page.getByRole('button', { name: /^Clip exporteren/ })
+    await expect(button).toBeVisible()
     const [inside, list] = [
       (await button.boundingBox())!,
       (await page.getByRole('listitem').filter({ has: button }).boundingBox())!,
@@ -737,7 +746,7 @@ test('leads from a draft to Postiz, and never shows it as planned', async ({ pag
   await page.getByRole('button', { name: 'Postiz openen' }).click()
   await expect(await opened).toHaveURL('https://platform.postiz.com/launches')
 
-  await page.getByRole('button', { name: 'Bekijk in de kalender' }).click()
+  await showInCalendar(page)
   await expect(calendarDay(page)).toContainText('Concept')
   await expect(calendarDay(page)).not.toContainText(/\d\d:\d\d/)
 })
@@ -759,4 +768,69 @@ test('keeps the keyboard focus where the user continues', async ({ page }) => {
   await page.getByRole('button', { name: 'Nieuw bericht klaarzetten' }).focus()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('heading', { name: 'Clips', exact: true })).toBeFocused()
+})
+
+test('spreads a series over days, with the dates in view and changeable', async ({ page }) => {
+  await open(page, 'publish-bench,publish-sand,publish-wood', 'Mijn kanaal', 'Mijn bedrijf')
+  await page.getByLabel('Wat voeg je zelf toe?').fill('Mijn uitleg.')
+  await schedule(page, dateIn(2), '18:05')
+  const step = page.getByRole('main').locator('section', { hasText: 'Volgorde en spreiding' }).last()
+  await step.getByLabel('Spreiden').selectOption('Eén per dag, zelfde tijd')
+  await step.getByLabel('Dit is een serie').check()
+  await step.getByRole('button', { name: 'Eerder: Schuren zonder stof' }).click()
+  await expect(step.getByLabel('Datum van Schuren zonder stof')).toHaveValue(dateIn(2))
+  await expect(step.getByLabel('Datum van Zo werkt een goede werkbank')).toHaveValue(dateIn(3))
+  await step.getByLabel('Datum van Welk hout kies je?').fill(dateIn(-1))
+  await expect(step).toContainText('Dit moment is al voorbij.')
+  await step.getByLabel('Datum van Welk hout kies je?').fill(dateIn(9))
+  await expect(plan(page).getByRole('listitem').filter({ hasText: '18:05' })).toHaveCount(3)
+  expect((await inPostiz(page)).posts).toEqual([])
+
+  await page.getByRole('button', { name: '6 berichten inplannen' }).click()
+  await expect(page.getByText('Alles staat klaar in Postiz.')).toBeVisible({ timeout: 60_000 })
+  const { posts } = await inPostiz(page)
+  const local = (date: string) => new Date(date).toLocaleString('sv-SE', { timeZone: ZONE })
+  expect(posts.map(({ date }) => local(date))).toEqual(
+    [2, 2, 3, 3, 9, 9].map((days) => `${dateIn(days)} 18:05:00`),
+  )
+  expect((JSON.parse(posts[2]!.settings) as { title: string }).title).toBe(
+    'Zo werkt een goede werkbank (Deel 2 van 3)',
+  )
+  // LinkedIn has no title, so the first line has the part.
+  expect(posts[3]!.text.split('\n')[0]).toMatch(/\(Deel 2 van 3\)$/)
+  expect(posts[2]!.text).not.toContain('Deel')
+})
+
+test('offers the titles of the clip', async ({ page }) => {
+  await open(page, 'publish-bench', 'Mijn kanaal')
+  await page.getByRole('button', { name: 'Dit wist je nog niet' }).click()
+  await expect(page.getByLabel('Titel')).toHaveValue('Dit wist je nog niet')
+  await expect(page.getByRole('button', { name: 'Zo werkt een goede werkbank', exact: true })).toBeVisible()
+})
+
+test('keeps figures from YouTube Studio, and compares only when there are enough', async ({
+  page,
+}) => {
+  await api(page, 'POST', '/test/publish/many', { clips: 10 })
+  await page.goto('/#/publish?view=results')
+  const learned = page.getByRole('region', { name: 'Wat je eigen clips laten zien' })
+  await expect(learned).toContainText('Nu zijn het er 0.')
+
+  const viewed = (number: number) =>
+    page.getByLabel(`% bekeken: Tip ${number} voor je werkplaats`, { exact: true })
+  await viewed(1).fill('veel')
+  await page.keyboard.press('Enter')
+  await expect(viewed(2)).toBeFocused()
+  await expect(viewed(1)).toHaveAttribute('aria-invalid', 'true')
+  await viewed(1).fill('61,5%')
+  await page.keyboard.press('Enter')
+  for (let number = 2; number <= 10; number++) {
+    await page.keyboard.type(String(60 + number))
+    await page.keyboard.press('Enter')
+  }
+  await expect(learned).toContainText('Te weinig om iets te zeggen.')
+  await expect(learned).toContainText('Dit vergelijkt alleen je eigen clips')
+  await page.reload()
+  await expect(viewed(1)).toHaveValue('61,5')
+  await expect(viewed(10)).toHaveValue('70')
 })
