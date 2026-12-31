@@ -1,0 +1,45 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Node
+node_modules/
+dist/
+playwright-report/
+test-results/
+*.tsbuildinfo
+
+# Rust and Tauri
+target/
+src-tauri/gen/
+src-tauri/resources/
+build/
+
+# Never commit media, models, or keys (CLAUDE.md)
+*.mp4
+*.mov
+*.mkv
+*.webm
+*.m4v
+*.mp3
+*.wav
+*.m4a
+*.task
+*.gguf
+*.ggml
+*.safetensors
+*.key
+*.pem
+*.p12
+.env
+.env.*
+*.db
+*.db-wal
+*.db-shm
+
+.DS_Store
+Thumbs.db

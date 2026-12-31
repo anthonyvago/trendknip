@@ -1,0 +1,87 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "trendknip"
+version = "0.1.0"
+description = "Backend of TrendKnip: trending videos in, captioned vertical clips out."
+license = "MIT"
+# Python stays on 3.12: the base code requires <3.13 (SPECIFICATION.md, 5.2).
+requires-python = ">=3.12,<3.13"
+
+# Versions are pinned with hashes in uv.lock. The installer build installs from
+# that lockfile, never from these ranges.
+dependencies = [
+  "fastapi>=0.115",
+  "uvicorn>=0.32",
+  "sse-starlette>=2.1",
+  "python-multipart>=0.0.9",
+  "pydantic>=2.9",
+  "keyring>=25.4",
+  "httpx>=0.27",
+  "faster-whisper>=1.1",
+  "mediapipe>=1.0",
+  "scenedetect>=0.6.4",
+  "numpy>=1.26",
+  "pysubs2>=1.7",
+  "anthropic>=0.40",
+  "openai>=1.55",
+  "google-genai>=0.3",
+]
+
+[dependency-groups]
+dev = [
+  "pytest>=8.3",
+  "pytest-asyncio>=0.24",
+  "pytest-xdist>=3.6",
+  "ruff>=0.7",
+  "mypy>=1.13",
+  "pip-audit>=2.7",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["trendknip"]
+
+[tool.uv]
+# Resolve only for the platforms we build, test, and develop on.
+environments = [
+  "sys_platform == 'darwin' and platform_machine == 'arm64'",
+  "sys_platform == 'win32' and platform_machine == 'AMD64'",
+  "sys_platform == 'linux' and platform_machine == 'x86_64'",
+]
+
+# mediapipe needs opencv-contrib-python and scenedetect asks for opencv-python.
+# Both install the same `cv2` package on top of each other, so keep only the
+# first, which is a superset.
+override-dependencies = ["opencv-python; sys_platform == 'never'"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "C4", "S", "T20"]
+ignore = [
+  "B008", # FastAPI uses calls in argument defaults by design
+  "S101", # asserts narrow types and guard invariants
+  "S603", # subprocesses always get an argument list, never a shell string
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+filterwarnings = ["ignore::DeprecationWarning"]
+markers = [
+  "slow: runs real ffmpeg or a real model (deselect with '-m \"not slow\"')",
+  "e2e: full pipeline on a real media file (needs TRENDKNIP_E2E_MEDIA)",
+  "models: needs a downloaded speech or face model",
+]
+
+[tool.mypy]
+python_version = "3.12"
+ignore_missing_imports = true
+check_untyped_defs = true

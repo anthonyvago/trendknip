@@ -1,0 +1,71 @@
+# Third-party notices
+
+TrendKnip contains code copied from other projects and ships with other software.
+This file lists the copied code, the bundled assets, and the main dependencies.
+
+## 1. Copied code
+
+### artbyjazi/autoclip (MIT)
+
+- Source: https://github.com/artbyjazi/autoclip
+- Commit: `5d0eac36fa615b79dd2104083bf273a96f8d68bb`
+- Changes: package renamed from `autoclip` to `trendknip`; other changes are in the Git history.
+
+| Original | Here |
+|---|---|
+| `backend/autoclip/pipeline/` | `backend/trendknip/pipeline/` |
+| `backend/autoclip/providers/` | `backend/trendknip/providers/` |
+| `backend/autoclip/prompts/` | `backend/trendknip/prompts/` |
+| `backend/autoclip/jobs/` | `backend/trendknip/jobs/` |
+| `backend/autoclip/db/` | `backend/trendknip/db/` |
+| `backend/autoclip/api/` | `backend/trendknip/api/` |
+| `backend/autoclip/{app,config,cuda,models,paths,system}.py` | `backend/trendknip/` |
+| `tests/` | `backend/tests/` |
+
+Not copied: the command line tool, the Docker files, the YouTube download with browser
+cookies, the plaintext storage of keys, and speaker diarization.
+
+```
+MIT License
+
+Copyright (c) 2026 Jad Ghazi
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## 2. Bundled fonts (SIL Open Font License 1.1)
+
+| Font | Files | License text |
+|---|---|---|
+| Anton | `Anton-Regular.ttf` | `backend/trendknip/assets/fonts/Anton-OFL.txt` |
+| Inter | `Inter-Variable.ttf` | `backend/trendknip/assets/fonts/Inter-OFL.txt` |
+| Archivo | `Archivo-Variable.ttf` | `frontend/src/fonts/Archivo-OFL.txt` |
+
+## 3. Main dependencies
+
+Exact versions are in `backend/uv.lock` and `frontend/package-lock.json`.
+
+| Component | License | Use |
+|---|---|---|
+| FastAPI, Uvicorn, Pydantic, HTTPX | MIT / BSD-3-Clause | Local API |
+| faster-whisper, CTranslate2 | MIT | Transcription |
+| MediaPipe | Apache-2.0 | Face landmarks |
+| PySceneDetect | BSD-3-Clause | Scene detection |
+| pysubs2 | MIT | Subtitles |
+| React, Vite, Tailwind CSS | MIT | Interface |

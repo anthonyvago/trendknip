@@ -1,0 +1,9 @@
+* text=auto eol=lf
+*.ttf binary
+*.png binary
+*.ico binary
+*.icns binary
+*.nsh text eol=crlf
+uv.lock linguist-generated
+package-lock.json linguist-generated
+Cargo.lock linguist-generated
