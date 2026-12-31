@@ -147,10 +147,6 @@ const customise = {
   'customise.updates.channel.stable': 'Stabiel',
   'customise.updates.channel.beta': 'Bèta, eerder nieuwe functies en meer fouten',
   'customise.updates.app': 'TrendKnip',
-  'customise.updates.ready': 'Versie {version} staat klaar om te installeren.',
-  'customise.updates.unknownWork':
-    'We konden niet nagaan of er nog een taak loopt. Herstart de app en probeer het opnieuw.',
-  'customise.updates.badge': 'Update',
   'customise.updates.ytdlp': 'Downloadprogramma voor YouTube (yt-dlp)',
   'customise.updates.ytdlp.off':
     'Het importeren van YouTube-video’s staat uit, dus dit onderdeel wordt niet gebruikt.',

@@ -937,8 +937,14 @@ There are three kinds of updates, together on one screen.
 **Settings:** look for updates automatically (on by default), download updates in advance (off by default), and channel Stable or Beta. The app never installs an update during a running task.
 
 - The app looks for a new version of itself at every start and then once a day. For yt-dlp that happens at most once a day, and only if the module is on.
+- As soon as there is a newer version, and only then, a bar at the top of every screen has a button on the right: "Download update 0.1.2". The bar takes its own space, so it covers nothing.
+- That button opens a pop-up and starts the download. The pop-up shows the current and the new version, the progress, and what is new. Closing it does not stop the download, "Cancel download" does. The button in the bar shows the progress and opens the pop-up again.
+- After downloading and checking the signature, both say "Install update". The app then closes, installs, and opens again. With "Later" the button stays.
+- If something is running, the pop-up says what. The user can choose to install as soon as that is finished. Without that choice nothing happens by itself.
+- Errors are explained in the pop-up, with "Try again". An update that is ready is not downloaded again.
+- The menu always shows the version of the app. It leads to the update screen, where the user can look for updates. The first start of a new version says once that the app was updated, and what is new.
 - An update of the app is only installed when the user chooses it. With "Download updates in advance", yt-dlp is updated by itself as soon as nothing is running.
-- Running tasks are an analysis, an export, a model download and an update of yt-dlp. If the app cannot determine whether something is running, it does not install.
+- Running tasks are an analysis, an export, writing down a recording, sending a post, a model download and an update of yt-dlp. There can be several at once. If the app cannot determine whether something is running, it does not install.
 - After "Previous version" the abandoned version of yt-dlp does not come back by itself.
 
 **Requirements**

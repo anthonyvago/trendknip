@@ -81,6 +81,10 @@ export const checkForUpdate = (channel: UpdateChannel) =>
     ? invoke<AvailableUpdate | null>('update_check', { channel })
     : Promise.reject('not_configured')
 
+/** Stops a running download. Does nothing when there is none. */
+export const cancelDownload = () =>
+  isDesktop ? invoke<void>('update_cancel') : Promise.resolve()
+
 export const installUpdate = () => invoke<void>('update_install')
 
 export async function downloadUpdate(onProgress: (progress: UpdateProgress) => void) {

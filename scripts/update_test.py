@@ -65,12 +65,17 @@ FILES = {
 
 #: The texts on the screen, from frontend/src/i18n/en.
 INSTALLED = "Installed version: {version}"
-CHECK = "Check now"
-CURRENT = "You have the latest version."
+CHECK = "Look for updates"
+CURRENT = "You have the newest version"
 AVAILABLE = "Version {version} is available"
-DOWNLOAD = "Download update"
-BAD_SIGNATURE = "The update was not installed because its signature is not valid."
-INSTALL = "Install and restart"
+#: The button in the corner of the window. It opens the pop-up with the other buttons.
+DOWNLOAD = "Download update {version}"
+BAD_SIGNATURE = "The update was damaged or could not be trusted, so it was not installed."
+CLOSE = "Close"
+READY = "Version {version} is ready to install."
+INSTALL = "Install update"
+UPDATED = "TrendKnip has been updated to {version}"
+CONTINUE = "Continue"
 
 SETTINGS: dict[str, dict[str, object]] = {
     "general": {
@@ -385,8 +390,9 @@ def test_update(app: InstalledApp, server: UpdateServer, old: str, new: str) -> 
     step("Offering a damaged update")
     window.click(CHECK)
     expect_text(window, AVAILABLE.format(version=new))
-    window.click(DOWNLOAD)
+    window.click(DOWNLOAD.format(version=new))
     expect_text(window, BAD_SIGNATURE)
+    window.click(CLOSE)
     expect_version(platform, window, old)
 
     # The version that refused has to go on working, also after a restart.
@@ -398,8 +404,8 @@ def test_update(app: InstalledApp, server: UpdateServer, old: str, new: str) -> 
     window.open_updates()
     window.click(CHECK)
     expect_text(window, AVAILABLE.format(version=new))
-    window.click(DOWNLOAD)
-    expect_text(window, INSTALL)
+    window.click(DOWNLOAD.format(version=new))
+    expect_text(window, READY.format(version=new))
     ready_before = app.ready_count()
     window.click(INSTALL)
 
@@ -407,6 +413,9 @@ def test_update(app: InstalledApp, server: UpdateServer, old: str, new: str) -> 
     app.wait_until_ready(ready_before, INSTALL_TIMEOUT_S)
     check(len(app.app_processes()) == 1, f"Running: {platform.processes()}")
     platform.verify()
+    if installed_version(platform):
+        expect_text(window, UPDATED.format(version=new))
+        window.click(CONTINUE)
     window.open_updates()
     expect_version(platform, window, new)
     window.click(CHECK)
