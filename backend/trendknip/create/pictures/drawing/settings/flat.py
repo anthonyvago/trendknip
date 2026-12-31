@@ -8,8 +8,8 @@ import numpy as np
 import skia
 
 from ..base import Setting
-from ..figures import WHITE, outfit
-from ..look import HEIGHT, WIDTH, Rgb, colour, glow, mix, rgb, sky
+from ..figures import WHITE
+from ..look import HEIGHT, WIDTH, Rgb, colour, glow, mix, rgb, sky, smooth
 from .outside import rain, snow
 
 
@@ -33,7 +33,7 @@ class Hills(Setting):
         self.layers = []
         for i in range(5):
             line = _ridge(
-                rng, HEIGHT * (0.66 + i * 0.085), HEIGHT * (0.17 - i * 0.022), (2, 2, 1, 1, 1)[i]
+                rng, HEIGHT * (0.5 + i * 0.055), HEIGHT * (0.15 - i * 0.02), (2, 2, 1, 1, 1)[i]
             )
             trees = [
                 (rng.uniform(0, 3 * WIDTH), rng.uniform(0.5, 1.15))
@@ -42,7 +42,7 @@ class Hills(Setting):
             self.layers.append((line, trees))
         self.sun = (
             WIDTH * rng.uniform(0.3, 0.7),
-            HEIGHT * rng.uniform(0.27, 0.34),
+            HEIGHT * rng.uniform(0.2, 0.25),
             rng.uniform(170, 235),
         )
         self.craters = rng.random((9, 3))
@@ -51,15 +51,15 @@ class Hills(Setting):
         self.flakes = rng.random((150, 4))
         self.count = max(1, min(3, self.details.people))
         self.heights = (1.02, 0.9, 1.06)
-        people = [outfit(self.cast)]
+        people = [self.cast.next()]
         for _ in range(2):
-            people.append(outfit(self.cast, people[-1]))
+            people.append(self.cast.next())
         self.styles = [who.head for who in people]
         self.mist = rng.random(5) * 6
 
     def draw(self, canvas: Any, t: float) -> None:
         look = self.look
-        sky(canvas, look, HEIGHT * 0.78)
+        sky(canvas, look, HEIGHT * 0.62)
         x, y, r = self.sun
         y += 46 * t / max(self.duration_s, 6)
         light = mix(look.sun, WHITE, 0.45)
@@ -93,12 +93,36 @@ class Hills(Setting):
             shift = 300 + self.way * t * (4, 9, 17, 28, 44)[i]
             self._layer(canvas, line, trees, shift, value, i)
             if i < 4:
-                self._mist(canvas, HEIGHT * (0.72 + i * 0.07), t, i)
+                self._mist(canvas, HEIGHT * (0.55 + i * 0.045), t, i)
         self._people(canvas, t, near)
+        self._flock(canvas, t, near)
         if self.details.rain:
             rain(canvas, self.flakes, t, mix(look.sky_low, WHITE, 0.5))
         if self.details.snow:
             snow(canvas, self.flakes, t)
+
+    def _flock(self, canvas: Any, t: float, value: Rgb) -> None:
+        """Birds fly up from the trees at the start."""
+        paint = skia.Paint(
+            AntiAlias=True, Style=skia.Paint.kStroke_Style, StrokeWidth=7, Color=colour(value)
+        )
+        paint.setStrokeCap(skia.Paint.kRound_Cap)
+        for i in range(11):
+            begin = t - 0.1 - 0.05 * i
+            if not 0 < begin < 3.5:
+                continue
+            x = (
+                WIDTH * (0.5 - 0.3 * self.way)
+                + self.way * begin * (190 + 34 * (i % 5))
+                + 26 * (i % 3)
+            )
+            y = HEIGHT * 0.56 - begin * (230 + 41 * (i * 7 % 6)) + 20 * (i % 4)
+            size, flap = 30 + 4 * (i % 4), np.sin(begin * 19 + i) * 22
+            path = skia.Path()
+            path.moveTo(x - size, y - flap)
+            path.quadTo(x - size * 0.4, y - 12, x, y)
+            path.quadTo(x + size * 0.4, y - 12, x + size, y - flap)
+            canvas.drawPath(path, paint)
 
     def _ground(self, line: np.ndarray, x: float | np.ndarray) -> Any:
         return np.interp(
@@ -140,7 +164,7 @@ class Hills(Setting):
         path.setFillType(skia.PathFillType.kWinding)
         low = mix(value, self.look.haze, 0.18 if i < 4 else 0.0)
         shader = skia.GradientShader.MakeLinear(
-            [skia.Point(0, HEIGHT * 0.55), skia.Point(0, HEIGHT)], [colour(value), colour(low)]
+            [skia.Point(0, HEIGHT * 0.42), skia.Point(0, HEIGHT)], [colour(value), colour(low)]
         )
         canvas.drawPath(path, skia.Paint(AntiAlias=True, Shader=shader))
 
@@ -178,9 +202,9 @@ class Hills(Setting):
                 canvas.drawLine(0, -232, -s * step * 40 + 4, -150, limb)
             canvas.drawRoundRect(skia.Rect.MakeXYWH(-34, -258, 68, 142), 26, 26, paint)
             canvas.drawRoundRect(skia.Rect.MakeXYWH(-44, -352, 90, 88), 24, 24, paint)
-            if self.styles[i] == 1:
+            if self.styles[i] in ("long", "ponytail"):
                 canvas.drawRoundRect(skia.Rect.MakeXYWH(-54, -350, 46, 150), 18, 18, paint)
-            elif self.styles[i] == 2:
+            elif self.styles[i] in ("cap", "beanie"):
                 canvas.drawRoundRect(skia.Rect.MakeXYWH(-46, -366, 94, 34), 12, 12, paint)
                 canvas.drawRect(skia.Rect.MakeXYWH(30, -346, 44, 13), paint)
             else:
@@ -230,9 +254,15 @@ class Window(Setting):
                 skia.Rect.MakeXYWH(i * 95 - 30, HEIGHT * (0.86 - 0.5 * high), 84, HEIGHT), blur
             )
         paint = skia.Paint(AntiAlias=True, BlendMode=skia.BlendMode.kPlus)
-        for x, y, r, value, luck in self.lights:
+        # A flash of lightning, and then the lights behind it go on.
+        flash = max(0.0, 1 - abs(t - 0.22) / 0.16) + 0.6 * max(0.0, 1 - abs(t - 0.5) / 0.12)
+        if flash > 0:
+            canvas.drawColor(colour(mix(look.sky_low, WHITE, 0.7), min(0.6, 0.6 * flash)))
+        for n, (x, y, r, value, luck) in enumerate(self.lights):
             x = (x + self.look.sun[0] * 9 * t * (0.6 + r / 120)) % (WIDTH + 240) - 120
-            bright = 0.24 + 0.1 * np.sin(t * 0.9 + luck)
+            bright = (0.24 + 0.1 * np.sin(t * 0.9 + luck)) * (
+                0.25 + 0.75 * smooth((t - 0.022 * n) * 4)
+            )
             paint.setShader(skia.GradientShader.MakeRadial(
                 skia.Point(x, y), r, [colour(value, bright), colour(value, bright * 0.85), colour(value, bright * 1.35), colour(value, 0)],
                 [0, 0.8, 0.94, 1]))  # fmt: skip

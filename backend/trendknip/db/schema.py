@@ -30,7 +30,9 @@ from .migrations import (
     creations,
     discover,
     exports,
+    footage,
     links,
+    looks,
     original_cut,
     pace,
     pauses,
@@ -71,6 +73,8 @@ MIGRATIONS: list[str] = [
     by_hand.SQL,
     space.SQL,
     creations.SQL,
+    footage.SQL,
+    looks.SQL,
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)

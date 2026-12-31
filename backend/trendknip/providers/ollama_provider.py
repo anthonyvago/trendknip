@@ -7,9 +7,10 @@ dependency surface to httpx (already required elsewhere).
 from __future__ import annotations
 
 import asyncio
+import base64
 import copy
 import json
-from collections.abc import AsyncIterator, Awaitable
+from collections.abc import AsyncIterator, Awaitable, Sequence
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -43,6 +44,8 @@ _PULL_TIMEOUT = httpx.Timeout(300.0, connect=5.0)
 
 #: Room for the answer in the context, in tokens. More is a model that repeats itself.
 _ANSWER_TOKENS = 4096
+#: For one picture. Most models use a few hundred.
+_IMAGE_TOKENS = 1024
 
 
 def _short_schema() -> dict[str, Any]:
@@ -95,17 +98,24 @@ class OllamaProvider(LLMProvider):
             base_url=address or self.address, timeout=timeout, **self._http_options()
         )
 
-    async def _complete(self, system: str, user: str, schema: dict[str, Any] | None = None) -> str:
+    async def _complete(
+        self,
+        system: str,
+        user: str,
+        schema: dict[str, Any] | None = None,
+        images: Sequence[bytes] = (),
+    ) -> str:
+        pictures = {"images": [base64.b64encode(i).decode() for i in images]} if images else {}
         payload = {
             "model": self.model,
             "messages": [
                 {"role": "system", "content": system},
-                {"role": "user", "content": user},
+                {"role": "user", "content": user, **pictures},
             ],
             "stream": True,
             "format": schema or _SCHEMA,
             "options": {
-                "num_ctx": _context_size(system + user),
+                "num_ctx": _context_size(system + user, images=len(images)),
                 "num_predict": _ANSWER_TOKENS,
             },
         }
@@ -173,6 +183,17 @@ class OllamaProvider(LLMProvider):
         except httpx.HTTPError:
             return False
         return True
+
+    async def can_see(self) -> bool:
+        try:
+            async with self._client(_LIST_TIMEOUT) as client:
+                response = await client.post("/api/show", json={"model": self.model})
+                response.raise_for_status()
+                return "vision" in response.json()["capabilities"]
+        except httpx.HTTPError as exc:
+            raise _translate(exc) from exc
+        except (ValueError, KeyError, TypeError) as exc:
+            raise ProviderError("ai_bad_answer", "Ollama did not describe the model.") from exc
 
     async def _list_models(self) -> list[ModelChoice]:
         try:
@@ -248,13 +269,13 @@ def without_https(address: str) -> str | None:
     return f"http://{host}:{parts.port or PORT}{parts.path}"
 
 
-def _context_size(text: str) -> int:
+def _context_size(text: str, *, images: int = 0) -> int:
     """Tokens needed for a prompt. Ollama silently cuts off what does not fit.
 
     The index tags are mostly digits and brackets, which cost about a token for
     every one and a half characters.
     """
-    needed = int(len(text) / 1.5) + _ANSWER_TOKENS
+    needed = int(len(text) / 1.5) + images * _IMAGE_TOKENS + _ANSWER_TOKENS
     return -(-needed // 2048) * 2048
 
 

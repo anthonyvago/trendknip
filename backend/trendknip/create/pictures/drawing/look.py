@@ -15,6 +15,7 @@ Rgb = np.ndarray
 
 def rgb(text: str) -> Rgb:
     """``"ff8800"`` as three numbers from 0 to 1."""
+    text = text.removeprefix("#")
     return np.array([int(text[i : i + 2], 16) for i in (0, 2, 4)], np.float64) / 255
 
 
@@ -247,9 +248,34 @@ LOOKS: dict[str, tuple[Look, ...]] = {
 }
 
 
-def look_for(mood: str, rng: np.random.Generator) -> Look:
-    looks = LOOKS.get(mood, LOOKS["calm"])
-    return looks[int(rng.integers(len(looks)))]
+def from_palette(palette: dict[str, Any], light: str) -> Look:
+    """The colours that the user chose, and what follows from them."""
+    top, low, ground = rgb(palette["sky"]), rgb(palette["horizon"]), rgb(palette["ground"])
+    night = light == "night"
+    if night:
+        # A light sky at night would hide the stars and the lit windows.
+        top, low = _at_most(top, 0.16), _at_most(low, 0.42)
+    accents = [rgb(text) for text in palette["accents"]]
+    # The scenes use up to five different ones.
+    while len(accents) < 5:
+        accents.append(mix(accents[len(accents) % len(palette["accents"])], ground, 0.35))
+    white = np.ones(3)
+    return Look(
+        sky_top=top,
+        sky_low=low,
+        haze=mix(low, top, 0.25 if not night else 0.4),
+        sun=mix(rgb(palette["light"]), white, 0.35),
+        ambient=mix(mix(top, white, 0.35), np.full(3, 0.6), 0.4) * (0.85 if night else 1.0),
+        ground=ground,
+        ground2=ground * 0.82,
+        accents=tuple(accents),
+        dark=night,
+    )
+
+
+def _at_most(value: Rgb, lightness: float) -> Rgb:
+    now = float(value @ np.array((0.3, 0.59, 0.11)))
+    return value * min(1.0, lightness / max(now, 0.01))
 
 
 # --------------------------------------------------------------------------

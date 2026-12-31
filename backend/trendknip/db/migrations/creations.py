@@ -26,6 +26,7 @@ CREATE TABLE creation_videos (
     error_code  TEXT,
     outdated    INTEGER NOT NULL DEFAULT 0,
     story_json  TEXT,
+    wish        TEXT NOT NULL DEFAULT '',
     clip_id     TEXT REFERENCES clips(id) ON DELETE SET NULL
 );
 CREATE INDEX idx_creation_videos ON creation_videos(creation_id, position);

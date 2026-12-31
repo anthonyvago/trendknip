@@ -14,6 +14,7 @@ from typing import Literal, Protocol
 
 from ..look import Character, Look
 from ..model import Cost, Picture
+from ..shows import Shows
 
 
 class PictureError(RuntimeError):
@@ -59,6 +60,11 @@ class Wish:
     scene: int
     #: The same for all scenes of a video, so they can look alike, and other for each video.
     seed: int
+    #: The same as ``text`` in words from fixed lists, for drawing. None when it has to
+    #: follow from ``text`` and ``spoken``.
+    shows: Shows | None = None
+    #: What is said and shown in every scene, in order, so the place can stay the same.
+    story: tuple[tuple[str, Shows | None], ...] = ()
     #: What the user wants to see. Without them the source chooses.
     look: Look | None = None
     #: The first one is the main character.

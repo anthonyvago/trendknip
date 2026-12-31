@@ -222,6 +222,31 @@ def with_words(
     return Spoken(spoken.sound, spoken.edges, timed(words, heard, limits), first_words)
 
 
+def from_recording(
+    recording: Path,
+    scenes: Sequence[Scene],
+    folder: Path,
+    *,
+    under: Callable[[int], np.ndarray] | None = None,
+    cancelled: Callable[[], bool] = lambda: False,
+) -> Spoken:
+    """The user reads the story. Where a scene ends follows from what is heard."""
+    whole = join([_load(recording, cancelled)], 1.0, folder, under=under, cancelled=cancelled)
+    end_s = whole.duration_s
+    text = " ".join(scene.text for scene in scenes)
+    guess = spread(text, 0.1, end_s - LAST_S)
+    words = timed(guess, _listen(whole.sound, cancelled), [(0.0, end_s)] * len(guess))
+    first_words, edges = [0], [0]
+    for scene in scenes:
+        first_words.append(first_words[-1] + len(scene.text.split()))
+    for number in first_words[1:-1]:
+        between = (words[number - 1].end + words[number].start) / 2
+        frame = max(edges[-1] // PER_FRAME + 1, round(between * FPS))
+        edges.append(frame * PER_FRAME)
+    edges.append(max(whole.edges[-1], edges[-1] + PER_FRAME))
+    return Spoken(whole.sound, edges, words, first_words)
+
+
 def spread(text: str, start_s: float, end_s: float) -> list[Word]:
     """Give every word its share of the time by its length. A sentence ends with a rest."""
     weights: list[tuple[str, float, float]] = []

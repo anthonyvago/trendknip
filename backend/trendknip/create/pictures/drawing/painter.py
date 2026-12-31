@@ -1,13 +1,14 @@
 """Draws one scene, in a process of its own.
 
 Drawing keeps a processor core busy without letting other threads in, so the server
-would stop answering. The process reads one request as JSON, writes the number of the
-last frame now and then, and ends. Its ffmpeg ends by itself when this process is gone.
+would stop answering. The process reads one request as JSON, writes how many
+frames are done now and then, and ends. Its ffmpeg ends by itself when this process is gone.
 """
 
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -18,20 +19,35 @@ import skia
 
 from .base import Setting
 from .details import FPS, Details, number_of
-from .look import HEIGHT, LOOKS, WIDTH, finish
+from .figures import Cast
+from .look import HEIGHT, LOOKS, WIDTH, finish, from_palette
 from .settings import SETTINGS
 
 
 def make_setting(request: dict[str, Any]) -> Setting:
     """Everything follows from the request, so a scene can be made again."""
-    seed, mood = request["seed"], request["mood"]
-    looks = LOOKS[mood]
+    seed, mood, chosen = request["seed"], request["mood"], request.get("look")
     # The same people and colours in a whole video.
+    looks = LOOKS[mood]
     look = looks[number_of("look", seed, mood) % len(looks)]
-    cast = np.random.default_rng(number_of("cast", seed))
+    view = (1.0, 1.0)
+    if chosen:
+        look = from_palette(chosen["palette"], chosen["light"])
+        view = (HEIGHTS[chosen["camera"]["height"]], DISTANCES[chosen["camera"]["distance"]])
+    cast = Cast(np.random.default_rng(number_of("cast", seed)), request.get("cast", ()))
     rng = np.random.default_rng(number_of("scene", seed, request["scene"], request["variant"]))
     kind = SETTINGS[request["setting"]]
-    return kind(rng, look, request["duration_s"], Details(**request["details"]), cast)
+    length = request["duration_s"] * pace_of(request)
+    return kind(rng, look, length, Details(**request["details"]), cast, view)
+
+
+HEIGHTS = {"low": 0.55, "normal": 1.0, "high": 1.6}
+DISTANCES = {"near": 0.78, "normal": 1.0, "far": 1.35}
+
+
+def pace_of(request: dict[str, Any]) -> float:
+    chosen = request.get("look")
+    return float(chosen["camera"]["pace"]) if chosen else 1.0
 
 
 class Page:
@@ -50,8 +66,10 @@ class Page:
 
 
 def main() -> None:
+    if sys.platform != "win32":
+        os.nice(5)  # the rest of the computer comes first
     request = json.load(sys.stdin)
-    setting = make_setting(request)
+    setting, pace = make_setting(request), pace_of(request)
     page = Page()
     size = f"{WIDTH}x{HEIGHT}"
     command = [
@@ -61,10 +79,10 @@ def main() -> None:
     ]
     with subprocess.Popen(command, stdin=subprocess.PIPE, cwd=Path(request["folder"])) as encoder:
         assert encoder.stdin
-        for frame in range(request["frames"]):
-            encoder.stdin.write(page.paint(setting, frame / FPS).data)
-            if frame % 10 == 9:
-                print(frame + 1, flush=True)
+        for done, frame in enumerate(range(request["first"], request["last"]), 1):
+            encoder.stdin.write(page.paint(setting, frame / FPS * pace).data)
+            if done % 5 == 0:
+                print(done, flush=True)
         encoder.stdin.close()
     sys.exit(encoder.returncode)
 

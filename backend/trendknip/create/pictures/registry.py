@@ -4,8 +4,10 @@ from __future__ import annotations
 
 from .base import PictureSource
 from .drawn import Drawn
+from .own import OwnFootage
+from .stock import Pexels, Pixabay
 
 
 def sources() -> dict[str, PictureSource]:
-    every: tuple[PictureSource, ...] = (Drawn(),)
+    every: tuple[PictureSource, ...] = (Drawn(), OwnFootage(), Pexels(), Pixabay())
     return {source.id: source for source in every}
