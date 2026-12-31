@@ -5,7 +5,7 @@ as the code. The background is in [SPECIFICATION.md, chapter 12](../SPECIFICATIO
 
 ## Conventions
 
-- Every path starts with `/api` and needs the header `X-TrendKnip-Token`. Media paths start with `/media/` and carry a signature (`request.app.state.security.sign(path)`), because `<video>` and `<iframe>` cannot send headers.
+- Every path starts with `/api` and needs the header `X-TrendKnip-Token`. Media paths start with `/media/` and carry a signature (`request.app.state.security.sign(path)`), because `<video>` and `<iframe>` cannot send headers. A link works for 5 to 6 hours. It ends at a whole hour, so asking again gives the same link and the browser can keep a picture.
 - Times are ISO 8601 in UTC. Durations and positions in a video are seconds as a number.
 - Errors: `{"detail": {"code": "snake_case", "message": "English, for logs", ...extra}}`. Raise them with `api_error(status, code, message, **extra)` from `trendknip.api.errors`. The interface translates `error.<code>`. Any route can answer `404 not_found`, `422 invalid_request {fields}`, and `500 internal`.
 - `PATCH` and `PUT /settings` merge: fields left out stay the same.
@@ -28,7 +28,9 @@ interface Settings {
   clips: { min_duration_s: number; max_duration_s: number; max_clips: number; extra_instructions: string
            channel_topic: string }
   export: { ratio: Ratio; caption_style: string; pauses: PauseStrength; loudness_lufs: number; prefer_hardware_encoder: boolean
-            crf: number; write_srt: boolean; directory: string | null; filename_pattern: string }
+            crf: number; write_srt: boolean; directory: string | null; filename_pattern: string
+            default_folder: 'videos' | 'app' | 'ask' }   // without a directory. ask: the hidden folder of before 0.1.2, and the user can be asked
+  export_folder: { path: string; suggested: string | null }   // read only: where clips go, and a better place to offer once
   branding: { logo: { id: string; width: number; height: number } | null   // read only, see "Your own look"
             logo_default: boolean; logo_size: number; logo_margin: number; logo_opacity: number
             logo_corner: 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right' }
@@ -67,6 +69,7 @@ interface Job { id: string; source_id: string; status: 'queued' | 'running' | 'f
   current_stage: '' | 'download' | 'prepare' | 'transcribe' | 'highlights' | 'reframe' | 'captions'
   paused_until: string | null; is_first: boolean
   progress: number; error_code: string | null; error: string | null; provider: string
+  needed_bytes: number | null; free_bytes: number | null   // with disk_full; needed_bytes includes the 500 MB that stay free
   created_at: string; updated_at: string; started_at: string | null; finished_at: string | null
   clip_count: number; approved_count: number          // approved_count: clips that are kept or exported
   thumbnail_url: string | null; source: Source | null }   // thumbnail_url: signed
@@ -112,7 +115,8 @@ interface ExportTask { id: string; clip_id: string; clip_title: string; job_id: 
   for_post: boolean         // part of sending a post, not started by the user
   batch: string | null      // the same for exports that were started together
   status: 'queued' | 'running' | 'done' | 'failed' | 'cancelled'
-  progress: number; error_code: string | null; export: Export | null }
+  progress: number; error_code: string | null; export: Export | null
+  needed_bytes: number | null; free_bytes: number | null }   // with disk_full
 
 interface CaptionStyle { id: string; name: string; builtin: boolean; font: 'Anton' | 'Inter' | 'Archivo'
   size: number              // font size as a fraction of the frame height
@@ -177,8 +181,9 @@ How captions are drawn, in the preview and in the export (`H` is the frame heigh
 | `POST /clips/{id}/export` → `202 ExportTask` | Renders the clip as it is saved now, in the background, one at a time. Asking again while the same export waits gives the same task. `409 media_missing`, `422 unknown_style` |
 | `POST /jobs/{id}/export` → `202 {tasks: ExportTask[], skipped}` | Renders every approved clip, one after another. `skipped`: clips that already have a file that matches. `507 batch_disk_full` `{needed_bytes, free_bytes}` when they do not all fit; then nothing starts. `409 media_missing`, `422 unknown_style`, `404 job_not_found` |
 | `POST /exports/batches/{batch}/cancel` → `ExportTask[]` | Cancels what is not finished yet. An export that a post waits for as well goes on, outside the batch |
+| `POST /exports/folder` → `{show}` | Makes the folder for clips when needed. `show`: its newest clip, or the folder itself while it is empty; showing that in Finder or Explorer opens the folder. `409 folder_unavailable` |
 | `GET /exports/tasks`, `POST /exports/tasks/{id}/cancel` | Poll while a task is active |
-| `GET /exports/{id}/media` → `{video_url}` | Signed path of an exported file. Only when it is unchanged, and in the current or the standard folder for exports. `404 media_missing` |
+| `GET /exports/{id}/media` → `{video_url}` | Signed path of an exported file. Only when it is unchanged, and in the current folder for exports or one of the default ones. `404 media_missing` |
 | `GET /caption-styles` → `CaptionStyle[]` | The built-in styles, then those of the user (phase 6) |
 | `GET /ai/providers` → `{name, requires_key, has_key, available, detail_code, models: {id, name}[]}[]` | `detail_code`: `ok`, `no_key`, `bad_key`, `unreachable`, `no_models`, `rate_limited`, `error`. Ollama models that run in the cloud are left out. `requires_key` is false for a server in the user's own network. Providers do not follow redirects (`unreachable`), and use no proxy for the own network |
 | `POST /ai/ollama/pull` `{model}` | `422 cloud_model`. SSE: `progress` `{completed, total, status}`, `done`, `failed` `{error_code}`. Closing the connection stops the download |
@@ -187,7 +192,9 @@ How captions are drawn, in the preview and in the export (`H` is the frame heigh
 | `GET /system` | What this computer can do: versions, graphics card, hardware encoding |
 | `GET /storage` → `{root, free_bytes, media_bytes, work_bytes, exports_bytes, models_bytes}` | |
 
-Export task error codes: `disk_full`, `ffmpeg_failed`, `folder_unavailable`, `voice_missing` (a recording is gone), `internal`. An unknown id gives `404 not_found`.
+Every `507 disk_full` has `needed_bytes`, including the 500 MB that stay free, and `free_bytes`. A model download that stopped for that reason has them too.
+
+Export task error codes: `disk_full`, `export_failed`, `folder_unavailable`, `voice_missing` (a recording is gone), `internal`. An unknown id gives `404 not_found`.
 
 Job error codes: `rights_required`, `bad_subtitles`, `no_speech`, `no_clips`, `model_missing`, `model_download_failed`, `ai_no_key`, `ai_bad_key`, `ai_rate_limited`, `ai_unreachable`, `ai_model_missing`, `ai_model_slow` (Ollama did not answer in time), `ai_ollama_settings` (a quantized cache without flash attention), `ai_model_unusable` (does not fit or work on this computer), `ai_refused`, `ai_bad_answer`, `media_missing`, `disk_full`, `ffmpeg_failed`, `crashed` (the app stopped twice during this job), `internal`.
 

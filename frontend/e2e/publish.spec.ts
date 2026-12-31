@@ -851,3 +851,16 @@ test('keeps figures from YouTube Studio, and compares only when there are enough
   await expect(viewed(1)).toHaveValue('61,5')
   await expect(viewed(20)).toHaveValue('80')
 })
+
+test('says where the exported clips are, and opens that folder', async ({ page, request }) => {
+  await page.goto('/#/publish')
+  const { export_folder } = await callApi<{ export_folder: { path: string } }>(
+    request,
+    'GET',
+    '/settings',
+  )
+  await expect(page.getByText(export_folder.path)).toBeVisible()
+  const opened = page.waitForResponse(/\/api\/exports\/folder$/)
+  await page.getByRole('button', { name: 'Map openen' }).click()
+  expect((await opened).status()).toBe(200)
+})

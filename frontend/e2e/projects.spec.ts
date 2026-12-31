@@ -413,3 +413,20 @@ test('shows no broken picture when a still is missing', async ({ page }) => {
   await expect(row(page, 'Podcast aflevering 12')).toBeVisible()
   await expect(page.locator('main img')).toHaveCount(0)
 })
+
+test('fetches a picture once, however often the list asks again', async ({ page }) => {
+  const pictures: string[] = []
+  page.on('request', (sent) => {
+    if (sent.url().includes('/media/thumbnail/')) pictures.push(sent.url())
+  })
+  await page.goto('/#/projects')
+  await expect(page.getByRole('list').first()).toBeVisible()
+  for (let time = 0; time < 3; time++) {
+    // As while an analysis runs: another second, so another moment in the answer.
+    await page.waitForTimeout(1100)
+    await page.getByRole('link', { name: 'Ontdekken' }).click()
+    await page.getByRole('link', { name: 'Projecten' }).click()
+  }
+  expect(pictures.length).toBeGreaterThan(0)
+  expect(new Set(pictures).size).toBe(new Set(pictures.map((url) => url.split('?')[0])).size)
+})

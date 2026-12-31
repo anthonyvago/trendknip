@@ -230,6 +230,14 @@ The app promises nothing about results. It builds on what YouTube itself says, a
 1. **Choosing without AI leans on a pause around a story.** With a pause of 1.1 seconds it got 19 of 24 written moments right, and without a pause 1 of 24. See [MOMENTS.md](MOMENTS.md#an-independent-measurement).
 2. Other patterns that often go wrong without AI: conversations in questions and answers, long stories that are cut at a quiet turning point, calm stories, jokes whose set-up sounds ordinary, and speech without punctuation.
 
+## Version 0.1.2: exporting
+
+- The list of projects no longer fetches every picture again while something runs.
+- An export that fails no longer blames the file. A full disk comes with what is needed and what is free, and a button to **Storage**.
+- New installations put clips in `TrendKnip` in the folder for videos. Existing users get the offer once. The full path is always shown.
+- Exporting without a hardware encoder takes about a third less time, for larger files. See [chapter 8.3](../SPECIFICATION.md#83-export).
+- **Not tested:** asking Windows for the folder for videos, on a real Windows computer.
+
 ## What the owner has to do
 
 **Now**

@@ -391,6 +391,8 @@ Click the curved arrows at the top to undo something or to do it again. The app 
 2. Click **Export clip**.
 3. When the clip is ready, click **Show in Finder** (Mac) or **Show in Explorer** (Windows).
 
+Your clips are in the folder `TrendKnip` with your videos. **Publish** shows the full path at the top, with **Open folder**. Did you use TrendKnip before version 0.1.2? Then they are still in the hidden TrendKnip folder, and the app offers once to put new clips with your videos.
+
 Under **Export options** you choose another folder. Turn on **Also make a subtitle file** there if you need the captions separately too. More choices, such as the file name and the sound level, are under **Settings** → **Exporting**.
 
 If you change the clip later, click **Export again**. The old file stays.
@@ -615,7 +617,7 @@ The app and your data are separate. If you only remove the app, your projects ar
 
 ### First, if you also want to delete your data
 
-1. Move clips you want to keep to another folder. If you did not choose a folder, they are in the TrendKnip folder.
+1. Move clips you want to keep to another folder. Under **Settings** → **Exporting** you see where they are. If that is inside the TrendKnip folder, they would be deleted too.
 2. Remove your keys under **Settings**, in **Trends**, **Choosing highlights**, and **Postiz**.
 3. Also revoke the keys on the websites where you made them.
 4. Under **Settings** → **Storage**, click **Show folder**. Then you know which folder you will delete.
