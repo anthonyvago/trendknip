@@ -242,7 +242,7 @@ TrendKnip looks for the position of faces on your own computer, to keep people i
 
 ![The screen for editing clips, with the clips on the left, the video in the middle, and the transcript on the right](images/edit.png)
 
-Open your project. The clips are on the left, the best first. The number is a score from 0 to 100. If you chose **Without AI**, the score is about pace, questions, numbers, and silences. The app does not understand the content then. So always watch and listen yourself.
+Open your project. The clips are on the left, the best first. The number is a score from 0 to 100. If you chose **Without AI**, the score is about the opening sentence, where the subject ends, and words that often matter. The app does not understand the content then. So always watch and listen yourself.
 
 Next to the number is a word: **Strong**, **Good**, **Fair**, or **Weak start**. It is an estimate, not a promise. Nobody can predict how a clip will do.
 
@@ -297,9 +297,11 @@ If you leave the box empty, the word disappears from the captions. The sound doe
 
 Choose a style under **Captions** and move the **Height** up or down. **Default** resets the height.
 
+Shorts, Reels, and TikTok put their own buttons and text over your video. The captions of a new clip stand above that, and above the face if they would cover it. Tick **Show where apps put their buttons** to see those places in the preview; they are never in the exported clip. If a caption is in the wrong place, click **Move them above it**. A style of your own stays where you put it.
+
 ### Taking out silences
 
-Choose one of these buttons under **Pauses**:
+The app takes silences of a second or longer out of new clips by itself. To change that, choose one of these buttons under **Pauses**:
 
 - **Leave them**: the clip sounds like the video.
 - **Remove long**: silences of a second or longer disappear.
@@ -310,6 +312,12 @@ A short breath always stays. The app says how much shorter the clip gets, and ma
 Laughter and music between the words stay, also in a soft recording. When the app is not sure that it hears a pause, it leaves it in. Only a sound that is about as soft as the background noise can disappear, so listen to the places if there is a lot of noise. With loud hum in the recording, some pauses may stay.
 
 The preview can hitch for a moment at a pause; the exported clip does not. To do this for all new clips, go to **Settings** → **Exporting**.
+
+### Taking out filler words
+
+If the app finds words such as "um", or a double "I, I", you see "Remove filler words" under **Pauses**. Tick it, and clear a box in the list to keep a word. The arrow plays the place.
+
+The app only offers words that have silence around them, and that are in the transcript. The speech model often leaves "um" out. Then the app does not find it, and you still hear it.
 
 ### Showing a logo or a title
 
@@ -460,7 +468,7 @@ YouTube and Facebook give less reach to channels that mostly repost videos of ot
 
 ## Better highlights with AI
 
-Without AI the app looks at pace, questions, numbers, and silences. An AI looks at what is said. Go to **Settings** → **Choosing highlights**. The top always shows what the next analysis uses.
+Without AI the app looks at how a part opens, where its subject ends, and words that often matter. An AI looks at what is said, finds stories better, and writes titles. Both only offer parts that stand out. If there are none, the app says so. Then try a video with a story, a question, or clear advice. Go to **Settings** → **Choosing highlights**. The top always shows what the next analysis uses.
 
 | Choice | Cost | What leaves your computer |
 |---|---|---|

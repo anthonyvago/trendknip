@@ -16,24 +16,10 @@ from functools import partial
 from typing import Literal
 
 from .caption_layout import BOX_PADDING, Box, FontMetrics, lay_out
+from .safe_area import safe_area
 
 Corner = Literal["top-left", "top-right", "bottom-left", "bottom-right"]
 
-
-@dataclass(frozen=True)
-class Safe:
-    """Room to keep free along the edges, as fractions of the width and the height."""
-
-    top: float
-    bottom: float
-    left: float
-    right: float
-
-
-#: Where Shorts, Reels, and TikTok put their own buttons and texts over an upright video
-#: (SPECIFICATION.md, 8.5). Other shapes are not shown under buttons.
-UPRIGHT = Safe(top=0.15, bottom=0.35, left=0.06, right=0.18)
-PLAIN = Safe(top=0.0, bottom=0.0, left=0.0, right=0.0)
 
 #: Fractions of the short side of the frame.
 GAP = 0.02
@@ -76,10 +62,6 @@ class TitleLook:
     size: float
     #: What sticks out around the text in pixels.
     edge: float
-
-
-def safe_area(frame: tuple[int, int]) -> Safe:
-    return UPRIGHT if frame[1] > frame[0] else PLAIN
 
 
 def place_logo(look: LogoLook, frame: tuple[int, int], captions: Box | None) -> Box | None:

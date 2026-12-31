@@ -23,10 +23,10 @@ from ..config import ExportSettings, Settings
 from ..config import load as load_settings
 from ..db import store
 from ..db.models import Clip, ClipEdit, Export, Source, new_id
-from ..pipeline import editing, export, ffmpeg, filenames, pauses, voice
+from ..pipeline import editing, export, ffmpeg, filenames, pauses, safe_area, voice
 from ..pipeline.branding import TITLE_START_S, Branding, Logo, LogoLook
 from ..pipeline.captions import CaptionStyle, get_style
-from ..pipeline.framing import crop_path_for, framing_used
+from ..pipeline.framing import RATIOS, crop_path_for, framing_used
 from ..pipeline.transcript import Transcript
 
 log = logging.getLogger(__name__)
@@ -300,20 +300,31 @@ def _render(task: ExportTask, work_dir: Path) -> Export:
     def on_progress(fraction: float) -> None:
         task.progress = FRAMING_SHARE + (1 - FRAMING_SHARE) * fraction
 
+    request = export.ExportRequest(
+        source=Path(source.path),
+        directory=_directory(order.settings),
+        name=_name(order),
+        timeline=pauses.timeline_of(clip, edit),
+        crop_path=crop_path,
+        words=pauses.words_of(transcript, clip, edit),
+        style=order.style,
+        ratio=edit.ratio,
+        caption_position=edit.caption_position,
+        branding=order.branding,
+        spoken=_spoken(clip, edit),
+    )
+    if clip.clear_captions:
+        style = safe_area.clear_style(
+            order.style,
+            # As they show, so with the user's own voice and without what is cut out.
+            request.captions,
+            frame=RATIOS[edit.ratio],
+            faces=crop_path.faces,
+            title=bool(order.branding.title),
+        )
+        request = replace(request, style=style)
     path = export.export_clip(
-        export.ExportRequest(
-            source=Path(source.path),
-            directory=_directory(order.settings),
-            name=_name(order),
-            timeline=pauses.timeline_of(clip, edit),
-            crop_path=crop_path,
-            words=editing.caption_words(transcript, clip, edit.word_edits),
-            style=order.style,
-            ratio=edit.ratio,
-            caption_position=edit.caption_position,
-            branding=order.branding,
-            spoken=_spoken(clip, edit),
-        ),
+        request,
         work_dir=work_dir,
         settings=order.settings,
         on_progress=on_progress,
@@ -405,10 +416,13 @@ def fingerprint(
         "loudness": float(loudness_lufs),
         "framing": asdict(edit.framing) if edit.framing.mode == "manual" else edit.framing.mode,
     }
+    # Exports from before captions kept out of the way stay current.
+    if clip.clear_captions and safe_area.keeps_clear(style, RATIOS[edit.ratio]):
+        look["clear_captions"] = True
     # The cuts and not the choice: a choice that cuts nothing changes nothing. Left out
     # when there are none, so exports from before there were pauses stay current.
     if removed := pauses.removed_from(clip, edit):
-        look["pauses"] = [[pause.start_s, pause.end_s] for pause in removed]
+        look["pauses"] = [[cut.start_s, cut.end_s] for cut in removed]
     # Only when there is one, so that exports from before there were logos stay current.
     if branding.logo:
         picture = branding.logo

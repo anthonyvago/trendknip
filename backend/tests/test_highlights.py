@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from bisect import bisect_left
 from itertools import pairwise
 from pathlib import Path
@@ -29,7 +30,7 @@ def transcript(words: int) -> Transcript:
 
 def candidate(start: int, end: int, score: int = 80) -> ClipCandidate:
     return ClipCandidate(
-        start_word_index=start, end_word_index=end, title="t", hook="h", score=score, reason="r"
+        start_word_index=start, end_word_index=end, titles=["t"], score=score, reason="r"
     )
 
 
@@ -212,3 +213,57 @@ def test_clips_end_with_the_video() -> None:
         duration_s=29.9,
     )
     assert clip.end_s == 29.9
+
+
+async def test_answers_of_the_previous_version_are_used(results: Path) -> None:
+    """They were paid for, for example before an update in the middle of an analysis."""
+    first = FakeProvider([], [])
+    await detect(first, results)
+    results_of_old = results.with_name("old")
+    results_of_old.mkdir()
+    old = {
+        "start_word_index": 10,
+        "end_word_index": 25,
+        "title": "Old",
+        "hook": "h",
+        "score": 80,
+        "reason": "r",
+    }
+    for window in first.windows:
+        name = first.request_ids(window, CONFIG)[1]
+        (results_of_old / f"{name}.json").write_text(json.dumps({"clips": [old]}))
+
+    second = FakeProvider()
+    found = await detect(second, results_of_old)
+    assert second.windows == []
+    assert found[0].titles == ["Old"]
+
+
+def test_a_greeting_in_front_is_skipped() -> None:
+    texts = "Welcome back everybody. Um, so. I lost my company in one single afternoon. "
+    texts += "My mother saved me with one sentence that I never forgot."
+    words = [Word(text, i * 0.6, i * 0.6 + 0.5) for i, text in enumerate(texts.split())]
+    (clip,) = highlights.build_clips(
+        Transcript(words=words, language="en"),
+        [candidate(0, len(words) - 1)],
+        CONFIG,
+        job_id="job",
+        provider="ollama",
+        duration_s=60,
+    )
+    assert words[clip.start_word].text == "I"
+    assert clip.payoff_word == clip.end_word == len(words) - 1
+
+
+def test_weak_moments_are_left_out() -> None:
+    clips = highlights.build_clips(
+        transcript(100), [candidate(10, 29, 40)], CONFIG, job_id="j", provider="p", duration_s=100
+    )
+    assert clips == []
+
+
+def test_an_ai_hears_what_the_video_is_about() -> None:
+    words = ["bread", "the", "bakery"] * 5 + ["once"]
+    spoken = Transcript(words=[Word(w, i, i + 0.5) for i, w in enumerate(words)], language="en")
+    (window,) = highlights.build_windows(spoken, window_s=100, overlap_s=10)
+    assert window.subjects == ["bread", "bakery"]

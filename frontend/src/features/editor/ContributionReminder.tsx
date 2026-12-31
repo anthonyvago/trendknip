@@ -17,7 +17,7 @@ export function ContributionReminder({ job, clip }: { job: Job; clip: Clip | und
   const adds = contributionText(rights && { ...rights, contribution: left ?? null }, i18n)
   if (adds === null || (hasVoice && !adds)) return null
   return (
-    <p className="px-4 pb-2 text-xs text-muted">
+    <p className="border-b border-line px-4 py-2 text-xs text-muted">
       {adds ? t('rights.contribution.reminder', { adds }) : t('rights.contribution.reminder.none')}{' '}
       {clip && !hasVoice && (wanted?.includes('voice') || wanted?.includes('intro')) && (
         <button

@@ -15,10 +15,12 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from spoken import strong_words
+
 from trendknip import files, models, server
 from trendknip.pipeline import ffmpeg, framing
 from trendknip.pipeline.engines.faster_whisper import FasterWhisperEngine
-from trendknip.pipeline.transcript import Transcript, Word
+from trendknip.pipeline.transcript import Transcript
 
 CALLS = Path(os.environ["TK_CALLS"])
 HANG_AT = os.environ.get("TK_HANG_AT")
@@ -57,11 +59,7 @@ def fake_transcribe(*_: Any, on_progress: Callable[[float], None], **__: Any) ->
     if HANG_AT == "crash":
         os.kill(os.getpid(), signal.SIGSEGV)
         hang()  # the signal can take a moment to arrive, and nothing may happen until then
-    words = []
-    for index in range(60):
-        end = index % 6 == 5
-        words.append(Word(f"woord{'.' if end else ''}", index * 0.5, index * 0.5 + 0.4))
-    return Transcript(words=words, language="nl", model="small")
+    return Transcript(words=strong_words(60), language="nl", model="small")
 
 
 flush = os.fsync

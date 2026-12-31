@@ -14,6 +14,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from bisect import bisect_left, bisect_right
+from collections import Counter
 from collections.abc import Callable
 from itertools import accumulate, pairwise
 from pathlib import Path
@@ -27,8 +28,10 @@ from ..providers import (
     ProviderError,
     TranscriptWindow,
 )
+from ..providers.base import MIN_AI_SCORE as MIN_SCORE
 from ..providers.base import ClipCandidates, without_tags
-from . import boundaries
+from . import boundaries, texts
+from .language import Sentence, plain, sentences, vocabulary
 from .prepare import Silence
 from .transcript import Transcript
 
@@ -43,6 +46,10 @@ MAX_STEP_S = 5.0
 
 #: Longer videos get longer windows instead of more requests.
 MAX_WINDOWS = 60
+
+#: Words that say what the video is about, and how often they have to come back for that.
+MAX_SUBJECTS = 12
+MIN_MENTIONS = 4
 
 #: Two candidates covering this much of the same words are the same clip.
 DEDUPE_IOU = 0.4
@@ -73,17 +80,20 @@ def build_windows(
     step_s = max(window_s - overlap_s, overlap_s, MAX_STEP_S + positions[-1] / (MAX_WINDOWS - 1))
     window_s = overlap_s + step_s
 
+    subjects = _subjects(transcript)
     windows: list[TranscriptWindow] = []
     first = 0
     while True:
         last = bisect_right(positions, positions[first] + window_s) - 1
-        windows.append(_make_window(transcript, first, last))
+        windows.append(_make_window(transcript, first, last, subjects))
         if last == len(words) - 1:
             return windows
         first = bisect_left(positions, positions[last] - overlap_s)
 
 
-def _make_window(transcript: Transcript, first: int, last: int) -> TranscriptWindow:
+def _make_window(
+    transcript: Transcript, first: int, last: int, subjects: list[str]
+) -> TranscriptWindow:
     start_s, end_s = transcript.time_range(first, last)
     words = transcript.slice(first, last)
     speakers = sorted({w.speaker for w in words if w.speaker})
@@ -93,7 +103,20 @@ def _make_window(transcript: Transcript, first: int, last: int) -> TranscriptWin
         last_word=last,
         duration_s=end_s - start_s,
         speakers=speakers,
+        words=[word.text for word in words],
+        subjects=subjects,
     )
+
+
+def _subjects(transcript: Transcript) -> list[str]:
+    """The words that come back most, so an AI knows what the whole video is about."""
+    known = vocabulary(transcript.language)
+    said = Counter(
+        word
+        for text in transcript.words
+        if len(word := plain(text.text)) > 4 and word not in known.common
+    )
+    return [word for word, count in said.most_common(MAX_SUBJECTS) if count >= MIN_MENTIONS]
 
 
 def render_window_text(transcript: Transcript, first: int, last: int) -> str:
@@ -148,19 +171,19 @@ async def detect(
         async with semaphore:
             if fatal:
                 return
-            file = results / f"{provider.request_id(window, config)}.json"
-            found = _load_answer(file)
+            stored = [results / f"{name}.json" for name in provider.request_ids(window, config)]
+            found = next(filter(None, map(_load_answer, stored)), None)
             if found is None:
                 try:
-                    found = await provider.detect_highlights(window, config)
+                    found = ClipCandidates(clips=await provider.detect_highlights(window, config))
                 except ProviderError as exc:
                     log.warning(
                         "Words %d-%d failed: %s", window.first_word, window.last_word, exc.code
                     )
                     (errors if exc.code in _WINDOW_CODES else fatal).append(exc)
                     return
-                files.write_text(file, ClipCandidates(clips=found).model_dump_json())
-        candidates.extend(found)
+                files.write_text(stored[0], found.model_dump_json())
+        candidates.extend(found.clips)
         completed += 1
         on_progress(completed / len(windows))
 
@@ -174,9 +197,10 @@ async def detect(
     return candidates
 
 
-def _load_answer(file: Path) -> list[ClipCandidate] | None:
+def _load_answer(file: Path) -> ClipCandidates | None:
+    """Not a list, because an empty answer is an answer too."""
     try:
-        return ClipCandidates.model_validate_json(file.read_bytes()).clips
+        return ClipCandidates.model_validate_json(file.read_bytes())
     except (OSError, ValueError):
         return None
 
@@ -192,14 +216,12 @@ def build_clips(
     silences: list[Silence] | None = None,
 ) -> list[Clip]:
     """Deduplicate, refine, rank, and truncate raw candidates into clips."""
-    deduped = dedupe(candidates)
-    log.info("%d candidates remain after dedupe.", len(deduped))
-
+    found = sentences(transcript)
     clips: list[Clip] = []
-    for candidate in deduped:
+    for candidate in dedupe([c for c in candidates if c.score >= MIN_SCORE]):
         boundary = boundaries.refine(
             transcript,
-            candidate.start_word_index,
+            _without_warming_up(found, candidate),
             candidate.end_word_index,
             silences=silences or [],
             min_duration_s=config.min_duration_s,
@@ -208,12 +230,24 @@ def build_clips(
         )
         if boundary is None:
             log.debug(
-                "Dropped candidate %d-%d: no valid boundary within the duration range.",
+                "Dropped candidate %d-%d: it does not fit the length with its own ending.",
                 candidate.start_word_index,
                 candidate.end_word_index,
             )
             continue
 
+        inside = [
+            s for s in found if s.last >= boundary.start_word and s.first <= boundary.end_word
+        ]
+        written = texts.checked(
+            texts.Texts(
+                candidate.titles,
+                candidate.opening_text,
+                candidate.description,
+                candidate.hashtags,
+            ),
+            inside,
+        )
         clips.append(
             Clip(
                 id=new_id(),
@@ -222,13 +256,15 @@ def build_clips(
                 end_s=boundary.end_s,
                 start_word=boundary.start_word,
                 end_word=boundary.end_word,
-                title=candidate.title.strip()
-                or transcript.text_between(
-                    boundary.start_word, min(boundary.start_word + 8, boundary.end_word)
-                ),
-                hook=candidate.hook.strip(),
+                title=written.titles[0],
+                titles=written.titles,
+                hook=inside[0].text,
+                opening_text=written.opening_text,
+                description=written.description,
+                hashtags=written.hashtags,
+                payoff_word=boundary.end_word,
                 score=candidate.score,
-                reason=candidate.reason.strip(),
+                reason=candidate.reason,
                 provider=provider,
             )
         )
@@ -243,6 +279,18 @@ def build_clips(
 
     log.info("Produced %d final clips.", len(clips))
     return clips
+
+
+def _without_warming_up(found: list[Sentence], candidate: ClipCandidate) -> int:
+    """Skip sentences at the start that say nothing, such as a greeting."""
+    for sentence in found:
+        if sentence.last < candidate.start_word_index:
+            continue
+        if sentence.last >= candidate.end_word_index:
+            break
+        if not sentence.has_filler:
+            return max(sentence.first, candidate.start_word_index)
+    return candidate.start_word_index
 
 
 def dedupe(

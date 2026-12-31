@@ -66,6 +66,9 @@ MIN_MOVING_S = 0.8
 #: A change of framing smaller than this part of the picture is left out.
 SMALL_JUMP = 0.05
 
+#: How often to note the height of the faces.
+FACE_STEP_S = 0.2
+
 #: Images and cuts have times that are rounded differently.
 ROUNDING_S = 0.001
 
@@ -109,6 +112,7 @@ def build_crop_path(
     shots = detect_shots(video, start_s=start_s, end_s=end_s, cancelled=cancelled)
     speech = _speech(transcript, start_s, end_s) if transcript else None
     segments: list[CropSegment] = []
+    faces: list[np.ndarray] = []
     for shot in shots:
         seen = [o for o in observations if shot.start_s <= o.t + ROUNDING_S < shot.end_s]
         subjects = _subjects(shot, seen, crop, speech)
@@ -116,12 +120,16 @@ def build_crop_path(
             if subject.tracks or not segments or shot.duration_s > 1 / DEFAULT_SAMPLE_FPS:
                 segments.append(_segment(subject, source_size, crop))
                 _keep_still(segments)
+                if subject.tracks:
+                    faces.append(_face_heights(subject, segments[-1], source_size, aspect))
             else:
                 # Too short to have been looked at, such as a flash. Nobody will see it.
                 segments.append(_hold(segments[-1], subject))
 
     log.info("Framed a clip of %d shot(s) in %d segment(s).", len(shots), len(segments))
-    return CropPath(source_width=source_w, source_height=source_h, segments=segments)
+    return CropPath(
+        source_width=source_w, source_height=source_h, segments=segments, faces=_usual(faces)
+    )
 
 
 def _speech(transcript: Transcript, start_s: float, end_s: float) -> list[tuple[float, float]]:
@@ -202,6 +210,32 @@ def _segment(subject: Subject, source: tuple[int, int], crop: tuple[int, int]) -
         [CropKeyframe(float(t), float(x), float(y)) for t, x, y in zip(times, xs, ys, strict=True)]
     )
     return segment
+
+
+def _face_heights(
+    subject: Subject, segment: CropSegment, source: tuple[int, int], aspect: tuple[int, int]
+) -> np.ndarray:
+    """Top and bottom of the faces at regular times, as fractions of the exported frame."""
+    times = np.arange(subject.start_s, subject.end_s, FACE_STEP_S)
+    top, bottom = _outline(subject, times, "top", "bottom")
+    if segment.fit:
+        # The whole picture as wide as the frame, in the middle of it.
+        shown = source[0] * aspect[1] / aspect[0]
+        above = (shown - source[1]) / 2
+        return np.stack([top + above, bottom + above]) / shown
+    window = np.interp(times, [k.t for k in segment.keyframes], [k.y for k in segment.keyframes])
+    return np.stack([top - window, bottom - window]) / segment.height
+
+
+def _usual(faces: list[np.ndarray]) -> tuple[float, float] | None:
+    """Where they are for most of the clip: someone who bends over once does not count."""
+    if not any(heights.size for heights in faces):
+        return None
+    tops, bottoms = np.concatenate(faces, axis=1).clip(0, 1)
+    return (
+        round(float(np.percentile(tops, 10)), 3),
+        round(float(np.percentile(bottoms, 90)), 3),
+    )
 
 
 def _outline(

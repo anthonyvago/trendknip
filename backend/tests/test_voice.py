@@ -22,8 +22,9 @@ from trendknip.db import store
 from trendknip.db.models import Clip, Job, VoicePart, new_id
 from trendknip.errors import JobError
 from trendknip.jobs.exports import render_clip
-from trendknip.pipeline import encoders, ffmpeg, transcribe, voice
+from trendknip.pipeline import encoders, ffmpeg, safe_area, transcribe, voice
 from trendknip.pipeline.reframe import FaceDetectionUnavailable
+from trendknip.pipeline.reframe.croppath import CropPath
 from trendknip.pipeline.timeline import Cut, Timeline
 from trendknip.pipeline.transcript import Transcript, Word
 
@@ -484,3 +485,69 @@ class TestExport:
             time.sleep(0.05)
 
         assert task["error_code"] == "voice_missing"
+
+
+FACE = (0.45, 0.70)
+
+
+def text_at(video: Path, seconds: float) -> list[tuple[float, float]]:
+    """The heights with letters on a plain background, as fractions, from the top."""
+    frame = frame_at(video, seconds)
+    lines = np.flatnonzero((frame.min(axis=2) > 180).any(axis=1))
+    # Lines of one caption stand closer together than this.
+    parts = np.split(lines, np.flatnonzero(np.diff(lines) > 100) + 1) if lines.size else []
+    return [(part[0] / frame.shape[0], part[-1] / frame.shape[0]) for part in parts]
+
+
+@pytest.mark.slow
+class TestPicture:
+    """The text on the screen, the captions, and a face, while the still picture shows."""
+
+    @pytest.fixture(autouse=True)
+    def plain_picture(self, monkeypatch: pytest.MonkeyPatch, said: list[Word]) -> None:
+        path = CropPath(source_width=640, source_height=360, faces=FACE)
+        monkeypatch.setattr("trendknip.jobs.exports.crop_path_for", lambda *_, **__: path)
+
+    def export(self, client: TestClient, clip: Clip, recorded: dict[str, Any], show: str) -> Path:
+        use(client, clip, {"recording": recorded["id"], "place": "before"})
+        card = {"show": show, "text": "Dit hing boven de wc"}
+        assert client.patch(f"/api/clips/{clip.id}", json={"title_card": card}).is_success
+        return Path(render_clip(clip.id).path)
+
+    def test_captions_go_above_a_face(
+        self,
+        client: TestClient,
+        clip: Clip,
+        recorded: dict[str, Any],
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        seen: list[str] = []
+        clear_style = safe_area.clear_style
+
+        def remember(style: Any, words: list[Word], **options: Any) -> Any:
+            seen.extend(word.text for word in words)
+            return clear_style(style, words, **options)
+
+        monkeypatch.setattr(safe_area, "clear_style", remember)
+        result = self.export(client, clip, recorded, "never")
+        # By everything that shows, as in the preview.
+        assert seen[:2] == ["mijn", "stem."]
+        # In the introduction, and in the video after it.
+        for moment in (0.5, 5.3):
+            [(top, bottom)] = text_at(result, moment)
+            assert top >= 0.15, moment
+            assert bottom <= FACE[0], moment
+
+    def test_the_opening_text_takes_that_place(
+        self, client: TestClient, clip: Clip, recorded: dict[str, Any]
+    ) -> None:
+        result = self.export(client, clip, recorded, "start")
+        # Four seconds of the finished clip: two of them are the introduction.
+        for moment in (0.5, 3.3):
+            [title, caption] = text_at(result, moment)
+            assert title[0] >= 0.15, moment
+            assert title[1] < FACE[0] < caption[0], moment
+            assert caption[1] <= 0.65, moment
+        # The captions do not jump when the text goes.
+        before, [after] = text_at(result, 3.3)[1], text_at(result, 5.3)
+        assert after[1] == pytest.approx(before[1], abs=0.01)

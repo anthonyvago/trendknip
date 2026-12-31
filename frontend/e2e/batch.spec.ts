@@ -166,7 +166,7 @@ test('pauses, logo, and title go along in a batch, and only a changed clip runs 
     .filter(({ source }) => source.title === 'Vier clips')
   const clips = await callApi<Clip[]>(request, 'GET', `/jobs/${job!.id}/clips`)
   expect(clips.map((clip) => clip.exports.length)).toEqual([1, 2, 0, 1])
-  expect(clips.map((clip) => clip.pauses)).toEqual(['all', 'all', 'keep', 'keep'])
+  expect(clips.map((clip) => clip.pauses)).toEqual(['all', 'all', 'long', 'long'])
   expect(clips[0]!.title_card).toEqual({ show: 'always', text: 'Kijk mee' })
   expect(clips[0]!.duration_s).toBeLessThan(clips[0]!.end_s - clips[0]!.start_s)
 

@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
-import type { Box, Frame } from '../captions/layout'
+import { captionsArea, type Box, type Frame } from '../captions/layout'
 import { makeStyle } from '../testData'
-import { captionsArea, placeLogo, placeTitle, type LogoLook } from './layout'
+import { placeLogo, placeTitle, type LogoLook } from './layout'
 
 interface Case {
   frame: [number, number]

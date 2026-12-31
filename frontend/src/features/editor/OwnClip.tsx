@@ -97,7 +97,7 @@ export function OwnClip({ job, onClose }: { job: Job; onClose: () => void }) {
                 setMissing(false)
               }}
             />
-            <Button type="submit" disabled={!query.trim()}>
+            <Button type="submit" disabled={!query.trim() || !words.length}>
               {t('editor.own.next')}
             </Button>
           </form>

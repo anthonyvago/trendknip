@@ -26,9 +26,9 @@ export type Measure = (font: CaptionStyle['font'], bold: boolean, text: string) 
 /** A pause longer than this starts a new caption. */
 const MAX_GAP_S = 0.4
 /** Side margin as a fraction of the height. */
-const SIDE_MARGIN = 0.03
+export const SIDE_MARGIN = 0.03
 /** Room around the text in the background box, as a fraction of the line height. */
-const BOX_PADDING = 0.12
+export const BOX_PADDING = 0.12
 /** Whisper often gives a short word no length, but a caption stays at least this long. */
 const MIN_CAPTION_S = 0.3
 /** A long word makes its caption smaller, down to this part of the style, and is cut then. */
@@ -256,7 +256,7 @@ export function layoutCaption(
   const measured = (text: string) => measure(style.font, style.bold, text)
   const widthOf = (text: string) => ruleWidth(text, 1 / style.css_font_scale, measured)
 
-  const available = frame.width - 2 * SIDE_MARGIN * frame.height
+  const available = frame.width - 2 * (style.side_margin ?? SIDE_MARGIN) * frame.height
   const words = shown.map((text) => text.split(' ').filter(Boolean))
   let em = frame.height * style.size * style.css_font_scale
   const longest = Math.max(0, ...words.flat().map(widthOf)) * em * grow
@@ -316,6 +316,36 @@ export function layoutCaption(
       height: block + 2 * padding,
     },
     direction,
+  }
+}
+
+/** The part of the picture that the captions of a clip use, outline included. */
+export function captionsArea(
+  words: readonly TimedWord[],
+  style: CaptionStyle,
+  position: number | null,
+  frame: Frame,
+  measure: Measure,
+): Box | null {
+  const boxes = groupWords(words, style.words_per_line).map((group) => {
+    const texts = group.map((word) => word.text)
+    const { box, lineHeight } = layoutCaption(texts, 0, style, position, frame, measure)
+    const extra = Math.max(0, strokePixels(style.outline_width, frame) - BOX_PADDING * lineHeight)
+    return {
+      left: box.x - extra,
+      top: box.y - extra,
+      right: box.x + box.width + extra,
+      bottom: box.y + box.height + extra,
+    }
+  })
+  if (!boxes.length) return null
+  const x = Math.min(...boxes.map(({ left }) => left))
+  const y = Math.min(...boxes.map(({ top }) => top))
+  return {
+    x,
+    y,
+    width: Math.max(...boxes.map(({ right }) => right)) - x,
+    height: Math.max(...boxes.map(({ bottom }) => bottom)) - y,
   }
 }
 

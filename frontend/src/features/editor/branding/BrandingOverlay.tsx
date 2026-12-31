@@ -5,9 +5,8 @@ import type { CaptionStyle, Clip } from '../../../api/clips'
 import { useSettings } from '../../../api/settings'
 import { CaptionOverlay } from '../captions/CaptionOverlay'
 import { fontsVersion, measureText, watchFonts } from '../captions/fonts'
-import type { Box, Frame, TimedWord } from '../captions/layout'
+import { captionsArea, type Box, type Frame, type TimedWord } from '../captions/layout'
 import {
-  captionsArea,
   placeLogo,
   placeTitle,
   TITLE_START_S,

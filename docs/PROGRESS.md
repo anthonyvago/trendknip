@@ -173,6 +173,17 @@ Branch `claude/all-features`. It brings together the branches for removing pause
 
 **Not tested:** a real Mac. GitHub only has a virtual graphics chip, on which the chip was slower.
 
+## Version 0.1.1: better moments
+
+**Done**
+
+- A clip ends with its point. It is never filled up to reach a length, and its ending is never cut off. The default shortest length went from 20 to 8 seconds.
+- Without AI, the app chooses by the opening, by one subject, and by where that ends. If nothing stands out, it says so instead of offering dull clips.
+- A new question for the AI, with quotes to check its answer, three titles, a text for the start, a description, and hashtags. Unusable texts are replaced.
+- A test set of 32 texts in Dutch and English, with targets in CI. See [MOMENTS.md](MOMENTS.md) for the numbers.
+
+**Not tested:** a real AI service, and videos of real people. The texts of the test set were written for it.
+
 ## Version 0.1.1: a better start, title, and choice
 
 Branch `claude/better-openings`.
@@ -211,6 +222,19 @@ Branch `claude/voice-over`.
 **Tested on Linux:** the sound and picture of rendered files, recordings in the formats that the windows of macOS and Windows make, and the screens with an imitated microphone in Chromium.
 
 **Not tested:** a real microphone anywhere, and the question of macOS. See E5 to E9 in the [test plan](TESTPLAN.md).
+
+## Version 0.1.1: captions and pace
+
+Branch `claude/better-captions`.
+
+**Done**
+
+- **Captions:** in 9:16 the basic styles stand above the area where apps put their buttons and texts, and above a face if there is room. The editor and the style editor say when a caption is covered, and the preview can show the areas. Existing clips keep their place.
+- **Pace:** new clips lose silences of a second or longer. The editor explains that once.
+- **Filler words:** "um" and doubled words can be cut out where there is silence around them. Off by default.
+- **Left out:** a colour for the strongest word. It made it harder to see which word is spoken.
+
+**Not tested:** real people who hesitate, only a computer voice. And whether the covered areas are still right in the current apps of YouTube, TikTok, and Instagram.
 
 ## What the owner has to do
 

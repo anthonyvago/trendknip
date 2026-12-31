@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { Playback } from './playback'
+import { placeVoice } from './voice/layout'
 
 /** A video that goes on 0.1 second per frame. A jump lands a little early, as it can. */
 class FakeVideo {
@@ -252,6 +253,30 @@ describe('a part of a clip with an introduction of two seconds', () => {
     playback.setTimeline({ start: 10, end: 20, cuts: [] })
     expect([playback.lead, videoPlays]).toEqual([null, true])
     frames()
+    expect([playback.playing, playback.time]).toEqual([false, 20])
+  })
+
+  it('waits with the introduction while the video loads', () => {
+    playback.rewind()
+    playback.restore()
+    expect([playback.lead, video.jumps.at(-1)]).toEqual([0, 10])
+  })
+
+  it('plays a comment on a filler word that is cut out, in the last seconds', () => {
+    FakeAudio.all = []
+    vi.stubGlobal('Audio', FakeAudio)
+    const timeline = { start: 10, end: 20, cuts: [{ start_s: 18, end_s: 18.4 }], intro: 2 }
+    const comment = { recording: 'c', place: 'over' as const, at_s: 18.2, duration_s: 0.5, word_edits: {} }
+    const placed = placeVoice(timeline, [comment])
+    expect(placed[0]!.start).toBeCloseTo(10)
+    playback.setTimeline(timeline)
+    playback.setVoices(placed, new Map([['c', 'http://x/c']]))
+    const [sound] = FakeAudio.all as [FakeAudio]
+
+    playback.playPart(8.6, 11.6)
+    frames()
+    expect(video.jumps).toContain(18.4)
+    expect(sound.starts).toHaveLength(1)
     expect([playback.playing, playback.time]).toEqual([false, 20])
   })
 

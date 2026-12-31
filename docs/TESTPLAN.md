@@ -86,6 +86,8 @@ Do 1.13 and 1.14 last.
 | 2.20 | Choose a clip with **Weak start** and click **Start at the next strong sentence**. Listen with **First 3 seconds** and **Last 3 seconds**. | The new start is better, and the clip ends on its point. | `openings.spec.ts`, `test_openings.py`. Whether it is better is for you to judge. | | |
 | 2.21 | Click **Choose a part yourself**, look for a word, mark a part, and click **Make clip**. | The clip is at the end of the list, and you can edit and export it. | `openings.spec.ts`, `test_clips_api.py` | | |
 | 2.22 | Under **Title**, choose another suggestion. Click **Show at the start**, if there is a text, and export the clip. | The text is above the picture for 4 seconds and does not cover a face or a caption. | `openings.spec.ts`, not whether it covers a face | | |
+| 2.23 | Make a new clip and tick **Show where apps put their buttons**. Export it, and look at it in the YouTube app as a private Short. | The captions are not behind buttons or texts of the app, and not over a face if there is room. | `test_safe_area.py`, `captions.spec.ts`, without the apps | | |
+| 2.24 | Use a video in which you clearly say "um" a few times. Under **Pauses**, tick "Remove filler words" if you see it. Play the clip and export it. | The words in the list are gone from the sound and the captions, without a cut-off word. An "um" that is not in the transcript stays. | `test_fillers.py`, `pauses.spec.ts`, with a computer voice | | |
 
 ## Phase 3: discover
 

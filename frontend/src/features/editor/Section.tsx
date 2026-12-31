@@ -36,7 +36,7 @@ export function Section({
   /** What is chosen now. Shown while folded. */
   summary: string
   /** Something the user has to know, also while folded. */
-  notice?: string
+  notice?: ReactNode
   startsOpen?: boolean
   children: ReactNode
 }) {
@@ -81,9 +81,9 @@ export function Section({
         </button>
       </h2>
       {notice && (
-        <p role="status" className="px-4 pb-3 text-xs text-bad">
+        <div role="status" className="px-4 pb-3 text-xs">
           {notice}
-        </p>
+        </div>
       )}
       <div id={`${id}-content`} className={open ? 'grid gap-3 px-4 pb-3' : 'hidden'}>
         {open && children}

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 
-import { callApi } from './backend'
+import { callApi, saveSettings } from './backend'
 import { openProject, soundFile, unfold } from './helpers'
 
 const section = (page: Page, name: string) => page.getByRole('region', { name, exact: true })
@@ -14,7 +14,10 @@ test.beforeEach(async ({ request }) => {
   await callApi(request, 'DELETE', '/test/projects')
   await callApi(request, 'POST', '/test/projects/story')
 })
-test.afterEach(({ request }) => callApi(request, 'DELETE', '/test/projects'))
+test.afterEach(async ({ request }) => {
+  await callApi(request, 'DELETE', '/test/projects')
+  await saveSettings(request, { clips: { min_duration_s: 8 } })
+})
 
 test('says what is weak about the start, and starts at a better sentence', async ({ page }) => {
   await openProject(page, 'Het schilderij van opa')
@@ -95,6 +98,7 @@ test('makes a clip of a part of your own, with the keyboard', async ({ page }) =
   await expect(dialog.getByText('Nog niets gekozen')).toBeVisible()
   await expect(dialog.getByRole('button', { name: 'Clip maken' })).toBeDisabled()
 
+  await expect(dialog.getByRole('button', { name: 'Weken', exact: true })).toBeAttached()
   await dialog.getByRole('textbox', { name: 'Zoeken in de tekst' }).fill('zwarte olifant')
   await page.keyboard.press('Enter')
   await expect(dialog.getByText('Dat wordt in deze video niet gezegd.')).toBeVisible()
@@ -134,6 +138,26 @@ test('is honest when nothing was found, and helps with a part of your own', asyn
   await expect(list(page)).toContainText('Zelf gekozen')
 })
 
+test('offers to choose again when the shortest length left moments out', async ({ page, request }) => {
+  const open = async () => {
+    await page.goto('/#/projects')
+    await page.reload()
+    await page.getByRole('link', { name: 'Een rustig gesprek' }).click()
+    await expect(page.getByRole('heading', { name: 'Geen sterk moment gevonden' })).toBeVisible()
+  }
+  await open()
+  await expect(page.getByRole('button', { name: /^Opnieuw kiezen vanaf/ })).toHaveCount(0)
+
+  await saveSettings(request, { clips: { min_duration_s: 20 } })
+  await open()
+  await expect(page.getByText('Je hebt ingesteld dat een clip minstens 20 seconden duurt.')).toBeVisible()
+  await page.getByRole('button', { name: 'Opnieuw kiezen vanaf 8 seconden' }).click()
+  // The search starts again right away, with the new length.
+  await expect(page.getByRole('heading', { name: 'Geen sterk moment gevonden' })).toHaveCount(0)
+  const settings = await callApi<{ clips: { min_duration_s: number } }>(request, 'GET', '/settings')
+  expect(settings.clips.min_duration_s).toBe(8)
+})
+
 test('hears an introduction first, and goes from the reminder to the voice', async ({ page }) => {
   await openProject(page, 'Het schilderij van opa')
   const reminder = page.getByText(/^Video van een ander\./)
@@ -153,7 +177,7 @@ test('hears an introduction first, and goes from the reminder to the voice', asy
   await expect(reminder.getByRole('button')).toHaveCount(0)
 
   // The words of the introduction, and no judgement of a start that is no longer the start.
-  await expect(opening(page).getByRole('blockquote')).toContainText('“Iedereen vraagt mij')
+  await expect(opening(page).getByRole('blockquote')).toContainText('“Iedereen vraagt Dus ja')
   const judgement = opening(page).getByRole('status')
   await expect(judgement).toContainText('Een kijker hoort eerst je eigen inleiding van 2 seconden')
   await expect(judgement).not.toContainText('begint met een aanloop')

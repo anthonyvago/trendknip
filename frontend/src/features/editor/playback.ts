@@ -110,6 +110,12 @@ export class Playback {
     this.notify()
   }
 
+  /** A video that has just loaded stands at its own start. An introduction stays as it is. */
+  restore = () => {
+    if (this.video) this.video.currentTime = this.time
+    this.notify()
+  }
+
   /** Play from one moment of the finished clip to another, and stop there. */
   playPart = (from: number, to: number) => {
     this.pause()

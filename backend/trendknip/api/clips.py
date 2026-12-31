@@ -20,6 +20,7 @@ from .errors import api_error
 from .schemas import (
     ClipOut,
     ClipPatchIn,
+    FillerOut,
     PauseOut,
     TranscriptWordOut,
     VoiceModel,
@@ -28,7 +29,8 @@ from .schemas import (
 
 EDIT_FIELDS = {
     *("caption_style", "caption_position", "ratio", "framing", "word_edits"),
-    *("pauses", "kept_pauses", "logo", "title_card", "voice"),
+    *("pauses", "kept_pauses", "cut_fillers", "kept_fillers"),
+    *("logo", "title_card", "voice"),
 }
 
 router = APIRouter(prefix="/api", tags=["clips"])
@@ -102,7 +104,16 @@ async def job_pauses(job_id: str) -> list[PauseOut]:
     if await asyncio.to_thread(store.get_job, job_id) is None:
         raise api_error(404, "not_found", "There is no such job.")
     found = await asyncio.to_thread(pauses.of_job, job_id)
-    return [PauseOut.model_validate(pause) for pause in found]
+    return [PauseOut.model_validate(pause) for pause in found.pauses]
+
+
+@router.get("/jobs/{job_id}/fillers")
+async def job_fillers(job_id: str) -> list[FillerOut]:
+    """Every filler word that can be cut out, in the whole video."""
+    if await asyncio.to_thread(store.get_job, job_id) is None:
+        raise api_error(404, "not_found", "There is no such job.")
+    found = await asyncio.to_thread(pauses.of_job, job_id)
+    return [FillerOut.model_validate(filler) for filler in found.fillers]
 
 
 @router.get("/clips/{clip_id}/crop-path")
@@ -182,6 +193,11 @@ def _patch(clip_id: str, patch: ClipPatchIn) -> ClipOut:
         if patch.kept_pauses is not None:
             kept = editing.clean_kept_pauses(patch.kept_pauses, _transcript(clip))
             edit = replace(edit, kept_pauses=kept)
+        if patch.cut_fillers is not None:
+            edit = replace(edit, cut_fillers=patch.cut_fillers)
+        if patch.kept_fillers is not None:
+            kept = editing.clean_kept_fillers(patch.kept_fillers, _transcript(clip))
+            edit = replace(edit, kept_fillers=kept)
 
         if patch.voice is not None:
             edit = replace(edit, voice=_voice(clip, patch.voice))
@@ -190,7 +206,13 @@ def _patch(clip_id: str, patch: ClipPatchIn) -> ClipOut:
             store.upsert_clip_edit(edit)
         # A clip without a title would be a blank line everywhere, so an empty one changes nothing.
         title = captions.clean_text(patch.title or "") or None
-        store.update_clip(clip_id, title=title, status=patch.status, **clip_changes)
+        store.update_clip(
+            clip_id,
+            title=title,
+            status=patch.status,
+            clear_captions=patch.clear_captions,
+            **clip_changes,
+        )
         return _clip_out(_get(clip_id))
 
 

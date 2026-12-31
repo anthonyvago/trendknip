@@ -63,7 +63,7 @@ Dus als je morgen wilt beginnen, bel dan vandaag iemand op. Vraag wat ze nodig h
 En luister dan echt. Niet praten, maar luisteren. Dat is het hele geheim, eerlijk waar.
 Mensen willen geen product, ze willen dat hun probleem verdwijnt. Dat besef veranderde alles.
 Vorig jaar draaiden we een miljoen omzet met vier mensen. Zonder investeerder, zonder kantoor.
-Zou ik het anders doen als ik opnieuw mocht beginnen? Ja. Ik zou veel eerder nee zeggen.
+Zou ik het anders doen als ik opnieuw mocht beginnen? Ja. Ik zou veel eh, eerder nee zeggen.
 """
 
 
@@ -82,9 +82,12 @@ def _transcript(speech: str = SPEECH) -> Transcript:
     words: list[Word] = []
     now = 1.0
     for text in speech.split():
+        # Someone who hesitates stops for a moment on both sides.
+        hesitates = 0.2 if text == "eh," else 0
+        now += hesitates
         length = 0.16 + 0.045 * len(text)
         words.append(Word(text, round(now, 3), round(now + length, 3)))
-        now += length + (0.55 if text[-1] in ".!?" else 0.04)
+        now += length + (0.55 if text[-1] in ".!?" else 0.04) + hesitates
     return Transcript(words=words, language="nl", model="script")
 
 

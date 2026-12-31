@@ -1,7 +1,8 @@
 const editor = {
   'editor.clips': 'Clips, de beste eerst',
   'editor.score': 'Score {score}',
-  'editor.quick.help': 'Gekozen op tempo, vragen, getallen en stiltes in de spraak.',
+  'editor.quick.help': 
+    'Gekozen op hoe de opening klinkt, waar een onderwerp eindigt en woorden die er vaak toe doen.',
   'editor.status.candidate': 'Nieuw',
   'editor.status.kept': 'Goedgekeurd',
   'editor.status.discarded': 'Afgewezen',
@@ -9,6 +10,8 @@ const editor = {
   'editor.reason.question': 'Stelt een vraag.',
   'editor.reason.number': 'Noemt concrete getallen.',
   'editor.reason.signal': 'Kondigt iets belangrijks aan.',
+  'editor.reason.contrast': 'Zegt iets wat je misschien niet verwacht.',
+  'editor.reason.ending': 'Eindigt met een sterke zin.',
   'editor.reason.pace': 'Vlot verteld.',
   'editor.reason.pause': 'Een afgerond stuk, met een stilte ervoor en erna.',
   'editor.reason.length': 'Een compleet stuk met een goede lengte.',
@@ -46,6 +49,9 @@ const editor = {
   'editor.captions.position': 'Hoogte',
   'editor.captions.height': '{percent} procent vanaf de onderkant',
   'editor.captions.reset': 'Standaard',
+  'editor.captions.covered': 'Apps zetten hier hun eigen knoppen en tekst overheen.',
+  'editor.captions.clear': 'Zet ze erboven',
+  'editor.captions.guide': 'Laat zien waar apps hun knoppen zetten',
 
   'editor.pauses': 'Pauzes',
   'editor.pauses.strength': 'Welke pauzes verdwijnen',
@@ -60,6 +66,17 @@ const editor = {
   'editor.pauses.list': 'Pauzes die weg kunnen. Haal het vinkje weg om er een te houden.',
   'editor.pauses.after': '{seconds} s na “{word}”',
   'editor.pauses.listen': 'Beluister de pauze na “{word}”',
+  'editor.pauses.note':
+    'De app haalt lange stiltes voortaan zelf weg, zodat je clip vlot blijft. Terugzetten kan hieronder, bij Pauzes.',
+  'editor.pauses.note.close': 'Begrepen',
+  'editor.fillers.remove': 'Stopwoordjes weghalen ({count})',
+  'editor.fillers.help':
+    'Zoals “eh” en een dubbel “ik, ik”, als er stilte omheen zit. Wat niet in het transcript staat, vindt de app niet.',
+  'editor.fillers.none':
+    'Geen stopwoordjes gevonden die netjes weg kunnen. Het spraakmodel laat “eh” vaak uit het transcript weg, en dan blijft het hoorbaar.',
+  'editor.fillers.list': 'Stopwoordjes die weg kunnen. Haal het vinkje weg om er een te houden.',
+  'editor.fillers.item': '“{word}”, {seconds} s',
+  'editor.fillers.listen': 'Beluister de plek van “{word}”',
 
   'editor.framing': 'Kader',
   'editor.framing.mode': 'Uitsnede',
@@ -142,6 +159,9 @@ const editor = {
   'editor.empty.title': 'Geen sterk moment gevonden',
   'editor.empty.text':
     'De app vond geen stuk dat vanzelf blijft boeien. Dat zegt niet dat het er niet is. Kies zelf een stuk uit de tekst, probeer een andere methode, of sta kortere clips toe.',
+  'editor.empty.long':
+    'Je hebt ingesteld dat een clip minstens {seconds} seconden duurt. Kortere sterke momenten zijn dus overgeslagen.',
+  'editor.empty.search_shorter': 'Opnieuw kiezen vanaf {seconds} seconden',
   'editor.empty.method': 'Andere methode proberen',
   'editor.empty.shorter': 'Lengte van clips aanpassen',
   'editor.rating.strong': 'Sterk',

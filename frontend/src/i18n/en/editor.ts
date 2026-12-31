@@ -3,7 +3,8 @@ import type nl from '../nl/editor'
 const editor: Record<keyof typeof nl, string> = {
   'editor.clips': 'Clips, best first',
   'editor.score': 'Score {score}',
-  'editor.quick.help': 'Chosen by pace, questions, numbers, and pauses in the speech.',
+  'editor.quick.help':
+    'Chosen by how the opening sounds, by where a subject ends, and by words that often matter.',
   'editor.status.candidate': 'New',
   'editor.status.kept': 'Approved',
   'editor.status.discarded': 'Rejected',
@@ -11,6 +12,8 @@ const editor: Record<keyof typeof nl, string> = {
   'editor.reason.question': 'Asks a question.',
   'editor.reason.number': 'Mentions concrete numbers.',
   'editor.reason.signal': 'Announces something important.',
+  'editor.reason.contrast': 'Says something you may not expect.',
+  'editor.reason.ending': 'Ends on a strong sentence.',
   'editor.reason.pace': 'Told at a brisk pace.',
   'editor.reason.pause': 'A rounded-off part, with a pause before and after.',
   'editor.reason.length': 'A complete part of a good length.',
@@ -48,6 +51,9 @@ const editor: Record<keyof typeof nl, string> = {
   'editor.captions.position': 'Height',
   'editor.captions.height': '{percent} percent from the bottom',
   'editor.captions.reset': 'Default',
+  'editor.captions.covered': 'Apps put their own buttons and text over this spot.',
+  'editor.captions.clear': 'Move them above it',
+  'editor.captions.guide': 'Show where apps put their buttons',
 
   'editor.pauses': 'Pauses',
   'editor.pauses.strength': 'Which pauses disappear',
@@ -62,6 +68,17 @@ const editor: Record<keyof typeof nl, string> = {
   'editor.pauses.list': 'Pauses that can be removed. Clear a box to keep that one.',
   'editor.pauses.after': '{seconds} s after “{word}”',
   'editor.pauses.listen': 'Listen to the pause after “{word}”',
+  'editor.pauses.note':
+    'The app now takes out long silences by itself, so your clip keeps its pace. You can put them back below, under Pauses.',
+  'editor.pauses.note.close': 'Got it',
+  'editor.fillers.remove': 'Remove filler words ({count})',
+  'editor.fillers.help':
+    'Such as “um” and a double “I, I”, when there is silence around them. The app cannot find what is not in the transcript.',
+  'editor.fillers.none':
+    'No filler words found that can be cut out cleanly. The speech model often leaves “um” out of the transcript, and then you still hear it.',
+  'editor.fillers.list': 'Filler words that can be removed. Clear a box to keep that one.',
+  'editor.fillers.item': '“{word}”, {seconds} s',
+  'editor.fillers.listen': 'Listen to the place of “{word}”',
 
   'editor.framing': 'Frame',
   'editor.framing.mode': 'Crop',
@@ -144,6 +161,9 @@ const editor: Record<keyof typeof nl, string> = {
   'editor.empty.title': 'No strong moment found',
   'editor.empty.text':
     'The app found no part that holds attention by itself. That does not mean there is none. Choose a part from the text yourself, try another method, or allow shorter clips.',
+  'editor.empty.long':
+    'You set clips to last at least {seconds} seconds. Shorter strong moments were skipped.',
+  'editor.empty.search_shorter': 'Choose again from {seconds} seconds',
   'editor.empty.method': 'Try another method',
   'editor.empty.shorter': 'Change the length of clips',
   'editor.rating.strong': 'Strong',

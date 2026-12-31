@@ -28,7 +28,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+from pydantic import BaseModel, Field, model_validator
 
 from .. import addresses
 from ..config import DEFAULT_ADDRESSES
@@ -39,10 +39,23 @@ log = logging.getLogger(__name__)
 PROMPT_DIR = Path(__file__).resolve().parent.parent / "prompts"
 
 #: Prompt file in ``trendknip/prompts/``. A changed prompt gets a new version.
-PROMPT_VERSION = "highlight_v2"
+PROMPT_VERSION = "highlight_v3"
 
-MAX_TITLE = 100
-MAX_TEXT = 300
+#: Older versions, of which stored answers are used again.
+OLD_PROMPT_VERSIONS = ("highlight_v2",)
+
+MAX_TEXT = 500
+MAX_ITEMS = 10
+
+#: More from one part of a video are never all good.
+MAX_CLIPS_PER_WINDOW = 5
+
+#: The prompt asks to leave out what is worse than this.
+MIN_AI_SCORE = 50
+
+#: How many words of a quote are looked up in the transcript.
+QUOTE_WORDS = 6
+MIN_QUOTE_WORDS = 3
 
 
 class ProviderError(JobError):
@@ -57,8 +70,24 @@ class BadAnswer(ValueError):
 # Contracts
 # --------------------------------------------------------------------------
 
-#: What providers are asked to enforce while generating. Limits on numbers are
-#: left out, because not every provider accepts them; ClipCandidate checks those.
+_INTEGER = {"type": "integer"}
+_STRING = {"type": "string"}
+_STRINGS = {"type": "array", "items": _STRING}
+_CLIP = {
+    "start_word_index": _INTEGER,
+    "hook": _STRING,
+    "payoff_word_index": _INTEGER,
+    "payoff": _STRING,
+    "score": _INTEGER,
+    "reason": _STRING,
+    "titles": _STRINGS,
+    "opening_text": _STRING,
+    "description": _STRING,
+    "hashtags": _STRINGS,
+}
+
+#: What providers are asked to enforce while generating. Limits on numbers and lengths
+#: are left out, because not every provider accepts them; ``parse_answer`` repairs those.
 ANSWER_SCHEMA: dict[str, Any] = {
     "type": "object",
     "properties": {
@@ -66,22 +95,8 @@ ANSWER_SCHEMA: dict[str, Any] = {
             "type": "array",
             "items": {
                 "type": "object",
-                "properties": {
-                    "start_word_index": {"type": "integer"},
-                    "end_word_index": {"type": "integer"},
-                    "title": {"type": "string"},
-                    "hook": {"type": "string"},
-                    "score": {"type": "integer"},
-                    "reason": {"type": "string"},
-                },
-                "required": [
-                    "start_word_index",
-                    "end_word_index",
-                    "title",
-                    "hook",
-                    "score",
-                    "reason",
-                ],
+                "properties": _CLIP,
+                "required": list(_CLIP),
                 "additionalProperties": False,
             },
         }
@@ -92,31 +107,29 @@ ANSWER_SCHEMA: dict[str, Any] = {
 
 
 class ClipCandidate(BaseModel):
-    """One proposed clip."""
-
-    model_config = ConfigDict(strict=True, extra="forbid")
+    """One proposed clip. It ends with the sentence that is its point."""
 
     start_word_index: int = Field(ge=0)
     end_word_index: int = Field(ge=0)
-    title: str
-    hook: str
     score: int = Field(ge=0, le=100)
-    reason: str
+    titles: list[str] = []
+    hook: str = ""
+    reason: str = ""
+    opening_text: str = ""
+    description: str = ""
+    hashtags: list[str] = []
 
-    @field_validator("title", "hook", "reason")
+    @model_validator(mode="before")
     @classmethod
-    def _one_line(cls, value: str) -> str:
-        return " ".join(value.split())[:MAX_TEXT]
-
-    @field_validator("title")
-    @classmethod
-    def _short(cls, value: str) -> str:
-        return value[:MAX_TITLE]
+    def _of_version_2(cls, data: Any) -> Any:
+        """Answers that were stored by version 0.1.0 have one title."""
+        if isinstance(data, dict) and "title" in data:
+            data = {**data, "titles": [data["title"]]}
+            del data["title"]
+        return data
 
 
 class ClipCandidates(BaseModel):
-    model_config = ConfigDict(strict=True, extra="forbid")
-
     clips: list[ClipCandidate]
 
 
@@ -133,18 +146,21 @@ class TranscriptWindow:
     last_word: int
     duration_s: float = 0.0
     speakers: list[str] = field(default_factory=list)
-
-    def clamp(self, index: int) -> int:
-        return max(self.first_word, min(index, self.last_word))
+    #: What was said, to look up a quote.
+    words: list[str] = field(default_factory=list)
+    #: Words that come back in the whole video, which show what it is about.
+    subjects: list[str] = field(default_factory=list)
 
 
 @dataclass
 class DetectionConfig:
-    min_duration_s: float = 20.0
+    min_duration_s: float = 8.0
     max_duration_s: float = 90.0
     max_clips: int = 10
     #: Wishes of the user, such as "mostly funny moments".
     extra_instructions: str = ""
+    #: What the channel is about, in the words of the user.
+    channel_topic: str = ""
 
 
 @dataclass
@@ -234,10 +250,16 @@ class LLMProvider(ABC):
         self._check_access()
         return await self._guarded(self._list_models())
 
-    def request_id(self, window: TranscriptWindow, config: DetectionConfig) -> str:
-        """The same for the same question to the same model."""
-        question = [self.name, self.base_url, self.model, load_prompt()]
-        question.append(render_window_prompt(window, config))
+    def request_ids(self, window: TranscriptWindow, config: DetectionConfig) -> list[str]:
+        """The same for the same question to the same model: first of this version, and
+        then of older ones, whose answers were paid for and can still be used."""
+        return [
+            self._request_id(load_prompt(version), render_window_prompt(window, config, version))
+            for version in (PROMPT_VERSION, *OLD_PROMPT_VERSIONS)
+        ]
+
+    def _request_id(self, system: str, user: str) -> str:
+        question = [self.name, self.base_url, self.model, system, user]
         return hashlib.sha256(json.dumps(question).encode()).hexdigest()[:32]
 
     async def _guarded[T](self, request: Awaitable[T]) -> T:
@@ -294,20 +316,34 @@ def is_possible_key(value: str) -> bool:
 # --------------------------------------------------------------------------
 
 
-def load_prompt() -> str:
-    return (PROMPT_DIR / f"{PROMPT_VERSION}.txt").read_text(encoding="utf-8")
+def load_prompt(version: str = PROMPT_VERSION) -> str:
+    return (PROMPT_DIR / f"{version}.txt").read_text(encoding="utf-8")
 
 
-def render_window_prompt(window: TranscriptWindow, config: DetectionConfig) -> str:
+def render_window_prompt(
+    window: TranscriptWindow, config: DetectionConfig, version: str = PROMPT_VERSION
+) -> str:
     """Build the user message for one transcript window."""
-    parts = [
-        f"The section holds words {window.first_word} to {window.last_word}.",
-        f"Clip length must be between {config.min_duration_s:.0f} and "
-        f"{config.max_duration_s:.0f} seconds.",
-        f"Return at most {config.max_clips} clips.",
-    ]
+    shortest, longest = f"{config.min_duration_s:.0f}", f"{config.max_duration_s:.0f}"
+    parts = [f"The section holds words {window.first_word} to {window.last_word}."]
+    if version == PROMPT_VERSION:
+        parts += [
+            f"A moment lasts at least {shortest} and at most {longest} seconds.",
+            f"Return at most {min(config.max_clips, MAX_CLIPS_PER_WINDOW)} clips, "
+            "and only the best.",
+        ]
+    else:
+        parts += [
+            f"Clip length must be between {shortest} and {longest} seconds.",
+            f"Return at most {config.max_clips} clips.",
+        ]
     if window.speakers:
         parts.append(f"Speaker labels are shown inline: {', '.join(window.speakers)}.")
+    if window.subjects and version == PROMPT_VERSION:
+        subjects = without_tags(", ".join(window.subjects))
+        parts.append(f"<subjects>\n{subjects}\n</subjects>")
+    if version == PROMPT_VERSION and (channel := without_tags(config.channel_topic).strip()):
+        parts.append(f"<channel>\n{channel}\n</channel>")
     if wishes := without_tags(config.extra_instructions).strip():
         parts.append(f"<wishes>\n{wishes}\n</wishes>")
     parts.append(f"<transcript>\n{window.text}\n</transcript>")
@@ -320,33 +356,97 @@ def without_tags(text: str) -> str:
 
 
 def parse_answer(raw: str, window: TranscriptWindow) -> list[ClipCandidate]:
-    """Validate a raw answer and clamp the indices into the window."""
-    try:
-        clips = ClipCandidates.model_validate(extract_json_object(raw)).clips
-    except ValidationError as exc:
-        # Only the place and the rule: the rejected values quote the transcript.
-        problems = [
-            f"{_place(error['loc'])}: {error['msg']}"
-            for error in exc.errors(include_input=False, include_url=False)[:5]
-        ]
-        raise BadAnswer("; ".join(problems)) from None
+    """Read an answer. Only a place in the transcript is needed; the rest can be repaired.
 
-    accepted: list[ClipCandidate] = []
-    for clip in clips:
-        clip.start_word_index = window.clamp(clip.start_word_index)
-        clip.end_word_index = window.clamp(clip.end_word_index)
-        if clip.end_word_index > clip.start_word_index:
-            accepted.append(clip)
-    return accepted
+    One unusable clip does not lose the others. Without any usable one, the model has to
+    try again.
+    """
+    answer = extract_json_object(raw)
+    clips = answer.get("clips") if isinstance(answer, dict) else None
+    if not isinstance(clips, list):
+        raise BadAnswer('there is no list "clips" in it')
+    usable = [clip for given in clips if (clip := _read_clip(given, window))]
+    if clips and not usable:
+        # Never what was in it: that quotes the transcript.
+        raise BadAnswer(
+            "no clip has a usable start_word_index and payoff_word_index "
+            f"between {window.first_word} and {window.last_word}"
+        )
+    return usable
 
 
-def _place(location: tuple[int | str, ...]) -> str:
-    """Where an answer is wrong. The model makes up unknown names, so those stay out."""
-    known = {"clips", *ClipCandidate.model_fields}
-    return ".".join(
-        str(part) if isinstance(part, int) or part in known else "unknown field"
-        for part in location
+def _read_clip(given: Any, window: TranscriptWindow) -> ClipCandidate | None:
+    if not isinstance(given, dict):
+        return None
+    hook, payoff = _text(given.get("hook")), _text(given.get("payoff"))
+    # Models copy words more reliably than numbers, so the quotes correct the numbers.
+    start, start_said = _find(window, hook, _number(given.get("start_word_index")), at_end=False)
+    end, end_said = _find(window, payoff, _number(given.get("payoff_word_index")), at_end=True)
+    if start is None or end is None or end <= start:
+        return None
+    if start_said is False and end_said is False:
+        return None  # made up
+    score = _number(given.get("score"))
+    return ClipCandidate(
+        start_word_index=start,
+        end_word_index=end,
+        # Without a score it is still an answer, but not a recommendation.
+        score=MIN_AI_SCORE if score is None else max(0, min(100, score)),
+        titles=_texts(given.get("titles")),
+        hook=hook,
+        reason=_text(given.get("reason")),
+        opening_text=_text(given.get("opening_text")),
+        description=_text(given.get("description")),
+        hashtags=_texts(given.get("hashtags")),
     )
+
+
+def _find(
+    window: TranscriptWindow, quote: str, index: int | None, *, at_end: bool
+) -> tuple[int | None, bool | None]:
+    """The first word of a quote, or the last one. Close to ``index`` when it is there twice.
+
+    Also whether the quote was said. None when it is too short to tell.
+    """
+    said = None
+    words = [_letters(word) for word in window.words]
+    wanted = [text for word in quote.split() if (text := _letters(word))]
+    wanted = wanted[-QUOTE_WORDS:] if at_end else wanted[:QUOTE_WORDS]
+    if words and len(wanted) >= MIN_QUOTE_WORDS:
+        shift = len(wanted) - 1 if at_end else 0
+        places = [
+            window.first_word + at + shift
+            for at in range(len(words) - len(wanted) + 1)
+            if words[at : at + len(wanted)] == wanted
+        ]
+        if places:
+            return min(places, key=lambda at: abs(at - (index or 0))), True
+        said = False
+    if index is None or not window.first_word <= index <= window.last_word:
+        return None, said
+    return index, said
+
+
+def _letters(word: str) -> str:
+    return re.sub(r"[^\w]", "", word).casefold()
+
+
+def _number(value: Any) -> int | None:
+    if isinstance(value, bool):
+        return None
+    try:
+        return int(float(value))
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
+def _text(value: Any) -> str:
+    return " ".join(without_tags(value).split())[:MAX_TEXT] if isinstance(value, str) else ""
+
+
+def _texts(value: Any) -> list[str]:
+    values = value if isinstance(value, list) else [value]
+    return [text for item in values[:MAX_ITEMS] if (text := _text(item))]
 
 
 _JSON_FENCE = re.compile(r"```(?:json)?\s*(.*?)```", re.DOTALL)

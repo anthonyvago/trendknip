@@ -12,7 +12,7 @@ from pathlib import Path
 from .. import files
 from . import captions
 from .brand_layout import LogoLook, TitleLook, place_logo, place_title
-from .caption_layout import font_metrics
+from .caption_layout import SIDE_MARGIN, font_metrics
 from .captions import REFERENCE_HEIGHT, CaptionStyle
 from .transcript import Word
 
@@ -103,7 +103,7 @@ def _write_title(
     end = branding.title_s or 9 * 60 * 60
     subs = captions.build_still(
         place.words,
-        style.model_copy(update={"size": place.size}),
+        style.model_copy(update={"size": place.size, "side_margin": SIDE_MARGIN}),
         frame=frame,
         position=place.position,
         end_s=end,
