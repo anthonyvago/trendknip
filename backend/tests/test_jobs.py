@@ -10,6 +10,7 @@ import sqlite3
 import threading
 import time
 from collections.abc import Callable, Iterator
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -17,8 +18,8 @@ import pytest
 from fastapi.testclient import TestClient
 from helpers import make_client
 
+from trendknip import addresses, config, models, paths, rights
 from trendknip import app as app_module
-from trendknip import models, paths, rights
 from trendknip.api import jobs as jobs_api
 from trendknip.config import Settings
 from trendknip.db import store
@@ -272,6 +273,7 @@ class TestBeforeTheStart:
         idle_client.put("/api/settings", json={"active_provider": provider})
         detail = self.refusal(idle_client, tmp_path)
         assert (detail["code"], detail["provider"]) == ("ai_notice_required", provider)
+        assert detail["server"] == addresses.origin(config.DEFAULT_ADDRESSES[provider])
 
     def test_the_notice_counts_for_one_service(
         self, idle_client: TestClient, tmp_path: Path, fake_keyring
@@ -284,32 +286,81 @@ class TestBeforeTheStart:
 
     @pytest.mark.parametrize("provider", ["ollama", "openai"])
     @pytest.mark.parametrize(
-        ("address", "own"),
+        ("address", "here"),
         [
             ("http://localhost:11434", True),
             ("http://127.0.0.1:1234/v1", True),
-            ("http://192.168.1.20:11434", True),
-            ("http://nas.local:11434", True),
             ("http://[::1]:11434", True),
+            ("http://localhost.:11434", True),
+            ("http://192.168.1.20:11434", False),
+            ("http://nas.local:11434", False),
             ("https://ollama.example.com", False),
-            ("http://localhost.example.com", False),
-            ("http://8.8.8.8", False),
+            ("https://localhost.example.com", False),
+            ("https://8.8.8.8", False),
         ],
     )
-    def test_a_server_at_home_needs_no_notice(
+    def test_only_a_server_on_this_computer_needs_no_notice(
         self,
         idle_client: TestClient,
         tmp_path: Path,
         fake_keyring,
         provider: str,
         address: str,
-        own: bool,
+        here: bool,
     ) -> None:
         idle_client.put("/api/settings/secrets/openai", json={"value": "k"})
         chosen = {provider: {"model": "m", "base_url": address}}
         idle_client.put("/api/settings", json={"active_provider": provider, "providers": chosen})
         response = idle_client.post("/api/jobs", json={"source_id": add_source(tmp_path).id})
-        assert response.status_code == (201 if own else 409), response.text
+        assert response.status_code == (201 if here else 409), response.text
+
+    @pytest.mark.parametrize("name", ["openai", "ollama"])
+    def test_the_notice_counts_for_one_server(
+        self, idle_client: TestClient, tmp_path: Path, fake_keyring, name: str
+    ) -> None:
+        def use(address: str) -> dict[str, Any]:
+            chosen = {name: {"model": "m", "base_url": address}}
+            change = {"active_provider": name, "providers": chosen}
+            idle_client.put("/api/settings", json=change)
+            idle_client.put("/api/settings/secrets/openai", json={"value": "k"})
+            settings: dict[str, Any] = idle_client.get("/api/settings").json()
+            return settings["ai_receivers"][name]
+
+        def starts() -> bool:
+            body = {"source_id": add_source(tmp_path).id}
+            return idle_client.post("/api/jobs", json=body).status_code == 201
+
+        first = use("https://ai.example/v1")
+        assert first == {"server": "https://ai.example", "needs_notice": True}
+        agreed = {"general": {"ai_notice_accepted": [first["server"]]}}
+        idle_client.put("/api/settings", json=agreed)
+        assert starts()
+
+        assert use("https://other.example/v1")["needs_notice"] is True
+        assert not starts()
+
+        # The same server again, also with another path.
+        assert use("https://ai.example/v2")["needs_notice"] is False
+        assert starts()
+
+    def test_an_agreement_from_an_older_version_counts_for_the_address_of_then(
+        self, idle_client: TestClient, tmp_path: Path, fake_keyring
+    ) -> None:
+        old = config.load().model_dump(mode="json")
+        old["general"]["ai_notice_accepted"] = ["openai"]
+        old["providers"]["openai"] = {"model": "m", "base_url": "https://ai.example/v1"}
+        old["active_provider"] = "openai"
+        paths.config_path().write_text(json.dumps(old))
+
+        def receiver() -> dict[str, Any]:
+            settings: dict[str, Any] = idle_client.get("/api/settings").json()
+            return settings["ai_receivers"]["openai"]
+
+        assert receiver() == {"server": "https://ai.example", "needs_notice": False}
+        for address in ("https://other.example/v1", None):
+            chosen = {"openai": {"base_url": address}}
+            idle_client.put("/api/settings", json={"providers": chosen})
+            assert receiver()["needs_notice"] is True
 
     @pytest.mark.parametrize(
         ("key", "code"), [(None, "ai_no_key"), ("sk-test", "ai_model_missing")]
@@ -341,6 +392,50 @@ class TestBeforeTheStart:
         assert (retried["status"], retried["provider"]) == ("queued", "anthropic")
 
 
+class TestAnotherAnalysis:
+    """The same video again, for example with an AI service this time."""
+
+    def test_keeps_the_earlier_clips_and_the_transcript(
+        self, client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        source = add_source(tmp_path)
+        first = finish(client, source)
+        clip = client.get(f"/api/jobs/{first['id']}/clips").json()[0]
+        client.patch(f"/api/clips/{clip['id']}", json={"title": "Mine", "status": "kept"})
+        monkeypatch.setattr(transcribe, "transcribe", raising(AssertionError("again")))
+
+        second = finish(client, source)
+
+        assert second["status"] == "done", second
+        assert second["id"] != first["id"]
+        kept = client.get(f"/api/jobs/{first['id']}/clips").json()[0]
+        assert (kept["id"], kept["title"], kept["status"]) == (clip["id"], "Mine", "kept")
+        listed = client.get("/api/jobs").json()
+        assert [job["id"] for job in listed] == [second["id"], first["id"]]
+        assert [job["approved_count"] for job in listed] == [0, 1]
+
+    @pytest.mark.parametrize("change", ["model", "language", "file", "subtitles"])
+    def test_transcribes_again_when_the_result_would_differ(
+        self, client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, change: str
+    ) -> None:
+        source = add_source(tmp_path)
+        finish(client, source)
+        if change == "model":
+            client.put("/api/settings", json={"whisper": {"model": "tiny"}})
+        elif change == "language":
+            client.put("/api/settings", json={"whisper": {"language": "en"}})
+        elif change == "file":
+            store.update_source(replace(source, file_changed_at="2099-01-01T00:00:00+00:00"))
+        else:
+            store.update_source(replace(source, subtitles_path=str(tmp_path / "gone.srt")))
+        monkeypatch.setattr(transcribe, "transcribe", raising(JobError("no_speech", "again")))
+
+        again = finish(client, source)
+
+        expected = "bad_subtitles" if change == "subtitles" else "no_speech"
+        assert again["error_code"] == expected
+
+
 class TestRetry:
     def test_retry_uses_corrected_settings_and_earlier_results(
         self, client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -359,6 +454,32 @@ class TestRetry:
         assert job["status"] == "done", job
         assert job["error"] is None
         assert job["provider"] == "quick"
+
+    def test_a_retry_listens_again_in_another_language(
+        self, client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        ollama = {"model": "some:7b", "base_url": "http://127.0.0.1:9"}
+        client.put(
+            "/api/settings", json={"active_provider": "ollama", "providers": {"ollama": ollama}}
+        )
+        failed = finish(client, add_source(tmp_path))
+        assert failed["error_code"] == "ai_unreachable"
+        client.put(
+            "/api/settings", json={"active_provider": "quick", "whisper": {"language": "en"}}
+        )
+        monkeypatch.setattr(transcribe, "transcribe", raising(JobError("no_speech", "again")))
+        client.post(f"/api/jobs/{failed['id']}/retry")
+        job = wait_for(client, failed["id"], "done", "failed")
+        assert job["error_code"] == "no_speech"
+
+    def test_a_damaged_transcript_is_not_taken_over(
+        self, client: TestClient, tmp_path: Path
+    ) -> None:
+        source = add_source(tmp_path)
+        first = finish(client, source)
+        file = paths.job_work_dir(first["id"]) / "transcript.json"
+        file.write_bytes(bytes(file.stat().st_size))
+        assert finish(client, source)["status"] == "done"
 
     def test_with_clips_the_settings_stay(self, idle_client: TestClient, tmp_path: Path) -> None:
         source = add_source(tmp_path)
@@ -732,6 +853,26 @@ class TestRoutes:
         jobs = idle_client.get("/api/jobs").json()
         assert [job["id"] for job in jobs] == ["job2", "job1"]
         assert jobs[0]["source"]["id"] == source.id
+
+    def test_every_project_is_listed_quickly(self, idle_client: TestClient) -> None:
+        for number in range(500):
+            source = Source(id=f"s{number}", type="upload", path="", title=f"Video {number}")
+            store.create_source(source)
+            store.create_job(Job(f"j{number}", source.id, status="done"))
+        rights.choose(source, "own")
+        store.replace_clips("j499", [Clip(id="c", job_id="j499", start_s=0, end_s=1)])
+
+        begin = time.monotonic()
+        jobs = idle_client.get("/api/jobs").json()
+        sources = idle_client.get("/api/sources").json()
+        # Generous for a busy computer. A query per project takes far longer.
+        assert time.monotonic() - begin < 2
+
+        assert (len(jobs), len(sources)) == (500, 500)
+        assert (jobs[0]["id"], jobs[0]["clip_count"], jobs[1]["clip_count"]) == ("j499", 1, 0)
+        assert jobs[0]["source"]["rights"]["basis"] == "own"
+        assert sources[0]["rights"]["basis"] == "own"
+        assert sources[1]["rights"] is None
 
 
 def test_the_key_never_reaches_the_job(

@@ -646,7 +646,7 @@ class TestFailures:
                 raise OSError(errno.EXDEV, "Invalid cross-device link")
             real(a, b)
 
-        monkeypatch.setattr(export.os, "replace", across_drives)
+        monkeypatch.setattr(os, "replace", across_drives)
 
         result = render(source, tmp_path)
 

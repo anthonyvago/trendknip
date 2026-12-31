@@ -15,14 +15,13 @@ from fastapi import APIRouter
 from media_files import make_video
 from publish_fixtures import add_export, rights
 
-from trendknip import paths
+from trendknip import config, paths
 from trendknip.api import api_router
 from trendknip.db import connection, rights_store, store
 from trendknip.db.models import Clip, ClipEdit, Framing, Job, Source
 from trendknip.jobs.exports import exports
 from trendknip.pipeline import editing
 from trendknip.pipeline.transcript import Transcript, Word
-from trendknip.publish import address
 from trendknip.publish.sender import sender
 
 router = APIRouter(prefix="/api/test/publish")
@@ -79,7 +78,14 @@ def _seed() -> None:
     for video_id, video in VIDEOS.items():
         path = file if video.exists else file.with_name("gone.mp4")
         store.create_source(
-            Source(id=video_id, type="upload", path=str(path), title=video.title, duration_s=8)
+            Source(
+                id=video_id,
+                type="upload",
+                path=str(path),
+                title=video.title,
+                duration_s=8,
+                file_state="present" if video.exists else "removed",
+            )
         )
         rights_store.save(video_id, video.rights)
         # Every video has one finished job, with the same ID.
@@ -186,5 +192,5 @@ def release(payload: dict[str, Any]) -> None:
 
 
 def install() -> None:
-    address.CLOUD_URL = fake.start().url
+    config.DEFAULT_ADDRESSES["postiz_api_key"] = fake.start().url
     api_router.include_router(router)

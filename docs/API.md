@@ -1,7 +1,7 @@
 # Internal API
 
 Contract between the interface and the backend. Change this file in the same commit
-as the code. The background is in [SPECIFICATION.md, chapter 12](../SPECIFICATION.md#12-datamodel-api-en-instellingen).
+as the code. The background is in [SPECIFICATION.md, chapter 12](../SPECIFICATION.md#12-data-model-api-and-settings).
 
 ## Conventions
 
@@ -20,7 +20,8 @@ not fit the quota at a new `discover.interval_hours`.
 ```ts
 interface Settings {
   general: { language: 'nl' | 'en' | null; terms_accepted_at: string | null; onboarding_done: boolean
-             ai_notice_accepted: string[]; run_in_background: boolean }
+             ai_notice_accepted: string[]    // servers, such as https://api.openai.com
+             run_in_background: boolean }
   active_provider: 'quick' | 'anthropic' | 'openai' | 'gemini' | 'ollama'   // 'quick' = without AI
   providers: Record<string, { model: string; base_url: string | null }>
   whisper: { model: string; language: string; use_gpu: boolean; compute_type: string }
@@ -32,15 +33,22 @@ interface Settings {
   publish: { postiz_mode: 'cloud' | 'self_hosted'; postiz_url: string }
   appearance: { follow_system: boolean; theme: string; light_theme: string; dark_theme: string }
   updates: { auto_check: boolean; auto_download: boolean; channel: 'stable' | 'beta' }
-  keys_present: Record<SecretName, boolean>      // read only
+  keys_present: Record<SecretName, boolean>      // read only: a key for key_servers.current is stored
+  key_servers: Record<SecretName, { current: string | null; stored: string | null }>   // read only
+  ai_receivers: Record<'anthropic' | 'openai' | 'gemini' | 'ollama',                   // read only
+                       { server: string | null; needs_notice: boolean }>
 }
 type SecretName = 'anthropic' | 'openai' | 'gemini' | 'youtube_api_key' | 'postiz_api_key'
 ```
 
 | Route | Purpose |
 |---|---|
-| `PUT /settings/secrets/{name}` `{value}` | Store a key in the OS keyring. `503 keyring_unavailable` if that fails, `422 invalid_key` for characters that no key has. |
-| `DELETE /settings/secrets/{name}` | Remove a key |
+| `PUT /settings/secrets/{name}` `{value, server?}` | Store a key in the OS keyring, for the server the settings point to now. `server` is the one the user saw (`key_servers.current`); `409 address_changed` if it is another one by now. `422 address_missing` for an own Postiz server without an address, `503 keyring_unavailable`, `422 invalid_key` for characters that no key has. |
+| `DELETE /settings/secrets/{name}` | Remove a key, whatever server it is for. `503 keyring_unavailable` when it may still be there |
+
+**A key belongs to one server**: the scheme, host, and port it was entered for, such as `https://api.openai.com`. The app never sends it to another one. When the address changes, `keys_present` becomes false, `key_servers.stored` still names the server of the stored key, and the user is asked for a new key. Going back to the old address makes the stored key work again. A new key replaces the stored one. Keys stored by an older version belong to the address in the settings at that moment, or else to the service itself.
+
+**Addresses** in `providers.*.base_url` and `publish.postiz_url` are checked when they change: `422 bad_address {fields}` for anything but http or https, for a name or password in the address, and for IP addresses in another notation, `422 https_required {fields}` for http outside the user's own network. `503 keyring_unavailable` when an old key cannot be tied to its server first. An address without a scheme gets https.
 
 ## Sources, jobs, and clips (phase 2)
 
@@ -55,7 +63,8 @@ interface Job { id: string; source_id: string; status: 'queued' | 'running' | 'f
   current_stage: '' | 'download' | 'prepare' | 'transcribe' | 'highlights' | 'reframe' | 'captions'
   progress: number; error_code: string | null; error: string | null; provider: string
   created_at: string; updated_at: string; started_at: string | null; finished_at: string | null
-  clip_count: number; thumbnail_url: string | null; source: Source | null }   // thumbnail_url: signed
+  clip_count: number; approved_count: number          // approved_count: clips that are kept or exported
+  thumbnail_url: string | null; source: Source | null }   // thumbnail_url: signed
 
 interface Clip { id: string; job_id: string; rank: number; start_s: number; end_s: number; duration_s: number
   start_word: number; end_word: number; title: string; hook: string; score: number; reason: string
@@ -75,8 +84,11 @@ interface CropPath { source_width: number; source_height: number; segments: { st
   warning: 'faces_unavailable' | null }
 
 interface Export { id: string; clip_id: string; path: string; filename: string; exists: boolean; ratio: Ratio
+  is_current: boolean       // false once the clip looks or sounds different from this file
   style: string; size_bytes: number; created_at: string }
-interface ExportTask { id: string; clip_id: string; status: 'queued' | 'running' | 'done' | 'failed' | 'cancelled'
+interface ExportTask { id: string; clip_id: string; clip_title: string; job_id: string
+  for_post: boolean         // part of sending a post, not started by the user
+  status: 'queued' | 'running' | 'done' | 'failed' | 'cancelled'
   progress: number; error_code: string | null; export: Export | null }
 
 interface CaptionStyle { id: string; name: string; builtin: boolean; font: 'Anton' | 'Inter' | 'Archivo'
@@ -107,22 +119,24 @@ How captions are drawn, in the preview and in the export (`H` is the frame heigh
 | `POST /sources/import` `{path}` | Copy a local file chosen in the system dialog. `415 unsupported_format`, `422 no_audio`, `422 unreadable_media`, `507 disk_full` |
 | `POST /sources/upload` (multipart `file`) | The same for a dropped or browser file |
 | `POST /sources/{id}/subtitles` `{path}` | Attach an `.srt`; transcription is skipped. `422 bad_subtitles` |
-| `GET /sources`, `GET /sources/{id}`, `DELETE /sources/{id}` | `DELETE` removes the media, jobs, and clips, never exported files. `409 busy` while a job runs |
-| `POST /jobs` `{source_id, confirm_large?}` → `201 Job` | Start the analysis with the current settings. The job keeps its own copy of them. `404 source_not_found`. `409 ai_notice_required` `{provider}`: text would go to a service that is not in `general.ai_notice_accepted`; show `AiNotice` and start again. Not for Ollama or an OpenAI-compatible server on this computer or the own network. `409 ai_no_key` and `409 ai_model_missing` `{provider}`: the chosen AI is not set up |
-| `GET /jobs`, `GET /jobs/{id}` | Newest first |
+| `GET /sources`, `GET /sources/{id}`, `DELETE /sources/{id}` | Lists are complete, newest first. `GET /sources` leaves out videos from the feed whose analysis was never started. `DELETE` removes the media, jobs, and clips, never exported files or posts. `409 busy` while a job runs |
+| `GET /sources/{id}/posts` → `Publication[]` | Posts with clips of this source that still wait in Postiz: drafts, posts on their way there, and scheduled posts whose moment has not passed |
+| `POST /jobs` `{source_id, confirm_large?}` → `201 Job` | Start the analysis with the current settings. The job keeps its own copy of them. A source can have several jobs; each has its own clips, and an earlier one never changes. The transcript of an earlier job is used again when the speech model, the language, and the file are the same. `404 source_not_found`. `409 ai_notice_required` `{provider, server}`: text would go to a server that is not in `general.ai_notice_accepted`; show `AiNotice` and start again. Another address is another server, also in the own network. Only an Ollama or OpenAI-compatible server on this computer needs no notice. Older versions stored the name of the provider; that counts for the address in the settings at that moment. `409 ai_no_key` and `409 ai_model_missing` `{provider}`: the chosen AI is not set up |
+| `GET /jobs`, `GET /jobs/{id}` | All jobs, newest first |
 | `GET /jobs/{id}/events` | SSE: `snapshot` (Job), `progress` `{stage, stage_progress, overall, detail}`, `done`, `failed` `{error_code, error}`, `cancelled`, `heartbeat`. `detail`: `model_download` while the speech model is fetched, else null. The stream ends after `done`, `failed`, `cancelled`, or the snapshot of a job that has ended |
 | `POST /jobs/{id}/cancel`, `POST /jobs/{id}/retry` | A running job answers `running` until it has stopped, then the `cancelled` event follows. Retry resumes at the stage that stopped. Parts of the text that an AI service already judged are not sent, or paid for, again. While there are no clips yet it takes over the current settings, because a missing key or model is fixed there; then the same `409` answers as for a start apply. `409 job_not_active`, `409 job_active` |
 | `GET /jobs/{id}/clips` | Ranked |
 | `GET /jobs/{id}/media` → `{video_url \| null, progress \| null}` | Signed path for the player. Not every webview plays mkv, webm, HEVC, or 10-bit video, so those get a copy in H.264 of at most 720p. `video_url` is null while it is being made: ask again. Because of that copy, place the crop with fractions of `source_width` and `source_height`. `404 media_missing` |
 | `/media/source/{id}`, `/media/thumbnail/{id}` | Signed. The id of a job or a source. Supports ranges. `404 media_missing`, `409 not_ready` while a playable copy is being made |
 | `GET /clips/{id}` | |
-| `PATCH /clips/{id}` | Any of `start_word`+`end_word`, `start_s`+`end_s`, `title`, `status`, `caption_style`, `caption_position`, `ratio`, `framing`, `word_edits` (replaces all edits; an empty text leaves the word out of the captions). `end_word` is the last word of the clip. Times snap to words. A clip that is trimmed back to the words the analysis chose gets its original cut again. `status` cannot be set to `exported`: an export does that, unless the clip or its status changed in the meantime. `422 bad_range`, `422 unknown_style` |
+| `PATCH /clips/{id}` | Any of `start_word`+`end_word`, `start_s`+`end_s`, `title`, `status`, `caption_style`, `caption_position`, `ratio`, `framing`, `word_edits` (replaces all edits; an empty text leaves the word out of the captions). An empty `title` keeps the earlier one. `end_word` is the last word of the clip. Times snap to words. A clip that is trimmed back to the words the analysis chose gets its original cut again. `status` cannot be set to `exported`: an export does that, unless the clip or its status changed in the meantime. `422 bad_range`, `422 unknown_style` |
 | `GET /clips/{id}/words?context_s=30` → `TranscriptWord[]` | Words of the clip plus context on both sides, for trimming |
 | `GET /clips/{id}/crop-path` → `CropPath` | For the saved range, ratio, and framing. The first time takes a few seconds with `auto`. `409 media_missing` |
 | `POST /clips/{id}/export` → `202 ExportTask` | Renders the clip as it is saved now, in the background, one at a time. Asking again while the same export waits gives the same task. `409 media_missing`, `422 unknown_style` |
 | `GET /exports/tasks`, `POST /exports/tasks/{id}/cancel` | Poll while a task is active |
+| `GET /exports/{id}/media` → `{video_url}` | Signed path of an exported file. Only when it is unchanged, and in the current or the standard folder for exports. `404 media_missing` |
 | `GET /caption-styles` → `CaptionStyle[]` | The built-in styles, then those of the user (phase 6) |
-| `GET /ai/providers` → `{name, requires_key, has_key, available, detail_code, models: {id, name}[]}[]` | `detail_code`: `ok`, `no_key`, `bad_key`, `unreachable`, `no_models`, `rate_limited`, `error`. Ollama models that run in the cloud are left out |
+| `GET /ai/providers` → `{name, requires_key, has_key, available, detail_code, models: {id, name}[]}[]` | `detail_code`: `ok`, `no_key`, `bad_key`, `unreachable`, `no_models`, `rate_limited`, `error`. Ollama models that run in the cloud are left out. `requires_key` is false for a server in the user's own network. Providers do not follow redirects (`unreachable`), and use no proxy for the own network |
 | `POST /ai/ollama/pull` `{model}` | `422 cloud_model`. SSE: `progress` `{completed, total, status}`, `done`, `failed` `{error_code}`. Closing the connection stops the download |
 | `GET /models` → `Model[]`, `POST /models/{id}/download` → `202 Model`, `DELETE /models/{id}` | `Model = {id, kind: 'speech' \| 'face', size_bytes, installed, recommended, download: {progress, error_code} \| null}`. For speech models `id` is the value of `whisper.model`. Poll while `download` is set without an `error_code`. `DELETE` also stops a download. `409 busy` when a running job uses the model |
 | `GET /health` → `{status, version, busy}` | `busy`: an analysis, export, model download, or yt-dlp update runs. An app update has to wait for it. New kinds of work are added in `backend/trendknip/activity.py` |
@@ -165,7 +179,7 @@ source without `region` follows `settings.discover.region`, and answers carry th
 | `GET /discover/feed?source&region&category&days&min_duration_s&language&license&view&cursor&limit&as_of` → `{items: FeedVideo[], next_cursor, total}` | `source`: a `FeedSource.id`. `days`: published in the last n days. `min_duration_s` replaces the setting `hide_shorter_than_s`. `language`: `nl` also matches `nl-NL`; videos without a known language drop out. `region`: the country of the source; leaves out followed channels. `view`: `default` (without hidden videos and channels), `saved`, `hidden`. The last two ignore `source` and `region`, and what the settings hide. `as_of` (time) keeps the list still while reading. `422 bad_cursor` |
 | `GET /discover/status?since&source&region&category&days&min_duration_s&language&license` → `{has_key, syncing, last_synced_at, last_error, next_sync_at, new_count}` | `new_count`: videos in the default view, with the same filters as the feed, first seen after `since`. `quota_exceeded` disappears by itself when the quota starts again, and `next_sync_at` is that moment. `last_error`: `offline`, `quota_exceeded`, `key_invalid`, `api_not_enabled`, `youtube_error` |
 | `POST /discover/sync` → `202` | `409 key_missing`, `429 quota_exceeded` |
-| `GET, POST /discover/sources`, `PATCH, DELETE /discover/sources/{id}` | `POST {kind, label?, params}` → `201`, or the existing source when there is one. YouTube decides the label of a channel. `PATCH`: any of `label`, `enabled`, `params`. Adding, resuming, or changing `params` starts a sync of that source. Other `params` empty the list at once. No region equals the region of the settings. `422 too_many_topics {max, suggested_interval: number \| null}`, `422 invalid_source`, `404 source_not_found`, `404 channel_not_found` (accepts a channel ID, @handle, or URL in `params.channel_id`), `chart_not_found` as `last_error`. Adding a channel asks YouTube, see the errors below |
+| `GET, POST /discover/sources`, `PATCH, DELETE /discover/sources/{id}` | `POST {kind, label?, params}` → `201`. A source that is already there comes back instead: `200` when it was on (nothing is fetched), `201` when it was paused and goes on again. YouTube decides the label of a channel. `PATCH`: any of `label`, `enabled`, `params`. Adding, resuming, or changing `params` starts a sync of that source. Other `params` empty the list at once. No region equals the region of the settings. `422 too_many_topics {max, suggested_interval: number \| null}`, `422 invalid_source`, `404 source_not_found`, `404 channel_not_found` (accepts a channel ID, @handle, or URL in `params.channel_id`), `chart_not_found` as `last_error`. Adding a channel asks YouTube, see the errors below |
 | `PUT /discover/videos/{id}/mark` `{state \| null}`, `POST /discover/seen` `{video_ids}` | `204`. Taking a mark away with `null` leaves the video seen |
 | `GET /discover/videos/{id}` → `FeedVideo & {embed_url}` | `embed_url`: signed local page around the official player. `404 video_not_found` |
 | `PUT, DELETE /discover/hidden-channels/{channel_id}`, `GET /discover/hidden-channels` → `HiddenChannel[]` | `PUT` and `DELETE` have no body |
@@ -194,7 +208,7 @@ interface ImportEstimate { duration_s: number; estimated_bytes: number; free_byt
 | `POST /discover/videos/{id}/source` `{basis, note?}` → `Source` | Create or reuse the source of a feed video, rights included. The same errors, and `404 video_not_found` |
 | `GET /discover/videos/{id}/import-estimate`, `GET /sources/{id}/import-estimate` → `ImportEstimate` | Calculated from the duration, without contacting YouTube, so it may be shown before any click. Show the size as "about" |
 | `POST /sources/{id}/file` `{path}` → `Source` | Choose a file for a source that has none. Rights and video details stay. The errors of `/sources/import`, `409 file_present`, `409 busy` while a job uses the source, `422 file_mismatch` when there are clips and the length differs. Continue with `POST /jobs/{id}/retry` |
-| `POST /jobs` | Adds `409 rights_required` (local files too), `409 file_required` (no file, and the module is off or it is not a YouTube video), `409 confirm_large` and `507 disk_full` (both with the fields of `ImportEstimate`), `409 busy` while a file is being attached |
+| `POST /jobs` | Adds `409 rights_required` (local files too), `409 file_required` (no file, and the module is off or it is not a YouTube video), `422 license_not_cc` (chosen as Creative Commons, but YouTube now reports another licence and there is no file yet), `409 confirm_large` and `507 disk_full` (both with the fields of `ImportEstimate`), `409 busy` while a file is being attached |
 | `POST /jobs/{id}/retry` | The same extra errors, because a retry also starts an analysis |
 
 The import module is on when `imports.youtube_enabled` is true **and** `imports.youtube_consent_at` is set.
@@ -208,6 +222,7 @@ interface Channel { id: string; name: string; provider: string; picture: string 
   refresh_needed: boolean; supported: boolean; text_limit: number; title_limit: number | null }
 interface Publication { id: string; export_id: string; clip_id: string; clip_title: string; integration_id: string
   channel_name: string; provider: string; mode: 'draft' | 'schedule' | 'now'; content: string; title: string
+  settings: Record<string, string | boolean>; own_contribution: string
   scheduled_at: string | null; status: 'pending' | 'uploaded' | 'draft' | 'scheduled' | 'published' | 'failed'
   progress: number | null          // 0..1 while the clip is uploading
   error_code: string | null; error: string | null   // error: the text of Postiz or the platform, if any
@@ -220,10 +235,11 @@ interface PublishItem { clip_id: string; integration_id: string
 
 | Route | Purpose |
 |---|---|
-| `POST /publish/test` → `{ok, code}` | `ok`, `key_missing`, `key_invalid`, `no_subscription`, `unreachable`, `bad_address`, `https_required`, `postiz_error` |
+| `POST /publish/test` → `{ok, code}` | `ok`, `key_missing` (also when the stored key is for another server), `key_invalid`, `no_subscription`, `unreachable`, `bad_address`, `https_required`, `postiz_error` |
 | `GET /publish/channels` → `Channel[]` | Same codes as errors: `502` for `unreachable` and `postiz_error`, `422` for `bad_address` and `https_required`, otherwise `409` |
 | `POST /publish/suggest` `{clip_id, provider}` → `{title, content, hashtags, attribution}` | `content` ends with `attribution` when the rights require it, and does not contain the hashtags. `hashtags`: `string[]`, with `#` |
 | `POST /publish/validate` and `POST /publish` `{mode, scheduled_at?, confirmed?, own_contribution?, items: PublishItem[]}` | `validate` → `{problems: {index, field, code, limit?}[]}`. `publish` → `202 Publication[]`; `422 validation_failed {problems}`, `409 not_confirmed` for `now` |
+| `POST /publish` with `{replaces: id, accept?: string[]}` as well | Sends a changed version of a post: one item, for the same clip and channel. Checks everything, deletes the earlier post in Postiz, and only then makes the new one. The answer is a new publication, and the earlier one is gone. Risks `unknown_outcome` and `remote_missing`: as for a retry. `409 already_published`, `409 being_published` (`now`, or less than 2 minutes before its moment), `409 busy`, `422 invalid_request` (another clip or channel). `validate` takes `replaces` too, so the earlier post does not count as a duplicate |
 | `GET /publish/{id}` → `Publication` | Poll while `pending` or `uploaded` |
 | `POST /publish/{id}/retry` `{accept?: string[]}` → `Publication` | Continues at the step that failed. `409 not_failed`, `409 busy`, `422 validation_failed {problems}` when the clip, rights, channel, or export changed. `409 duplicate {publication_id}` when another publication of the same clip and channel is being sent, unknown, or not failed; cannot be accepted. Risks: see below |
 | `DELETE /publish/{id}` → `204` | Also removes the post from Postiz. Errors: those of the connection, `409 unknown_outcome` when the post cannot be found with certainty, `409 busy`. For a post that is online: `409 already_published {publication}`, nothing is deleted |
@@ -256,7 +272,7 @@ Required settings, for drafts too. The backend adds `__type` and the title:
 | `tiktok`, `tiktok-business` | `privacy_level`: `PUBLIC_TO_EVERYONE`, `MUTUAL_FOLLOW_FRIENDS`, `FOLLOWER_OF_CREATOR`, `SELF_ONLY`; `duet`, `stitch`, `comment`, `brand_content_toggle`, `brand_organic_toggle`: boolean; `content_posting_method`: `DIRECT_POST`, `UPLOAD` (to the inbox of the TikTok app, without the text) |
 | `facebook`, `linkedin`, `linkedin-page` | none |
 
-Error codes of a failed publication: `unknown_outcome` (the post may exist or be online; `error` can be empty), `interrupted` (the app closed before it was sent), `rate_limited`, `plan_limit`, `postiz_refused`, `platform_failed`, `remote_missing` (deleted in Postiz), `export_changed`, `not_exported`, those of an export task, `file_too_large`, `date_in_past`, `internal`, and the connection codes above. A post with mode `now` stays `scheduled` until a refresh sees that the platform published it.
+Error codes of a failed publication: `unknown_outcome` (the post may exist or be online; `error` can be empty), `interrupted` (the app closed before it was sent), `rate_limited`, `plan_limit`, `postiz_refused`, `platform_failed`, `remote_missing` (deleted in Postiz), `export_changed`, `not_exported`, those of an export task, `file_too_large`, `date_in_past`, `internal`, and the connection codes above. A post with mode `now` stays `scheduled` until a refresh sees that the platform published it. A draft that the user plans in Postiz becomes `scheduled`, with that moment.
 
 ## Customise (phase 6)
 

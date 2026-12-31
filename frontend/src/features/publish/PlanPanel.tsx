@@ -28,7 +28,7 @@ function Destinations({ draft, posts }: { draft: Draft; posts: Post[] }) {
           <span className="font-medium">{channel.name}</span>
           <span className="text-muted"> · {platformName(channel.provider)}</span>
           <span className="block text-xs text-muted">
-            {t(audienceKey(channel, settingsOf(draft, channel)))}
+            {t(audienceKey(channel.provider, settingsOf(draft, channel)))}
           </span>
         </li>
       ))}
@@ -136,6 +136,7 @@ export function PlanPanel({
   attempted,
   busy,
   onSubmit,
+  note,
   children,
 }: {
   draft: Draft
@@ -146,6 +147,8 @@ export function PlanPanel({
   attempted: boolean
   busy: boolean
   onSubmit: () => void
+  /** What else happens, just above the button. */
+  note?: string
   children?: ReactNode
 }) {
   const { t, language } = useI18n()
@@ -218,6 +221,7 @@ export function PlanPanel({
             {moment instanceof Date &&
               t('publish.plan.when', { moment: formatMoment(moment, language) })}
           </p>
+          {note && <p className="text-sm">{note}</p>}
           <Button variant="primary" busy={busy} onClick={onSubmit}>
             {busy
               ? t('publish.submit.busy')

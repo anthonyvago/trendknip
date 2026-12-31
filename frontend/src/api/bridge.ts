@@ -8,7 +8,7 @@ import { listen } from '@tauri-apps/api/event'
 export type BackendStatus =
   | { state: 'starting' }
   | { state: 'ready'; baseUrl: string; token: string }
-  | { state: 'failed'; reason: string }
+  | { state: 'failed'; reason: string; backup?: string | null }
   | { state: 'stopped' }
 
 export type UpdateChannel = 'stable' | 'beta'
@@ -119,6 +119,12 @@ export async function openExternal(url: string): Promise<void> {
   }
   const { openUrl } = await import('@tauri-apps/plugin-opener')
   await openUrl(url)
+}
+
+/** Open the calendar of a Postiz server, which can have any address. */
+export async function openPostizCalendar(url: string): Promise<void> {
+  if (!isDesktop) return openExternal(url)
+  await invoke('open_postiz', { address: url })
 }
 
 /** Files dropped on the window. Browsers do not reveal paths, so this is desktop only. */

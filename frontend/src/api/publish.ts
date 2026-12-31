@@ -6,6 +6,7 @@ import {
   useQueryClient,
   type QueryClient,
 } from '@tanstack/react-query'
+import { useEffect } from 'react'
 
 import { ApiError, request } from './client'
 import { clipsQuery, type Clip } from './clips'
@@ -44,6 +45,8 @@ export interface Publication {
   mode: Mode
   content: string
   title: string
+  settings: ChannelSettings
+  own_contribution: string
   scheduled_at: string | null
   status: PublicationStatus
   error_code: string | null
@@ -72,6 +75,10 @@ export interface PublishRequest {
   confirmed?: boolean
   own_contribution?: string
   items: PublishItem[]
+  /** The post this is a changed version of. */
+  replaces?: string
+  /** Risks of replacing that the user agreed to, by their error code. */
+  accept?: string[]
 }
 
 /** `clipId` and `channelId` are absent for a problem with the whole request. */
@@ -99,10 +106,19 @@ export interface ApprovedClip extends Clip {
 
 const KEY = 'publish'
 
+/** Posts of a project that still have to go online, or wait as a draft. */
+export const useWaitingPosts = (sourceId: string) =>
+  useQuery({
+    queryKey: [KEY, 'waiting', sourceId],
+    queryFn: () => request<Publication[]>('GET', `/api/sources/${sourceId}/posts`),
+    gcTime: 0,
+  })
+
 /** Approved clips of every project, in the order of the projects. */
 export function useApprovedClips() {
   const jobs = useJobs()
-  const done = jobs.data?.filter(({ status }) => status === 'done') ?? []
+  const done =
+    jobs.data?.filter(({ status, approved_count }) => status === 'done' && approved_count > 0) ?? []
   const lists = useQueries({ queries: done.map(({ id }) => clipsQuery(id)) })
   const complete = jobs.data !== undefined && lists.every(({ data }) => data)
   return {
@@ -159,8 +175,9 @@ export const validationQuery = (body: PublishRequest) =>
 export type PublishResult = { publications: Publication[] } | { problems: Problem[] }
 
 /** Problems that only show up at the last moment are an answer, not a failure. */
-export const usePublish = () =>
-  useMutation({
+export function usePublish() {
+  const queries = useQueryClient()
+  return useMutation({
     mutationFn: async (body: PublishRequest): Promise<PublishResult> => {
       try {
         return { publications: await request<Publication[]>('POST', '/api/publish', body) }
@@ -170,7 +187,9 @@ export const usePublish = () =>
         throw error
       }
     },
+    onSettled: () => void queries.invalidateQueries({ queryKey: [KEY, 'calendar'] }),
   })
+}
 
 export const isBusy = (publication: Publication) =>
   publication.status === 'pending' || publication.status === 'uploaded'
@@ -195,6 +214,16 @@ async function getCalendar(from: string, to: string, refresh = false) {
   return request<Publication[]>('GET', `/api/publish/calendar?${query}`)
 }
 
+/** One post as it was when the user started to edit it. */
+export const useEditedPublication = (id: string) =>
+  useQuery({
+    queryKey: [KEY, 'edited', id],
+    queryFn: () => getPublication(id),
+    staleTime: Infinity,
+    gcTime: 0,
+    retry: false,
+  })
+
 export const useCalendar = (from: string, to: string) =>
   useQuery({
     queryKey: [KEY, 'calendar', from, to],
@@ -216,6 +245,24 @@ export function useRefreshStatus() {
     mutationFn: ({ from, to }: { from: string; to: string }) => getCalendar(from, to, true),
     onSuccess: () => showChanges(queries),
   })
+}
+
+const WATCH_EVERY_MS = 10_000
+const WATCH_FOR_MS = 5 * 60 * 1000
+
+/** Postiz does not tell when a post is online, so ask for a while. */
+export function useWatchUntilOnline(waiting: boolean) {
+  const { mutate } = useRefreshStatus()
+  useEffect(() => {
+    if (!waiting) return
+    const start = Date.now()
+    const timer = setInterval(() => {
+      if (Date.now() - start > WATCH_FOR_MS) return clearInterval(timer)
+      const now = new Date().toISOString()
+      mutate({ from: now, to: now })
+    }, WATCH_EVERY_MS)
+    return () => clearInterval(timer)
+  }, [waiting, mutate])
 }
 
 export function useRetryPublication() {

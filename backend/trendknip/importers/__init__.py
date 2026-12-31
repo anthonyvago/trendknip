@@ -9,9 +9,10 @@ from __future__ import annotations
 from dataclasses import replace
 from pathlib import Path
 
+from .. import paths
 from ..db import rights_store, store
 from ..db.models import Source, utcnow
-from ..jobs.previews import make_thumbnail, previews
+from ..jobs.previews import PREVIEW_NAME, THUMBNAIL_NAME, make_thumbnail, previews
 from ..threads import imports, run_in
 from .base import ImportFailed, ImportRequest, ProgressFn, SourceImporter
 from .linked_file import LinkedFile
@@ -54,5 +55,8 @@ def _finish(source: Source, before: Source | None) -> None:
             Path(source.path).unlink(missing_ok=True)
             raise ImportFailed("file_mismatch", "The clips belong to a video of another length.")
         store.update_source(source)
+        # Made from the earlier file.
+        for name in (PREVIEW_NAME, THUMBNAIL_NAME):
+            (paths.source_media_dir(source.id) / name).unlink(missing_ok=True)
     make_thumbnail(source)
     previews.get(source)

@@ -2,14 +2,15 @@
 
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 import httpx
 import httpx2
 from google import genai
 from google.genai import errors, types
 
-from .base import ANSWER_SCHEMA, BadAnswer, LLMProvider, ModelChoice, ProviderError
-
-DEFAULT_BASE_URL = "https://generativelanguage.googleapis.com"
+from .base import ANSWER_SCHEMA, BadAnswer, LLMProvider, ModelChoice, ProviderError, is_redirect
 
 #: The SDK counts in milliseconds and has no limit of its own.
 TIMEOUT_MS = 600_000
@@ -30,19 +31,24 @@ _NETWORK_ERRORS = (httpx.HTTPError, httpx2.HTTPError)
 class GeminiProvider(LLMProvider):
     name = "gemini"
 
-    def _client(self, timeout_ms: int) -> genai.Client:
-        return genai.Client(
-            # An environment variable could otherwise switch to Google Cloud.
-            vertexai=False,
-            api_key=self.api_key,
-            http_options=types.HttpOptions(
-                base_url=self.base_url or DEFAULT_BASE_URL, timeout=timeout_ms
-            ),
-        )
+    @asynccontextmanager
+    async def _client(self, timeout_ms: int) -> AsyncIterator[genai.client.AsyncClient]:
+        # The SDK does not close a client it did not make.
+        async with httpx2.AsyncClient(**self._http_options()) as http:
+            client = genai.Client(
+                # An environment variable could otherwise switch to Google Cloud.
+                vertexai=False,
+                api_key=self.api_key,
+                http_options=types.HttpOptions(
+                    base_url=self.address, timeout=timeout_ms, httpx_async_client=http
+                ),
+            )
+            async with client.aio as calls:
+                yield calls
 
     async def _complete(self, system: str, user: str) -> str:
         try:
-            async with self._client(TIMEOUT_MS).aio as client:
+            async with self._client(TIMEOUT_MS) as client:
                 response = await client.models.generate_content(
                     model=self.model,
                     contents=user,
@@ -67,7 +73,7 @@ class GeminiProvider(LLMProvider):
 
     async def _list_models(self) -> list[ModelChoice]:
         try:
-            async with self._client(LIST_TIMEOUT_MS).aio as client:
+            async with self._client(LIST_TIMEOUT_MS) as client:
                 return [
                     ModelChoice(name, model.display_name or name)
                     async for model in await client.models.list()
@@ -81,6 +87,8 @@ class GeminiProvider(LLMProvider):
 def _translate(exc: Exception) -> ProviderError:
     if not isinstance(exc, errors.APIError) or exc.code >= 500:
         return ProviderError("ai_unreachable", f"Gemini is unreachable ({type(exc).__name__}).")
+    if is_redirect(exc.code):
+        return ProviderError("ai_unreachable", "The address points to another server.")
     # Google answers 400 for a wrong key; the reason is in the details.
     if exc.code in (401, 403) or "API_KEY_INVALID" in str(exc.details):
         return ProviderError("ai_bad_key", "Google rejected the API key.")

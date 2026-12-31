@@ -136,19 +136,91 @@ test('moves the frame by dragging and with the arrow keys', async ({ page }) => 
   await saved(page)
 })
 
-test('approves, exports, and shows the file', async ({ page }) => {
+/** A real export, on a computer that may be busy. */
+const EXPORT_MS = 120_000
+
+test('approves, exports, and says when the file is outdated', async ({ page }) => {
+  test.setTimeout(2 * EXPORT_MS)
   await openProject(page, 'Podcast aflevering 12')
   await choose(page, 2)
   await page.keyboard.press('x')
   await expect(clip(page, 2)).toContainText('Afgewezen')
-  await page.getByRole('button', { name: 'Goedkeuren' }).click()
+  // Each step replaces the button that was used. The keyboard stays with the next one.
+  await page.getByRole('button', { name: 'Goedkeuren' }).focus()
+  await page.keyboard.press('Enter')
   await expect(clip(page, 2)).toContainText('Goedgekeurd')
+  await expect(page.getByRole('button', { name: 'Clip exporteren' })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('progressbar')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Export annuleren' })).toBeFocused()
+
+  const state = page.getByRole('status').filter({ hasText: /^Klaar: .*mp4$/ })
+  await expect(state).toBeVisible({ timeout: EXPORT_MS })
+  await expect(clip(page, 2)).toContainText('Geëxporteerd')
+  await expect(page.getByRole('button', { name: /^Toon in/ })).toBeFocused()
+
+  await page.getByText('1:1', { exact: true }).click()
+  await expect(page.getByText(/^De clip is aangepast na de export/)).toBeVisible()
+  await expect(clip(page, 2)).toContainText('Aangepast na export')
+  await expect(page.getByRole('button', { name: /^Toon in/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Opnieuw exporteren' })).toHaveClass(/btn-primary/)
+  await expect(page.getByRole('button', { name: 'Vorige tonen' })).toBeVisible()
+  // Back to how it was exported, the file is good again.
+  await page.getByRole('button', { name: 'Ongedaan maken' }).click()
+  await expect(state).toBeVisible()
+
+  // Rejecting stays possible with the mouse.
+  await page.getByRole('button', { name: 'Afwijzen' }).click()
+  await expect(clip(page, 2)).toContainText('Afgewezen')
+  await expect(page.getByRole('button', { name: 'Goedkeuren' })).toBeFocused()
+})
+
+test('says elsewhere in the app that an export has finished', async ({ page }) => {
+  test.setTimeout(2 * EXPORT_MS)
+  await openProject(page, 'Podcast aflevering 12')
+  await choose(page, 1)
+  await page.getByRole('button', { name: 'Goedkeuren' }).click()
   await page.getByRole('button', { name: 'Clip exporteren' }).click()
   await expect(page.getByRole('progressbar')).toBeVisible()
-  // A real export, on a computer that may be busy.
-  await expect(clip(page, 2)).toContainText('Geëxporteerd', { timeout: 50_000 })
-  await expect(page.getByRole('button', { name: /^Toon in/ })).toBeVisible()
+  const menu = page.getByRole('navigation', { name: 'Hoofdmenu' })
+  await menu.getByRole('link', { name: 'Instellingen' }).click()
+  await expect(menu.getByRole('status')).toContainText('is geëxporteerd', { timeout: EXPORT_MS })
+  await menu.getByRole('link', { name: 'Bekijken' }).click()
+  await expect(clip(page, 1)).toHaveAttribute('aria-current', 'true')
+  await expect(clip(page, 1)).toContainText('Geëxporteerd')
 })
+
+test('never keeps an empty title', async ({ page }) => {
+  await openProject(page, 'Ondernemen zonder investeerder')
+  await choose(page, 4)
+  const title = page.getByRole('textbox', { name: 'Titel van de clip' })
+  const before = await title.inputValue()
+  await title.press('Control+a')
+  await title.press('Backspace')
+  await expect(title).toHaveValue('')
+  await title.blur()
+  await expect(title).toHaveValue(before)
+  await expect(clip(page, 4)).toContainText(before)
+})
+
+for (const length of [100, 150]) {
+  test(`keeps every panel in the window with a title of ${length} characters`, async ({ page }) => {
+    const title = 'Zo bouw je zonder geld een bedrijf op '.repeat(4).slice(0, length)
+    await page.route(/\/api\/jobs\/\w+$/, async (route) => {
+      const response = await route.fetch()
+      const job = await response.json()
+      await route.fulfill({ response, json: { ...job, source: { ...job.source, title } } })
+    })
+    await page.goto('/#/projects')
+    await page.getByRole('link', { name: 'Podcast aflevering 12' }).click()
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(title)
+    for (const width of [960, 1100, 1280]) {
+      await page.setViewportSize({ width, height: 700 })
+      const right = await transcript(page).evaluate((panel) => panel.getBoundingClientRect().right)
+      expect(right).toBeLessThanOrEqual(width)
+    }
+  })
+}
 
 test('keeps edits when saving fails, and when the user leaves', async ({ page }) => {
   await openProject(page, 'Ondernemen zonder investeerder')

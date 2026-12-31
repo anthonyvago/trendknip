@@ -8,6 +8,8 @@ story for a single-user local app.
 
 from __future__ import annotations
 
+import contextlib
+import logging
 import sqlite3
 import threading
 from collections.abc import Iterator
@@ -15,9 +17,24 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from .. import paths
-from .schema import SCHEMA_VERSION, migrate
+from .schema import SCHEMA_VERSION, NewerDataError, last_usable_backup, migrate
 
-__all__ = ["SCHEMA_VERSION", "connect", "connection", "init", "migrate", "reset_connections"]
+__all__ = [
+    "SCHEMA_VERSION",
+    "NewerDataError",
+    "connect",
+    "connection",
+    "empty_log",
+    "init",
+    "last_usable_backup",
+    "migrate",
+    "reset_connections",
+]
+
+log = logging.getLogger(__name__)
+
+#: How long emptying the write-ahead log waits for other threads.
+EMPTY_LOG_WAIT_S = 1.0
 
 _local = threading.local()
 
@@ -78,6 +95,22 @@ def connection() -> Iterator[sqlite3.Connection]:
     except Exception:
         conn.rollback()
         raise
+
+
+def empty_log() -> bool:
+    """Take deleted data out of the write-ahead log, which keeps old pages readable.
+
+    Call this after deleting something private. It never fails: when another thread is
+    reading, the next call does it, at the latest when the app starts again.
+    """
+    try:
+        # A connection of its own, so the wait can be short.
+        with contextlib.closing(sqlite3.connect(paths.db_path(), timeout=EMPTY_LOG_WAIT_S)) as conn:
+            busy: int = conn.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()[0]
+    except sqlite3.Error as exc:
+        log.warning("The write-ahead log could not be emptied (%s).", type(exc).__name__)
+        return False
+    return not busy
 
 
 def init() -> int:

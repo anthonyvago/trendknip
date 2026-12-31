@@ -5,9 +5,16 @@ Runs inside the bundled Python, so the list matches what is shipped.
 
 from __future__ import annotations
 
+import sys
 from importlib.metadata import distributions
+from pathlib import Path
 
 RULE = "=" * 78
+
+#: Texts from the source of packages that leave them out of their wheels.
+TEXTS = Path(__file__).parent / "license_texts_python"
+
+missing = []
 
 for dist in sorted(distributions(), key=lambda d: (d.metadata["Name"] or "").lower()):
     meta = dist.metadata
@@ -17,10 +24,20 @@ for dist in sorted(distributions(), key=lambda d: (d.metadata["Name"] or "").low
     print(meta["Name"], dist.version)
     print("License:", declared or "; ".join(classifiers) or "see the project page")
     print("Project:", meta.get("Home-page") or "; ".join(meta.get_all("Project-URL") or [])[:300])
+    found = False
     for file in dist.files or []:
         name = file.name.upper()
         if name.startswith(("LICENSE", "LICENCE", "COPYING", "NOTICE")) and ".PY" not in name:
             try:
                 print("\n" + file.read_text(encoding="utf-8"))
+                found = True
             except (OSError, UnicodeDecodeError):
                 continue
+    own = TEXTS / f"{(meta['Name'] or '').lower()}.txt"
+    if not found and own.is_file():
+        print("\n" + own.read_text(encoding="utf-8"))
+    elif not found:
+        missing.append(meta["Name"])
+
+if missing:
+    sys.exit(f"No licence text for {', '.join(missing)}. Add it to {TEXTS}.")

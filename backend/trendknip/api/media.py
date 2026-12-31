@@ -1,4 +1,4 @@
-"""Files for the player: the source video and its thumbnail.
+"""Files for the player: the source video, its thumbnail, and exported clips.
 
 ``<video>`` and ``<img>`` cannot send the session token, so these paths carry a
 signature. They are chosen by id; a client never names a file.
@@ -14,16 +14,18 @@ from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse
 
 from .. import paths
+from ..config import load as load_settings
 from ..db import store
 from ..db.models import Source
 from ..jobs.previews import make_thumbnail, previews
 from ..security import Security
 from .errors import api_error
+from .schemas import SourceOut
 
 router = APIRouter(tags=["media"])
 
 
-def thumbnail_url(security: Security, source: Source) -> str | None:
+def thumbnail_url(security: Security, source: Source | SourceOut) -> str | None:
     """The signed path of a still from the video. None without a picture."""
     # The still stays when the video itself has been cleaned up.
     if source.has_video and source.file_state != "pending":
@@ -40,6 +42,19 @@ async def job_media(job_id: str, request: Request) -> dict[str, Any]:
         return {"video_url": None, "progress": preview.progress}
     security: Security = request.app.state.security
     return {"video_url": security.sign(f"/media/source/{job_id}"), "progress": None}
+
+
+@router.get("/api/exports/{export_id}/media")
+async def export_media(export_id: str, request: Request) -> dict[str, str]:
+    """Where the player finds an exported clip."""
+    await asyncio.to_thread(_exported_file, export_id)
+    security: Security = request.app.state.security
+    return {"video_url": security.sign(f"/media/export/{export_id}")}
+
+
+@router.get("/media/export/{export_id}")
+async def exported_video(export_id: str) -> FileResponse:
+    return FileResponse(await asyncio.to_thread(_exported_file, export_id), media_type="video/mp4")
 
 
 @router.get("/media/source/{item_id}")
@@ -59,6 +74,24 @@ async def thumbnail(item_id: str) -> FileResponse:
     if file is None:
         raise api_error(404, "media_missing", "This source has no picture.")
     return FileResponse(file, media_type="image/jpeg")
+
+
+def _exported_file(export_id: str) -> Path:
+    """The file of an export, if it is still the one that was made, in a folder for exports."""
+    export = store.get_export(export_id)
+    if export is None:
+        raise api_error(404, "not_found", "There is no such export.")
+    file = Path(export.path)
+    chosen = load_settings().export.directory
+    folders = [paths.exports_dir(), *([Path(chosen)] if chosen else [])]
+    if (
+        file.suffix != ".mp4"
+        or not any(paths.is_inside(file, folder) for folder in folders)
+        or not file.is_file()
+        or file.stat().st_size != export.size_bytes
+    ):
+        raise api_error(404, "media_missing", "The exported file is gone.")
+    return file
 
 
 def _find_source(item_id: str) -> Source:

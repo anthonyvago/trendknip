@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -10,7 +11,8 @@ import pytest
 from helpers import add_feed_video, make_client
 
 from trendknip import app, config, paths, retention, rights
-from trendknip.db import connection, rights_store, store
+from trendknip import app as app_module
+from trendknip.db import connection, feed_store, rights_store, store
 from trendknip.db.models import Clip, Export, Job, Source, new_id
 
 NOW = datetime(2027, 1, 31, tzinfo=UTC)
@@ -221,14 +223,42 @@ def test_youtube_details_disappear_with_the_feed_record() -> None:
     add_feed_video("abc-DEF_123", duration_s=600, title="A talk", license="creativeCommon")
     source = rights.source_for_video("abc-DEF_123", "creative_commons")
 
-    retention.clean_up()
+    feed_store.cleanup(datetime.now(UTC))
     assert store.get_source(source.id) == source
 
-    with connection() as conn:
-        conn.execute("DELETE FROM feed_videos")
-    retention.clean_up()
+    feed_store.cleanup(datetime.now(UTC) + timedelta(days=31))
 
     kept = store.get_source(source.id)
     assert (kept.channel, kept.duration_s) == (None, 0)
     assert (kept.title, kept.url) == (source.title, source.url)
     assert "A talk" in rights_store.get(source.id).attribution
+
+
+def test_forgets_a_choice_whose_analysis_never_started() -> None:
+    def choose(video_id: str, days_ago: float) -> Source:
+        add_feed_video(video_id)
+        source = rights.source_for_video(video_id, "own")
+        confirmed = rights_store.Rights("own", confirmed_at=days_before(days_ago))
+        rights_store.save(source.id, confirmed)
+        return source
+
+    old, recent, analysed = (
+        choose("aaaaaaaaaaa", 2),
+        choose("bbbbbbbbbbb", 0.5),
+        choose("c" * 11, 9),
+    )
+    store.create_job(Job(id=new_id(), source_id=analysed.id, status="failed"))
+
+    retention.clean_up(now=NOW)
+
+    assert store.get_source(old.id) is None
+    assert store.get_source(recent.id) is not None
+    assert store.get_source(analysed.id) is not None
+
+
+def test_runs_every_day_too(monkeypatch: pytest.MonkeyPatch) -> None:
+    ran = threading.Event()
+    monkeypatch.setattr(app_module, "CLEAN_UP_EVERY_S", 0.05)
+    with make_client():
+        monkeypatch.setattr(app_module, "clean_up", ran.set)
+        assert ran.wait(5)

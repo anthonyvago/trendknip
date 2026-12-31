@@ -60,6 +60,11 @@ const settings = {
   'settings.secret.remove_text':
     'De app kan deze dienst dan niet meer gebruiken. Wil je later weer verder, dan heb je de sleutel opnieuw nodig.',
   'settings.secret.remove_confirm': 'Sleutel verwijderen',
+  'settings.secret.elsewhere':
+    'Je opgeslagen sleutel hoort bij {stored}. De app stuurt hem niet naar {current}. Plak hieronder de sleutel voor {current}. Die vervangt de opgeslagen sleutel.',
+  'settings.secret.remove_other': 'Opgeslagen sleutel verwijderen',
+  'settings.secret.address_first':
+    'Vul eerst het adres van de server in. Daarna kun je de sleutel ervoor invullen.',
   'settings.test.running': 'Testen…',
 
   // Appearance
@@ -68,10 +73,13 @@ const settings = {
   'settings.language.system': 'Taal van je computer',
   'settings.theme': 'Thema',
 
+  'settings.return': 'Terug',
+  'settings.return.video': 'Terug naar de video',
+
   // Trends
   'settings.youtube.key': 'YouTube-sleutel',
   'settings.youtube.why':
-    'Met een gratis sleutel van Google haalt de app populaire video’s op. Zonder sleutel kun je gewoon met eigen bestanden werken.',
+    'Hiermee haalt de app populaire video’s op. Je maakt de sleutel gratis bij Google, de eigenaar van YouTube. Zonder sleutel kun je gewoon met eigen bestanden werken.',
   'settings.youtube.how': 'Hoe kom ik aan een sleutel?',
   'settings.youtube.step1': '1. Maak een project',
   'settings.youtube.step1.text':
@@ -92,15 +100,15 @@ const settings = {
   'settings.youtube.test.ok': 'De sleutel werkt.',
   'settings.youtube.test.key_missing': 'Er is nog geen sleutel. Plak hem hierboven.',
   'settings.youtube.test.key_invalid':
-    'Google herkent deze sleutel niet. Kopieer hem opnieuw en kies Vervangen.',
+    'YouTube herkent deze sleutel niet. Kopieer hem opnieuw en kies Vervangen.',
   'settings.youtube.test.api_not_enabled':
     'De sleutel klopt, maar de YouTube Data API staat nog uit. Volg stap 2 van de uitleg en wacht een paar minuten.',
   'settings.youtube.test.quota_exceeded':
     'De sleutel werkt, maar je hebt het maximum voor vandaag bereikt. Morgen kun je weer verder.',
   'settings.youtube.test.youtube_error':
-    'Google geeft nu geen bruikbaar antwoord. Je sleutel kan gewoon goed zijn. Probeer het later opnieuw.',
+    'Nog niet getest: YouTube geeft nu geen bruikbaar antwoord. Je sleutel kan gewoon goed zijn. Probeer het later opnieuw.',
   'settings.youtube.test.offline':
-    'Google is niet bereikbaar. Controleer je internetverbinding en probeer het opnieuw.',
+    'Nog niet getest: YouTube is niet bereikbaar. Controleer je internetverbinding en probeer het opnieuw.',
   'settings.discover.feed': 'Welke video’s',
   'settings.discover.region': 'Land',
   'settings.discover.region.help': 'Je ziet wat daar populair is.',
@@ -157,7 +165,8 @@ const settings = {
     'Lange video’s nemen veel ruimte in. Je geëxporteerde clips blijven altijd staan.',
   'settings.imports.cleanup.toggle': 'Bronvideo’s automatisch verwijderen',
   'settings.imports.cleanup.days': 'Aantal dagen',
-  'settings.imports.cleanup.days.help': 'Geteld vanaf de laatste export van een video.',
+  'settings.imports.cleanup.days.help':
+    'Geteld vanaf de laatste keer dat je de video gebruikte. Zolang je er geen clip van hebt geëxporteerd, blijft de video staan.',
 
   // AI
   'settings.ai.method': 'Manier om highlights te kiezen',
@@ -177,7 +186,7 @@ const settings = {
   'settings.ai.gemini.help':
     'Begrijpt de inhoud goed. Gebruik gaat via je Google-account. Je stuurt de tekst van de video mee.',
   'settings.ai.service.anthropic': 'Anthropic',
-  'settings.ai.service.openai': 'OpenAI, of naar de dienst waarvan je het adres invult',
+  'settings.ai.service.openai': 'OpenAI',
   'settings.ai.service.gemini': 'Google',
   'settings.ai.notice.title': 'De tekst van je video gaat naar buiten',
   'settings.ai.notice.text':
@@ -227,7 +236,6 @@ const settings = {
     '{model} is niet gedownload. Controleer de naam en je internetverbinding.',
   'settings.ai.key.not_needed':
     'Deze dienst staat op je eigen computer, dus een sleutel is niet nodig.',
-  'settings.ai.service.ollama': 'de computer waarop Ollama draait',
 
   // What the next analysis uses
   'settings.next.quick': 'De volgende analyse kiest highlights zonder AI.',

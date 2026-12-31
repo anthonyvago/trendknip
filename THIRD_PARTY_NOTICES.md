@@ -102,15 +102,37 @@ SOFTWARE.
 ## 3. Bundled programs
 
 FFmpeg and ffprobe run as separate programs. The builds contain libx264 and are licensed
-under GPL-3.0. See `scripts/licenses/`. The installer also carries the licence text of
-every Python package in `resources/licenses/python-packages.txt`.
+under GPL-3.0. See `scripts/licenses/`.
 
 yt-dlp is used as a Python package. Its ready-made programs are GPL-3.0 and are not used.
 `mutagen`, a GPL package yt-dlp can use for thumbnails in audio files, is left out.
 
-## 4. Main dependencies
+## 4. Licence texts in the installed app
 
-Exact versions are in `backend/uv.lock` `frontend/package-lock.json`, and
+The app comes with the full licence texts of everything in it, in this folder:
+
+- macOS: `/Applications/TrendKnip.app/Contents/Resources/resources/licenses`. In the
+  Finder: right-click TrendKnip, Show Package Contents.
+- Windows: `%LOCALAPPDATA%\TrendKnip\resources\licenses`
+
+| File | Contents |
+|---|---|
+| `python-packages.txt` | The Python packages, including yt-dlp and Deno |
+| `npm-packages.txt` | The npm packages in the interface, such as React |
+| `rust-crates.txt` | The Rust crates in the desktop shell, such as Tauri |
+| `rust-standard-library.html` | The Rust standard library |
+| `FFmpeg-GPL-3.0.txt`, `FFmpeg-SOURCE.txt` | FFmpeg, with the address of its source code |
+
+The build makes the lists from the lock files (`scripts/collect_licenses.py` for npm and
+Rust) and stops at an npm or Rust licence that has not been approved.
+
+One crate is under the Mozilla Public License 2.0: `option-ext`, unchanged. Its source
+code is at https://crates.io/crates/option-ext. The crates `cssparser`, `cssparser-macros`,
+`dtoa-short`, and `selectors`, also MPL-2.0, only help to build the app and are not in it.
+
+## 5. Main dependencies
+
+Exact versions are in `backend/uv.lock`, `frontend/package-lock.json`, and
 `src-tauri/Cargo.lock`.
 
 | Component | License | Use |

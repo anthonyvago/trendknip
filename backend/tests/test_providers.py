@@ -6,25 +6,21 @@ import contextlib
 import json
 import time
 from collections.abc import Callable
-from types import ModuleType
 from typing import Any
 
 import httpx
 import pytest
 from fake_http import FakeService, Reply, Request, serve
 
-from trendknip.config import Settings
+from trendknip.config import DEFAULT_ADDRESSES, Settings
 from trendknip.providers import (
     DetectionConfig,
     LLMProvider,
     ModelChoice,
     ProviderError,
     TranscriptWindow,
-    anthropic_provider,
     build_provider,
-    gemini_provider,
     ollama_provider,
-    openai_provider,
 )
 from trendknip.providers.anthropic_provider import AnthropicProvider
 from trendknip.providers.base import (
@@ -60,7 +56,7 @@ VALID = json.dumps({"clips": [clip()]})
 class ScriptedProvider(LLMProvider):
     """Returns queued answers, for testing the shared loop."""
 
-    name = "scripted"
+    name = "openai"
 
     def __init__(self, *answers: str | Exception) -> None:
         super().__init__("a-model", api_key="k")
@@ -535,22 +531,15 @@ async def test_a_key_that_cannot_be_sent(service: type[LLMProvider]) -> None:
     assert caught.value.code == "ai_bad_key"
 
 
-@pytest.mark.parametrize(
-    ("module", "service"),
-    [
-        (anthropic_provider, AnthropicProvider),
-        (openai_provider, OpenAIProvider),
-        (gemini_provider, GeminiProvider),
-    ],
-)
+@pytest.mark.parametrize("service", [AnthropicProvider, OpenAIProvider, GeminiProvider])
 async def test_environment_variables_do_not_redirect_requests(
-    module: ModuleType, service: type[LLMProvider], monkeypatch: pytest.MonkeyPatch
+    service: type[LLMProvider], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     with (
         serve(lambda _: Reply(body=SERVICES[service]())) as official,
         serve(lambda _: Reply(500)) as elsewhere,
     ):
-        monkeypatch.setattr(module, "DEFAULT_BASE_URL", official.url)
+        monkeypatch.setitem(DEFAULT_ADDRESSES, service.name, official.url)
         for name in (
             "ANTHROPIC_BASE_URL",
             "OPENAI_BASE_URL",
@@ -567,6 +556,11 @@ async def test_environment_variables_do_not_redirect_requests(
 
 def test_the_official_addresses() -> None:
     """The tests replace these, so nothing else would notice a mistake."""
-    assert anthropic_provider.DEFAULT_BASE_URL == "https://api.anthropic.com"
-    assert openai_provider.DEFAULT_BASE_URL == "https://api.openai.com/v1"
-    assert gemini_provider.DEFAULT_BASE_URL == "https://generativelanguage.googleapis.com"
+    assert DEFAULT_ADDRESSES == {
+        "anthropic": "https://api.anthropic.com",
+        "openai": "https://api.openai.com/v1",
+        "gemini": "https://generativelanguage.googleapis.com",
+        "ollama": "http://localhost:11434",
+        "youtube_api_key": "https://youtube.googleapis.com/youtube/v3",
+        "postiz_api_key": "https://api.postiz.com/public/v1",
+    }

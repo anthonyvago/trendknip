@@ -15,3 +15,11 @@ ALTER TABLE clip_edits ADD COLUMN caption_position REAL;
 ALTER TABLE clip_edits ADD COLUMN framing_json TEXT NOT NULL
     DEFAULT '{"mode": "auto", "x": 0.5, "y": 0.5}';
 """
+
+#: Takes out what YouTube told us about the videos of projects, as in ``discover.py``.
+#: Without a file, the duration is still the one from YouTube.
+REMOVE_API_DATA = (
+    "UPDATE sources SET channel = NULL WHERE video_id IS NOT NULL AND channel IS NOT NULL",
+    "UPDATE sources SET duration_s = 0"
+    " WHERE video_id IS NOT NULL AND file_state = 'pending' AND duration_s != 0",
+)

@@ -16,8 +16,7 @@ from pathlib import Path
 
 from .. import paths
 from ..db.models import new_id
-from ..errors import is_disk_full
-from ..jobs.previews import PREVIEW_NAME, THUMBNAIL_NAME
+from ..errors import describe, is_disk_full
 from ..pipeline import ffmpeg
 from .base import ImportFailed, ProgressFn
 
@@ -84,7 +83,9 @@ def store_media(
         except OSError as exc:
             if is_disk_full(exc):
                 raise ImportFailed("disk_full", "The disk is full.") from exc
-            raise ImportFailed("unreadable_media", f"Could not copy the file: {exc}") from exc
+            raise ImportFailed(
+                "unreadable_media", f"Could not copy the file ({describe(exc)})."
+            ) from exc
     progress(1.0)
     return info
 
@@ -147,7 +148,6 @@ def _clone(original: Path, target: Path) -> bool:
 
 def _install(staged: Path, folder: Path) -> Path:
     folder.mkdir(parents=True, exist_ok=True)
-    # Whatever belonged to an earlier file of this source.
-    for old in (*folder.glob("source.*"), folder / PREVIEW_NAME, folder / THUMBNAIL_NAME):
+    for old in folder.glob("source.*"):
         old.unlink(missing_ok=True)
     return staged.replace(folder / staged.name)

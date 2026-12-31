@@ -106,6 +106,9 @@ const editor: Record<keyof typeof nl, string> = {
   'editor.missing.text':
     'Your clips and texts are kept. Choose the file again to watch and export them.',
   'editor.export.no_file': 'You can export again once you have chosen the video file.',
+  'editor.exported.changed': 'Changed since the export. {name} shows the previous version.',
+  'editor.reveal.old': 'Show previous',
+  'editor.status.changed': 'Changed since export',
 }
 
 export default editor

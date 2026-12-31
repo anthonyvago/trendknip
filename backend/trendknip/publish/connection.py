@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from urllib.parse import urlsplit
-
 from .. import config
 from . import address
 from .client import PostizClient
@@ -15,18 +13,21 @@ _found: dict[str, str] = {}
 
 def connect() -> PostizClient:
     """A client for the Postiz of the user."""
-    key = config.get_secret("postiz_api_key")
+    settings = config.load()
+    chosen = settings.address_for("postiz_api_key")
+    if chosen is None:
+        raise PublishError("bad_address", "The address of the server is not filled in.")
+    own_server = settings.publish.postiz_mode == "self_hosted"
+    urls = address.candidates(chosen) if own_server else [chosen]
+
+    key = config.get_secret("postiz_api_key", chosen)
     if key is None:
-        raise PublishError("key_missing", "No Postiz key is set.")
-
-    settings = config.load().publish
-    if settings.postiz_mode == "cloud":
-        return PostizClient(address.CLOUD_URL, key)
-
-    pasted = settings.postiz_url
-    base_url = _found.get(pasted)
+        raise PublishError("key_missing", "There is no Postiz key for this server.")
+    if not own_server:
+        return PostizClient(chosen, key)
+    base_url = _found.get(chosen)
     if base_url is None:
-        _found[pasted] = base_url = _find(address.candidates(pasted), key)
+        _found[chosen] = base_url = _find(urls, key)
     return PostizClient(base_url, key)
 
 
@@ -37,24 +38,13 @@ def test() -> None:
 
 
 def _find(urls: list[str], key: str) -> str:
-    """The first address where the Postiz API answers, also if it refuses the key."""
-    reached = False
-    silent: set[str] = set()
+    """The first address where the Postiz API answers. They are all on one server."""
     for url in urls:
-        server = url.removesuffix(urlsplit(url).path)
-        if server in silent:
-            continue
         try:
             PostizClient(url, key).check()
         except PublishError as exc:
-            if exc.code in ("key_invalid", "no_subscription"):
+            if exc.code in ("key_invalid", "no_subscription", "unreachable"):
                 raise
-            if exc.code == "unreachable":
-                silent.add(server)
-            else:
-                reached = True
             continue
         return url
-    if reached:
-        raise PublishError("bad_address", "There is no Postiz API at this address.")
-    raise PublishError("unreachable", "The server does not answer.")
+    raise PublishError("bad_address", "There is no Postiz API at this address.")

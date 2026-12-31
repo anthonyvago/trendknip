@@ -1,6 +1,6 @@
 import { Link, useNavigate } from 'react-router-dom'
 
-import { ApiError, mediaUrl } from '../../api/client'
+import { ApiError } from '../../api/client'
 import {
   isActive,
   useCancelJob,
@@ -9,14 +9,17 @@ import {
   type Source,
   type Stage,
 } from '../../api/projects'
+import { useFocusAfterChange } from '../../app/useFocusAfterChange'
 import { Button, Dialog, ErrorNote, PageHeader, ProgressBar } from '../../components/ui'
 import { useI18n, type MessageKey } from '../../i18n'
 import { ImportProblem, isImportProblem } from '../rights/ImportProblem'
 import { PendingDialogs } from '../rights/PendingDialogs'
 import { RightsForm } from '../rights/RightsForm'
 import { useStartAnalysis, type AnalysisFlow } from '../rights/useStartAnalysis'
+import { Analyses } from './Analyses'
 import { Credit } from './Credit'
 import { nextStep } from './nextStep'
+import { Thumbnail } from './Thumbnail'
 import { useJobProgress } from './useJobProgress'
 
 const STAGES: Stage[] = ['prepare', 'transcribe', 'highlights', 'reframe', 'captions']
@@ -38,13 +41,15 @@ export function Progress({ job }: { job: Job }) {
     cancel.reset()
     void navigate(`/projects/${next.id}`)
   }, job.id)
+  // Cancelling makes place for continuing, and the other way around.
+  const focus = useFocusAfterChange<HTMLDivElement>('.btn')
   const progress = useJobProgress(job)
   const { source } = job
   const stages: Stage[] = source?.type === 'youtube' ? ['download', ...STAGES] : STAGES
   const current = progress.stage ? stages.indexOf(progress.stage) : 0
 
   return (
-    <div className="mx-auto grid max-w-2xl gap-6 p-8">
+    <div {...focus} className="mx-auto grid max-w-2xl gap-6 p-8">
       <Link to="/projects" className="justify-self-start text-sm text-muted hover:text-text">
         ← {t('nav.projects')}
       </Link>
@@ -57,12 +62,11 @@ export function Progress({ job }: { job: Job }) {
         <div className="grid w-56 shrink-0 gap-4 empty:hidden">
           {(job.thumbnail_url || isActive(job)) && (
             <div className="aspect-video overflow-hidden rounded-tk bg-bg">
-              {job.thumbnail_url && (
-                <img src={mediaUrl(job.thumbnail_url)} alt="" className="size-full object-cover" />
-              )}
+              <Thumbnail path={job.thumbnail_url} />
             </div>
           )}
           {source && <Credit source={source} />}
+          <Analyses job={job} />
         </div>
         <ol className="grid min-w-48 flex-1 gap-1" aria-label={t('projects.stages')}>
           {[...stages, 'ready' as const].map((stage, index) => (

@@ -8,13 +8,14 @@ use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::process_tree::{self, ProcessTree};
 use crate::tray;
 
 const READY_PREFIX: &str = "TRENDKNIP_READY ";
+const REFUSED_PREFIX: &str = "TRENDKNIP_REFUSED ";
 const STATUS_EVENT: &str = "backend-status";
 /// Generous: the first start after an installation is slow because macOS and
 /// Windows inspect every new file.
@@ -34,11 +35,25 @@ pub enum Status {
         base_url: String,
         token: String,
     },
-    #[serde(rename_all = "camelCase")]
-    Failed {
-        reason: String,
-    },
+    Failed(Failure),
     Stopped,
+}
+
+/// Why the backend does not run. The interface has a text for the known reasons.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct Failure {
+    reason: String,
+    /// A copy of the data that this version can still read, with `newer_data`.
+    backup: Option<String>,
+}
+
+impl Failure {
+    fn new(reason: impl Into<String>) -> Self {
+        Self {
+            reason: reason.into(),
+            backup: None,
+        }
+    }
 }
 
 struct Running {
@@ -135,7 +150,7 @@ impl Runtime {
 
     fn locate(app: &AppHandle) -> Result<Self, String> {
         let resources = app.path().resource_dir().map_err(|e| e.to_string())?;
-        let bundled = Self::bundled(&resources.join("resources"));
+        let bundled = Self::bundled(&plain_path(resources).join("resources"));
         if bundled.python.exists() || !cfg!(debug_assertions) {
             return Ok(bundled);
         }
@@ -180,6 +195,22 @@ fn parse_ready(line: &str) -> Option<u16> {
     payload["port"].as_u64()?.try_into().ok()
 }
 
+fn parse_refused(line: &str) -> Option<Failure> {
+    serde_json::from_str(line.strip_prefix(REFUSED_PREFIX)?).ok()
+}
+
+/// Tauri gives paths on Windows as `\\?\C:\...`. Python would pass that spelling on to
+/// FFmpeg and Deno, and then the installer does not recognise their processes
+/// (windows/hooks.nsh). Every path in the installation is short enough without it.
+fn plain_path(path: PathBuf) -> PathBuf {
+    let plain = path
+        .to_str()
+        .and_then(|text| text.strip_prefix(r"\\?\"))
+        .filter(|text| text.as_bytes().get(1..3) == Some(br":\"))
+        .map(PathBuf::from);
+    plain.unwrap_or(path)
+}
+
 impl Backend {
     pub fn status(&self) -> Status {
         self.inner.lock().unwrap().status.clone()
@@ -219,7 +250,7 @@ impl Backend {
         }
         if let Err(reason) = self.spawn(app, generation) {
             log::error!("Backend did not start: {reason}");
-            self.set_status(app, generation, Status::Failed { reason });
+            self.set_status(app, generation, Status::Failed(Failure::new(reason)));
         }
     }
 
@@ -228,6 +259,20 @@ impl Backend {
         let mut inner = self.inner.lock().unwrap();
         inner.generation += 1;
         (inner.generation, inner.running.take())
+    }
+
+    /// The backend says it cannot work with this data. A restart would not change that.
+    fn refused(&self, app: &AppHandle, generation: u64, failure: Failure) {
+        let _switching = self.switching.lock().unwrap();
+        if self.inner.lock().unwrap().generation != generation {
+            return; // stopped or replaced on purpose
+        }
+        log::error!("The backend refused to start: {}", failure.reason);
+        let (generation, old) = self.next_generation();
+        self.set_status(app, generation, Status::Failed(failure));
+        if let Some(old) = old {
+            old.end();
+        }
     }
 
     /// The process of this generation ended by itself: try again a few times.
@@ -242,8 +287,7 @@ impl Backend {
         }
         let pause = self.inner.lock().unwrap().restarts.next(Instant::now());
         let Some(pause) = pause else {
-            let reason = "exited".to_string();
-            self.set_status(app, generation, Status::Failed { reason });
+            self.set_status(app, generation, Status::Failed(Failure::new("exited")));
             return;
         };
         log::warn!("The backend stopped by itself. Starting it again in {pause:?}.");
@@ -285,8 +329,8 @@ impl Backend {
             std::thread::sleep(START_TIMEOUT);
             let backend = timeout_app.state::<Backend>();
             if matches!(backend.status(), Status::Starting) {
-                let reason = "timeout".to_string();
-                backend.set_status(&timeout_app, generation, Status::Failed { reason });
+                let failure = Failure::new("timeout");
+                backend.set_status(&timeout_app, generation, Status::Failed(failure));
             }
         });
 
@@ -299,6 +343,8 @@ impl Backend {
                         token: token.clone(),
                     };
                     app.state::<Backend>().set_status(&app, generation, status);
+                } else if let Some(failure) = parse_refused(&line) {
+                    app.state::<Backend>().refused(&app, generation, failure);
                 }
             }
             // The pipe closes when the process ends.
@@ -354,6 +400,46 @@ mod tests {
         assert_eq!(parse_ready("INFO starting"), None);
         assert_eq!(parse_ready("TRENDKNIP_READY nonsense"), None);
         assert_eq!(parse_ready("TRENDKNIP_READY {\"port\": 99999}"), None);
+    }
+
+    #[test]
+    fn reads_why_the_backend_refuses() {
+        assert_eq!(
+            parse_refused(r#"TRENDKNIP_REFUSED {"reason": "newer_data", "backup": "/b.db"}"#),
+            Some(Failure {
+                reason: "newer_data".into(),
+                backup: Some("/b.db".into())
+            })
+        );
+        let without_backup = r#"TRENDKNIP_REFUSED {"reason": "newer_data", "backup": null}"#;
+        assert_eq!(
+            parse_refused(without_backup),
+            Some(Failure::new("newer_data"))
+        );
+        assert_eq!(parse_refused("TRENDKNIP_READY {\"port\": 51234}"), None);
+    }
+
+    #[test]
+    fn the_interface_gets_the_reason_and_the_backup() {
+        let status = Status::Failed(Failure::new("exited"));
+        assert_eq!(
+            serde_json::to_value(status).unwrap(),
+            serde_json::json!({ "state": "failed", "reason": "exited", "backup": null })
+        );
+    }
+
+    #[test]
+    fn paths_lose_the_windows_prefix() {
+        let plain = |path: &str| plain_path(path.into()).to_str().unwrap().to_string();
+        assert_eq!(plain(r"\\?\C:\Users\Zoë\AppData"), r"C:\Users\Zoë\AppData");
+        for path in [
+            r"C:\Users",
+            r"\\?\UNC\server\share",
+            r"\\server\share",
+            "/usr/lib",
+        ] {
+            assert_eq!(plain(path), path);
+        }
     }
 
     #[test]

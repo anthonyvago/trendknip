@@ -1,121 +1,146 @@
-# Privacybeleid van TrendKnip
+# TrendKnip privacy policy
 
-Versie van 30 december 2026. [English version](PRIVACY.en.md)
+Version of 30 December 2026. [Nederlandse versie](PRIVACY.nl.md)
 
-> Dit is geen juridisch advies. Een jurist heeft deze tekst niet gecontroleerd. Laat dat doen voordat je TrendKnip openbaar aanbiedt.
+> This is not legal advice. No lawyer has checked this text.
 
-## Kort
+## In short
 
-- TrendKnip draait op je eigen computer. Er is geen TrendKnip-account en geen TrendKnip-server.
-- De app houdt niet bij wat je doet. Er is geen telemetrie en de app verstuurt nooit vanzelf een foutrapport.
-- Je video's blijven op je computer, tot je een clip via Postiz verstuurt.
-- Kies je een AI-dienst, dan gaat de tekst van wat er wordt gezegd naar die dienst. Beeld en geluid gaan niet mee.
-- De app zoekt gezichten om mensen in beeld te houden. Hij herkent niet wie iemand is.
+- TrendKnip runs on your own computer. There is no TrendKnip account and no TrendKnip server.
+- TrendKnip does not track what you do and never sends an error report by itself.
+- The components from other makers in the app send no usage data either. See [Components from other makers](#components-from-other-makers).
+- Your videos stay on your computer until you send a clip through Postiz.
+- If you choose an AI service, the text of what is said goes to that service. Picture and sound do not.
+- The app looks for faces to keep people in the frame. It does not recognise who someone is.
 
-## TrendKnip gebruikt YouTube
+## TrendKnip uses YouTube
 
-TrendKnip gebruikt de **YouTube API Services** om video's te tonen onder **Ontdekken**. Door TrendKnip te gebruiken ga je akkoord met de [servicevoorwaarden van YouTube](https://www.youtube.com/t/terms). Hoe Google met gegevens omgaat, staat in het [privacybeleid van Google](https://policies.google.com/privacy).
+TrendKnip uses the **YouTube API Services** to show videos under **Discover**. By using TrendKnip you agree to the [YouTube Terms of Service](https://www.youtube.com/t/terms). The [Google Privacy Policy](https://policies.google.com/privacy) explains how Google handles data.
 
-De app vraagt geen toegang tot je Google- of YouTube-account. Hij gebruikt alleen de sleutel die je zelf maakt en ziet dus geen privégegevens uit dat account.
+The app does not ask for access to your Google or YouTube account. It only uses the key you create yourself, so it sees no private data from that account.
 
-## Wat er op je computer staat
+## What is stored on your computer
 
-| Wat | Waarvoor | Hoelang |
+| What | Why | How long |
 |---|---|---|
-| Kopieën van je video's | Clips maken | Standaard tot 14 dagen na je laatste export van die video. Exporteer je niets, dan tot je het project verwijdert. Je kunt dit wijzigen bij **Instellingen**, **Importeren**. |
-| Transcript, clips, titels en posities van het kader | Bewerken | Tot je het project verwijdert |
-| Geëxporteerde clips | Voor jou | Tot je ze zelf verwijdert |
-| Je keuze per video: welk recht je hebt, je notitie en de bronvermelding | Terugzien waarom je de video mocht gebruiken | Tot je het project verwijdert |
-| Berichten voor Postiz: tekst, kanaal, tijdstip, status en wat je zelf toevoegt aan materiaal van anderen | Kalender, en dubbele berichten voorkomen | Tot je het bericht verwijdert |
-| Gegevens van YouTube over video's en kanalen | Ontdekken | Hooguit 30 dagen zonder vernieuwing, zie [hieronder](#gegevens-van-youtube) |
-| Instellingen, thema's, spraakmodellen | De app laten werken | Tot je ze verwijdert |
-| Logbestanden | Fouten vinden | De nieuwste vervangen de oudste, samen hooguit ongeveer 8 MB |
-| Reservekopieën van de database | Herstel als een update misgaat | De laatste vijf |
+| Copies of your videos | To make clips | Until you delete the project. Once you have exported a clip, the app deletes the copy earlier: when you have not used the video for 14 days. Choosing or fetching the video, an analysis, and an export all count as use. You can change this under **Settings**, **Importing**. |
+| Transcript, clips, titles, and positions of the frame | To edit | Until you delete the project |
+| Exported clips | For you | Until you delete them yourself |
+| Your choice per video: the right you have, your note, and the credit | To look up why you were allowed to use the video | Until you delete the project |
+| Posts for Postiz: text, channel, time, status, and what you add yourself to the material of others | Calendar, and preventing duplicate posts | Until you delete the post |
+| Data from YouTube about videos and channels | Discover | At most 30 days without a refresh, see [below](#data-from-youtube) |
+| Settings, themes, speech models | To make the app work | Until you delete them |
+| Log files | To find errors | New ones replace the oldest, about 8 MB at most in total |
+| Backups of the database | Recovery when an update goes wrong. They hold your projects, choices, and posts. | The last five. A project you delete is removed from the backups too. A post you delete can stay in a backup until newer backups replace it. |
 
-Dit staat in één map:
+All of this is in one folder:
 
 - **Mac:** `~/Library/Application Support/TrendKnip`
 - **Windows:** `%APPDATA%\TrendKnip`
 
-Exporteer je naar een andere map, dan staan je clips daar. Het venster van de app bewaart daarnaast kleine gegevens in een eigen map, zoals het volume en de kleuren van je thema. Ook de YouTube-speler kan daar iets opslaan.
+If you export to another folder, your clips are there. The window of the app also keeps small data in a folder of its own, such as the volume and the colours of your theme. The YouTube player can store data there too.
 
-De app schrijft geen sleutels, transcripten of titels in de logbestanden. Een filter haalt sleutels weg die toch in een foutmelding staan.
+The app does not write keys, transcripts, or titles to the log files. A filter removes keys, names of files and folders, and the text of unexpected errors that would end up there anyway.
 
-## Waar je sleutels staan
+## Where your keys are
 
-Je sleutels staan in de beveiligde opslag van je computer: **Sleutelhanger** op een Mac, **Referentiebeheer** in Windows. Lukt dat niet, dan meldt de app dat en bewaart hij de sleutel niet. Een bewaarde sleutel laat de app nooit meer zien. Elke sleutel gaat alleen naar de dienst waar hij bij hoort.
+Your keys are in the secure storage of your computer: **Keychain** on a Mac, **Credential Manager** on Windows. If that fails, the app tells you and does not store the key. The app never shows a stored key again. Each key only goes to the server you entered it for. If you fill in another address, the app does not send the stored key there. It asks for a new one. If a key cannot be removed, the app tells you.
 
-## Welke dienst wat krijgt
+## Which service receives what
 
-Elke dienst waarmee de app verbinding maakt, ziet je IP-adres. In de tabel staat wat er nog meer naartoe gaat.
+Every service the app connects to sees your IP address. The table shows what else it receives.
 
-| Dienst | Wanneer | Wat |
+| Service | When | What |
 |---|---|---|
-| **YouTube Data API** (Google) | Alleen met een YouTube-sleutel. Bij het testen van je sleutel, bij het bijwerken van Ontdekken en bij het toevoegen van een kanaal. | Je sleutel, land, taal, categorie, je onderwerpen en de kanalen die je volgt. Ook de video's die je bewaart en de kanalen die je verbergt, om die gegevens te vernieuwen. |
-| **Miniaturen van YouTube** (Google, `i.ytimg.com`) | Als er video's onder Ontdekken in beeld komen | Welke miniaturen de app laadt |
-| **YouTube-speler** (Google, `youtube-nocookie.com`) | Als je de pagina van een video opent | Welke video je opent, je taal en dat je TrendKnip gebruikt. Speel je de video af, dan verzamelt YouTube ook gegevens over het kijken. YouTube kan advertenties tonen en gegevens in het venster opslaan, bijvoorbeeld met cookies. |
-| **YouTube, via yt-dlp** | Alleen als je **Video's ophalen met yt-dlp** aanzet, een recht kiest en op **Highlights zoeken** klikt | Welke video je ophaalt. Je sleutel en je Google-account gaan niet mee. |
-| **AI-dienst**: [Anthropic](https://www.anthropic.com/legal/privacy), [OpenAI](https://openai.com/policies/privacy-policy/), [Google](https://policies.google.com/privacy) of een andere dienst waarvan jij het adres invult | De tekst gaat pas mee als je die dienst hebt gekozen, de melding hebt bevestigd en een analyse start. Heb je een sleutel bewaard, dan vraagt de app ook de lijst met modellen op. | Je sleutel, de tekst van het transcript, je eigen wensen en de gewenste lengte en het aantal clips. Geen beeld, geluid of titel van de video. |
-| **Ollama** | Als je dit kiest | Hetzelfde als bij een AI-dienst, maar dan naar het programma Ollama op je eigen computer. Let op: Ollama biedt ook [modellen in de cloud](https://docs.ollama.com/faq). Kies je zo'n model of vul je het adres van een andere computer in, dan verlaat de tekst je computer wel. |
-| [**Hugging Face**](https://huggingface.co/privacy) | Als je een spraakmodel downloadt, of als dat nog ontbreekt bij een analyse | Welk model je downloadt |
-| **Google-opslag** (`storage.googleapis.com`) | Als de app het model downloadt dat gezichten vindt | Welk bestand je downloadt |
-| [**PyPI**](https://policies.python.org/pypi.org/Privacy-Notice/) | Alleen als ophalen met yt-dlp aanstaat: bij het controleren en bijwerken van yt-dlp, automatisch hooguit één keer per dag | Welke versie de app opvraagt |
-| [**Postiz**](https://postiz.com/privacy-policy) of je eigen Postiz-server | Bij het testen van de verbinding, het ophalen van kanalen, het versturen van berichten en het verversen van de kalender | Je sleutel, de clip, tekst, titel, tijdstip en kanaalinstellingen, en een herkenningscode per bericht. De app haalt ook de status op van berichten in Postiz. Postiz stuurt je bericht door naar het kanaal dat je kiest, zoals TikTok of YouTube. |
-| [**GitHub**](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) | Bij het zoeken naar een nieuwe versie van TrendKnip: bij het starten en daarna dagelijks. Je kunt dit uitzetten. | Welk bestand de app opvraagt |
+| **YouTube Data API** (Google) | Only with a YouTube key. When you test your key, when Discover updates, when you add a channel, and for the lists of countries and categories. | Your key, the country, the language, the category, your topics, and the channels you follow. Also the videos you save and the channels you hide, to refresh their data. |
+| **YouTube thumbnails** (Google, `i.ytimg.com`) | When videos under Discover come into view | Which thumbnails the app loads |
+| **YouTube player** (Google, `youtube-nocookie.com`) | When you open the page of a video | Which video you open, your language, and that you use TrendKnip. If you play the video, YouTube also collects data about viewing. YouTube can show ads and store data in the window, for example with cookies. |
+| **YouTube, through yt-dlp** | Only if you turn on **Fetch videos with yt-dlp**, choose a right, and click **Find highlights** | Which video you download. Your key and your Google account are not included. |
+| **AI service**: [Anthropic](https://www.anthropic.com/legal/privacy), [OpenAI](https://openai.com/policies/privacy-policy/), [Google](https://policies.google.com/privacy), or another service whose address you enter | The text is only sent once you have chosen that service, confirmed the notice for that server, and started an analysis. If you have stored a key for that service, or the address is in your own network, the app also requests the list of models. | Your key, the text of the transcript, your own wishes, and the clip length and number of clips you want. No picture, sound, or video title. |
+| **Ollama** | If you choose it | The same as with an AI service, but to the Ollama program on your own computer. Ollama also offers [cloud models](https://docs.ollama.com/faq). TrendKnip does not use those. If you enter the address of another computer, the text goes there. The app warns you first, also when that computer is in your own network. |
+| [**Hugging Face**](https://huggingface.co/privacy) | When you download a speech model, or when it is still missing during an analysis | Which model you download |
+| **Google storage** (`storage.googleapis.com`) | When the app downloads the model that finds faces | Which file you download |
+| [**PyPI**](https://policies.python.org/pypi.org/Privacy-Notice/) | Only if fetching with yt-dlp is on: when checking for and installing a new yt-dlp, automatically at most once a day. You can turn the automatic check off. | Which version the app requests |
+| [**Postiz**](https://postiz.com/privacy-policy) or your own Postiz server | When you test the connection, load channels, send posts, and refresh the calendar | Your key, the clip, text, title, time, and channel settings, and an identifier per post. The app also retrieves the status of posts in Postiz. Postiz passes your post on to the channel you choose, such as TikTok or YouTube. |
+| **Updates of TrendKnip**, through [GitHub](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) | At the start and then daily, and when you check yourself. You can turn the automatic check off. If the app says that updates are not set up, it does not make this connection. | Which file the app requests |
 
-<!-- controleren: de updateplek ligt nog niet vast (besluit B2). Klopt "GitHub" niet meer, pas dit dan aan in beide talen. -->
+If you click a link in the app, it opens in your own browser. The rules of that website apply there. During installation, Windows can download a component from Microsoft, WebView2, if it is missing.
 
-Klik je in de app op een link, dan opent die in je eigen browser. Daar gelden de regels van die website. Tijdens de installatie kan Windows een onderdeel van Microsoft downloaden, WebView2, als dat nog ontbreekt.
+The makers of TrendKnip receive none of this data.
 
-De makers van TrendKnip krijgen niets van deze gegevens `[inference]`. Er is namelijk geen TrendKnip-server.
+### Components from other makers
 
-## Gegevens van YouTube
+The components in the app send no usage data. One of them, ONNX Runtime by Microsoft, does so by default, so TrendKnip turns that off every time it starts. The app looks for faces on your own computer, only to choose the frame. It does not recognise who someone is.
 
-- De app vernieuwt gegevens van YouTube, of verwijdert ze als dat binnen 30 dagen niet is gelukt.
-- Een project dat je van een YouTube-video maakt, houdt de titel, de link, je rechtenkeuze en de bronvermelding, tot je het project verwijdert.
-- Je eigen keuzes, zoals welke video je hebt verborgen, blijven staan met alleen het nummer van de video of het kanaal.
-- **Uitzondering:** in een reservekopie van de database kunnen oudere gegevens van YouTube staan. Zo'n kopie ontstaat alleen als een nieuwe versie van de app de database aanpast.
+## Data from YouTube
 
-<!-- controleren: reservekopieën bewaren YouTube-gegevens langer dan 30 dagen en "Alle YouTube-gegevens wissen" slaat ze over. Wordt dat opgelost, haal deze uitzondering dan weg in beide talen. -->
+- The app refreshes data from YouTube, or deletes it if that did not succeed within 30 days.
+- A project you make from a YouTube video keeps the title, the link, your choice of rights, and the credit until you delete the project. The credit can hold the name of the channel. The project shows the channel only as long as Discover knows the video.
+- Your own choices, such as which video you have hidden, stay with only the ID of the video or channel.
+- The backups of the database do not hold this data, except what a project keeps.
 
-## Gezichten, stemmen en toestemming
+## Faces, voices, and consent
 
-- **Gezichten:** een model op je computer zoekt waar een gezicht en de mond zijn. De app gebruikt dat alleen om het kader te kiezen. Hij maakt geen profiel van een gezicht, vergelijkt geen gezichten en zoekt geen naam bij een persoon.
-- **Stemmen:** de app zet spraak op je computer om in tekst. Hij herkent geen sprekers.
+- **Faces:** a model on your computer looks for the position of a face and its mouth. The app uses this only to choose the frame. It does not build a profile of a face, compare faces, or look up a name for a person.
+- **Voices:** the app turns speech into text on your computer. It does not recognise speakers.
 
-**Jij bent verantwoordelijk voor de toestemming van mensen die herkenbaar in beeld of te horen zijn.** Regel die voordat je opneemt, verwerkt of publiceert.
+**You are responsible for the consent of people who can be recognised by sight or voice.** Arrange it before you record, process, or publish.
 
-Let extra op in deze gebieden:
+Take extra care in these places:
 
-- **Illinois (VS)** heeft een aparte wet voor [biometrische gegevens](https://ilga.gov/legislation/ilcs/ilcs3.asp?ActID=3004), waaronder scans van de vorm van een gezicht. Er geldt ook een [wet voor het opnemen van privégesprekken](https://www.ilga.gov/Documents/legislation/ilcs/documents/072000050K14-2.htm), waarbij toestemming van alle deelnemers nodig kan zijn.
-- **De EU** beschermt biometrische gegevens extra als ze dienen om iemand te identificeren ([artikel 9 AVG](https://gdpr-info.eu/art-9-gdpr/)). Beeld en geluid van herkenbare mensen kunnen ook zonder identificatie persoonsgegevens zijn `[inference]`.
+- **Illinois (US)** has a separate law for [biometric data](https://ilga.gov/legislation/ilcs/ilcs3.asp?ActID=3004), including scans of face geometry. There is also a [law on recording private conversations](https://www.ilga.gov/Documents/legislation/ilcs/documents/072000050K14-2.htm), which can require the consent of everyone involved.
+- **The EU** gives extra protection to biometric data used to identify someone ([Article 9 GDPR](https://gdpr-info.eu/art-9-gdpr/)). Picture and sound of recognisable people can be personal data even without identification.
 
-Of deze wetten voor jouw video gelden, hangt af van je situatie. Vraag bij twijfel een jurist.
+Whether these laws apply to your video depends on your situation. Ask a lawyer when in doubt.
 
-## Gegevens verwijderen
+## Deleting data
 
-| Wat | Hoe |
+| What | How |
 |---|---|
-| Een project | **Projecten**, **Verwijderen**. Geëxporteerde clips blijven staan. |
-| Gegevens van YouTube | **Instellingen**, **Trends**, **Alle YouTube-gegevens wissen**. Dit wist de lijst, bewaarde en verborgen video's en gevolgde kanalen. Je onderwerpen en projecten blijven staan. Aan YouTube zelf verandert niets. |
-| Een sleutel | **Instellingen**, bij de dienst, **Verwijderen**. Trek hem daarna ook in bij de dienst zelf. Voor YouTube doe je dat in [Google Cloud](https://console.cloud.google.com/apis/credentials). |
-| Een spraakmodel | **Instellingen**, **Transcriptie**, **Verwijderen** |
-| Alles | Volg [TrendKnip verwijderen](HANDLEIDING.md#trendknip-verwijderen) in de handleiding |
+| A project | **Projects**, **Delete**. This deletes the copy of the video, the transcript, the clips, and your choice of rights, also from the backups. Exported clips and posts for Postiz stay. |
+| Data from YouTube | **Settings**, **Trends**, **Delete all YouTube data**. This deletes the list, saved and hidden videos, followed and hidden channels, and the channel name in your projects, also from the backups. Your topics, key, and projects stay, with the title, link, and credit. Nothing changes on YouTube itself. |
+| A key | **Settings**, at the service, **Remove**. Then revoke it at the service as well. For YouTube you do that in [Google Cloud](https://console.cloud.google.com/apis/credentials). |
+| A speech model | **Settings**, **Transcription**, **Delete** |
+| A post for Postiz | **Publish**, at the post, **Delete** |
+| Log files | They are in the folder `logs` within the TrendKnip folder. Quit the app before you delete them. |
+| Everything | See [Deleting everything](#deleting-everything) |
 
-<!-- controleren: de knop "Alle YouTube-gegevens wissen" staat nog niet in de instellingen (naam uit specificatie 13.3, route DELETE /discover/data). Klopt ook de plek onder Trends? -->
+### Deleting everything
 
-TrendKnip gebruikt geen toestemming van je Google-account. Je vindt de app dus niet op de [Google-pagina met gekoppelde apps](https://security.google.com/settings/security/permissions).
+If you only remove the app, your data stays on your computer. Do this in the given order:
 
-Wat je naar een AI-dienst, Postiz of een kanaal hebt gestuurd, verwijder je daar zelf. Daar gelden hun eigen regels.
+- **Clips:** move the clips you want to keep to another folder. If you did not choose a folder, they are in the folder `exports` within the TrendKnip folder.
+- **Keys:** open **Settings** and click **Remove** at every key: the YouTube key, AI services, and Postiz. Then revoke the keys on the websites where you made them.
+- **Quit:** quit TrendKnip. If the icon is still in the menu bar or the system tray, choose **Quit TrendKnip** there.
 
-## Foutrapport
+**On a Mac**
 
-Met **Foutrapport maken** slaat de app een tekstbestand op. Daarin staan versies, je systeem, instellingen en meldingen. Sleutels, transcripten, titels en mapnamen blijven weg. Lees het bestand voordat je het deelt. De app verstuurt het niet.
+- Drag TrendKnip from the Applications folder to the Trash.
+- Open Finder, choose "Go", "Go to Folder", and enter `~/Library/Application Support`. Delete the folder `TrendKnip` there.
+- Do the same in `~/Library/WebKit` and `~/Library/Caches`. If you see a folder `app.trendknip.desktop` there, delete it.
+- Empty the Trash.
+- Forgot a key? Search for "TrendKnip" in the app "Keychain Access" and delete what you find.
 
-## Wijzigingen en vragen
+**On Windows**
 
-Verandert de app wat hij opslaat of verstuurt, dan wijzigt deze tekst mee. De datum staat bovenaan.
+- Open "Settings", "Apps", "Installed apps". Find TrendKnip and choose "Uninstall". Tick "Delete the application data".
+- Open File Explorer, type `%APPDATA%` in the address bar, and press Enter. Delete the folder `TrendKnip` there.
+- Type `%LOCALAPPDATA%` in the address bar and press Enter. If you see a folder `app.trendknip.desktop` there, delete it.
+- Empty the Recycle Bin.
+- Forgot a key? Open "Credential Manager", "Windows Credentials", search for "TrendKnip", and delete what you find.
 
-Er is nog geen contactadres voor vragen over privacy. Dat moet er staan voordat TrendKnip openbaar wordt.
+Clips and error reports that you saved in another folder, you delete there.
 
-<!-- controleren: contactgegevens invullen vóór een openbare release, zie BESLUITEN.md -->
+TrendKnip does not use a permission of your Google account. That is why you will not find the app on the [Google page with connected apps](https://security.google.com/settings/security/permissions).
+
+What you have sent to an AI service, Postiz, or a channel, you delete there yourself. Their own rules apply.
+
+## Error report
+
+With **Create error report** the app saves a text file. It holds versions, your system, settings, and messages. Keys, transcripts, titles, and folder names are left out. Read the file before you share it. The app does not send it.
+
+## Changes
+
+If the app changes what it stores or sends, this text changes with it. The date is at the top.
+
+<!-- OWNER: fill in the contact address for privacy questions here, before a public release. See DECISIONS.md. -->

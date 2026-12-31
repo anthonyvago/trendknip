@@ -19,6 +19,9 @@ const shell: Record<keyof typeof nl, string> = {
     'The part that processes video has stopped. Your projects are safe. Start it again to continue.',
   'start.failed.timeout':
     'Starting takes longer than expected. A virus scanner can slow down the first start. Try again.',
+  'start.failed.newer_data':
+    'A newer version of TrendKnip changed your data, and this version cannot read it. Install the newer version again to continue. Your projects are safe.',
+  'start.backup': 'A copy of your data from before the update is here: {file}',
   'start.failed.no_shell': 'Open TrendKnip through the app, not in a browser.',
 
   'updates.installed': 'Installed version: {version}',

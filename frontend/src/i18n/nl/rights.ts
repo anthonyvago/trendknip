@@ -23,6 +23,15 @@ const rights = {
     'Staan er mensen herkenbaar in beeld? Dan kan ook hun toestemming nodig zijn.',
   'rights.start': 'Highlights zoeken',
   'rights.starting': 'Even geduld…',
+  'rights.method.quick': 'Highlights kiezen zonder AI',
+  'rights.method.local': 'Alles blijft op deze computer.',
+  'rights.method.network':
+    'De tekst van de video gaat naar {service} en blijft binnen je eigen netwerk.',
+  'rights.method.sends': 'De tekst van de video gaat naar {service}. Beeld en geluid niet.',
+  'rights.method.cost':
+    'Dit kost geld: {service} rekent het af op je eigen account. Een langere video kost meer.',
+  'rights.method.change': 'Andere manier kiezen',
+  'rights.ai_settings': 'Naar de AI-instellingen',
   'rights.live': 'Deze uitzending is nog niet afgelopen. Daarna kun je er clips van maken.',
   'rights.project': 'Je hebt al een project van deze video.',
   'rights.project.open': 'Project openen',

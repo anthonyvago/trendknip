@@ -24,7 +24,7 @@ LOG_LINES = 200
 MAX_LINE = 300
 SUFFIX = ".txt"
 
-PACKAGES = ("faster-whisper", "ctranslate2", "mediapipe", "onnxruntime", "yt-dlp")
+PACKAGES = ("faster-whisper", "ctranslate2", "onnxruntime", "yt-dlp")
 
 # -- Settings ----------------------------------------------------------------
 
@@ -124,6 +124,8 @@ _PATH = re.compile(r"(?:^|[\s\"'(=:])(?:~[\\/]|/\w|file:|[A-Za-z]:[\\/]|\\\\)")
 _MEDIA_FILE = re.compile(
     r"\.(?:mp4|mov|mkv|webm|m4v|avi|mp3|wav|m4a|aac|flac|ogg|opus|srt|ass|vtt)\b", re.IGNORECASE
 )
+#: What yt-dlp says about a video can name the video or its maker.
+_YTDLP = re.compile(r"\[youtube[\w:]*\]|\b(?:Extractor|Download)Error\b|yt-dlp stopped with \w+:")
 _URL = re.compile(r"\w+://\S+")
 _EMAIL = re.compile(r"\S+@\S+\.\w+")
 #: Text between quotes, or between brackets unless it is an amount or an error name.
@@ -134,9 +136,7 @@ _ENCLOSED = re.compile(
 
 class LogCleaner:
     def __init__(self) -> None:
-        self._secrets = [
-            value for name in config.SECRET_NAMES if (value := config.get_secret(name))
-        ]
+        self._secrets = config.secret_values()
         self._private = _private_texts()
         self._data_root = str(paths.root())
         self._quoted: set[tuple[str, ...]] = set()
@@ -178,6 +178,7 @@ class LogCleaner:
         if (
             _MEDIA_FILE.search(message)
             or _PATH.search(message)
+            or _YTDLP.search(message)
             or any(_mentions(lowered, text) for text in self._private)
             or _quotes(_words(message)) & self._quoted
         ):
@@ -251,7 +252,7 @@ def _job_lines() -> list[str]:
 def build() -> str:
     cleaner = LogCleaner()
     settings = config.load().model_dump(mode="json")
-    keys = [f"key {name}: {config.get_secret(name) is not None}" for name in config.SECRET_NAMES]
+    keys = [f"key {name}: {config.secret_origin(name) is not None}" for name in config.SECRET_NAMES]
     sections = {
         "Versions": _version_lines(),
         "System": _system_lines(),

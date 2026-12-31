@@ -1,0 +1,457 @@
+# TrendKnip manual
+
+TrendKnip cuts short vertical clips with captions out of long videos. This manual takes you from installing to posting. Words in bold are exactly as they are in the app. An arrow means: click the first, then the second.
+
+- [What you need](#what-you-need)
+- [Installing on a Mac](#installing-on-a-mac) or [on Windows](#installing-on-windows)
+- [Starting the app for the first time](#starting-the-app-for-the-first-time)
+- [Making a YouTube key](#making-a-youtube-key)
+- [Finding a video](#finding-a-video)
+- [Making a clip from your own video](#making-a-clip-from-your-own-video)
+- [Making a clip from a video in Discover](#making-a-clip-from-a-video-in-discover)
+- [Consent of people in the video](#consent-of-people-in-the-video)
+- [Choosing and editing clips](#choosing-and-editing-clips)
+- [Saving a clip as a file](#saving-a-clip-as-a-file)
+- [Posting a clip through Postiz](#posting-a-clip-through-postiz)
+- [Better highlights with AI](#better-highlights-with-ai)
+- [Changing how the app looks](#changing-how-the-app-looks)
+- [Making your own caption styles](#making-your-own-caption-styles)
+- [Updating TrendKnip](#updating-trendknip)
+- [Freeing up space](#freeing-up-space)
+- [When something does not work](#when-something-does-not-work)
+- [Removing TrendKnip](#removing-trendknip)
+
+## What you need
+
+| | Mac | Windows |
+|---|---|---|
+| Computer | A Mac with an Apple chip (M1 or newer) | A PC with an Intel or AMD processor, 64-bit |
+| System | macOS 14 or newer | Windows 11, or Windows 10 version 22H2 |
+| Does not work on | A Mac with an Intel processor | Windows on ARM |
+
+Not sure about your Mac? Click the Apple logo in the top left corner and then "About This Mac". The chip should say "Apple".
+
+You also need free space. The recommended speech model is about 0.5 GB. The app keeps a copy of every video you use.
+
+## Installing on a Mac
+
+TrendKnip has no signature from Apple. Your Mac therefore stops the app the first time. This is expected. Only continue if you got the file from someone you trust.
+
+1. Open the file `TrendKnip_<version>_aarch64.dmg`.
+2. Drag TrendKnip to the Applications folder.
+3. Open the Applications folder and double-click TrendKnip. Your Mac says that it does not open the app. Close that message. Do not move the app to the Trash.
+4. Open "System Settings" and click "Privacy & Security".
+5. Scroll down and click "Open Anyway" next to TrendKnip. This button stays for [about an hour](https://support.apple.com/guide/mac-help/mh40616/mac). If it is gone, try to open the app again first.
+6. Confirm that you want to open the app, and enter your password if your Mac asks for it.
+
+After that, a double-click opens TrendKnip. If your work or school manages the Mac, [this choice may be missing](https://support.apple.com/en-us/102445). Ask the administrator.
+
+## Installing on Windows
+
+TrendKnip has no signature that Windows recognises. Windows therefore gives a warning. This is expected. Only continue if you got the file from someone you trust.
+
+1. Double-click `TrendKnip_<version>_x64-setup.exe`.
+2. Do you see a SmartScreen window? Click "More info" and then "Run anyway".
+3. Follow the steps on the screen. You do not need an administrator.
+4. Open TrendKnip from the Start menu.
+
+### No "Run anyway" button?
+
+Smart App Control may be stopping the app. This part of Windows 11 [cannot make an exception for one app](https://support.microsoft.com/en-us/windows/smart-app-control-frequently-asked-questions-285ea03d-fa88-4d56-882e-6698afdb7003). You find it in "Windows Security", "App & browser control", "Smart App Control settings".
+
+You can turn it off, but then your whole PC is less protected. Not every PC lets you turn it back on. On a work PC, ask the administrator.
+
+## Starting the app for the first time
+
+The first start takes longer than usual. After that the app helps you in six steps.
+
+| Step | What you do |
+|---|---|
+| **Language** | Choose Nederlands or English and click **Next**. |
+| **Privacy and terms** | Read the text, tick the box, and click **Agree and continue**. You cannot skip this step. |
+| **YouTube key** | Only needed for Discover. Make the key [as described below](#making-a-youtube-key) or click **Skip for now**. |
+| **Choosing highlights** | Leave **Without AI** selected to start right away. |
+| **Speech model** | Click **Download**. You can continue in the meantime. If you skip this, the app downloads the model with your first video. |
+| **Done** | See what is set up and click **Go to the app**. |
+
+You can change everything later under **Settings**.
+
+## Making a YouTube key
+
+With a YouTube key the app shows what is popular on YouTube. You make it for free at Google, the owner of YouTube. If you only work with your own videos, you do not need this. It takes about ten minutes.
+
+1. Go to **Settings** → **Trends** and click **How do I get a key?**
+2. Click **Open Google Cloud** and sign in with your Google account. Give the project a name, such as TrendKnip, and click "Create". You do not need a billing account.
+3. In TrendKnip, click **Open YouTube Data API**. Check that your new project is shown at the top and click "Enable".
+4. In TrendKnip, click **Open the page with keys**. Click "Create credentials" and then "API key".
+5. Under "API restrictions", choose only "YouTube Data API v3" and click "Create".
+6. Copy the key and paste it in TrendKnip under **YouTube key**. Click **Save**.
+7. The app tests the key right away. If you see **The key works.**, you are done. With **Test key** you can do this again later.
+
+Share your key with nobody, not even when you ask for help. If you did share it, delete it at Google and make a new one.
+
+## Finding a video
+
+![The Discover screen with video cards, topics, and filters](images/discover.png)
+
+Open **Discover**. The list **Popular** is already there. YouTube mostly fills it with music, films, and games. For other videos, add topics or channels yourself.
+
+### Following a topic
+
+1. Click **+ Topic**.
+2. Enter a subject under **Search term**, such as gardening.
+3. Click **Add topic**.
+
+You see the most viewed videos of the last seven days about that topic.
+
+### Following a channel
+
+Click the three dots below a video and then **Follow channel**. Or click **+ Topic**, choose **Channels**, and paste the link of the channel. This also works well for your own channel.
+
+### Making the list smaller
+
+- Above the videos, choose a country, category, period, length, language, or licence. **Clear filters** shows everything again.
+- **Only Creative Commons** shows videos you may reuse if you credit the maker.
+- Click the bookmark to save a video. You find it again under **Saved**.
+- Behind the three dots you also find **Hide** and **Hide channel**. You bring hidden videos back under **Hidden**.
+
+By default you do not see livestreams and videos shorter than 3 minutes. Change that under **Settings** → **Trends**.
+
+### Updating the list
+
+The list updates itself every 3 hours while the app is open. If you do not want to wait, click **Update now**. When there are new videos, a button appears at the top. Click it to see them.
+
+YouTube allows 100 searches a day. With an update every 3 hours, 10 topics fit. If you want more, the app suggests updating less often. You can also choose this yourself under **Settings** → **Trends** → **Update the list**.
+
+### Updating while the window is closed
+
+Turn on **Stay active in the background** under **Settings** → **Trends**. If you then close the window, TrendKnip keeps running. You see an icon at the top in the menu bar (Mac) or at the bottom right in the system tray (Windows). Click it, on Windows with the right mouse button, and choose **Open TrendKnip** or **Quit TrendKnip**.
+
+## Making a clip from your own video
+
+![The window in which you say why you may use a video](images/rights.png)
+
+1. Open **Projects** and click **Add video**. You can also drag a file to the window.
+2. Under **Why may you use this video?** choose **It is my own video**.
+3. Do you already have a subtitle file? Add it under **Subtitle file (.srt)**. The app then does not have to write out the speech. The captions will follow the words a little less precisely.
+4. Click **Find highlights**.
+
+The app now goes through all steps, from **Preparing** to **Ready**. You can do something else in the meantime. The clips appear by themselves.
+
+- This works with mp4, mov, mkv, webm, m4v, mp3, wav, and m4a.
+- How long it takes depends on your computer and the length of the video. Without an NVIDIA graphics card, a long video can take a lot of time.
+- The app processes one video at a time. The others wait in line.
+- **Cancel** stops the work. **Continue** goes on later where it stopped. If you close the app during the search, it goes on by itself when you open it again.
+
+## Making a clip from a video in Discover
+
+1. Click the video. You see the YouTube player, the figures, and the licence.
+2. Under **Why may you use this video?** choose what is true for you.
+3. Click **Find highlights**.
+4. Does the app ask for a file? Click **Choose file** and choose the video on your computer.
+
+### Which choice fits you?
+
+| Choice | When | What the app asks |
+|---|---|---|
+| **It is my own video** | You made it yourself | Nothing more |
+| **I have permission** | The maker agrees | What shows that, such as an email with a date |
+| **The video is Creative Commons** | YouTube reports that licence | Nothing. The app fills in the credit. |
+| **No right, or I do not know** | In all other cases | The app makes no clips. Ask the maker for permission first. |
+
+You are responsible for this choice. The app stores it with the date. If you have permission, also fill in the **Credit** in your project if you agreed on that with the maker.
+
+### Letting the app fetch videos
+
+The app can also fetch a video from YouTube itself, with the program yt-dlp. This is off by default. YouTube has not approved it. Under the terms of YouTube you may only download when YouTube allows it. YouTube can block your key, and then Discover no longer works.
+
+Do you want to use it anyway?
+
+1. Go to **Settings** → **Importing**.
+2. Turn on **Fetch videos with yt-dlp**.
+3. Read the explanation and click **I understand, turn it on**.
+
+After that, **Find highlights** fetches the video first. If the video is longer than 3 hours or larger than 5 GB, the app first asks whether you want that.
+
+YouTube often refuses a download. The app tries once and does not work around anything. Click **Choose file** then. Your choice and the details of the video are kept.
+
+## Consent of people in the video
+
+Can people be recognised by sight or voice? Then you may need their consent too, besides that of the maker. Ask for it beforehand: before you record, process, or post.
+
+The rules differ per country. Take extra care in the EU and in the US state of Illinois. They have strict rules for data about faces and voices and for recording conversations. The [privacy policy](PRIVACY.md#faces-voices-and-consent) says more about this.
+
+TrendKnip looks for the position of faces on your own computer, to keep people in the frame. The app does not recognise who someone is.
+
+## Choosing and editing clips
+
+![The screen for editing clips, with the clips on the left, the video in the middle, and the transcript on the right](images/edit.png)
+
+Open your project. The clips are on the left, the best first. The number is a score from 0 to 100. If you chose **Without AI**, the score is about pace, questions, numbers, and silences. The app does not understand the content then. So always watch and listen yourself.
+
+### Approving or rejecting
+
+Click **Approve** if you want to use a clip, or **Reject** if you do not. You can only export after approving.
+
+### Changing the start and end
+
+Drag the handles at the ends of the clip, below the video. Or click a word in the **Transcript** and choose **Start here** or **End here**.
+
+### Correcting a mistake in the captions
+
+1. Double-click the word in the **Transcript**.
+2. Type the right word and press Enter.
+
+If you leave the box empty, the word disappears from the captions. The sound does not change.
+
+### Changing how the captions look
+
+Choose a style under **Captions** and move the **Height** up or down. **Default** resets the height.
+
+### Framing someone better
+
+Choose one of these buttons under **Frame**:
+
+- **Automatic**: the frame follows whoever is speaking. If two people talk at the same time and do not fit in the frame together, you see the whole picture.
+- **Centre**: the frame stays in the middle.
+- **Choose**: drag the picture to the right place.
+- **Whole picture**: everything fits in the clip, with a blurred background.
+
+The app is sometimes wrong about who is speaking. Use **Choose** then. Above these buttons you choose between vertical (9:16), square (1:1), and wide (16:9).
+
+### Undoing a mistake
+
+Click the curved arrows at the top to undo something or to do it again. The app saves everything by itself.
+
+### Working faster with the keyboard
+
+| Key | What happens |
+|---|---|
+| Space | **Play or pause** |
+| ← and → | One second back or forward |
+| ↑ and ↓ | Previous or next clip |
+| I | **Start the clip here** |
+| O | **End the clip here** |
+| A | **Approve** |
+| X | **Reject** |
+| Ctrl Z, on a Mac ⌘ Z | **Undo** |
+| Shift Ctrl Z, on a Mac Shift ⌘ Z | **Redo** |
+| ? | Show all shortcuts |
+
+## Saving a clip as a file
+
+1. Approve the clip.
+2. Click **Export clip**.
+3. When the clip is ready, click **Show in Finder** (Mac) or **Show in Explorer** (Windows).
+
+Under **Export options** you choose another folder. Turn on **Also make a subtitle file** there if you need the captions separately too. More choices, such as the file name and the sound level, are under **Settings** → **Exporting**.
+
+If you change the clip later, click **Export again**. The old file stays.
+
+## Posting a clip through Postiz
+
+Postiz is a separate service that posts to your channels, such as YouTube, TikTok, and Instagram. You need an account there. Check the price on the Postiz website first. Without Postiz you can simply save your clips and post them yourself.
+
+### Connecting Postiz, once
+
+1. Add your channels in Postiz.
+2. In TrendKnip, go to **Settings** → **Postiz**.
+3. Choose **Postiz Cloud**. Only choose **Own server** if you or someone else installed Postiz yourselves.
+4. Copy the key in Postiz. You find it under "Settings", "Developers", "Public API".
+5. Paste it under **Postiz key** and click **Save**.
+6. Click **Test connection**.
+
+### Preparing a post
+
+![The Publish screen, with clips, channels, and what will happen](images/publish.png)
+
+1. Open **Publish** and choose one or more approved clips.
+2. Under **Channels**, choose where they go.
+3. Under **Texts**, check the title, text, and hashtags. The app fills in a suggestion. **Adjust** gives a channel its own text.
+4. Do you use material from someone else? Then answer **What do you add yourself?** and check the credit.
+5. Look at **Settings per channel**. For YouTube, **Only you (private)** is already selected.
+6. Choose **Draft**, **Schedule**, or **Post now**, as in the table below.
+7. Click the button below, such as **Prepare draft**. Leave the app open until everything is sent.
+
+| Choice | What happens |
+|---|---|
+| **Draft** | The post is ready in Postiz. Nothing goes online. |
+| **Schedule** | Postiz posts at the moment you choose. TrendKnip does not have to be open then. |
+| **Post now** | The post goes online right away, after you confirm once more. |
+
+Start with a draft. Then you can check in Postiz whether everything is right.
+
+### Seeing what is planned
+
+Under **Publish**, click **Calendar**. **Refresh status** asks Postiz what is online already.
+
+### When one channel fails
+
+The other posts are fine. Click **Try again** at the post that failed. The app first checks whether the post is in Postiz already. If it says **Unclear**, look in Postiz and on your channel yourself. Then choose what is right.
+
+### TikTok with your own server
+
+Has TikTok not approved the app of your own Postiz server yet? Then your posts are only visible in private. At most 5 users can post per 24 hours, with accounts that are set to private.
+
+### Why does the app ask what I add?
+
+YouTube and Facebook give less reach to channels that mostly repost videos of others. An explanation, criticism, or your own reaction helps, but gives no guarantee.
+
+## Better highlights with AI
+
+Without AI the app looks at pace, questions, numbers, and silences. An AI looks at what is said. Go to **Settings** → **Choosing highlights**. The top always shows what the next analysis uses.
+
+| Choice | Cost | What leaves your computer |
+|---|---|---|
+| **Without AI** | Free | Nothing |
+| **AI on your own computer (Ollama)** | Free | Nothing, as long as Ollama runs on your own computer |
+| **Claude by Anthropic** | The prices of Anthropic | The text of what is said |
+| **OpenAI or a similar service** | The prices of the service | The text of what is said |
+| **Gemini by Google** | The prices of Google | The text of what is said |
+
+### Using an AI service
+
+1. Choose the service, read the notice, and click **Understood, use this AI**.
+2. Click **Create a key on the website** and make a key there.
+3. Paste the key in TrendKnip and click **Save**.
+4. Choose a **Model**.
+
+The notice names the server that gets the text. If you fill in another address, the app shows it again.
+
+### Using Ollama
+
+1. Choose **AI on your own computer (Ollama)** and click **Get Ollama**.
+2. Install and start Ollama. In TrendKnip, click **Check again**.
+3. Click **Download another model** and enter the name of a model. Take one that is smaller than the memory of your computer.
+
+Ollama also offers models that run on its own servers. TrendKnip does not use those, because your text would leave your computer.
+
+### Telling the AI what to look for
+
+Go to **Settings** → **Clips** and enter something under **What should the AI look for?** For example: mostly funny moments. Here you also choose how long clips may be and how many you get per video.
+
+## Changing how the app looks
+
+![The screen for editing a theme, with a preview](images/theme.png)
+
+Go to **Settings** → **Appearance**. There you choose the language and a theme: **Montage**, **Daylight**, or **High contrast**. With **Follow your computer** the app changes between light and dark along with your computer.
+
+### Making your own theme
+
+1. Click **Edit a copy** at a theme.
+2. Choose your colours, **Round corners**, and **Text size**. The whole app shows your changes right away.
+3. Does the app report too little contrast? Click the suggested colour.
+4. Click **Save theme**.
+
+### Sharing a theme
+
+Click **Export** at your own theme and send the file to someone else. They click **Import theme**. **Restore default themes** goes back to the themes of the app. Your own themes are kept.
+
+## Making your own caption styles
+
+There are four styles: **Big and bright**, **Karaoke**, **Calm at the bottom**, and **In a box**.
+
+1. Go to **Settings** → **Captions**.
+2. Click **Edit a copy** at a style.
+3. Choose the font, the size, the colours, and how the spoken word stands out. You see a preview right away.
+4. Click **Save style**.
+
+The style you choose here is for new clips. You can always choose another one per clip. You share styles just like themes, with **Export** and **Import style**.
+
+## Updating TrendKnip
+
+The app looks for a new version when it starts and then once a day. If there is one, you see **Update** next to Settings.
+
+1. Go to **Settings** → **Updates**.
+2. Click **Download update**.
+3. Click **Install and restart**.
+
+If a job is still running, install the update once it is done. Your projects are kept.
+
+If you see **Updates are not set up in this version.**, you get a new version as a file. Install it over the old one. On a Mac, quit TrendKnip first and choose to replace it when you drag.
+
+### Going back to an older version
+
+Usually you can install an older version over the newer one. If the newer version changed your data, the older one says so when it starts. Then install the newer version again. Your projects are safe.
+
+The app also shows where the copy of your data from before the update is. Only use it if you accept that you lose everything you did after the update:
+
+1. Quit TrendKnip and open the TrendKnip folder. On a Mac: `~/Library/Application Support/TrendKnip`. On Windows: `%APPDATA%\TrendKnip`.
+2. Move all files whose names start with `trendknip.db` to another folder, and keep them.
+3. Copy the file the app named from the folder `backups` to the TrendKnip folder and rename it to `trendknip.db`.
+
+### Updating the download program
+
+If the app fetches videos from YouTube, the download program has its own updates on the same screen. If a new version of it does not work well, click **Previous version**.
+
+## Freeing up space
+
+**Settings** → **Storage** shows how much space the app uses.
+
+- You delete a video under **Projects** with **Delete**. Your own file and the clips you exported stay.
+- The app cleans up the copy of a video by itself, once you have exported a clip from it and then have not used it for 14 days. Your clips and texts are kept. Change this under **Settings** → **Importing**.
+- You delete a speech model you do not use under **Settings** → **Transcription**.
+
+Do you see **The video file was cleaned up**? Click **Choose file** and choose the same video again. Then you can watch and export again.
+
+Do not delete files from the TrendKnip folder yourself. The app will no longer find them.
+
+## When something does not work
+
+| What happens | What you can do |
+|---|---|
+| The Mac does not open the app | Follow steps 3 to 6 of [Installing on a Mac](#installing-on-a-mac). |
+| Windows blocks the app | See [Installing on Windows](#installing-on-windows). |
+| **The part that processes video did not start.** | Click **Try again**. A virus scanner can slow down the first start. If it keeps failing, install TrendKnip again. |
+| Discover stays empty | Click **Test key** under **Settings** → **Trends** and follow the message. Also check whether filters are on. |
+| Today's searches are used up | Wait until the time the app mentions. Delete or pause topics if this happens more often. |
+| YouTube does not release a video | Click **Choose file**. Also check under **Settings** → **Updates** whether there is a new version of the download program. |
+| The app finds no clips | Choose a shorter length under **Settings** → **Clips**, or another way under **Choosing highlights**. In a video without speech the app finds nothing. |
+| The search takes long | Choose a smaller model under **Settings** → **Transcription**. It does make more mistakes. |
+| There are many mistakes in the text | Choose a larger model or set the **Spoken language**. You correct single words in the transcript. |
+| The wrong person is in the frame | Under **Frame**, choose **Choose** or **Whole picture**. |
+| Your key was not stored or removed | Unlock the keychain of your computer and try again. |
+| The app asks for a key again | You changed the address. A key only goes to the server you entered it for. Paste the key for the new address, or go back to the old one. |
+| Your computer has too little space | See [Freeing up space](#freeing-up-space). |
+| Postiz cannot be reached | Check your internet connection. If you use your own server, check the address. |
+| You cannot choose a channel | Connect it again in Postiz and then refresh the list of channels. |
+
+### Asking for help
+
+Go to **Settings** → **About** and click **Create error report**. Read the file yourself first. It holds no keys, transcripts, or titles. You decide who gets it. The app sends nothing.
+
+## Removing TrendKnip
+
+The app and your data are separate. If you only remove the app, your projects are kept for later.
+
+### First, if you also want to delete your data
+
+1. Move clips you want to keep to another folder. If you did not choose a folder, they are in the TrendKnip folder.
+2. Remove your keys under **Settings**, in **Trends**, **Choosing highlights**, and **Postiz**.
+3. Also revoke the keys on the websites where you made them.
+4. Under **Settings** → **Storage**, click **Show folder**. Then you know which folder you will delete.
+5. Quit TrendKnip. If the icon is still in the menu bar or the system tray, choose **Quit TrendKnip** there.
+
+### On a Mac
+
+1. Drag TrendKnip from the Applications folder to the Trash.
+2. Do you also want to delete your data? Open Finder, choose "Go", "Go to Folder", and enter: `~/Library/Application Support`. Delete the folder `TrendKnip` there.
+3. Also look in `~/Library/WebKit`, `~/Library/Caches`, and `~/Library/Saved Application State`. Delete everything there with `app.trendknip.desktop` in its name. It holds small data of the window.
+4. Delete your keys if you did not do that in the app, see below.
+
+### On Windows
+
+1. Open "Settings", "Apps", "Installed apps". Find TrendKnip and choose "Uninstall".
+2. Only tick "Delete the application data" if you want to lose everything: your projects, settings, keys, and the clips in the TrendKnip folder. Clips you exported to a folder of your own stay.
+3. Did you not tick it, and do you want to delete your data after all? Open File Explorer, type `%APPDATA%` in the address bar, and press Enter. Delete the folder `TrendKnip` there. Then delete your keys, see below.
+
+### Forgot your keys?
+
+Search for "TrendKnip" in the app "Keychain Access" (Mac) or under "Windows Credentials" in "Credential Manager" (Windows), and delete what you find.
+
+What you have posted or prepared through Postiz, you delete in Postiz or on the channel itself.
+
+## More information
+
+- [Privacy policy](PRIVACY.md): what stays on your computer and what goes to which service. In the app you find it under **Settings** → **About**.
+- [YouTube Terms of Service](https://www.youtube.com/t/terms)

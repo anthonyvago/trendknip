@@ -20,6 +20,12 @@ const clipOf = (state: EditState, id: string) =>
   withEdits(state, state.clips.find((clip) => clip.id === id)!)
 
 describe('undo and redo', () => {
+  it('never asks the backend for the status that only an export gives', () => {
+    const exported = receive(emptyState, [makeClip('a', { status: 'exported' })])
+    const rejected = edit(exported, 'a', { status: 'discarded' }, { now: 0 })
+    expect(undo(rejected)!.state.unsaved.a).toEqual({ status: 'kept' })
+  })
+
   it('steps back and forward across clips and tells which clip changed', () => {
     let state = edit(start, 'a', { status: 'kept' }, { now: 0 })
     state = edit(state, 'b', { title: 'Nieuw' }, { now: 1 })

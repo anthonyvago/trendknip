@@ -1,9 +1,10 @@
 import { useEffect, useRef, type ComponentType } from 'react'
-import { Navigate, NavLink, useParams } from 'react-router-dom'
+import { Link, Navigate, NavLink, useParams } from 'react-router-dom'
 
 import { PageHeader } from '../components/ui'
 import { StyleSettings } from '../features/customise/StyleSettings'
 import { AiMethod } from '../features/settings/AiMethod'
+import { useReturnTo } from '../features/settings/returnTo'
 import { SaveProvider } from '../features/settings/save'
 import { About } from '../features/settings/sections/About'
 import { Appearance } from '../features/settings/sections/Appearance'
@@ -45,6 +46,7 @@ export function Settings() {
   const { t } = useI18n()
   const { section } = useParams()
   const menu = useRef<HTMLElement>(null)
+  const returnTo = useReturnTo()
 
   // In a narrow window the menu is a row that scrolls sideways.
   useEffect(() => {
@@ -69,7 +71,7 @@ export function Settings() {
             <div key={group.id} className="grid gap-0.5 max-[44rem]:flex">
               <p className="px-3 pb-1 text-xs text-muted max-[44rem]:hidden">{t(`settings.group.${group.id}`)}</p>
               {group.sections.map((item) => (
-                <NavLink key={item} to={`/settings/${item}`} className="nav-link whitespace-nowrap [&.active]:bg-surface">
+                <NavLink key={item} to={`/settings/${item}`} state={{ returnTo }} className="nav-link whitespace-nowrap [&.active]:bg-surface">
                   {t(`settings.section.${item}`)}
                 </NavLink>
               ))}
@@ -78,6 +80,14 @@ export function Settings() {
         </nav>
         <div key={id} className="overflow-y-auto">
           <div className="mx-auto grid max-w-2xl gap-8 px-8 py-8 max-[44rem]:px-5">
+            {returnTo && (
+              <Link
+                to={returnTo}
+                className="-mb-4 justify-self-start rounded-tk text-sm font-medium text-muted hover:text-text"
+              >
+                ← {t(returnTo.startsWith('/discover/') ? 'settings.return.video' : 'settings.return')}
+              </Link>
+            )}
             <PageHeader title={t(`settings.section.${id}`)} intro={t(`settings.section.${id}.intro`)} />
             <div className="grid gap-8">
               <Section />

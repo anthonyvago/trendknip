@@ -29,7 +29,7 @@ tauri() { npx --yes "@tauri-apps/cli@$TAURI_CLI_VERSION" "$@"; }
 prepare_build() {
   local tool
   for tool in uv npm npx cargo; do
-    command -v "$tool" >/dev/null || fail "$tool is not installed. See docs/BOUWEN.md."
+    command -v "$tool" >/dev/null || fail "$tool is not installed. See docs/BUILDING.md."
   done
   VERSION="$(run_python "$ROOT/scripts/set_version.py" --check | tr -d '\r')"
   step "TrendKnip $VERSION"
@@ -44,6 +44,9 @@ prepare_build() {
 
   step "Building the interface"
   (cd "$ROOT/frontend" && npm ci --no-fund --no-audit && npm run build)
+
+  step "Collecting the licence texts of the interface and the shell"
+  run_python "$ROOT/scripts/collect_licenses.py"
 }
 
 # Sign a file for the app updater. Separate from Apple or Windows code signing.

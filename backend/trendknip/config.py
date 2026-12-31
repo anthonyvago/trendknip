@@ -20,9 +20,11 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field, ValidationError, model_validator
 
 from . import files, paths
+from .addresses import AddressError, origin, with_scheme
+from .errors import describe
 
 log = logging.getLogger(__name__)
 
@@ -34,8 +36,21 @@ ProviderName = Literal["quick", "anthropic", "openai", "gemini", "ollama"]
 #: Providers that authenticate with an API key. Ollama runs locally and needs none.
 KEYED_PROVIDERS: tuple[str, ...] = ("anthropic", "openai", "gemini")
 
+AI_PROVIDERS: tuple[str, ...] = (*KEYED_PROVIDERS, "ollama")
+
 #: Every secret the app may store. Anything else is refused.
 SECRET_NAMES: tuple[str, ...] = (*KEYED_PROVIDERS, "youtube_api_key", "postiz_api_key")
+
+
+#: Where each service is, unless the user fills in another address.
+DEFAULT_ADDRESSES: dict[str, str] = {
+    "anthropic": "https://api.anthropic.com",
+    "openai": "https://api.openai.com/v1",
+    "gemini": "https://generativelanguage.googleapis.com",
+    "ollama": "http://localhost:11434",
+    "youtube_api_key": "https://youtube.googleapis.com/youtube/v3",
+    "postiz_api_key": "https://api.postiz.com/public/v1",
+}
 
 
 class ProviderSettings(BaseModel):
@@ -89,7 +104,8 @@ class GeneralSettings(BaseModel):
     language: Literal["nl", "en"] | None = None
     terms_accepted_at: str | None = None
     onboarding_done: bool = False
-    #: Providers for which the user saw that transcript text leaves the computer.
+    #: Servers for which the user saw that transcript text goes there, as
+    #: :func:`trendknip.addresses.origin` writes them.
     ai_notice_accepted: list[str] = Field(default_factory=list)
     run_in_background: bool = False
 
@@ -139,7 +155,7 @@ class Settings(BaseModel):
             "anthropic": ProviderSettings(),
             "openai": ProviderSettings(),
             "gemini": ProviderSettings(),
-            "ollama": ProviderSettings(model="", base_url="http://localhost:11434"),
+            "ollama": ProviderSettings(base_url=DEFAULT_ADDRESSES["ollama"]),
         }
     )
     whisper: WhisperSettings = Field(default_factory=WhisperSettings)
@@ -157,6 +173,39 @@ class Settings(BaseModel):
         """Return settings for ``name``, defaulting to the active provider."""
         key = name or self.active_provider
         return self.providers.setdefault(key, ProviderSettings())
+
+    @model_validator(mode="after")
+    def _name_receivers(self) -> Settings:
+        """Older versions stored the name of the provider the user agreed to.
+
+        That counts for the address in the same settings. It is saved as a server from
+        then on, so a later address is not covered.
+        """
+        accepted = [
+            self.receiver(entry) if entry in AI_PROVIDERS else entry
+            for entry in self.general.ai_notice_accepted
+        ]
+        self.general.ai_notice_accepted = [server for server in accepted if server]
+        return self
+
+    def receiver(self, provider: str) -> str | None:
+        """The server that gets the text of a video, or None without a usable address."""
+        try:
+            return origin(self.address_for(provider) or "")
+        except AddressError:
+            return None
+
+    def address_for(self, secret: str) -> str | None:
+        """Where a key or a text goes with these settings.
+
+        ``secret`` is the name of a key or of an AI provider. None when the address is
+        not filled in yet.
+        """
+        if secret == "postiz_api_key" and self.publish.postiz_mode == "self_hosted":  # noqa: S105
+            url = self.publish.postiz_url.strip()
+            return with_scheme(url) if url else None
+        custom = self.provider(secret).base_url if secret in AI_PROVIDERS else None
+        return custom or DEFAULT_ADDRESSES[secret]
 
 
 #: One thread at a time reads, changes, and writes the file. Reentrant, because a
@@ -187,7 +236,7 @@ def load() -> Settings:
                 save(settings)
             except OSError as exc:
                 # The file is still as it was, so the next read tries again.
-                log.warning("Could not repair %s: %s", path.name, exc)
+                log.warning("Could not repair %s: %s", path.name, describe(exc))
         return settings
 
 
@@ -281,25 +330,74 @@ def _check_name(name: str) -> None:
         raise ValueError(f"Unknown secret {name!r}. Expected one of: {', '.join(SECRET_NAMES)}")
 
 
-def get_secret(name: str) -> str | None:
-    """Return a stored secret, or None when it is not set or cannot be read."""
-    _check_name(name)
-    override = os.environ.get(f"TRENDKNIP_SECRET_{name.upper()}")
-    if override:
-        return override
+#: Nothing is ever sent here. For an old key whose address cannot be understood.
+_NOWHERE = "https://unknown.invalid"
 
-    kr = _keyring()
-    if kr is None:
-        return None
+
+def get_secret(name: str, address: str | None = None) -> str | None:
+    """The key for ``address``, or for the service itself when there is no address.
+
+    A key belongs to the server it was entered for (:func:`trendknip.addresses.origin`).
+    For any other server the answer is None, as it is when there is no key or the
+    keyring cannot be read.
+    """
+    found = _stored(name)
     try:
-        return kr.get_password(KEYRING_SERVICE, name) or None
-    except Exception as exc:
-        log.warning("Keyring read failed for %s: %s", name, type(exc).__name__)
+        server = origin(address or DEFAULT_ADDRESSES[name])
+    except AddressError:
+        return None
+    return found[1] if found and found[0] == server else None
+
+
+def secret_origin(name: str) -> str | None:
+    """The server a stored key belongs to, whatever the settings say now."""
+    found = _stored(name)
+    return found[0] if found else None
+
+
+def secret_values() -> list[str]:
+    """Every stored key, for removing them from a text."""
+    return [found[1] for name in SECRET_NAMES if (found := _stored(name))]
+
+
+def _stored(name: str) -> tuple[str, str] | None:
+    """The server and the key."""
+    _check_name(name)
+    # For development. Without a server in front it is for the service itself.
+    if override := os.environ.get(f"TRENDKNIP_SECRET_{name.upper()}"):
+        return _unpack(override) or (origin(DEFAULT_ADDRESSES[name]), override)
+    try:
+        return bind_secret(name)
+    except SecretStorageError as exc:
+        log.warning("%s: %s", name, exc)
         return None
 
 
-def set_secret(name: str, value: str) -> None:
-    """Store a secret in the OS keyring.
+def bind_secret(name: str) -> tuple[str, str] | None:
+    """Make sure a stored key says which server it is for, and return both.
+
+    Older versions stored only the key. It then belongs to the address in the settings,
+    so this has to happen before that address changes.
+    """
+    kr = _keyring()
+    raw = _read_keyring(kr, name) if kr is not None else None
+    if not raw:
+        return None
+    if found := _unpack(raw):
+        return found
+    with _file_lock:  # so the address cannot change in between
+        address = load().address_for(name) or DEFAULT_ADDRESSES[name]
+        try:
+            server = origin(address)
+        except AddressError:
+            server = _NOWHERE
+        _write_keyring(kr, name, server, raw)
+    log.info("The key for %s now belongs to its server only.", name)
+    return server, raw
+
+
+def set_secret(name: str, value: str, address: str | None = None) -> None:
+    """Store a key for the server at ``address``, or for the service itself.
 
     Raises :class:`SecretStorageError` instead of writing the value anywhere
     else, so a key never ends up on disk as readable text.
@@ -308,17 +406,45 @@ def set_secret(name: str, value: str) -> None:
     kr = _keyring()
     if kr is None:
         raise SecretStorageError("No OS keyring is available on this computer.")
-    try:
-        kr.set_password(KEYRING_SERVICE, name, value)
-    except Exception as exc:
-        raise SecretStorageError(f"The OS keyring refused the key ({type(exc).__name__}).") from exc
+    _write_keyring(kr, name, origin(address or DEFAULT_ADDRESSES[name]), value)
 
 
 def delete_secret(name: str) -> None:
-    """Remove a secret. Removing one that is not set is not an error."""
+    """Remove a key. Removing one that is not there is not an error.
+
+    Raises :class:`SecretStorageError` when the key may still be there.
+    """
     _check_name(name)
     kr = _keyring()
     if kr is None:
+        raise SecretStorageError("No OS keyring is available on this computer.")
+    # Asked first, because keyrings report "not found" and "locked" the same way.
+    if _read_keyring(kr, name) is None:
         return
-    with contextlib.suppress(Exception):
+    try:
         kr.delete_password(KEYRING_SERVICE, name)
+    except Exception as exc:
+        raise SecretStorageError(
+            f"The OS keyring did not remove the key ({type(exc).__name__})."
+        ) from exc
+
+
+def _unpack(stored: str) -> tuple[str, str] | None:
+    """Server and key are one value, so they can never get out of step."""
+    server, _, key = stored.partition(" ")
+    return (server, key) if key and server.startswith(("https://", "http://")) else None
+
+
+def _read_keyring(kr: Any, name: str) -> str | None:
+    try:
+        value: str | None = kr.get_password(KEYRING_SERVICE, name)
+        return value
+    except Exception as exc:
+        raise SecretStorageError(f"The OS keyring cannot be read ({type(exc).__name__}).") from exc
+
+
+def _write_keyring(kr: Any, name: str, server: str, key: str) -> None:
+    try:
+        kr.set_password(KEYRING_SERVICE, name, f"{server} {key}")
+    except Exception as exc:
+        raise SecretStorageError(f"The OS keyring refused the key ({type(exc).__name__}).") from exc

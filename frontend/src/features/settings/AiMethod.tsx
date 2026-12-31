@@ -85,9 +85,12 @@ function ProviderSetup({ name }: { name: Exclude<ProviderName, 'quick'> }) {
             (provider?.requires_key === false ? (
               <p className="text-sm text-muted">{t('settings.ai.key.not_needed')}</p>
             ) : (
-              <div>
-                <LinkButton href={KEY_PAGES[name]}>{t('settings.ai.key.open')}</LinkButton>
-              </div>
+              // Another service has its own page for keys, which we do not know.
+              !saved.base_url && (
+                <div>
+                  <LinkButton href={KEY_PAGES[name]}>{t('settings.ai.key.open')}</LinkButton>
+                </div>
+              )
             ))}
         </div>
       )}
@@ -166,7 +169,7 @@ function ProviderStatus({
         {name === 'ollama' && provider.detail_code === 'unreachable' && (
           <LinkButton href={LINKS.ollamaDownload}>{t('settings.ollama.get')}</LinkButton>
         )}
-        <Button disabled={loading} onClick={onRetry}>
+        <Button busy={loading} onClick={onRetry}>
           {loading ? t('settings.ai.checking') : t('settings.ai.retry')}
         </Button>
       </div>

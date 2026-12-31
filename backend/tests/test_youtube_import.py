@@ -206,8 +206,43 @@ class TestDownload:
         await waiting
         assert "download" in calls.read_text()
 
+    async def test_the_log_has_the_code_but_not_the_text(
+        self, calls: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        with pytest.raises(ImportFailed):
+            await fetch(new_source("removed-001"))
+
+        assert "yt-dlp stopped with video_unavailable." in caplog.text
+        assert "uploader" not in caplog.text
+
 
 class TestPermission:
+    async def test_checks_again_after_waiting_for_another_download(self, calls: Path) -> None:
+        source = new_source()
+        with ytdlp_engine.in_use:
+            waiting = asyncio.create_task(fetch(source))
+            await asyncio.sleep(0.5)
+            paths.config_path().unlink()
+
+        with pytest.raises(rights.RightsError) as error:
+            await waiting
+
+        assert error.value.code == "file_required"
+        assert calls.read_text() == ""
+        assert not ytdlp_engine.in_use.locked()
+
+    async def test_no_download_when_the_licence_was_withdrawn(self, calls: Path) -> None:
+        add_feed_video("good-video1", license="creativeCommon")
+        source = rights.source_for_video("good-video1", "creative_commons")
+        with connection() as conn:
+            conn.execute("UPDATE feed_videos SET license = 'youtube'")
+
+        with pytest.raises(rights.RightsError) as error:
+            await fetch(source)
+
+        assert error.value.code == "license_not_cc"
+        assert calls.read_text() == ""
+
     async def test_no_download_without_rights(self, calls: Path) -> None:
         source = store.create_source(
             Source(

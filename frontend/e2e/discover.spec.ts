@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 
-import { setYoutubeKey } from './backend'
+import { searchesUsed, setYoutubeKey } from './backend'
 import { fakeThumbnails } from './thumbnails'
 
 test.use({ locale: 'nl-NL' })
@@ -357,7 +357,8 @@ test('never loses the keyboard focus', async ({ page }) => {
   await expect(dialog.getByRole('button', { name: 'Verwijderen', exact: true }).last()).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(button('verwijderen')).toHaveCount(0)
-  await expect(dialog.getByRole('button', { name: 'Ondernemen pauzeren' })).toBeFocused()
+  // On a row next to it. Which one that is depends on the topics other tests left.
+  await expect(dialog.locator('[data-action="pause"]:focus')).toHaveCount(1)
   await page.keyboard.press('Escape')
   await expect(open).toBeFocused()
 
@@ -438,4 +439,27 @@ test('goes from an empty feed to adding an own video', async ({ page }) => {
   await page.reload()
   await expect(page.getByRole('heading', { level: 1, name: 'Projecten' })).toBeVisible()
   expect(asked).toBe(false)
+})
+
+test('says that a topic is already there, without searching again', async ({ page, request }) => {
+  await openDiscover(page)
+  const used = await searchesUsed(request)
+  await page.getByRole('button', { name: '+ Onderwerp' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Zoekterm').fill('MOESTUIN')
+  await page.keyboard.press('Enter')
+  await expect(dialog.getByText('Moestuin staat er al.')).toBeVisible()
+  await expect(dialog.getByLabel('Zoekterm')).toBeFocused()
+  expect(await searchesUsed(request)).toBe(used)
+})
+
+test('gives every card its own names for screen readers', async ({ page }) => {
+  await openDiscover(page)
+  for (const action of ['Meer acties', 'bewaren']) {
+    const names = await cards(page)
+      .getByRole('button', { name: action })
+      .evaluateAll((buttons) => buttons.map((button) => button.getAttribute('aria-label')))
+    expect(names.length).toBeGreaterThan(10)
+    expect(new Set(names).size).toBe(names.length)
+  }
 })

@@ -51,6 +51,8 @@ class YoutubeImport:
         while not in_use.acquire(blocking=False):
             await asyncio.sleep(WAIT_S)
         try:
+            # The user can have turned the module off in the meantime.
+            await asyncio.to_thread(rights.check_download, source)
             return await _download(source, source.video_id, progress)
         except JobError:
             raise
@@ -83,8 +85,8 @@ async def _download(source: Source, video_id: str, progress: ProgressFn) -> Sour
         )
         return _accept(source, partial / FILE_NAME, folder / FILE_NAME)
     except WorkerError as exc:
-        # This text is for the log only: it can contain advice to log in.
-        log.warning("yt-dlp stopped with %s: %s", exc.code, exc)
+        # Not its text, which can name the video or its maker.
+        log.warning("yt-dlp stopped with %s.", exc.code)
         raise ImportFailed(exc.code, "yt-dlp could not get the video.") from exc
     finally:
         shutil.rmtree(partial, ignore_errors=True)

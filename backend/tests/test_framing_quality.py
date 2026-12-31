@@ -1,4 +1,4 @@
-"""How well automatic framing works on a fixed set of scenes. See docs/KADER.md."""
+"""How well automatic framing works on a fixed set of scenes. See docs/FRAMING.md."""
 
 from __future__ import annotations
 

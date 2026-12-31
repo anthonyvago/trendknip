@@ -17,7 +17,6 @@ import errno
 import hashlib
 import json
 import logging
-import os
 import re
 import shutil
 import threading
@@ -31,7 +30,7 @@ from urllib.parse import urlsplit
 
 import httpx
 
-from .. import paths
+from .. import files, paths
 from ..db import store
 from ..db.models import utcnow
 from ..importers.ytdlp_engine import WorkerError, in_use, run_worker
@@ -112,7 +111,7 @@ def _write(state: State) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_suffix(".tmp")
     temporary.write_text(json.dumps(asdict(state)), encoding="utf-8")
-    os.replace(temporary, path)
+    files.replace(temporary, path)
 
 
 def _key(version: str) -> tuple[int, ...]:
@@ -203,7 +202,7 @@ def start(action: Action) -> None:
         if action == "rollback" and status()["previous"] is None:
             raise UpdateFailed("no_previous_version", "There is no previous version.")
         if action != "check" and (
-            store.list_jobs(limit=1, status="running") or not in_use.acquire(blocking=False)
+            store.list_jobs(status="running") or not in_use.acquire(blocking=False)
         ):
             raise UpdateFailed("busy", "A video is being processed.")
         _activity = "checking" if action == "check" else "installing"
@@ -221,7 +220,7 @@ def _run(action: Action) -> None:
         {"check": _check, "update": _update, "rollback": _roll_back}[action](state)
         state.error_code = None
     except UpdateFailed as exc:
-        log.warning("yt-dlp %s failed with %s: %s", action, exc.code, exc)
+        log.warning("yt-dlp %s failed with %s: %s", action, exc.code, str(exc))
         state.error_code = exc.code
     except httpx.TransportError as exc:
         log.warning("yt-dlp %s failed: %s", action, type(exc).__name__)
@@ -320,7 +319,7 @@ def _install(version: str, release: dict[str, Any]) -> None:
 
         target = _root() / version
         shutil.rmtree(target, ignore_errors=True)
-        os.replace(staging, target)
+        files.replace(staging, target)
     finally:
         shutil.rmtree(staging, ignore_errors=True)
 

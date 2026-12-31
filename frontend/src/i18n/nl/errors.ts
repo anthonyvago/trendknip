@@ -4,7 +4,10 @@ const errors = {
   'error.backend_unreachable':
     'De app krijgt geen antwoord van het onderdeel dat video verwerkt. Start de app opnieuw als dit blijft gebeuren.',
   'error.keyring_unavailable':
-    'Je sleutel is niet opgeslagen, omdat de sleutelhanger van je computer niet beschikbaar is. Ontgrendel die en probeer het opnieuw.',
+    'Er is niets gewijzigd, omdat de sleutelhanger van je computer niet beschikbaar is. Ontgrendel die en probeer het opnieuw.',
+  'error.address_changed':
+    'Het adres is intussen gewijzigd. Kijk voor welke server de sleutel is en plak hem opnieuw.',
+  'error.address_missing': 'Vul eerst het adres van de server in.',
   'error.invalid_settings': 'Deze instelling klopt niet. Controleer de waarde.',
 
   // Discover
@@ -126,6 +129,8 @@ const errors = {
     'Dit AI-model werkt niet op deze computer. Vaak is er te weinig geheugen. Kies bij Instellingen een kleiner model.',
   'error.invalid_key':
     'In deze sleutel staan tekens die er niet in horen. Kopieer de sleutel opnieuw en plak hem hier.',
+  'error.bad_address':
+    'Dit adres klopt niet. Een adres begint met https:// en bevat geen naam of wachtwoord.',
   'error.https_required':
     'Dit adres begint met http, waardoor je sleutel leesbaar over internet gaat. Gebruik een adres dat met https begint.',
   'error.no_subscription':

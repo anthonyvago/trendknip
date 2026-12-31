@@ -6,6 +6,7 @@ import { useSettings } from '../../api/settings'
 import { formatBytes, formatDuration } from '../../app/format'
 import { Card } from '../../components/ui'
 import { useI18n } from '../../i18n'
+import { useReturnState } from '../settings/returnTo'
 import { AnalysisSteps } from './AnalysisSteps'
 
 const IMPORT_SETTINGS = '/settings/imports'
@@ -16,12 +17,13 @@ function ImportNote({ video }: { video: FeedVideo }) {
   const imports = useSettings().data?.imports
   const automatic = Boolean(imports?.youtube_enabled && imports.youtube_consent_at)
   const estimate = useVideoEstimate(video.video_id, automatic).data
+  const returnState = useReturnState()
 
   if (!automatic) {
     return (
       <p className="text-xs text-muted">
         {t('rights.import_off')}{' '}
-        <Link to={IMPORT_SETTINGS} className="underline hover:text-text">
+        <Link to={IMPORT_SETTINGS} state={returnState} className="underline hover:text-text">
           {t('rights.import_settings')}
         </Link>
       </p>

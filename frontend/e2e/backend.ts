@@ -27,6 +27,9 @@ export const addTopic = (request: APIRequestContext, query: string) =>
 export const deleteSource = (request: APIRequestContext, id: string) =>
   request.delete(`${url}/discover/sources/${id}`, { headers })
 
+export const searchesUsed = async (request: APIRequestContext): Promise<number> =>
+  (await (await request.get(`${url}/discover/quota`, { headers })).json()).search.used
+
 export const projectSources = async (request: APIRequestContext) =>
   (await (await request.get(`${url}/sources`, { headers })).json()) as { id: string; title: string }[]
 

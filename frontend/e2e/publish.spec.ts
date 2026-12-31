@@ -82,9 +82,9 @@ test('explains Postiz and still saves files without a key', async ({ page }) => 
   )
   await expect(page.getByRole('link', { name: 'Kalender' })).toBeHidden()
 
-  await page.getByRole('button', { name: 'Schuren zonder stof exporteren' }).click()
+  await page.getByRole('button', { name: 'Clip exporteren: Schuren zonder stof' }).click()
   await expect(
-    page.getByRole('button', { name: 'Bestand van Schuren zonder stof tonen' }),
+    page.getByRole('button', { name: 'Bestand tonen: Schuren zonder stof' }),
   ).toBeVisible({ timeout: 30_000 })
 })
 
@@ -107,7 +107,7 @@ test('prepares a draft for two channels, one with its own text', async ({ page }
   await expect(page.getByRole('checkbox', { name: /goede werkbank/ })).toBeChecked()
   await expect(page.getByRole('checkbox', { name: 'Oude pagina' })).toBeDisabled()
   await expect(page.getByText('Opnieuw verbinden nodig')).toBeVisible()
-  await expect(page.getByText('TrendKnip kan nog niet op threads plaatsen')).toBeVisible()
+  await expect(page.getByText('TrendKnip kan nog niet op Threads plaatsen')).toBeVisible()
 
   await page.getByRole('checkbox', { name: 'Mijn kanaal' }).check()
   await page.getByRole('checkbox', { name: 'mijntiktok' }).check()
@@ -119,7 +119,7 @@ test('prepares a draft for two channels, one with its own text', async ({ page }
   await expect(page.getByLabel('Hashtags').first()).toHaveValue('#werkbank')
   await page.getByLabel('Hashtags').first().fill('hout <b>werkbank')
 
-  await page.getByRole('button', { name: 'Tekst voor mijntiktok aanpassen' }).click()
+  await page.getByRole('button', { name: 'Aanpassen: tekst voor mijntiktok' }).click()
   await page.getByRole('button', { name: 'Voorstel voor TikTok invullen' }).click()
   // TikTok has no title, so its suggestion starts with it.
   const own = page.getByLabel('Tekst', { exact: true }).nth(1)
@@ -128,7 +128,7 @@ test('prepares a draft for two channels, one with its own text', async ({ page }
   await page.getByRole('textbox', { name: 'Hashtags' }).nth(1).fill('')
 
   await page.getByRole('button', { name: '2 concepten klaarzetten' }).click()
-  await expect(page.getByText('Alles is gelukt.')).toBeVisible()
+  await expect(page.getByText('Er is nog niets online geplaatst.')).toBeVisible()
   await expect(card(page, 'Mijn kanaal')).toContainText('Er is niets online geplaatst')
 
   const { posts, uploads } = await inPostiz(page)
@@ -179,7 +179,7 @@ test('shows every problem next to its field before anything is sent', async ({ p
   await schedule(page, dateIn(2), '12:00')
 
   await expect(plan(page)).toContainText('Nog 5 punten te regelen. Er is niets verstuurd.')
-  await expect(page.getByText('Er is geen bestand van deze clip').first()).toBeVisible()
+  await expect(page.getByText('De video van deze clip is weg.').first()).toBeVisible()
   await expect(glue).toContainText('Mijn kanaal heeft een titel nodig.')
   await expect(glue).toContainText('Mijn kanaal accepteert de tekens < en > niet.')
   await expect(page.getByText('Zo is je verplichte bronvermelding niet te zien.').first()).toBeVisible()
@@ -195,7 +195,7 @@ test('shows every problem next to its field before anything is sent', async ({ p
   expect(await inPostiz(page)).toMatchObject({ posts: [], uploads: 0 })
 
   await page.getByRole('button', { name: '2 berichten inplannen' }).click()
-  await expect(page.getByText('Alles is gelukt.')).toBeVisible()
+  await expect(page.getByText('Alles staat klaar in Postiz.')).toBeVisible()
   const { posts } = await inPostiz(page)
   expect(posts.map(({ text }) => text.includes('Bron: Open Atelier, CC BY'))).toEqual([true, true])
 })
@@ -242,8 +242,10 @@ test('does not retry with a clip that was changed, but offers to prepare it agai
   await failed.getByRole('button', { name: 'Opnieuw proberen' }).click()
   await expect(failed).toContainText('De clip is gewijzigd of het bestand is weg.')
   await failed.getByRole('link', { name: 'Clip opnieuw klaarzetten' }).click()
-  await expect(page.getByRole('checkbox', { name: /goede werkbank/ })).toBeChecked()
-  expect(await states(page)).toEqual([])
+  await expect(page.getByLabel('Tekst', { exact: true })).toHaveValue(/Bouw je eigen werkbank/)
+  await page.getByRole('button', { name: 'Concept klaarzetten' }).click()
+  await expect(status(page, 'Mijn bedrijf')).toHaveText('Concept', { timeout: 30_000 })
+  expect(await states(page)).toEqual(['ch-linkedin DRAFT'])
 })
 
 test('schedules in local time and shows it in the calendar', async ({ page }) => {
@@ -263,12 +265,12 @@ test('schedules in local time and shows it in the calendar', async ({ page }) =>
   await page.getByRole('button', { name: 'Bekijk in de kalender' }).click()
   const chosen = calendarDay(page)
   await expect(chosen).toContainText('18:05')
-  await expect(chosen).toHaveAccessibleName(/, 1 bericht$/)
+  await expect(chosen).toHaveAccessibleName(/, 1 bericht\b/)
 
   await chosen.focus()
   await page.keyboard.press('ArrowLeft')
   await expect(chosen).toBeFocused()
-  await expect(chosen).toHaveAccessibleName(/, 0 berichten$/)
+  await expect(chosen).toHaveAccessibleName(/, 0 berichten/)
   await expect(card(page, 'Mijn kanaal')).toBeHidden()
   await page.keyboard.press('ArrowRight')
   await expect(card(page, 'Mijn kanaal')).toBeVisible()
@@ -277,12 +279,12 @@ test('schedules in local time and shows it in the calendar', async ({ page }) =>
   await expect(page.getByRole('gridcell')).toHaveCount(7)
   await expect(chosen).toContainText('Zo werkt een goede werkbank')
 
-  await page.getByRole('button', { name: 'Bericht op Mijn kanaal verwijderen' }).click()
+  await page.getByRole('button', { name: 'Verwijderen: bericht op Mijn kanaal' }).click()
   const dialog = page.getByRole('dialog', { name: 'Bericht verwijderen?' })
   await expect(dialog).toContainText('Het wordt niet geplaatst.')
   await dialog.getByRole('button', { name: 'Verwijderen' }).click()
   await expect(card(page, 'Mijn kanaal')).toBeHidden()
-  await expect(chosen).toHaveAccessibleName(/, 0 berichten$/)
+  await expect(chosen).toHaveAccessibleName(/, 0 berichten/)
   expect(await states(page)).toEqual([])
 })
 
@@ -292,7 +294,7 @@ test('removes a post only here when Postiz cannot be asked', async ({ page }) =>
   await expect(status(page, 'Mijn bedrijf')).toHaveText('Concept')
 
   await cut(page, 'DELETE /posts', 'received')
-  await page.getByRole('button', { name: 'Bericht op Mijn bedrijf verwijderen' }).click()
+  await page.getByRole('button', { name: 'Verwijderen: bericht op Mijn bedrijf' }).click()
   const dialog = page.getByRole('dialog', { name: 'Bericht verwijderen?' })
   await dialog.getByRole('button', { name: 'Verwijderen' }).click()
   await expect(dialog).toContainText('Postiz is niet bereikbaar.')
@@ -321,7 +323,7 @@ test('posts now only after naming the channels', async ({ page }) => {
 
   await submit.click()
   await dialog.getByRole('button', { name: '2 berichten nu plaatsen' }).click()
-  await expect(page.getByText('Alles is gelukt.')).toBeVisible()
+  await expect(page.getByText('Of ze online staan, is nog niet bevestigd.')).toBeVisible()
   expect(await states(page)).toEqual(['ch-youtube QUEUE', 'ch-instagram QUEUE'])
 })
 
@@ -344,7 +346,7 @@ test('links to a published post, and works in the smallest window', async ({ pag
   await page.getByRole('button', { name: 'Bericht openen' }).click()
   await expect(await opened).toHaveURL(url)
 
-  await page.getByRole('button', { name: 'Bericht op Mijn kanaal verwijderen' }).click()
+  await page.getByRole('button', { name: 'Verwijderen: bericht op Mijn kanaal' }).click()
   const dialog = page.getByRole('dialog')
   await expect(dialog).toContainText('Op Mijn kanaal blijft het online staan.')
   await dialog.getByRole('button', { name: 'Alleen uit deze lijst halen' }).click()
@@ -435,12 +437,16 @@ test.describe('when the connection breaks while posting', () => {
     await postIntoTheUnknown(page, true)
     await choose(page, 'Het staat er al')
     await expect(status(page, 'Mijn bedrijf')).toHaveText('Onderweg')
+    await expect(card(page, 'Mijn bedrijf')).toContainText('Gevonden in Postiz.')
     expect(await states(page)).toEqual(['ch-linkedin QUEUE'])
   })
 
   test('takes it off the list when only the user can see it', async ({ page }) => {
     await postIntoTheUnknown(page, false)
     await choose(page, 'Het staat er al')
+    const dialog = page.getByRole('dialog', { name: 'Bericht uit deze lijst halen?' })
+    await expect(dialog).toContainText('kan dit bericht niet vinden in Postiz')
+    await dialog.getByRole('button', { name: 'Alleen uit deze lijst halen' }).click()
     await expect(card(page, 'Mijn bedrijf')).toBeHidden()
     expect(await states(page)).toEqual([])
   })
@@ -557,7 +563,7 @@ test('does not pretend to take back what is online by now', async ({ page }) => 
   await expect(status(page, 'Mijn kanaal')).toHaveText('Onderweg')
   await api(page, 'POST', '/test/publish/release', { url: 'https://www.youtube.com/watch?v=x' })
 
-  await page.getByRole('button', { name: 'Bericht op Mijn kanaal verwijderen' }).click()
+  await page.getByRole('button', { name: 'Verwijderen: bericht op Mijn kanaal' }).click()
   const dialog = page.getByRole('dialog')
   await dialog.getByRole('button', { name: 'Verwijderen' }).click()
   await expect(dialog).toContainText('Dit bericht staat al online.')
@@ -574,4 +580,183 @@ test('keeps unfinished work when visiting another screen', async ({ page }) => {
   await page.getByRole('link', { name: 'Projecten' }).click()
   await page.getByRole('link', { name: 'Publiceren' }).click()
   await expect(page.getByLabel('Tekst', { exact: true })).toHaveValue('Nog niet klaar.')
+})
+
+test.describe('edits a post that exists', () => {
+  const text = (page: Page) => page.getByLabel('Tekst', { exact: true })
+  const edit = (page: Page) =>
+    card(page, 'Mijn bedrijf').getByRole('link', { name: 'Wijzigen: bericht op Mijn bedrijf' })
+  const texts = async (page: Page) => (await inPostiz(page)).posts.map((post) => post.text)
+
+  test('that Postiz refused, with the text and the reason in view', async ({ page }) => {
+    await api(page, 'POST', '/test/publish/refuse', { message: 'Account suspended' })
+    await open(page, 'publish-bench', 'Mijn bedrijf')
+    await text(page).fill('Mijn eigen tekst.')
+    await page.getByRole('textbox', { name: 'Hashtags' }).fill('#hout')
+    await page.getByRole('button', { name: 'Concept klaarzetten' }).click()
+    await expect(status(page, 'Mijn bedrijf')).toHaveText('Mislukt')
+    await expect(card(page, 'Mijn bedrijf')).toContainText('Mijn eigen tekst.')
+
+    await edit(page).click()
+    await expect(page.getByRole('heading', { name: 'Bericht wijzigen' })).toBeFocused()
+    await expect(page.getByRole('main')).toContainText('Account suspended')
+    await expect(text(page)).toHaveValue('Mijn eigen tekst.')
+    await expect(page.getByRole('textbox', { name: 'Hashtags' })).toHaveValue('#hout')
+    await text(page).fill('Een nettere tekst.')
+    await page.getByRole('button', { name: 'Concept klaarzetten' }).click()
+
+    await expect(status(page, 'Mijn bedrijf')).toHaveText('Concept')
+    expect(await texts(page)).toEqual(['Een nettere tekst.\n\n#hout'])
+  })
+
+  test('that is planned, from the calendar', async ({ page }) => {
+    await open(page, 'publish-bench', 'Mijn kanaal')
+    await schedule(page, dateIn(3), '18:05')
+    await page.getByRole('button', { name: 'Bericht inplannen' }).click()
+    await page.getByRole('button', { name: 'Bekijk in de kalender' }).click()
+    const planned = card(page, 'Mijn kanaal')
+    await expect(planned).toContainText('Wie ziet het: Alleen jij (privé)')
+    await expect(planned).toContainText('Bouw je eigen werkbank.')
+
+    await planned.getByRole('link', { name: /^Wijzigen/ }).click()
+    await expect(plan(page).getByLabel('Datum')).toHaveValue(dateIn(3))
+    await expect(plan(page).getByLabel('Tijd')).toHaveValue('18:05')
+    await expect(plan(page)).toContainText('Het oude bericht verdwijnt uit Postiz.')
+    await schedule(page, dateIn(4), '09:30')
+    await page.getByLabel('Wie kan de video zien?').selectOption('Iedereen (openbaar)')
+    await page.getByRole('button', { name: 'Bericht inplannen' }).click()
+
+    await expect(planned).toContainText('Wie ziet het: Iedereen (openbaar)')
+    const { posts } = await inPostiz(page)
+    expect(posts).toHaveLength(1)
+    expect(new Date(posts[0]!.date).toLocaleString('sv-SE', { timeZone: ZONE })).toBe(
+      `${dateIn(4)} 09:30:00`,
+    )
+  })
+
+  test('that may be there already, only after asking', async ({ page }) => {
+    await cut(page, 'POST /posts', 'received')
+    await open(page, 'publish-bench', 'Mijn bedrijf')
+    await page.getByRole('button', { name: 'Concept klaarzetten' }).click()
+    await expect(status(page, 'Mijn bedrijf')).toHaveText('Onduidelijk')
+
+    await edit(page).click()
+    await text(page).fill('Een nettere tekst.')
+    await page.getByRole('button', { name: 'Concept klaarzetten' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Weet je zeker dat het er niet staat?' })
+    await expect(dialog).toBeVisible()
+    expect(await texts(page)).toEqual([])
+    await dialog.getByRole('button', { name: 'Het staat er niet' }).click()
+    await expect(status(page, 'Mijn bedrijf')).toHaveText('Concept')
+    expect(await texts(page)).toHaveLength(1)
+  })
+
+  test('and changes nothing after cancelling', async ({ page }) => {
+    await open(page, 'publish-bench', 'Mijn bedrijf')
+    await page.getByRole('button', { name: 'Concept klaarzetten' }).click()
+    await expect(status(page, 'Mijn bedrijf')).toHaveText('Concept')
+    const before = await texts(page)
+    await edit(page).click()
+    await text(page).fill('Toch niet.')
+    await page.getByRole('button', { name: 'Annuleren' }).click()
+    await expect(status(page, 'Mijn bedrijf')).toHaveText('Concept')
+    expect(await texts(page)).toEqual(before)
+  })
+})
+
+test('shows the exported file, and says when the clip was changed since', async ({ page }) => {
+  await open(page, 'publish-bench', 'Mijn bedrijf')
+  const player = page.getByLabel('Voorbeeld van Zo werkt een goede werkbank')
+  await expect(player).toHaveAttribute('src', /\/media\/export\//)
+  await expect(page.getByText('Dit is het bestand dat wordt geplaatst.')).toBeVisible()
+
+  await api(page, 'PATCH', '/clips/publish-bench', { start_word: 2 })
+  await page.reload()
+  await open(page, 'publish-bench', 'Mijn bedrijf')
+  await expect(page.getByText('Gewijzigd sinds de export.')).toBeVisible()
+  await expect(player).toHaveAttribute('src', /\/media\/source\//)
+  await expect(page.getByRole('button', { name: /^Bestand tonen: Zo werkt/ })).toBeVisible()
+  await page.getByRole('button', { name: /^Clip exporteren: Zo werkt/ }).click()
+  await expect(page.getByText('Gewijzigd sinds de export.')).toBeHidden({ timeout: 30_000 })
+  await expect(player).toHaveAttribute('src', /\/media\/export\//)
+})
+
+test('sends to the file, not to a new project, when the video is gone', async ({ page }) => {
+  await open(page, 'publish-glue')
+  await expect(page.getByText('Exporteren gaat vanzelf')).toBeHidden()
+  await expect(page.getByText('De video van deze clip is weg.')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Bestand kiezen' })).toHaveAttribute(
+    'href',
+    '#/projects/publish-gone',
+  )
+})
+
+test('keeps the export button in view next to a long title', async ({ page }) => {
+  const title = 'Zonderspatiesgeschreven'.repeat(5)
+  await api(page, 'PATCH', '/clips/publish-sand', { title })
+  // Changed since the export, so this row also has a button for the old file.
+  await api(page, 'PATCH', '/clips/publish-bench', { title, start_word: 2 })
+  for (const [width, clip] of [
+    [960, 'publish-sand'],
+    [1280, 'publish-sand'],
+    [1280, 'publish-bench'],
+  ] as const) {
+    await page.setViewportSize({ width, height: 820 })
+    await open(page, clip)
+    const button = page.getByRole('button', { name: /^Clip exporteren/ })
+    const [inside, list] = [
+      (await button.boundingBox())!,
+      (await page.getByRole('listitem').filter({ has: button }).boundingBox())!,
+    ]
+    expect(inside.x + inside.width).toBeLessThanOrEqual(list.x + list.width)
+    const shown = (await page.getByText('Zonderspaties').first().boundingBox())!
+    expect(shown.width).toBeGreaterThan(150)
+    await expectNoSidewaysScrolling(page)
+  }
+})
+
+test('looks by itself whether a post is online', async ({ page }) => {
+  await open(page, 'publish-bench', 'Mijn kanaal')
+  await postNow(page, 'Bericht nu plaatsen')
+  await expect(page.getByText('is nog niet bevestigd').first()).toBeVisible()
+  await expect(
+    card(page, 'Mijn kanaal').getByRole('button', { name: 'Status verversen' }),
+  ).toBeVisible()
+  await api(page, 'POST', '/test/publish/release', { url: 'https://www.youtube.com/watch?v=x' })
+  await expect(page.getByText('Alles staat online.')).toBeVisible({ timeout: 20_000 })
+})
+
+test('leads from a draft to Postiz, and never shows it as planned', async ({ page }) => {
+  await open(page, 'publish-bench', 'Mijn bedrijf')
+  await page.getByRole('button', { name: 'Concept klaarzetten' }).click()
+  await expect(status(page, 'Mijn bedrijf')).toHaveText('Concept')
+  await page.context().route('https://platform.postiz.com/**', (route) =>
+    route.fulfill({ body: 'ok' }),
+  )
+  const opened = page.waitForEvent('popup')
+  await page.getByRole('button', { name: 'Postiz openen' }).click()
+  await expect(await opened).toHaveURL('https://platform.postiz.com/launches')
+
+  await page.getByRole('button', { name: 'Bekijk in de kalender' }).click()
+  await expect(calendarDay(page)).toContainText('Concept')
+  await expect(calendarDay(page)).not.toContainText(/\d\d:\d\d/)
+})
+
+test('keeps the keyboard focus where the user continues', async ({ page }) => {
+  await api(page, 'POST', '/test/publish/refuse', { message: 'Account suspended' })
+  await open(page, 'publish-bench', 'Mijn bedrijf')
+  await page.getByRole('button', { name: 'Concept klaarzetten' }).click()
+  await card(page, 'Mijn bedrijf').getByRole('button', { name: 'Opnieuw proberen' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(status(page, 'Mijn bedrijf')).toHaveText('Concept')
+  await expect(card(page, 'Mijn bedrijf')).toBeFocused()
+
+  await page.getByRole('button', { name: 'Bekijk in de kalender' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(calendarDay(page)).toBeFocused()
+
+  await page.getByRole('link', { name: 'Klaarzetten' }).click()
+  await page.getByRole('button', { name: 'Nieuw bericht klaarzetten' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('heading', { name: 'Clips', exact: true })).toBeFocused()
 })

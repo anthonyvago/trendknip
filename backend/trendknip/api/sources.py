@@ -12,8 +12,9 @@ from pathlib import Path
 from fastapi import APIRouter, Request
 
 from .. import paths
-from ..db import store
-from ..db.models import Source
+from ..db import publish_store, rights_store, store
+from ..db.models import Source, utcnow
+from ..db.publish_store import Publication
 from ..errors import is_disk_full
 from ..importers import ImportFailed, ImportRequest, run_import
 from ..importers.files import check_space, check_suffix, staging_folder
@@ -22,6 +23,7 @@ from ..jobs.exports import exports
 from ..jobs.previews import previews
 from .claims import claim_source
 from .errors import api_error
+from .publish import PublicationOut
 from .schemas import PathIn, SourceOut
 from .uploads import receive_file
 
@@ -44,8 +46,12 @@ async def _get(source_id: str) -> Source:
 
 
 @router.get("")
-async def list_sources(limit: int = 50) -> list[SourceOut]:
-    return [SourceOut.of(s) for s in await asyncio.to_thread(store.list_sources, limit)]
+async def list_sources() -> list[SourceOut]:
+    def read() -> list[SourceOut]:
+        rights = rights_store.get_all()
+        return [SourceOut.with_rights(s, rights.get(s.id)) for s in store.list_sources()]
+
+    return await asyncio.to_thread(read)
 
 
 @router.get("/{source_id}")
@@ -97,6 +103,28 @@ async def attach_subtitles(source_id: str, payload: PathIn) -> SourceOut:
     return SourceOut.of(await asyncio.to_thread(store.update_source, updated))
 
 
+@router.get("/{source_id}/posts")
+async def waiting_posts(source_id: str) -> list[PublicationOut]:
+    """Posts with clips of this source that still wait in Postiz.
+
+    They are not removed together with the source, so the user should know about them.
+    """
+    source = await _get(source_id)
+
+    def read() -> list[PublicationOut]:
+        posts = publish_store.list_for_source(source.id)
+        return [PublicationOut.of(post) for post in posts if _is_waiting(post)]
+
+    return await asyncio.to_thread(read)
+
+
+def _is_waiting(post: Publication) -> bool:
+    if post.status != "scheduled":
+        return post.status == "draft" or post.sending
+    # Without news from Postiz a post keeps this status after its moment.
+    return post.scheduled_at is not None and post.scheduled_at > utcnow()
+
+
 @router.delete("/{source_id}", status_code=204)
 async def delete_source(source_id: str) -> None:
     """Remove a source with everything made from it, except exported files."""
@@ -125,4 +153,4 @@ def _remove(folder: Path) -> None:
         if not folder.exists():
             return
         time.sleep(0.2)
-    log.warning("Could not remove %s completely.", folder)
+    log.warning("Could not remove %s completely.", folder.name)

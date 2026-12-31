@@ -19,6 +19,9 @@ from .errors import JobError
 LARGE_DURATION_S = 3 * 60 * 60
 LARGE_BYTES = 5_000_000_000
 
+#: How the YouTube API writes it.
+CREATIVE_COMMONS = "creativeCommon"
+
 #: Typical for 1080p on YouTube. Good enough to show before the user decides;
 #: the download itself checks the real size before it starts.
 NOMINAL_BYTES_PER_S = 500_000
@@ -56,6 +59,9 @@ def choose(
     None leaves a text as it was, as long as the basis stays the same.
     """
     video = feed_store.get_video(source.video_id) if source.video_id else None
+    if video and video.license != CREATIVE_COMMONS and source.file_state == "present":
+        # The licence at the moment of the download counts, also when it changed since.
+        video = None
     rights = _checked(basis, note, attribution, video, rights_store.get(source.id))
     rights_store.save(source.id, rights)
     return rights
@@ -98,7 +104,7 @@ def _checked(
     if basis == "permission" and not note:
         raise RightsError("note_required", "Describe the permission of the maker.")
     if basis == "creative_commons":
-        if video is not None and video.license == "creativeCommon":
+        if video is not None and video.license == CREATIVE_COMMONS:
             attribution = _attribution(video)
         elif video is None and same is not None:
             # The feed forgets a video after 30 days. A valid choice stays valid.
@@ -170,9 +176,26 @@ def check_rights(source: Source) -> None:
         raise RightsError("rights_required", "Choose your right to use this video first.")
 
 
+def _check_licence_still_holds(source: Source) -> None:
+    """The maker can withdraw the licence before we have the video.
+
+    When the feed no longer knows the video, the earlier answer of YouTube counts.
+    """
+    chosen = rights_store.get(source.id)
+    video = feed_store.get_video(source.video_id) if source.video_id else None
+    if (
+        chosen is not None
+        and chosen.basis == "creative_commons"
+        and video is not None
+        and video.license != CREATIVE_COMMONS
+    ):
+        raise RightsError("license_not_cc", "YouTube now reports another licence.")
+
+
 def check_download(source: Source) -> None:
     """Raise unless this source may be downloaded from YouTube."""
     check_rights(source)
+    _check_licence_still_holds(source)
     if not source.video_id or not youtube_import_enabled():
         raise RightsError("file_required", "Choose a file for this video first.")
 

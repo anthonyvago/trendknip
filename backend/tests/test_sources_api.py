@@ -9,6 +9,7 @@ from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from pathlib import Path
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
@@ -17,8 +18,9 @@ from media_files import make_audio, make_video, pitch_of, run_ffmpeg, samples_of
 
 from trendknip import app as app_module
 from trendknip import paths
-from trendknip.db import store
+from trendknip.db import publish_store, store
 from trendknip.db.models import Clip, Export, Job, Source, new_id
+from trendknip.db.publish_store import Publication
 from trendknip.importers import IMPORTERS, ImportRequest, files, run_import
 from trendknip.jobs import previews
 from trendknip.pipeline import ffmpeg
@@ -387,6 +389,38 @@ class TestDelete:
         assert not paths.source_media_dir(source_id).exists()
         assert not paths.job_work_dir(job.id).exists()
         assert exported.exists()
+
+    def test_names_posts_that_still_wait(self, client: TestClient, video: Path) -> None:
+        source_id = import_path(client, video).json()["id"]
+        job = store.create_job(Job(id=new_id(), source_id=source_id, status="done"))
+        store.replace_clips(job.id, [Clip(id="clip", job_id=job.id, start_s=0, end_s=1)])
+
+        def post(name: str, clip_id: str = "clip", **changes: Any) -> Publication:
+            own = {"id": name, "batch_id": "b", "clip_id": clip_id, "clip_title": "Clip"}
+            own |= {"export_id": "e", "integration_id": "i", "channel_name": "Kanaal"}
+            own |= {"provider": "youtube", "mode": "schedule", "content": "Tekst"}
+            return Publication(**own | changes)
+
+        publish_store.create(
+            [
+                post("later", status="scheduled", scheduled_at="2099-01-02T10:00:00+00:00"),
+                post("sooner", status="scheduled", scheduled_at="2099-01-01T10:00:00+00:00"),
+                post("draft", status="draft", mode="draft", created_at="2026-01-01T00:00:00+00:00"),
+                post("past", status="scheduled", scheduled_at="2020-01-01T10:00:00+00:00"),
+                post("online", status="published"),
+                post("failed", status="failed"),
+                post("other", clip_id="clip of another project", status="draft"),
+            ]
+        )
+
+        posts = client.get(f"/api/sources/{source_id}/posts").json()
+
+        assert [item["id"] for item in posts] == ["draft", "sooner", "later"]
+        assert posts[1]["channel_name"] == "Kanaal"
+        assert client.get("/api/sources/nope/posts").status_code == 404
+        # The project goes, the posts stay in the calendar.
+        assert client.delete(f"/api/sources/{source_id}").status_code == 204
+        assert len(publish_store.list_all()) == 7
 
     @pytest.mark.parametrize("status", ["queued", "running"])
     def test_not_while_a_job_runs(self, client: TestClient, video: Path, status) -> None:

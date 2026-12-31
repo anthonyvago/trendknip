@@ -59,7 +59,9 @@ const discover: Record<keyof typeof nl, string> = {
   'discover.license.creativeCommon': 'Creative Commons',
   'discover.watch_title': 'Watch {title} on YouTube',
   'discover.save': 'Save',
+  'discover.save_name': 'Save {title}',
   'discover.more': 'More actions',
+  'discover.more_name': 'More actions for {title}',
   'discover.hide': 'Hide',
   'discover.restore': 'Show again',
   'discover.follow': 'Follow channel',
@@ -76,7 +78,7 @@ const discover: Record<keyof typeof nl, string> = {
 
   'discover.empty.key': 'See what is popular on YouTube right now',
   'discover.empty.key.text':
-    'This needs a free key from YouTube. We explain step by step how to make one. You can make clips from your own videos without it.',
+    'This needs a free YouTube key. We explain step by step how to make one. You can make clips from your own videos without it.',
   'discover.own_file': 'Use your own video',
   'discover.empty.saved': 'Nothing saved yet',
   'discover.empty.saved.text':
@@ -101,6 +103,7 @@ const discover: Record<keyof typeof nl, string> = {
   'discover.add.topic': 'Add topic',
   'discover.add.channel': 'Follow channel',
   'discover.add.popular': 'Add list',
+  'discover.already_there': '{name} is already there.',
   'discover.paused': 'Paused',
   'discover.pause': 'Pause',
   'discover.pause_name': 'Pause {name}',

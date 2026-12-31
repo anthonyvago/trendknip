@@ -62,17 +62,28 @@ _COLUMNS = {f.name for f in fields(Publication)} - {"settings"}
 
 def create(publications: list[Publication]) -> None:
     """Store all publications of a request, or none."""
+    with connection() as conn:
+        _insert(conn, publications)
+
+
+def replace(publication_id: str, new: Publication) -> None:
+    """Put a changed publication in the place of an earlier one."""
+    with connection() as conn:
+        _insert(conn, [new])
+        conn.execute("DELETE FROM publications WHERE id = ?", (publication_id,))
+
+
+def _insert(conn: sqlite3.Connection, publications: list[Publication]) -> None:
     columns = sorted(_COLUMNS)
     names = ", ".join([*columns, "settings_json"])
     marks = ", ".join("?" * (len(columns) + 1))
-    with connection() as conn:
-        conn.executemany(
-            f"INSERT INTO publications ({names}) VALUES ({marks})",  # noqa: S608 - fixed names
-            [
-                (*(getattr(item, name) for name in columns), json.dumps(item.settings))
-                for item in publications
-            ],
-        )
+    conn.executemany(
+        f"INSERT INTO publications ({names}) VALUES ({marks})",  # noqa: S608 - fixed names
+        [
+            (*(getattr(item, name) for name in columns), json.dumps(item.settings))
+            for item in publications
+        ],
+    )
 
 
 def get(publication_id: str) -> Publication | None:
@@ -86,6 +97,22 @@ def list_for_clip(clip_id: str, integration_id: str) -> list[Publication]:
         rows = conn.execute(
             "SELECT * FROM publications WHERE clip_id = ? AND integration_id = ?",
             (clip_id, integration_id),
+        ).fetchall()
+    return [Publication.from_row(row) for row in rows]
+
+
+def list_for_source(source_id: str) -> list[Publication]:
+    """Publications of clips of a source, in order of their moment."""
+    with connection() as conn:
+        rows = conn.execute(
+            """
+            SELECT publications.* FROM publications
+            JOIN clips ON clips.id = publications.clip_id
+            JOIN jobs ON jobs.id = clips.job_id
+            WHERE jobs.source_id = ?
+            ORDER BY COALESCE(scheduled_at, publications.created_at), publications.id
+            """,
+            (source_id,),
         ).fetchall()
     return [Publication.from_row(row) for row in rows]
 

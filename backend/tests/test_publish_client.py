@@ -62,7 +62,7 @@ class TestAddress:
     )
     def test_the_local_network_may_use_http(self, host: str) -> None:
         assert f"http://{host}/api/public/v1" in address.candidates(f"http://{host}")
-        assert f"http://{host}/api/public/v1" in address.candidates(host)
+        assert f"https://{host}/api/public/v1" in address.candidates(host)
 
     @pytest.mark.parametrize(
         "host",
@@ -111,10 +111,11 @@ class TestConnection:
 
         connection.test()
 
-    def test_works_without_a_scheme(self, fake_postiz: FakePostiz) -> None:
+    def test_without_a_scheme_nothing_is_sent_in_the_clear(self, fake_postiz: FakePostiz) -> None:
         use_server(fake_postiz.address.removeprefix("http://"))
 
-        connection.test()
+        assert _test_code() == "unreachable"
+        assert fake_postiz.requests == 0
 
     def test_another_website_is_a_bad_address(self, fake_postiz: FakePostiz) -> None:
         fake_postiz.prefix = "/something/else"

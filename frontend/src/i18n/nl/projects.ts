@@ -33,11 +33,6 @@ const projects = {
 
   'projects.start': 'Highlights zoeken',
   'projects.method.quick': 'Zonder AI',
-  'projects.method.quick.help':
-    'De app kiest momenten op zinslengte, tempo, vragen en stiltes. Dat gaat snel en alles blijft op je computer.',
-  'projects.method.ai': 'Met {name}',
-  'projects.method.ai.help': 'Het AI-model leest het transcript en kiest de sterkste momenten.',
-  'projects.method.change': 'Andere methode kiezen',
   'projects.subtitles': 'Ondertitelbestand (.srt)',
   'projects.subtitles.help':
     'Heb je er al een? Dan slaat de app het transcriberen over. De tijden per woord zijn dan minder precies.',
@@ -76,6 +71,34 @@ const projects = {
   'projects.credit.save': 'Opslaan',
   'projects.credit.cancel': 'Annuleren',
   'projects.credit.permission': 'Toestemming: {note}',
+  'projects.list': 'Projecten',
+  'projects.count': '{count} projecten',
+  'projects.count.one': '{count} project',
+  'projects.again': 'Opnieuw highlights zoeken',
+  'projects.again.short': 'Opnieuw zoeken',
+  'projects.again.label': 'Opnieuw highlights zoeken in {title}',
+  'projects.again.help':
+    'Je krijgt een nieuwe lijst met clips naast de huidige. Je clips, bewerkingen en exports blijven zoals ze zijn.',
+  'projects.analyses': 'Analyses van deze video',
+  'projects.analyses.ai': 'Met {name}',
+  'projects.analyses.count': '{count} analyses',
+  'projects.state.queued': 'in de wachtrij',
+  'projects.state.running': 'bezig',
+  'projects.state.failed': 'mislukt',
+  'projects.state.cancelled': 'geannuleerd',
+  'projects.finished.analysis': 'De highlights van {title} zijn klaar.',
+  'projects.finished.analysis_failed': 'Het zoeken in {title} is gestopt.',
+  'projects.finished.export': '{title} is geëxporteerd.',
+  'projects.finished.export_failed': '{title} exporteren is mislukt.',
+  'projects.finished.open': 'Bekijken',
+  'projects.finished.dismiss': 'Sluiten',
+  'projects.finished.badge': '{count} dingen klaar',
+  'projects.finished.badge.one': '{count} ding klaar',
+  'projects.delete.posts': '{count} berichten staan nog klaar in Postiz',
+  'projects.delete.posts.one': '{count} bericht staat nog klaar in Postiz',
+  'projects.delete.posts.help':
+    'Die verdwijnen niet mee: wat is ingepland, gaat gewoon online. Annuleer ze in de kalender als je dat niet wilt.',
+  'projects.delete.posts.open': 'Kalender openen',
 }
 
 export default projects

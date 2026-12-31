@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import errno
 import threading
 import time
 from collections.abc import Iterator
@@ -291,6 +292,11 @@ class TestIsCurrent:
 
 
 @pytest.mark.slow
+def test_an_empty_title_changes_nothing(client: TestClient, clip: str) -> None:
+    patch(client, clip, title="Een titel")
+    assert patch(client, clip, title="  ", status="kept")["title"] == "Een titel"
+
+
 class TestExport:
     def finish(self, client: TestClient, task: dict[str, Any], *wanted: str) -> dict[str, Any]:
         for _ in range(600):
@@ -342,6 +348,25 @@ class TestExport:
         file.unlink()
         exports = client.get(f"/api/clips/{clip}").json()["exports"]
         assert sorted(e["exists"] for e in exports) == [False, True]
+
+    def test_says_whether_an_export_is_current(self, client: TestClient, clip: str) -> None:
+        def current() -> tuple[bool, bool]:
+            [task] = client.get("/api/exports/tasks").json()
+            [export] = client.get(f"/api/clips/{clip}").json()["exports"]
+            return export["is_current"], task["export"]["is_current"]
+
+        patch(client, clip, start_word=3, end_word=5, framing={"mode": "center"})
+        task = self.finish(client, self.start(client, clip))
+        assert task["export"]["is_current"] is True
+        assert current() == (True, True)
+
+        patch(client, clip, title="Another title")
+        assert current() == (True, True)
+        patch(client, clip, caption_position=0.5)
+        assert current() == (False, False)
+        # Undoing the change makes the file good again.
+        patch(client, clip, caption_position=None)
+        assert current() == (True, True)
 
     def test_a_style_of_the_user(self, client: TestClient, clip: str) -> None:
         style = get_style("boxed").model_dump() | {
@@ -468,6 +493,27 @@ class TestExport:
         assert error.value.code == "disk_full"
         with pytest.raises(MediaMissing):
             render_clip("nope")
+
+    def test_a_failure_is_logged_without_the_name_of_the_clip(
+        self,
+        client: TestClient,
+        clip: str,
+        monkeypatch: pytest.MonkeyPatch,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        patch(client, clip, end_word=3, title="Geheime clip")
+
+        def fail(_: Path, destination: Path) -> None:
+            assert "geheime" in destination.name.lower()
+            raise PermissionError(errno.EACCES, "Permission denied", str(destination))
+
+        monkeypatch.setattr("trendknip.pipeline.export._move", fail)
+
+        task = self.finish(client, self.start(client, clip))
+
+        assert (task["status"], task["error_code"]) == ("failed", "folder_unavailable")
+        assert "PermissionError: errno 13" in caplog.text
+        assert "geheime" not in caplog.text.lower()
 
     def test_the_chosen_folder(self, client: TestClient, clip: str, tmp_path: Path) -> None:
         settings = {"directory": str(tmp_path / "clips"), "filename_pattern": "{rank} {project}"}

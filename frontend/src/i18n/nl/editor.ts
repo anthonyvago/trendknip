@@ -104,6 +104,9 @@ const editor = {
   'editor.missing.text':
     'Je clips en teksten zijn bewaard. Kies het bestand opnieuw om ze te bekijken en te exporteren.',
   'editor.export.no_file': 'Exporteren kan weer zodra je het videobestand hebt gekozen.',
+  'editor.exported.changed': 'De clip is aangepast na de export. {name} toont de vorige versie.',
+  'editor.reveal.old': 'Vorige tonen',
+  'editor.status.changed': 'Aangepast na export',
 }
 
 export default editor

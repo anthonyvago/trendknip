@@ -94,11 +94,15 @@ async def delete_theme(theme_id: str) -> None:
     def delete() -> None:
         if not themes.delete(theme_id):
             raise api_error(404, "not_found", "There is no such theme.")
-        settings, defaults = config.load(), config.AppearanceSettings()
-        for slot in ("theme", "light_theme", "dark_theme"):
-            if getattr(settings.appearance, slot) == theme_id:
-                setattr(settings.appearance, slot, getattr(defaults, slot))
-        config.save(settings)
+        defaults = config.AppearanceSettings()
+
+        def stop_using(settings: config.Settings) -> config.Settings:
+            for slot in ("theme", "light_theme", "dark_theme"):
+                if getattr(settings.appearance, slot) == theme_id:
+                    setattr(settings.appearance, slot, getattr(defaults, slot))
+            return settings
+
+        config.update(stop_using)
 
     await asyncio.to_thread(delete)
 
@@ -138,10 +142,13 @@ async def delete_style(style_id: str) -> None:
     def delete() -> None:
         if not styles.delete(style_id):
             raise api_error(404, "not_found", "There is no such style.")
-        settings = config.load()
-        if settings.export.caption_style == style_id:
-            settings.export.caption_style = DEFAULT_STYLE
-            config.save(settings)
+
+        def stop_using(settings: config.Settings) -> config.Settings:
+            if settings.export.caption_style == style_id:
+                settings.export.caption_style = DEFAULT_STYLE
+            return settings
+
+        config.update(stop_using)
 
     await asyncio.to_thread(delete)
 

@@ -60,6 +60,16 @@ class TestChoice:
         assert first["id"] == second["id"]
         assert second["rights"]["basis"] == "permission"
 
+    def test_a_choice_without_an_analysis_is_not_a_project(self, client: TestClient) -> None:
+        add_feed_video(VIDEO)
+        source = choose(client, "own").json()
+
+        assert client.get("/api/sources").json() == []
+        assert client.get(f"/api/sources/{source['id']}").status_code == 200
+
+        store.create_job(Job(id=new_id(), source_id=source["id"], status="failed"))
+        assert [item["id"] for item in client.get("/api/sources").json()] == [source["id"]]
+
     def test_unknown_video(self, client: TestClient) -> None:
         response = choose(client)
 
@@ -182,8 +192,53 @@ class TestStart:
 
         assert self.start(client, choose(client).json()["id"]).status_code == 201
 
+    def test_a_withdrawn_licence_stops_the_download(self, client: TestClient) -> None:
+        enable_youtube_import()
+        add_feed_video(VIDEO, license="creativeCommon")
+        source_id = choose(client, "creative_commons").json()["id"]
+        with connection() as conn:
+            conn.execute("UPDATE feed_videos SET license = 'youtube'")
+
+        refused = self.start(client, source_id)
+
+        assert (refused.status_code, code(refused)) == (422, "license_not_cc")
+        # Another right is a new choice.
+        choose(client, "permission", note="Mail")
+        assert self.start(client, source_id).status_code == 201
+
+    def test_with_the_file_there_a_changed_licence_keeps_the_choice(
+        self, client: TestClient
+    ) -> None:
+        add_feed_video(VIDEO, license="creativeCommon")
+        source = choose(client, "creative_commons").json()
+        stored = store.get_source(source["id"])
+        store.update_source(replace(stored, file_state="present"))
+        with connection() as conn:
+            conn.execute("UPDATE feed_videos SET license = 'youtube'")
+
+        again = client.put(
+            f"/api/sources/{source['id']}/rights", json={"basis": "creative_commons"}
+        )
+
+        assert again.status_code == 200
+        assert again.json()["rights"]["attribution"] == source["rights"]["attribution"]
+
+    def test_the_licence_counts_when_the_feed_forgot_the_video(self, client: TestClient) -> None:
+        enable_youtube_import()
+        add_feed_video(VIDEO, license="creativeCommon")
+        source_id = choose(client, "creative_commons").json()["id"]
+        with connection() as conn:
+            conn.execute("DELETE FROM feed_videos")
+
+        assert self.start(client, source_id).status_code == 201
+
     @pytest.mark.parametrize("duration_s", [3 * 3600 + 1, 10_500])
-    def test_large_video_needs_confirmation_once(self, client: TestClient, duration_s: int) -> None:
+    def test_large_video_needs_confirmation_once(
+        self, client: TestClient, duration_s: int, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(
+            rights.shutil, "disk_usage", lambda _: type("Usage", (), {"free": 10**12})()
+        )
         enable_youtube_import()
         add_feed_video(VIDEO, duration_s=duration_s)
         source_id = choose(client).json()["id"]

@@ -1,4 +1,5 @@
 import {
+  forwardRef,
   useId,
   useLayoutEffect,
   useRef,
@@ -14,20 +15,27 @@ import { hasMessage, useI18n } from '../i18n'
 
 type Variant = 'primary' | 'secondary' | 'quiet' | 'danger'
 
-export function Button({
-  variant = 'secondary',
-  className = '',
-  type = 'button',
-  busy = false,
-  onClick,
-  ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & {
+type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: Variant
   /** Does nothing for a moment. Unlike a disabled button it keeps the keyboard focus. */
   busy?: boolean
-}) {
+}
+
+/** A `ref` gives the button itself, for screens that move the keyboard focus. */
+export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
+  {
+    variant = 'secondary',
+    className = '',
+    type = 'button',
+    busy = false,
+    onClick,
+    ...props
+  },
+  ref,
+) {
   return (
     <button
+      ref={ref}
       type={type}
       className={`btn btn-${variant} ${className}`}
       aria-disabled={busy || undefined}
@@ -35,7 +43,7 @@ export function Button({
       {...props}
     />
   )
-}
+})
 
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
   return (

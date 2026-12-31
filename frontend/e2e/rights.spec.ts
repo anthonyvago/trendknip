@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 
-import { saveSettings } from './backend'
+import { projectSources, saveSettings, setKey } from './backend'
 import { chooseFile } from './helpers'
 import { fakeThumbnails } from './thumbnails'
 
@@ -158,4 +158,85 @@ test('a download can be cancelled, and the project stays', async ({ page }) => {
   await page.getByRole('button', { name: 'Annuleren' }).click()
   await expect(page.getByText('Je hebt het zoeken geannuleerd')).toBeVisible({ timeout: 15_000 })
   await expect(page.getByRole('button', { name: 'Verdergaan' })).toBeEnabled()
+})
+
+test('says where the text goes before the click, and what costs money', async ({
+  page,
+  request,
+}) => {
+  await openVideo(page, 'Compost maken')
+  await expect(page.getByText('Alles blijft op deze computer.')).toBeVisible()
+  try {
+    await saveSettings(request, {
+      active_provider: 'anthropic',
+      providers: { anthropic: { model: 'model-x' } },
+    })
+    await page.reload()
+    await expect(page.getByText('Claude van Anthropic (model-x)')).toBeVisible()
+    await expect(page.getByText('De tekst van de video gaat naar Anthropic.')).toBeVisible()
+    await expect(page.getByText(/^Dit kost geld/)).toBeVisible()
+    await page.getByRole('link', { name: 'Andere manier kiezen' }).click()
+    await expect(page).toHaveURL(/settings\/ai$/)
+  } finally {
+    await saveSettings(request, { active_provider: 'quick' })
+  }
+})
+
+test('keeps the choice and the proof during a visit to the settings', async ({ page, request }) => {
+  await setImportModule(request, false)
+  await openVideo(page, 'Compost maken')
+  const video = page.url()
+  const proof = page.getByLabel('Waar blijkt de toestemming uit?')
+  await page.getByLabel('Ik heb toestemming').check()
+  await proof.fill('Mail van 3 mei')
+
+  await page.getByRole('link', { name: 'Over de importmodule' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Importeren' })).toBeVisible()
+  // The way back also survives a look at another part of the settings.
+  await page.getByRole('link', { name: 'Trends' }).click()
+  await page.getByRole('link', { name: 'Terug naar de video' }).click()
+  await expect(proof).toHaveValue('Mail van 3 mei')
+  expect(page.url()).toBe(video)
+
+  await page.getByRole('link', { name: 'Terug naar Ontdekken' }).click()
+  await page.getByRole('article').getByRole('link', { name: 'Compost maken' }).first().click()
+  await expect(proof).toHaveValue('Mail van 3 mei')
+  // Only for this video.
+  await page.getByRole('link', { name: 'Terug naar Ontdekken' }).click()
+  await page.getByRole('article').getByRole('link', { name: 'Tomaten kweken' }).first().click()
+  await expect(page.getByLabel('Ik heb toestemming')).not.toBeChecked()
+})
+
+test('without an AI key it offers both ways out, and leaves no empty project', async ({
+  page,
+  request,
+}) => {
+  const before = (await projectSources(request)).length
+  await setKey(request, 'anthropic', null)
+  await saveSettings(request, {
+    active_provider: 'anthropic',
+    providers: { anthropic: { model: 'model-x' } },
+    general: { ai_notice_accepted: ['anthropic'] },
+  })
+  try {
+    await startOwn(page, 'Growing vegetables')
+    await expect(page.getByRole('alert')).toContainText('nog geen sleutel')
+    expect(await projectSources(request)).toHaveLength(before)
+
+    await page.getByRole('button', { name: 'Naar de AI-instellingen' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Highlights kiezen' })).toBeVisible()
+    await page.getByRole('link', { name: 'Terug naar de video' }).click()
+    await expect(page.getByLabel('Het is mijn eigen video')).toBeChecked()
+
+    await start(page).click()
+    await page.getByRole('button', { name: 'Verder zonder AI' }).click()
+    await expect(page.getByRole('alert')).toHaveCount(0)
+    await expect(page.getByText('Alles blijft op deze computer.')).toBeVisible()
+    await expect(start(page)).toBeFocused()
+  } finally {
+    await saveSettings(request, {
+      active_provider: 'quick',
+      general: { ai_notice_accepted: [] },
+    })
+  }
 })

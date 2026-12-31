@@ -18,10 +18,8 @@ from .base import (
     LLMProvider,
     ModelChoice,
     ProviderError,
-    is_this_computer,
+    is_redirect,
 )
-
-DEFAULT_BASE_URL = "http://localhost:11434"
 
 #: Reading a window and answering is slow on consumer hardware.
 _REQUEST_TIMEOUT = httpx.Timeout(900.0, connect=5.0)
@@ -49,9 +47,6 @@ class OllamaProvider(LLMProvider):
     window_s = 4 * 60
     concurrency = 1
 
-    def __init__(self, model: str, *, api_key: str | None = None, base_url: str | None = None):
-        super().__init__(model, api_key=api_key, base_url=(base_url or DEFAULT_BASE_URL))
-
     @property
     def requires_key(self) -> bool:
         return False
@@ -63,9 +58,7 @@ class OllamaProvider(LLMProvider):
             raise ProviderError("ai_model_missing", "This Ollama model runs in the cloud.")
 
     def _client(self, timeout: httpx.Timeout) -> httpx.AsyncClient:
-        url = self.base_url or DEFAULT_BASE_URL
-        # The proxy of a company network cannot reach this computer.
-        return httpx.AsyncClient(base_url=url, timeout=timeout, trust_env=not is_this_computer(url))
+        return httpx.AsyncClient(base_url=self.address, timeout=timeout, **self._http_options())
 
     async def _complete(self, system: str, user: str) -> str:
         payload = {
@@ -110,6 +103,7 @@ class OllamaProvider(LLMProvider):
 
         Ollama stops the download when this generator is closed.
         """
+        self._check_access()
         try:
             async with (
                 self._client(_PULL_TIMEOUT) as client,
@@ -146,6 +140,8 @@ def _context_size(text: str) -> int:
 def _translate(exc: httpx.HTTPError) -> ProviderError:
     if isinstance(exc, httpx.HTTPStatusError):
         status = exc.response.status_code
+        if is_redirect(status):
+            return ProviderError("ai_unreachable", "The address points to another server.")
         if status == 404:
             return ProviderError("ai_model_missing", "Ollama does not have this model.")
         # Too little memory, or a model that cannot chat.

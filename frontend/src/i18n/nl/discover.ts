@@ -58,7 +58,9 @@ const discover = {
   'discover.license.creativeCommon': 'Creative Commons',
   'discover.watch_title': '{title} bekijken op YouTube',
   'discover.save': 'Bewaren',
+  'discover.save_name': '{title} bewaren',
   'discover.more': 'Meer acties',
+  'discover.more_name': 'Meer acties voor {title}',
   'discover.hide': 'Verbergen',
   'discover.restore': 'Weer tonen',
   'discover.follow': 'Kanaal volgen',
@@ -75,7 +77,7 @@ const discover = {
 
   'discover.empty.key': 'Zie wat er nu populair is op YouTube',
   'discover.empty.key.text':
-    'Daarvoor heb je een gratis sleutel van YouTube nodig. We leggen stap voor stap uit hoe je die maakt. Clips maken van je eigen video’s kan ook zonder.',
+    'Daarvoor heb je een gratis YouTube-sleutel nodig. We leggen stap voor stap uit hoe je die maakt. Clips maken van je eigen video’s kan ook zonder.',
   'discover.own_file': 'Eigen video gebruiken',
   'discover.empty.saved': 'Nog niets bewaard',
   'discover.empty.saved.text':
@@ -101,6 +103,7 @@ const discover = {
   'discover.add.topic': 'Onderwerp toevoegen',
   'discover.add.channel': 'Kanaal volgen',
   'discover.add.popular': 'Lijst toevoegen',
+  'discover.already_there': '{name} staat er al.',
   'discover.paused': 'Gepauzeerd',
   'discover.pause': 'Pauzeren',
   'discover.pause_name': '{name} pauzeren',
