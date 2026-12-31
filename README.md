@@ -20,7 +20,7 @@ TrendKnip houdt een feed met populaire YouTube-video's bij, zoekt de sterkste mo
 
 | | macOS | Windows |
 |---|---|---|
-| Versie | macOS 13 of nieuwer | Windows 11, of Windows 10 22H2 |
+| Versie | macOS 14 of nieuwer | Windows 11, of Windows 10 22H2 |
 | Processor | Apple Silicon (M1 of nieuwer) | 64-bits Intel of AMD |
 | Installer | `.dmg` | `-setup.exe`, zonder beheerdersrechten |
 
@@ -30,7 +30,7 @@ Macs met een Intel-processor worden in versie 1 niet ondersteund. De reden staat
 
 - **Interface:** TypeScript en React
 - **Desktopschil:** Tauri 2
-- **Verwerking:** Python 3.12 met FastAPI, FFmpeg, faster-whisper en MediaPipe
+- **Verwerking:** Python 3.12 met FastAPI, FFmpeg, faster-whisper en ONNX Runtime
 - **Opslag:** SQLite, lokaal op je computer
 - **Publiceren:** Postiz, via de openbare API
 
@@ -77,7 +77,7 @@ Installers maken en een nieuwe versie uitbrengen staat in [docs/BOUWEN.md](docs/
 - [zhouxiaoka/autoclip](https://github.com/zhouxiaoka/autoclip) (MIT): voorbeeld voor de verpakking met Tauri
 - [Postiz](https://github.com/gitroomhq/postiz-app) (AGPL-3.0): publiceren, alleen via de API
 - [yt-dlp](https://github.com/yt-dlp/yt-dlp) (Unlicense): video's importeren, na het aanzetten van de importmodule
-- [FFmpeg](https://ffmpeg.org), [faster-whisper](https://github.com/SYSTRAN/faster-whisper) en [MediaPipe](https://pypi.org/project/mediapipe/)
+- [FFmpeg](https://ffmpeg.org), [faster-whisper](https://github.com/SYSTRAN/faster-whisper) en de gezichtsmodellen van [MediaPipe](https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker)
 
 ## Licentie
 

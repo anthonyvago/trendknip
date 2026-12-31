@@ -12,8 +12,11 @@ requires-python = ">=3.12,<3.13"
 
 # Versions are pinned with hashes in uv.lock. The installer build installs from
 # that lockfile, never from these ranges.
+# Name every package that trendknip imports itself, also when another one brings it
+# along (tests/test_packaging.py).
 dependencies = [
   "fastapi>=0.115",
+  "starlette>=0.40",
   "uvicorn>=0.32",
   "sse-starlette>=2.1",
   "python-multipart>=0.0.9",
@@ -23,14 +26,17 @@ dependencies = [
   # Windows has no time zone data of its own.
   "tzdata>=2025.2",
   "faster-whisper>=1.1",
-  "mediapipe>=1.0",
+  "ctranslate2>=4.5",
+  # Finds faces, with models of MediaPipe but without MediaPipe itself, and speech.
+  "onnxruntime>=1.23",
   "numpy>=1.26",
   "pysubs2>=1.7",
-  # Widths of letters, for the lines of captions. MediaPipe installs it already.
+  # Widths of letters, for the lines of captions.
   "fonttools>=4.50",
   "anthropic>=0.40",
   "openai>=1.55",
   "google-genai>=0.3",
+  "httpx2",  # its errors come out of google-genai
   # Visual C++ runtime. CTranslate2 and ONNX Runtime need it, and a clean Windows
   # installation does not have it.
   "msvc-runtime>=14.40; sys_platform == 'win32'",
@@ -50,6 +56,10 @@ dev = [
 packages = ["trendknip"]
 
 [tool.uv]
+# faster-whisper only needs PyAV to open files, which the app does with its own ffmpeg
+# program. See _stand_in_for_pyav in pipeline/engines/faster_whisper.py.
+exclude-dependencies = ["av"]
+
 # Resolve only for the platforms we build, test, and develop on.
 environments = [
   "sys_platform == 'darwin' and platform_machine == 'arm64'",
