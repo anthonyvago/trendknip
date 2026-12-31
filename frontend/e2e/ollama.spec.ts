@@ -115,9 +115,9 @@ test('checks the AI before the work starts, and can do without it once', async (
     general: { ai_notice_accepted: [`http://${HOME}:9`] },
   })
   await page.goto('/#/projects')
-  chooseFile(page, 'Lang verhaal.mp4')
+  chooseFile(page, 'Zonder AI.mp4')
   await page.getByRole('button', { name: 'Video toevoegen' }).click()
-  const dialog = page.getByRole('dialog', { name: 'Lang verhaal' })
+  const dialog = page.getByRole('dialog', { name: 'Zonder AI' })
   await expect(dialog.getByRole('alert')).toContainText(`Ollama op ${HOME}:9 antwoordt niet.`)
   await expect(dialog.getByRole('link', { name: 'Oplossen' })).toBeVisible()
   await dialog.getByRole('button', { name: 'Deze keer zonder AI' }).click()
@@ -147,9 +147,9 @@ test('tells what a slow AI is doing', async ({ page, request }) => {
     general: { ai_notice_accepted: [address] },
   })
   await page.goto('/#/projects')
-  chooseFile(page, 'Lang verhaal.mp4')
+  chooseFile(page, 'Trage AI.mp4')
   await page.getByRole('button', { name: 'Video toevoegen' }).click()
-  const dialog = page.getByRole('dialog', { name: 'Lang verhaal' })
+  const dialog = page.getByRole('dialog', { name: 'Trage AI' })
   await page.getByLabel('Het is mijn eigen video').check()
   await expect(dialog.getByRole('alert')).toHaveCount(0)
   await dialog.getByRole('button', { name: 'Highlights zoeken' }).click()

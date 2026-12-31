@@ -48,7 +48,7 @@ LEFT, RIGHT = 0.27, 0.70
 #: Files the tests can import, in the folder ``e2e`` of the data directory.
 IMPORTABLE = (
     *("Eerste gesprek", "no-speech", "Lang verhaal", "Weg ermee", "Naar de AI", "Even weg"),
-    "Van begin tot eind",
+    *("Van begin tot eind", "Zonder AI", "Trage AI"),
     *("Reeks 1", "Reeks 2", "Reeks 3", "Apart 1", "Apart 2"),
 )
 #: Not the video that any clips came from.
