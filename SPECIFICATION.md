@@ -640,7 +640,7 @@ The app never promises that a clip does well. It shows what a viewer notices fir
 |---|---|
 | Weak start | Something about the start is weak, whatever the score |
 | Strong | Score 75 or higher |
-| Good | Score 60 or higher |
+| Good | Score 65 or higher |
 | Fair | A lower score |
 | Your own choice | The user chose the part. There is no score. |
 
