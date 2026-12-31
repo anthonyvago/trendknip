@@ -392,7 +392,7 @@ class TestChooseFile:
         job = store.create_job(Job(id=new_id(), source_id=source_id, status="failed"))
         during = []
 
-        async def slow_copy(request: ImportRequest) -> Source:
+        async def slow_copy(request: ImportRequest, _progress: object) -> Source:
             post = functools.partial(asyncio.to_thread, client.post)
             create = await post("/api/jobs", json={"source_id": source_id})
             retry = await post(f"/api/jobs/{job.id}/retry")

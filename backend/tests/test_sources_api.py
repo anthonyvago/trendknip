@@ -22,6 +22,7 @@ from trendknip.db import publish_store, store
 from trendknip.db.models import Clip, Export, Job, Source, new_id
 from trendknip.db.publish_store import Publication
 from trendknip.importers import IMPORTERS, ImportRequest, adding, files, run_import
+from trendknip.importers.base import ProgressFn
 from trendknip.jobs import previews
 from trendknip.pipeline import ffmpeg
 from trendknip.security import TOKEN_HEADER
@@ -113,6 +114,38 @@ class TestImport:
         assert client.post("/api/sources/import", json=body).status_code == 201
         assert seen == [1.0]
         assert ask() is None
+
+    def test_a_copy_counts_as_work_and_stops_at_once(
+        self, client: TestClient, video: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        reached, go_on = threading.Event(), threading.Event()
+        steps: list[int] = []
+
+        def slow(original: Path, target: Path, progress: ProgressFn) -> None:
+            for step in range(100):
+                target.write_bytes(b"x" * step)
+                progress(step / 100)
+                steps.append(step)
+                if step == 2:
+                    reached.set()
+                    assert go_on.wait(10)
+
+        monkeypatch.setattr(files, "_copy", slow)
+        body = {"path": str(video), "import_id": "mine"}
+        with ThreadPoolExecutor(1) as pool:
+            answer = pool.submit(client.post, "/api/sources/import", json=body)
+            assert reached.wait(10)
+            assert client.get("/api/health").json()["work"] == ["import"]
+            assert client.get("/api/sources/importing/mine").json()["progress"] == 0.02
+            assert client.delete("/api/sources/importing/mine").status_code == 204
+            go_on.set()
+            stopped = answer.result(10)
+        assert (stopped.status_code, error_code(stopped)) == (409, "cancelled")
+        assert steps == [0, 1, 2]
+        assert client.get("/api/health").json()["work"] == []
+        assert client.get("/api/sources").json() == []
+        assert media_files_left() == []
+        assert client.delete("/api/sources/importing/mine").status_code == 204
 
     def test_never_says_where_the_copy_is(
         self, client: TestClient, video: Path, trendknip_home: Path

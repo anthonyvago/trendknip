@@ -112,6 +112,36 @@ test('copies several videos in one list, also on other screens, and asks once fo
   await expect(page.getByRole('region', { name: 'Transcript' })).toBeVisible()
 })
 
+test('skips one file or stops the whole list, and leaves nothing behind', async ({ page, request }) => {
+  const before = (await projectSources(request)).length
+  const held: (() => void)[] = []
+  const stopped: string[] = []
+  await page.route('**/api/sources/import', async (route) => {
+    await new Promise<void>((resolve) => held.push(resolve))
+    await route.fulfill({ status: 409, json: { detail: { code: 'cancelled', message: '' } } })
+  })
+  await page.route('**/api/sources/importing/*', (route) => {
+    if (route.request().method() === 'DELETE') {
+      stopped.push(route.request().url())
+      held.shift()?.()
+    }
+    return route.fulfill({ json: { progress: 0.4 } })
+  })
+  await page.goto('/#/projects')
+  page.once('dialog', (dialog) => void dialog.accept('/a/een.mp4|/a/twee.mp4|/a/drie.mp4'))
+  await page.getByRole('button', { name: 'Video toevoegen' }).click()
+  const status = page.getByRole('status').filter({ hasText: 'toevoegen:' })
+  await expect(status).toContainText('1 van 3 toevoegen: een.mp4')
+  await status.getByRole('button', { name: 'Deze overslaan' }).click()
+  await expect(status).toContainText('2 van 3 toevoegen: twee.mp4')
+  await status.getByRole('button', { name: 'Alles annuleren' }).click()
+  await expect(status).toHaveCount(0)
+  expect(stopped).toHaveLength(2)
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  expect(await projectSources(request)).toHaveLength(before)
+})
+
 test('asks for the right per video, and skips one', async ({ page }) => {
   await page.goto('/#/projects')
   page.once('dialog', (dialog) => void dialog.accept(['Apart 1.mp4', 'Apart 2.mp4'].map(filePath).join('|')))

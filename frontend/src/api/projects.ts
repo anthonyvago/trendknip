@@ -119,10 +119,15 @@ export const importSource = (path: string, options: { importId?: string; again: 
 export const importProgress = async (importId: string) =>
   (await request<{ progress: number | null }>('GET', `/api/sources/importing/${importId}`)).progress
 
-export function uploadSource(file: File, again: boolean) {
+export const cancelImport = (importId: string) =>
+  request<void>('DELETE', `/api/sources/importing/${importId}`)
+
+export const deleteSource = (id: string) => request<void>('DELETE', `/api/sources/${id}`)
+
+export function uploadSource(file: File, again: boolean, signal?: AbortSignal) {
   const form = new FormData()
   form.append('file', file)
-  return request<Source>('POST', `/api/sources/upload?again=${again}`, form)
+  return request<Source>('POST', `/api/sources/upload?again=${again}`, form, signal)
 }
 
 export const attachSubtitles = (sourceId: string, path: string) =>
@@ -151,7 +156,7 @@ function useProjectMutation<Input, Output>(run: (input: Input) => Promise<Output
 }
 
 export const useDeleteSource = () =>
-  useProjectMutation((id: string) => request<void>('DELETE', `/api/sources/${id}`))
+  useProjectMutation(deleteSource)
 
 export const usePutFirst = () =>
   useProjectMutation((id: string) => request<Job>('POST', `/api/jobs/${id}/first`))

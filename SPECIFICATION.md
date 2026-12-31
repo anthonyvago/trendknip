@@ -294,7 +294,7 @@ trendknip/
 Closing the window, **Quit** in the system tray, and Cmd+Q on a Mac all follow the same rule:
 
 - Nothing is running: the app closes at once.
-- An analysis, export, model download, update of yt-dlp, or post is running, or a recording of the user is being written down: the app says what is running and what happens to it, and offers **Keep working in the background**, **Close anyway** and **Cancel**. An analysis resumes by itself at the next start. An export stops, and the user has to start it again.
+- A video is being added or still waits for that, an analysis, export, model download, update of yt-dlp, or post is running, or a recording of the user is being written down: the app says what is running and what happens to it, and offers **Keep working in the background**, **Close anyway** and **Cancel**. An analysis resumes by itself at the next start. An export stops, and the user has to start it again.
 - **Keep working in the background** hides the window and shows the icon in the system tray. The app closes by itself once the work is done, unless the user opened the window again. If the backend stops for good before that, the window comes back with the error.
 - With "Stay active in the background" on, closing the window only hides it, without a question. Quitting from the tray does ask.
 - The shell gives the interface 5 seconds to react. If the interface or the backend does not answer, the app closes anyway, so nobody gets stuck.

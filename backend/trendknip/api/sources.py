@@ -32,7 +32,7 @@ log = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/sources", tags=["sources"])
 
-IMPORT_STATUS = {"unsupported_format": 415}
+IMPORT_STATUS = {"unsupported_format": 415, "cancelled": 409}
 
 
 class ImportIn(PathIn):
@@ -74,6 +74,12 @@ async def get_import(import_id: str) -> ImportProgressOut:
     return ImportProgressOut(progress=adding.progress_of(import_id))
 
 
+@router.delete("/importing/{import_id}", status_code=204)
+async def cancel_import(import_id: str) -> None:
+    """Stop a copy. The request that started it then answers with ``cancelled``."""
+    adding.cancel(import_id)
+
+
 @router.get("/{source_id}")
 async def get_source(source_id: str) -> SourceOut:
     return SourceOut.of(await _get(source_id))
@@ -86,7 +92,7 @@ async def import_file(payload: ImportIn) -> SourceOut:
     if not payload.again:
         await asyncio.to_thread(_refuse_known, path, path.name)
     try:
-        with adding.reporting(payload.import_id) as progress:
+        with adding.copying(payload.import_id) as progress:
             return SourceOut.of(await run_import(ImportRequest(path=path), progress))
     except ImportFailed as exc:
         raise import_error(exc) from exc
@@ -115,7 +121,7 @@ async def upload_file(request: Request, again: bool = False) -> SourceOut:
     size = request.headers.get("content-length", "")
     expected = int(size) if size.isdigit() else 0
     try:
-        with staging_folder() as staging:
+        with adding.copying(), staging_folder() as staging:
             check_space(staging, expected)
             received = staging / "upload"
             filename = await receive_file(request, received)

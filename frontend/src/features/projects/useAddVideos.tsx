@@ -11,12 +11,15 @@ import {
 
 import { ApiError } from '../../api/client'
 import {
+  cancelImport,
+  deleteSource,
   importProgress,
   importSource,
   uploadSource,
   useRefreshProjects,
   type Source,
 } from '../../api/projects'
+import { setLocalWork } from '../../api/system'
 
 /** A path from the desktop app, or a file dropped in a browser, which has no path. */
 export type VideoFile = string | File
@@ -26,6 +29,25 @@ const nameOf = (file: VideoFile) =>
 
 /** Navigation state that asks the projects screen to let the user choose a video at once. */
 export const ADD_VIDEO = 'add-video'
+
+let videoWanted = false
+
+/**
+ * The same question, for the end of the first start. Not in the navigation, because the
+ * router applies that with a low priority: on a busy computer the app itself appears first,
+ * and then the question was lost.
+ */
+export const wantVideo = (wanted: boolean) => {
+  videoWanted = wanted
+}
+export const isVideoWanted = () => videoWanted
+
+/** Whether to open the file window now. Asks only once. */
+export function takeWantedVideo(): boolean {
+  const wanted = videoWanted
+  videoWanted = false
+  return wanted
+}
 
 interface Item {
   id: string
@@ -50,11 +72,14 @@ interface Adding {
   total: number
   /** Null when it is not known. */
   progress: number | null
+  cancelling: boolean
 }
 
 interface AddVideos {
   add: (files: VideoFile[], again?: boolean) => void
   adding: Adding | null
+  /** Stop the file that is being copied, or the whole list. */
+  cancel: (all: boolean) => void
   notAdded: NotAdded[]
   dismiss: (id: string) => void
   /** Videos that arrived together and still need an answer about their rights. */
@@ -90,6 +115,9 @@ export function AddVideosProvider({ children }: { children: ReactNode }) {
   const busy = useRef(false)
   const [current, setCurrent] = useState<(Item & { number: number }) | null>(null)
   const [total, setTotal] = useState(0)
+  /** The file the user stopped. */
+  const [cancelled, setCancelled] = useState<string | null>(null)
+  const stop = useRef<(() => void) | null>(null)
   const [notAdded, setNotAdded] = useState<NotAdded[]>([])
   const [arrived, setArrived] = useState<Source[][]>([])
 
@@ -111,19 +139,30 @@ export function AddVideosProvider({ children }: { children: ReactNode }) {
       const { id, file, again } = item
       number++
       setCurrent({ ...item, number })
+      const upload = new AbortController()
+      let stopped = false
+      stop.current = () => {
+        stopped = true
+        setCancelled(id)
+        if (typeof file === 'string') void cancelImport(id).catch(() => undefined)
+        else upload.abort()
+      }
       try {
-        added.push(
-          await (typeof file === 'string'
-            ? importSource(file, { importId: id, again })
-            : uploadSource(file, again)),
-        )
+        const source = await (typeof file === 'string'
+          ? importSource(file, { importId: id, again })
+          : uploadSource(file, again, upload.signal))
+        // It was ready just before the backend heard that it had to stop.
+        if (stopped) await deleteSource(source.id)
+        else added.push(source)
         // Shown at once: the rest of the list can take long.
         void refresh()
       } catch (error) {
+        if (stopped) continue
         const problem = { id, file, name: nameOf(file), error, known: knownAs(error) }
         setNotAdded((others) => [...others, problem])
       }
     }
+    stop.current = null
     await refresh()
     busy.current = false
     setCurrent(null)
@@ -131,6 +170,7 @@ export function AddVideosProvider({ children }: { children: ReactNode }) {
     if (added.length) setArrived((batches) => [...batches, added])
     // Something can have joined during the last refresh.
     if (waiting.current.length) void work()
+    else setLocalWork('import', false)
   }, [refresh])
 
   const add = useCallback(
@@ -139,10 +179,16 @@ export function AddVideosProvider({ children }: { children: ReactNode }) {
       if (!busy.current) setNotAdded([])
       waiting.current.push(...files.map((file) => ({ id: newId(), file, again })))
       setTotal((count) => count + files.length)
+      // The app must not close between two files, when the backend has nothing to do.
+      setLocalWork('import', true)
       void work()
     },
     [work],
   )
+  const cancel = useCallback((all: boolean) => {
+    if (all) waiting.current = []
+    stop.current?.()
+  }, [])
   const dismiss = useCallback(
     (id: string) => setNotAdded((others) => others.filter((item) => item.id !== id)),
     [],
@@ -157,13 +203,15 @@ export function AddVideosProvider({ children }: { children: ReactNode }) {
         number: current.number,
         total: Math.max(total, current.number),
         progress: progress ?? null,
+        cancelling: cancelled === current.id,
       },
+      cancel,
       notAdded,
       dismiss,
       arrived: arrived[0] ?? null,
       answered,
     }),
-    [add, current, total, progress, notAdded, dismiss, arrived, answered],
+    [add, current, total, progress, cancelled, cancel, notAdded, dismiss, arrived, answered],
   )
   return <Context.Provider value={value}>{children}</Context.Provider>
 }

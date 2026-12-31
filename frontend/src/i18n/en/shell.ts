@@ -11,6 +11,8 @@ const shell: Record<keyof typeof nl, string> = {
 
   'close.title': 'TrendKnip is still working',
   'close.intro': 'If you close the app now:',
+  'close.work.import':
+    'Adding videos stops. You have to add what is not copied yet again later. Your own files stay.',
   'close.work.analysis':
     'Processing your video stops. It continues by itself when you open the app again.',
   'close.work.export': 'Exporting stops. You have to start it again yourself later.',
@@ -80,6 +82,7 @@ const shell: Record<keyof typeof nl, string> = {
   'updates.doNotWait': 'Do not install by itself',
   'updates.unknownWork':
     'We could not tell whether TrendKnip is still busy, so nothing was installed. Try again in a moment.',
+  'updates.work.import': 'Adding videos',
   'updates.work.analysis': 'Finding highlights in your videos',
   'updates.work.export': 'Exporting clips',
   'updates.work.voice': 'Writing down what you said',
