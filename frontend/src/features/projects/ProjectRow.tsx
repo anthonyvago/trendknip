@@ -1,16 +1,17 @@
 import { Link } from 'react-router-dom'
 
-import { isActive, useCancelJob, type Job, type Source } from '../../api/projects'
+import { isActive, useCancelJob, usePutFirst, type Job, type Source } from '../../api/projects'
 import { formatDateTime, formatDuration } from '../../app/format'
 import { useFocusAfterChange } from '../../app/useFocusAfterChange'
 import { Button, ProgressBar, useErrorText } from '../../components/ui'
 import { useI18n } from '../../i18n'
 import { Thumbnail } from './Thumbnail'
-import { useJobProgress } from './useJobProgress'
+import { useWaitText } from './useWaitText'
 
 export function ProjectRow({
   source,
   jobs,
+  canGoFirst,
   onStart,
   onAgain,
   onDelete,
@@ -18,12 +19,15 @@ export function ProjectRow({
   source: Source
   /** Its analyses, the latest first. */
   jobs: Job[]
+  /** Other videos are being worked on too, so the order matters. */
+  canGoFirst: boolean
   onStart: () => void
   onAgain: () => void
   onDelete: () => void
 }) {
   const { t, language } = useI18n()
   const cancel = useCancelJob()
+  const first = usePutFirst()
   const focus = useFocusAfterChange<HTMLLIElement>()
   const job = jobs[0]
 
@@ -72,6 +76,18 @@ export function ProjectRow({
             {t('projects.again.short')}
           </Button>
         )}
+        {job?.status === 'queued' && canGoFirst && (
+          <Button
+            variant="quiet"
+            busy={first.isPending || job.is_first}
+            onClick={() => first.mutate(job.id)}
+            aria-label={t(job.is_first ? 'projects.first.is.label' : 'projects.first.label', {
+              title: source.title,
+            })}
+          >
+            {t(job.is_first ? 'projects.first.is' : 'projects.first')}
+          </Button>
+        )}
         {job && isActive(job) ? (
           <Button
             variant="quiet"
@@ -98,14 +114,18 @@ export function ProjectRow({
 function JobStatus({ job }: { job: Job }) {
   const { t } = useI18n()
   const text = useErrorText()
-  const { stage, overall } = useJobProgress(job)
+  const waitText = useWaitText()
 
-  if (job.status === 'running') {
-    const label = stage ? t(`projects.stage.${stage}`) : t('projects.starting')
+  if (isActive(job)) {
+    const stage = job.current_stage
+    const waiting = job.status === 'queued'
+    const working = stage ? t(`projects.stage.${stage}`) : t('projects.starting')
+    const label = waiting ? waitText(stage, job) : working
     return (
       <div className="grid max-w-sm gap-1.5">
-        <p>{label}</p>
-        <ProgressBar value={overall} label={label} />
+        <p className={waiting ? 'text-muted' : ''}>{label}</p>
+        {/* A bar that stands still at the start says nothing. */}
+        {(!waiting || job.progress > 0) && <ProgressBar value={job.progress} label={label} />}
       </div>
     )
   }
@@ -122,9 +142,5 @@ function JobStatus({ job }: { job: Job }) {
   if (job.status === 'failed') {
     return <p className="line-clamp-2 text-bad">{text(job.error_code)}</p>
   }
-  return (
-    <p className="text-muted">
-      {t(job.status === 'queued' ? 'projects.queued' : 'projects.cancelled')}
-    </p>
-  )
+  return <p className="text-muted">{t('projects.cancelled')}</p>
 }

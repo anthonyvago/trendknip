@@ -11,7 +11,21 @@ const projects = {
     'Kies een video of geluidsbestand van je computer, of sleep het naar dit venster. Daarna zoekt de app de highlights.',
 
   'projects.new': 'Klaar om highlights te zoeken',
-  'projects.queued': 'In de wachtrij',
+  'projects.queued': 'Wacht op zijn beurt',
+  'projects.waiting.download': 'Wacht op zijn beurt om te downloaden',
+  'projects.waiting.prepare': 'Wacht op zijn beurt om voor te bereiden',
+  'projects.waiting.transcribe': 'Wacht op de spraakherkenning',
+  'projects.waiting.highlights': 'Wacht op de AI',
+  'projects.waiting.reframe': 'Wacht op zijn beurt om te kadreren',
+  'projects.waiting.captions': 'Wacht op zijn beurt om te ondertitelen',
+  'projects.waiting.youtube':
+    'YouTube weigerde net een video. De app probeert het om {time} weer.',
+  'projects.waiting.website':
+    'Deze website weigerde net een video. De app probeert het om {time} weer.',
+  'projects.first': 'Eerst doen',
+  'projects.first.label': '{title} eerst doen',
+  'projects.first.is': 'Is als eerste',
+  'projects.first.is.label': '{title} is als eerste aan de beurt',
   'projects.starting': 'Wordt gestart',
   'projects.cancelled': 'Geannuleerd',
   'projects.clips': '{count} clips',
@@ -50,7 +64,7 @@ const projects = {
   'projects.stage.done': 'afgerond',
   'projects.stage.model': 'Het spraakmodel wordt eerst gedownload. Dat hoeft maar één keer.',
   'projects.queued.help':
-    'Er loopt nog een andere video. Deze begint vanzelf zodra die klaar is.',
+    "De app is ook met andere video's bezig. Deze gaat vanzelf verder.",
   'projects.running.help':
     'Je kunt intussen iets anders doen. Als de clips klaar zijn, verschijnen ze hier.',
   'projects.cancelled.help':
@@ -82,7 +96,7 @@ const projects = {
   'projects.analyses': 'Analyses van deze video',
   'projects.analyses.ai': 'Met {name}',
   'projects.analyses.count': '{count} analyses',
-  'projects.state.queued': 'in de wachtrij',
+  'projects.state.queued': 'wacht',
   'projects.state.running': 'bezig',
   'projects.state.failed': 'mislukt',
   'projects.state.cancelled': 'geannuleerd',
