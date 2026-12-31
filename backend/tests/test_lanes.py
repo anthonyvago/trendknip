@@ -9,8 +9,9 @@ from collections.abc import Callable, Iterator
 import pytest
 
 from trendknip import disk
+from trendknip.db.models import Source
 from trendknip.errors import JobCancelled
-from trendknip.importers import refusals
+from trendknip.importers import refusals, website_of
 from trendknip.importers.ytdlp_engine import InUse
 from trendknip.jobs import lanes as lanes_module
 from trendknip.jobs.lanes import COMPUTER, NOTHING, PREPARE, Lanes, Need, ask_server, download_from
@@ -231,9 +232,25 @@ def drive(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
 def test_room_that_others_still_need(tmp_path, drive: None) -> None:
     with disk.promise(tmp_path / "not there yet", 600) as first:
         assert disk.free(tmp_path) == 400
-        assert disk.free(tmp_path, besides=first) == 1000
-        with disk.promise(tmp_path, 300):
+        with disk.promise(tmp_path, 300) as second:
+            # Earlier work goes first. Otherwise two that start together both give up.
+            assert disk.free(tmp_path, before=first) == 1000
+            assert disk.free(tmp_path, before=second) == 400
             assert disk.free(tmp_path) == 100
             first.left = 100  # most of it is on the disk now
             assert disk.free(tmp_path) == 600
     assert disk.free(tmp_path) == 1000
+
+
+@pytest.mark.parametrize(
+    ("url", "website"),
+    [
+        ("https://m.example.com/1", "example.com"),
+        ("https://93.184.216.34/v.mp4", "93.184.216.34"),
+        ("https://8.8.216.34/v.mp4", "8.8.216.34"),
+        ("https://[2606:4700::1111]/v.mp4", "2606:4700::1111"),
+    ],
+)
+def test_the_name_of_a_website(url: str, website: str) -> None:
+    source = Source(id="s", type="youtube", path="", title="", url=url)
+    assert website_of(source) == website

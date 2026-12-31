@@ -8,6 +8,8 @@ attempt. The user can then choose a file, and everything already known stays.
 from __future__ import annotations
 
 import asyncio
+import contextlib
+import ipaddress
 import logging
 import os
 import shutil
@@ -46,6 +48,8 @@ def website_of(source: Source) -> str:
     if source.video_id:
         return YOUTUBE
     host = urlsplit(source.url or "").hostname or ""
+    with contextlib.suppress(ValueError):
+        return str(ipaddress.ip_address(host))
     return ".".join(host.rstrip(".").split(".")[-2:])
 
 
@@ -109,7 +113,7 @@ async def _download(source: Source, url: str, progress: ProgressFn) -> Source:
                 library=await asyncio.to_thread(versions.library),
                 on_progress=report,
                 on_size=known,
-                promised_bytes=disk.promised(partial, besides=room),
+                promised_bytes=disk.promised(partial, before=room),
                 url=url,
                 website=source.video_id is None,
                 video_id=source.video_id,

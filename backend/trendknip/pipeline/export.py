@@ -234,10 +234,11 @@ def export_clip(
     """
     work_dir.mkdir(parents=True, exist_ok=True)
     _prepare_directory(request.directory)
-    _check_space(request, work_dir)
     try:
         needed = expected_bytes(request.duration_s)
         with disk.promise(work_dir, needed) as room:
+            # After the promise, so a download that starts now counts with this export.
+            _check_space(request, work_dir, room)
 
             def report(fraction: float) -> None:
                 room.left = int(needed * (1 - fraction))
@@ -275,9 +276,9 @@ def expected_bytes(duration_s: float) -> int:
     return round(duration_s * BYTES_PER_SECOND)
 
 
-def _check_space(request: ExportRequest, work_dir: Path) -> None:
+def _check_space(request: ExportRequest, work_dir: Path, room: disk.Promise) -> None:
     needed = expected_bytes(request.duration_s)
-    if any(disk.free(place) < needed for place in (work_dir, request.directory)):
+    if any(disk.free(place, before=room) < needed for place in (work_dir, request.directory)):
         raise ExportError("disk_full", "There is not enough free disk space for this clip.")
 
 
