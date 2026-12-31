@@ -11,6 +11,7 @@ Versie van 31 december 2026. De [Engelse versie](PRIVACY.md) is de hoofdversie.
 - Ook de onderdelen van andere makers in de app sturen geen gebruiksgegevens. Zie [Onderdelen van andere makers](#onderdelen-van-andere-makers).
 - Je video's blijven op je computer, tot je een clip via Postiz verstuurt.
 - Kies je een AI-dienst, dan gaat de tekst van wat er wordt gezegd naar die dienst, met wat je invulde over je kanaal en je wensen. Beeld en geluid gaan niet mee.
+- Bij een video uit een opdracht gaan je opdracht, je wensen, de namen van je figuren en de verhalen van de andere video’s van die opdracht naar de AI die je koos. De stem van je systeem leest het verhaal voor op je eigen computer.
 - De app zoekt gezichten om mensen in beeld te houden. Hij herkent niet wie iemand is.
 
 ## TrendKnip gebruikt YouTube
@@ -26,6 +27,7 @@ De app vraagt geen toegang tot je Google- of YouTube-account. Hij gebruikt allee
 | Kopieën van je video's | Clips maken | Tot je het project verwijdert. Heb je een clip geëxporteerd, dan verwijdert de app de kopie eerder: als je de video 14 dagen niet hebt gebruikt. De video kiezen of ophalen, een analyse en een export tellen als gebruik. Je kunt dit wijzigen bij **Instellingen**, **Importeren**. |
 | Transcript, clips, titels en posities van het kader | Bewerken | Tot je het project verwijdert |
 | Geëxporteerde clips | Voor jou | Tot je ze zelf verwijdert |
+| Opdrachten, verhalen, stemmen en beelden van video’s uit een opdracht | De video maken en weer veranderen | Tot je de opdracht verwijdert. Het project met de clips blijft dan staan |
 | Opnamen van je eigen stem, en de tekst van wat je zegt | In een clip zetten, met ondertitels | Tot je het project verwijdert. Een opname die in geen enkele clip zit, verdwijnt bij de volgende start van de app, zodra die een dag oud is. |
 | Een kopie van je logo | In je clips zetten | Tot je het weghaalt of vervangt |
 | Je keuze per video: welk recht je hebt, je notitie, de bronvermelding en wat je zelf toevoegt | Terugzien waarom je de video mocht gebruiken | Tot je het project verwijdert |

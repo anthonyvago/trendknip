@@ -11,6 +11,7 @@ Version of 31 December 2026. [Nederlandse versie](PRIVACY.nl.md)
 - The components from other makers in the app send no usage data either. See [Components from other makers](#components-from-other-makers).
 - Your videos stay on your computer until you send a clip through Postiz.
 - If you choose an AI service, the text of what is said goes to that service, together with what you filled in about your channel and your wishes. Picture and sound do not.
+- For a video from a prompt, your prompt, your wishes, the names of your characters, and the stories of the other videos of that prompt go to the AI that you chose. The voice of your system reads the story on your own computer.
 - The app looks for faces to keep people in the frame. It does not recognise who someone is.
 
 ## TrendKnip uses YouTube
@@ -26,6 +27,7 @@ The app does not ask for access to your Google or YouTube account. It only uses 
 | Copies of your videos | To make clips | Until you delete the project. Once you have exported a clip, the app deletes the copy earlier: when you have not used the video for 14 days. Choosing or fetching the video, an analysis, and an export all count as use. You can change this under **Settings**, **Importing**. |
 | Transcript, clips, titles, and positions of the frame | To edit | Until you delete the project |
 | Exported clips | For you | Until you delete them yourself |
+| Prompts, stories, voices, and pictures of videos from a prompt | Making the video and changing it later | Until you delete the prompt. The project with the clips stays |
 | Recordings of your own voice, and the text of what you say | To put them in a clip, with captions | Until you delete the project. A recording that no clip uses goes at the next start of the app, once it is a day old. |
 | A copy of your logo | To put it in your clips | Until you remove or replace it |
 | Your choice per video: the right you have, your note, the credit, and what you add yourself | To look up why you were allowed to use the video | Until you delete the project |
