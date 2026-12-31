@@ -52,6 +52,7 @@ export function RunningWork() {
     },
     framing > 0 && {
       key: 'framing',
+      to: '/projects',
       text: t('projects.work.framing', { count: framing }),
       short: null,
       bar: undefined,

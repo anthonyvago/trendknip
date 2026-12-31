@@ -15,7 +15,7 @@ import numpy as np
 from ...importers.base import ImportFailed
 from ...importers.files import ACCEPTED_FORMATS
 from ...pipeline import ffmpeg
-from ...pipeline.reframe.scenes import detect_shots
+from ...pipeline.reframe.scenes import CUT_FILTER, cuts_in, split_at_cuts
 
 VIDEO_SUFFIXES = (".mp4", ".mov", ".mkv", ".webm", ".m4v")
 PICTURE_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif")
@@ -143,7 +143,7 @@ def _shot_length(file: Path, duration_s: float) -> float | None:
     shots, seen = 0, 0.0
     for start, end in parts:
         try:
-            shots += len(detect_shots(file, start_s=start, end_s=end))
+            shots += _count_shots(file, start, end)
             seen += end - start
         except ffmpeg.FFmpegError:
             continue
@@ -194,3 +194,14 @@ def sheet(pictures: list[np.ndarray]) -> np.ndarray:
     width = min(picture.shape[1] for picture in chosen)
     a, b, c, d = (picture[:height, :width] for picture in chosen)
     return np.concatenate([np.concatenate([a, b], axis=1), np.concatenate([c, d], axis=1)])
+
+
+def _count_shots(file: Path, start_s: float, end_s: float) -> int:
+    messages = ffmpeg.run(
+        [
+            *("-ss", f"{start_s:.4f}", "-t", f"{end_s - start_s:.4f}", "-i", str(file)),
+            *("-map", ffmpeg.MAIN_PICTURE, "-vf", CUT_FILTER, "-f", "null", "-"),
+        ],
+        log_level="info",
+    )
+    return len(split_at_cuts(cuts_in(messages), end_s - start_s))
