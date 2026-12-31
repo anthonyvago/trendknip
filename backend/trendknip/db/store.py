@@ -406,14 +406,17 @@ def upsert_clip_edit(edit: ClipEdit) -> ClipEdit:
         conn.execute(
             """
             INSERT INTO clip_edits (clip_id, edited_words_json, caption_style, ratio,
-                                    caption_position, framing_json, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+                                    caption_position, framing_json, pauses, kept_pauses_json,
+                                    updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(clip_id) DO UPDATE SET
                 edited_words_json = excluded.edited_words_json,
                 caption_style = excluded.caption_style,
                 ratio = excluded.ratio,
                 caption_position = excluded.caption_position,
                 framing_json = excluded.framing_json,
+                pauses = excluded.pauses,
+                kept_pauses_json = excluded.kept_pauses_json,
                 updated_at = excluded.updated_at
             """,
             (
@@ -423,6 +426,8 @@ def upsert_clip_edit(edit: ClipEdit) -> ClipEdit:
                 edit.ratio,
                 edit.caption_position,
                 json.dumps(asdict(edit.framing)),
+                edit.pauses,
+                json.dumps(edit.kept_pauses),
                 utcnow(),
             ),
         )

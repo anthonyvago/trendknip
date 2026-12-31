@@ -18,6 +18,7 @@ SourceType = Literal["youtube", "upload"]
 JobStatus = Literal["queued", "running", "failed", "done", "cancelled"]
 ClipStatus = Literal["candidate", "kept", "discarded", "exported"]
 FileState = Literal["present", "pending", "removed"]
+PauseMode = Literal["keep", "long", "all"]
 FramingMode = Literal["auto", "center", "manual", "fit"]
 
 
@@ -218,6 +219,10 @@ class ClipEdit:
     #: Distance from the bottom, 0..1. None uses the position of the style.
     caption_position: float | None = None
     framing: Framing = field(default_factory=Framing)
+    #: Which pauses are cut out, and which of those stay after all: each by the index of
+    #: the word after it.
+    pauses: PauseMode = "keep"
+    kept_pauses: list[int] = field(default_factory=list)
     updated_at: str = field(default_factory=utcnow)
 
     @classmethod
@@ -230,6 +235,8 @@ class ClipEdit:
             ratio=row["ratio"],
             caption_position=row["caption_position"],
             framing=Framing(**json.loads(row["framing_json"])),
+            pauses=row["pauses"],
+            kept_pauses=json.loads(row["kept_pauses_json"]),
             updated_at=row["updated_at"],
         )
 

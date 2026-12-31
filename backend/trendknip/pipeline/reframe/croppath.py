@@ -236,11 +236,16 @@ class _Piece:
 
     def __str__(self) -> str:
         if not self.slope:
-            return f"{self.base:.2f}"
+            return f"{self.base:.4f}"
         return f"({self.base:.2f}+{self.slope:.6f}*(t-{self.origin:.4f}))"
 
 
-def _expression(pieces: list[_Piece]) -> str:
+def step_expression(steps: list[tuple[float, float]], *, variable: str = "t") -> str:
+    """A value that changes at the given times: ``(from when, value)``, in order."""
+    return _expression([_Piece(start, value) for start, value in steps], variable)
+
+
+def _expression(pieces: list[_Piece], variable: str = "t") -> str:
     """Choose the piece for time ``t``.
 
     A balanced tree, because ffmpeg refuses expressions nested deeper than 100 levels.
@@ -249,7 +254,8 @@ def _expression(pieces: list[_Piece]) -> str:
         return str(pieces[0])
     middle = len(pieces) // 2
     left, right = pieces[:middle], pieces[middle:]
-    return f"if(lt(t,{right[0].start:.4f}),{_expression(left)},{_expression(right)})"
+    first, rest = _expression(left, variable), _expression(right, variable)
+    return f"if(lt({variable},{right[0].start:.4f}),{first},{rest})"
 
 
 def position_expression(path: CropPath, axis: str, *, scale: float = 1.0) -> str:

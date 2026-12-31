@@ -16,14 +16,14 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field, replace
 from datetime import date
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 from .. import paths
 from ..config import ExportSettings
 from ..config import load as load_settings
 from ..db import store
 from ..db.models import Clip, ClipEdit, Export, Source, new_id
-from ..pipeline import editing, export, ffmpeg, filenames
+from ..pipeline import editing, export, ffmpeg, filenames, pauses
 from ..pipeline.captions import CaptionStyle, get_style
 from ..pipeline.framing import crop_path_for, framing_used
 from ..pipeline.transcript import Transcript
@@ -207,8 +207,7 @@ def _render(task: ExportTask, work_dir: Path) -> Export:
             source=Path(source.path),
             directory=_directory(order.settings),
             name=_name(order),
-            start_s=clip.start_s,
-            end_s=clip.end_s,
+            timeline=pauses.timeline_of(clip, edit),
             crop_path=crop_path,
             words=editing.caption_words(transcript, clip, edit.word_edits),
             style=order.style,
@@ -275,7 +274,7 @@ def fingerprint(clip: Clip, edit: ClipEdit, style: CaptionStyle, loudness_lufs: 
     Includes the fields of the style, because the user can change their own styles.
     Corrections outside the range of the clip make no difference.
     """
-    look = {
+    look: dict[str, Any] = {
         "range": [clip.start_s, clip.end_s, clip.start_word, clip.end_word],
         "words": sorted(
             item for item in edit.word_edits.items() if clip.start_word <= item[0] <= clip.end_word
@@ -286,6 +285,10 @@ def fingerprint(clip: Clip, edit: ClipEdit, style: CaptionStyle, loudness_lufs: 
         "loudness": float(loudness_lufs),
         "framing": asdict(edit.framing) if edit.framing.mode == "manual" else edit.framing.mode,
     }
+    # Left out otherwise, so exports from before this choice stay current.
+    if edit.pauses != "keep":
+        kept = [word for word in edit.kept_pauses if clip.start_word < word <= clip.end_word]
+        look["pauses"] = [pauses.VERSION, edit.pauses, kept]
     return hashlib.sha256(json.dumps(look, sort_keys=True).encode()).hexdigest()
 
 
