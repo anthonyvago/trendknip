@@ -481,7 +481,10 @@ interface CreationOptions {
   voice: { kind: 'computer'; id: string; speed: number }   // id: of CreateChoices.voices. speed: 0.8..1.3
        | { kind: 'own' }                   // the user records or chooses a file per video
   pictures: string[]                       // sources that may be used, the most wanted first. 'drawn' is always the last resort
-  sound: 'none' | 'soft' }                 // soft: quiet sound under the voice, made by the app
+  sound: 'none' | 'soft'                   // soft: quiet sound under the voice, made by the app
+  look: Look | null                        // null: the app chooses, another one for every video
+  characters: Character[]                  // 0..4, the main character first. Empty: the app chooses
+  inspirations: string[] }                 // what the look was made from, see "Looks"
 
 type CreationStatus = 'working' | 'asks' | 'done' | 'cancelled'      // asks: waits for the answer about the costs
 interface Creation { id: string; prompt: string; plan: Plan; options: CreationOptions; status: CreationStatus
@@ -552,3 +555,45 @@ The project of a creation is a normal source and job. `Source.type` and `Rights.
 A source can deliver a file that is not of the app: the original of the user, or a shared copy. The app only reads it. When it has moved or was changed later, the finished video stays as it is. Only making that scene again needs it: then the scene gets another picture, or, when the user had chosen it, the video fails with `picture_missing`.
 
 **Sources of pictures** are classes in `backend/trendknip/create/pictures/`, see `base.py` there: `id`, `state()`, `estimate(wishes)`, `find(wish, used)`, `fetch(picture, folder)`. The core asks the sources of `options.pictures` in order, then `drawn`. It places what it gets in 1080 × 1920 with slow movement for a still, and never puts text in it.
+
+## Looks, characters, and inspiration
+
+A look says how the videos of a creation look, in words and colours that the drawn scenes can use. It holds no picture and no text of the example it was made from. The shapes are in `backend/trendknip/create/look.py` and `frontend/src/api/look.ts`.
+
+```ts
+type Colour = string                       // "#rrggbb", small letters
+interface Look { id: string; name: string
+  palette: { sky: Colour; horizon: Colour  // high up, and near the horizon. Indoors the walls
+             ground: Colour; light: Colour // light: the sun, lamps, windows
+             accents: Colour[] }           // 1..6, for clothes, roofs, blocks, and signs, the most important first
+  light: 'day' | 'evening' | 'night'; weather: 'clear' | 'rain' | 'snow'
+  mood: 'calm' | 'happy' | 'tense' | 'sad' | 'mysterious' | 'exciting'
+  places: ('course' | 'town' | 'street' | 'forest' | 'hills' | 'room' | 'corridor' | 'sea' | 'space')[]   // 0..4, the best first
+  camera: { height: 'low' | 'normal' | 'high'; distance: 'near' | 'normal' | 'far'; pace: number }        // pace: 0.6..1.6
+  shot_s: number | null                    // 1..15, how long a picture stays. null: as the story needs it
+  captions: 'top' | 'middle' | 'bottom' | null   // null: as in the settings
+  tone: 'funny' | 'scary' | 'warm' | 'epic' | 'calm' | 'factual' | null          // for the AI that writes
+  words: string }                          // the look in one English sentence, for an AI that makes pictures
+interface Character { id: string; name: string   // name: what the user calls it, never read from an example
+  skin: Colour; head: 'none' | 'short' | 'long' | 'curly' | 'ponytail' | 'cap' | 'beanie' | 'hood'; hair_colour: Colour
+  face: 'plain' | 'smile' | 'glasses' | 'freckles'
+  jacket: Colour; trousers: Colour; shoes: Colour; bag: Colour | null
+  size: number }                           // 0.8..1.15
+interface Inspiration { id: string; kind: 'link' | 'video' | 'picture' | 'text'; name: string; url: string | null
+  status: 'reading' | 'ready' | 'failed'; error_code: string | null
+  limited: boolean                         // only the title and the pictures of a link were used, not the video itself
+  seen_by_ai: boolean                      // an AI that can see looked at it as well
+  thumbnails: string[] }                   // signed: small copies of what was looked at
+```
+
+| Route | Purpose |
+|---|---|
+| `POST /create/inspiration` `{url}`, `{path}`, or `{text}` → `201 Inspiration` | Starts reading an example. Several at once are several calls. Poll while the status is `reading`. `409 ai_notice_required` `{provider, server, about: 'pictures'}`: pictures would go to a server for which the user agreed to text only; send `{pictures_to_ai: false}` to go on without that. An AI that cannot see is not asked at all |
+| `POST /create/inspiration/upload?pictures_to_ai=` (multipart `file`) → `201 Inspiration` | The same for a dropped or pasted file |
+| `GET /create/inspiration/{id}`, `DELETE /create/inspiration/{id}` | One that no creation uses is removed after a day |
+| `POST /create/look` `{inspirations: string[]}` → `{look: Look, characters: Character[]}` | One look from several examples. Nothing is saved |
+| `POST /create/figure` `Character` → PNG with a clear background | For the live figure in the editor, drawn by the code that draws the videos |
+| `GET, POST /create/looks`, `PUT, DELETE /create/looks/{id}` | "My looks" |
+| `GET, POST /create/characters`, `PUT, DELETE /create/characters/{id}` | "My characters" |
+
+`POST /create` takes the look, characters, and inspirations in `options`. They are copied, so changing "my look" later changes no video.

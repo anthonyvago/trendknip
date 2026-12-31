@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, Protocol
 
+from ..look import Character, Look
 from ..model import Cost, Picture
 
 
@@ -58,6 +59,10 @@ class Wish:
     scene: int
     #: The same for all scenes of a video, so they can look alike, and other for each video.
     seed: int
+    #: What the user wants to see. Without them the source chooses.
+    look: Look | None = None
+    #: The first one is the main character.
+    cast: tuple[Character, ...] = ()
 
 
 @dataclass(frozen=True)
