@@ -56,6 +56,7 @@ def fake_transcribe(*_: Any, on_progress: Callable[[float], None], **__: Any) ->
         hang()
     if HANG_AT == "crash":
         os.kill(os.getpid(), signal.SIGSEGV)
+        hang()  # the signal can take a moment to arrive, and nothing may happen until then
     words = []
     for index in range(60):
         end = index % 6 == 5
