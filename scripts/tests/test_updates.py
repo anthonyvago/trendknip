@@ -149,6 +149,10 @@ class UpdateTest(unittest.TestCase):
         script = (ROOT / "scripts" / "lib" / "build_common.sh").read_text(encoding="utf-8")
         self.assertIn(f'UPDATE_TEST_SERVER="http://127.0.0.1:{update_test.SERVER_PORT}"', script)
 
+    def test_the_app_looks_in_the_same_folder(self):
+        source = (ROOT / "src-tauri" / "src" / "update_test.rs").read_text(encoding="utf-8")
+        self.assertIn(f'FOLDER: &str = "{update_test.CONTROL.name}"', source)
+
     def test_the_build_looks_for_the_text_in_the_remote_control(self):
         script = (ROOT / "scripts" / "lib" / "build_common.sh").read_text(encoding="utf-8")
         (notice,) = re.findall(r'UPDATE_TEST_NOTICE="(.*?)"', script)

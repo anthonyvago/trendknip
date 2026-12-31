@@ -84,6 +84,8 @@ With `installers` and `draft release`, the workflow also tests every installer: 
 
 `update test` builds the app twice, with a key that only exists during the test. It installs the older one and clicks on the buttons in its window. A damaged update has to be refused. The right one has to be installed, and the new version has to start with all data still there. An ordinary build stops if anything of this test is in the program.
 
+If only `scripts/update_test.py` changed after a failed test, fill in the number of that run under "number of an earlier run". The test then uses the builds of that run, for up to 3 days. The number is in the address of the run. Never install those builds yourself.
+
 ### Costs
 
 Nothing, as long as this repository is public: GitHub does not charge for its standard computers then ([chapter 4.4](../SPECIFICATION.md#44-building-with-github-actions)). The workflow never starts by itself.

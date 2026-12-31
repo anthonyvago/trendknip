@@ -35,9 +35,7 @@ tauri() { npx --yes "@tauri-apps/cli@$TAURI_CLI_VERSION" "$@"; }
 build_options() {
   echo "--ci"
   if [ -n "$UPDATE_TEST" ]; then
-    printf '%s\n' --config update-test.conf.json
-    # Windows has remote debugging, so there the real program is tested.
-    if [ "$(uname -s)" = Darwin ]; then printf '%s\n' --features update-test; fi
+    printf '%s\n' --config update-test.conf.json --features update-test
   fi
 }
 
@@ -52,7 +50,7 @@ check_program() {
   if [ -z "$UPDATE_TEST" ]; then
     ! contains "$program" "$UPDATE_TEST_NOTICE" || fail "The program contains the remote control of the update test."
     ! contains "$program" "$UPDATE_TEST_SERVER" || fail "The program contains the address of the update test."
-  elif [ "$(uname -s)" != Darwin ] || contains "$program" "$UPDATE_TEST_NOTICE"; then
+  elif contains "$program" "$UPDATE_TEST_NOTICE"; then
     echo "    This build is only for the update test."
   else
     fail "The remote control of the update test is missing, so its check would not work either."
