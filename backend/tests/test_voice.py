@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import threading
 import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
@@ -17,7 +18,7 @@ from helpers import make_client
 from media_files import frame_at, loudness_of, make_video, run_ffmpeg, samples_of, write_wav
 
 from trendknip import app as app_module
-from trendknip import paths, recordings
+from trendknip import files, paths, recordings
 from trendknip.db import store
 from trendknip.db.models import Clip, Job, VoicePart, new_id
 from trendknip.errors import JobError
@@ -70,14 +71,29 @@ class TestRules:
         ]
 
 
+def mixed(
+    clip: np.ndarray, voices: list[tuple[np.ndarray, float]], intro_s: float, **options: int
+) -> np.ndarray:
+    return np.concatenate(list(voice.mix(clip, voices, intro_s, RATE, **options)))
+
+
 class TestMix:
+    def test_the_size_of_the_pieces_changes_nothing(self) -> None:
+        noise = np.random.default_rng(3).normal(0, 0.2, (9 * RATE, 2)).astype(np.float32)
+        voices = [(noise[:RATE], 0), (noise[: 2 * RATE], 2), (noise[:300], 4.3), (noise, 5)]
+
+        whole = mixed(noise[: 7 * RATE], voices, 1, piece=100 * RATE)
+
+        for piece in (331, 48_000):
+            assert np.array_equal(mixed(noise[: 7 * RATE], voices, 1, piece=piece), whole)
+
     def test_the_gain_is_the_same_as_in_the_preview(self) -> None:
         clip = np.ones((10 * RATE, 2), np.float32)
         silent = [
             (np.zeros((round(s * RATE), 2), np.float32), at) for at, s in [(4, 2), (6.2, 1.8)]
         ]
 
-        result = voice.mix(clip, silent, 0, RATE)
+        result = mixed(clip, silent, 0)
 
         for time_s, gain in CASES["gain"]["at"]:
             assert result[round(time_s * RATE), 0] == pytest.approx(gain, abs=1e-3), time_s
@@ -86,7 +102,7 @@ class TestMix:
         clip = np.ones((2 * RATE, 2), np.float32)
         intro = np.full((RATE, 2), 0.5, np.float32)
 
-        result = voice.mix(clip, [(intro, 0)], 1, RATE)
+        result = mixed(clip, [(intro, 0)], 1)
 
         assert len(result) == 3 * RATE
         assert result[RATE // 2, 0] == pytest.approx(0.5)
@@ -97,7 +113,7 @@ class TestMix:
         clip = np.full((6 * RATE, 2), 0.4, np.float32)
         sound = np.full((2 * RATE, 2), -0.4, np.float32)
 
-        result = voice.mix(clip, [(sound, 0), (sound, 3), (sound, 7)], 2, RATE)
+        result = mixed(clip, [(sound, 0), (sound, 3), (sound, 7)], 2)
 
         assert len(result) == 8 * RATE  # the last one goes on after the clip, and is cut
         assert np.abs(np.diff(result[:, 0])).max() < 0.005
@@ -327,6 +343,81 @@ class TestRecordings:
 
         left = {item["id"] for item in client.get(url).json()}
         assert left == {recorded["id"], new}
+
+    @pytest.mark.parametrize("again", [False, True])
+    def test_a_project_that_goes_while_it_is_written_down(
+        self,
+        client: TestClient,
+        clip: Clip,
+        tmp_path: Path,
+        recorded: dict[str, Any],
+        monkeypatch: pytest.MonkeyPatch,
+        again: bool,
+    ) -> None:
+        job = store.get_job(clip.job_id)
+        assert job
+
+        def delete_meanwhile(*_: object, **__: object) -> Transcript:
+            assert client.delete(f"/api/sources/{job.source_id}").status_code == 204
+            return Transcript(words=[Word("geheim", 0, 1)])
+
+        monkeypatch.setattr(transcribe, "transcribe", delete_meanwhile)
+        url = f"/api/jobs/{clip.job_id}/voice"
+
+        if again:
+            response = client.post(f"{url}/{recorded['id']}/transcribe")
+        else:
+            response = client.post(url, json={"path": str(tone(tmp_path / "in.wav"))})
+
+        assert (response.status_code, response.json()["detail"]["code"]) == (404, "media_missing")
+        assert list(paths.work_dir().iterdir()) == []
+
+    def test_deleting_waits_for_a_file_that_is_being_put_away(
+        self, client: TestClient, clip: Clip, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The project goes between the check and the writing: then it has to wait."""
+        job = store.get_job(clip.job_id)
+        assert job
+        deleting: list[threading.Thread] = []
+        still_there: list[bool] = []
+        move = files.replace
+
+        def slowly(source: Path, destination: Path) -> None:
+            if destination.parent.name == "voice" and not deleting:
+                url = f"/api/sources/{job.source_id}"
+                deleting.append(threading.Thread(target=client.delete, args=(url,)))
+                deleting[0].start()
+                time.sleep(0.5)
+                still_there.append(store.get_job(job.id) is not None)
+            move(source, destination)
+
+        monkeypatch.setattr(files, "replace", slowly)
+        path = {"path": str(tone(tmp_path / "in.wav"))}
+
+        client.post(f"/api/jobs/{clip.job_id}/voice", json=path)
+
+        deleting[0].join()
+        assert still_there == [True]
+        assert store.get_job(job.id) is None
+        assert not paths.job_work_dir(job.id).exists()
+
+    def test_a_recording_that_goes_while_it_is_written_down(
+        self, client: TestClient, clip: Clip, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        folder = paths.job_work_dir(clip.job_id) / "voice"
+
+        def remove_meanwhile(*_: object, **__: object) -> Transcript:
+            for file in folder.iterdir():
+                file.unlink()
+            return Transcript(words=[Word("geheim", 0, 1)])
+
+        monkeypatch.setattr(transcribe, "transcribe", remove_meanwhile)
+        path = {"path": str(tone(tmp_path / "in.wav"))}
+
+        response = client.post(f"/api/jobs/{clip.job_id}/voice", json=path)
+
+        assert response.json()["detail"]["code"] == "media_missing"
+        assert list(folder.iterdir()) == []
 
     def test_they_go_with_the_project(
         self, client: TestClient, clip: Clip, recorded: dict[str, Any]

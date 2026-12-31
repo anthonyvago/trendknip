@@ -418,7 +418,7 @@ interface Recording { id: string; duration_s: number; words: { text: string; sta
 | Route | Purpose |
 |---|---|
 | `GET /jobs/{id}/voice` → `Recording[]` | All recordings of a project, also those that no clip uses |
-| `POST /jobs/{id}/voice` `{path}` → `201 Recording` | Copies an audio file, or the sound of a video, and writes down what is said. Answers when that is done, one at a time. `404 file_missing`, `422 no_audio`, `unreadable_media`, `voice_too_long` (over 2 minutes), `voice_silent`, `cannot_read`, `507 disk_full`, `503 voice_stopped` when the app closes |
+| `POST /jobs/{id}/voice` `{path}` → `201 Recording` | Copies an audio file, or the sound of a video, and writes down what is said. Answers when that is done, one at a time. `404 file_missing`, `422 no_audio`, `unreadable_media`, `voice_too_long` (over 2 minutes), `voice_silent`, `cannot_read`, `507 disk_full`, `404 media_missing` when the project was deleted meanwhile; nothing is kept then. `503 voice_stopped` when the app closes |
 | `POST /jobs/{id}/voice/upload` (multipart `file`) | The same for what was recorded in the app |
 | `POST /jobs/{id}/voice/{recording}/transcribe` → `Recording` | Tries again after a `words_error`. Gives a new recording to put in the place of the old one, so an earlier export without its captions no longer matches. `404 media_missing` |
 | `/media/voice/{job}/{recording}` | Signed. WAV, supports ranges |

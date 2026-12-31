@@ -9,9 +9,10 @@ unless a name says otherwise.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
+from typing import Protocol
 
 import numpy as np
 
@@ -26,6 +27,8 @@ DUCKED = 0.126
 RAMP_S = 0.25
 #: At both ends of a recording, and where the clip starts after an introduction.
 FADE_S = 0.01
+#: How many samples are mixed at a time: ten seconds.
+PIECE = 480_000
 
 
 @dataclass(frozen=True)
@@ -114,34 +117,62 @@ def with_voice(words: Sequence[Word], spoken: Sequence[Spoken]) -> list[Word]:
     return sorted(found, key=lambda word: word.start)
 
 
+class Sound(Protocol):
+    """Stereo samples (32-bit float), of which a slice can be read. An array is one."""
+
+    def __len__(self) -> int: ...
+
+    def __getitem__(self, part: slice, /) -> np.ndarray: ...
+
+
 def mix(
-    clip: np.ndarray, voices: Sequence[tuple[np.ndarray, float]], intro_s: float, rate: int
-) -> np.ndarray:
-    """Put recordings before and over the sound of a clip. All of it is stereo.
+    clip: Sound,
+    voices: Sequence[tuple[Sound, float]],
+    intro_s: float,
+    rate: int,
+    *,
+    piece: int = PIECE,
+) -> Iterator[np.ndarray]:
+    """Put recordings before and over the sound of a clip.
 
     ``voices`` are recordings and when each starts. What goes on after the clip is cut.
+    Gives the result in pieces, so the memory it takes does not grow with the clip.
     """
     lead = round(intro_s * rate)
-    result = np.concatenate([np.zeros((lead, CHANNELS), np.float32), clip.astype(np.float32)])
-    if lead:
-        _fade_in(result[lead:], rate)
+    total = lead + len(clip)
     placed = []
     for sound, start_s in voices:
         start = round(start_s * rate)
-        placed.append((start, sound[: max(0, len(result) - start)].astype(np.float32)))
+        placed.append((start, start + min(len(sound), max(0, total - start)), sound))
 
-    comments = [(at / rate, (at + len(sound)) / rate) for at, sound in placed if at >= lead]
-    moments = sorted({0.0, len(result) / rate, *_corners(comments)})
+    comments = [(start / rate, end / rate) for start, end, _ in placed if start >= lead]
+    moments = sorted({0.0, total / rate, *_corners(comments)})
     gains = [gain_at(comments, moment) for moment in moments]
-    if comments:
-        # The gain is straight between its corners.
-        times = np.arange(len(result), dtype=np.float64) / rate
-        result *= np.interp(times, moments, gains).astype(np.float32)[:, None]
-    for start, sound in placed:
-        _fade_in(sound, rate)
-        _fade_in(sound[::-1], rate)
-        result[start : start + len(sound)] += sound
-    return result
+    fade = round(FADE_S * rate)
+
+    for begin in range(0, total, piece):
+        end = min(total, begin + piece)
+        result = np.zeros((end - begin, CHANNELS), np.float32)
+        if end > lead:
+            own = max(begin, lead)
+            samples = clip[own - lead : end - lead].astype(np.float32)
+            if lead:
+                samples *= _rise(own - lead, end - lead, min(len(clip), fade))
+            result[own - begin :] = samples
+        if comments:
+            # The gain is straight between its corners.
+            times = np.arange(begin, end, dtype=np.float64) / rate
+            result *= np.interp(times, moments, gains).astype(np.float32)[:, None]
+        for start, stop, sound in placed:
+            first, last = max(begin, start), min(end, stop)
+            if first >= last:
+                continue
+            samples = sound[first - start : last - start].astype(np.float32)
+            length = min(stop - start, fade)
+            samples *= _rise(first - start, last - start, length)
+            samples *= _rise(stop - last, stop - first, length)[::-1]
+            result[first - begin : last - begin] += samples
+        yield result
 
 
 def _corners(comments: Sequence[tuple[float, float]]) -> list[float]:
@@ -157,7 +188,9 @@ def _corners(comments: Sequence[tuple[float, float]]) -> list[float]:
     return [moment for moment in corners if moment >= 0]
 
 
-def _fade_in(sound: np.ndarray, rate: int) -> None:
-    """Changes ``sound`` itself. Give it backwards to fade out."""
-    length = min(len(sound), round(FADE_S * rate))
-    sound[:length] *= ((np.arange(length, dtype=np.float32) + 0.5) / max(1, length))[:, None]
+def _rise(first: int, last: int, length: int) -> np.ndarray:
+    """The volume of samples ``first`` to ``last`` of sound that comes up over ``length``."""
+    volume = np.ones(last - first, np.float32)
+    rising = np.arange(first, min(last, length), dtype=np.float32)
+    volume[: len(rising)] = (rising + 0.5) / max(1, length)
+    return volume[:, None]

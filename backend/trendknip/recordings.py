@@ -56,6 +56,11 @@ _working = 0
 _counting = threading.Lock()
 _closing = threading.Event()
 
+#: Held while a file is put among the recordings of a project, or taken away. Whoever
+#: deletes a project holds it while the project leaves the database, and removes the
+#: folder after that. Nothing can be written there any more by then.
+changing = threading.Lock()
+
 
 class BadRecording(ValueError):
     """``code`` is explained in docs/API.md."""
@@ -121,11 +126,11 @@ def add(job_id: str, file: Path) -> Recording:
     Raises :class:`BadRecording`, or :class:`JobCancelled` when the app closes. When only
     the transcription fails there is a recording without words.
     """
-    with _counted():
-        recording_id = new_id()
-        sound = _folder(job_id) / f"{recording_id}.wav"
-        duration_s = _store_sound(file, sound)
-        return _write_down(sound, Recording(recording_id, duration_s))
+    with _counted(), workspace() as folder:
+        sound = folder / "voice.wav"
+        recording = Recording(new_id(), _make_sound(file, sound))
+        _put(job_id, sound, f"{recording.id}.wav")
+        return _write_down(job_id, recording)
 
 
 def transcribe_again(job_id: str, recording: Recording) -> Recording:
@@ -133,11 +138,29 @@ def transcribe_again(job_id: str, recording: Recording) -> Recording:
     sound = sound_of(job_id, recording.id)
     if sound is None:
         raise BadRecording("media_missing", "The recording is gone.")
-    with _counted():
-        copy = sound.with_name(f"{new_id()}.wav")
-        with files.atomic_path(copy) as temporary:
-            shutil.copyfile(sound, temporary)
-        return _write_down(copy, replace(recording, id=copy.stem))
+    again = replace(recording, id=new_id())
+    with _counted(), workspace() as folder:
+        copy = folder / "voice.wav"
+        try:
+            with files.atomic_path(copy) as temporary:
+                shutil.copyfile(sound, temporary)
+        except FileNotFoundError as exc:
+            raise BadRecording("media_missing", "The recording is gone.") from exc
+        _put(job_id, copy, f"{again.id}.wav", beside=sound.name)
+        return _write_down(job_id, again)
+
+
+def _put(job_id: str, file: Path, name: str, *, beside: str | None = None) -> None:
+    """Move a finished file to the recordings of a project.
+
+    Not when the project is gone meanwhile, or ``beside``, the recording it belongs to.
+    """
+    folder = _folder(job_id)
+    with changing:
+        if store.get_job(job_id) is None or (beside and not (folder / beside).is_file()):
+            raise BadRecording("media_missing", "The project or the recording is gone.")
+        folder.mkdir(parents=True, exist_ok=True)
+        files.replace(file, folder / name)
 
 
 @contextlib.contextmanager
@@ -163,7 +186,8 @@ def workspace() -> Iterator[Path]:
         shutil.rmtree(folder, ignore_errors=True)
 
 
-def _write_down(sound: Path, recording: Recording) -> Recording:
+def _write_down(job_id: str, recording: Recording) -> Recording:
+    sound = _folder(job_id) / f"{recording.id}.wav"
     words: list[Word] = []
     error = None
     try:
@@ -179,7 +203,10 @@ def _write_down(sound: Path, recording: Recording) -> Recording:
         log.warning("Writing down a recording failed: %s", describe(exc))
         error = "voice_words_failed"
     done = Recording(recording.id, recording.duration_s, words, error)
-    files.write_text(sound.with_suffix(".json"), json.dumps(asdict(done), ensure_ascii=False))
+    with workspace() as folder:
+        text = folder / "voice.json"
+        files.write_text(text, json.dumps(asdict(done), ensure_ascii=False))
+        _put(job_id, text, f"{recording.id}.json", beside=sound.name)
     return done
 
 
@@ -194,7 +221,8 @@ def _transcribe(sound: Path) -> list[Word]:
         ).words
 
 
-def _store_sound(file: Path, destination: Path) -> float:
+def _make_sound(file: Path, destination: Path) -> float:
+    """Give the length of the sound."""
     if file.stat().st_size > MAX_BYTES:
         raise BadRecording("voice_too_long", "The file is too large.")
     try:
@@ -260,6 +288,7 @@ def remove_unused() -> None:
     """
     used = store.list_voice_recordings()
     limit = time.time() - KEEP_UNUSED_S
-    for file in paths.work_dir().glob("*/voice/*"):
-        if file.stem not in used and file.stat().st_mtime < limit:
-            file.unlink(missing_ok=True)
+    with changing:
+        for file in paths.work_dir().glob("*/voice/*"):
+            if file.stem not in used and file.stat().st_mtime < limit:
+                file.unlink(missing_ok=True)

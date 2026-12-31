@@ -115,7 +115,7 @@ async def _work(work: Callable[[], Recording]) -> Recording:
     try:
         return await run_in(voices, work)
     except BadRecording as exc:
-        status = 507 if exc.code == "disk_full" else 422
+        status = {"disk_full": 507, "media_missing": 404}.get(exc.code, 422)
         raise api_error(status, exc.code, str(exc)) from exc
     except JobCancelled as exc:
         raise api_error(503, "voice_stopped", "The app closes.") from exc

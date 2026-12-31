@@ -7,12 +7,14 @@ single pass of ``loudnorm`` does audibly.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import math
 import wave
 from collections.abc import Callable, Sequence
 from pathlib import Path
+from typing import Self
 
 import numpy as np
 
@@ -85,16 +87,33 @@ def _add_voice(
 ) -> None:
     # Recordings are kept at one loudness, whatever the settings say.
     gain = 10 ** ((target_lufs - VOICE_LUFS) / 20)
-    voices = [(_read_wav(item.sound) * gain, item.start_s) for item in spoken]
-    result = voice.mix(_read_wav(clip), voices, intro_s, SAMPLE_RATE)
-    destination.write_bytes(result.tobytes())
+    with contextlib.ExitStack() as opened, destination.open("wb") as output:
+        voices = [(opened.enter_context(_Wav(item.sound, gain)), item.start_s) for item in spoken]
+        own = opened.enter_context(_Wav(clip))
+        for piece in voice.mix(own, voices, intro_s, SAMPLE_RATE):
+            output.write(piece.tobytes())
 
 
-def _read_wav(file: Path) -> np.ndarray:
-    """A stereo file that :func:`level` wrote."""
-    with wave.open(str(file)) as sound:
-        samples = np.frombuffer(sound.readframes(sound.getnframes()), dtype="<i2")
-    return samples.reshape(-1, CHANNELS).astype(np.float32) / 32768
+class _Wav:
+    """The samples of a stereo file that :func:`level` wrote, read as they are needed."""
+
+    def __init__(self, file: Path, gain: float = 1.0) -> None:
+        self._sound = wave.open(str(file))  # noqa: SIM115 - closed on leaving
+        self._gain = gain
+
+    def __enter__(self) -> Self:
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        self._sound.close()
+
+    def __len__(self) -> int:
+        return self._sound.getnframes()
+
+    def __getitem__(self, part: slice, /) -> np.ndarray:
+        self._sound.setpos(part.start)
+        samples = np.frombuffer(self._sound.readframes(part.stop - part.start), dtype="<i2")
+        return samples.reshape(-1, CHANNELS).astype(np.float32) / 32768 * self._gain
 
 
 def level(
