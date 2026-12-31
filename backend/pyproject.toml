@@ -31,6 +31,8 @@ dependencies = [
   "onnxruntime>=1.23",
   "numpy>=1.26",
   "pysubs2>=1.7",
+  # Draws the pictures of videos made from a prompt.
+  "skia-python>=144.0",
   # Widths of letters, for the lines of captions.
   "fonttools>=4.50",
   "anthropic>=0.40",
