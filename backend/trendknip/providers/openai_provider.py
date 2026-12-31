@@ -8,10 +8,13 @@ local LM Studio server.
 
 from __future__ import annotations
 
+import base64
 import logging
+from collections.abc import Sequence
 from typing import Any
 
 import openai
+from openai.types.chat import ChatCompletionContentPartParam
 from openai.types.chat.completion_create_params import ResponseFormat
 
 from ..addresses import is_private
@@ -77,10 +80,21 @@ class OpenAIProvider(LLMProvider):
             http_client=openai.DefaultAsyncHttpxClient(**self._http_options()),
         )
 
-    async def _complete(self, system: str, user: str, schema: dict[str, Any] | None = None) -> str:
+    async def _complete(
+        self,
+        system: str,
+        user: str,
+        schema: dict[str, Any] | None = None,
+        images: Sequence[bytes] = (),
+    ) -> str:
+        content: str | list[ChatCompletionContentPartParam] = user
+        if images:
+            addresses = [f"data:image/jpeg;base64,{base64.b64encode(i).decode()}" for i in images]
+            content = [{"type": "text", "text": user}]
+            content += [{"type": "image_url", "image_url": {"url": url}} for url in addresses]
         try:
             async with self._client() as client:
-                completion = await self._create(client, system, user, schema or ANSWER_SCHEMA)
+                completion = await self._create(client, system, content, schema or ANSWER_SCHEMA)
         except openai.APIError as exc:
             raise _translate(exc) from exc
 
@@ -94,7 +108,11 @@ class OpenAIProvider(LLMProvider):
         return choice.message.content or ""
 
     async def _create(
-        self, client: openai.AsyncOpenAI, system: str, user: str, schema: dict[str, Any]
+        self,
+        client: openai.AsyncOpenAI,
+        system: str,
+        user: str | list[ChatCompletionContentPartParam],
+        schema: dict[str, Any],
     ) -> openai.types.chat.ChatCompletion:
         formats = _formats(schema)
         for index, response_format in enumerate(formats):

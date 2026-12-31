@@ -277,6 +277,11 @@ The app promises nothing about results. It builds on what YouTube itself says, a
 - **Gemma 3 4B, a small model, still ends most clips too early.** Choosing without AI did better on our texts ([figures](MOMENTS.md#a-real-small-model)).
 - **Tested on Linux** with imitated Ollama servers. **Not tested:** a real Ollama on another computer, and an https address with a certificate of its own.
 
+## Videos from a prompt: the screen
+
+- One field, how the app understood it, and the videos while they are made. Inspiration, looks, and characters. Settings for the voice and the pictures
+- Tested on Linux with imitated answers. Still to do: run it against the real routes, and on macOS and Windows
+
 ## What the owner has to do
 
 **Now**

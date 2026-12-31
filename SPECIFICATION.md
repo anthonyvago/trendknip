@@ -939,6 +939,7 @@ A clip does not count for a trait that says nothing about it:
 | First start | Language, privacy and terms, YouTube key, your channel (own channel and what it is about), AI method, download model. Every step can be skipped, except the agreement. |
 | Discover | Feed, filters, managing topics, status of the synchronisation |
 | Video detail | Player, data, rights choice, source, "Find highlights" |
+| Create | Videos from a prompt: one field, how the app understood it, inspiration, and the videos while they are made. One video gets the screen to itself (8.8) |
 | Projects | All videos with progress and results |
 | Edit | Ranked list, player, transcript, style |
 | Publish | Clips, texts per channel, calendar |

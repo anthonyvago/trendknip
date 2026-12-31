@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import contextlib
 import hashlib
 import json
@@ -72,7 +73,7 @@ class ScriptedProvider(LLMProvider):
         self.answers = list(answers)
         self.prompts: list[str] = []
 
-    async def _complete(self, system: str, user: str) -> str:
+    async def _complete(self, system: str, user: str, schema: Any = None, images: Any = ()) -> str:
         self.prompts.append(user)
         answer = self.answers.pop(0)
         if isinstance(answer, Exception):
@@ -348,6 +349,28 @@ async def test_answer(service: type[LLMProvider]) -> None:
     assert "temperature" not in sent
     # The service itself is asked to keep to the schema.
     assert json.dumps(ANSWER_SCHEMA["required"]) in sent
+
+
+@EVERY_SERVICE
+async def test_a_picture_goes_along(service: type[LLMProvider]) -> None:
+    schema = {"type": "object", "properties": {"place": {"type": "string"}}}
+    with serve(lambda _: Reply(body=SERVICES[service]('{"place": "sea"}'))) as fake:
+        answer = await connect(service, fake).ask(
+            "Look.", "Where is it?", schema, lambda found: found["place"], images=[b"jpeg!"]
+        )
+    assert answer == "sea"
+    (request,) = fake.requests
+    sent = json.dumps(request.body)
+    assert base64.b64encode(b"jpeg!").decode() in sent
+    assert "Where is it?" in sent
+
+
+@pytest.mark.parametrize(
+    ("skills", "sees"), [(["completion", "vision"], True), (["completion"], False)]
+)
+async def test_whether_a_model_of_ollama_can_see(skills: list[str], sees: bool) -> None:
+    with serve(lambda _: Reply(body={"capabilities": skills})) as fake:
+        assert await connect(OllamaProvider, fake).can_see() is sees
 
 
 @EVERY_SERVICE

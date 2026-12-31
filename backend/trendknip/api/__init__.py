@@ -12,8 +12,10 @@ from . import (
     customise,
     discover,
     exports,
+    footage,
     jobs,
     links,
+    look,
     media,
     models,
     publish,
@@ -41,6 +43,7 @@ api_router.include_router(ai.router)
 api_router.include_router(models.router)
 api_router.include_router(rights.router)
 api_router.include_router(links.router)
+api_router.include_router(look.router)
 api_router.include_router(updates.router)
 api_router.include_router(discover.router)
 api_router.include_router(publish.router)
@@ -49,4 +52,5 @@ api_router.include_router(reports.router)
 api_router.include_router(branding.router)
 api_router.include_router(results.router)
 api_router.include_router(voice.router)
+api_router.include_router(footage.router)
 api_router.include_router(create.router)

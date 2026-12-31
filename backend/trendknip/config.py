@@ -39,7 +39,10 @@ KEYED_PROVIDERS: tuple[str, ...] = ("anthropic", "openai", "gemini")
 AI_PROVIDERS: tuple[str, ...] = (*KEYED_PROVIDERS, "ollama")
 
 #: Every secret the app may store. Anything else is refused.
-SECRET_NAMES: tuple[str, ...] = (*KEYED_PROVIDERS, "youtube_api_key", "postiz_api_key")
+SECRET_NAMES: tuple[str, ...] = (
+    *KEYED_PROVIDERS,
+    *("youtube_api_key", "postiz_api_key", "pexels_api_key", "pixabay_api_key"),
+)
 
 
 #: Where each service is, unless the user fills in another address.
@@ -50,6 +53,8 @@ DEFAULT_ADDRESSES: dict[str, str] = {
     "ollama": "http://localhost:11434",
     "youtube_api_key": "https://youtube.googleapis.com/youtube/v3",
     "postiz_api_key": "https://api.postiz.com/public/v1",
+    "pexels_api_key": "https://api.pexels.com",
+    "pixabay_api_key": "https://pixabay.com",
 }
 
 
@@ -118,6 +123,8 @@ class GeneralSettings(BaseModel):
     #: Servers for which the user saw that transcript text goes there, as
     #: :func:`trendknip.addresses.origin` writes them.
     ai_notice_accepted: list[str] = Field(default_factory=list)
+    #: The same for pictures: who agreed to text did not agree to those.
+    ai_pictures_accepted: list[str] = Field(default_factory=list)
     run_in_background: bool = False
 
 

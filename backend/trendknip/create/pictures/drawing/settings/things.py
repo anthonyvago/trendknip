@@ -9,9 +9,9 @@ import numpy as np
 import skia
 
 from ..base import Setting
-from ..figures import BLACK, WHITE, outfit, person
-from ..look import HEIGHT, WIDTH, Rgb, colour, glow, mix, rgb, sky
-from ..world import Boxes, Camera, Light, draw, shadow, shine_at, turn
+from ..figures import BLACK, WHITE, person
+from ..look import HEIGHT, WIDTH, Rgb, colour, glow, mix, rgb, sky, smooth
+from ..world import MIDDLE, Boxes, Camera, Light, draw, shadow, shine_at, turn
 from .outside import rain
 
 GOLD = rgb("ffc42e")
@@ -193,14 +193,16 @@ class Thing(Setting):
                     rotation=turn(t * 0.3 + luck, t * 0.2 + luck))  # fmt: skip
         light = Light((-0.4, 0.75, -0.65), 9, 30)
         draw(canvas, camera, far.frozen(), look, light)
-        glow(canvas, WIDTH / 2, HEIGHT * 0.45, 820, mix(look.sun, self.value, 0.3), 0.5)
+        glow(canvas, WIDTH / 2, HEIGHT * 0.36, 820, mix(look.sun, self.value, 0.3), 0.5)
         draw(canvas, camera, self.base, look, light)
         shadow(canvas, camera, (0, 0.02, 0), 0.95, 0.4)
         b, group = Boxes(), Boxes()
         self.make(group, self.value, t)
         hover = 0.0 if self.make in (_chest, _door, _coins) else 0.16 + 0.07 * np.sin(t * 2)
         spin = 0.32 * np.sin(t * 0.9) if self.still else t * 0.9
-        b.add_group(group, (0, 0.02 + hover, 0), spin, 1.15)
+        # Falls down and bounces.
+        fall = max(0.0, 1 - t / 0.35) ** 2 * 3 + 0.35 * abs(np.sin(t * 9)) * max(0.0, 0.8 - t)
+        b.add_group(group, (0, 0.02 + hover + fall, 0), spin, 1.15)
         draw(canvas, camera, b.frozen(), look, light)
         paint = skia.Paint(AntiAlias=True, BlendMode=skia.BlendMode.kPlus)
         for a, c, speed, size in self.sparks:
@@ -216,7 +218,7 @@ class Thing(Setting):
             canvas.restore()
 
     def _rays(self, canvas: Any, t: float) -> None:
-        x, y = WIDTH / 2, HEIGHT * 0.45
+        x, y = WIDTH / 2, HEIGHT * 0.36
         path = skia.Path()
         for i in range(12):
             angle = i * np.pi / 6 + t * 0.12
@@ -267,7 +269,7 @@ class Space(Setting):
             angle, wide = a * 2 * np.pi, (0.05 + b) * 190
             x, y = (
                 WIDTH / 2 + np.cos(angle) * wide / near,
-                HEIGHT * 0.45 + np.sin(angle) * wide / near,
+                HEIGHT * MIDDLE + np.sin(angle) * wide / near,
             )
             tail = 1 + 0.02 / near
             paint.setColor(
@@ -280,24 +282,24 @@ class Space(Setting):
                 x,
                 y,
                 WIDTH / 2 + (x - WIDTH / 2) * tail,
-                HEIGHT * 0.45 + (y - HEIGHT * 0.45) * tail,
+                HEIGHT * MIDDLE + (y - HEIGHT * MIDDLE) * tail,
                 paint,
             )
         part = t / max(self.duration_s, 5)
         self._planet(
             canvas,
             WIDTH * (0.5 + self.side * 0.3),
-            HEIGHT * (0.2 + 0.05 * part),
+            HEIGHT * (0.15 + 0.04 * part),
             250 + 70 * part,
             t,
         )
         camera = Camera((0, 0, -7))
         rocks = Boxes()
-        for rx, ry, rz, size, luck in self.rocks:
-            away: float = (rz - t * 5) % 60 - 4
+        for rx, ry, rz, large, spin in self.rocks:
+            away = float((rz - t * 5) % 60 - 4)
             if np.hypot(rx, ry) > 2.8:
-                rocks.add((rx, ry, away), (size, size * 0.8, size), mix(rgb("8d86a8"), look.haze, 0.3),
-                      rotation=turn(luck + t * 0.6, luck + t * 0.4))  # fmt: skip
+                rocks.add((rx, ry, away), (large, large * 0.8, large), mix(rgb("8d86a8"), look.haze, 0.3),
+                      rotation=turn(spin + t * 0.6, spin + t * 0.4))  # fmt: skip
         draw(canvas, camera, rocks.frozen(), look, Light((-0.6 * self.side, 0.6, -0.5), 20, 55))
         self._rocket(canvas, camera, t)
 
@@ -340,7 +342,7 @@ class Space(Setting):
         canvas.restore()
 
     def _rocket(self, canvas: Any, camera: Camera, t: float) -> None:
-        x, y = 0.55 * np.sin(t * 0.7), -0.75 + 0.3 * np.sin(t * 0.9)
+        x, y = 0.55 * np.sin(t * 0.7), -0.75 + 0.3 * np.sin(t * 0.9) - 3.2 * (1 - smooth(t * 1.3))
         shake = 1 + 0.12 * np.sin(t * 31)
         shine_at(canvas, camera, (x - 0.12, y - 1.35, -1), 2.1 * shake, rgb("ff9d3b"), 0.75)
         b, r = Boxes(), Boxes()
@@ -369,7 +371,7 @@ class Sea(Setting):
         x, z = np.meshgrid(np.arange(-15, 16) * 1.0, np.arange(-5, 40) * 1.0, indexing="ij")
         self.x, self.z = x.ravel(), z.ravel()
         self.phase = rng.random(3) * 6
-        self.who = outfit(self.cast)
+        self.who = self.cast.next()
         self.sail = look.accents[int(rng.integers(len(look.accents)))]
         self.drops = rng.random((170, 4))
         b = Boxes()
@@ -393,7 +395,7 @@ class Sea(Setting):
     def draw(self, canvas: Any, t: float) -> None:
         look = self.look
         part = t / max(self.duration_s, 5)
-        camera = Camera.towards(
+        camera = self.camera(
             (2.4 - 3.4 * part, 2.7, -5.2),
             (0, 1.35, 3),
             0.9,
@@ -428,6 +430,20 @@ class Sea(Setting):
             )
         boat.add_group(person(self.who, "stand", t), (-0.12, 0.27, -0.45), 0.35)
         tilt = float(self.wave(0.0, 3.0, t) - self.wave(0.0, 1.0, t)) * -0.4
+        leap = (t - 0.25) / 1.1
+        if 0 < leap < 1:
+            fish = Boxes()
+            fish.add((0, 0, 0), (0.2, 0.3, 0.75), mix(self.sail, WHITE, 0.25), shine=0.2)
+            fish.add((0, 0, -0.48), (0.08, 0.36, 0.22), self.sail)
+            fish.add((0, 0.2, 0.02), (0.07, 0.18, 0.24), self.sail * 0.9)
+            arc = Boxes()
+            place = (
+                1.5 - 0.5 * leap,
+                float(self.wave(1.3, 1.0, t)) - 0.3 + 5.6 * leap * (1 - leap),
+                0.3 + 1.6 * leap,
+            )
+            arc.add_group(fish, place, -0.35, 1, 1.9 * (leap - 0.5))
+            draw(canvas, camera, arc.frozen(), look, Light((-0.3, 0.8, -0.4), 14, 42))
         whole = Boxes()
         whole.add_group(boat, (0, y, 2), 0.35 + 0.1 * np.sin(t * 0.4), 1, tilt)
         draw(canvas, camera, whole.frozen(), look, Light((-0.3, 0.8, -0.4), 14, 42))
@@ -500,7 +516,7 @@ class Map(Setting):
         canvas.clear(colour(self.water))
         canvas.save()
         zoom = 1.32 + 0.05 * np.sin(t * 0.5)
-        canvas.translate(WIDTH / 2, HEIGHT * 0.46)
+        canvas.translate(WIDTH / 2, HEIGHT * 0.38)
         canvas.rotate(4 * np.sin(t * 0.35))
         canvas.scale(zoom, zoom)
         # The old corners stay out of view.

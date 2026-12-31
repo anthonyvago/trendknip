@@ -21,8 +21,9 @@ from . import __version__, activity, db, paths, recordings
 from .api import api_router
 from .api.errors import InternalErrorMiddleware, add_error_handlers
 from .cleanup import remove_leftovers
+from .create.inspiration import reader as inspirations
 from .create.maker import maker
-from .db import feed_store
+from .db import feed_store, look_store
 from .discover import planning
 from .discover.service import feed_service
 from .importers import refusals
@@ -49,6 +50,7 @@ async def _clean_up_daily() -> None:
         await asyncio.sleep(CLEAN_UP_EVERY_S)
         try:
             await asyncio.to_thread(clean_up)
+            await asyncio.to_thread(inspirations.clean_up)
         except Exception:
             log.exception("The daily clean-up failed.")
 
@@ -69,6 +71,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         remove_leftovers,
         remove_partial_downloads,
         recordings.remove_unused,
+        look_store.interrupted_inspirations,
+        inspirations.clean_up,
         clean_up,
         db.empty_log,
     ):
@@ -92,6 +96,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     finally:
         daily.cancel()
         await feed_service.stop()
+        await inspirations.stop()
         recordings.stop()
         await asyncio.to_thread(maker.stop)
         await asyncio.to_thread(exports.stop)

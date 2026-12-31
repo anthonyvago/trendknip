@@ -7,9 +7,9 @@ from typing import Any
 import numpy as np
 
 from ..base import Setting
-from ..figures import cloud, outfit, person, tree
+from ..figures import cloud, person, tree
 from ..look import mix, rgb, sky
-from ..world import Boxes, Camera, Light, draw, shine_at, turn
+from ..world import Boxes, Light, draw, shine_at, turn
 
 SPEED = 6.2
 
@@ -20,7 +20,7 @@ class Course(Setting):
 
     def prepare(self) -> None:
         rng, look = self.rng, self.look
-        self.who = outfit(self.cast)
+        self.who = self.cast.next()
         self.phase = rng.random() * 6
         self.bend = 1.6 + rng.random() * 1.6
         self.side = float(rng.choice((-1, 1)))
@@ -108,7 +108,7 @@ class Course(Setting):
             z - back,
         )
         aim = (self.path(z + 5) * 0.7 + x * 0.3, 0.62 + y * 0.35, z + 5)
-        camera = Camera.towards(eye, aim, 0.86, 0.03 * np.sin(t * 0.7))
+        camera = self.camera(eye, aim, 0.86, 0.03 * np.sin(t * 0.7))
         sky(canvas, look, max(300.0, camera.horizon + 200))
         shine_at(canvas, camera, (x + 20, 27, z + 90), 60, look.sun, 0.55)
 
