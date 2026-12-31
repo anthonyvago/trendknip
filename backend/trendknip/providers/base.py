@@ -25,7 +25,7 @@ import re
 import unicodedata
 from abc import ABC, abstractmethod
 from bisect import bisect_right
-from collections.abc import Awaitable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -245,8 +245,9 @@ class LLMProvider(ABC):
     # -- to implement ------------------------------------------------------
 
     @abstractmethod
-    async def _complete(self, system: str, user: str) -> str:
-        """Send one prompt and return the raw answer.
+    async def _complete(self, system: str, user: str, schema: dict[str, Any] | None = None) -> str:
+        """Send one prompt and return the raw answer. ``schema`` is by default the one for
+        highlights.
 
         Raises :class:`BadAnswer` when the answer is incomplete, and
         :class:`ProviderError` for everything a second try would not fix.
@@ -329,6 +330,34 @@ class LLMProvider(ABC):
             )
         try:
             return parse_answer(await self._guarded(self._complete(system, user)), window)
+        except BadAnswer as second:
+            raise ProviderError(
+                "ai_bad_answer", f"{self.name} gave an unusable answer twice: {second}"
+            ) from second
+
+    async def ask[T](
+        self, system: str, user: str, schema: dict[str, Any], read: Callable[[Any], T]
+    ) -> T:
+        """Ask something else than highlights.
+
+        ``read`` makes something of the JSON object, and raises :class:`BadAnswer` when it
+        cannot. Then there is one more attempt.
+        """
+        self.check_ready()
+        try:
+            return read(
+                extract_json_object(await self._guarded(self._complete(system, user, schema)))
+            )
+        except BadAnswer as first:
+            log.warning("%s gave an unusable answer (%s); asking again.", self.name, str(first))
+            user += (
+                f"\n\nYour previous answer could not be used: {first}\n"
+                "Answer again with only the corrected JSON object."
+            )
+        try:
+            return read(
+                extract_json_object(await self._guarded(self._complete(system, user, schema)))
+            )
         except BadAnswer as second:
             raise ProviderError(
                 "ai_bad_answer", f"{self.name} gave an unusable answer twice: {second}"

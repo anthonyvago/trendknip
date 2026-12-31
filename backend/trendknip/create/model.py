@@ -4,13 +4,15 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, Field
 
 from ..db.models import new_id, utcnow
+from .look import MAX_CHARACTERS, Character, Look, Part
 
 Language = Literal["en", "nl"]
 CreationStatus = Literal["working", "asks", "done", "cancelled"]
 VideoStatus = Literal["waiting", "working", "needs_voice", "done", "failed", "cancelled"]
+Tone = Literal["", "funny", "scary", "exciting", "sad", "calm"]
 Step = Literal["", "story", "voice", "pictures", "video"]
 
 MAX_VIDEOS = 10
@@ -18,14 +20,10 @@ MIN_SECONDS, MAX_SECONDS = 15, 90
 DEFAULT_SECONDS = 35
 MAX_SCENES = 20
 MAX_SCENE_TEXT = 300
-MAX_PROMPT = 2000
+MAX_PROMPT = 20_000
 
 #: The source of pictures that always works.
 DRAWN = "drawn"
-
-
-class Part(BaseModel):
-    model_config = ConfigDict(extra="forbid")
 
 
 class Plan(Part):
@@ -36,6 +34,9 @@ class Plan(Part):
     seconds: int = Field(default=DEFAULT_SECONDS, ge=MIN_SECONDS, le=MAX_SECONDS)
     language: Language = "en"
     different: bool = True
+    tone: Tone = ""
+    #: A text in the prompt that has to be used as it is.
+    story: str | None = Field(default=None, max_length=20_000)
     #: What the prompt itself named. The rest is a default.
     said: list[Literal["count", "seconds", "language"]] = []
 
@@ -56,6 +57,12 @@ class Options(Part):
     #: Sources that may be used, the most wanted first.
     pictures: list[str] = Field(default=[DRAWN], max_length=10)
     sound: Literal["none", "soft"] = "none"
+    #: None: the app chooses, another one for every video.
+    look: Look | None = None
+    #: The first one is the main character. Empty: the app chooses.
+    characters: list[Character] = Field(default=[], max_length=MAX_CHARACTERS)
+    #: Ids of what the look was made from.
+    inspirations: list[str] = Field(default=[], max_length=10)
 
 
 class Picture(Part):
@@ -69,7 +76,10 @@ class Picture(Part):
     credit: str = Field(default="", max_length=500)
     #: By the user, so it stays when the story changes.
     chosen: bool = False
-    #: Name of the file in the folder of the video, once it is there.
+    #: Made by an AI, which YouTube wants to know. Follows from the source.
+    synthetic: bool = False
+    #: Full path, once the source has delivered it. Outside the folder of the video it is
+    #: the user's own file or a shared copy: only for reading, and it can disappear.
     file: str = ""
 
 
