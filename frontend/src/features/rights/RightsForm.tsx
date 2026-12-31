@@ -12,6 +12,7 @@ import { ContributionField } from './ContributionField'
 import { useRightsDraft, type Choice } from './drafts'
 import { MAKE_CLIPS, type NewVideo } from './newVideo'
 import { StartError } from './StartError'
+import { isAboutAi, StartFailed } from './startFailed'
 
 const CHOICES: Choice[] = ['own', 'permission', 'creative_commons', 'none']
 
@@ -218,7 +219,7 @@ export function RightsForm({ source, video, onConfirmed, children, suggestedCred
           </Link>
         </div>
       ) : (
-        children
+        <StartFailed.Provider value={isAboutAi(confirm.error)}>{children}</StartFailed.Provider>
       )}
 
       <StartError error={confirm.error} onSolved={confirm.reset} />
