@@ -164,6 +164,34 @@ test('a long list can be filtered, and is one stop for the keyboard', async ({ p
   }
 })
 
+test('corrects a word in the other clips too, as one step to undo', async ({ page }) => {
+  await openProject(page, 'Vier clips')
+  const transcript = page.getByRole('region', { name: 'Transcript' })
+  const word = (text: string) => transcript.getByRole('button', { name: text, exact: true }).first()
+  const saved = page.getByRole('status').filter({ hasText: /^Opgeslagen$/ })
+  await word('probleem').dblclick()
+  await page.getByRole('textbox', { name: 'Woord corrigeren' }).fill('Raadsel')
+  await page.keyboard.press('Enter')
+  await expect(transcript.getByRole('status')).toHaveText(/^Ook in 1 andere clip\./)
+  if (process.env.TK_SHOTS) {
+    for (const [width, height] of [[1280, 850], [960, 640]] as const) {
+      await page.setViewportSize({ width, height })
+      await page.screenshot({ path: `${process.env.TK_SHOTS}/everywhere-${width}.png` })
+    }
+  }
+  await transcript.getByRole('button', { name: 'Overal verbeteren' }).click()
+  await expect(transcript.getByRole('button', { name: 'Overal verbeteren' })).toHaveCount(0)
+  await expect(saved).toBeVisible()
+
+  await list(page).getByRole('button', { name: 'Deel 2' }).click()
+  await expect(word('Raadsel')).toBeVisible()
+  await page.keyboard.press('Control+z')
+  await expect(word('probleem')).toBeVisible()
+  // The first correction was a step of its own, so it is still there.
+  await list(page).getByRole('button', { name: 'Deel 1' }).click()
+  await expect(word('Raadsel')).toBeVisible()
+})
+
 test('exports all approved clips, goes on after a failure, and skips what is ready', async ({
   page,
 }) => {

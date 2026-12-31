@@ -8,6 +8,7 @@ import {
   useExportApproved,
   useFillers,
   useJobMedia,
+  useJobWords,
   usePauses,
   type Clip,
   type ClipEdits,
@@ -31,6 +32,8 @@ import { nextNew, useGoOn } from './deciding'
 import { DecisionNote, type Decision } from './DecisionNote'
 import { saveStatus, withEdits, type EditState } from './edits'
 import type { EditorStore } from './editorStore'
+import { findEverywhere, type Correction } from './everywhere'
+import { EverywhereNote } from './EverywhereNote'
 import { cropAt, manualFrom } from './framing'
 import { FramingSettings } from './FramingSettings'
 import { Icon } from './icons'
@@ -254,7 +257,22 @@ function ClipEditor({
     (change: Partial<ClipEdits>, continuous?: boolean) => store.edit(clip.id, change, continuous),
     [store, clip.id],
   )
-  const setWordEdits = useCallback((word_edits: Clip['word_edits']) => edit({ word_edits }), [edit])
+  const [correction, setCorrection] = useState<{ step: object; made: Correction } | null>(null)
+  const setWordEdits = useCallback(
+    (word_edits: Clip['word_edits'], made: Omit<Correction, 'clipId'>) => {
+      edit({ word_edits })
+      const step = store.getState().past.at(-1)
+      if (step) setCorrection({ step, made: { ...made, clipId: clip.id } })
+    },
+    [edit, store, clip.id],
+  )
+  // Only right after the correction, so it never is about something the user forgot.
+  const lastCorrection = correction?.step === state.past.at(-1) ? correction?.made : undefined
+  const allWords = useJobWords(job.id, lastCorrection !== undefined).data
+  const everywhere = useMemo(
+    () => (lastCorrection && allWords ? findEverywhere(lastCorrection, allWords, clips) : null),
+    [lastCorrection, allWords, clips],
+  )
   const trim = useCallback((next: Range) => edit({ ...next }), [edit])
   const moveTo = useCallback(
     (edge: 'start' | 'end', word: number) => trim(moveEdge(range, edge, word)),
@@ -317,7 +335,7 @@ function ClipEditor({
   /** The clips that are selected together, or else the one that is open. */
   const decide = (status: Decision['status']) => {
     if (!selection.ids.size) return judge(status)
-    store.setStatus([...selection.ids], status)
+    store.editAll([...selection.ids].map((clipId) => ({ clipId, edits: { status } })))
     decided(status)
     selection.clear()
   }
@@ -491,6 +509,11 @@ function ClipEditor({
             edits={clip.word_edits}
             onEdits={setWordEdits}
             onEdge={moveTo}
+            note={
+              everywhere && (
+                <EverywhereNote found={everywhere} onAccept={() => store.editAll(everywhere.changes)} />
+              )
+            }
           />
           <OpeningCheck
             clip={clip}

@@ -266,8 +266,9 @@ export const useClipWords = ({ id, start_word, end_word }: SavedRange) =>
   })
 
 /** The whole transcript, for choosing a part by hand. */
-export const useJobWords = (jobId: string) =>
+export const useJobWords = (jobId: string, enabled = true) =>
   useQuery({
+    enabled,
     queryKey: ['words', 'job', jobId],
     queryFn: () => request<TranscriptWord[]>('GET', `/api/jobs/${jobId}/words`),
     staleTime: Infinity,

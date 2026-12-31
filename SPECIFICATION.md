@@ -537,7 +537,7 @@ Steps: prepare, transcribe, highlights, framing, captions, ready. Every step sho
 - Player in 9:16 with a live preview of frame and captions
 - Trimming at word level through the transcript, or with handles on the timeline
 - Frame: automatic, fixed centre, moving it manually, or fitted with a blurred background
-- Captions: correct text per word, choose style and position
+- Captions: correct text per word, choose style and position. After a correction the editor says in how many other clips the same word stands, and corrects it everywhere with one click and as one step to undo. A name gets its capital everywhere, and every place keeps its own punctuation. The editor does not offer this for short words, for words that were left out, or when only a capital was removed
 - Pauses: leave them, remove the long ones, or remove all, and remove filler words, see 8.4
 - Logo and text on screen: on or off per clip, see 8.5
 - The first 3 seconds, choosing a title, and choosing a part yourself: see 8.6

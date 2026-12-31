@@ -43,6 +43,11 @@ const editor = {
   'editor.word.help': 'Klik op een woord om erheen te gaan. Dubbelklik om het te corrigeren.',
   'editor.word.editing': 'Enter bewaart, Tab gaat door. Leeg laten haalt het woord uit de ondertitels.',
 
+  'editor.everywhere': 'Overal verbeteren',
+  'editor.everywhere.clips': 'Ook in {count} andere clips.',
+  'editor.everywhere.clips.one': 'Ook in {count} andere clip.',
+  'editor.everywhere.here': 'Nog {count} keer in deze clip.',
+  'editor.everywhere.here.one': 'Nog {count} keer in deze clip.',
   'editor.captions': 'Ondertitels',
   'editor.captions.style': 'Stijl',
   'editor.captions.sample': 'Kijk zo',

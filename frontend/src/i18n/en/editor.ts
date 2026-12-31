@@ -45,6 +45,11 @@ const editor: Record<keyof typeof nl, string> = {
   'editor.word.help': 'Click a word to go there. Double-click to correct it.',
   'editor.word.editing': 'Enter keeps it, Tab goes on. Empty leaves the word out of the captions.',
 
+  'editor.everywhere': 'Correct everywhere',
+  'editor.everywhere.clips': 'Also in {count} other clips.',
+  'editor.everywhere.clips.one': 'Also in {count} other clip.',
+  'editor.everywhere.here': '{count} more times in this clip.',
+  'editor.everywhere.here.one': '{count} more time in this clip.',
   'editor.captions': 'Captions',
   'editor.captions.style': 'Style',
   'editor.captions.sample': 'Like this',
