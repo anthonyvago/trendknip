@@ -89,7 +89,7 @@ class ExportSettings(BaseModel):
     ratio: Literal["9:16", "1:1", "16:9"] = "9:16"
     caption_style: str = "bold_pop"
     #: Which pauses new clips lose: none, those above a second, or all.
-    pauses: Literal["keep", "long", "all"] = "keep"
+    pauses: Literal["keep", "long", "all"] = "long"
     #: Integrated loudness target in LUFS. -14 is the de-facto platform standard.
     loudness_lufs: float = Field(default=-14.0, ge=-30, le=-8)
     #: Use h264_nvenc when the hardware supports it. Falls back to libx264.
@@ -168,9 +168,15 @@ class UpdateSettings(BaseModel):
     channel: Literal["stable", "beta"] = "stable"
 
 
+#: 2: long pauses are removed by default.
+VERSION = 2
+
+
 class Settings(BaseModel):
     """Top-level persisted settings."""
 
+    #: Raised when a default changes that older versions wrote down as if it was chosen.
+    version: int = VERSION
     general: GeneralSettings = Field(default_factory=GeneralSettings)
     active_provider: ProviderName = "quick"
     providers: dict[str, ProviderSettings] = Field(
@@ -272,6 +278,7 @@ def _parse(content: bytes) -> tuple[Settings, list[str]]:
     except ValueError:
         return Settings(), ["everything"]
 
+    _forget_old_defaults(raw)
     problems: list[str] = []
     while True:
         try:
@@ -282,6 +289,20 @@ def _parse(content: bytes) -> tuple[Settings, list[str]]:
         if not _remove(raw, place):
             return Settings(), ["everything"]
         problems.append(".".join(str(part) for part in place))
+
+
+def _forget_old_defaults(raw: Any) -> None:
+    """Drop what an older version saved as a default, so the new default counts.
+
+    Every setting is saved with the first change of any, so "keep" says nothing about the
+    wish of the user. "long" and "all" were chosen, and stay.
+    """
+    if not isinstance(raw, dict) or raw.get("version", 1) != 1:
+        return
+    raw.pop("version", None)
+    export = raw.get("export")
+    if isinstance(export, dict) and export.get("pauses") == "keep":
+        del export["pauses"]
 
 
 def _remove(raw: Any, place: tuple[int | str, ...]) -> bool:

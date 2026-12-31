@@ -86,6 +86,12 @@ def clean_kept_pauses(kept: list[int], transcript: Transcript) -> list[int]:
     return sorted(set(kept))
 
 
+def clean_kept_fillers(kept: list[int], transcript: Transcript) -> list[int]:
+    if any(not 0 <= index < len(transcript.words) for index in kept):
+        raise BadRange("There is no such word.")
+    return sorted(set(kept))
+
+
 def caption_words(transcript: Transcript, clip: Clip, edits: dict[int, str]) -> list[Word]:
     """The words to show, with the corrections of the user."""
     words = [

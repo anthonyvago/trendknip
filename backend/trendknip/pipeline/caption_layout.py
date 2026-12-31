@@ -134,15 +134,16 @@ def lay_out(
     position: float,
     grow: float,
     edge: float,
+    side_margin: float = SIDE_MARGIN,
 ) -> Layout:
     """Place the words of one caption.
 
     ``size`` and ``position`` are fractions of the frame height, as in the style. ``grow``
     is how much larger the spoken word gets, 1 when it does not. ``edge`` is what sticks
-    out around the text in pixels: the outline.
+    out around the text in pixels: the outline. ``side_margin`` is a fraction of the height.
     """
     width, height = frame
-    available = width - 2 * SIDE_MARGIN * height
+    available = width - 2 * side_margin * height
     # Text of size 1 has an em of 1 / (ascent + descent) times its line height.
     em = height * size / metrics.line_height
 

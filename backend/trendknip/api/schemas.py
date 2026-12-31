@@ -137,6 +137,16 @@ class PauseOut(BaseModel):
     long: bool
 
 
+class FillerOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    word: int
+    last_word: int
+    text: str
+    start_s: float
+    end_s: float
+
+
 class FramingModel(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -176,6 +186,9 @@ class ClipOut(BaseModel):
     word_edits: dict[int, str]
     pauses: models.PauseMode
     kept_pauses: list[int]
+    cut_fillers: bool
+    kept_fillers: list[int]
+    clear_captions: bool
     exports: list[ExportOut]
 
     @classmethod
@@ -206,6 +219,9 @@ class ClipOut(BaseModel):
             word_edits=edit.word_edits,
             pauses=edit.pauses,
             kept_pauses=edit.kept_pauses,
+            cut_fillers=edit.cut_fillers,
+            kept_fillers=edit.kept_fillers,
+            clear_captions=clip.clear_captions,
             exports=[
                 ExportOut.of(export, is_current=is_current(export, clip, edit))
                 for export in exports
@@ -235,6 +251,9 @@ class ClipPatchIn(BaseModel):
     word_edits: dict[int, Annotated[str, Field(max_length=200)]] | None = None
     pauses: models.PauseMode | None = None
     kept_pauses: list[int] | None = None
+    cut_fillers: bool | None = None
+    kept_fillers: list[int] | None = None
+    clear_captions: bool | None = None
 
 
 class StorageOut(BaseModel):

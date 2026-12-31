@@ -170,6 +170,9 @@ class Clip:
     found_end_s: float | None = None
     found_start_word: int | None = None
     found_end_word: int | None = None
+    #: Captions in a built-in style keep out of the areas that apps cover. Not for clips
+    #: from before that existed.
+    clear_captions: bool = True
 
     @property
     def duration_s(self) -> float:
@@ -197,6 +200,7 @@ class Clip:
             found_end_s=row["found_end_s"],
             found_start_word=row["found_start_word"],
             found_end_word=row["found_end_word"],
+            clear_captions=bool(row["clear_captions"]),
         )
 
 
@@ -233,6 +237,10 @@ class ClipEdit:
     #: the word after it.
     pauses: PauseMode = "keep"
     kept_pauses: list[int] = field(default_factory=list)
+    #: Whether filler words are cut out, and which stay after all: each by the index of
+    #: its first word.
+    cut_fillers: bool = False
+    kept_fillers: list[int] = field(default_factory=list)
     #: None follows the settings.
     logo: bool | None = None
     title_card: TitleCard = field(default_factory=TitleCard)
@@ -250,6 +258,8 @@ class ClipEdit:
             framing=Framing(**json.loads(row["framing_json"])),
             pauses=row["pauses"],
             kept_pauses=json.loads(row["kept_pauses_json"]),
+            cut_fillers=bool(row["cut_fillers"]),
+            kept_fillers=json.loads(row["kept_fillers_json"]),
             logo=None if row["logo"] is None else bool(row["logo"]),
             title_card=TitleCard(**json.loads(row["title_card_json"])),
             updated_at=row["updated_at"],
