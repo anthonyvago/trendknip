@@ -95,11 +95,19 @@ const settings = {
   "settings.youtube.step1.open": "Google Cloud openen",
   "settings.youtube.step2": "2. Zet de YouTube-gegevens aan",
   "settings.youtube.step2.text":
-    'Controleer of bovenaan je nieuwe project staat en klik op "Enable".',
+    'Controleer of bovenaan je nieuwe project staat en klik op "Enable". Doe dit eerst: anders kun je deze API bij stap 3 niet kiezen. Zie je "Manage" in plaats van "Enable"? Dan staat hij al aan.',
   "settings.youtube.step2.open": "YouTube Data API openen",
   "settings.youtube.step3": "3. Maak de sleutel",
   "settings.youtube.step3.text":
-    'Klik op "Create credentials" en daarna op "API key". Kies bij "API restrictions" alleen "YouTube Data API v3". Laat de andere opties zoals ze zijn en klik op "Create".',
+    'Klik bovenaan op "Create credentials" en daarna op "API key". Er opent een formulier. Google verandert dit soms een beetje, dus let op het volgende:',
+  "settings.youtube.step3.name": "De naam mag je zo laten.",
+  "settings.youtube.step3.api":
+    'Google vraagt voor welke API de sleutel is ("API restrictions"). Dat is verplicht. Kies alleen "YouTube Data API v3". Staat die er niet bij? Doe dan stap 2 in hetzelfde project en laad de pagina opnieuw.',
+  "settings.youtube.step3.application":
+    'Laat "Application restrictions" op "None" staan. De andere keuzes zijn voor websites, servers en telefoons. Daarmee werkt de sleutel niet in TrendKnip.',
+  "settings.youtube.step3.ignore":
+    'Zie je een waarschuwing over het "OAuth consent screen" of uitleg over een "service account"? Die mag je negeren. TrendKnip heeft geen van beide nodig.',
+  "settings.youtube.step3.create": 'Klik op "Create".',
   "settings.youtube.step3.open": "Pagina met sleutels openen",
   "settings.youtube.step4": "4. Plak de sleutel in TrendKnip",
   "settings.youtube.step4.text":

@@ -97,11 +97,19 @@ const settings: Record<keyof typeof nl, string> = {
   "settings.youtube.step1.open": "Open Google Cloud",
   "settings.youtube.step2": "2. Turn on the YouTube data",
   "settings.youtube.step2.text":
-    'Check that your new project is shown at the top and click "Enable".',
+    'Check that your new project is shown at the top and click "Enable". Do this first: otherwise you cannot choose this API in step 3. Do you see "Manage" instead of "Enable"? Then it is already on.',
   "settings.youtube.step2.open": "Open YouTube Data API",
   "settings.youtube.step3": "3. Create the key",
   "settings.youtube.step3.text":
-    'Click "Create credentials" and then "API key". Under "API restrictions", choose only "YouTube Data API v3". Leave the other options as they are and click "Create".',
+    'At the top, click "Create credentials" and then "API key". A form opens. Google changes it a little now and then, so look for the following:',
+  "settings.youtube.step3.name": "You can leave the name as it is.",
+  "settings.youtube.step3.api":
+    'Google asks which API the key is for ("API restrictions"). This is required. Choose only "YouTube Data API v3". Is it not in the list? Then do step 2 in the same project and reload the page.',
+  "settings.youtube.step3.application":
+    'Leave "Application restrictions" on "None". The other choices are for websites, servers, and phones. With those, the key does not work in TrendKnip.',
+  "settings.youtube.step3.ignore":
+    'Do you see a warning about the "OAuth consent screen" or a text about a "service account"? You can ignore both. TrendKnip needs neither.',
+  "settings.youtube.step3.create": 'Click "Create".',
   "settings.youtube.step3.open": "Open the page with keys",
   "settings.youtube.step4": "4. Paste the key into TrendKnip",
   "settings.youtube.step4.text":

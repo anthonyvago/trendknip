@@ -84,9 +84,15 @@ With a YouTube key the app shows what is popular on YouTube. You make it for fre
 
 1. Go to **Settings** → **Trends** and click **How do I get a key?**
 2. Click **Open Google Cloud** and sign in with your Google account. Give the project a name, such as TrendKnip, and click "Create". You do not need a billing account.
-3. In TrendKnip, click **Open YouTube Data API**. Check that your new project is shown at the top and click "Enable".
-4. In TrendKnip, click **Open the page with keys**. Click "Create credentials" and then "API key".
-5. Under "API restrictions", choose only "YouTube Data API v3" and click "Create".
+3. In TrendKnip, click **Open YouTube Data API**. Check that your new project is shown at the top and click "Enable". Do this before you make the key: Google only lets you choose an API that is on. If you see "Manage" instead of "Enable", it is already on.
+4. In TrendKnip, click **Open the page with keys**. At the top, click "Create credentials" and then "API key". A form opens.
+5. Fill in the form. Google changes it a little now and then, so look for these parts:
+   - Name: you can leave it as it is.
+   - Which API the key is for ("API restrictions"): Google requires a choice. Choose only "YouTube Data API v3". Is it not in the list? Then do step 3 in the same project and reload the page.
+   - Where the key may be used ("Application restrictions"): leave this on "None". The other choices are for websites, servers, and phones. With those, the key does not work in TrendKnip.
+   - Do you see a warning about the "OAuth consent screen" or a text about a "service account"? You can ignore both. TrendKnip needs neither.
+
+   Then click "Create".
 6. Copy the key and paste it in TrendKnip under **YouTube key**. Click **Save**.
 7. The app tests the key right away. If you see **The key works.**, you are done. With **Test key** you can do this again later.
 
