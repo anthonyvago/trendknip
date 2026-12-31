@@ -25,6 +25,8 @@ from .unsuitable import claims_truth, is_unsuitable
 PROMPT_VERSION = "story_v1"
 
 ATTEMPTS = 3
+#: How long one picture stays when no look says it, in seconds.
+SHOT_S = 4.5
 MAX_TITLE = 60
 
 #: How fast a voice reads a story, for the length to ask for.
@@ -100,6 +102,8 @@ class Order:
     #: Tone and names from the look and the characters of the user.
     tone: str = ""
     names: Sequence[str] = ()
+    #: How long one picture stays, from the look.
+    shot_s: float | None = None
     #: More or fewer words than the length asks for, when the voice turned out to be
     #: faster or slower.
     stretch: float = 1.0
@@ -119,6 +123,7 @@ def order_for(creation: Creation, position: int, *, wish: str = "", stretch: flo
         wish=wish,
         tone=(options.look.tone if options.look else None) or creation.plan.tone,
         names=[character.name for character in options.characters if character.name],
+        shot_s=options.look.shot_s if options.look else None,
         stretch=stretch,
     )
 
@@ -154,7 +159,9 @@ async def write(provider: LLMProvider, order: Order) -> Story:
 
 def question_for(order: Order) -> str:
     language = LANGUAGES[order.plan.language]
-    scenes = max(4, min(MAX_SCENES - 2, round(order.plan.seconds / 4.5)))
+    # A scene has at least one sentence, so it cannot follow a pace that is very fast.
+    shot_s = min(8.0, max(2.5, order.shot_s or SHOT_S))
+    scenes = max(4, min(MAX_SCENES - 2, round(order.plan.seconds / shot_s)))
     parts = [f"<request>\n{without_tags(order.prompt)}\n</request>"]
     if order.plan.count > 1:
         parts.append("Write only one of the videos.")

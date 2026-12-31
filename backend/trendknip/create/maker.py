@@ -32,6 +32,7 @@ from .model import (
     DRAWN,
     ComputerVoice,
     Cost,
+    CostItem,
     Creation,
     OwnVoice,
     Picture,
@@ -113,6 +114,36 @@ class Maker:
 
     def allow(self, video_id: str) -> None:
         self._stopped.discard(video_id)
+
+    def answer_cost(self, creation: Creation, *, accepted: bool) -> None:
+        """A yes counts for the pictures that the question named."""
+        if creation.cost is None:
+            return
+        if accepted:
+            allowed = dict(creation.allowed)
+            for item in creation.cost.items:
+                allowed[item.source] = allowed.get(item.source, 0) + item.count
+            creation_store.update(creation.id, cost=None, allowed=allowed)
+        else:
+            every = sources()
+            free = [n for n in creation.options.pictures if n in every and not _is_paid(every[n])]
+            options = creation.options.model_copy(update={"pictures": free or [DRAWN]})
+            for video in creation.videos:
+                self._forget_unpaid(video)
+            creation_store.update(creation.id, cost=None, options=options)
+        self.run(creation.id)
+
+    def _forget_unpaid(self, video: Video) -> None:
+        """A paid picture that the user chose and did not want to pay after all."""
+        if video.story is None:
+            return
+        every = sources()
+        for scene in video.story.scenes:
+            picture = scene.picture
+            source = every.get(picture.source) if picture else None
+            if picture and not picture.file and (source is None or _is_paid(source)):
+                scene.picture = None
+        creation_store.update_video(video.id, story=video.story)
 
     def cancel(self, creation: Creation) -> None:
         self._stopped.add(creation.id)
@@ -359,7 +390,7 @@ class Maker:
             if scene.picture
         ]
         allowed = _allowed(creation)
-        self._ask_about_costs(creation, allowed)
+        self._ask_about_costs(creation.id)
         for number, (scene, wish) in enumerate(zip(scenes, wishes, strict=True)):
             self._step(video, "pictures", number, len(scenes))
             if self._is_stopped(creation.id, video.id):
@@ -374,13 +405,13 @@ class Maker:
                 cancelled=lambda: self._is_stopped(creation.id, video.id),
             )
             if scene.picture and scene.picture.chosen:
-                scene.picture = self._fetch_chosen(scene.picture, wish, to)
+                scene.picture = self._fetch_chosen(creation.id, scene.picture, wish, to)
             else:
-                scene.picture = _first_picture(allowed, wish, used, to)
+                scene.picture = self._first_picture(creation.id, allowed, wish, used, to)
             used.append(scene.picture)
             creation_store.update_video(video.id, story=video.story)
 
-    def _fetch_chosen(self, picture: Picture, wish: Wish, to: Fetch) -> Picture:
+    def _fetch_chosen(self, creation_id: str, picture: Picture, wish: Wish, to: Fetch) -> Picture:
         """Get what the user chose. Without ``ref`` only the source was chosen."""
         source = sources().get(picture.source)
         if source is None or not source.state().ready:
@@ -388,7 +419,7 @@ class Maker:
         found = picture if picture.ref else source.find(wish, [])
         if found is None:
             raise PictureError("picture_missing", "The source has nothing that fits.")
-        return _fetched(source, found, wish, to).model_copy(update={"chosen": True})
+        return self._fetch(creation_id, source, found, wish, to).model_copy(update={"chosen": True})
 
     def choose_picture(
         self,
@@ -408,7 +439,6 @@ class Maker:
             # Fetched when the video is made, which first asks about the costs.
             scene.picture = Picture(source=source.id, ref=ref or "", kind="image", chosen=True)
             creation_store.update_video(video.id, story=video.story, status="waiting", step="")
-            creation_store.update(creation.id, cost_accepted=False)
             self.allow(video.id)
             self.run(creation.id)
             return
@@ -418,10 +448,11 @@ class Maker:
         used = [s.picture for s in video.story.scenes if s.picture]
         if source and ref:
             given = Picture(source=source.id, ref=ref, kind="video", from_s=from_s, chosen=True)
-            scene.picture = _fetched(source, given, wish, to)
+            scene.picture = self._fetch(creation.id, source, given, wish, to)
         else:
-            allowed = [source] if source else _allowed(creation)
-            picture = _first_picture(allowed, wish, used, to)
+            # Without a choice of the user nothing here may cost money.
+            allowed = [source] if source else [s for s in _allowed(creation) if not _is_paid(s)]
+            picture = self._first_picture(creation.id, allowed, wish, used, to)
             scene.picture = picture.model_copy(update={"chosen": source is not None})
         creation_store.update_video(
             video.id, story=video.story, outdated=video.outdated or video.status == "done"
@@ -439,15 +470,58 @@ class Maker:
                 ffmpeg.run([*start, "-i", str(file), "-frames:v", "1", "-vf", size, str(temporary)])
         return target
 
-    def _ask_about_costs(self, creation: Creation, allowed: list[PictureSource]) -> None:
-        paid = [source for source in allowed if source.state().costs]
-        if not paid or creation.cost_accepted:
-            return
-        cost = estimate(creation, paid)
-        if cost is None:
-            return
-        creation_store.update(creation.id, status="asks", cost=cost)
-        raise _Paused
+    def _ask_about_costs(self, creation_id: str) -> None:
+        """Stop until the user agrees, when more has to be bought than they agreed to."""
+        creation = creation_store.get(creation_id)
+        if creation is None:
+            raise Stopped
+        cost = missing_cost(creation)
+        if cost is not None:
+            creation_store.update(creation_id, status="asks", cost=cost)
+            raise _Paused
+
+    def _fetch(
+        self, creation_id: str, source: PictureSource, picture: Picture, wish: Wish, to: Fetch
+    ) -> Picture:
+        """The only place where a source is asked for a file, and so where money is spent."""
+        if _is_paid(source):
+            # Taken off first: a request that fails can have been charged too.
+            with self._lock:
+                creation = creation_store.get(creation_id)
+                allowed = dict(creation.allowed) if creation else {}
+                if allowed.get(source.id, 0) < 1:
+                    raise PictureError("cost_not_accepted", "The user did not agree to this.")
+                allowed[source.id] -= 1
+                creation_store.update(creation_id, allowed=allowed)
+        file = source.fetch(picture, wish, to)
+        return picture.model_copy(
+            update={
+                "file": str(file),
+                "kind": "image" if file.suffix.lower() in _STILLS else "video",
+                "synthetic": source.state().synthetic,
+            }
+        )
+
+    def _first_picture(
+        self,
+        creation_id: str,
+        allowed: list[PictureSource],
+        wish: Wish,
+        used: list[Picture],
+        to: Fetch,
+    ) -> Picture:
+        failure: PictureError | None = None
+        for source in list(allowed):
+            try:
+                picture = source.find(wish, used)
+                if picture is not None:
+                    return self._fetch(creation_id, source, picture, wish, to)
+            except PictureError as exc:
+                log.warning("No picture from %s (%s).", source.id, exc.code)
+                failure = exc
+                if exc.final:
+                    allowed.remove(source)
+        raise failure or PictureError("picture_failed", "No source has a picture.")
 
 
 class _Turn:
@@ -498,26 +572,55 @@ def wishes_for(creation: Creation, video: Video) -> list[Wish]:
     ]
 
 
-def estimate(creation: Creation, paid: list[PictureSource]) -> Cost | None:
-    """What the scenes without a picture cost. A video without a story counts as the others."""
-    todo = [v for v in creation.videos if v.status in ("waiting", "working")]
-    written = [
-        [
-            wish
-            for wish, scene in zip(wishes_for(creation, v), v.story.scenes, strict=True)
-            if not (scene.picture and scene.picture.file)
-        ]
-        for v in todo
-        if v.story
-    ]
-    wishes = [wish for group in written for wish in group]
-    if written:
-        wishes += written[0] * (len(todo) - len(written))
-    costs = [cost for source in paid if (cost := source.estimate(wishes))]
-    if not costs:
+def _is_paid(source: PictureSource) -> bool:
+    return source.state().costs
+
+
+def _to_buy(creation: Creation) -> dict[str, list[Wish]]:
+    """The scenes that a paid source would be asked for. At most: a free source that goes
+    first can have something, and then nothing is bought."""
+    every = sources()
+    first = next((source for source in _allowed(creation) if _is_paid(source)), None)
+    wanted: dict[str, list[Wish]] = {}
+    written: list[int] = []
+    todo = [video for video in creation.videos if video.status in ("waiting", "working")]
+    for video in todo:
+        if video.story is None:
+            continue
+        count = 0
+        for scene, wish in zip(video.story.scenes, wishes_for(creation, video), strict=True):
+            picture = scene.picture
+            if picture and picture.file and Path(picture.file).is_file():
+                continue
+            source = every.get(picture.source) if picture and picture.chosen else first
+            if source and _is_paid(source):
+                wanted.setdefault(source.id, []).append(wish)
+                count += source is first
+        written.append(count)
+    if first and written and first.id in wanted:
+        # The stories that are not written yet will be about as long.
+        more = (len(todo) - len(written)) * round(sum(written) / len(written))
+        wanted[first.id] += [wanted[first.id][-1]] * more
+    return wanted
+
+
+def missing_cost(creation: Creation) -> Cost | None:
+    """What the user still has to agree to, or None."""
+    every = sources()
+    items, currency, exact = [], "USD", True
+    for name, wishes in _to_buy(creation).items():
+        wishes = wishes[creation.allowed.get(name, 0) :]
+        if not wishes:
+            continue
+        cost = every[name].estimate(wishes)
+        if cost:
+            currency, exact = cost.currency, exact and cost.exact
+        amount = cost.amount if cost else 0.0
+        items.append(CostItem(source=name, count=len(wishes), amount=amount))
+    if not items:
         return None
-    # Only one source delivers a scene, so the most expensive one is the limit.
-    return max(costs, key=lambda cost: cost.amount)
+    amount = round(sum(item.amount for item in items), 4)
+    return Cost(currency=currency, amount=amount, exact=exact, items=items)
 
 
 def _allowed(creation: Creation) -> list[PictureSource]:
@@ -526,36 +629,7 @@ def _allowed(creation: Creation) -> list[PictureSource]:
     return [every[name] for name in names if name in every and every[name].state().ready]
 
 
-def _first_picture(
-    allowed: list[PictureSource], wish: Wish, used: list[Picture], to: Fetch
-) -> Picture:
-    failure: PictureError | None = None
-    for source in list(allowed):
-        try:
-            picture = source.find(wish, used)
-            if picture is None:
-                continue
-            return _fetched(source, picture, wish, to)
-        except PictureError as exc:
-            log.warning("No picture from %s (%s).", source.id, exc.code)
-            failure = exc
-            if exc.final:
-                allowed.remove(source)
-    raise failure or PictureError("picture_failed", "No source has a picture.")
-
-
 _STILLS = {".jpg", ".jpeg", ".png", ".webp"}
-
-
-def _fetched(source: PictureSource, picture: Picture, wish: Wish, to: Fetch) -> Picture:
-    file = source.fetch(picture, wish, to)
-    return picture.model_copy(
-        update={
-            "file": str(file),
-            "kind": "image" if file.suffix.lower() in _STILLS else "video",
-            "synthetic": source.state().synthetic,
-        }
-    )
 
 
 def _writer() -> tuple[LLMProvider, Need]:

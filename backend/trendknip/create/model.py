@@ -153,7 +153,8 @@ class Creation(BaseModel):
     options: Options = Field(default_factory=Options)
     status: CreationStatus = "working"
     cost: Cost | None = None
-    cost_accepted: bool = False
+    #: Per source, how many paid pictures the user agreed to and are not fetched yet.
+    allowed: dict[str, int] = {}
     job_id: str | None = None
     created_at: str = Field(default_factory=utcnow)
     videos: list[Video] = []

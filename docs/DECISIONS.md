@@ -56,6 +56,27 @@ Content Credentials are in the file of the picture, and making a video of it lea
 | **AI pictures made on this computer** | A desktop processor from 2022 (Core i7-12700) [makes 512 x 512 in about 2 seconds](https://github.com/rupeshs/fastsdcpu) with SD Turbo and similar models. That is less than a quarter of the pixels we need, and some of these models are not for commercial use according to the same page. For newer models with a free licence we found no times without a graphics card. Not good enough for now `[inference]` |
 | **AI video** | OpenAI [ended its video API](https://help.openai.com/en/articles/20001152-what-to-know-about-the-sora-discontinuation) on 24 September 2026. Google asks [about $0.07 a second](https://aistudio.google.com/docs/pricing) at 720p, so about $2.50 for a video of 35 seconds. Perhaps later |
 
+### The voice for videos from a prompt
+
+**No voice of our own is chosen yet.** The app uses the voices of macOS and Windows, or the recording of the user. A voice that the app downloads has a place in the code (`create/voices/`, `models.VOICE_MODELS`), so adding one is small. Comparing them by ear still has to be done; nothing below about how natural a voice sounds was measured by us.
+
+What a voice of our own has to be: natural in English and good in Dutch, a licence for commercial videos, no GPL part in the installer, fast on the processor of a laptop, and not the voice of a recognisable person.
+
+| Candidate, 31 December 2026 | Dutch | Licence | Size | What speaks for and against it |
+|---|---|---|---|---|
+| [Kitten TTS 2 Mini](https://huggingface.co/KittenML/kitten-tts-2-mini) | Five voices | Apache-2.0 | 83 MB plus 2.6 MB per language | Runs in ONNX Runtime, which the app has. Dutch goes through espeak-ng, which is GPL, and the package itself needs PyTorch |
+| [Pokka 1.1](https://huggingface.co/bgub/pokka) | One voice | Apache-2.0, parts and voices CC BY 4.0 or CC0 | 497 MB; the small one of 162 MB has no Dutch | No GPL part. Ready for Windows x64 and macOS arm64. Very new, by one maker |
+| [Supertonic 3](https://huggingface.co/supertone-oss-archive/supertonic-3) | Ten voices for all languages | OpenRAIL-M, with rules that go on to our users | 398 MB | Runs in ONNX Runtime and needs no phonemes. The maker has stopped; there will be no updates |
+| [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) | No | Apache-2.0 | about 90 to 330 MB | English only for us |
+| [Piper](https://huggingface.co/rhasspy/piper-voices) | Several voices | Per voice | about 60 MB per voice | Needs espeak-ng (GPL) |
+
+What the systems offer:
+
+| System | Voices for another program | Better ones |
+|---|---|---|
+| Windows 11 | English: David, Mark, Zira, George, Hazel, Susan. Dutch: Frank ([Microsoft](https://support.microsoft.com/en-us/windows/appendix-a-supported-languages-and-voices-4486e345-7730-53da-fcfe-55cc64300f01)). A language needs its speech package under "Time & language", "Speech" | The natural ones (Jenny, Aria, Guy) are for Narrator; [others report](https://github.com/gexgd0419/NaturalVoiceSAPIAdapter) that programs cannot use them. There is no natural Dutch one in Microsoft's list. If Windows gives them to programs one day, the app puts them first |
+| macOS 14 and later | Everything that `say -v ?` lists, in English and Dutch | Under "Accessibility", "Read & Speak" the user can [download others](https://support.apple.com/guide/mac-help/change-the-voice-your-mac-uses-to-speak-text-mchlp2290/mac). Those with "Premium" or "Enhanced" in their name go first `[unverified]` |
+
 ## To settle before a public release
 
 Public means: as soon as someone outside your own household or company can download the app `[inference]`.

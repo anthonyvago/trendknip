@@ -250,12 +250,25 @@ const errors: Record<keyof typeof nl, string> = {
   'error.footage_too_short': 'This video is shorter than 3 seconds. Choose a longer one.',
   'error.too_much_footage': 'The list is full. Remove a video first.',
   'error.no_picture': 'This file only has sound. Choose a video.',
-  'error.stock_no_key': 'This needs a free key.',
-  'error.stock_key_invalid': 'The website does not accept this key. See whether you copied all of it.',
-  'error.stock_limit': 'You have no searches left with this key for now. Try again in an hour.',
   'error.ai_image_no_key': 'This needs a key of OpenAI or Google, for which you pay per picture.',
   'error.ai_image_unverified': 'OpenAI wants to verify your account before it makes pictures. You do that on its website.',
   'error.picture_refused': 'The service does not want to make this picture. Change the description.',
+  'error.voice_none':
+    'This computer has no voice for this language. Add one in the settings of your system, or read the story yourself.',
+  'error.story_too_long':
+    'This text is too long for one video. Make it shorter, or spread it over more videos.',
+  'error.story_missing':
+    'There is no story yet. Wait for it, or write it yourself.',
+  'error.cost_not_accepted':
+    'This picture costs money and you have not agreed to that yet. Try again, and the app asks you first.',
+  'error.too_many_videos':
+    'At most ten videos fit together. Start a new prompt for more.',
+  'error.stock_no_key':
+    'Pexels or Pixabay needs a free key. Add it under Settings, Videos from a prompt.',
+  'error.stock_key_invalid':
+    'Pexels or Pixabay does not accept the key. Check it under Settings, Videos from a prompt.',
+  'error.stock_limit':
+    'Pexels or Pixabay gives no more videos for now. Try again in an hour, or choose another source.',
   'error.picture_failed':
     'The pictures did not work. Try again, or choose another source.',
   'error.picture_missing':

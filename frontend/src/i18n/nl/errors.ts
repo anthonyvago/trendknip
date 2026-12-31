@@ -260,12 +260,25 @@ const errors = {
   'error.footage_too_short': 'Deze video is korter dan 3 seconden. Kies een langere.',
   'error.too_much_footage': 'De lijst is vol. Haal er eerst een video af.',
   'error.no_picture': 'Dit bestand heeft alleen geluid. Kies een video.',
-  'error.stock_no_key': 'Hiervoor is een gratis sleutel nodig.',
-  'error.stock_key_invalid': 'De website accepteert deze sleutel niet. Kijk of je hem helemaal hebt gekopieerd.',
-  'error.stock_limit': 'Je hebt met deze sleutel voorlopig geen zoekopdrachten over. Probeer het over een uur opnieuw.',
   'error.ai_image_no_key': 'Hiervoor is een sleutel van OpenAI of Google nodig, waarbij je per plaatje betaalt.',
   'error.ai_image_unverified': 'OpenAI wil je account controleren voordat het plaatjes maakt. Dat doe je op hun website.',
   'error.picture_refused': 'De dienst wil dit plaatje niet maken. Pas de beschrijving aan.',
+  'error.voice_none':
+    'Deze computer heeft geen stem voor deze taal. Voeg er een toe in de instellingen van je systeem, of lees het verhaal zelf voor.',
+  'error.story_too_long':
+    'Deze tekst is te lang voor één video. Maak hem korter, of verdeel hem over meer video’s.',
+  'error.story_missing':
+    'Er is nog geen verhaal. Wacht erop, of schrijf het zelf.',
+  'error.cost_not_accepted':
+    'Dit beeld kost geld en daar ging je nog niet mee akkoord. Probeer het opnieuw, dan vraagt de app het eerst.',
+  'error.too_many_videos':
+    'Er passen hooguit tien video’s bij elkaar. Begin een nieuwe opdracht voor meer.',
+  'error.stock_no_key':
+    'Pexels of Pixabay heeft een gratis sleutel nodig. Vul hem in bij Instellingen, Video’s uit een opdracht.',
+  'error.stock_key_invalid':
+    'Pexels of Pixabay accepteert de sleutel niet. Controleer hem bij Instellingen, Video’s uit een opdracht.',
+  'error.stock_limit':
+    'Pexels of Pixabay geeft nu geen video’s meer. Probeer het over een uur opnieuw, of kies een andere bron.',
   'error.picture_failed':
     'Het beeld is niet gelukt. Probeer het opnieuw, of kies een andere bron.',
   'error.picture_missing':

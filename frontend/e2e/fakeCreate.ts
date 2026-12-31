@@ -97,6 +97,7 @@ export function makeStory(index: number): Story {
       id: `scene-${index}-${scene}`,
       text,
       wish: 'a tall blocky tower in the mist',
+      shows: null,
       start_s: null,
       end_s: null,
     shows: null,
