@@ -486,6 +486,8 @@ def wishes_for(creation: Creation, video: Video) -> list[Wish]:
             # A little more than it needs, so a small change of the voice needs no new one.
             duration_s=((scene.end_s or 0) - (scene.start_s or 0) or 5.0) + 0.5,
             spoken=scene.text,
+            shows=scene.shows,
+            story=tuple((other.text, other.shows) for other in scenes),
             video=video.position - 1,
             scene=number,
             seed=seed,
