@@ -133,8 +133,6 @@ Updated with every phase. The build plan is in [SPECIFICATION.md, chapter 14](..
 **Not done yet**
 
 - **There is no release 1.0.** The version number stays 0.1.0 until the test plan is finished on both systems.
-- Two bundled components send usage data to Google and Microsoft. That conflicts with chapter 13.3, see [DECISIONS.md](DECISIONS.md#solve-in-the-app-first).
-- The app can be installed from macOS 13, but the bundled components were made for macOS 14 and 15.
 
 **Not tested:** macOS and Windows. Nobody has followed the manual on a real computer yet, and no lawyer has read the privacy policy.
 
@@ -144,7 +142,6 @@ Updated with every phase. The build plan is in [SPECIFICATION.md, chapter 14](..
 
 - [ ] Review and merge the pull requests in order, starting with phase 0
 - [ ] Have the installers built: **Actions**, **Desktop installers**, **Run workflow**. This costs credit, see [BUILDING.md](BUILDING.md#costs).
-- [ ] Decide about the telemetry of MediaPipe, see [DECISIONS.md](DECISIONS.md#solve-in-the-app-first)
 
 **Testing on a Mac and a Windows PC**
 

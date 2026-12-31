@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 
-import { useCalendar, useRefreshStatus, type Publication } from '../../api/publish'
+import {
+  useCalendar,
+  useRefreshStatus,
+  useWatchUntilOnline,
+  type Publication,
+} from '../../api/publish'
 import { Button } from '../../components/ui'
 import { useI18n } from '../../i18n'
 import {
@@ -14,7 +19,7 @@ import {
   timeZoneName,
   weekDays,
 } from './dates'
-import { momentOf, PublicationCard, statusKey } from './PublicationCard'
+import { isOnItsWay, momentOf, PublicationCard, statusKey } from './PublicationCard'
 import { PublishError } from './parts'
 
 type View = 'month' | 'week'
@@ -34,11 +39,13 @@ const chipStyle = ({ status }: Publication) =>
 
 function Chip({ publication, view }: { publication: Publication; view: View }) {
   const { t, language } = useI18n()
-  const time = formatTime(momentOf(publication), language)
+  // A draft has no moment. It is listed on the day it was made.
+  const isDraft = publication.status === 'draft'
+  const label = isDraft ? t('publish.status.draft') : formatTime(momentOf(publication), language)
   return (
     <span className={`block border-l-2 pl-1.5 text-[0.6875rem] leading-snug min-[1100px]:text-xs ${chipStyle(publication)}`}>
       <span className="block truncate">
-        <span className="tabular-nums">{time}</span>
+        <span className={isDraft ? 'text-muted italic' : 'tabular-nums'}>{label}</span>
         {view === 'month' && (
           <span className="hidden min-[1100px]:inline"> {publication.clip_title}</span>
         )}
@@ -49,7 +56,9 @@ function Chip({ publication, view }: { publication: Publication; view: View }) {
           <span className="block truncate text-muted">{publication.channel_name}</span>
         </>
       )}
-      <span className="block truncate text-muted">{t(statusKey(publication))}</span>
+      {!isDraft && (
+        <span className="block truncate text-muted">{t(statusKey(publication))}</span>
+      )}
     </span>
   )
 }
@@ -84,10 +93,13 @@ function Grid({
   day,
   onDay,
   byDay,
+  arrival,
 }: {
   view: View
   day: Date
   onDay: (day: Date) => void
+  /** Changes when the user is sent here, and then takes the keyboard focus. */
+  arrival: string | null
   byDay: Map<string, Publication[]>
 }) {
   const { t, language } = useI18n()
@@ -98,11 +110,17 @@ function Grid({
   const days = view === 'month' ? monthDays(day) : weekDays(day)
   const weeks = Array.from({ length: days.length / 7 }, (_, row) => days.slice(row * 7, row * 7 + 7))
 
+  const focusChosen = () =>
+    grid.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus()
+
   useEffect(() => {
     if (!movedByKey.current) return
     movedByKey.current = false
-    grid.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus()
+    focusChosen()
   }, [chosen])
+  useEffect(() => {
+    if (arrival !== null) focusChosen()
+  }, [arrival])
 
   const onKeyDown = (event: KeyboardEvent) => {
     const next = moveDay(event.key, day, view)
@@ -145,16 +163,19 @@ function Grid({
                 tabIndex={key === chosen ? 0 : -1}
                 aria-selected={key === chosen}
                 aria-current={key === today ? 'date' : undefined}
-                aria-label={t('publish.calendar.day', {
-                  day: formatDay(date, language),
-                  count: posts.length,
-                })}
                 onClick={() => onDay(date)}
                 className={`grid min-w-0 cursor-pointer grid-cols-1 content-start gap-1.5 border-l border-line p-1.5 -outline-offset-2 first:border-l-0 max-[1100px]:p-1 hover:bg-surface ${
                   view === 'month' ? 'min-h-24' : 'min-h-80'
                 } ${key === chosen ? 'bg-surface shadow-[inset_0_0_0_1px_var(--color-text)]' : ''}`}
               >
+                <span className="sr-only">
+                  {t('publish.calendar.day', {
+                    day: formatDay(date, language),
+                    count: posts.length,
+                  })}
+                </span>
                 <span
+                  aria-hidden
                   className={`grid size-6 place-items-center rounded-full text-xs tabular-nums ${
                     key === today ? 'bg-accent font-bold text-on-accent' : outside ? 'text-muted' : ''
                   }`}
@@ -178,7 +199,15 @@ function Grid({
   )
 }
 
-export function Calendar({ day, onDay }: { day: Date; onDay: (day: Date) => void }) {
+export function Calendar({
+  day,
+  onDay,
+  arrival,
+}: {
+  day: Date
+  onDay: (day: Date) => void
+  arrival: string | null
+}) {
   const { t, language } = useI18n()
   const [view, setView] = useState<View>('month')
   const days = view === 'month' ? monthDays(day) : weekDays(day)
@@ -190,9 +219,14 @@ export function Calendar({ day, onDay }: { day: Date; onDay: (day: Date) => void
   // The last known status shows at once, the current one follows from Postiz.
   useEffect(() => refresh({ from, to }), [refresh, from, to])
 
+  useWatchUntilOnline(calendar.data?.some(isOnItsWay) ?? false)
+
   const byDay = new Map<string, Publication[]>()
   const publications = [...(calendar.data ?? [])].sort(
-    (a, b) => momentOf(a).getTime() - momentOf(b).getTime(),
+    // What happens at a moment comes before drafts, which wait for the user.
+    (a, b) =>
+      Number(a.status === 'draft') - Number(b.status === 'draft') ||
+      momentOf(a).getTime() - momentOf(b).getTime(),
   )
   for (const publication of publications) {
     const key = dayKey(momentOf(publication))
@@ -240,7 +274,7 @@ export function Calendar({ day, onDay }: { day: Date; onDay: (day: Date) => void
       )}
       <div className="grid items-start gap-5 grid-cols-[minmax(0,1fr)_15rem] max-[56rem]:grid-cols-1 min-[1100px]:grid-cols-[minmax(0,1fr)_18rem]">
         <div className="grid gap-2">
-          <Grid view={view} day={day} onDay={onDay} byDay={byDay} />
+          <Grid view={view} day={day} onDay={onDay} byDay={byDay} arrival={arrival} />
           <p className="text-xs text-muted">
             {t('publish.calendar.zone', { zone: timeZoneName() })} {t('publish.calendar.keys')}
           </p>

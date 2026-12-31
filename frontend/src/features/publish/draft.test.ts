@@ -3,7 +3,8 @@ import { expect, it } from 'vitest'
 import type { Rights, Source } from '../../api/projects'
 import type { ApprovedClip, Channel, Suggestion } from '../../api/publish'
 import { makeClip } from '../editor/testData'
-import { audienceKey, buildPosts, EMPTY_DRAFT, settingsOf, textKey, toItems } from './draft'
+import { audienceKey, buildPosts, EMPTY_DRAFT, platformName, settingsOf, textKey, toItems } from './draft'
+import { postizCalendar } from './postiz'
 import { localProblems, mergeProblems } from './problems'
 
 const clip = (id: string, basis: Rights['basis'], credit = ''): ApprovedClip => ({
@@ -63,11 +64,11 @@ it('always ends with the credit as it is now, once', () => {
 })
 
 it('starts with nobody else able to see or change anything', () => {
-  expect(audienceKey(youtube, settingsOf(EMPTY_DRAFT, youtube))).toBe(
+  expect(audienceKey('youtube', settingsOf(EMPTY_DRAFT, youtube))).toBe(
     'publish.youtube.type.private',
   )
   const settings = settingsOf(EMPTY_DRAFT, tiktok)
-  expect(audienceKey(tiktok, settings)).toBe('publish.tiktok.privacy.SELF_ONLY')
+  expect(audienceKey('tiktok', settings)).toBe('publish.tiktok.privacy.SELF_ONLY')
   expect(settings).toMatchObject({ comment: false, duet: false, stitch: false })
   expect(EMPTY_DRAFT.mode).toBe('draft')
 })
@@ -104,4 +105,23 @@ it('mentions every problem once', () => {
     ['1', 'not_exported'],
     ['2', 'not_exported'],
   ])
+})
+
+it('writes every type of channel as a name', () => {
+  expect(['youtube', 'threads', 'google-business', 'wordpress'].map(platformName)).toEqual([
+    'YouTube',
+    'Threads',
+    'Google Business',
+    'WordPress',
+  ])
+})
+
+it('opens the calendar of the Postiz that is used', () => {
+  expect(postizCalendar({ postiz_mode: 'cloud', postiz_url: 'https://own.example' })).toBe(
+    'https://platform.postiz.com/launches',
+  )
+  expect(
+    postizCalendar({ postiz_mode: 'self_hosted', postiz_url: 'https://own.example:5000/api' }),
+  ).toBe('https://own.example:5000/launches')
+  expect(postizCalendar({ postiz_mode: 'self_hosted', postiz_url: '' })).toBeNull()
 })

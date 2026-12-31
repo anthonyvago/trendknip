@@ -558,6 +558,9 @@ The app shows other channels as "not supported" `[inference]`. Each has its own 
 4. The app checks character limits, rights and credit before uploading. The credit that was stored with the rights choice must be in the text literally. The app stores it without `<` and `>`, because YouTube refuses those. An Instagram story and TikTok with `UPLOAD` do not show the text and are therefore not possible in that case. Scheduling is possible up to a year ahead.
 5. If one channel fails, the others stay in place. Trying again does not create duplicate posts.
 6. Deleting also removes a draft or scheduled post from Postiz. If the post is already online, the app deletes nothing and reports that. "Remove from this list only" does not contact Postiz.
+7. A draft, a scheduled post and a failed post can be edited, with the text, settings and date as they were. The public API of Postiz has no documented call to change a post. The app therefore deletes the old post and creates a new one, see 9.5. The clip and the channel stay the same.
+8. A draft is finished in Postiz. The app links to the calendar of Postiz (`/launches` [10]), because there is no address for the editor of one post. If the user schedules the draft there, the app takes over the moment.
+9. After "Post now" the app only says that Postiz accepted the post. For 5 minutes it asks Postiz every 10 seconds whether the post is online.
 
 ### 9.5 Never posting twice
 
@@ -574,6 +577,7 @@ Postiz has no protection against duplicate posts: calling `POST /posts` twice gi
 - If doubt remains, the app says so and the user decides. That also applies if the platform did not confirm the posting: Postiz then gives an error without an explanation, or the text that the channel must be reconnected. Postiz also uses that text when the platform had already accepted the post [10].
 - Every risk is its own question. Someone who accepts that a post may appear twice has not yet accepted that it now goes online immediately.
 - If the same clip is already prepared in another way for the same channel, the failed publication cannot be tried again.
+- Editing first checks the new version. Then the app looks up the old post and deletes it. Only when it is certainly gone does the app create the new one. A post that is online, that goes online within 2 minutes, or that was sent with "Post now" cannot be edited any more.
 - Trying again checks the clip, the rights and the channel once more. It only sends the video the user chose: if that is gone, or if the clip has been changed since, the app refuses.
 - After a restart nothing continues by itself. "Post now" from more than 10 minutes ago asks for a new confirmation.
 
@@ -847,7 +851,8 @@ A website in the user's browser can try to reach the local server. Therefore:
 
 ### 13.3 Privacy
 
-- No telemetry. "Create error report" saves a file that the user can view and send themselves.
+- No telemetry, also not from bundled libraries. ONNX Runtime reports its use to Microsoft unless `ORT_DISABLE_TELEMETRY` is set. The app sets it before every start. A test checks that transcribing and framing make no connection at all.
+- "Create error report" saves a file that the user can view and send themselves.
 - Before the first use of an AI service the app states that transcript text goes to that service. Above every button that starts an analysis it says which method is used, whether text leaves the computer, and whether that costs money. The app does not estimate the amount.
 - "Delete all YouTube data" deletes the feed, the cache, saved and hidden videos and followed channels. The user's own topics and projects stay. After that, the feed only fills again at the next synchronisation.
 - For videos of recognisable people the app reminds the user that consent may be needed.
@@ -960,7 +965,7 @@ Consulted on 30 December 2026, unless stated otherwise. A few pages came from an
 9. TechCrunch: [Meta and unoriginal content](https://techcrunch.com/2025/07/14/following-youtube-meta-announces-crackdown-on-unoriginal-facebook-content)
 10. [gitroomhq/postiz-app](https://github.com/gitroomhq/postiz-app), licence and source code, commit `ac644b1`
 11. [yt-dlp README](https://github.com/yt-dlp/yt-dlp)
-12. PyPI: [onnxruntime](https://pypi.org/project/onnxruntime/) en [numpy](https://pypi.org/project/numpy/)
+12. PyPI: [onnxruntime](https://pypi.org/project/onnxruntime/) and [numpy](https://pypi.org/project/numpy/)
 13. Tauri: [Windows Installer](https://v2.tauri.app/distribute/windows-installer/)
 14. BleepingComputer: [Windows 10 ESU until October 2027](https://www.bleepingcomputer.com/news/microsoft/microsoft-quietly-extends-free-windows-10-esu-support-to-october-2027/amp/)
 15. Tauri issue [#15134](https://github.com/tauri-apps/tauri/issues/15134)

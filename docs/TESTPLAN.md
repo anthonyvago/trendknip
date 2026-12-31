@@ -22,7 +22,7 @@ Most automatic tests run on Linux, with imitated answers of YouTube, Postiz, and
 
 You need:
 
-- A Mac with an Apple chip and macOS 15 or newer. A PC with Windows 11. Test Windows 10 22H2 separately if you want to support it.
+- A Mac with an Apple chip and macOS 14 or newer. A PC with Windows 11. Test Windows 10 22H2 separately if you want to support it.
 - A user on the computer who has never had TrendKnip
 - The installer of this version. For the update test also a newer version. See [BUILDING.md](BUILDING.md).
 - A video of your own of 5 to 15 minutes, with one or two speakers and at least one change of camera. Have someone visibly clap their hands at the start.
@@ -176,8 +176,8 @@ These points came up when the code was checked and cannot be answered on Linux.
 
 | No. | Steps | Expected | Automatic | Mac | Win |
 |---|---|---|---|---|---|
-| E1 | Install and start the app on a Mac with macOS 13 or 14, if you have one. Make a clip. | The processing probably does not start `[inference]`: bundled components were made for macOS 14 and 15. Write down what happens. | No | | n/a |
-| E2 | With a network monitor, such as LuLu or Wireshark, see which addresses the app looks up during an analysis without AI. | Only addresses from the [privacy policy](PRIVACY.md#which-service-receives-what). Write down connections to `play.googleapis.com` and `events.data.microsoft.com`. | No | | |
+| E1 | Install and start the app on a Mac with macOS 14, if you have one. Make a clip. | Everything works. On macOS 13 the system refuses to open the app. | No | | n/a |
+| E2 | With a network monitor, such as LuLu or Wireshark, see which addresses the app looks up during an analysis without AI. | Only addresses from the [privacy policy](PRIVACY.md#which-service-receives-what). No connection to `play.googleapis.com` or `events.data.microsoft.com`. | No | | |
 
 ## Result
 

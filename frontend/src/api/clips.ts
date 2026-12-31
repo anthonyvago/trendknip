@@ -75,6 +75,8 @@ export interface Export {
   path: string
   filename: string
   exists: boolean
+  /** False once the clip looks or sounds different from this file. */
+  is_current: boolean
   ratio: Ratio
   style: string
   size_bytes: number
@@ -146,6 +148,17 @@ export const useClips = (jobId: string) => useQuery(clipsQuery(jobId))
 
 export const patchClip = (id: string, edits: Partial<ClipEdits>) =>
   request<Clip>('PATCH', `/api/clips/${id}`, edits)
+
+/** Signed address of an exported file, which is what gets published. */
+export const useExportMedia = (exportId: string | undefined) =>
+  useQuery({
+    enabled: exportId !== undefined,
+    queryKey: ['export-media', exportId],
+    queryFn: () => request<{ video_url: string }>('GET', `/api/exports/${exportId}/media`),
+    // Before the signature expires.
+    staleTime: 60 * 60 * 1000,
+    retry: false,
+  })
 
 export interface JobMedia {
   /** `null` while a copy is made that the player can show. */

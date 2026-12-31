@@ -27,13 +27,6 @@ For your own use you can go on with these decisions. **Before a public release y
 
 Public means: as soon as someone outside your own household or company can download the app `[inference]`.
 
-### Solve in the app first
-
-| | Point | Why | What to do |
-|---|---|---|---|
-| ☐ | **Telemetry of bundled components** | The specification demands "no telemetry" (13.3). MediaPipe 1.5.0 sends usage data to Google. This was measured on Linux on 30 December 2026: after looking for faces it connected to `play.googleapis.com`. Google [asks the maker of the app](https://developers.google.com/edge/mediapipe/solutions/privacy) to arrange consent from users and [does not want to add a switch](https://github.com/google-ai-edge/mediapipe/issues/6291). ONNX Runtime 1.32.0 has telemetry to Microsoft on by default. Sending was not seen there, but creating the upload queue and an identifier was. | ONNX Runtime: set `ORT_DISABLE_TELEMETRY=1` when the backend starts. MediaPipe: choose a version without telemetry, an own build, another component, or ask for consent. Then change the privacy policy in both languages. |
-| ☐ | **Lowest version of macOS** | The app can be installed from macOS 13. The pinned components were made for macOS 14 (onnxruntime, av) and 15 (opencv). On an older Mac the processing probably does not start `[inference]`. That is why the manual says macOS 15. | Set the minimum in the app to 15, or choose older versions of these components. |
-
 ### Must be done
 
 | | Point | Why | What to do |

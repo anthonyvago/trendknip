@@ -80,6 +80,7 @@ interface CropPath { source_width: number; source_height: number; segments: { st
   warning: 'faces_unavailable' | null }
 
 interface Export { id: string; clip_id: string; path: string; filename: string; exists: boolean; ratio: Ratio
+  is_current: boolean       // false once the clip looks or sounds different from this file
   style: string; size_bytes: number; created_at: string }
 interface ExportTask { id: string; clip_id: string; status: 'queued' | 'running' | 'done' | 'failed' | 'cancelled'
   progress: number; error_code: string | null; export: Export | null }
@@ -126,6 +127,7 @@ How captions are drawn, in the preview and in the export (`H` is the frame heigh
 | `GET /clips/{id}/crop-path` → `CropPath` | For the saved range, ratio, and framing. The first time takes a few seconds with `auto`. `409 media_missing` |
 | `POST /clips/{id}/export` → `202 ExportTask` | Renders the clip as it is saved now, in the background, one at a time. Asking again while the same export waits gives the same task. `409 media_missing`, `422 unknown_style` |
 | `GET /exports/tasks`, `POST /exports/tasks/{id}/cancel` | Poll while a task is active |
+| `GET /exports/{id}/media` → `{video_url}` | Signed path of an exported file. Only when it is unchanged, and in the current or the standard folder for exports. `404 media_missing` |
 | `GET /caption-styles` → `CaptionStyle[]` | The built-in styles, then those of the user (phase 6) |
 | `GET /ai/providers` → `{name, requires_key, has_key, available, detail_code, models: {id, name}[]}[]` | `detail_code`: `ok`, `no_key`, `bad_key`, `unreachable`, `no_models`, `rate_limited`, `error`. Ollama models that run in the cloud are left out. `requires_key` is false for a server in the user's own network. Providers do not follow redirects (`unreachable`), and use no proxy for the own network |
 | `POST /ai/ollama/pull` `{model}` | `422 cloud_model`. SSE: `progress` `{completed, total, status}`, `done`, `failed` `{error_code}`. Closing the connection stops the download |
@@ -213,6 +215,7 @@ interface Channel { id: string; name: string; provider: string; picture: string 
   refresh_needed: boolean; supported: boolean; text_limit: number; title_limit: number | null }
 interface Publication { id: string; export_id: string; clip_id: string; clip_title: string; integration_id: string
   channel_name: string; provider: string; mode: 'draft' | 'schedule' | 'now'; content: string; title: string
+  settings: Record<string, string | boolean>; own_contribution: string
   scheduled_at: string | null; status: 'pending' | 'uploaded' | 'draft' | 'scheduled' | 'published' | 'failed'
   progress: number | null          // 0..1 while the clip is uploading
   error_code: string | null; error: string | null   // error: the text of Postiz or the platform, if any
@@ -229,6 +232,7 @@ interface PublishItem { clip_id: string; integration_id: string
 | `GET /publish/channels` → `Channel[]` | Same codes as errors: `502` for `unreachable` and `postiz_error`, `422` for `bad_address` and `https_required`, otherwise `409` |
 | `POST /publish/suggest` `{clip_id, provider}` → `{title, content, hashtags, attribution}` | `content` ends with `attribution` when the rights require it, and does not contain the hashtags. `hashtags`: `string[]`, with `#` |
 | `POST /publish/validate` and `POST /publish` `{mode, scheduled_at?, confirmed?, own_contribution?, items: PublishItem[]}` | `validate` → `{problems: {index, field, code, limit?}[]}`. `publish` → `202 Publication[]`; `422 validation_failed {problems}`, `409 not_confirmed` for `now` |
+| `POST /publish` with `{replaces: id, accept?: string[]}` as well | Sends a changed version of a post: one item, for the same clip and channel. Checks everything, deletes the earlier post in Postiz, and only then makes the new one. The answer is a new publication, and the earlier one is gone. Risks `unknown_outcome` and `remote_missing`: as for a retry. `409 already_published`, `409 being_published` (`now`, or less than 2 minutes before its moment), `409 busy`, `422 invalid_request` (another clip or channel). `validate` takes `replaces` too, so the earlier post does not count as a duplicate |
 | `GET /publish/{id}` → `Publication` | Poll while `pending` or `uploaded` |
 | `POST /publish/{id}/retry` `{accept?: string[]}` → `Publication` | Continues at the step that failed. `409 not_failed`, `409 busy`, `422 validation_failed {problems}` when the clip, rights, channel, or export changed. `409 duplicate {publication_id}` when another publication of the same clip and channel is being sent, unknown, or not failed; cannot be accepted. Risks: see below |
 | `DELETE /publish/{id}` → `204` | Also removes the post from Postiz. Errors: those of the connection, `409 unknown_outcome` when the post cannot be found with certainty, `409 busy`. For a post that is online: `409 already_published {publication}`, nothing is deleted |
@@ -261,7 +265,7 @@ Required settings, for drafts too. The backend adds `__type` and the title:
 | `tiktok`, `tiktok-business` | `privacy_level`: `PUBLIC_TO_EVERYONE`, `MUTUAL_FOLLOW_FRIENDS`, `FOLLOWER_OF_CREATOR`, `SELF_ONLY`; `duet`, `stitch`, `comment`, `brand_content_toggle`, `brand_organic_toggle`: boolean; `content_posting_method`: `DIRECT_POST`, `UPLOAD` (to the inbox of the TikTok app, without the text) |
 | `facebook`, `linkedin`, `linkedin-page` | none |
 
-Error codes of a failed publication: `unknown_outcome` (the post may exist or be online; `error` can be empty), `interrupted` (the app closed before it was sent), `rate_limited`, `plan_limit`, `postiz_refused`, `platform_failed`, `remote_missing` (deleted in Postiz), `export_changed`, `not_exported`, those of an export task, `file_too_large`, `date_in_past`, `internal`, and the connection codes above. A post with mode `now` stays `scheduled` until a refresh sees that the platform published it.
+Error codes of a failed publication: `unknown_outcome` (the post may exist or be online; `error` can be empty), `interrupted` (the app closed before it was sent), `rate_limited`, `plan_limit`, `postiz_refused`, `platform_failed`, `remote_missing` (deleted in Postiz), `export_changed`, `not_exported`, those of an export task, `file_too_large`, `date_in_past`, `internal`, and the connection codes above. A post with mode `now` stays `scheduled` until a refresh sees that the platform published it. A draft that the user plans in Postiz becomes `scheduled`, with that moment.
 
 ## Customise (phase 6)
 

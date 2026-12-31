@@ -15,6 +15,9 @@ ROOT = Path(__file__).resolve().parents[2]
 #: Wheels that Python 3.12 on an Apple Silicon Mac can install.
 WHEEL = re.compile(r"-(?:cp312|cp3\d+-abi3|py3|py2\.py3)-.*macosx_(\d+)_(\d+)_(?:arm64|universal2)")
 
+#: Packages that an extra in pyproject.toml asks for on purpose.
+EXTRAS = {"yt-dlp[default,deno]": ("yt-dlp-ejs", "deno")}
+
 
 def test_the_minimum_macos_version_is_what_the_packages_need() -> None:
     lock = tomllib.loads((ROOT / "backend" / "uv.lock").read_text(encoding="utf-8"))
@@ -51,6 +54,8 @@ def test_every_import_has_a_dependency_of_its_own() -> None:
         _normal(re.split(r"[^\w.-]", requirement, maxsplit=1)[0])
         for requirement in project["project"]["dependencies"]
     }
+    declared |= {_normal(name) for extra in EXTRAS.values() for name in extra}
+    assert all(extra in str(project["project"]["dependencies"]) for extra in EXTRAS)
     installed = packages_distributions()
 
     missing = {

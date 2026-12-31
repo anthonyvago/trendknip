@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { mediaUrl } from '../../api/client'
-import { useJobMedia } from '../../api/clips'
+import { useExportMedia, useJobMedia } from '../../api/clips'
 import {
   suggestionQuery,
   type ApprovedClip,
@@ -29,22 +29,28 @@ import { CheckedField, PublishError, TextArea } from './parts'
 import { useProblemText } from './problems'
 import { parseHashtags, type PostText } from './text'
 
+/** Plays what is published: the exported file, or else that part of the original video. */
 function ClipPlayer({ clip }: { clip: ApprovedClip }) {
   const { t } = useI18n()
-  const media = useJobMedia(clip.job_id, clip.source?.file_state === 'present').data
-  const url = media?.video_url
+  const exported = clip.exports.find((file) => file.exists && file.is_current)
+  const file = useExportMedia(exported?.id)
+  const isFile = file.data !== undefined
+  const hasVideo = clip.source?.file_state === 'present'
+  const media = useJobMedia(clip.job_id, hasVideo && (!exported || file.isError)).data
+  const fragment = media?.video_url && `${mediaUrl(media.video_url)}#t=${clip.start_s},${clip.end_s}`
+  const help = isFile ? 'file' : media && !fragment ? 'preparing' : 'help'
   return (
     <figure className="w-48 shrink-0">
       <video
-        // The browser plays only this part of the source video.
-        src={url ? `${mediaUrl(url)}#t=${clip.start_s},${clip.end_s}` : undefined}
-        poster={clip.thumbnail_url ? mediaUrl(clip.thumbnail_url) : undefined}
+        src={isFile ? mediaUrl(file.data.video_url) : (fragment ?? undefined)}
+        poster={!isFile && clip.thumbnail_url ? mediaUrl(clip.thumbnail_url) : undefined}
         controls
-        preload="none"
+        preload={isFile ? 'metadata' : 'none'}
         aria-label={t('publish.player', { title: clip.title })}
-        className="aspect-video w-full rounded-tk bg-bg"
+        className={`rounded-tk bg-bg ${isFile && exported?.ratio === '9:16' ? 'w-44' : 'w-full'}`}
+        style={{ aspectRatio: (isFile && exported ? exported.ratio : '16:9').replace(':', ' / ') }}
       />
-      <figcaption className="mt-1.5 text-xs text-muted">{t(media && !url ? 'publish.player.preparing' : 'publish.player.help')}</figcaption>
+      <figcaption className="mt-1.5 text-xs text-muted">{t(`publish.player.${help}`)}</figcaption>
     </figure>
   )
 }
@@ -124,7 +130,8 @@ function TextFields({
                     onChange({ ...text, hashtags: `${text.hashtags} ${tag}`.trimStart() })
                   }
                 >
-                  + {tag}
+                  <span aria-hidden>+ </span>
+                  {tag}
                 </button>
               </li>
             ))}
@@ -138,10 +145,12 @@ function TextFields({
 /** One channel: how long the text is there, what it looks like, and its own version. */
 function ChannelText({
   post,
+  single,
   update,
   problems,
 }: {
   post: Post
+  single: boolean
   update: UpdateDraft
   problems: Problem[]
 }) {
@@ -182,9 +191,11 @@ function ChannelText({
             {channel.name}
             <span className="font-normal text-muted"> · {platformName(channel.provider)}</span>
           </p>
-          <p className="text-xs text-muted">
-            {t(adjusted ? 'publish.texts.adjusted' : 'publish.texts.uses_shared')}
-          </p>
+          {!single && (
+            <p className="text-xs text-muted">
+              {t(adjusted ? 'publish.texts.adjusted' : 'publish.texts.uses_shared')}
+            </p>
+          )}
         </div>
         <p className={`text-xs tabular-nums ${tooLong ? 'font-semibold text-bad' : 'text-muted'}`}>
           {t('publish.texts.count', {
@@ -192,7 +203,7 @@ function ChannelText({
             limit: channel.text_limit.toLocaleString(language),
           })}
         </p>
-        {!adjusted && (
+        {!adjusted && !single && (
           <Button
             aria-label={t('publish.texts.adjust.label', { channel: channel.name })}
             onClick={() => save(text)}
@@ -243,6 +254,7 @@ export function ClipTexts({
   suggestionFailed,
   onSuggestAgain,
   draft,
+  single,
   update,
   problems,
 }: {
@@ -253,6 +265,8 @@ export function ClipTexts({
   suggestionFailed: boolean
   onSuggestAgain: () => void
   draft: Draft
+  /** There is only one post, so there is nothing to share or to adjust. */
+  single: boolean
   update: UpdateDraft
   problems: Problem[]
 }) {
@@ -297,7 +311,9 @@ export function ClipTexts({
         </div>
         {sharing.length > 0 && (
           <div className="grid gap-4">
-            <h4 className="text-sm font-semibold">{t('publish.texts.shared')}</h4>
+            <h4 className="text-sm font-semibold">
+              {t(single ? 'publish.texts.single' : 'publish.texts.shared')}
+            </h4>
             <TextFields
               text={sharedText(draft, clip, suggestion)}
               onChange={(text) =>
@@ -329,6 +345,7 @@ export function ClipTexts({
               <ChannelText
                 key={post.channel.id}
                 post={post}
+                single={single}
                 update={update}
                 problems={problems.filter(({ channelId }) => channelId === post.channel.id)}
               />

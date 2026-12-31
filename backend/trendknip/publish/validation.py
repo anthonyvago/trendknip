@@ -56,6 +56,11 @@ class PublishRequest(BaseModel):
     #: The user's answer to "What do you add yourself?".
     own_contribution: _Text = ""
     items: list[PublishItem] = Field(min_length=1, max_length=200)
+    #: The publication this is a changed version of. Then there is one item, for the
+    #: same clip and channel.
+    replaces: Id | None = None
+    #: Risks of replacing that the user agreed to, by their error code.
+    accept: list[str] = Field(default_factory=list)
 
     def moment(self) -> str | None:
         """The planned time, in the form the database stores."""
@@ -102,7 +107,7 @@ def find_problems(request: PublishRequest, channels: list[RemoteChannel]) -> lis
         if clip is not None:
             problems += _export_problems(index, clip)
         key = (item.clip_id, item.integration_id)
-        if key in seen or _already_there(item, request.mode, moment):
+        if key in seen or _already_there(item, request, moment):
             problems.append(Problem(index=index, field="integration_id", code="duplicate"))
         seen.add(key)
     return problems
@@ -198,12 +203,15 @@ def _check_texts(item: PublishItem, provider: Provider, add: _Add) -> None:
         add("title", "forbidden_characters")
 
 
-def _already_there(item: PublishItem, mode: str, moment: str | None) -> bool:
+def _already_there(item: PublishItem, request: PublishRequest, moment: str | None) -> bool:
     """Catches a request that arrives twice, and a second try next to an open one."""
     for other in publish_store.list_for_clip(item.clip_id, item.integration_id):
+        if other.id == request.replaces:
+            continue
         if other.sending or other.error_code == "unknown_outcome":
             return True
-        same = (other.mode, other.content, other.scheduled_at) == (mode, item.content, moment)
+        wanted = (request.mode, item.content, moment)
+        same = (other.mode, other.content, other.scheduled_at) == wanted
         if same and other.status != "failed":
             return True
     return False

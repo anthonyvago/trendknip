@@ -8,7 +8,7 @@ Versie van 30 december 2026. De [Engelse versie](PRIVACY.md) is de hoofdversie.
 
 - TrendKnip draait op je eigen computer. Er is geen TrendKnip-account en geen TrendKnip-server.
 - TrendKnip houdt niet bij wat je doet en verstuurt nooit vanzelf een foutrapport.
-- Twee onderdelen van andere makers sturen wel technische gebruiksgegevens naar Google en Microsoft. Daar zitten geen beeld, geluid of tekst van je video's in. Zie [Onderdelen van andere makers](#onderdelen-van-andere-makers).
+- Ook de onderdelen van andere makers in de app sturen geen gebruiksgegevens. Zie [Onderdelen van andere makers](#onderdelen-van-andere-makers).
 - Je video's blijven op je computer, tot je een clip via Postiz verstuurt.
 - Kies je een AI-dienst, dan gaat de tekst van wat er wordt gezegd naar die dienst. Beeld en geluid gaan niet mee.
 - De app zoekt gezichten om mensen in beeld te houden. Hij herkent niet wie iemand is.
@@ -70,12 +70,7 @@ De makers van TrendKnip krijgen niets van deze gegevens.
 
 ### Onderdelen van andere makers
 
-| Onderdeel | Wanneer | Wat |
-|---|---|---|
-| **MediaPipe** van Google zoekt waar gezichten zijn | Als de app een kader kiest | Google krijgt gegevens over het gebruik en de snelheid van dit onderdeel, zoals het aantal keren dat het heeft gewerkt en het soort systeem. Google meldt dat beeld op je computer blijft. MediaPipe heeft geen schakelaar om dit uit te zetten. |
-| **ONNX Runtime** van Microsoft zoekt stiltes voordat spraak tekst wordt | Als de app spraak omzet in tekst | Dit onderdeel is standaard ingesteld om gebruiksgegevens naar Microsoft te sturen, met een willekeurig kenmerk van je computer. |
-
-Beeld, geluid, transcripten en titels gaan hierbij niet mee.
+De onderdelen in de app versturen geen gebruiksgegevens. Eén ervan, ONNX Runtime van Microsoft, doet dat standaard wel. Daarom zet TrendKnip dat bij elke start uit. De app zoekt gezichten op je eigen computer, alleen om het kader te kiezen. Hij herkent niet wie iemand is.
 
 ## Gegevens van YouTube
 

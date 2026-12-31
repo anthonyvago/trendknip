@@ -65,6 +65,8 @@ async def run_worker(
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.DEVNULL,
         cwd=folder,
+        # Deno would ask its makers for a newer version now and then.
+        env={**os.environ, "DENO_NO_UPDATE_CHECK": "1"},
         start_new_session=True,
     )
     assert process.stdin and process.stdout

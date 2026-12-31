@@ -53,7 +53,7 @@ export function ClipStep({
           </Link>
         </EmptyState>
       ) : (
-        <ul className="-my-2.5 max-h-80 divide-y divide-line overflow-y-auto">
+        <ul className="-my-2.5 grid max-h-80 grid-cols-1 divide-y divide-line overflow-y-auto">
           {shown.map((clip) => {
             const problem = problems.find((p) => p.field === 'clip_id' && p.clipId === clip.id)
             return (
