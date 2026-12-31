@@ -68,7 +68,9 @@ class Backend:
 
     def upload(self, path: Path) -> str:
         with path.open("rb") as handle:
-            source = self.api("POST", "/sources/upload", files={"file": (path.name, handle)})
+            # The tests add the same small video for every project.
+            files = {"file": (path.name, handle)}
+            source = self.api("POST", "/sources/upload?again=true", files=files)
         self.api("PUT", f"/sources/{source['id']}/rights", json={"basis": "own"})
         return source["id"]
 
