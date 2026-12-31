@@ -66,6 +66,8 @@ interface Source { id: string; type: 'upload' | 'youtube' | 'link'; title: strin
 interface Job { id: string; source_id: string; status: 'queued' | 'running' | 'failed' | 'done' | 'cancelled'
   current_stage: '' | 'download' | 'prepare' | 'transcribe' | 'highlights' | 'reframe' | 'captions'
   paused_until: string | null; is_first: boolean
+  // While it waits: its place among those that want the same (1 is next), and the job that is busy there
+  place: number | null; waits_for: string | null
   progress: number; error_code: string | null; error: string | null; provider: string
   created_at: string; updated_at: string; started_at: string | null; finished_at: string | null
   clip_count: number; approved_count: number          // approved_count: clips that are kept or exported
@@ -153,8 +155,9 @@ How captions are drawn, in the preview and in the export (`H` is the frame heigh
 
 | Route | Purpose |
 |---|---|
-| `POST /sources/import` `{path}` | Copy a local file chosen in the system dialog. `415 unsupported_format`, `422 no_audio`, `422 unreadable_media`, `507 disk_full` |
-| `POST /sources/upload` (multipart `file`) | The same for a dropped or browser file |
+| `POST /sources/import` `{path, import_id?, again?}` | Copy a local file chosen in the system dialog. `409 already_added` `{source_id, job_id}`: a file with this name and size is here already; `again: true` adds it anyway. `415 unsupported_format`, `422 no_audio`, `422 unreadable_media`, `507 disk_full` |
+| `GET /sources/importing/{import_id}` → `{progress}` | How far the copy is, 0..1. null: not started, or finished. `import_id` is made up by the caller |
+| `POST /sources/upload?again` (multipart `file`) | The same for a dropped or browser file |
 | `POST /sources/{id}/subtitles` `{path}` | Attach an `.srt`; transcription is skipped. `422 bad_subtitles` |
 | `GET /sources`, `GET /sources/{id}`, `DELETE /sources/{id}` | Lists are complete, newest first. `GET /sources` leaves out videos from the feed whose analysis was never started. `DELETE` removes the media, jobs, and clips, never exported files or posts. `409 busy` while a job runs |
 | `GET /sources/{id}/posts` → `Publication[]` | Posts with clips of this source that still wait in Postiz: drafts, posts on their way there, and scheduled posts whose moment has not passed |

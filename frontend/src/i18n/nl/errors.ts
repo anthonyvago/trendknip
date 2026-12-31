@@ -34,6 +34,7 @@ const errors = {
   'error.invalid_request':
     'De app kon dit niet verwerken. Controleer wat je hebt ingevuld en probeer het opnieuw.',
   'error.not_found': 'Dit bestaat niet meer. Ga terug en kies opnieuw.',
+  'error.already_added': 'Dit bestand staat al bij je projecten.',
   'error.unsupported_format':
     'Dit soort bestand werkt niet. Kies een video (mp4, mov, mkv, webm, m4v) of geluid (mp3, wav, m4a).',
   'error.unreadable_media':

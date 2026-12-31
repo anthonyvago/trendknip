@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, type FormEvent, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 
 import type { Source } from '../../api/projects'
-import { saveRights, type Basis } from '../../api/rights'
+import { saveRights, type Basis, type RightsChoice } from '../../api/rights'
 import { Button, Field, TextInput } from '../../components/ui'
 import { useFocusAfterRemoval } from '../../components/useFocusAfterRemoval'
 import { useI18n } from '../../i18n'
@@ -24,6 +24,10 @@ type Props = {
   suggestedCredit?: string
   /** The user came back to change the choice. */
   takeFocus?: boolean
+  /** Text on the button. */
+  startLabel?: string
+  /** Stores the answer in another way than with this one source. */
+  save?: (answer: RightsChoice) => Promise<Source>
 } & (
   | { source: Source; video?: undefined }
   | { video: NewVideo; source?: Source }
@@ -79,7 +83,7 @@ function Option({
  * Asks why the user may use a video, and stores the answer with the source.
  * Without an answer no analysis starts (SPECIFICATION.md, 3.3).
  */
-export function RightsForm({ source, video, onConfirmed, children, suggestedCredit, takeFocus = false }: Props) {
+export function RightsForm({ source, video, onConfirmed, children, suggestedCredit, takeFocus = false, startLabel, save }: Props) {
   const { t } = useI18n()
   const name = useId()
   const { choice, note, contribution, change } = useRightsDraft(video?.draftId ?? source!.id, {
@@ -124,9 +128,11 @@ export function RightsForm({ source, video, onConfirmed, children, suggestedCred
         ...(basis !== 'own' && contribution && { contribution }),
       }
       await onConfirmed(
-        video
-          ? await video.createSource(answer)
-          : await saveRights(source.id, answer),
+        save
+          ? await save(answer)
+          : video
+            ? await video.createSource(answer)
+            : await saveRights(source.id, answer),
       )
     },
   })
@@ -216,7 +222,7 @@ export function RightsForm({ source, video, onConfirmed, children, suggestedCred
 
       <StartError error={confirm.error} onSolved={confirm.reset} />
       <Button ref={button} type="submit" variant="primary" disabled={!ready} busy={confirm.isPending}>
-        {t(confirm.isPending ? 'rights.starting' : 'rights.start')}
+        {confirm.isPending ? t('rights.starting') : (startLabel ?? t('rights.start'))}
       </Button>
       {choice !== 'none' && <p className="text-xs text-muted">{t('rights.people')}</p>}
     </form>

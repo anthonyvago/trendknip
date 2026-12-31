@@ -44,6 +44,9 @@ class JobOut(BaseModel):
     paused_until: str | None
     #: The user put this job before the others.
     is_first: bool
+    #: While it waits: its place among those that wait for the same, and the job that is busy.
+    place: int | None
+    waits_for: str | None
     progress: float
     error_code: str | None
     error: str | None
@@ -61,6 +64,7 @@ class JobOut(BaseModel):
 def _job_out(
     job: Job, source: SourceOut | None, clips: store.ClipCounts, security: Security
 ) -> JobOut:
+    place, waits_for = queue.line(job.id) or (None, None)
     return JobOut(
         id=job.id,
         source_id=job.source_id,
@@ -68,6 +72,8 @@ def _job_out(
         current_stage=job.current_stage,
         paused_until=queue.paused_until(job.id),
         is_first=queue.is_first(job.id),
+        place=place,
+        waits_for=waits_for,
         progress=job.progress,
         error_code=job.error_code,
         error=job.error,

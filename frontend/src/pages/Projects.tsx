@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 
-import { pickFile } from '../api/bridge'
+import { pickFiles } from '../api/bridge'
 import { isActive, useJobs, useSources, VIDEO_EXTENSIONS, type Job, type Source } from '../api/projects'
 import { useRememberedScroll } from '../app/useRememberedScroll'
-import { Button, Dialog, EmptyState, ErrorNote, PageHeader, ProgressBar } from '../components/ui'
+import { Button, Dialog, EmptyState, ErrorNote, PageHeader } from '../components/ui'
 import { LinkDialog } from '../features/links/LinkDialog'
 import { useLinkDialog, usePastedLink } from '../features/links/useLinkDialog'
+import { AddingNote } from '../features/projects/AddingNote'
+import { BatchStart } from '../features/projects/BatchStart'
 import { DeleteProject } from '../features/projects/DeleteProject'
-import { DropZone } from '../features/projects/DropZone'
 import { FindAgain } from '../features/projects/FindAgain'
 import { ProjectRow } from '../features/projects/ProjectRow'
 import { StartAnalysis } from '../features/projects/StartAnalysis'
@@ -25,16 +26,16 @@ export function Projects() {
   const [deleting, setDeleting] = useState<Source | null>(null)
   const list = useRef<HTMLUListElement>(null)
   useRememberedScroll('projects', list, Boolean(sources.data && jobs.data))
-  const { add, adding, failure } = useAddVideos((added) => {
-    if (added.length === 1) setStarting(added[0]!)
-  })
+  const { add, arrived, answered } = useAddVideos()
+
+  const oneToStart = starting ?? (arrived?.length === 1 ? arrived[0]! : null)
+  const closeStart = () => (starting ? setStarting(null) : answered())
 
   const linkDialog = useLinkDialog()
   usePastedLink(linkDialog.open)
 
   const choose = async () => {
-    const path = await pickFile([{ name: t('projects.files'), extensions: VIDEO_EXTENSIONS }])
-    if (path) await add([path])
+    add(await pickFiles([{ name: t('projects.files'), extensions: VIDEO_EXTENSIONS }]))
   }
   // Another screen sent the user here to add a video.
   const asked = useRef(useLocation().state === ADD_VIDEO)
@@ -55,7 +56,7 @@ export function Projects() {
   }, [jobs.data])
   const addButtons = (
     <>
-      <Button variant="primary" busy={adding !== null} onClick={() => void choose()}>
+      <Button variant="primary" onClick={() => void choose()}>
         {t('projects.add')}
       </Button>
       <Button onClick={() => linkDialog.open()}>{t('links.paste')}</Button>
@@ -63,23 +64,12 @@ export function Projects() {
   )
 
   return (
-    <DropZone onDrop={(files) => void add(files)}>
+    <>
       <div className="mx-auto grid max-w-4xl gap-6 p-8">
         <PageHeader title={t('nav.projects')} intro={t('projects.intro')}>
           {sources.data?.length ? addButtons : null}
         </PageHeader>
-        {adding && (
-          <div role="status" className="grid gap-2 text-sm">
-            <p className="truncate">{t('projects.adding', { name: adding })}</p>
-            <ProgressBar value={null} label={t('projects.adding', { name: adding })} />
-          </div>
-        )}
-        {failure && (
-          <div className="grid gap-1 text-sm">
-            <p className="font-medium break-words">{failure.name}</p>
-            <ErrorNote error={failure.error} />
-          </div>
-        )}
+        <AddingNote />
         <ErrorNote error={sources.error ?? jobs.error}>
           <Button onClick={() => void Promise.all([sources.refetch(), jobs.refetch()])}>
             {t('projects.reload')}
@@ -118,13 +108,20 @@ export function Projects() {
           onClose={linkDialog.close}
         />
       )}
-      {starting && (
-        <Dialog title={starting.title} onClose={() => setStarting(null)}>
+      {oneToStart && (
+        <Dialog title={oneToStart.title} onClose={closeStart}>
           <StartAnalysis
-            source={starting}
-            onStarted={(job) => void navigate(`/projects/${job.id}`)}
+            key={oneToStart.id}
+            source={oneToStart}
+            onStarted={(job) => {
+              closeStart()
+              void navigate(`/projects/${job.id}`)
+            }}
           />
         </Dialog>
+      )}
+      {!starting && arrived && arrived.length > 1 && (
+        <BatchStart key={arrived[0]!.id} sources={arrived} onClose={answered} />
       )}
       {again && <FindAgain source={again} onClose={() => setAgain(null)} />}
       {deleting && (
@@ -134,6 +131,6 @@ export function Projects() {
           onClose={() => setDeleting(null)}
         />
       )}
-    </DropZone>
+    </>
   )
 }

@@ -21,7 +21,7 @@ from trendknip import paths
 from trendknip.db import publish_store, store
 from trendknip.db.models import Clip, Export, Job, Source, new_id
 from trendknip.db.publish_store import Publication
-from trendknip.importers import IMPORTERS, ImportRequest, files, run_import
+from trendknip.importers import IMPORTERS, ImportRequest, adding, files, run_import
 from trendknip.jobs import previews
 from trendknip.pipeline import ffmpeg
 from trendknip.security import TOKEN_HEADER
@@ -70,6 +70,49 @@ class TestImport:
         assert video.exists()
         assert client.get("/api/sources").json() == [body]
         assert client.get(f"/api/sources/{body['id']}").json() == body
+
+    def test_the_same_file_again_asks_first(self, client: TestClient, video: Path) -> None:
+        first = import_path(client, video).json()
+        refused = import_path(client, video)
+        assert (refused.status_code, error_code(refused)) == (409, "already_added")
+        assert refused.json()["detail"]["source_id"] == first["id"]
+        assert refused.json()["detail"]["job_id"] is None
+        upload = {"file": (video.name, video.read_bytes())}
+        assert error_code(client.post("/api/sources/upload", files=upload)) == "already_added"
+        assert len(client.get("/api/sources").json()) == 1
+
+        again = {"path": str(video), "again": True}
+        assert client.post("/api/sources/import", json=again).status_code == 201
+        assert client.post("/api/sources/upload?again=true", files=upload).status_code == 201
+        assert len(client.get("/api/sources").json()) == 3
+
+    def test_another_file_with_the_same_name(
+        self, client: TestClient, video: Path, tmp_path: Path
+    ) -> None:
+        import_path(client, video)
+        other = make_video(tmp_path / video.name, size="640x360", duration_s=2)
+        assert import_path(client, other).status_code == 201
+
+    def test_tells_how_far_the_copy_is(
+        self, client: TestClient, video: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        seen: list[float | None] = []
+        check_media = files.check_media
+
+        def check(file: Path) -> ffmpeg.MediaInfo:
+            seen.append(adding.progress_of("mine"))
+            return check_media(file)
+
+        def ask() -> float | None:
+            return client.get("/api/sources/importing/mine").json()["progress"]
+
+        monkeypatch.setattr(files, "_clone", lambda *_: False)
+        monkeypatch.setattr(files, "check_media", check)
+        assert ask() is None
+        body = {"path": str(video), "import_id": "mine"}
+        assert client.post("/api/sources/import", json=body).status_code == 201
+        assert seen == [1.0]
+        assert ask() is None
 
     def test_never_says_where_the_copy_is(
         self, client: TestClient, video: Path, trendknip_home: Path

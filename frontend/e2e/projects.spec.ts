@@ -63,6 +63,87 @@ test('accepts a dropped file', async ({ page }) => {
   await expect(row(page, 'Gesleept')).toContainText('Klaar om highlights te zoeken')
 })
 
+test('copies several videos in one list, also on other screens, and asks once for the right', async ({
+  page,
+}) => {
+  // The second file goes slowly, so there is time to look.
+  let release = () => {}
+  const held = new Promise<void>((resolve) => (release = resolve))
+  await page.route('**/api/sources/import', async (route) => {
+    if (route.request().postDataJSON().path.includes('Reeks 2')) await held
+    await route.continue()
+  })
+  await page.goto('/#/projects')
+  page.once('dialog', (dialog) => void dialog.accept(['Reeks 1.mp4', 'Reeks 2.mp4'].map(filePath).join('|')))
+  await page.getByRole('button', { name: 'Video toevoegen' }).click()
+  const status = page.getByRole('status').filter({ hasText: 'toevoegen:' })
+  await expect(status).toContainText('2 van 2 toevoegen: Reeks 2.mp4')
+  await expect(row(page, 'Reeks 1')).toBeVisible()
+
+  // Another one joins, and leaving the screen changes nothing.
+  chooseFile(page, 'Reeks 3.mp4')
+  await page.getByRole('button', { name: 'Video toevoegen' }).click()
+  await expect(status).toContainText('2 van 3 toevoegen')
+  await page.getByRole('link', { name: 'Publiceren', exact: true }).click()
+  await page.getByRole('link', { name: 'Projecten', exact: true }).click()
+  await expect(status).toContainText('2 van 3 toevoegen')
+  release()
+
+  const dialog = page.getByRole('dialog', { name: 'Waarom mag je deze 3 video’s gebruiken?' })
+  await expect(dialog).toBeVisible({ timeout: 15_000 })
+  const go = dialog.getByRole('button', { name: 'Highlights zoeken in 3 video’s' })
+  await expect(go).toBeDisabled()
+  await chooseOwn(page)
+  await go.click()
+  await expect(dialog).toBeHidden()
+  await expect(page).toHaveURL(/projects$/)
+  for (const name of ['Reeks 1', 'Reeks 2', 'Reeks 3']) {
+    await expect(row(page, name)).toContainText(/\d clips?/, { timeout: ANALYSIS_MS })
+  }
+
+  // The same file again is a question, not a second project.
+  chooseFile(page, 'Reeks 1.mp4')
+  await page.getByRole('button', { name: 'Video toevoegen' }).click()
+  const known = page.getByRole('status').filter({ hasText: 'staat al bij je projecten' })
+  await expect(known).toBeVisible()
+  await expect(row(page, 'Reeks 1')).toHaveCount(1)
+  await known.getByRole('link', { name: 'Project openen' }).click()
+  await expect(page.getByRole('region', { name: 'Transcript' })).toBeVisible()
+})
+
+test('asks for the right per video, and skips one', async ({ page }) => {
+  await page.goto('/#/projects')
+  page.once('dialog', (dialog) => void dialog.accept(['Apart 1.mp4', 'Apart 2.mp4'].map(filePath).join('|')))
+  await page.getByRole('button', { name: 'Video toevoegen' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('radio', { name: 'Per video' }).check()
+  await expect(dialog.getByText('Video 1 van 2: Apart 1')).toBeVisible()
+  await dialog.getByRole('button', { name: 'Deze video overslaan' }).click()
+  await expect(dialog.getByText('Video 2 van 2: Apart 2')).toBeVisible()
+  await expect(dialog.getByLabel('Het is mijn eigen video')).not.toBeChecked()
+  await dialog.getByLabel('Ik heb toestemming').check()
+  await dialog.getByLabel('Waar blijkt de toestemming uit?').fill('Mail van 6 mei')
+  await dialog.getByRole('button', { name: 'Highlights zoeken in 1 video' }).click()
+  await expect(row(page, 'Apart 2')).toContainText(/\d clips?/, { timeout: ANALYSIS_MS })
+  await expect(row(page, 'Apart 1')).toContainText('Klaar om highlights te zoeken')
+})
+
+test('accepts a dropped file on another screen', async ({ page }) => {
+  await page.goto('/#/publish')
+  const transfer = await page.evaluateHandle((video) => {
+    const bytes = Uint8Array.from(atob(video), (letter) => letter.charCodeAt(0))
+    const data = new DataTransfer()
+    data.items.add(new File([bytes], 'Van elders.mp4', { type: 'video/mp4' }))
+    return data
+  }, readFileSync(filePath('video.mp4')).toString('base64'))
+  const main = page.getByRole('main')
+  await main.dispatchEvent('dragover', { dataTransfer: transfer })
+  await expect(page.getByText('Laat los om toe te voegen')).toBeVisible()
+  await main.dispatchEvent('drop', { dataTransfer: transfer })
+  await expect(page.getByRole('dialog', { name: 'Van elders' })).toBeVisible()
+  await expect(page).toHaveURL(/projects$/)
+})
+
 test('explains a failure and continues where it stopped', async ({ page }) => {
   await page.goto('/#/projects')
   chooseFile(page, 'no-speech.mp4')

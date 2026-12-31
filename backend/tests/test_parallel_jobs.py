@@ -286,7 +286,10 @@ class TestOverlap:
         work.hold["transcribe"].clear()
         jobs = [start(client, new_file(tmp_path)) for _ in range(3)]
         until(lambda: all(is_waiting(client, job, "transcribe") for job in jobs[1:]))
+        line = [(state(client, job)["place"], state(client, job)["waits_for"]) for job in jobs]
+        assert line == [(None, None), (1, jobs[0]), (2, jobs[0])]
         assert client.post(f"/api/jobs/{jobs[2]}/first").json()["is_first"]
+        assert [state(client, job)["place"] for job in jobs] == [None, 2, 1]
         assert [state(client, job)["is_first"] for job in jobs] == [False, False, True]
         response = client.post(f"/api/jobs/{jobs[0]}/first")
         assert response.json()["detail"]["code"] == "job_not_waiting"
