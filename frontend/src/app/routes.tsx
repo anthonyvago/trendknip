@@ -1,6 +1,7 @@
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 
 import { useSettings } from '../api/settings'
+import { ADD_VIDEO } from '../features/projects/useAddVideos'
 import { Discover } from '../pages/Discover'
 import { Onboarding } from '../pages/Onboarding'
 import { Project } from '../pages/Project'
@@ -9,6 +10,15 @@ import { Publish } from '../pages/Publish'
 import { Settings } from '../pages/Settings'
 import { VideoDetail } from '../pages/VideoDetail'
 import { Layout } from './Layout'
+
+/** Where the app opens. Without a key Discover has nothing to show yet. */
+function Start() {
+  const hasKey = useSettings().data?.keys_present.youtube_api_key
+  // The first start can end with a video to add.
+  const { state } = useLocation()
+  if (state === ADD_VIDEO) return <Navigate to="/projects" state={state} replace />
+  return <Navigate to={hasKey ? '/discover' : '/projects'} replace />
+}
 
 /** Each part of the app adds its screens here. */
 export function AppRoutes() {
@@ -30,7 +40,7 @@ export function AppRoutes() {
         <Route path="/projects/:jobId" element={<Project />} />
         <Route path="/publish" element={<Publish />} />
         <Route path="/settings/:section?" element={<Settings />} />
-        <Route path="*" element={<Navigate to="/discover" replace />} />
+        <Route path="*" element={<Start />} />
       </Route>
     </Routes>
   )

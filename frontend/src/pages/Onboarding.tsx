@@ -7,6 +7,7 @@ import { SaveProvider, useSave } from '../features/settings/save'
 import { SpeechModels } from '../features/settings/SpeechModels'
 import { Channel, Done, Language, Terms, Youtube } from '../features/onboarding/steps'
 import { useSetupState } from '../features/onboarding/useSetupState'
+import { ADD_VIDEO } from '../features/projects/useAddVideos'
 import { useI18n } from '../i18n'
 
 const STEPS = ['language', 'terms', 'youtube', 'channel', 'ai', 'speech', 'done'] as const
@@ -52,6 +53,12 @@ function Wizard() {
     } else if (step === 'language' && !settings.general.language) {
       save({ general: { language: setup.language } }, onward)
     } else onward()
+  }
+
+  const addVideo = () => {
+    // The app itself, which opens next, reads this.
+    void navigate('/welcome/done', { replace: true, state: ADD_VIDEO })
+    save({ general: { onboarding_done: true } })
   }
 
   const skippable = (step === 'youtube' && !setup.youtube) || (step === 'speech' && !setup.speech) || (step === 'channel' && !setup.channel)
@@ -127,12 +134,17 @@ function Wizard() {
             )}
             <Button
               className="ml-auto"
-              variant={skippable ? 'secondary' : 'primary'}
+              variant={skippable || step === 'done' ? 'secondary' : 'primary'}
               disabled={step === 'terms' && !agreed}
               onClick={next}
             >
               {nextLabel}
             </Button>
+            {step === 'done' && (
+              <Button variant="primary" onClick={addVideo}>
+                {t('onboarding.add_video')}
+              </Button>
+            )}
           </div>
         </footer>
       </div>
