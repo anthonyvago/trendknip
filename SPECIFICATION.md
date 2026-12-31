@@ -934,6 +934,15 @@ ALTER TABLE clip_edits ADD COLUMN title_card_json TEXT NOT NULL  -- {"show": "ne
   DEFAULT '{"show": "never", "text": null}';
 ```
 
+```sql
+-- clips, see 7.4. Empty for clips of older versions.
+ALTER TABLE clips ADD COLUMN titles_json TEXT NOT NULL DEFAULT '[]';     -- at most 3 suggestions
+ALTER TABLE clips ADD COLUMN opening_text TEXT NOT NULL DEFAULT '';
+ALTER TABLE clips ADD COLUMN description TEXT NOT NULL DEFAULT '';
+ALTER TABLE clips ADD COLUMN hashtags_json TEXT NOT NULL DEFAULT '[]';   -- without #
+ALTER TABLE clips ADD COLUMN payoff_word INTEGER;                        -- last word of the point
+```
+
 The logo is a file in the folder `logo` of the data folder.
 
 The user's themes and caption styles are JSON files in the data folder, so that they are easy to share.

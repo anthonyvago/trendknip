@@ -295,8 +295,9 @@ def replace_clips(job_id: str, clips: list[Clip]) -> list[Clip]:
             INSERT INTO clips (id, job_id, rank, start_s, end_s, start_word, end_word,
                                title, hook, score, reason, status, user_trimmed, created_at,
                                provider, found_start_s, found_end_s, found_start_word,
-                               found_end_word)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                               found_end_word, titles_json, opening_text, description,
+                               hashtags_json, payoff_word)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             [
                 (
@@ -319,6 +320,11 @@ def replace_clips(job_id: str, clips: list[Clip]) -> list[Clip]:
                     c.end_s,
                     c.start_word,
                     c.end_word,
+                    json.dumps(c.titles, ensure_ascii=False),
+                    c.opening_text,
+                    c.description,
+                    json.dumps(c.hashtags, ensure_ascii=False),
+                    c.payoff_word,
                 )
                 for c in clips
             ],
