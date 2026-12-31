@@ -8,7 +8,7 @@ import numpy as np
 import skia
 
 from ..base import Setting
-from ..figures import WHITE, cloud, house, outfit, person, tree
+from ..figures import WHITE, birds, cloud, house, person, tree
 from ..look import HEIGHT, WIDTH, colour, mix, rgb, sky
 from ..world import Boxes, Camera, Light, draw, shadow, shine_at
 
@@ -31,7 +31,7 @@ class Street(Setting):
         for i in range(int(end / 2) + 5):
             z = -8 + i * 2.0
             for x in (-1.5, -0.5, 0.5, 1.5):
-                b.add((x, -0.05, z), (1.0, 0.1, 2.0), night * 0.85 + 0.03)
+                b.add((x, -0.05, z), (1.0, 0.1, 2.0), night * 0.85 + 0.03, flat=True)
             if i % 2:
                 b.add((0, 0.005, z), (0.12, 0.01, 1.1), rgb("ffe9a8"), shine=0.5)
             for side in (-1, 1):
@@ -85,7 +85,7 @@ class Street(Setting):
             b.add((side * 1.5, 3.33, z), (0.34, 0.07, 0.2), rgb("fff0cf"), shine=1)
             self.lamps.append((side * 1.5, z))
         self.static = b.frozen()
-        self.who = outfit(self.cast)
+        self.who = self.cast.next()
         self.cars = [
             (
                 float(rng.random() * end),
@@ -94,12 +94,15 @@ class Street(Setting):
             )
             for _ in range(int(end / 14) + 1)
         ]
+        # One comes by right at the start.
+        self.walk = float(rng.choice((-1, 1)))
+        self.cars[0] = (10.0, -1.0, self.cars[0][2])
         self.drops = rng.random((150, 4))
 
     def draw(self, canvas: Any, t: float) -> None:
         look = self.look
         z = t * self.speed
-        camera = Camera.towards(
+        camera = self.camera(
             (0.5 * np.sin(t * 0.3), 2.0, z - 4.2),
             (0.3 * np.sin(t * 0.2), 2.15, z + 6),
             0.8,
@@ -109,7 +112,7 @@ class Street(Setting):
                              "ambient": mix(look.ambient, rgb("6068a0"), 0.4), "haze": mix(look.sky_low, look.sky_top, 0.45)})  # fmt: skip
         sky(canvas, dark, camera.horizon + 60)
         b = Boxes()
-        b.add_group(person(self.who, "walk", t * 1.15), (2.35 * self.cars[0][1], 0.16, z + 2.2))
+        b.add_group(person(self.who, "walk", t * 1.15), (2.35 * self.walk, 0.16, z + 2.2))
         lights = []
         for place, side, value in self.cars:
             # On the right of the road, and away from the camera in the other lane.
@@ -185,7 +188,7 @@ class Forest(Setting):
                 if self.details.snow and not road:
                     value = rgb("eef4fb")
                 rise = 0 if road else 0.08 + 0.12 * rng.random() + 0.06 * max(0, abs(x) - 3)
-                b.add((x, rise / 2 - 0.1, z), (1, rise + 0.2, 1), value)
+                b.add((x, rise / 2 - 0.1, z), (1, rise + 0.2, 1), value, flat=road)
                 if not road and rng.random() < 0.09:
                     h = 0.1 + rng.random() * 0.2
                     b.add(
@@ -208,7 +211,7 @@ class Forest(Setting):
                     (x - side * 0.6, 0.8 + rng.random() * 1.2, z - 0.8, rng.random() * 9)
                 )
         self.static = b.frozen()
-        self.who = outfit(self.cast)
+        self.who = self.cast.next()
         self.dust = rng.random((46, 4))
         self.flakes = rng.random((130, 4))
 
@@ -219,7 +222,7 @@ class Forest(Setting):
         look = self.look
         z = t * self.speed
         x = self.path(z)
-        camera = Camera.towards((self.path(z - 3.8) + 0.3 * np.sin(t * 0.3), 2.15, z - 3.9),
+        camera = self.camera((self.path(z - 3.8) + 0.3 * np.sin(t * 0.3), 2.15, z - 3.9),
                                 (x * 0.6 + self.path(z + 5) * 0.4, 1.35, z + 3), 0.84)  # fmt: skip
         sky(canvas, look, camera.horizon + 80)
         shine_at(canvas, camera, (6, 13, z + 60), 34, look.sun, 0.55)
@@ -229,6 +232,7 @@ class Forest(Setting):
             (x, 0.02, z),
             float(np.arctan2(self.path(z + 0.5) - x, 0.5)),
         )
+        birds(b, (x - 1.2, 1.4, z + 5), t)
         for ex, ey, ez, luck in self.eyes:
             if (t * 0.5 + luck) % 3 > 0.25 and z + 1 < ez < z + 22:
                 for s in (-1, 1):
@@ -258,6 +262,10 @@ class Forest(Setting):
             paint.setShader(skia.GradientShader.MakeLinear(
                 [skia.Point(0, 0), skia.Point(0, 1500)], [colour(self.look.sun, 0.15), colour(self.look.sun, 0)]))  # fmt: skip
             canvas.drawPath(path, paint)
+
+
+#: A longer view of people who talk gets another one.
+SHOT_S = 2.4
 
 
 class Meeting(Setting):
@@ -309,38 +317,50 @@ class Meeting(Setting):
                 scale=1.2,
             )
         self.static = b.frozen()
-        self.people = [outfit(self.cast)]
+        self.people = [self.cast.next()]
         for _ in range(max(2, min(4, self.details.people)) - 1):
-            self.people.append(outfit(self.cast, self.people[-1]))
+            self.people.append(self.cast.next())
         self.side = float(rng.choice((-1, 1)))
-        self.turns = rng.uniform(1.6, 3.0)
+        self.shots = max(1, round(self.duration_s / SHOT_S))
         self.drops = rng.random((150, 4))
 
     def draw(self, canvas: Any, t: float) -> None:
         look = self.look
-        part = t / max(self.duration_s, 5)
-        camera = Camera.towards(
-            (self.side * (1.7 - 2.4 * part), 1.55, -3.5 + 0.5 * part), (0, 1.42, 1), 0.92
-        )
+        count = len(self.people)
+        length = max(self.duration_s, 0.1) / self.shots
+        shot = min(int(t / length), self.shots - 1)
+        speaker = shot % count
+        gap = 0.92 if count == 2 else 0.78
+        places = [((i - (count - 1) / 2) * gap, 0.35 * (0 < i < count - 1)) for i in range(count)]
+        camera = self._view_of(shot, t / length - shot, places[speaker])
         sky(canvas, look, camera.horizon + 60)
         shine_at(canvas, camera, (self.side * 9, 17, 50), 32, look.sun, 0.5)
-        b = Boxes()
-        count = len(self.people)
-        speaker = int(t / self.turns) % count
-        spots = []
-        for i, who in enumerate(self.people):
-            place = (i - (count - 1) / 2) * (1.15 if count == 2 else 0.95)
-            deep = 1.0 + (0.5 if count > 2 and 0 < i < count - 1 else 0)
-            # Half towards each other, half towards the viewer.
-            facing = np.pi - np.sign(place) * -0.75 if place else np.pi
+        b, sky_life = Boxes(), Boxes()
+        for i, (who, (x, z)) in enumerate(zip(self.people, places, strict=True)):
+            # Towards the one who speaks, and half towards the viewer.
+            other = places[speaker][0] if i != speaker else places[(speaker + 1) % count][0]
+            facing = np.pi - 0.62 * np.sign(other - x)
             pose = "talk" if i == speaker else ("sad" if self.details.sad else "stand")
-            b.add_group(person(who, pose, t + i, mouth=i == speaker), (place, 0, deep), facing)
-            spots.append((place, 0.01, deep))
-        draw(canvas, camera, self.static, look, Light((-0.5, 0.75, -0.55), 9, 40))
-        for spot in spots:
-            shadow(canvas, camera, spot, 0.42)
-        draw(canvas, camera, b.frozen(), look, Light((-0.5, 0.75, -0.55), 9, 40))
+            b.add_group(person(who, pose, t + i, mouth=i == speaker), (x, 0, z), facing)
+        birds(sky_life, (-2.5 * self.side, 2.6, 8), t)
+        light = Light((-0.45, 0.6, -0.8), 9, 40)
+        draw(canvas, camera, self.static + sky_life.frozen(), look, light)
+        for x, z in places:
+            shadow(canvas, camera, (x, 0.01, z), 0.42)
+        draw(canvas, camera, b.frozen(), look, light)
         if self.details.rain:
             rain(canvas, self.drops, t, mix(look.sky_low, WHITE, 0.5))
         if self.details.snow:
             snow(canvas, self.drops, t)
+
+    def _view_of(self, shot: int, part: float, speaker: tuple[float, float]) -> Camera:
+        """Everybody, and then close to the one who speaks. Always a little moving."""
+        side = self.side * (1 if shot % 4 < 2 else -1)
+        if shot % 2 == 0:
+            wide = 2.75 if len(self.people) == 2 else 3.3
+            return self.camera(
+                (side * (0.7 - 0.5 * part), 1.45, -wide + 0.15 * part), (0, 1.12, 0), 0.92
+            )
+        x, z = speaker
+        eye = (x * 0.4 + side * 0.25, 1.5, z - 1.95 + 0.12 * part)
+        return self.camera(eye, (x * 0.9, 1.22, z), 0.92)
