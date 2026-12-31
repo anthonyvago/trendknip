@@ -17,7 +17,6 @@ import errno
 import hashlib
 import json
 import logging
-import os
 import re
 import shutil
 import threading
@@ -31,7 +30,7 @@ from urllib.parse import urlsplit
 
 import httpx
 
-from .. import paths
+from .. import files, paths
 from ..db import store
 from ..db.models import utcnow
 from ..importers.ytdlp_engine import WorkerError, in_use, run_worker
@@ -112,7 +111,7 @@ def _write(state: State) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_suffix(".tmp")
     temporary.write_text(json.dumps(asdict(state)), encoding="utf-8")
-    os.replace(temporary, path)
+    files.replace(temporary, path)
 
 
 def _key(version: str) -> tuple[int, ...]:
@@ -320,7 +319,7 @@ def _install(version: str, release: dict[str, Any]) -> None:
 
         target = _root() / version
         shutil.rmtree(target, ignore_errors=True)
-        os.replace(staging, target)
+        files.replace(staging, target)
     finally:
         shutil.rmtree(staging, ignore_errors=True)
 

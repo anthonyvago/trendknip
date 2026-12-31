@@ -163,7 +163,10 @@ Windows 10 has had no regular support since 14 October 2025. Consumers who sign 
 
 - All downloads have a pinned version and a SHA-256 check. If there is a mismatch, the build stops.
 - FFmpeg and ffprobe are static builds with `libass` and `libx264`. Candidates are `ffmpeg.martin-riedl.de` for macOS arm64 and the Gyan builds for Windows [4]. The build tests both filters.
-- The installer first stops the background processes. Then it deletes the old folders `backend` and `site-packages`. Without that step, old files stay behind and version conflicts arise [4].
+- The installer first stops the background processes. Then it deletes the old folders `backend` and `python`. Without that step, old files stay behind and version conflicts arise [4].
+- The bytecode of all Python code is bundled, because the app may not write it later: that would break the signature on macOS. Paths in the runtime have at most 180 characters, so they fit on Windows. If one is longer, the build stops.
+- The licence texts of all bundled packages are in the installer. The build stops at an npm or Rust licence that has not been approved.
+- Uninstalling on Windows keeps the user data, unless the user ticks "Delete the application data". Then the data folder and the keys are deleted too, but never a folder the user chose elsewhere.
 - There is a known report that Tauri with NSIS can keep an old sidecar file during an update [15]. Therefore always test an update over an existing installation.
 - Speech models are not in the installer. The app downloads them at the first start.
 
@@ -685,7 +688,7 @@ There are three kinds of updates, together on one screen.
 
 | Kind | How | Rolling back |
 |---|---|---|
-| **App** | Tauri updater, with `latest.json` and signed files on GitHub Releases | Install the previous installer again |
+| **App** | Tauri updater, with `latest.json` and signed files on GitHub Releases | Install the previous installer again. This only works if the newer version did not change the database, see below. |
 | **yt-dlp** (if the module is on) | New version in its own folder, test first, only then switch over | Button "Previous version" |
 | **Speech models** | Download and delete, with size and hash check | Choose another model |
 
@@ -701,6 +704,7 @@ There are three kinds of updates, together on one screen.
 - Every app update has a valid Tauri signature. The private key is only in GitHub Secrets, with a backup in a safe place. Without that key, existing installations can no longer get updates `[inference]`.
 - The updater must be able to fetch the files without logging in. With a private repo, a separate public repo for releases is therefore needed, or another public location `[inference]`.
 - Before a database change the app makes a backup. It contains no data from YouTube, because a backup stays longer than 30 days. "Delete all YouTube data" also cleans up existing backups.
+- An older version cannot read a database that a newer version has changed. It then does not start, says that the newer version has to be installed again, and shows where the backup from before the change is. It does not put the backup back by itself, because newer work would be lost.
 - For yt-dlp the design follows the pattern of `zhouxiaoka/autoclip`: folders per version, a trial import in a separate process and then one change of the reference [4].
 
 ---
@@ -843,6 +847,7 @@ A website in the user's browser can try to reach the local server. Therefore:
 ### 13.2 Other measures
 
 - Tauri only gets the permissions that are needed. The interface may not start arbitrary commands.
+- The window only loads the interface of the app and the YouTube player in it. Nothing in the player can replace the app.
 - FFmpeg is called with a list of arguments, never through a shell.
 - Titles, descriptions and transcripts are always shown as text, never as HTML.
 - The backend refuses addresses with a name or password, IP addresses in another notation, and `http` outside the user's own network.
@@ -946,6 +951,7 @@ The working agreements for the session are in [CLAUDE.md](CLAUDE.md). A cloud se
 | Transcription on the Mac is slow | Medium | Long wait | Small model by default, whisper.cpp later |
 | Framing follows the wrong person | Medium | Unusable clip | Manual frame, fixed test set |
 | APIs of YouTube, Postiz or TikTok change | Medium | Part stops working | Separate modules, contract tests, updates |
+| WebView2 on Windows blocks requests to 127.0.0.1 [39] | Medium `[inference]` | App does not get past the start screen, also in installed copies, because WebView2 updates itself | Test with the check turned on (test plan, E3), follow the announcements, grant the permission in the shell once Tauri offers it by name |
 | Base code is no longer maintained | Medium | Maintaining it ourselves | Code is in our own repo, small enough |
 
 ---
@@ -992,3 +998,4 @@ Consulted on 30 December 2026, unless stated otherwise. A few pages came from an
 36. YouTube Data API: [videos](https://developers.google.com/youtube/v3/docs/videos), `snippet.title` and `snippet.description`
 37. Microsoft Learn: [SmartScreen reputation](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation)
 38. Microsoft Support: [Smart App Control, frequently asked questions](https://support.microsoft.com/en-us/windows/smart-app-control-frequently-asked-questions-285ea03d-fa88-4d56-882e-6698afdb7003)
+39. Microsoft: [permissions for the local network in WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/release-notes/sdk/1-0-4392-prerelease) and the [announcement](https://github.com/MicrosoftEdge/WebView2Announcements/issues/126)

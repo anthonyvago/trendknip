@@ -36,7 +36,7 @@ Updated with every phase. The build plan is in [SPECIFICATION.md, chapter 14](..
 - Tauri starts the Python backend with a new session token, watches it, and cleans up all processes when the app closes
 - Secured local server as in chapter 13.1
 - Updater that checks the signature and the version number
-- Bundled Python and FFmpeg with fixed versions and hash checks. About 370 MB compressed on Linux.
+- Bundled Python and FFmpeg with fixed versions and hash checks. Compressed about 290 MB for Windows and 210 MB for macOS, measured on Linux with the files for those systems `[inference]`. The limit is 500 MB.
 - Build scripts, installation tests, and the workflow `Desktop installers`
 
 **Tested on Linux:** starting, quitting, a hard stop, finding and downloading an update, and refusing a forged update. The Windows installer was checked under Wine with empty test files.
@@ -128,6 +128,8 @@ Updated with every phase. The build plan is in [SPECIFICATION.md, chapter 14](..
 - Privacy policy in English and Dutch, checked against the code. The app shows all of it at the first start and under **About**, in the language of the interface.
 - Test plan with steps and expected results for a real Mac and a real Windows PC
 - Overview of decisions and of what must happen before a public release
+- Licence texts of all bundled packages in the installer
+- An older version says what to do when a newer one has changed the data
 - A test that checks whether every bold text in the manual and the test plan is literally in the app
 
 **Not done yet**
@@ -141,7 +143,7 @@ Updated with every phase. The build plan is in [SPECIFICATION.md, chapter 14](..
 **Now**
 
 - [ ] Review and merge the pull requests in order, starting with phase 0
-- [ ] Have the installers built: **Actions**, **Desktop installers**, **Run workflow**. This costs credit, see [BUILDING.md](BUILDING.md#costs).
+- [ ] Have the installers built: **Actions**, **Desktop installers**, **Run workflow**. Run `windows` first and then `macos`: Windows is cheaper and has the most that is still unknown. This costs credit, see [BUILDING.md](BUILDING.md#costs).
 
 **Testing on a Mac and a Windows PC**
 

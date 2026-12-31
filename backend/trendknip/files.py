@@ -33,7 +33,7 @@ def atomic_path(destination: Path) -> Iterator[Path]:
     try:
         yield temporary
         _flush(temporary)
-        _replace(temporary, destination)
+        replace(temporary, destination)
     finally:
         temporary.unlink(missing_ok=True)
 
@@ -47,7 +47,8 @@ def _flush(file: Path) -> None:
         os.fsync(handle.fileno())
 
 
-def _replace(source: Path, destination: Path) -> None:
+def replace(source: Path, destination: Path) -> None:
+    """``os.replace`` for a file or folder that a virus scanner may still be reading."""
     for attempt in range(1, _REPLACE_ATTEMPTS + 1):
         try:
             os.replace(source, destination)

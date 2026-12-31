@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -225,3 +226,10 @@ def test_config_file_is_written_under_trendknip_home(trendknip_home: Path) -> No
 def test_impossible_export_settings_are_refused(export: dict[str, float]) -> None:
     with pytest.raises(ValidationError):
         config.ExportSettings(**export)
+
+
+def test_the_windows_uninstaller_knows_every_key() -> None:
+    hooks = Path(__file__).parents[2] / "src-tauri" / "windows" / "hooks.nsh"
+    listed = re.findall(r'TRENDKNIP_DELETE_KEY "(.*?)"', hooks.read_text(encoding="utf-8"))
+    service = config.KEYRING_SERVICE
+    assert set(listed) == {service, *(f"{name}@{service}" for name in config.SECRET_NAMES)}

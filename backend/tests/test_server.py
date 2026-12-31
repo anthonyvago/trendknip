@@ -14,9 +14,9 @@ from pathlib import Path
 import httpx
 import pytest
 
-from trendknip import logs
+from trendknip import db, logs, paths
 from trendknip.security import TOKEN_HEADER
-from trendknip.server import READY_PREFIX
+from trendknip.server import READY_PREFIX, REFUSED_PREFIX
 
 TOKEN = "process-token-0123456789"
 #: Quality goal for "backend ready" (SPECIFICATION.md, 13.4).
@@ -65,6 +65,23 @@ def test_start_serve_and_stop_with_the_shell(
     with socket.socket() as probe:
         assert probe.connect_ex(("127.0.0.1", port)) != 0
     assert TOKEN not in (trendknip_home / "logs" / logs.LOG_NAME).read_text(encoding="utf-8")
+
+
+def test_refuses_data_of_a_newer_version(
+    initialised_db: int, server: subprocess.Popen[bytes]
+) -> None:
+    paths.backups_dir().mkdir(exist_ok=True)
+    backup = paths.backups_dir() / f"trendknip-v{initialised_db}-20260101-120000.db"
+    backup.write_bytes(b"")
+    with db.connection() as conn:
+        conn.execute(f"PRAGMA user_version = {initialised_db + 1}")
+
+    output, _ = server.communicate(json.dumps({"token": TOKEN}).encode() + b"\n", timeout=20)
+
+    (line,) = output.decode().splitlines()
+    message = json.loads(line.removeprefix(REFUSED_PREFIX))
+    assert message == {"reason": "newer_data", "backup": str(backup)}
+    assert server.returncode == 1
 
 
 @pytest.mark.skipif(sys.platform != "linux", reason="reads the bound address from /proc")

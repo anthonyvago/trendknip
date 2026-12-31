@@ -77,6 +77,9 @@ class LinuxDevelopmentBuild(Platform):
             if int(owner) == pid:
                 run("wmctrl", "-i", "-c", window)
 
+    def verify(self) -> None:
+        """A development build has no licence texts to check."""
+
     def all_processes(self) -> list[tuple[int, str]]:
         lines = run("ps", "-axww", "-o", "pid=,args=").splitlines()
         parts = (line.strip().split(None, 1) for line in lines)

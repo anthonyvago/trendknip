@@ -14,6 +14,7 @@ export default defineConfig({
     // The caption fonts come from the backend.
     fs: { allow: ['..'] },
   },
-  build: { target: 'es2022', sourcemap: false },
+  // The list of what is in the bundle is for scripts/collect_licenses.py.
+  build: { target: 'es2022', sourcemap: false, license: { fileName: '.vite/licenses.json' } },
   test: { environment: 'jsdom', include: ['src/**/*.test.{ts,tsx}'], setupFiles: ['src/test-setup.ts'] },
 })

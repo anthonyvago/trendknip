@@ -4,10 +4,8 @@
   "description": "What the interface may do. It cannot start programs or read files by itself.",
   "windows": ["main"],
   "permissions": [
-    "core:app:allow-version",
     "core:event:allow-listen",
     "core:event:allow-unlisten",
-    "core:webview:default",
     "dialog:allow-open",
     "dialog:allow-save",
     "opener:allow-reveal-item-in-dir",

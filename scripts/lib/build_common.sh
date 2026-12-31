@@ -44,6 +44,9 @@ prepare_build() {
 
   step "Building the interface"
   (cd "$ROOT/frontend" && npm ci --no-fund --no-audit && npm run build)
+
+  step "Collecting the licence texts of the interface and the shell"
+  run_python "$ROOT/scripts/collect_licenses.py"
 }
 
 # Sign a file for the app updater. Separate from Apple or Windows code signing.

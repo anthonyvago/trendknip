@@ -30,6 +30,17 @@ READY_GOAL_S = 10  # SPECIFICATION.md, 13.4
 QUIT_TIMEOUT_S = 30
 UNINSTALL_TIMEOUT_S = 120
 DATABASE = "trendknip.db"
+#: Named in THIRD_PARTY_NOTICES.md.
+LICENSE_FILES = (
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md",
+    "FFmpeg-GPL-3.0.txt",
+    "FFmpeg-SOURCE.txt",
+    "python-packages.txt",
+    "npm-packages.txt",
+    "rust-crates.txt",
+    "rust-standard-library.html",
+)
 
 
 class SmokeFailure(Exception):
@@ -115,6 +126,8 @@ class Platform(ABC):
 
     def verify(self) -> None:
         """Extra checks of the installed files."""
+        for name in LICENSE_FILES:
+            check((self.resources / "licenses" / name).is_file(), f"{name} was not installed.")
 
     def processes(self) -> list[tuple[int, str]]:
         prefix = str(self.folder).lower() + os.sep
@@ -178,6 +191,7 @@ class MacOS(Platform):
         return [(int(part[0]), part[1]) for part in parts if len(part) == 2]
 
     def verify(self) -> None:
+        super().verify()
         run("codesign", "--verify", "--deep", "--strict", self.folder)
 
 

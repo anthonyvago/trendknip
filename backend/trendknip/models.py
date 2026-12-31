@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import hashlib
 import logging
-import os
 import shutil
 import threading
 from collections.abc import Callable
@@ -24,7 +23,7 @@ from typing import Literal
 
 import httpx
 
-from . import paths
+from . import files, paths
 from .errors import JobCancelled, JobError, is_disk_full
 
 log = logging.getLogger(__name__)
@@ -387,7 +386,7 @@ def _fetch_all(download: Download) -> None:
             _fetch(client, file, partial / file.name, download)
 
     shutil.rmtree(spec.folder, ignore_errors=True)
-    os.replace(partial, spec.folder)
+    files.replace(partial, spec.folder)
 
 
 def _fetch(client: httpx.Client, file: ModelFile, target: Path, download: Download) -> None:

@@ -128,3 +128,15 @@ def test_deleting_all_data_also_empties_the_files_in_use(filled: None) -> None:
     feed_store.delete_all(NOW)
     contents = b"".join(path.read_bytes() for path in paths.root().glob(f"{paths.DB_NAME}*"))
     assert [text for text in FROM_YOUTUBE if text in contents] == []
+
+
+def test_names_the_newest_backup_an_older_version_can_read(upgrade: Path) -> None:
+    for name in (f"trendknip-v{schema.SCHEMA_VERSION + 1}-20990101-000000.db", "note.txt"):
+        (paths.backups_dir() / name).write_bytes(b"")
+    with pytest.raises(db.NewerDataError):
+        db.init()
+    assert db.last_usable_backup() == upgrade
+
+
+def test_there_may_be_no_backup(initialised_db: int) -> None:
+    assert db.last_usable_backup() is None

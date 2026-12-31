@@ -8,7 +8,7 @@ import { listen } from '@tauri-apps/api/event'
 export type BackendStatus =
   | { state: 'starting' }
   | { state: 'ready'; baseUrl: string; token: string }
-  | { state: 'failed'; reason: string }
+  | { state: 'failed'; reason: string; backup?: string | null }
   | { state: 'stopped' }
 
 export type UpdateChannel = 'stable' | 'beta'
