@@ -59,10 +59,16 @@ export class Playback {
   }
 
   setTimeline(timeline: Timeline) {
+    const { start: before } = this.timeline
     this.timeline = timeline
     // The introduction was removed or became shorter, or the clip starts elsewhere now.
     if (this.lead !== null && this.lead >= this.intro) return this.jump(timeline.start)
     if (this.lead !== null && this.time !== timeline.start) this.showStart()
+    // Whoever stands at the start, or in what was just cut off, expects to hear the new start.
+    const atStart = this.time >= before - END_MARGIN_S && this.time <= before + END_MARGIN_S
+    const cutOff = this.time >= before && this.time < timeline.start
+    const moved = this.lead === null && timeline.start !== before
+    if (moved && !this.playing && (atStart || cutOff)) return this.jump(timeline.start)
     this.notify()
   }
 

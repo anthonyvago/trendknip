@@ -31,6 +31,29 @@ beforeEach(() => {
 })
 afterEach(() => vi.unstubAllGlobals())
 
+it('goes along when the start of the clip moves', () => {
+  const playback = new Playback()
+  playback.attach(new FakeVideo() as unknown as HTMLVideoElement)
+  const clip = (start: number) => playback.setTimeline({ start, end: 20, cuts: [] })
+  clip(1)
+  playback.seek(1)
+
+  clip(7) // a better sentence, later
+  expect(playback.time).toBe(7)
+  clip(5) // and back again
+  expect(playback.time).toBe(5)
+  playback.seek(8)
+  clip(9) // what the user was at is no longer in the clip
+  expect(playback.time).toBe(9)
+
+  playback.seek(15)
+  clip(10)
+  expect(playback.time).toBe(15)
+  playback.seek(3) // listening to what comes before the clip
+  clip(11)
+  expect(playback.time).toBe(3)
+})
+
 it('jumps over every cut once and stops at the end', () => {
   const video = new FakeVideo()
   const playback = new Playback()
