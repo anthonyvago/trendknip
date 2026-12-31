@@ -1,6 +1,7 @@
 /** Finding words by time, for trimming and for the transcript. */
 import type { Clip, TranscriptWord } from '../../api/clips'
 import type { TimedWord } from './captions/layout'
+import { toClip, type Timeline } from './clipTime'
 
 export interface Range {
   start_word: number
@@ -63,13 +64,20 @@ export function correctWord(
   return next
 }
 
+/** The words of the captions, in the time of the clip. */
 export const captionWords = (
   words: readonly TranscriptWord[],
   clip: Range & Pick<Clip, 'word_edits'>,
+  timeline: Timeline,
 ): TimedWord[] =>
   words
     .filter((word) => word.index >= clip.start_word && word.index <= clip.end_word)
-    .map((word) => ({ ...word, text: textOf(word, clip.word_edits) }))
+    .map((word) => ({
+      ...word,
+      text: textOf(word, clip.word_edits),
+      start: toClip(timeline, word.start),
+      end: toClip(timeline, word.end),
+    }))
     .filter((word) => word.text.trim() !== '')
 
 /**

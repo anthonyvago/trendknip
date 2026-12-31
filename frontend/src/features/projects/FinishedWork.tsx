@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 
-import { isRendering, useExportTasks, type ExportTask } from '../../api/clips'
+import { batchesOf, isRendering, useExportTasks, type ExportTask } from '../../api/clips'
 import { isActive, useJobs, type Job } from '../../api/projects'
 import { useI18n, type MessageKey } from '../../i18n'
 
@@ -9,6 +9,7 @@ interface Finished {
   id: string
   text: MessageKey
   title: string
+  count?: Record<'done' | 'count', number>
   projectId: string
   to: string
 }
@@ -27,6 +28,24 @@ const ofExport = (task: ExportTask): Finished => ({
   title: task.clip_title,
   projectId: task.job_id,
   to: `/projects/${task.job_id}?clip=${task.clip_id}`,
+})
+
+/** Exports that were started together end together: one message instead of one each. */
+const batchItems = (tasks: ExportTask[]) =>
+  batchesOf(tasks).map((batch) => ({
+    ...batch,
+    status: batch.active ? 'running' : batch.done.length + batch.failed.length ? 'done' : 'cancelled',
+  }))
+type BatchItem = ReturnType<typeof batchItems>[number]
+const isActiveBatch = ({ active }: BatchItem) => active
+
+const ofBatch = (batch: BatchItem): Finished => ({
+  id: batch.id,
+  text: 'projects.finished.batch',
+  title: '',
+  count: { done: batch.done.length, count: batch.tasks.length },
+  projectId: batch.projectId,
+  to: `/projects/${batch.projectId}`,
 })
 
 const hasEnded = ({ status }: { status: string }) => status === 'done' || status === 'failed'
@@ -65,10 +84,13 @@ export function useFinishedWork() {
     if (unseen.length) setItems((known) => [...known, ...unseen])
   }
   useEnded(useJobs().data, isActive, (jobs) => add(jobs.map(ofJob)))
-  useEnded(useExportTasks().data, isRendering, (tasks) =>
+  const { data: tasks } = useExportTasks()
+  useEnded(tasks, isRendering, (ended) =>
     // Sending a post has its own progress on the Publish screen.
-    add(tasks.filter(({ for_post }) => !for_post).map(ofExport)),
+    add(ended.filter(({ for_post, batch }) => !for_post && !batch).map(ofExport)),
   )
+  const batches = useMemo(() => tasks && batchItems(tasks), [tasks])
+  useEnded(batches, isActiveBatch, (ended) => add(ended.map(ofBatch)))
 
   const unseen = items.filter((item) => !isSeen(item))
   if (unseen.length < items.length) setItems(unseen)
@@ -98,7 +120,7 @@ export function FinishedNote({ work, className = '' }: { work: FinishedWork; cla
     <div role="status" className={className}>
       {latest && (
         <div className="grid gap-2 rounded-tk border border-line bg-bg p-3 text-xs">
-          <p className="line-clamp-4 break-words">{t(latest.text, { title: latest.title })}</p>
+          <p className="line-clamp-4 break-words">{t(latest.text, { title: latest.title, ...latest.count })}</p>
           <p className="flex flex-wrap gap-x-3 gap-y-1">
             <Link to={latest.to} className="font-semibold underline underline-offset-2">
               {t('projects.finished.open')}

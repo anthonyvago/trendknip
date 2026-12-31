@@ -36,15 +36,21 @@ def add_job(status: str) -> Job:
     return store.create_job(Job(id=new_id(), source_id=source.id, status=status))
 
 
+def work(client: TestClient) -> list[str]:
+    return client.get("/api/health").json()["work"]
+
+
 def test_nothing_to_wait_for(client: TestClient) -> None:
     for status in ("done", "failed", "cancelled"):
         add_job(status)
     assert busy(client) is False
+    assert work(client) == []
 
 
 def test_an_analysis(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     job = add_job("queued")
     assert busy(client)
+    assert work(client) == ["analysis"]
     store.update_job(job.id, status="running")
     assert not busy(client)  # left behind by a crash, not really running
     monkeypatch.setattr(activity.queue, "_running_job_id", job.id)
@@ -60,7 +66,7 @@ def test_an_export(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr("trendknip.jobs.exports._render", render)
     monkeypatch.setattr(
-        "trendknip.jobs.exports._order_for", lambda clip: SimpleNamespace(clip=clip)
+        "trendknip.jobs.exports._order_for", lambda clip, _look: SimpleNamespace(clip=clip)
     )
     task = exports.submit(Clip(id="c", job_id="j", start_s=0, end_s=1))
     assert busy(client)
@@ -72,8 +78,10 @@ def test_an_export(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
 def test_a_publication(client: TestClient) -> None:
     sender.claim(["p"])
     assert busy(client)
+    add_job("queued")
+    assert work(client) == ["analysis", "post"]
     sender.release("p")
-    assert not busy(client)
+    assert work(client) == ["analysis"]
 
 
 def test_a_model_download(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:

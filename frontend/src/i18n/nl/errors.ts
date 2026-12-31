@@ -75,6 +75,8 @@ const errors = {
     'Het AI-model gaf geen bruikbaar antwoord. Probeer het opnieuw of kies een ander model.',
   'error.media_missing':
     'Het videobestand is niet meer te vinden. Voeg de video opnieuw toe.',
+  'error.batch_disk_full':
+    'Er is niet genoeg ruimte voor al deze clips. Maak ruimte vrij, of exporteer ze een voor een.',
   'error.disk_full':
     'Je schijf is vol. Maak ruimte vrij en probeer het opnieuw.',
   'error.ffmpeg_failed':
@@ -198,6 +200,12 @@ const errors = {
     'Dit is te lang geleden opgezocht. Kies “Andere link gebruiken” en zoek de video opnieuw op.',
   'error.site_refused':
     'Deze website geeft de video niet vrij. Kies een bestand op je computer.',
+  'error.logo_not_png':
+    'Dit is geen PNG-bestand. Sla je logo op als PNG en kies het opnieuw.',
+  'error.logo_too_large':
+    'Dit bestand is te groot. Kies een PNG van hooguit 10 MB en 25 miljoen beeldpunten.',
+  'error.logo_damaged':
+    'Deze PNG is beschadigd of niet compleet. Sla je logo opnieuw op en probeer het nog eens.',
 }
 
 export default errors

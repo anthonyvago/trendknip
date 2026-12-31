@@ -14,7 +14,7 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 from helpers import make_client
-from media_files import frame_at, make_video
+from media_files import frame_at, make_video, write_voice
 
 from trendknip import app as app_module
 from trendknip import config, paths
@@ -233,6 +233,81 @@ class TestEditing:
         assert client.get(f"/api/clips/{clip}").json() == before
 
 
+class TestPauses:
+    """Between words 3 and 4 the sound is silent for a while, and between 5 and 6."""
+
+    @pytest.fixture(autouse=True)
+    def silences(self, client: TestClient, clip: str) -> None:
+        job_id = client.get(f"/api/clips/{clip}").json()["job_id"]
+        spoken = [(2.0, 2.4), (3.0, 3.1), (4.3, 4.6), (5.0, 5.2), (5.8, 6.6), (8.5, 8.9)]
+        texts = zip(TEXTS[2:], spoken, strict=False)
+        words = [Word("Dit", 0, 0.5), Word("is", 1, 1.4), *(Word(t, *at) for t, at in texts)]
+        folder = paths.job_work_dir(job_id)
+        Transcript(words=words).save(folder / "transcript.json")
+        # There is a sound in the other gaps, such as a laugh.
+        write_voice(folder / "audio.wav", [(0, 3.1), (4.3, 5.2), (5.8, 6.6), (8.5, 8.9)])
+
+    def test_the_list_covers_the_whole_video(self, client: TestClient, clip: str) -> None:
+        job_id = client.get(f"/api/clips/{clip}").json()["job_id"]
+
+        assert client.get(f"/api/jobs/{job_id}/pauses").json() == [
+            {"word": 4, "start_s": 3.28, "end_s": 4.18, "long": True},
+            {"word": 6, "start_s": 5.38, "end_s": 5.68, "long": False},
+            {"word": 7, "start_s": 6.78, "end_s": 8.38, "long": True},
+        ]
+        assert client.get("/api/jobs/nope/pauses").json()["detail"]["code"] == "not_found"
+
+    def test_the_clip_gets_shorter(self, client: TestClient, clip: str) -> None:
+        before = client.get(f"/api/clips/{clip}").json()
+        assert (before["pauses"], before["kept_pauses"]) == ("keep", [])
+
+        assert patch(client, clip, pauses="long")["duration_s"] == pytest.approx(5.1 - 0.9)
+        body = patch(client, clip, pauses="all")
+        assert body["duration_s"] == pytest.approx(5.1 - 1.2)
+        # The range stays that of the source.
+        assert (body["start_s"], body["end_s"]) == (1.85, 6.95)
+
+        body = patch(client, clip, kept_pauses=[6, 4, 6])
+        assert (body["kept_pauses"], body["duration_s"]) == ([4, 6], pytest.approx(5.1))
+        assert patch(client, clip, kept_pauses=[], pauses="keep") == before
+
+    def test_follows_a_trim(self, client: TestClient, clip: str) -> None:
+        patch(client, clip, pauses="all")
+
+        body = patch(client, clip, start_word=4)
+
+        assert body["duration_s"] == pytest.approx(body["end_s"] - body["start_s"] - 0.3)
+
+    def test_what_makes_no_sense(self, client: TestClient, clip: str) -> None:
+        assert refused(client, clip, pauses="some") == "invalid_request"
+        assert refused(client, clip, kept_pauses=[0]) == "bad_range"
+        assert refused(client, clip, kept_pauses=[8]) == "bad_range"
+
+    @pytest.mark.slow
+    def test_export(self, client: TestClient, clip: str) -> None:
+        patch(client, clip, pauses="all", framing={"mode": "center"})
+
+        export = render_clip(clip)
+
+        assert ffmpeg.probe(Path(export.path)).duration_s == pytest.approx(3.9, abs=0.05)
+        assert client.get(f"/api/clips/{clip}").json()["exports"][0]["is_current"]
+        for change in ({"pauses": "long"}, {"pauses": "all", "kept_pauses": [4]}):
+            body = patch(client, clip, **change)
+            assert not body["exports"][0]["is_current"]
+        assert patch(client, clip, kept_pauses=[])["exports"][0]["is_current"]
+
+    @pytest.mark.slow
+    def test_a_choice_that_cuts_nothing_changes_no_export(
+        self, client: TestClient, clip: str
+    ) -> None:
+        # Between words 0 and 3 nothing is silent for a second, and no more in this clip.
+        patch(client, clip, end_word=3, framing={"mode": "center"})
+        render_clip(clip)
+
+        for change in ({"pauses": "long"}, {"pauses": "all"}, {"kept_pauses": [4]}):
+            assert patch(client, clip, **change)["exports"][0]["is_current"]
+
+
 class TestCropPath:
     def test_follows_the_saved_choices(self, client: TestClient, clip: str) -> None:
         def segment() -> dict[str, Any]:
@@ -283,6 +358,11 @@ class TestIsCurrent:
         config.save(config.Settings(export=config.ExportSettings(loudness_lufs=-20)))
 
         assert not is_current(exported, self.CLIP, self.EDIT)
+
+    def test_an_export_from_before_pauses_stays_current(self) -> None:
+        # Made by the version without this choice.
+        old = "a36ede28f3b66b471bf408969a39619d1ec00f3428026755a9787da0a9acba20"
+        assert fingerprint(self.CLIP, self.EDIT, get_style("bold_pop"), -14) == old
 
     def test_ignores_what_is_not_in_the_video(self) -> None:
         clip = replace(self.CLIP, title="new", status="exported")
@@ -406,6 +486,8 @@ class TestExport:
         # Takes minutes, so it is certainly still running when it is cancelled.
         slow = encoders.Encoder("libx264", ("-preset", "placebo", "-crf", "{q}"))
         monkeypatch.setattr(encoders, "SOFTWARE", slow)
+        # The graphics chip of a Mac would be done at once.
+        monkeypatch.setattr(encoders, "hardware_encoder", lambda: None)
         processes = []
         popen = ffmpeg.subprocess.Popen
 

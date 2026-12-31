@@ -23,7 +23,9 @@ describe('shortcuts', () => {
     expect(press('', 'ArrowDown')).toBe('nextClip')
     expect(press('', 'z', { ctrlKey: true })).toBe('undo')
     expect(press('', 'Z', { metaKey: true, shiftKey: true })).toBe('redo')
-    expect(press('', 'a', { ctrlKey: true })).toBeNull()
+    expect(press('', 'a', { ctrlKey: true })).toBe('selectAll')
+    expect(press('', 'ArrowDown', { shiftKey: true })).toBe('selectDown')
+    expect(press('', 'x', { ctrlKey: true })).toBeNull()
   })
 
   it('never fires while typing or in a dialog', () => {

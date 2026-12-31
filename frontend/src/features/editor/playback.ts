@@ -1,5 +1,9 @@
 import { useSyncExternalStore } from 'react'
 
+import type { Timeline } from './clipTime'
+
+/** Not worth a jump. A jump can also land this much too early. */
+const SKIP_MARGIN_S = 0.05
 /** Close enough to the end to count as finished. */
 const END_MARGIN_S = 0.05
 
@@ -11,7 +15,7 @@ const END_MARGIN_S = 0.05
 export class Playback {
   time = 0
   playing = false
-  private range = { start: 0, end: 0 }
+  private timeline: Timeline = { start: 0, end: 0, cuts: [] }
   private video: HTMLVideoElement | null = null
   private request = 0
   private volume = 1
@@ -35,8 +39,8 @@ export class Playback {
     video.volume = this.volume
   }
 
-  setRange(start: number, end: number) {
-    this.range = { start, end }
+  setTimeline(timeline: Timeline) {
+    this.timeline = timeline
   }
 
   setVolume(volume: number) {
@@ -54,7 +58,7 @@ export class Playback {
 
   play = () => {
     if (!this.video) return
-    if (Math.abs(this.time - this.range.end) < END_MARGIN_S) this.seek(this.range.start)
+    if (Math.abs(this.time - this.timeline.end) < END_MARGIN_S) this.seek(this.timeline.start)
     void this.video.play().catch(() => this.pause())
     this.playing = true
     this.notify()
@@ -73,7 +77,10 @@ export class Playback {
     const before = this.time
     // Right after a seek the element can still report the old position.
     if (!this.video.seeking) this.time = this.video.currentTime
-    const { end } = this.range
+    const { end, cuts } = this.timeline
+    const skip = cuts.find(
+      (cut) => this.time >= cut.start_s && this.time < cut.end_s - SKIP_MARGIN_S,
+    )
     // Someone who starts after the end wants to hear what comes next.
     if (before < end && this.time >= end) {
       this.seek(end)
@@ -81,7 +88,8 @@ export class Playback {
     } else if (this.video.ended) {
       this.pause()
     } else {
-      this.notify()
+      if (skip) this.seek(skip.end_s)
+      else this.notify()
       this.request = requestAnimationFrame(this.tick)
     }
   }

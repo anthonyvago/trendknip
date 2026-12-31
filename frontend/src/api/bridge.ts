@@ -61,6 +61,21 @@ export const setBackgroundMode = (
 ) =>
   isDesktop ? invoke<void>('set_background_mode', { enabled, labels }) : Promise.resolve()
 
+export type CloseAnswer = 'asking' | 'close' | 'background' | 'finished'
+
+/** The user wants to close the app. It closes by itself when no answer comes. */
+export function onCloseRequested(onRequest: () => void): () => void {
+  if (!isDesktop) return () => undefined
+  const stop = listen('close-requested', onRequest)
+  return () => void stop.then((unlisten) => unlisten())
+}
+
+/** `background` fails when there is no system tray. */
+export const answerClose = (
+  answer: CloseAnswer,
+  labels: { open: string; quit: string; failed: string },
+) => invoke<void>('close_answer', { answer, labels })
+
 export const checkForUpdate = (channel: UpdateChannel) =>
   isDesktop
     ? invoke<AvailableUpdate | null>('update_check', { channel })

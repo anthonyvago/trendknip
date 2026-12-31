@@ -6,6 +6,23 @@ const shell = {
   'nav.projects': 'Projecten',
   'nav.settings': 'Instellingen',
 
+  'close.title': 'TrendKnip is nog bezig',
+  'close.intro': 'Als je de app nu sluit:',
+  'close.work.analysis':
+    'Het verwerken van je video stopt. Het gaat vanzelf verder als je de app weer opent.',
+  'close.work.export': 'Het exporteren stopt. Dat moet je later zelf opnieuw starten.',
+  'close.work.post':
+    'Het versturen van je post stopt. Kijk later bij Publiceren of hij is aangekomen.',
+  'close.work.model_download': 'De download stopt. Die kun je later opnieuw starten.',
+  'close.work.ytdlp_update': 'Het bijwerken van yt-dlp stopt. Je huidige versie blijft werken.',
+  'close.work.other': 'Iets waar de app mee bezig is, stopt.',
+  'close.background': 'Doorwerken in de achtergrond',
+  'close.background.help':
+    'In de achtergrond verdwijnt het venster en blijft het pictogram van TrendKnip zichtbaar. De app sluit vanzelf als alles klaar is.',
+  'close.anyway': 'Toch sluiten',
+  'close.cancel': 'Annuleren',
+  'close.no_tray':
+    'Doorwerken in de achtergrond kan niet op deze computer. Laat het venster open tot alles klaar is.',
   'tray.open': 'TrendKnip openen',
   'tray.failed': 'Bijwerken is gestopt. Klik om te herstellen',
   'tray.quit': 'TrendKnip afsluiten',

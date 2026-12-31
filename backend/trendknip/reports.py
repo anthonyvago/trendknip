@@ -34,7 +34,13 @@ CHOICES = frozenset(
     {
         "active_provider",
         *("general.language", "whisper.model", "whisper.compute_type", "whisper.language"),
-        *("export.ratio", "export.caption_style", "discover.region", "publish.postiz_mode"),
+        *(
+            "export.ratio",
+            "export.caption_style",
+            "branding.logo_corner",
+            "discover.region",
+            "publish.postiz_mode",
+        ),
         *("appearance.theme", "appearance.light_theme", "appearance.dark_theme"),
         "updates.channel",
         *(f"providers.{name}.model" for name in get_args(config.ProviderName)),

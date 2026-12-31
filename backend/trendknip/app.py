@@ -117,10 +117,7 @@ def create_app(security: Security, *, start_jobs: bool = True) -> FastAPI:
 
     @app.get("/api/health")
     async def health() -> dict[str, object]:
-        return {
-            "status": "ok",
-            "version": __version__,
-            "busy": await asyncio.to_thread(activity.is_busy),
-        }
+        work = await asyncio.to_thread(activity.current)
+        return {"status": "ok", "version": __version__, "busy": bool(work), "work": work}
 
     return app

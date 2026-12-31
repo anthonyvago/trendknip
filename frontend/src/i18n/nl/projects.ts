@@ -90,6 +90,8 @@ const projects = {
   'projects.finished.analysis_failed': 'Het zoeken in {title} is gestopt.',
   'projects.finished.export': '{title} is geëxporteerd.',
   'projects.finished.export_failed': '{title} exporteren is mislukt.',
+  'projects.finished.batch': '{done} van {count} clips geëxporteerd.',
+  'projects.finished.batch.one': '{done} van {count} clip geëxporteerd.',
   'projects.finished.open': 'Bekijken',
   'projects.finished.dismiss': 'Sluiten',
   'projects.finished.badge': '{count} dingen klaar',

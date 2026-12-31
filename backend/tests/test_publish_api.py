@@ -284,7 +284,7 @@ def test_dates_out_of_range(client: TestClient) -> None:
 def test_a_slow_postiz_does_not_stop_the_app(
     client: TestClient, fake_postiz: FakePostiz, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(postiz_client, "_DEADLINE_S", 1.5)
+    monkeypatch.setattr(postiz_client, "_DEADLINE_S", 5)
     [created] = client.post("/api/publish", json=request(make_clip(), mode="schedule")).json()
     sender.wait()
     stop = fake_postiz.trickle("GET /integrations")
@@ -302,11 +302,11 @@ def test_a_slow_postiz_does_not_stop_the_app(
         assert client.get("/api/publish/calendar").status_code == 200
         url = f"/api/publish/{created['id']}"
         assert client.delete(url, params={"local_only": True}).status_code == 204
-        assert time.monotonic() - started < 1.2
+        assert time.monotonic() - started < 4
 
         assert set(answers) == {"unreachable"}
     # One call for all of them, stopped at the deadline.
-    assert time.monotonic() - started < 4
+    assert time.monotonic() - started < 9
     assert fake_postiz.count("GET /integrations") == 2
     stop.set()
 

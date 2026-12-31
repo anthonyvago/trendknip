@@ -287,6 +287,19 @@ trendknip/
 └── .github/workflows/         # ci.yml, desktop.yml
 ```
 
+### 5.5 Closing the app
+
+Closing the window, **Quit** in the system tray, and Cmd+Q on a Mac all follow the same rule:
+
+- Nothing is running: the app closes at once.
+- An analysis, export, model download, update of yt-dlp, or post is running: the app says what is running and what happens to it, and offers **Keep working in the background**, **Close anyway** and **Cancel**. An analysis resumes by itself at the next start. An export stops, and the user has to start it again.
+- **Keep working in the background** hides the window and shows the icon in the system tray. The app closes by itself once the work is done, unless the user opened the window again. If the backend stops for good before that, the window comes back with the error.
+- With "Stay active in the background" on, closing the window only hides it, without a question. Quitting from the tray does ask.
+- The shell gives the interface 5 seconds to react. If the interface or the backend does not answer, the app closes anyway, so nobody gets stuck.
+- Installing an update does not ask: that already waits until nothing is running (chapter 11).
+
+**Quit** in the menu of the Dock, logging out, and shutting down the computer close the app without a question. Tauri cannot hold those back `[inference]`.
+
 ---
 
 ## 6. Discover: the trending feed
@@ -476,7 +489,10 @@ Steps: prepare, transcribe, highlights, framing, captions, ready. Every step sho
 - Trimming at word level through the transcript, or with handles on the timeline
 - Frame: automatic, fixed centre, moving it manually, or fitted with a blurred background
 - Captions: correct text per word, choose style and position
+- Pauses: leave them, remove the long ones, or remove all, see 8.4
+- Logo and title: on or off per clip, see 8.5
 - Undo and redo, with automatic saving
+- The sections for captions, pauses, logo and title, and frame fold. A folded section shows what is chosen, and the app remembers which ones the user opened. At first captions and frame are open, and in a low window all are folded, so everything stays in view.
 
 ### 8.2 Caption styles
 
@@ -498,6 +514,67 @@ The preview in the app and the export must match. A test therefore compares imag
 | Folder | Your own choice, with the button "Show in Finder" or "Show in Explorer" |
 
 1:1 and 16:9 are also possible.
+
+**Several clips at once.** The user can select several clips in the ranked list, with the mouse or the keyboard, and approve or reject them together. That is one step to undo. "Export all approved clips" exports the approved clips of a project one after another:
+
+- Clips whose last export still matches are skipped. Pauses, logo, and title count too.
+- All clips get the settings and the logo of the moment the user clicked, also when those change while the exports wait.
+- The app checks beforehand whether all of them fit on the disk, with their length after the pauses are removed.
+- There is one overall progress and one button to cancel everything. An export that a post waits for as well goes on for that post.
+- If one clip fails, the rest goes on. At the end the app says how many succeeded, which ones failed, and offers the folder.
+
+### 8.4 Removing pauses
+
+A clip plays tighter without its long silences. This is off by default. The user chooses it per clip, and in the settings for new clips. Existing clips do not change.
+
+| Choice | Removes `[inference]` |
+|---|---|
+| Leave them | Nothing |
+| Remove long | Silences of 1 second or longer |
+| Remove all | Silences of 0.5 seconds or longer |
+
+- **What counts as a pause:** a place between two words of the clip where nothing else is heard. The app compares the sound there with the recording itself, so it works the same for loud and soft recordings. A pause meets all of these conditions `[inference]`:
+  - at least 20 dB below the speech;
+  - at most 6 dB above the background noise of the recording, such as hiss or a fan;
+  - steady: the volume goes up and down by less than 6 dB;
+  - no tones, except the hum of the mains (50 or 60 Hz and multiples);
+  - a silence shorter than 1 second runs from word to word, with at most 0.4 seconds to each. A rest between two bursts of laughter is not a pause;
+  - at most 2 minutes between the two words.
+- **When in doubt, it stays:** laughter and music that can be heard above the background noise stay. Two limits remain. A sound that is about as soft as the background noise can disappear with the pause. And in a recording with loud hum, above roughly 25 dB below the speech, pauses can stay.
+- **When it is measured:** the first time a clip needs it, from the sound that the analysis keeps. So it works for older projects without a new transcription. Without that sound the app removes nothing.
+- **What stays of a pause:** 0.18 seconds after the last word and 0.12 seconds before the next, like a normal breath.
+- **Exceptions:** the user sees how many seconds disappear, can listen to every pause, and can keep a single one.
+- **Range:** the start and end of the clip stay where they are. Trimming keeps working on words.
+- **Picture:** jumps at the join. The frame is at once where it belongs, without a pan.
+- **Sound:** both sides overlap for 20 milliseconds, so there is no click. The loudness is measured after the pauses are gone.
+- **Captions and `.srt`:** follow the shorter clip. Captions may run on across a removed pause.
+- **Preview:** skips the same pauses while playing. A short hitch at the jump is normal there; the exported clip has none.
+- **Accuracy:** picture and sound differ at most 40 milliseconds from their place, at every join. Nothing adds up over a clip.
+
+One mapping from the time of the source to the time of the clip is used for everything. It exists once in the backend and once in the interface, and both are tested with the same examples.
+
+### 8.5 Your own look: logo and title
+
+**Logo**
+
+- One logo for all clips, chosen in Settings: a PNG, preferably with transparency. Other kinds, such as SVG, are refused.
+- The app keeps its own copy. It checks the file first: at most 10 MB and 25 million pixels, read before anything is unpacked. Only the picture itself is kept, no texts or profiles in the file. The logo only leaves the computer inside an exported clip.
+- Adjustable: size, corner, opacity, and distance to the edge. Whether clips have the logo is on by default, and can be switched per clip.
+
+**Title**
+
+- Off by default. Per clip: never, during the first 4 seconds of the clip as it is exported, or during the whole clip.
+- It shows the title of the clip or an own text, in the font and colours of the caption style, without movement.
+- A long title gets up to three lines, then smaller letters, and is then cut with an ellipsis.
+
+**Where they stand**
+
+- In 9:16 the logo stays out of the areas where apps put their own buttons and texts: 15% at the top, 35% at the bottom, 18% on the right, and 6% on the left. Google gives 288, 672, 192, and 48 pixels of 1080 × 1920 for vertical video ads on YouTube [40]. The 6% on the left comes from guides for Reels, which mention 14%, 35%, and 6%, and guides for TikTok mention less. No official page was found for either `[unverified]`. Using one set for all apps is a choice `[inference]`.
+- The title starts below the area at the top. It can be wider than the logo area, because the buttons on the right stand lower `[inference]`.
+- In 1:1 and 16:9 the whole picture is free.
+- Neither ever covers a caption of the clip. They move above or below the captions, and a logo gets smaller or is left out if there is no room.
+
+The preview in the app and the export follow one set of rules, described in `docs/API.md`. Tests compare pictures of both in all three shapes. A change to the logo or the title makes an earlier export outdated. Theme and style files do not contain them.
 
 ---
 
@@ -634,7 +711,7 @@ A call takes at most 30 seconds in total, or 60 when creating a post. Uploading 
 | Projects | All videos with progress and results |
 | Edit | Ranked list, player, transcript, style |
 | Publish | Clips, texts per channel, calendar |
-| Settings | App: appearance, storage, updates, about. Finding videos: trends, importing. Making clips: choosing highlights, transcription, clips, captions, exporting. Publishing: Postiz. |
+| Settings | App: appearance, storage, updates, about. Finding videos: trends, importing. Making clips: choosing highlights, transcription, clips, captions, logo, exporting. Publishing: Postiz. |
 
 ```
 Discover
@@ -808,6 +885,9 @@ CREATE TABLE links (                     -- pasted links that were looked up, se
   checked_at TEXT NOT NULL
 );
 
+ALTER TABLE clip_edits ADD COLUMN pauses TEXT NOT NULL DEFAULT 'keep';          -- 'keep', 'long' or 'all', see 8.4
+ALTER TABLE clip_edits ADD COLUMN kept_pauses_json TEXT NOT NULL DEFAULT '[]';  -- exceptions, by the word after the pause
+
 CREATE TABLE quota_usage (
   day_pacific TEXT NOT NULL,
   bucket TEXT NOT NULL CHECK (bucket IN ('search','general')),
@@ -834,6 +914,15 @@ CREATE TABLE publications (              -- no references: stays when clip and e
   created_at TEXT NOT NULL
 );
 ```
+
+```sql
+-- clip_edits, see 8.5
+ALTER TABLE clip_edits ADD COLUMN logo INTEGER;                  -- NULL follows the settings
+ALTER TABLE clip_edits ADD COLUMN title_card_json TEXT NOT NULL  -- {"show": "never"|"start"|"always", "text"}
+  DEFAULT '{"show": "never", "text": null}';
+```
+
+The logo is a file in the folder `logo` of the data folder.
 
 The user's themes and caption styles are JSON files in the data folder, so that they are easy to share.
 
@@ -1039,3 +1128,4 @@ Consulted on 30 December 2026, unless stated otherwise. A few pages came from an
 37. Microsoft Learn: [SmartScreen reputation](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation)
 38. Microsoft Support: [Smart App Control, frequently asked questions](https://support.microsoft.com/en-us/windows/smart-app-control-frequently-asked-questions-285ea03d-fa88-4d56-882e-6698afdb7003)
 39. Microsoft: [permissions for the local network in WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/release-notes/sdk/1-0-4392-prerelease) and the [announcement](https://github.com/MicrosoftEdge/WebView2Announcements/issues/126)
+40. Google: [Universal Video Ad Safe Zones](https://services.google.com/fh/files/helpcenter/ytadsafezones.pdf), consulted on 31 December 2026

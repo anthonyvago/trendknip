@@ -71,6 +71,8 @@ const errors: Record<keyof typeof nl, string> = {
     'The AI model gave no usable answer. Try again or choose another model.',
   'error.media_missing':
     'The video file cannot be found anymore. Add the video again.',
+  'error.batch_disk_full':
+    'There is not enough space for all these clips. Free up some space, or export them one by one.',
   'error.disk_full':
     'Your disk is full. Free up some space and try again.',
   'error.ffmpeg_failed':
@@ -190,6 +192,12 @@ const errors: Record<keyof typeof nl, string> = {
     'This was looked up too long ago. Choose “Use another link” and look up the video again.',
   'error.site_refused':
     'This website does not release the video. Choose a file on your computer.',
+  'error.logo_not_png':
+    'This is not a PNG file. Save your logo as PNG and choose it again.',
+  'error.logo_too_large':
+    'This file is too large. Choose a PNG of at most 10 MB and 25 million pixels.',
+  'error.logo_damaged':
+    'This PNG is damaged or incomplete. Save your logo again and try once more.',
 }
 
 export default errors

@@ -406,15 +406,20 @@ def upsert_clip_edit(edit: ClipEdit) -> ClipEdit:
         conn.execute(
             """
             INSERT INTO clip_edits (clip_id, edited_words_json, caption_style, ratio,
-                                    caption_position, framing_json, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+                                    caption_position, framing_json, pauses, kept_pauses_json,
+                                    updated_at, logo, title_card_json)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(clip_id) DO UPDATE SET
                 edited_words_json = excluded.edited_words_json,
                 caption_style = excluded.caption_style,
                 ratio = excluded.ratio,
                 caption_position = excluded.caption_position,
                 framing_json = excluded.framing_json,
-                updated_at = excluded.updated_at
+                pauses = excluded.pauses,
+                kept_pauses_json = excluded.kept_pauses_json,
+                updated_at = excluded.updated_at,
+                logo = excluded.logo,
+                title_card_json = excluded.title_card_json
             """,
             (
                 edit.clip_id,
@@ -423,7 +428,11 @@ def upsert_clip_edit(edit: ClipEdit) -> ClipEdit:
                 edit.ratio,
                 edit.caption_position,
                 json.dumps(asdict(edit.framing)),
+                edit.pauses,
+                json.dumps(edit.kept_pauses),
                 utcnow(),
+                edit.logo,
+                json.dumps(asdict(edit.title_card)),
             ),
         )
     return edit
@@ -471,7 +480,8 @@ def get_export(export_id: str) -> Export | None:
 def list_exports(clip_id: str) -> list[Export]:
     with connection() as conn:
         rows = conn.execute(
-            "SELECT * FROM exports WHERE clip_id = ? ORDER BY created_at DESC", (clip_id,)
+            "SELECT * FROM exports WHERE clip_id = ? ORDER BY created_at DESC, rowid DESC",
+            (clip_id,),
         ).fetchall()
     return [Export.from_row(r) for r in rows]
 

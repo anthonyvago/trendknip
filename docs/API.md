@@ -26,8 +26,11 @@ interface Settings {
   providers: Record<string, { model: string; base_url: string | null }>
   whisper: { model: string; language: string; use_gpu: boolean; compute_type: string }
   clips: { min_duration_s: number; max_duration_s: number; max_clips: number; extra_instructions: string }
-  export: { ratio: Ratio; caption_style: string; loudness_lufs: number; prefer_hardware_encoder: boolean
+  export: { ratio: Ratio; caption_style: string; pauses: PauseStrength; loudness_lufs: number; prefer_hardware_encoder: boolean
             crf: number; write_srt: boolean; directory: string | null; filename_pattern: string }
+  branding: { logo: { id: string; width: number; height: number } | null   // read only, see "Your own look"
+            logo_default: boolean; logo_size: number; logo_margin: number; logo_opacity: number
+            logo_corner: 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right' }
   discover: { region: string; interval_hours: 2 | 3 | 4 | 6; hide_live: boolean; hide_shorter_than_s: number }
   imports: { youtube_enabled: boolean; youtube_consent_at: string | null; delete_sources_after_days: number | null }
   publish: { postiz_mode: 'cloud' | 'self_hosted'; postiz_url: string }
@@ -71,8 +74,13 @@ interface Clip { id: string; job_id: string; rank: number; start_s: number; end_
   status: 'candidate' | 'kept' | 'discarded' | 'exported'; provider: string
   caption_style: string; caption_position: number | null   // distance from the bottom, 0..1; null = style default
   ratio: Ratio; framing: Framing; word_edits: Record<string, string>   // word index -> corrected text
+  pauses: PauseStrength; kept_pauses: number[]   // pauses that stay, by the index of the word after each
+  logo: boolean | null      // null follows settings.branding.logo_default
+  title_card: { show: 'never' | 'start' | 'always'; text: string | null }   // start: the first 4 seconds of the clip, without the pauses that are cut out. null: the title of the clip
   exports: Export[] }
 type Ratio = '9:16' | '1:1' | '16:9'
+type PauseStrength = 'keep' | 'long' | 'all'
+interface Pause { word: number; start_s: number; end_s: number; long: boolean }   // word: index of the word after it
 interface Framing { mode: 'auto' | 'center' | 'manual' | 'fit'; x: number; y: number }   // x, y: 0..1, manual only
 
 interface TranscriptWord { index: number; text: string; original: string; start: number; end: number }
@@ -88,6 +96,7 @@ interface Export { id: string; clip_id: string; path: string; filename: string; 
   style: string; size_bytes: number; created_at: string }
 interface ExportTask { id: string; clip_id: string; clip_title: string; job_id: string
   for_post: boolean         // part of sending a post, not started by the user
+  batch: string | null      // the same for exports that were started together
   status: 'queued' | 'running' | 'done' | 'failed' | 'cancelled'
   progress: number; error_code: string | null; export: Export | null }
 
@@ -99,6 +108,17 @@ interface CaptionStyle { id: string; name: string; builtin: boolean; font: 'Anto
   box: { color: string; opacity: number } | null
   css_font_scale: number }  // read only: CSS font-size = size * frame height * css_font_scale, matches libass
 ```
+
+`start_s`, `end_s`, the words, the crop path, and the pauses are in the time of the source. `duration_s` is the length of the exported clip, so without the pauses that are cut out.
+
+How pauses are cut out, in the preview and in the export:
+
+- `GET /jobs/{id}/pauses` has every pause in the video. `start_s` to `end_s` is what disappears: the breath around the words is already left out. `long` means that the whole silence lasts a second or more. Two pauses with the same `word` have a sound in between and are one choice.
+- They are measured from `audio.wav` of the analysis when first asked for, and kept in `pauses.json` next to it. That takes a few seconds for a video of hours. Without the sound the list is empty.
+- A clip loses the pauses with `start_word < word <= end_word` that are `long`, or all of them with `all`, except those in `kept_pauses`.
+- **From source to clip:** the time since `start_s`, minus everything cut out before that moment. A moment inside a cut gives the place of the cut. **From clip to source:** the other way around; at a cut, the first moment after it.
+- Captions use the time of the clip everywhere, also for grouping. So a caption can run on across a pause that is gone.
+- The code is in `pipeline/timeline.py`, `pipeline/pauses.py`, and `pipeline/quiet.py` in the backend, and `features/editor/clipTime.ts` and `pauses.ts` in the interface. `backend/tests/data/timeline.json` tests both sides.
 
 How captions are drawn, in the preview and in the export (`H` is the frame height):
 
@@ -129,17 +149,20 @@ How captions are drawn, in the preview and in the export (`H` is the frame heigh
 | `GET /jobs/{id}/media` → `{video_url \| null, progress \| null}` | Signed path for the player. Not every webview plays mkv, webm, HEVC, or 10-bit video, so those get a copy in H.264 of at most 720p. `video_url` is null while it is being made: ask again. Because of that copy, place the crop with fractions of `source_width` and `source_height`. `404 media_missing` |
 | `/media/source/{id}`, `/media/thumbnail/{id}` | Signed. The id of a job or a source. Supports ranges. `404 media_missing`, `409 not_ready` while a playable copy is being made |
 | `GET /clips/{id}` | |
-| `PATCH /clips/{id}` | Any of `start_word`+`end_word`, `start_s`+`end_s`, `title`, `status`, `caption_style`, `caption_position`, `ratio`, `framing`, `word_edits` (replaces all edits; an empty text leaves the word out of the captions). An empty `title` keeps the earlier one. `end_word` is the last word of the clip. Times snap to words. A clip that is trimmed back to the words the analysis chose gets its original cut again. `status` cannot be set to `exported`: an export does that, unless the clip or its status changed in the meantime. `422 bad_range`, `422 unknown_style` |
+| `PATCH /clips/{id}` | Any of `start_word`+`end_word`, `start_s`+`end_s`, `title`, `status`, `caption_style`, `caption_position`, `ratio`, `framing`, `logo`, `title_card`, `pauses`, `kept_pauses` (replaces the list), `word_edits` (replaces all edits; an empty text leaves the word out of the captions). An empty `title` keeps the earlier one. `end_word` is the last word of the clip. Times snap to words. A clip that is trimmed back to the words the analysis chose gets its original cut again. `status` cannot be set to `exported`: an export does that, unless the clip or its status changed in the meantime. `422 bad_range`, `422 unknown_style` |
 | `GET /clips/{id}/words?context_s=30` → `TranscriptWord[]` | Words of the clip plus context on both sides, for trimming |
+| `GET /jobs/{id}/pauses` → `Pause[]` | Every pause in the video that can be cut out |
 | `GET /clips/{id}/crop-path` → `CropPath` | For the saved range, ratio, and framing. The first time takes a few seconds with `auto`. `409 media_missing` |
 | `POST /clips/{id}/export` → `202 ExportTask` | Renders the clip as it is saved now, in the background, one at a time. Asking again while the same export waits gives the same task. `409 media_missing`, `422 unknown_style` |
+| `POST /jobs/{id}/export` → `202 {tasks: ExportTask[], skipped}` | Renders every approved clip, one after another. `skipped`: clips that already have a file that matches. `507 batch_disk_full` `{needed_bytes, free_bytes}` when they do not all fit; then nothing starts. `409 media_missing`, `422 unknown_style`, `404 job_not_found` |
+| `POST /exports/batches/{batch}/cancel` → `ExportTask[]` | Cancels what is not finished yet. An export that a post waits for as well goes on, outside the batch |
 | `GET /exports/tasks`, `POST /exports/tasks/{id}/cancel` | Poll while a task is active |
 | `GET /exports/{id}/media` → `{video_url}` | Signed path of an exported file. Only when it is unchanged, and in the current or the standard folder for exports. `404 media_missing` |
 | `GET /caption-styles` → `CaptionStyle[]` | The built-in styles, then those of the user (phase 6) |
 | `GET /ai/providers` → `{name, requires_key, has_key, available, detail_code, models: {id, name}[]}[]` | `detail_code`: `ok`, `no_key`, `bad_key`, `unreachable`, `no_models`, `rate_limited`, `error`. Ollama models that run in the cloud are left out. `requires_key` is false for a server in the user's own network. Providers do not follow redirects (`unreachable`), and use no proxy for the own network |
 | `POST /ai/ollama/pull` `{model}` | `422 cloud_model`. SSE: `progress` `{completed, total, status}`, `done`, `failed` `{error_code}`. Closing the connection stops the download |
 | `GET /models` → `Model[]`, `POST /models/{id}/download` → `202 Model`, `DELETE /models/{id}` | `Model = {id, kind: 'speech' \| 'face', size_bytes, installed, recommended, download: {progress, error_code} \| null}`. For speech models `id` is the value of `whisper.model`. Poll while `download` is set without an `error_code`. `DELETE` also stops a download. `409 busy` when a running job uses the model |
-| `GET /health` → `{status, version, busy}` | `busy`: an analysis, export, model download, or yt-dlp update runs. An app update has to wait for it. New kinds of work are added in `backend/trendknip/activity.py` |
+| `GET /health` → `{status, version, busy, work}` | `work`: what is running, any of `analysis`, `export`, `post`, `model_download`, `ytdlp_update`. `busy`: whether that is anything. An app update waits for it, and closing the app asks first (SPECIFICATION.md, 5.5). New kinds of work are added in `backend/trendknip/activity.py` |
 | `GET /system` | What this computer can do: versions, graphics card, hardware encoding |
 | `GET /storage` → `{root, free_bytes, media_bytes, work_bytes, exports_bytes, models_bytes}` | |
 
@@ -316,3 +339,20 @@ The interface makes the ID of a new item: `user-` and 8 to 32 of `a-z0-9`. Impor
 | `POST /reports` `{path}` → `204` | Save an error report (`.txt`) the user can read first. No keys, transcripts, or titles |
 
 Files: `404 file_missing`, `404 not_found`, `422 wrong_file_type {expected}`, `422 cannot_read`, `422 cannot_write`. Problem codes: `not_json`, `too_large`, `not_an_object`, `unknown`, `missing`, `bad_color`, `bad_number`, `bad_choice`, `bad_flag`, `bad_name`, `bad_id`.
+
+## Your own look
+
+| Route | Purpose |
+|---|---|
+| `GET /branding/logo` → `{id, width, height, url} \| null` | `url` is signed |
+| `POST /branding/logo` `{path}` → `201`, the same | Copies the picture. `404 file_missing`, `422 logo_not_png`, `logo_too_large`, `logo_damaged`, `cannot_read`. The earlier logo stays when a new one is refused |
+| `DELETE /branding/logo` → `204` | |
+
+How they are drawn, in the preview and in the export (`W` × `H` is the frame, `S` its short side):
+
+- **Free area.** When `H > W`: 0.15 `H` at the top, 0.35 `H` at the bottom, 0.06 `W` on the left, and 0.18 `W` on the right stay free. Otherwise the whole frame can be used.
+- **Captions area:** the smallest rectangle around every caption of the clip, outline included. The logo and the title stay 0.02 `S` away from it.
+- **Logo.** Its longest side is `logo_size * S`, and it stands `logo_margin * S` from the free area in its corner. Sizes and places are rounded to even pixels. When it touches the captions area it moves right above or below it: inside the free area if possible, otherwise the shortest way, at least 0.03 `S` from the edge. Without room it gets smaller, and below 0.03 `S` it is left out.
+- **Title.** A caption without animation, at 0.8 times the size of the style, between 0.03 and 0.07 `H`. It takes the first row from the top with room at that size, beside the logo if they do not touch. Otherwise it takes the first row that is free over the full width, at 1, 0.9, 0.8, 0.7, or 0.6 times that size, with at most three lines. If that never fits, words are left out at the smallest size, and `…` follows.
+- The logo is below the title, and both are below the captions.
+- The code is in `backend/trendknip/pipeline/brand_layout.py` and `frontend/src/features/editor/branding/layout.ts`. `backend/tests/data/brand_cases.json` holds both to the same answers, and `frontend/e2e/branding.spec.ts` compares pictures.

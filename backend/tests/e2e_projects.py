@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter
+from media_files import write_voice
 
 from trendknip import config, db, models, paths
 from trendknip.api import api_router
@@ -24,7 +25,7 @@ from trendknip.db import rights_store, store
 from trendknip.db.models import Clip, Job, Source, new_id
 from trendknip.db.rights_store import Rights
 from trendknip.errors import JobCancelled, JobError
-from trendknip.pipeline import framing, transcribe
+from trendknip.pipeline import export, framing, transcribe
 from trendknip.pipeline.reframe.croppath import (
     CropKeyframe,
     CropPath,
@@ -33,6 +34,9 @@ from trendknip.pipeline.reframe.croppath import (
 )
 from trendknip.pipeline.runner import JobWorkspace, PipelineRunner
 from trendknip.pipeline.transcript import Transcript, Word
+
+#: A project that the tests make themselves.
+BATCH = "Vier clips"
 
 WIDTH, HEIGHT, DURATION_S, SCENE_S = 480, 270, 85, 12
 #: Where the people stand, as a fraction of the width.
@@ -179,6 +183,8 @@ def _add_clips(job: Job, sentences: list[tuple[int, int]], reason: str) -> None:
     transcript = _transcript()
     transcript.save(JobWorkspace(job.id).transcript)
     words = transcript.words
+    # A quiet recording, with a pause after every sentence.
+    write_voice(JobWorkspace(job.id).audio, [(word.start, word.end) for word in words])
     starts = [0, *(i + 1 for i in transcript.sentence_end_indices())]
     clips = []
     for rank, (first, last) in enumerate(sentences, start=1):
@@ -243,14 +249,37 @@ def add_archive(payload: dict[str, int]) -> None:
         store.replace_clips(name, [replace(clip, status="kept")])
 
 
+@router.post("/batch", status_code=204)
+def add_batch() -> None:
+    """Four short clips, each with a pause. The third fails, see ``_failing_export``."""
+    video = paths.root() / "e2e" / "video.mp4"
+    job = _add_project(BATCH, 28, video, "anthropic", status="done", progress=1.0)
+    _add_clips(job, [(4, 6), (5, 7), (6, 8), (7, 9)], "")
+    for clip in store.list_clips(job.id):
+        store.update_clip(clip.id, title=f"Deel {clip.rank}")
+
+
 @router.delete("", status_code=204)
 def remove_archive() -> None:
     for source in store.list_sources():
-        if source.id.startswith("archive"):
+        if source.id.startswith("archive") or source.title == BATCH:
+            shutil.rmtree(paths.source_media_dir(source.id), ignore_errors=True)
             store.delete_source(source.id)
 
 
+def _failing_export() -> None:
+    export_clip = export.export_clip
+
+    def fail_sometimes(request: export.ExportRequest, **options: Any) -> Path:
+        if request.name.startswith("Deel 3"):
+            raise export.ExportError("ffmpeg_failed", "This clip always fails.")
+        return export_clip(request, **options)
+
+    export.export_clip = fail_sometimes
+
+
 def install() -> None:
+    _failing_export()
     api_router.include_router(router)
     models.ensure = lambda *_args, **_kwargs: paths.models_dir()
     transcribe.transcribe = _fake_transcribe  # type: ignore[assignment]

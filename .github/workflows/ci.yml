@@ -162,6 +162,9 @@ jobs:
         run: |
           npm ci --prefix ../frontend --no-fund
           CARGO_OPTIONS=--locked ../scripts/test_update.sh
+      # The program of the last step has the interface in it.
+      - name: Closing while something is running
+        run: ../scripts/test_shell_linux.sh --close target/debug/trendknip
 
   secrets:
     runs-on: ubuntu-latest

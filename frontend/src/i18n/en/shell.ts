@@ -8,6 +8,23 @@ const shell: Record<keyof typeof nl, string> = {
   'nav.projects': 'Projects',
   'nav.settings': 'Settings',
 
+  'close.title': 'TrendKnip is still working',
+  'close.intro': 'If you close the app now:',
+  'close.work.analysis':
+    'Processing your video stops. It continues by itself when you open the app again.',
+  'close.work.export': 'Exporting stops. You have to start it again yourself later.',
+  'close.work.post':
+    'Sending your post stops. Check on the Publish screen later whether it arrived.',
+  'close.work.model_download': 'The download stops. You can start it again later.',
+  'close.work.ytdlp_update': 'Updating yt-dlp stops. Your current version keeps working.',
+  'close.work.other': 'Something the app is working on stops.',
+  'close.background': 'Keep working in the background',
+  'close.background.help':
+    'In the background the window disappears and the TrendKnip icon stays visible. The app closes by itself when everything is done.',
+  'close.anyway': 'Close anyway',
+  'close.cancel': 'Cancel',
+  'close.no_tray':
+    'Working in the background is not possible on this computer. Leave the window open until everything is done.',
   'tray.open': 'Open TrendKnip',
   'tray.failed': 'Updating has stopped. Click to fix it',
   'tray.quit': 'Quit TrendKnip',

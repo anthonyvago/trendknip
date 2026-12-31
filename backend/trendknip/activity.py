@@ -1,7 +1,8 @@
-"""Work that ends when the app is replaced (SPECIFICATION.md, chapter 11).
+"""Work that ends when the app closes or is replaced (SPECIFICATION.md, 5.5 and chapter 11).
 
-The interface asks this through ``/api/health`` before it installs an app update. A part
-of the app that does something the user would have to do again adds its check to ``WORK``.
+The interface asks this through ``/api/health`` before the app closes and before it installs
+an app update. A part of the app that does something the user would have to do again, or that
+goes on later, adds its check to ``WORK``.
 """
 
 from __future__ import annotations
@@ -20,14 +21,19 @@ def _analysing() -> bool:
     return status.running_job_id is not None or status.queued > 0
 
 
-WORK: list[Callable[[], bool]] = [
-    _analysing,
-    exports.is_working,
-    sender.is_working,
-    models.is_downloading,
-    ytdlp.is_working,
-]
+#: Kind of work, as in docs/API.md, and whether it is being done.
+WORK: dict[str, Callable[[], bool]] = {
+    "analysis": _analysing,
+    "export": exports.is_working,
+    "post": sender.is_working,
+    "model_download": models.is_downloading,
+    "ytdlp_update": ytdlp.is_working,
+}
+
+
+def current() -> list[str]:
+    return [kind for kind, working in WORK.items() if working()]
 
 
 def is_busy() -> bool:
-    return any(working() for working in WORK)
+    return bool(current())

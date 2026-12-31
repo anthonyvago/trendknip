@@ -4,12 +4,14 @@ import { HashRouter } from 'react-router-dom'
 
 import { setBackgroundMode } from '../api/bridge'
 import { useSettings } from '../api/settings'
+import { CloseGuard } from '../features/close/CloseGuard'
 import { CustomiseProvider } from '../features/customise/CustomiseProvider'
 import { ThemeDraftBar } from '../features/customise/ThemeEditor'
 import { UpdatesProvider } from '../features/updates/UpdatesProvider'
-import { detectLanguage, I18nProvider, translate } from '../i18n'
+import { detectLanguage, I18nProvider } from '../i18n'
 import { StartScreen } from '../pages/StartScreen'
 import { AppRoutes } from './routes'
+import { trayLabels } from './trayLabels'
 import { useBackend } from './useBackend'
 
 function Main() {
@@ -19,13 +21,8 @@ function Main() {
 
   useEffect(() => {
     if (inBackground === undefined) return
-    const labels = {
-      open: translate(language, 'tray.open'),
-      quit: translate(language, 'tray.quit'),
-      failed: translate(language, 'tray.failed'),
-    }
     // Without a system tray, closing the window simply quits the app.
-    setBackgroundMode(inBackground, labels).catch(() => undefined)
+    setBackgroundMode(inBackground, trayLabels(language)).catch(() => undefined)
   }, [inBackground, language])
 
   if (!settings.data) return null
@@ -65,6 +62,7 @@ export function App() {
           <Main />
         </div>
       )}
+      <CloseGuard />
       {!ready && (
         <div className={started ? 'fixed inset-0 z-50 bg-bg/90' : ''}>
           <StartScreen status={status} />

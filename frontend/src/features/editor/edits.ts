@@ -6,10 +6,15 @@ import type { Clip, ClipEdits } from '../../api/clips'
 
 export type Edits = Partial<ClipEdits>
 
-interface Step {
+interface Change {
   clipId: string
   before: Edits
   after: Edits
+}
+
+interface Step {
+  /** One clip, or several that were approved or rejected together. */
+  changes: readonly Change[]
   at: number
   /** A run of small steps, such as typing or a slider, becomes one step. */
   continuous: boolean
@@ -79,17 +84,16 @@ export function edit(
   if (same(before, pick({ ...clip, ...after }, after))) return state
 
   const last = state.past.at(-1)
+  const [previous] = last?.changes ?? []
   const extendsLast =
     continuous &&
     last?.continuous &&
-    last.clipId === clipId &&
+    previous?.clipId === clipId &&
     state.future.length === 0 &&
     now - last.at < CONTINUOUS_MS &&
-    same(Object.keys(last.after), Object.keys(after))
+    same(Object.keys(previous.after), Object.keys(after))
   const step: Step = {
-    clipId,
-    before: extendsLast ? last.before : choosable(before),
-    after,
+    changes: [{ clipId, before: extendsLast ? previous.before : choosable(before), after }],
     at: now,
     continuous,
   }
@@ -97,24 +101,52 @@ export function edit(
   return { ...change(state, clipId, after), past, future: [] }
 }
 
-/** Also returns which clip changed, so the interface can show it. */
-export function undo(state: EditState): { state: EditState; clipId: string } | null {
-  const step = state.past.at(-1)
-  if (!step) return null
-  const changed = change(state, step.clipId, step.before)
+/** Approve or reject several clips, as one step. Clips that already are, stay as they are. */
+export function setStatus(
+  state: EditState,
+  clipIds: readonly string[],
+  status: 'kept' | 'discarded',
+  now: number,
+): EditState {
+  const changes = clipIds.flatMap((clipId): Change[] => {
+    const clip = currentClip(state, clipId)
+    if (!clip || choosable(clip).status === status) return []
+    return [{ clipId, before: choosable({ status: clip.status }), after: { status } }]
+  })
+  if (!changes.length) return state
+  const past = [...state.past, { changes, at: now, continuous: false }].slice(-MAX_STEPS)
   return {
-    state: { ...changed, past: state.past.slice(0, -1), future: [step, ...state.future] },
-    clipId: step.clipId,
+    ...changes.reduce((next, { clipId, after }) => change(next, clipId, after), state),
+    past,
+    future: [],
   }
 }
 
-export function redo(state: EditState): { state: EditState; clipId: string } | null {
+interface Travelled {
+  state: EditState
+  /** Which clips changed, so the interface can show one. */
+  clipIds: string[]
+}
+
+const idsOf = (step: Step) => step.changes.map(({ clipId }) => clipId)
+
+export function undo(state: EditState): Travelled | null {
+  const step = state.past.at(-1)
+  if (!step) return null
+  const changed = step.changes.reduce((next, one) => change(next, one.clipId, one.before), state)
+  return {
+    state: { ...changed, past: state.past.slice(0, -1), future: [step, ...state.future] },
+    clipIds: idsOf(step),
+  }
+}
+
+export function redo(state: EditState): Travelled | null {
   const step = state.future[0]
   if (!step) return null
-  const changed = change(state, step.clipId, step.after)
+  const changed = step.changes.reduce((next, one) => change(next, one.clipId, one.after), state)
   return {
     state: { ...changed, past: [...state.past, step], future: state.future.slice(1) },
-    clipId: step.clipId,
+    clipIds: idsOf(step),
   }
 }
 
@@ -148,13 +180,17 @@ export function receive(state: EditState, clips: readonly Clip[]): EditState {
   const known = new Set(clips.map((clip) => clip.id))
   const keep = <T>(record: Readonly<Record<string, T>>) =>
     Object.fromEntries(Object.entries(record).filter(([id]) => known.has(id)))
+  const keepSteps = (steps: readonly Step[]) =>
+    steps
+      .map((step) => ({ ...step, changes: step.changes.filter((one) => known.has(one.clipId)) }))
+      .filter((step) => step.changes.length > 0)
   return {
     clips,
     sending: keep(state.sending),
     unsaved: keep(state.unsaved),
     errors: keep(state.errors),
-    past: state.past.filter((step) => known.has(step.clipId)),
-    future: state.future.filter((step) => known.has(step.clipId)),
+    past: keepSteps(state.past),
+    future: keepSteps(state.future),
   }
 }
 

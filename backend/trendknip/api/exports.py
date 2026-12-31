@@ -7,10 +7,11 @@ import asyncio
 from fastapi import APIRouter
 
 from ..db import store
+from ..jobs import batches
 from ..jobs.exports import MediaMissing, exports
 from ..pipeline.captions import UnknownStyle
 from .errors import api_error
-from .schemas import ExportTaskOut
+from .schemas import BatchOut, ExportTaskOut
 
 router = APIRouter(prefix="/api", tags=["exports"])
 
@@ -28,6 +29,36 @@ async def export_clip(clip_id: str) -> ExportTaskOut:
     except UnknownStyle as exc:
         raise api_error(422, "unknown_style", str(exc)) from exc
     return ExportTaskOut.of(task)
+
+
+@router.post("/jobs/{job_id}/export", status_code=202)
+async def export_approved(job_id: str) -> BatchOut:
+    """Render every approved clip of a project that has no matching file yet."""
+
+    def start() -> BatchOut:
+        if store.get_job(job_id) is None:
+            raise api_error(404, "job_not_found", "Job not found.")
+        tasks, skipped = batches.start(job_id)
+        return BatchOut(tasks=[ExportTaskOut.of(task) for task in tasks], skipped=skipped)
+
+    try:
+        return await asyncio.to_thread(start)
+    except batches.NotEnoughSpace as exc:
+        raise api_error(
+            507, "batch_disk_full", str(exc), needed_bytes=exc.needed, free_bytes=exc.free
+        ) from exc
+    except MediaMissing as exc:
+        raise api_error(409, "media_missing", str(exc)) from exc
+    except UnknownStyle as exc:
+        raise api_error(422, "unknown_style", str(exc)) from exc
+
+
+@router.post("/exports/batches/{batch}/cancel")
+async def cancel_batch(batch: str) -> list[ExportTaskOut]:
+    def cancel() -> list[ExportTaskOut]:
+        return [ExportTaskOut.of(task) for task in batches.cancel(batch)]
+
+    return await asyncio.to_thread(cancel)
 
 
 @router.get("/exports/tasks")
