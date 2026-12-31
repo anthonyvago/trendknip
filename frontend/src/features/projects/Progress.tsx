@@ -29,7 +29,7 @@ import { ADD_VIDEO } from './useAddVideos'
 import { useStepText } from './useStepText'
 import { useLineText, useWaitText } from './useWaitText'
 
-const STAGES: Stage[] = ['prepare', 'transcribe', 'highlights', 'reframe', 'captions']
+const STAGES: Stage[] = ['prepare', 'transcribe', 'highlights', 'captions']
 
 const INTRO: Record<Exclude<JobStatus, 'done'>, MessageKey> = {
   queued: 'projects.queued.help',

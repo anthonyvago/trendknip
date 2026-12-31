@@ -87,6 +87,7 @@ const editor = {
   'editor.fillers.listen': 'Beluister de plek van “{word}”',
 
   'editor.framing': 'Kader',
+  'editor.framing.busy': 'De app zoekt de gezichten in deze clip. Tot dan zie je het midden.',
   'editor.framing.mode': 'Uitsnede',
   'editor.framing.auto': 'Automatisch',
   'editor.framing.center': 'Midden',

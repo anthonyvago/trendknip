@@ -21,6 +21,7 @@ from ..importers import ImportFailed, ImportRequest, adding, run_import
 from ..importers.files import check_space, check_suffix, staging_folder
 from ..importers.subtitles import BadSubtitles, store_subtitles
 from ..jobs.exports import exports
+from ..jobs.framer import framer
 from ..jobs.previews import previews
 from .claims import claim_source
 from .errors import api_error, disk_full
@@ -188,6 +189,7 @@ def _delete(source: Source) -> None:
     if any(job.status in ("queued", "running") for job in jobs) or exports.is_busy_with(source.id):
         raise api_error(409, "busy", "This video is still being worked on.")
     previews.discard(source.id)
+    framer.forget([job.id for job in jobs])
     # A recording that is being written down finds out that its project is gone.
     with recordings.changing:
         store.delete_source(source.id)

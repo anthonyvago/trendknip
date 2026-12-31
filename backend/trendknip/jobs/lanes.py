@@ -58,7 +58,8 @@ _COMPUTER = Place("computer")
 SPEECH = Need((_COMPUTER,))
 SPEECH_AND_ON = Need((_COMPUTER,), comes_back=True)
 MODEL_HERE = Need((_COMPUTER,), nearly_done=1)
-FRAMING = Need((_COMPUTER,), nearly_done=2)
+#: Clip by clip, so what the user puts first does not wait for all of them.
+FRAMING = Need((_COMPUTER,), nearly_done=2, comes_back=True)
 
 #: How long the computer is kept for a job that comes back. Choosing moments without AI takes
 #: less, also for a video of hours.
@@ -119,6 +120,11 @@ class Lanes:
             self._turn.pop(job_id, None)
             self._coming_back.pop(job_id, None)
             self._grant()
+
+    def expect(self, job_id: str) -> None:
+        """Keep the computer for work that is about to ask for it."""
+        with self._changed:
+            self._coming_back[job_id] = time.monotonic() + COMES_BACK_S
 
     def put_first(self, job_id: str) -> bool:
         """Let a job go before all others. What is running goes on."""

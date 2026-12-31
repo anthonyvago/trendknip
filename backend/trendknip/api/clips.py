@@ -13,6 +13,7 @@ from ..db import store
 from ..db.models import Clip, Framing, Job, TitleCard, Voice, VoicePart
 from ..pipeline import captions, editing, pauses
 from ..pipeline.framing import crop_path_for
+from ..pipeline.framing_turns import Urgency
 from ..pipeline.runner import JobWorkspace
 from ..pipeline.transcript import Transcript, Word
 from ..threads import framing, run_in
@@ -296,4 +297,5 @@ def _crop_path(clip_id: str) -> dict[str, Any]:
         ratio=edit.ratio,
         framing=edit.framing,
         workspace=JobWorkspace(clip.job_id),
+        urgency=Urgency.OPEN,
     ).to_dict()

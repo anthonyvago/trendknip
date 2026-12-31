@@ -126,7 +126,7 @@ export interface CropPath {
   source_height: number
   segments: CropSegment[]
   /** Why this is not the framing that was asked for. */
-  warning: 'faces_unavailable' | null
+  warning: 'faces_unavailable' | 'framing_failed' | null
   /** Between which heights the faces are, as fractions of the frame. */
   faces: [top: number, bottom: number] | null
 }

@@ -34,7 +34,7 @@ export interface Source {
 }
 
 export type JobStatus = 'queued' | 'running' | 'failed' | 'done' | 'cancelled'
-export type Stage = 'download' | 'prepare' | 'transcribe' | 'highlights' | 'reframe' | 'captions'
+export type Stage = 'download' | 'prepare' | 'transcribe' | 'highlights' | 'captions'
 
 export interface Job {
   id: string
@@ -61,6 +61,8 @@ export interface Job {
   started_at: string | null
   finished_at: string | null
   clip_count: number
+  /** Clips whose framing is ready, while the app still works on the rest in the background. */
+  framing: { done: number; total: number } | null
   /** Clips that are ready to publish: approved, or exported already. */
   approved_count: number
   thumbnail_url: string | null
@@ -110,7 +112,8 @@ export const useJobs = () =>
   useQuery({
     queryKey: JOBS,
     queryFn: () => request<Job[]>('GET', '/api/jobs'),
-    refetchInterval: (query) => (query.state.data?.some(isActive) ? LIST_INTERVAL_MS : false),
+    refetchInterval: (query) =>
+      query.state.data?.some((job) => isActive(job) || job.framing) ? LIST_INTERVAL_MS : false,
   })
 
 export const useJob = (id: string) =>

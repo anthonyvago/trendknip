@@ -256,6 +256,7 @@ The app promises nothing about results. It builds on what YouTube itself says, a
 - A long list can show only the new, approved, or exported clips, and is one stop for the keyboard.
 - One click plays the new ending after **End after the point**. Loading says what is loading. No summary is cut off in a narrow window.
 - A video that is nearly done gets the computer before a new speech recognition, so the first clips are ready sooner.
+- A project opens as soon as its clips exist. The app frames the clip that is open first, and the others in the background.
 - **Left out for now:** framing next to speech recognition. That needs a measurement on a quiet computer.
 
 ## Version 0.1.2: what a newcomer ran into

@@ -361,6 +361,7 @@ For a text at the top of the picture, choose **First 4 seconds** or **Whole clip
 
 Choose one of these buttons under **Frame**:
 
+- The clips open as soon as they are found. The app then looks for the faces in each clip. Until that is done you see the centre of the picture. The clip you open goes first, and you can already approve and export it.
 - **Automatic**: the frame follows whoever is speaking. If two people talk at the same time and do not fit in the frame together, you see the whole picture.
 - **Centre**: the frame stays in the middle.
 - **Choose**: drag the picture to the right place.

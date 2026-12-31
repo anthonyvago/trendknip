@@ -32,10 +32,12 @@ from typing import Any
 from .. import db, disk, paths
 from ..db import store
 from ..db.models import Job, JobStatus, utcnow
-from ..errors import JobCancelled, JobError, Space, is_disk_full, is_locked
+from ..errors import JobCancelled, JobError, Space, describe, is_disk_full, is_locked
 from ..importers import refusals
 from ..pipeline import Stage, ffmpeg, prepare
+from ..pipeline.framing_turns import note_crashes
 from ..pipeline.runner import PipelineRunner, ProgressEvent
+from . import framer
 from .events import Event, broker
 from .lanes import POLL_S, Lanes, Need
 
@@ -116,6 +118,7 @@ class JobQueue:
         self._stopping = False
         self._lanes = Lanes()
         self._wakeup = asyncio.Event()
+        await asyncio.to_thread(framer.framer.start, self._lanes)
         self._task = asyncio.create_task(self._work(), name="trendknip-job-queue")
 
     async def stop(self) -> None:
@@ -127,6 +130,7 @@ class JobQueue:
                 await self._task
             self._task = None
         self._wakeup = None
+        await asyncio.to_thread(framer.framer.stop)
 
         active = list(self._active.values())
         tasks = {job.task for job in active if job.task is not None}
@@ -198,7 +202,9 @@ class JobQueue:
         return self._lanes.is_first(job_id)
 
     def line(self, job_id: str) -> tuple[int, str | None] | None:
-        return self._lanes.line(job_id)
+        """See :meth:`Lanes.line`. The framing of a finished job counts as that job."""
+        found = self._lanes.line(job_id)
+        return found and (found[0], found[1] and found[1].removeprefix(framer.PREFIX))
 
     def paused_until(self, job_id: str) -> str | None:
         """The next attempt, for a job whose website refused another video."""
@@ -248,6 +254,11 @@ class JobQueue:
         process, so it is only a suspect when nothing else was going on.
         """
         working = store.list_jobs(status="running")
+        if note_crashes():
+            # The app was looking for faces then, so that is what stopped it.
+            for job in working:
+                store.update_job(job.id, status="queued")
+            return
         others = [job for job in working if job.current_stage != Stage.DOWNLOAD]
         suspects = {job.id for job in others or working}
         for job in working:
@@ -322,6 +333,11 @@ class JobQueue:
             status = "queued"
 
         saved = self._save(job_id, status=status, **error)
+        if saved and status == "done" and (job := store.get_job(job_id)) and not job.framed:
+            try:
+                await asyncio.to_thread(framer.framer.add, job)
+            except Exception as exc:  # The job is done. Each clip is framed when it is needed.
+                log.warning("Framing ahead of time does not start (%s).", describe(exc))
         # Also when saving fails: without this the interface waits forever.
         if status != "queued":
             broker.publish(Event(status, job_id, dict(error)))

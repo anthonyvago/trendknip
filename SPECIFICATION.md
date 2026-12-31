@@ -313,9 +313,13 @@ Asked for by the owner on 31 December 2026: a video that waits should already do
 | The whole computer: speech recognition, framing, and an AI model on this computer | One |
 | An AI service on the internet | Three videos, and together at most as many open questions as one video had before (3), so the limits of the service count as before |
 | An AI server at another address in the user's own network | One video. It runs next to the speech recognition here |
+| Framing the clips ahead of time | One clip, in the same place as speech recognition. See below |
 | Ready answers: subtitles instead of transcribing, "without AI", results of an earlier attempt | No limit |
 
-- **Order:** per lane, the video that was started first goes first. For the whole computer, a video that is nearly done goes before a new speech recognition: first framing, then an AI model on this computer. The amount of work stays the same, and the first clips are ready sooner. Without AI the framing follows within seconds, so the computer waits for it, at most 15 seconds. **Do this first** puts a waiting video before all others. What is running is not interrupted. The app remembers this order when it closes.
+- **Order:** per lane, the video that was started first goes first. For the whole computer, a video that is nearly done goes before a new speech recognition: first the framing of its clips, then an AI model on this computer. The amount of work stays the same, and the first clips are ready sooner. Without AI the framing follows within seconds, so the computer waits for it, at most 15 seconds. **Do this first** puts a waiting video before all others. What is running is not interrupted. The app remembers this order when it closes.
+- **A project opens as soon as its clips exist.** Then it is done: the user gets the message that it is ready, and can watch, trim, approve, export, and post. The framing follows, per clip, when somebody needs it. The clip that is open goes first, also next to a speech recognition, and until its framing is there the user sees the centre and a line that says so. An export makes the framing of its own clip first, so "Export all" and posts wait for nothing else.
+- **The other clips are framed in the background,** one by one and before the next speech recognition. They give way to a clip that is opened or exported. Rejected clips are skipped. The list of projects and the menu say how many are left. Closing the app and installing an update do not wait for this, because nothing gets lost: it goes on at the next start. Deleting the project stops it.
+- **A crash while the app looks for faces** is blamed on that clip and not on a video that is being worked on. After two crashes in the same clip it keeps the centre, and the editor says so, until there is a new version.
 - **Exports** have a queue of their own, next to all this (chapter 8).
 - **What the user sees:** a waiting video says its place in line and which video is busy. The menu shows on every screen how many videos are being worked on and how far they are.
 - **Cancelling** works in every lane, also while waiting, within about a second. Speech recognition stops at the end of the sentence it is in.
@@ -530,7 +534,7 @@ The default model is `small`. The app recommends a model based on the computer a
 
 ### 7.5 Progress and errors
 
-Steps: prepare, transcribe, highlights, framing, captions, ready. Every step shows the progress. It shows a percentage, and about how long the step still takes once that can be estimated: after 20 seconds and 5% of the step, or after the first part for an AI `[inference]`. While an AI thinks, the app names the model, the computer, and the part of the video, and how long it has been busy. A video that waits says what it waits for, such as "Waiting for speech recognition". Several videos can be busy at once (5.6), and each has its own bar. Cancelling and resuming is always possible. Every error message says what went wrong and what the user can do.
+Steps: prepare, transcribe, highlights, captions, ready. The framing follows after that (5.6). Every step shows the progress. It shows a percentage, and about how long the step still takes once that can be estimated: after 20 seconds and 5% of the step, or after the first part for an AI `[inference]`. While an AI thinks, the app names the model, the computer, and the part of the video, and how long it has been busy. A video that waits says what it waits for, such as "Waiting for speech recognition". Several videos can be busy at once (5.6), and each has its own bar. Cancelling and resuming is always possible. Every error message says what went wrong and what the user can do.
 
 ---
 

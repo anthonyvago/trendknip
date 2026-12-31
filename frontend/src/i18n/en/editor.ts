@@ -89,6 +89,7 @@ const editor: Record<keyof typeof nl, string> = {
   'editor.fillers.listen': 'Listen to the place of “{word}”',
 
   'editor.framing': 'Frame',
+  'editor.framing.busy': 'The app is looking for the faces in this clip. Until then you see the centre.',
   'editor.framing.mode': 'Crop',
   'editor.framing.auto': 'Automatic',
   'editor.framing.center': 'Centre',

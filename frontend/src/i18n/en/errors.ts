@@ -187,6 +187,8 @@ const errors: Record<keyof typeof nl, string> = {
     'The file cannot be opened. Check that you have access to it.',
   'error.cannot_write':
     'Saving here does not work. Choose another folder or free up space.',
+  'error.framing_failed':
+    'The app stopped twice while it looked for faces in this clip. The frame is therefore in the centre. Choose a frame yourself if that is better.',
   'error.faces_unavailable':
     'The app cannot look for faces right now, so the frame is in the centre. Check your internet connection and open the clip again, or choose a frame yourself.',
 

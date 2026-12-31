@@ -161,6 +161,11 @@ function JobStatus({ job, problem }: { job: Job; problem: unknown }) {
           {job.approved_count > 0 &&
             ` · ${t('projects.approved', { count: job.approved_count })}`}
         </span>
+        {job.framing && (
+          <span className="text-muted">
+            {t('projects.framing', { count: job.framing.total - job.framing.done })}
+          </span>
+        )}
         {job.source?.file_state === 'removed' && (
           <span className="text-muted">{t('projects.file_removed')}</span>
         )}

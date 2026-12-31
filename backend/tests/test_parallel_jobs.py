@@ -30,7 +30,8 @@ from trendknip.importers import ImportFailed, refusals, youtube_ytdlp
 from trendknip.importers.ytdlp_engine import in_use
 from trendknip.jobs import lanes
 from trendknip.jobs.queue import queue
-from trendknip.pipeline import ffmpeg, framing, prepare, transcribe
+from trendknip.pipeline import ffmpeg, framing, framing_turns, prepare, transcribe
+from trendknip.pipeline.reframe import CropPath
 from trendknip.pipeline.runner import JobWorkspace, PipelineRunner
 from trendknip.pipeline.transcript import Transcript
 from trendknip.providers.ollama_provider import OllamaProvider
@@ -113,9 +114,14 @@ def work(initialised_db: int, monkeypatch: pytest.MonkeyPatch) -> Work:
         work.do("transcribe", audio.parent.name, cancelled)
         return Transcript(words=strong_words(120), language="nl", model="small")
 
-    def crop(clip: Any, *_: Any, cancelled: Any, **__: Any) -> None:
-        if clip.rank == 1:
+    def crop(
+        clip: Any, source: Any, _: Any, *, ratio: str, workspace: Any, cancelled: Any, **__: Any
+    ) -> CropPath:
+        cache = framing._cache_file(clip, source, ratio, workspace)
+        if not cache.exists():
             work.do("reframe", clip.job_id, cancelled)
+            CropPath(source_width=640, source_height=360).save(cache)
+        return CropPath(source_width=640, source_height=360)
 
     async def answer(*_: Any) -> str:
         await work.wait("ai", "")
@@ -169,7 +175,7 @@ def new_video(website: str = "youtube") -> Source:
             )
         )
         rights.choose(source, "own")
-    store.update_source(Source(**{**source.__dict__, "has_video": True}))
+    store.update_source(replace(source, has_video=True, width=640, height=360))
     return source
 
 
@@ -177,7 +183,15 @@ def new_file(tmp_path: Path) -> Source:
     media = tmp_path / "video.mp4"
     media.write_bytes(b"video")
     source = store.create_source(
-        Source(id=new_id(), type="upload", path=str(media), title="Titel", duration_s=60.0)
+        Source(
+            id=new_id(),
+            type="upload",
+            path=str(media),
+            title="Titel",
+            duration_s=60.0,
+            width=640,
+            height=360,
+        )
     )
     rights.choose(source, "own")
     return source
@@ -206,6 +220,10 @@ def finish(client: TestClient, *job_ids: str) -> list[dict[str, Any]]:
     return [state(client, job) for job in job_ids]
 
 
+def framed(client: TestClient, *job_ids: str) -> None:
+    until(lambda: all(state(client, job)["framing"] is None for job in job_ids))
+
+
 def is_waiting(client: TestClient, job_id: str, stage: str) -> bool:
     job = state(client, job_id)
     return (job["status"], job["current_stage"]) == ("queued", stage)
@@ -232,12 +250,15 @@ class TestOverlap:
 
         begin = time.monotonic()
         for site in sites:
-            assert finish(client, start(client, new_video(site)))[0]["status"] == "done"
+            job_id = start(client, new_video(site))
+            assert finish(client, job_id)[0]["status"] == "done"
+            framed(client, job_id)
         before = time.monotonic() - begin
 
         begin = time.monotonic()
         jobs = [start(client, new_video(site)) for site in sites]
         assert {job["status"] for job in finish(client, *jobs)} == {"done"}
+        framed(client, *jobs)
         after = time.monotonic() - begin
 
         log.warning("Four projects: %.1f s one by one, %.1f s together.", before, after)
@@ -278,19 +299,25 @@ class TestOverlap:
         work.seconds = {**SLOW, "transcribe": 0.4, "ai": 0.1}
         jobs = [start(client, new_file(tmp_path)) for _ in range(4)]
         finish(client, *jobs)
-        steps = [
+        framed(client, *jobs)
+        every = [
             f"{step} {jobs.index(who) + 1}"
             for step, who in work.order
             if step in ("transcribe", "reframe")
         ]
-        assert steps[-1] == "reframe 4"
+        steps = [step for step, _ in itertools.groupby(every)]  # one per clip
+        assert steps[-1].startswith("reframe")
         if provider == "quick":
             # Each video is finished before the next one is written out.
-            wanted = [f"{step} {n}" for n in range(1, 5) for step in ("transcribe", "reframe")]
+            # Two prepare at once, so either of the first two can be first.
+            numbers = [step.split()[1] for step in steps[::2]]
+            assert sorted(numbers) == ["1", "2", "3", "4"]
+            wanted = [f"{step} {n}" for n in numbers for step in ("transcribe", "reframe")]
             assert steps == wanted
         else:
             # The service thinks while the next one is written out, and then the first is next.
-            assert steps[:3] == ["transcribe 1", "transcribe 2", "reframe 1"]
+            assert [step.split()[0] for step in steps[:3]] == ["transcribe"] * 2 + ["reframe"]
+            assert steps[2].split()[1] == steps[0].split()[1]
 
     def test_subtitles_do_not_wait_for_the_speech_recognition(
         self, client: TestClient, work: Work, tmp_path: Path
@@ -303,9 +330,9 @@ class TestOverlap:
         subtitles.write_text(f"1\n00:00:00,000 --> 00:00:30,000\n{words}\n")
         store.update_source(Source(**{**waiting.__dict__, "subtitles_path": str(subtitles)}))
         job_id = start(client, waiting)
-        # Only the framing wants the whole computer too.
-        until(lambda: is_waiting(client, job_id, "reframe"))
-        assert state(client, job_id)["clip_count"] > 0
+        assert finish(client, job_id)[0]["clip_count"] > 0
+        # Only the framing ahead of time wants the whole computer too.
+        assert state(client, job_id)["framing"]["done"] == 0
         work.hold["transcribe"].set()
         finish(client, busy, job_id)
         assert work.reached("transcribe") == [busy]
@@ -717,6 +744,88 @@ class TestCrash:
         job_id = left_behind(tmp_path, "running", "download", crashes=1)
         with make_client() as client:
             assert finish(client, job_id)[0]["error_code"] == "crashed"
+
+
+class TestFramingAhead:
+    """The project is open for use while its clips are still being framed."""
+
+    def ready(self, client: TestClient, work: Work, source: Source) -> str:
+        work.hold["reframe"].clear()
+        job_id = start(client, source)
+        assert finish(client, job_id)[0]["status"] == "done"
+        until(lambda: work.now["reframe"])
+        return job_id
+
+    def test_says_how_far_it_is_and_holds_up_nothing(
+        self, client: TestClient, work: Work, tmp_path: Path
+    ) -> None:
+        job_id = self.ready(client, work, new_file(tmp_path))
+        total = state(client, job_id)["clip_count"]
+        assert state(client, job_id)["framing"] == {"done": 0, "total": total}
+        # Closing the app or installing an update loses nothing, so nobody has to wait.
+        assert activity.current() == []
+        clip = client.get(f"/api/jobs/{job_id}/clips").json()[0]
+        assert client.patch(f"/api/clips/{clip['id']}", json={"status": "kept"}).status_code == 200
+        work.hold["reframe"].set()
+        framed(client, job_id)
+        assert len(work.reached("reframe")) == total
+        job = store.get_job(job_id)
+        assert job is not None and job.framed
+
+    def test_a_rejected_clip_needs_no_framing(
+        self, client: TestClient, work: Work, tmp_path: Path
+    ) -> None:
+        work.hold["transcribe"].clear()
+        busy = start(client, new_file(tmp_path))
+        until(lambda: work.now["transcribe"])
+        source = new_file(tmp_path)
+        store.update_source(replace(source, subtitles_path=subtitles(tmp_path)))
+        job_id = start(client, source)
+        finish(client, job_id)
+        for clip in client.get(f"/api/jobs/{job_id}/clips").json():
+            client.patch(f"/api/clips/{clip['id']}", json={"status": "discarded"})
+        work.hold["transcribe"].set()
+        finish(client, busy)
+        framed(client, job_id, busy)
+        assert job_id not in work.reached("reframe")
+
+    def test_goes_on_after_closing_the_app(self, work: Work, tmp_path: Path) -> None:
+        with make_client() as client:
+            job_id = self.ready(client, work, new_file(tmp_path))
+            begin = time.monotonic()
+        assert time.monotonic() - begin < 3
+        job = store.get_job(job_id)
+        assert job is not None and (job.status, job.framed) == ("done", False)
+        work.hold["reframe"].set()
+        with make_client() as client:
+            until(lambda: (found := store.get_job(job_id)) is not None and found.framed)
+            assert state(client, job_id)["status"] == "done"
+
+    def test_deleting_the_project_stops_it(
+        self, client: TestClient, work: Work, tmp_path: Path
+    ) -> None:
+        source = new_file(tmp_path)
+        job_id = self.ready(client, work, source)
+        assert client.delete(f"/api/sources/{source.id}").status_code == 204
+        assert work.now["reframe"] == 0
+        assert not paths.job_work_dir(job_id).exists()
+
+    def test_the_face_model_stays_while_it_is_used(
+        self, client: TestClient, work: Work, tmp_path: Path
+    ) -> None:
+        self.ready(client, work, new_file(tmp_path))
+        answer = client.delete("/api/models/face_landmarker")
+        assert answer.json()["detail"]["code"] == "busy"
+        work.hold["reframe"].set()
+
+    def test_a_crash_during_it_is_nobody_elses_fault(self, work: Work, tmp_path: Path) -> None:
+        jobs = [left_behind(tmp_path, "running", "transcribe", crashes=1) for _ in range(2)]
+        note = paths.job_work_dir("another") / "crops" / f"clip{framing_turns.TRYING}"
+        note.parent.mkdir(parents=True)
+        note.write_text("{}")
+        with make_client() as client:
+            assert [job["status"] for job in finish(client, *jobs)] == ["done", "done"]
+        assert not note.exists()
 
 
 def test_ffmpeg_that_is_cancelled_counts_as_cancelled(

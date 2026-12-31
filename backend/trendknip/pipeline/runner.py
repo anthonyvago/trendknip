@@ -21,17 +21,17 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
-from .. import addresses, files, models, paths, rights
+from .. import addresses, files, paths, rights
 from ..config import ExportSettings, Settings
 from ..db import store
-from ..db.models import Clip, Framing, Job, Source
+from ..db.models import Clip, Job, Source
 from ..db.models import Transcript as TranscriptRow
 from ..errors import JobCancelled, JobError
 from ..importers import ImportFailed, ImportRequest, refusals, run_import, website_of
 from ..jobs import lanes
 from ..jobs.lanes import Need
 from ..providers import LLMProvider, build_provider, detection_config
-from . import Stage, captions, ffmpeg, framing, highlights, prepare, quick, transcribe
+from . import Stage, captions, ffmpeg, highlights, prepare, quick, transcribe
 from .pace import Pace
 from .prepare import Silence
 from .transcript import Transcript
@@ -41,10 +41,9 @@ log = logging.getLogger(__name__)
 #: Weight of each stage in the overall progress bar. Rough proportions of wall
 #: time on a mid-range machine; transcription dominates.
 STAGE_WEIGHTS: dict[Stage, float] = {
-    Stage.PREPARE: 0.05,
-    Stage.TRANSCRIBE: 0.60,
-    Stage.HIGHLIGHTS: 0.13,
-    Stage.REFRAME: 0.20,
+    Stage.PREPARE: 0.06,
+    Stage.TRANSCRIBE: 0.76,
+    Stage.HIGHLIGHTS: 0.16,
     Stage.CAPTIONS: 0.02,
 }
 
@@ -161,11 +160,6 @@ class PipelineRunner:
                 Stage.HIGHLIGHTS,
                 self._highlights_need,
                 lambda: self._find_highlights(transcript, silences),
-            )
-            self._stage(
-                Stage.REFRAME,
-                lambda: lanes.FRAMING if self.source.has_video else lanes.NOTHING,
-                lambda: self._reframe(clips, transcript),
             )
             self._stage(Stage.CAPTIONS, lambda: lanes.NOTHING, self._choose_captions)
         except ffmpeg.Cancelled as exc:
@@ -408,33 +402,14 @@ class PipelineRunner:
                 self._stop_if_cancelled()
         return task.result()
 
-    def _reframe(self, clips: list[Clip], transcript: Transcript) -> None:
-        if not self.source.has_video:
-            return
-        try:
-            models.ensure(models.FACE_LANDMARKER.id, cancelled=self.cancelled)
-        except models.ModelDownloadError as exc:
-            # A centred frame beats no clips at all, for example without internet.
-            log.warning("Framing without face detection: %s", exc)
-
-        for index, clip in enumerate(clips):
-            self._stop_if_cancelled()
-            framing.crop_path_for(
-                clip,
-                self.source,
-                transcript,
-                ratio=self.settings.export.ratio,
-                framing=Framing(),
-                workspace=self.workspace,
-                cancelled=self.cancelled,
-            )
-            self._report((index + 1) / len(clips))
-
     def _choose_captions(self) -> None:
-        """Settle the caption style that the clips read from the job.
+        """Settle the caption style that the clips read from the job, which is then ready.
+
+        The framing of the clips follows after that (``jobs/framer.py``).
 
         The chosen style can be gone by now, because users can delete their own.
         """
+        store.update_job(self.job.id, framed=not self.source.has_video)
         try:
             captions.get_style(self.settings.export.caption_style)
         except ValueError:

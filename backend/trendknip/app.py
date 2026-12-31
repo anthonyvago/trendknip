@@ -30,6 +30,7 @@ from .jobs.events import broker
 from .jobs.exports import exports
 from .jobs.previews import previews
 from .jobs.queue import queue
+from .pipeline import framing_turns
 from .retention import clean_up
 from .security import TOKEN_HEADER, Security, SecurityMiddleware
 
@@ -60,6 +61,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     feed_store.cleanup(planning.now_utc())
     refusals.load()
     broker.bind_loop(asyncio.get_running_loop())
+    framing_turns.turns.open()
     exports.start()
     previews.start()
     recordings.start()
@@ -91,6 +93,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         daily.cancel()
         await feed_service.stop()
         recordings.stop()
+        framing_turns.turns.close()
         await asyncio.to_thread(exports.stop)
         await asyncio.to_thread(previews.stop)
         await queue.stop()

@@ -66,13 +66,14 @@ interface Source { id: string; type: 'upload' | 'youtube' | 'link'; title: strin
   size_bytes: number; created_at: string; rights: Rights | null }   // rights: phase 4
 
 interface Job { id: string; source_id: string; status: 'queued' | 'running' | 'failed' | 'done' | 'cancelled'
-  current_stage: '' | 'download' | 'prepare' | 'transcribe' | 'highlights' | 'reframe' | 'captions'
+  current_stage: '' | 'download' | 'prepare' | 'transcribe' | 'highlights' | 'captions'
   paused_until: string | null; is_first: boolean
   // While it waits: its place among those that want the same (1 is next), and the job that is busy there
   place: number | null; waits_for: string | null
   progress: number; error_code: string | null; error: string | null; provider: string
   needed_bytes: number | null; free_bytes: number | null   // with disk_full; needed_bytes includes the 500 MB that stay free
   created_at: string; updated_at: string; started_at: string | null; finished_at: string | null
+  framing: { done: number; total: number } | null     // clips framed ahead of time; null once nothing goes on
   clip_count: number; approved_count: number          // approved_count: clips that are kept or exported
   thumbnail_url: string | null; source: Source | null }   // thumbnail_url: signed
 
@@ -107,7 +108,8 @@ interface TranscriptWord { index: number; text: string; original: string; start:
 interface CropPath { source_width: number; source_height: number; segments: { start_s: number; end_s: number
   width: number; height: number; keyframes: { t: number; x: number; y: number }[]; fit: boolean; strategy: string }[]
   // faces_unavailable: automatic framing was asked for, but faces cannot be looked for now. The frame is centred
-  warning: 'faces_unavailable' | null
+  // framing_failed: the app stopped twice while it looked for faces in this clip
+  warning: 'faces_unavailable' | 'framing_failed' | null
   faces: [number, number] | null }   // top and bottom of the faces for most of the clip, as fractions of the frame
 
 interface Export { id: string; clip_id: string; path: string; filename: string; exists: boolean; ratio: Ratio

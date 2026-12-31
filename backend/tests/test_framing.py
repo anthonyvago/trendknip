@@ -13,6 +13,7 @@ from media_files import make_video, run_ffmpeg
 from trendknip.db.models import Clip, Framing, Source
 from trendknip.pipeline import ffmpeg, framing
 from trendknip.pipeline.framing import crop_path_for
+from trendknip.pipeline.framing_turns import Urgency, turns
 from trendknip.pipeline.reframe import FaceDetectionUnavailable, croppath, faces, landmarker
 from trendknip.pipeline.reframe import faces as faces_module
 from trendknip.pipeline.reframe.faces import FaceObservation
@@ -228,7 +229,8 @@ class TestAuto:
     def test_cancelling_does_not_wait_for_another_clip(
         self, clip: Clip, source: Source, workspace: Workspace, detector: Detector
     ) -> None:
-        with framing._auto_lock, pytest.raises(ffmpeg.Cancelled):
+        other = turns.take("another clip", Urgency.OPEN, lambda: False)
+        with other, pytest.raises(ffmpeg.Cancelled):
             crop_path_for(
                 clip,
                 source,
@@ -238,7 +240,7 @@ class TestAuto:
                 workspace=workspace,
                 cancelled=lambda: True,
             )
-        # The lock is free again, so the next one just works.
+        # The turn is free again, so the next one just works.
         assert only(self.path(clip, source, workspace)).strategy is croppath.Strategy.TRACK
 
     def test_a_failed_model_download_is_not_an_error(

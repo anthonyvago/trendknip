@@ -30,6 +30,7 @@ from .migrations import (
     discover,
     exports,
     links,
+    open_early,
     original_cut,
     pace,
     pauses,
@@ -69,6 +70,7 @@ MIGRATIONS: list[str] = [
     queue.SQL,
     by_hand.SQL,
     space.SQL,
+    open_early.SQL,
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)

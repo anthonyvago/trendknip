@@ -183,7 +183,7 @@ See [chapter 13.4](../SPECIFICATION.md#134-quality-goals-inference). Fill in the
 | K3 | Open Discover with a filled list, without internet. Loading thumbnails does not count. | At most 1 second | No | | |
 | K4 | Look at the size of the installer. | At most 500 MB | The build stops when it is larger | | |
 | K5 | Export a clip with the hand clap. Look at it frame by frame in a video editor with a sound wave. | Picture and sound differ by at most 80 milliseconds. That is just over 2 frames at 30 per second. | `test_export_render.py` | | |
-| K6 | Force the app to quit during **Keeping people in the picture** and start it again. | The job goes on at framing. Transcribing is not done again. | `test_resume.py`, `test_pipeline_e2e.py` | | |
+| K6 | Open a project as soon as its clips are there, while the list still says that faces are being followed. Approve and export a clip. Force the app to quit and start it again. | The open clip gets its framing first. The export has the right frame. After the start the app goes on with the clips that are left, and transcribes nothing again. | `test_resume.py`, `test_pipeline_e2e.py` | | |
 
 ## What the automatic tests cover
 

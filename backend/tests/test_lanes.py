@@ -128,6 +128,7 @@ def test_what_is_nearly_done_goes_before_a_new_video(lanes: Lanes) -> None:
     assert framing.inside.wait(5)
     assert not speech.inside.is_set()
     framing.stop()
+    lanes.leave("c")  # that was its last clip
     assert speech.inside.wait(5)
     # But what the user puts first is first.
     framing, wanted = Worker(lanes, "c", FRAMING), Worker(lanes, "a", SPEECH)
@@ -149,6 +150,7 @@ def test_the_computer_is_kept_for_a_job_that_comes_back(
     framing = Worker(lanes, "a", FRAMING)
     assert framing.inside.is_set()
     framing.stop()
+    lanes.leave("a")
     assert second.inside.wait(5)
     second.stop()
 

@@ -195,6 +195,8 @@ const errors = {
     'Het bestand is niet te openen. Controleer of je er toegang toe hebt.',
   'error.cannot_write':
     'Opslaan op deze plek lukt niet. Kies een andere map of maak ruimte vrij.',
+  'error.framing_failed':
+    'De app stopte twee keer terwijl hij gezichten zocht in deze clip. Het kader staat daarom in het midden. Kies zelf een kader als dat beter is.',
   'error.faces_unavailable':
     'De app kan nu geen gezichten zoeken, dus het kader staat in het midden. Controleer je internetverbinding en open de clip opnieuw, of kies zelf een kader.',
 

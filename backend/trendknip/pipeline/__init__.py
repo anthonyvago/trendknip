@@ -22,7 +22,6 @@ class Stage(StrEnum):
     PREPARE = "prepare"
     TRANSCRIBE = "transcribe"
     HIGHLIGHTS = "highlights"
-    REFRAME = "reframe"
     CAPTIONS = "captions"
 
 

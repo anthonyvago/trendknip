@@ -9,7 +9,9 @@ import { useAddVideos } from './useAddVideos'
 export function RunningWork() {
   const { t, language } = useI18n()
   const { adding, arrived } = useAddVideos()
-  const active = useJobs().data?.filter(isActive) ?? []
+  const jobs = useJobs().data ?? []
+  const active = jobs.filter(isActive)
+  const framing = jobs.reduce((sum, { framing: f }) => sum + (f ? f.total - f.done : 0), 0)
   const progress = active.reduce((sum, job) => sum + job.progress, 0) / (active.length || 1)
   const percent = progress.toLocaleString(language, { style: 'percent', maximumFractionDigits: 0 })
 
@@ -32,6 +34,12 @@ export function RunningWork() {
       text: t('projects.work.busy', { count: active.length, percent }),
       short: percent,
       bar: progress,
+    },
+    framing > 0 && {
+      key: 'framing',
+      text: t('projects.work.framing', { count: framing }),
+      short: null,
+      bar: undefined,
     },
   ].filter((line) => line !== null && line !== false)
 

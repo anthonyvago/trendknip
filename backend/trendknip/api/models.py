@@ -11,6 +11,7 @@ from pydantic import BaseModel
 
 from .. import config, models, system
 from ..db import store
+from ..jobs.framer import framer
 from ..pipeline.engines import apple_gpu
 from .errors import api_error
 
@@ -117,6 +118,8 @@ async def delete_model(model_id: str) -> None:
     spec = _spec(model_id)
 
     def remove() -> None:
+        if spec.kind == "face" and framer.is_working():
+            raise api_error(409, "busy", "The app is looking for faces.")
         for job in store.list_jobs(status="running"):
             if spec.kind == "face" or job.settings["whisper"]["model"] == model_id:
                 raise api_error(409, "busy", "A running job uses this model.")

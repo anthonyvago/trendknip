@@ -29,7 +29,7 @@ from trendknip.errors import JobCancelled, JobError
 from trendknip.jobs import events
 from trendknip.jobs import queue as queue_module
 from trendknip.jobs.events import Event, EventBroker
-from trendknip.pipeline import ffmpeg, framing, prepare, transcribe
+from trendknip.pipeline import captions, ffmpeg, framing, prepare, transcribe
 from trendknip.pipeline.transcript import Transcript
 from trendknip.providers import ClipCandidate
 from trendknip.providers.anthropic_provider import AnthropicProvider
@@ -597,7 +597,7 @@ class TestDamagedFiles:
         content: bytes,
     ) -> None:
         with monkeypatch.context() as patch:
-            patch.setattr(framing, "crop_path_for", raising(RuntimeError("stop here")))
+            patch.setattr(captions, "get_style", raising(RuntimeError("stop here")))
             job_id = finish(client, add_source(tmp_path))["id"]
         damaged = paths.job_work_dir(job_id) / name
         assert damaged.exists()
@@ -631,7 +631,6 @@ class TestCancel:
             (prepare, "extract_audio"),
             (prepare, "detect_silences"),
             (transcribe, "transcribe"),
-            (framing, "crop_path_for"),
         ],
     )
     def test_in_every_stage(
@@ -796,7 +795,7 @@ class TestEvents:
         assert {
             "stage": "transcribe",
             "stage_progress": 0.15,
-            "overall": pytest.approx(0.14),
+            "overall": pytest.approx(0.174),
             "detail": "model_download",
             "seconds_left": None,
             "thinking": None,

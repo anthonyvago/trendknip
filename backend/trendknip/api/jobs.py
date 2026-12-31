@@ -16,6 +16,7 @@ from ..config import load as load_settings
 from ..db import rights_store, store
 from ..db.models import Job, new_id
 from ..jobs.events import FINAL_EVENTS, broker
+from ..jobs.framer import framer
 from ..jobs.queue import queue
 from ..pipeline.reuse import copy_transcript, forget_transcript, same_speech_settings
 from ..providers import ProviderError, build_provider, needs_notice
@@ -35,6 +36,11 @@ class JobCreateIn(BaseModel):
     confirm_large: bool = False
     #: Choose moments without AI, for this analysis only.
     without_ai: bool = False
+
+
+class FramingOut(BaseModel):
+    done: int
+    total: int
 
 
 class JobOut(BaseModel):
@@ -61,6 +67,8 @@ class JobOut(BaseModel):
     started_at: str | None
     finished_at: str | None
     clip_count: int
+    #: Clips whose framing is ready, and of how many. None once nothing goes on.
+    framing: FramingOut | None
     approved_count: int
     thumbnail_url: str | None
     source: SourceOut | None
@@ -70,6 +78,7 @@ def _job_out(
     job: Job, source: SourceOut | None, clips: store.ClipCounts, security: Security
 ) -> JobOut:
     place, waits_for = queue.line(job.id) or (None, None)
+    framing = framer.progress(job.id)
     return JobOut(
         id=job.id,
         source_id=job.source_id,
@@ -90,6 +99,7 @@ def _job_out(
         started_at=job.started_at,
         finished_at=job.finished_at,
         clip_count=clips.total,
+        framing=FramingOut(done=framing[0], total=framing[1]) if framing else None,
         approved_count=clips.approved,
         thumbnail_url=thumbnail_url(security, source) if source else None,
         source=source,

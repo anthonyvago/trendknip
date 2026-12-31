@@ -453,7 +453,13 @@ function ClipEditor({
           title={clip.title}
           onTitle={(title, continuous) => edit({ title }, continuous)}
         />
-        <div className="min-h-0 flex-1 max-[44rem]:h-96 max-[44rem]:flex-none">
+        <div className="relative min-h-0 flex-1 max-[44rem]:h-96 max-[44rem]:flex-none">
+          {cropPath.isLoading && (
+            <Loading
+              text={t('editor.framing.busy')}
+              className="absolute inset-x-0 top-2 z-10 mx-auto w-fit max-w-60 rounded-tk bg-bg/85 px-2.5 py-1 text-center text-xs"
+            />
+          )}
           {job.source && !hasFile ? (
             <MissingVideo source={job.source} />
           ) : media.video_url === null ? (

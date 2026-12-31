@@ -398,6 +398,38 @@ test('several projects each say what they do or wait for', async ({ page, reques
   }
 })
 
+test('opens the clips while their faces are still being looked for', async ({ page }) => {
+  let release = () => {}
+  const held = new Promise<void>((resolve) => (release = resolve))
+  await page.route('**/api/clips/*/crop-path', async (route) => {
+    await held
+    await route.continue()
+  })
+  await page.route('**/api/jobs', async (route) => {
+    const response = await route.fetch()
+    const jobs = (await response.json()) as { source: { title: string } }[]
+    const framing = (title: string) =>
+      title === 'Podcast aflevering 12' ? { done: 1, total: 4 } : null
+    await route.fulfill({
+      response,
+      json: jobs.map((job) => ({ ...job, framing: framing(job.source.title) })),
+    })
+  })
+  await page.goto('/#/projects')
+  await expect(row(page, 'Podcast aflevering 12')).toContainText('Bij nog 3 clips')
+  await expect(page.getByRole('navigation')).toContainText('Gezichten volgen: nog 3 clips')
+  await openProject(page, 'Podcast aflevering 12')
+  const busy = page.getByText('De app zoekt de gezichten in deze clip')
+  await expect(busy).toBeVisible()
+  if (process.env.TK_SHOTS) await page.screenshot({ path: `${process.env.TK_SHOTS}/framing.png` })
+  // Nothing has to wait for it.
+  await expect(page.getByRole('button', { name: 'Goedkeuren' })).toBeEnabled()
+  await page.getByRole('button', { name: 'Afspelen' }).click()
+  await expect(page.getByRole('button', { name: 'Pauzeren' })).toBeVisible()
+  release()
+  await expect(busy).toHaveCount(0)
+})
+
 test('a file goes before a download that waits after a refusal', async ({ page, request }) => {
   await callApi(request, 'POST', '/test/projects', { count: 1 })
   const all = await callApi<{ id: string; source: object & { id: string; title: string } }[]>(

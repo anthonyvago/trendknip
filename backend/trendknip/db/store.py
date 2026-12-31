@@ -176,6 +176,16 @@ def list_jobs(status: JobStatus | None = None) -> list[Job]:
     return [Job.from_row(r) for r in rows]
 
 
+def list_unframed() -> list[Job]:
+    """Finished jobs whose clips still wait for their framing, newest first."""
+    with connection() as conn:
+        rows = conn.execute(
+            "SELECT * FROM jobs WHERE status = 'done' AND framed = 0"
+            " ORDER BY created_at DESC, rowid DESC"
+        ).fetchall()
+    return [Job.from_row(row) for row in rows]
+
+
 def list_job_ids() -> set[str]:
     with connection() as conn:
         return {row["id"] for row in conn.execute("SELECT id FROM jobs")}
@@ -211,6 +221,7 @@ def update_job(
     settings: dict[str, Any] | None = None,
     crashes: int | None = None,
     put_first: int | None = None,
+    framed: bool | None = None,
     error: str | None | _Unset = UNSET,
     error_code: str | None | _Unset = UNSET,
     needed_bytes: int | None | _Unset = UNSET,
@@ -234,6 +245,7 @@ def update_job(
         ("settings_json", None if settings is None else json.dumps(settings)),
         ("crashes", crashes),
         ("put_first", put_first),
+        ("framed", framed),
     ):
         if value is not None:
             fields[name] = value

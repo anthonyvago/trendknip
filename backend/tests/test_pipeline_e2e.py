@@ -95,7 +95,7 @@ def result(cached_models: Path, video: Path, tmp_path_factory: pytest.TempPathFa
         job_id = backend.analyse(backend.upload(video))
         for name, data in follow(backend, job_id):
             assert name in ("snapshot", "progress", "heartbeat"), data
-            if data.get("stage") == "reframe":
+            if data.get("stage") in ("highlights", "captions"):
                 break
         backend.kill()
     transcript_before = (home / "work" / job_id / "transcript.json").read_bytes()
