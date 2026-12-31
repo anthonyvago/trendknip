@@ -4,8 +4,13 @@ const shell: Record<keyof typeof nl, string> = {
   'app.name': 'TrendKnip',
 
   'nav.label': 'Main menu',
+  'nav.discover': 'Discover',
   'nav.projects': 'Projects',
   'nav.settings': 'Settings',
+
+  'tray.open': 'Open TrendKnip',
+  'tray.failed': 'Updating has stopped. Click to fix it',
+  'tray.quit': 'Quit TrendKnip',
 
   'start.loading': 'Starting the app…',
   'start.retry': 'Try again',

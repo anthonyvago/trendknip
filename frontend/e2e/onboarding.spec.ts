@@ -1,23 +1,23 @@
 import { expect, test, type APIRequestContext } from '@playwright/test'
 
-const backend = `http://127.0.0.1:${8737 + Number(process.env.TK_PORT_OFFSET ?? 0)}`
-const headers = { 'X-TrendKnip-Token': 'dev-token-not-secret' }
+import { deleteModel, saveSettings, setYoutubeKey } from './backend'
 
 // The app follows the language of the system until the user chooses one.
 test.use({ locale: 'nl-NL' })
 
 const setGeneral = async (request: APIRequestContext, terms: string | null, done: boolean) => {
   const general = { language: done ? 'nl' : null, terms_accepted_at: terms, onboarding_done: done }
-  const response = await request.put(`${backend}/api/settings`, { headers, data: { general } })
+  const response = await saveSettings(request, { general })
   expect(response.ok()).toBe(true)
 }
 
+test.beforeAll(({ request }) => setYoutubeKey(request, null))
 test.beforeEach(({ request }) => setGeneral(request, null, false))
-// Leave things as the other tests expect them: past the first start, nothing set up.
+// Leave things as the other tests expect them: past the first start, with a YouTube key.
 test.afterAll(async ({ request }) => {
   await setGeneral(request, '2026-12-30T12:00:00Z', true)
-  await request.delete(`${backend}/api/settings/secrets/youtube_api_key`, { headers })
-  await request.delete(`${backend}/api/models/small`, { headers })
+  await setYoutubeKey(request)
+  await deleteModel(request, 'small')
 })
 
 test('goes from language to the app, and only consent is required', async ({ page }) => {
@@ -64,7 +64,7 @@ test('saves a pasted key when moving on, and downloads the model in the backgrou
   await page.getByRole('button', { name: 'Volgende' }).click()
   await page.getByRole('checkbox').check()
   await page.getByRole('button', { name: 'Akkoord en verder' }).click()
-  await page.locator('input[type=password]').fill('good-key')
+  await page.locator('input[type=password]').fill('AIza-good-key')
   await page.getByRole('button', { name: 'Nu overslaan' }).click()
   await page.getByRole('button', { name: 'Volgende' }).click()
   await page.getByRole('button', { name: 'Normaal downloaden' }).click()

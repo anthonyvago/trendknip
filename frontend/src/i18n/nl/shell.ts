@@ -2,8 +2,13 @@ const shell = {
   'app.name': 'TrendKnip',
 
   'nav.label': 'Hoofdmenu',
+  'nav.discover': 'Ontdekken',
   'nav.projects': 'Projecten',
   'nav.settings': 'Instellingen',
+
+  'tray.open': 'TrendKnip openen',
+  'tray.failed': 'Bijwerken is gestopt. Klik om te herstellen',
+  'tray.quit': 'TrendKnip afsluiten',
 
   'start.loading': 'De app wordt gestart…',
   'start.retry': 'Opnieuw proberen',

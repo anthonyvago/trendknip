@@ -1,5 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
 
+import { addTopic, deleteSource, saveSettings, setYoutubeKey } from './backend'
+import { fakeThumbnails } from './thumbnails'
+
 const open = (page: Page, section: string) => page.goto(`/#/settings/${section}`)
 const saved = (page: Page) => expect(page.getByText('Opgeslagen', { exact: true })).toBeVisible()
 
@@ -9,14 +12,12 @@ const headers = { 'X-TrendKnip-Token': 'dev-token-not-secret' }
 
 // A test should not depend on what the one before it left behind.
 test.beforeEach(async ({ request }) => {
-  await request.put(`${backend}/api/settings`, {
-    headers,
-    data: {
-      general: { language: 'nl', ai_notice_accepted: [] },
-      active_provider: 'quick',
-      providers: { anthropic: { model: '' }, ollama: { model: '' } },
-      appearance: { follow_system: true },
-    },
+  await saveSettings(request, {
+    general: { language: 'nl', ai_notice_accepted: [] },
+    active_provider: 'quick',
+    providers: { anthropic: { model: '' }, ollama: { model: '' } },
+    appearance: { follow_system: true },
+    discover: { region: 'NL', interval_hours: 3 },
   })
   await request.delete(`${backend}/api/settings/secrets/anthropic`, { headers })
 })
@@ -65,7 +66,11 @@ test('an invalid number is explained and not saved', async ({ page }) => {
   await expect(shortest).toHaveValue('25')
 })
 
-test('a key is stored, tested, replaced, and removed without ever being shown', async ({ page }) => {
+test('a key is stored, tested, replaced, and removed without ever being shown', async ({
+  page,
+  request,
+}) => {
+  await setYoutubeKey(request, null)
   await open(page, 'discover')
   const field = page.getByLabel('YouTube-sleutel', { exact: true }).and(page.locator('input'))
   await expect(field).toHaveAttribute('type', 'password')
@@ -77,7 +82,7 @@ test('a key is stored, tested, replaced, and removed without ever being shown', 
   await expect(page.getByText('Google herkent deze sleutel niet.')).toBeVisible()
 
   await page.getByRole('button', { name: 'Vervangen' }).click()
-  await field.fill('good-key')
+  await field.fill('AIza-good-key')
   await page.keyboard.press('Enter')
   await page.getByRole('button', { name: 'Sleutel testen' }).click()
   await expect(page.getByText('De sleutel werkt.')).toBeVisible()
@@ -85,6 +90,74 @@ test('a key is stored, tested, replaced, and removed without ever being shown', 
   await page.getByRole('button', { name: 'Verwijderen' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Sleutel verwijderen' }).click()
   await expect(field).toBeVisible()
+  await expect(page.getByRole('main')).toBeFocused()
+  await setYoutubeKey(request)
+})
+
+test('an interval without room for all topics is refused and explained', async ({
+  page,
+  request,
+}) => {
+  const added: string[] = []
+  for (let n = 1; n <= 5; n++) {
+    const response = await addTopic(request, `interval ${n}`)
+    added.push((await response.json()).id)
+  }
+  await open(page, 'discover')
+  const interval = page.getByLabel('Lijst bijwerken')
+  await interval.selectOption('2')
+  await expect(page.getByText('er is dan plek voor 6 onderwerpen')).toBeVisible()
+  await expect(interval).toHaveValue('3')
+  await interval.selectOption('4')
+  await saved(page)
+  await expect(page.getByText('er is dan plek voor')).toHaveCount(0)
+  await expect(interval).toHaveValue('4')
+  for (const id of added) await deleteSource(request, id)
+})
+
+test('another country fetches the list again', async ({ page }) => {
+  await fakeThumbnails(page)
+  await open(page, 'discover')
+  const country = page.getByLabel('Land', { exact: true })
+  // Suriname comes from YouTube, not from the list the app falls back on.
+  await country.selectOption({ label: 'Suriname' })
+  await saved(page)
+  await page.getByRole('link', { name: 'Ontdekken' }).click()
+  await expect(page.getByRole('article').first()).toContainText('(deel 30)', { timeout: 10_000 })
+})
+
+test('staying active in the background is off until chosen', async ({ page }) => {
+  await open(page, 'discover')
+  const toggle = page.getByRole('switch', { name: 'Actief blijven in de achtergrond' })
+  await expect(toggle).not.toBeChecked()
+  await toggle.click()
+  await saved(page)
+  await page.reload()
+  await expect(toggle).toBeChecked()
+  await toggle.click()
+  await expect(toggle).not.toBeChecked()
+})
+
+test('YouTube data goes after a clear warning, own topics stay', async ({ page }) => {
+  await fakeThumbnails(page)
+  await open(page, 'discover')
+  const erase = page.getByRole('button', { name: 'Alle YouTube-gegevens wissen' })
+  await erase.click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(erase).toBeFocused()
+  await erase.click()
+  await expect(dialog).toContainText('Welke video’s je hebt bewaard, verborgen of gezien')
+  await expect(dialog).toContainText('Je projecten, clips en bestanden')
+  await dialog.getByRole('button', { name: 'Gegevens wissen' }).click()
+  await expect(page.getByText('De gegevens zijn gewist.')).toBeVisible()
+
+  await page.getByRole('link', { name: 'Ontdekken' }).click()
+  await expect(page.getByRole('heading', { name: 'Nog geen video’s' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Moestuin', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Nu bijwerken' }).first().click()
+  await expect(page.getByRole('article').first()).toBeVisible()
 })
 
 test('a keyring that refuses is explained and the key is not lost', async ({ page }) => {
@@ -146,6 +219,27 @@ test('the user always knows what the next analysis will use', async ({ page }) =
   await expect(page.getByText('De dienst accepteert je sleutel niet.')).toBeVisible()
   await expect(ready).toHaveCount(0)
   await page.getByRole('button', { name: 'Verder zonder AI' }).click()
+})
+
+test('a choice does not jump back when the computer is slow', async ({ page }) => {
+  await open(page, 'ai')
+  await expect(page.getByRole('radio', { name: 'Zonder AI' })).toBeChecked()
+  // Saving takes a while, and answers from before that arrive even later.
+  await page.route('**/api/settings', async (route) => {
+    const saves = route.request().method() === 'PUT'
+    if (saves) await page.waitForTimeout(300)
+    const response = await route.fetch()
+    if (!saves) await page.waitForTimeout(800)
+    await route.fulfill({ response })
+  })
+  const ollama = page.getByRole('radio', { name: 'AI op je eigen computer (Ollama)' })
+  await ollama.click()
+  await saved(page)
+  await page.waitForTimeout(1000)
+  await expect(ollama).toBeChecked()
+  await page.unrouteAll({ behavior: 'wait' })
+  await page.getByRole('radio', { name: 'Zonder AI' }).click()
+  await saved(page)
 })
 
 test('an address outside the own network asks for the notice after all', async ({ page }) => {

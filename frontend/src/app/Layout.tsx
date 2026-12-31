@@ -1,25 +1,49 @@
-import { NavLink, Outlet } from 'react-router-dom'
+import { useEffect, useRef } from 'react'
+import { NavLink, Outlet, useLocation } from 'react-router-dom'
 
 import { useI18n, type MessageKey } from '../i18n'
 
 const ITEMS: { to: string; label: MessageKey }[] = [
+  { to: '/discover', label: 'nav.discover' },
   { to: '/projects', label: 'nav.projects' },
   { to: '/settings', label: 'nav.settings' },
 ]
 
+/** The menu stands beside the screen, or above it in a narrow or zoomed window. */
 export function Layout() {
   const { t } = useI18n()
+  const { pathname } = useLocation()
+  const main = useRef<HTMLElement>(null)
+
+  // The link that opened a screen may be gone. Continue in the new screen then,
+  // unless that screen already chose where.
+  const shown = useRef(pathname)
+  useEffect(() => {
+    if (shown.current === pathname) return
+    shown.current = pathname
+    if (document.activeElement === document.body) main.current?.focus({ preventScroll: true })
+  }, [pathname])
+
   return (
-    <div className="grid h-screen grid-cols-[12rem_minmax(0,1fr)]">
-      <nav aria-label={t('nav.label')} className="flex flex-col gap-1 border-r border-line bg-surface p-3">
-        <p className="px-3 pt-2 pb-5 font-display text-lg font-bold">{t('app.name')}</p>
+    <div className="grid h-screen grid-cols-[12rem_minmax(0,1fr)] max-[44rem]:grid-cols-1 max-[44rem]:grid-rows-[auto_minmax(0,1fr)]">
+      <nav
+        aria-label={t('nav.label')}
+        className="flex flex-col gap-1 border-r border-line bg-surface p-3 max-[44rem]:flex-row max-[44rem]:border-r-0 max-[44rem]:border-b max-[44rem]:p-1.5"
+      >
+        <p className="px-3 pt-2 pb-5 font-display text-lg font-bold max-[44rem]:hidden">
+          {t('app.name')}
+        </p>
         {ITEMS.map(({ to, label }) => (
-          <NavLink key={to} to={to} className={`nav-link ${to === '/settings' ? 'mt-auto' : ''}`}>
+          <NavLink
+            key={to}
+            to={to}
+            className={`nav-link ${to === '/settings' ? 'mt-auto max-[44rem]:mt-0 max-[44rem]:ml-auto' : ''}`}
+          >
             {t(label)}
           </NavLink>
         ))}
       </nav>
-      <main className="min-w-0 overflow-y-auto">
+      <main ref={main} tabIndex={-1} className="min-w-0 overflow-y-auto outline-none!">
         <Outlet />
       </main>
     </div>

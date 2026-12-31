@@ -9,8 +9,10 @@ from fastapi import APIRouter, HTTPException
 from pydantic import ValidationError
 
 from .. import config
+from ..discover import planning
+from ..discover.service import feed_service
 from ..providers.base import is_possible_key
-from .errors import api_error
+from .errors import api_error, too_many_topics
 from .schemas import SecretIn
 
 router = APIRouter(prefix="/api", tags=["settings"])
@@ -46,9 +48,17 @@ async def put_settings(payload: dict[str, Any]) -> dict[str, Any]:
     if unknown:
         raise api_error(422, "invalid_settings", f"Unknown sections: {', '.join(unknown)}")
 
-    return await asyncio.to_thread(
-        lambda: _settings_out(config.update(lambda current: _changed(current, payload)))
-    )
+    regions: list[str] = []
+
+    def change(current: config.Settings) -> config.Settings:
+        settings = _changed(current, payload)
+        regions.extend((current.discover.region, settings.discover.region))
+        return settings
+
+    settings = await asyncio.to_thread(config.update, change)
+    if regions[0] != regions[1]:
+        await feed_service.region_changed()
+    return await asyncio.to_thread(_settings_out, settings)
 
 
 def _changed(current: config.Settings, payload: dict[str, Any]) -> config.Settings:
@@ -64,6 +74,11 @@ def _changed(current: config.Settings, payload: dict[str, Any]) -> config.Settin
             "The minimum must be below the maximum.",
             fields=["clips.min_duration_s"],
         )
+    if settings.discover.interval_hours != current.discover.interval_hours:
+        try:
+            planning.validate_interval(settings.discover.interval_hours)
+        except planning.TooManyTopicsError as exc:
+            raise too_many_topics(exc) from exc
     return settings
 
 

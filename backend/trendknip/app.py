@@ -21,6 +21,9 @@ from . import __version__, db, paths
 from .api import api_router
 from .api.errors import InternalErrorMiddleware, add_error_handlers
 from .cleanup import remove_leftovers
+from .db import feed_store
+from .discover import planning
+from .discover.service import feed_service
 from .jobs.events import broker
 from .jobs.exports import exports
 from .jobs.previews import previews
@@ -37,6 +40,8 @@ ENV_NO_WORKER = "TRENDKNIP_NO_WORKER"
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     paths.ensure_layout()
     db.init()
+    # Before the first answer, so data that expired while the app was closed is never shown.
+    feed_store.cleanup(planning.now_utc())
     broker.bind_loop(asyncio.get_running_loop())
     remove_leftovers()
     exports.start()
@@ -44,13 +49,16 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
     # Running without a worker makes API tests deterministic: jobs stay queued
     # instead of racing off.
-    if app.state.start_jobs and os.environ.get(ENV_NO_WORKER) != "1":
-        await queue.start()
+    if os.environ.get(ENV_NO_WORKER) != "1":
+        feed_service.start()
+        if app.state.start_jobs:
+            await queue.start()
 
     log.info("TrendKnip backend %s ready.", __version__)
     try:
         yield
     finally:
+        await feed_service.stop()
         await asyncio.to_thread(exports.stop)
         await asyncio.to_thread(previews.stop)
         await queue.stop()

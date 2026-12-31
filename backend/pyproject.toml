@@ -23,6 +23,8 @@ dependencies = [
   "pydantic>=2.9",
   "keyring>=25.4",
   "httpx>=0.27",
+  # Windows has no time zone data of its own.
+  "tzdata>=2025.2",
   "faster-whisper>=1.1",
   "ctranslate2>=4.5",
   # Finds faces, with models of MediaPipe but without MediaPipe itself, and speech.

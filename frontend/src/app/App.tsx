@@ -2,8 +2,9 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { HashRouter } from 'react-router-dom'
 
+import { setBackgroundMode } from '../api/bridge'
 import { useSettings } from '../api/settings'
-import { detectLanguage, I18nProvider } from '../i18n'
+import { detectLanguage, I18nProvider, translate } from '../i18n'
 import { StartScreen } from '../pages/StartScreen'
 import { applyTheme, selectTheme } from '../themes/themes'
 import { AppRoutes } from './routes'
@@ -23,13 +24,25 @@ function Main() {
     return () => lightScheme.removeEventListener('change', apply)
   }, [appearance])
 
+  const language = settings.data?.general.language ?? detectLanguage()
+  const inBackground = settings.data?.general.run_in_background
+
+  useEffect(() => {
+    if (inBackground === undefined) return
+    const labels = {
+      open: translate(language, 'tray.open'),
+      quit: translate(language, 'tray.quit'),
+      failed: translate(language, 'tray.failed'),
+    }
+    // Without a system tray, closing the window simply quits the app.
+    setBackgroundMode(inBackground, labels).catch(() => undefined)
+  }, [inBackground, language])
+
   if (!settings.data) return null
   return (
-    <I18nProvider language={settings.data.general.language ?? detectLanguage()}>
-      <HashRouter>
-        <AppRoutes />
-      </HashRouter>
-    </I18nProvider>
+    <HashRouter>
+      <AppRoutes />
+    </HashRouter>
   )
 }
 
@@ -38,6 +51,8 @@ export function App() {
   const queries = useQueryClient()
   const [started, setStarted] = useState(false)
   const ready = status.state === 'ready'
+  // Also for the start screen, which returns when the backend stops.
+  const language = useSettings(started).data?.general.language ?? detectLanguage()
 
   useEffect(() => {
     if (!ready) return
@@ -47,7 +62,7 @@ export function App() {
   }, [ready, queries])
 
   return (
-    <>
+    <I18nProvider language={language}>
       {/* Stays in place when the backend restarts, so no work or message is lost.
           React 18 does not know the `inert` attribute yet, hence the spread. */}
       {started && (
@@ -60,6 +75,6 @@ export function App() {
           <StartScreen status={status} />
         </div>
       )}
-    </>
+    </I18nProvider>
   )
 }

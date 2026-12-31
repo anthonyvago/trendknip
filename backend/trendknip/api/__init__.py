@@ -4,7 +4,18 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
-from . import ai, clips, exports, jobs, media, models, settings, sources, storage
+from . import (
+    ai,
+    clips,
+    discover,
+    exports,
+    jobs,
+    media,
+    models,
+    settings,
+    sources,
+    storage,
+)
 
 __all__ = ["api_router"]
 
@@ -18,3 +29,4 @@ api_router.include_router(storage.router)
 api_router.include_router(settings.router)
 api_router.include_router(ai.router)
 api_router.include_router(models.router)
+api_router.include_router(discover.router)

@@ -13,6 +13,9 @@ export type VideoFile = string | File
 const nameOf = (file: VideoFile) =>
   typeof file === 'string' ? (file.split(/[\\/]/).at(-1) ?? file) : file.name
 
+/** Navigation state that asks the projects screen to let the user choose a video at once. */
+export const ADD_VIDEO = 'add-video'
+
 /** Copies files into the app, one at a time: they can be many gigabytes. */
 export function useAddVideos(onAdded: (sources: Source[]) => void) {
   const refresh = useRefreshProjects()

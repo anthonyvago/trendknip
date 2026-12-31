@@ -12,36 +12,88 @@ indirection without buying anything.
 from __future__ import annotations
 
 import contextlib
+import logging
+import os
 import sqlite3
+from collections.abc import Iterable
 from datetime import UTC, datetime
+from pathlib import Path
 
 from .. import paths
-from .migrations import base, clips, crashes, exports, original_cut
+from .migrations import base, clips, crashes, discover, exports, original_cut
+
+log = logging.getLogger(__name__)
 
 #: Ordered migrations. Index + 1 is the resulting ``user_version``.
 #: Append only.
-MIGRATIONS: list[str] = [base.SQL, clips.SQL, exports.SQL, crashes.SQL, original_cut.SQL]
+MIGRATIONS: list[str] = [
+    base.SQL,
+    clips.SQL,
+    exports.SQL,
+    crashes.SQL,
+    discover.SQL,
+    original_cut.SQL,
+]
 
 SCHEMA_VERSION = len(MIGRATIONS)
 
 KEEP_BACKUPS = 5
+
+#: Data that may not be kept for as long as a backup: the migration that made the
+#: tables, and the statements that take the data out.
+NOT_IN_BACKUPS: list[tuple[str, Iterable[str]]] = [(discover.SQL, discover.REMOVE_API_DATA)]
+
+
+def _run(conn: sqlite3.Connection, migration: str, statements: Iterable[str]) -> None:
+    """Run statements on a database that already has the tables of ``migration``."""
+    version: int = conn.execute("PRAGMA user_version").fetchone()[0]
+    if migration in MIGRATIONS[:version]:
+        with conn:
+            for statement in statements:
+                conn.execute(statement)
+
+
+def _backups() -> list[Path]:
+    """All backups, oldest first."""
+    return sorted(paths.backups_dir().glob("trendknip-v*.db"), key=lambda p: p.stat().st_mtime)
 
 
 def _backup(conn: sqlite3.Connection, version: int) -> None:
     """Copy the database before changing it (SPECIFICATION.md, chapter 11).
 
     Uses SQLite's own backup, because copying the file would miss what is still
-    in the write-ahead log.
+    in the write-ahead log. The copy is cleaned in memory, so what may not be
+    kept never reaches the disk, not even in an unused part of the file.
     """
     folder = paths.backups_dir()
     folder.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
-    with contextlib.closing(sqlite3.connect(folder / f"trendknip-v{version}-{stamp}.db")) as copy:
+    target = folder / f"trendknip-v{version}-{stamp}.db"
+    unfinished = folder / "unfinished.tmp"
+    unfinished.unlink(missing_ok=True)
+    with contextlib.closing(sqlite3.connect(":memory:")) as copy:
         conn.backup(copy)
-    for old in sorted(folder.glob("trendknip-v*.db"), key=lambda p: p.stat().st_mtime)[
-        :-KEEP_BACKUPS
-    ]:
+        for migration, statements in NOT_IN_BACKUPS:
+            _run(copy, migration, statements)
+        copy.execute("VACUUM INTO ?", (str(unfinished),))
+    os.replace(unfinished, target)
+    for old in _backups()[:-KEEP_BACKUPS]:
         old.unlink(missing_ok=True)
+
+
+def change_backups(migration: str, statements: Iterable[str]) -> None:
+    """Remove data from the existing backups as well, when the user asks for that.
+
+    A backup that cannot be cleaned is deleted: the request of the user comes first.
+    """
+    for path in _backups():
+        try:
+            with contextlib.closing(sqlite3.connect(path)) as conn:
+                _run(conn, migration, statements)
+                conn.execute("VACUUM")
+        except sqlite3.Error as exc:
+            log.warning("Deleted a backup that could not be cleaned (%s).", type(exc).__name__)
+            path.unlink(missing_ok=True)
 
 
 def migrate(conn: sqlite3.Connection) -> int:

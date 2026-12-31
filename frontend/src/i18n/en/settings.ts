@@ -103,14 +103,13 @@ const settings: Record<keyof typeof nl, string> = {
     'The key is right, but the YouTube Data API is still off. Follow step 2 of the guide and wait a few minutes.',
   'settings.youtube.test.quota_exceeded':
     'The key works, but you have reached the limit for today. You can continue tomorrow.',
+  'settings.youtube.test.youtube_error':
+    'Google does not give a usable answer right now. Your key may be fine. Try again later.',
   'settings.youtube.test.offline':
     'Google cannot be reached. Check your internet connection and try again.',
   'settings.discover.feed': 'Which videos',
   'settings.discover.region': 'Country',
   'settings.discover.region.help': 'You see what is popular there.',
-  'settings.discover.interval': 'Update',
-  'settings.discover.interval.help': 'Updating more often leaves less room for your own topics.',
-  'settings.discover.interval.hours': 'Every {hours} hours',
   'settings.discover.hide': 'Hide',
   'settings.discover.short': 'Short videos',
   'settings.discover.short.help': 'Short videos rarely contain many clips.',
@@ -119,6 +118,25 @@ const settings: Record<keyof typeof nl, string> = {
   'settings.discover.short.minutes.one': 'Hide shorter than 1 minute',
   'settings.discover.live': 'Hide live streams',
   'settings.discover.live.help': 'You cannot cut a broadcast that is still running.',
+  'settings.background': 'When the window is closed',
+  'settings.background.toggle': 'Stay active in the background',
+  'settings.background.help':
+    'The app then stays available through the icon in the menu bar or system tray, and keeps your list up to date. You also quit the app through that icon.',
+  'settings.youtube_data': 'Data from YouTube',
+  'settings.youtube_data.intro':
+    'The app refreshes or deletes data about videos within 30 days. You can also delete it yourself.',
+  'settings.youtube_data.delete': 'Delete all YouTube data',
+  'settings.youtube_data.deleted': 'The data is deleted.',
+  'settings.youtube_data.title': 'Delete all YouTube data?',
+  'settings.youtube_data.goes': 'This goes',
+  'settings.youtube_data.goes.videos': 'All videos in Discover',
+  'settings.youtube_data.goes.marks': 'Which videos you saved, hid, or have seen',
+  'settings.youtube_data.goes.channels': 'The channels you follow or have hidden',
+  'settings.youtube_data.stays': 'This stays',
+  'settings.youtube_data.stays.projects': 'Your projects, clips, and files',
+  'settings.youtube_data.stays.topics': 'Your topics and popular lists',
+  'settings.youtube_data.stays.settings': 'Your YouTube key and settings',
+  'settings.youtube_data.confirm': 'Delete data',
 
   // Import
   'settings.imports.youtube': 'Fetching videos from YouTube',
