@@ -82,7 +82,7 @@ class FasterWhisperEngine:
         except Exception as exc:
             # A missing CUDA library or too little memory only shows up while
             # running. Slower is better than nothing.
-            log.warning("Transcription on the GPU failed (%s); using the processor.", exc)
+            log.warning("Transcription on the GPU failed (%s); using the processor.", str(exc))
             return run(cpu())
 
 

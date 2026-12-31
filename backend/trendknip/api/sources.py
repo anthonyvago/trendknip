@@ -125,4 +125,4 @@ def _remove(folder: Path) -> None:
         if not folder.exists():
             return
         time.sleep(0.2)
-    log.warning("Could not remove %s completely.", folder)
+    log.warning("Could not remove %s completely.", folder.name)

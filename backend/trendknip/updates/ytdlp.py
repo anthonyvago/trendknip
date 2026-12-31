@@ -220,7 +220,7 @@ def _run(action: Action) -> None:
         {"check": _check, "update": _update, "rollback": _roll_back}[action](state)
         state.error_code = None
     except UpdateFailed as exc:
-        log.warning("yt-dlp %s failed with %s: %s", action, exc.code, exc)
+        log.warning("yt-dlp %s failed with %s: %s", action, exc.code, str(exc))
         state.error_code = exc.code
     except httpx.TransportError as exc:
         log.warning("yt-dlp %s failed: %s", action, type(exc).__name__)

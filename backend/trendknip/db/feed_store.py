@@ -17,8 +17,8 @@ from dataclasses import dataclass, field, fields
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
-from . import connection, schema
-from .migrations import discover
+from . import connection, empty_log, rights_store, schema
+from .migrations import clips, discover
 
 #: YouTube API Services Developer Policies, III.E.4.d.
 MAX_AGE = timedelta(days=30)
@@ -289,6 +289,7 @@ def cleanup(now: datetime) -> None:
     fresh, limits = _fresh(now)
     limits["lists"] = stamp(now - KEEP_LISTS)
     with connection() as conn:
+        before = conn.total_changes
         conn.execute(f"DELETE FROM feed_videos AS v WHERE NOT {fresh}", limits)  # noqa: S608
         conn.execute(
             f"UPDATE feed_hidden_channels AS v SET channel_title = NULL WHERE NOT {fresh}",  # noqa: S608
@@ -314,6 +315,9 @@ def cleanup(now: datetime) -> None:
             """,
             limits,
         )
+    rights_store.follow_feed()
+    if conn.total_changes != before:
+        empty_log()
 
 
 _DELETE_ALL = (
@@ -336,11 +340,9 @@ def delete_all(now: datetime) -> None:
             "UPDATE feed_sources SET last_synced_at = NULL, last_error = NULL, last_attempt_at = ?",
             (stamp(now),),
         )
-    with connection() as conn:
-        # The write-ahead log still holds the old pages until it is emptied.
-        conn.commit()
-        conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
-    schema.change_backups(discover.SQL, _DELETE_ALL)
+    rights_store.follow_feed()
+    empty_log()
+    schema.change_backups([(discover.SQL, _DELETE_ALL), (clips.SQL, clips.REMOVE_API_DATA)])
 
 
 _VIDEO_FIELDS = [column.name for column in fields(FeedVideo)]

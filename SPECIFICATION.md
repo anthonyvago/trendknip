@@ -851,11 +851,12 @@ A website in the user's browser can try to reach the local server. Therefore:
 - FFmpeg is called with a list of arguments, never through a shell.
 - Titles, descriptions and transcripts are always shown as text, never as HTML.
 - The backend refuses addresses with a name or password, IP addresses in another notation, and `http` outside the user's own network.
-- Log files contain no keys and no full transcripts.
+- Log files contain no keys, transcripts, titles, paths or texts of unknown errors.
 - Dependencies are pinned in lockfiles. CI checks for known vulnerabilities and leaked keys.
 
 ### 13.3 Privacy
 
+- "Delete all YouTube data" also removes channel names from projects. Deleted data also leaves the write-ahead log and the backups. A backup that cannot be cleaned is deleted.
 - No telemetry, also not from bundled libraries. ONNX Runtime reports its use to Microsoft unless `ORT_DISABLE_TELEMETRY` is set. The app sets it before every start. A test checks that transcribing and framing make no connection at all.
 - "Create error report" saves a file that the user can view and send themselves.
 - Before the first use of an AI service the app states that transcript text goes to that service. Above every button that starts an analysis it says which method is used, whether text leaves the computer, and whether that costs money. The app does not estimate the amount.

@@ -23,7 +23,7 @@ De app vraagt geen toegang tot je Google- of YouTube-account. Hij gebruikt allee
 
 | Wat | Waarvoor | Hoelang |
 |---|---|---|
-| Kopieën van je video's | Clips maken | Heb je een clip geëxporteerd, dan ruimt de app de kopie op als je de video 14 dagen niet hebt gebruikt. Exporteer je niets, dan blijft hij tot je het project verwijdert. Je kunt dit wijzigen bij **Instellingen**, **Importeren**. |
+| Kopieën van je video's | Clips maken | Tot je het project verwijdert. Heb je een clip geëxporteerd, dan verwijdert de app de kopie eerder: als je de video 14 dagen niet hebt gebruikt. De video kiezen of ophalen, een analyse en een export tellen als gebruik. Je kunt dit wijzigen bij **Instellingen**, **Importeren**. |
 | Transcript, clips, titels en posities van het kader | Bewerken | Tot je het project verwijdert |
 | Geëxporteerde clips | Voor jou | Tot je ze zelf verwijdert |
 | Je keuze per video: welk recht je hebt, je notitie en de bronvermelding | Terugzien waarom je de video mocht gebruiken | Tot je het project verwijdert |
@@ -31,7 +31,7 @@ De app vraagt geen toegang tot je Google- of YouTube-account. Hij gebruikt allee
 | Gegevens van YouTube over video's en kanalen | Ontdekken | Hooguit 30 dagen zonder vernieuwing, zie [hieronder](#gegevens-van-youtube) |
 | Instellingen, thema's, spraakmodellen | De app laten werken | Tot je ze verwijdert |
 | Logbestanden | Fouten vinden | De nieuwste vervangen de oudste, samen hooguit ongeveer 8 MB |
-| Reservekopieën van de database | Herstel als een update misgaat | De laatste vijf |
+| Reservekopieën van de database | Herstel als een update misgaat. Je projecten, keuzes en berichten staan erin. | De laatste vijf. Een project dat je verwijdert, verdwijnt ook uit de reservekopieën. Een bericht dat je verwijdert, kan in een reservekopie blijven staan tot nieuwere die vervangen. |
 
 Dit staat in één map:
 
@@ -40,7 +40,7 @@ Dit staat in één map:
 
 Exporteer je naar een andere map, dan staan je clips daar. Het venster van de app bewaart daarnaast kleine gegevens in een eigen map, zoals het volume en de kleuren van je thema. Ook de YouTube-speler kan daar iets opslaan.
 
-De app schrijft geen sleutels, transcripten of titels in de logbestanden. Een filter haalt sleutels weg die toch in een foutmelding staan.
+De app schrijft geen sleutels, transcripten of titels in de logbestanden. Een filter haalt sleutels, namen van bestanden en mappen en de tekst van onverwachte fouten weg die er toch in zouden komen.
 
 ## Waar je sleutels staan
 
@@ -75,9 +75,9 @@ De onderdelen in de app versturen geen gebruiksgegevens. Eén ervan, ONNX Runtim
 ## Gegevens van YouTube
 
 - De app vernieuwt gegevens van YouTube, of verwijdert ze als dat binnen 30 dagen niet is gelukt.
-- Een project dat je van een YouTube-video maakt, houdt de titel, de link, je rechtenkeuze en de bronvermelding, tot je het project verwijdert.
+- Een project dat je van een YouTube-video maakt, houdt de titel, de link, je rechtenkeuze en de bronvermelding, tot je het project verwijdert. In de bronvermelding kan de naam van het kanaal staan. Het project toont het kanaal alleen zolang Ontdekken de video kent.
 - Je eigen keuzes, zoals welke video je hebt verborgen, blijven staan met alleen het nummer van de video of het kanaal.
-- In de reservekopieën van de database laat de app deze gegevens weg.
+- In de reservekopieën van de database staan deze gegevens niet, behalve wat een project houdt.
 
 ## Gezichten, stemmen en toestemming
 
@@ -97,11 +97,39 @@ Of deze wetten voor jouw video gelden, hangt af van je situatie. Vraag bij twijf
 
 | Wat | Hoe |
 |---|---|
-| Een project | **Projecten**, **Verwijderen**. Geëxporteerde clips blijven staan. |
-| Gegevens van YouTube | **Instellingen**, **Trends**, **Alle YouTube-gegevens wissen**. Dit wist de lijst, bewaarde en verborgen video's en gevolgde en verborgen kanalen, ook uit de reservekopieën. Je onderwerpen, sleutel en projecten blijven staan. Aan YouTube zelf verandert niets. |
+| Een project | **Projecten**, **Verwijderen**. Dit wist de kopie van de video, het transcript, de clips en je rechtenkeuze, ook uit de reservekopieën. Geëxporteerde clips en berichten voor Postiz blijven staan. |
+| Gegevens van YouTube | **Instellingen**, **Trends**, **Alle YouTube-gegevens wissen**. Dit wist de lijst, bewaarde en verborgen video's, gevolgde en verborgen kanalen en de kanaalnaam in je projecten, ook uit de reservekopieën. Je onderwerpen, sleutel en projecten blijven staan, met de titel, link en bronvermelding. Aan YouTube zelf verandert niets. |
 | Een sleutel | **Instellingen**, bij de dienst, **Verwijderen**. Trek hem daarna ook in bij de dienst zelf. Voor YouTube doe je dat in [Google Cloud](https://console.cloud.google.com/apis/credentials). |
 | Een spraakmodel | **Instellingen**, **Transcriptie**, **Verwijderen** |
-| Alles | Volg [TrendKnip verwijderen](MANUAL.md#removing-trendknip) in de handleiding (Engels) |
+| Een bericht voor Postiz | **Publiceren**, bij het bericht, **Verwijderen** |
+| Logbestanden | Ze staan in de map `logs` in de map van TrendKnip. Sluit de app af voordat je ze verwijdert. |
+| Alles | Zie [Alles verwijderen](#alles-verwijderen) |
+
+### Alles verwijderen
+
+Verwijder je alleen de app, dan blijven je gegevens op je computer staan. Doe dit in deze volgorde:
+
+- **Clips:** zet clips die je wilt houden in een andere map. Heb je geen eigen map gekozen, dan staan ze in de map `exports` in de map van TrendKnip.
+- **Sleutels:** open **Instellingen** en klik bij elke sleutel op **Verwijderen**: de YouTube-sleutel, de AI-diensten en Postiz. Trek de sleutels daarna ook in op de websites waar je ze hebt gemaakt.
+- **Afsluiten:** sluit TrendKnip af. Staat het pictogram nog in de menubalk of het systeemvak, kies daar dan **TrendKnip afsluiten**.
+
+**Op een Mac**
+
+- Sleep TrendKnip uit de map Programma's naar de prullenmand.
+- Open Finder, kies "Ga", "Ga naar map" en vul in: `~/Library/Application Support`. Gooi daar de map `TrendKnip` weg.
+- Doe hetzelfde bij `~/Library/WebKit` en `~/Library/Caches`. Zie je daar een map `app.trendknip.desktop`, gooi die dan weg.
+- Leeg de prullenmand.
+- Een sleutel vergeten? Zoek naar "TrendKnip" in de app "Sleutelhangertoegang" en verwijder wat je vindt.
+
+**Op Windows**
+
+- Open "Instellingen", "Apps", "Geïnstalleerde apps". Zoek TrendKnip en kies "Verwijderen". Vink "Verwijder de data van de applicatie" aan.
+- Open Verkenner, typ `%APPDATA%` in de adresbalk en druk op Enter. Gooi daar de map `TrendKnip` weg.
+- Typ `%LOCALAPPDATA%` in de adresbalk en druk op Enter. Zie je daar een map `app.trendknip.desktop`, gooi die dan weg.
+- Leeg de Prullenbak.
+- Een sleutel vergeten? Open "Referentiebeheer", "Windows-referenties", zoek naar "TrendKnip" en verwijder wat je vindt.
+
+Clips en foutrapporten die je in een andere map hebt opgeslagen, verwijder je daar.
 
 TrendKnip gebruikt geen toestemming van je Google-account. Je vindt de app dus niet op de [Google-pagina met gekoppelde apps](https://security.google.com/settings/security/permissions).
 

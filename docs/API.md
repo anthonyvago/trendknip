@@ -201,7 +201,7 @@ interface ImportEstimate { duration_s: number; estimated_bytes: number; free_byt
 | `POST /discover/videos/{id}/source` `{basis, note?}` → `Source` | Create or reuse the source of a feed video, rights included. The same errors, and `404 video_not_found` |
 | `GET /discover/videos/{id}/import-estimate`, `GET /sources/{id}/import-estimate` → `ImportEstimate` | Calculated from the duration, without contacting YouTube, so it may be shown before any click. Show the size as "about" |
 | `POST /sources/{id}/file` `{path}` → `Source` | Choose a file for a source that has none. Rights and video details stay. The errors of `/sources/import`, `409 file_present`, `409 busy` while a job uses the source, `422 file_mismatch` when there are clips and the length differs. Continue with `POST /jobs/{id}/retry` |
-| `POST /jobs` | Adds `409 rights_required` (local files too), `409 file_required` (no file, and the module is off or it is not a YouTube video), `409 confirm_large` and `507 disk_full` (both with the fields of `ImportEstimate`), `409 busy` while a file is being attached |
+| `POST /jobs` | Adds `409 rights_required` (local files too), `409 file_required` (no file, and the module is off or it is not a YouTube video), `422 license_not_cc` (chosen as Creative Commons, but YouTube now reports another licence and there is no file yet), `409 confirm_large` and `507 disk_full` (both with the fields of `ImportEstimate`), `409 busy` while a file is being attached |
 | `POST /jobs/{id}/retry` | The same extra errors, because a retry also starts an analysis |
 
 The import module is on when `imports.youtube_enabled` is true **and** `imports.youtube_consent_at` is set.

@@ -1,4 +1,4 @@
-"""Clean-up of source files and YouTube details (SPECIFICATION.md, 6.3 and 7.2)."""
+"""Clean-up of source files (SPECIFICATION.md, 7.2)."""
 
 from __future__ import annotations
 
@@ -23,7 +23,6 @@ def clean_up(now: datetime | None = None) -> None:
     """Remove what no longer may or needs to be kept."""
     now = now or datetime.now(UTC)
     rights_store.delete_never_started((now - UNUSED_CHOICE).isoformat(timespec="seconds"))
-    rights_store.follow_feed()
     days = config.load().imports.delete_sources_after_days
     if days is None:
         return

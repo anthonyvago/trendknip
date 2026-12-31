@@ -23,7 +23,7 @@ The app does not ask for access to your Google or YouTube account. It only uses 
 
 | What | Why | How long |
 |---|---|---|
-| Copies of your videos | To make clips | Once you have exported a clip, the app cleans up the copy when you have not used the video for 14 days. If you export nothing, it stays until you delete the project. You can change this under **Settings**, **Importing**. |
+| Copies of your videos | To make clips | Until you delete the project. Once you have exported a clip, the app deletes the copy earlier: when you have not used the video for 14 days. Choosing or fetching the video, an analysis, and an export all count as use. You can change this under **Settings**, **Importing**. |
 | Transcript, clips, titles, and positions of the frame | To edit | Until you delete the project |
 | Exported clips | For you | Until you delete them yourself |
 | Your choice per video: the right you have, your note, and the credit | To look up why you were allowed to use the video | Until you delete the project |
@@ -31,7 +31,7 @@ The app does not ask for access to your Google or YouTube account. It only uses 
 | Data from YouTube about videos and channels | Discover | At most 30 days without a refresh, see [below](#data-from-youtube) |
 | Settings, themes, speech models | To make the app work | Until you delete them |
 | Log files | To find errors | New ones replace the oldest, about 8 MB at most in total |
-| Backups of the database | Recovery when an update goes wrong | The last five |
+| Backups of the database | Recovery when an update goes wrong. They hold your projects, choices, and posts. | The last five. A project you delete is removed from the backups too. A post you delete can stay in a backup until newer backups replace it. |
 
 All of this is in one folder:
 
@@ -40,7 +40,7 @@ All of this is in one folder:
 
 If you export to another folder, your clips are there. The window of the app also keeps small data in a folder of its own, such as the volume and the colours of your theme. The YouTube player can store data there too.
 
-The app does not write keys, transcripts, or titles to the log files. A filter removes keys that end up in an error message anyway.
+The app does not write keys, transcripts, or titles to the log files. A filter removes keys, names of files and folders, and the text of unexpected errors that would end up there anyway.
 
 ## Where your keys are
 
@@ -75,9 +75,9 @@ The components in the app send no usage data. One of them, ONNX Runtime by Micro
 ## Data from YouTube
 
 - The app refreshes data from YouTube, or deletes it if that did not succeed within 30 days.
-- A project you make from a YouTube video keeps the title, the link, your choice of rights, and the credit until you delete the project.
+- A project you make from a YouTube video keeps the title, the link, your choice of rights, and the credit until you delete the project. The credit can hold the name of the channel. The project shows the channel only as long as Discover knows the video.
 - Your own choices, such as which video you have hidden, stay with only the ID of the video or channel.
-- The app leaves this data out of the backups of the database.
+- The backups of the database do not hold this data, except what a project keeps.
 
 ## Faces, voices, and consent
 
@@ -97,11 +97,39 @@ Whether these laws apply to your video depends on your situation. Ask a lawyer w
 
 | What | How |
 |---|---|
-| A project | **Projects**, **Delete**. Exported clips stay. |
-| Data from YouTube | **Settings**, **Trends**, **Delete all YouTube data**. This deletes the list, saved and hidden videos, and followed and hidden channels, also from the backups. Your topics, key, and projects stay. Nothing changes on YouTube itself. |
+| A project | **Projects**, **Delete**. This deletes the copy of the video, the transcript, the clips, and your choice of rights, also from the backups. Exported clips and posts for Postiz stay. |
+| Data from YouTube | **Settings**, **Trends**, **Delete all YouTube data**. This deletes the list, saved and hidden videos, followed and hidden channels, and the channel name in your projects, also from the backups. Your topics, key, and projects stay, with the title, link, and credit. Nothing changes on YouTube itself. |
 | A key | **Settings**, at the service, **Remove**. Then revoke it at the service as well. For YouTube you do that in [Google Cloud](https://console.cloud.google.com/apis/credentials). |
 | A speech model | **Settings**, **Transcription**, **Delete** |
-| Everything | Follow [the steps for removing TrendKnip](MANUAL.md#removing-trendknip) in the manual |
+| A post for Postiz | **Publish**, at the post, **Delete** |
+| Log files | They are in the folder `logs` within the TrendKnip folder. Quit the app before you delete them. |
+| Everything | See [Deleting everything](#deleting-everything) |
+
+### Deleting everything
+
+If you only remove the app, your data stays on your computer. Do this in the given order:
+
+- **Clips:** move the clips you want to keep to another folder. If you did not choose a folder, they are in the folder `exports` within the TrendKnip folder.
+- **Keys:** open **Settings** and click **Remove** at every key: the YouTube key, AI services, and Postiz. Then revoke the keys on the websites where you made them.
+- **Quit:** quit TrendKnip. If the icon is still in the menu bar or the system tray, choose **Quit TrendKnip** there.
+
+**On a Mac**
+
+- Drag TrendKnip from the Applications folder to the Trash.
+- Open Finder, choose "Go", "Go to Folder", and enter `~/Library/Application Support`. Delete the folder `TrendKnip` there.
+- Do the same in `~/Library/WebKit` and `~/Library/Caches`. If you see a folder `app.trendknip.desktop` there, delete it.
+- Empty the Trash.
+- Forgot a key? Search for "TrendKnip" in the app "Keychain Access" and delete what you find.
+
+**On Windows**
+
+- Open "Settings", "Apps", "Installed apps". Find TrendKnip and choose "Uninstall". Tick "Delete the application data".
+- Open File Explorer, type `%APPDATA%` in the address bar, and press Enter. Delete the folder `TrendKnip` there.
+- Type `%LOCALAPPDATA%` in the address bar and press Enter. If you see a folder `app.trendknip.desktop` there, delete it.
+- Empty the Recycle Bin.
+- Forgot a key? Open "Credential Manager", "Windows Credentials", search for "TrendKnip", and delete what you find.
+
+Clips and error reports that you saved in another folder, you delete there.
 
 TrendKnip does not use a permission of your Google account. That is why you will not find the app on the [Google page with connected apps](https://security.google.com/settings/security/permissions).
 

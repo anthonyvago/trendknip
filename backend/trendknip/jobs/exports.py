@@ -152,7 +152,7 @@ class ExportQueue:
         except ffmpeg.Cancelled:
             task.status = "cancelled"
         except export.ExportError as exc:
-            log.warning("Export of clip %s failed (%s): %s", task.order.clip.id, exc.code, exc)
+            log.warning("Export of clip %s failed (%s): %s", task.order.clip.id, exc.code, str(exc))
             task.error_code = exc.code
             task.status = "failed"
         except Exception:

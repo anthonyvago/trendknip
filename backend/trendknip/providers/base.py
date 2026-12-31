@@ -267,7 +267,7 @@ class LLMProvider(ABC):
         try:
             return parse_answer(await self._guarded(self._complete(system, user)), window)
         except BadAnswer as first:
-            log.warning("%s gave an unusable answer (%s); asking again.", self.name, first)
+            log.warning("%s gave an unusable answer (%s); asking again.", self.name, str(first))
             user += (
                 f"\n\nYour previous answer could not be used: {first}\n"
                 "Answer again with only the corrected JSON object."

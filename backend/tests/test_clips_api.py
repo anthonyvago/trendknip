@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import errno
 import threading
 import time
 from collections.abc import Iterator
@@ -487,6 +488,27 @@ class TestExport:
         assert error.value.code == "disk_full"
         with pytest.raises(MediaMissing):
             render_clip("nope")
+
+    def test_a_failure_is_logged_without_the_name_of_the_clip(
+        self,
+        client: TestClient,
+        clip: str,
+        monkeypatch: pytest.MonkeyPatch,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        patch(client, clip, end_word=3, title="Geheime clip")
+
+        def fail(_: Path, destination: Path) -> None:
+            assert "geheime" in destination.name.lower()
+            raise PermissionError(errno.EACCES, "Permission denied", str(destination))
+
+        monkeypatch.setattr("trendknip.pipeline.export._move", fail)
+
+        task = self.finish(client, self.start(client, clip))
+
+        assert (task["status"], task["error_code"]) == ("failed", "folder_unavailable")
+        assert "PermissionError: errno 13" in caplog.text
+        assert "geheime" not in caplog.text.lower()
 
     def test_the_chosen_folder(self, client: TestClient, clip: str, tmp_path: Path) -> None:
         settings = {"directory": str(tmp_path / "clips"), "filename_pattern": "{rank} {project}"}

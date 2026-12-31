@@ -164,7 +164,8 @@ const settings: Record<keyof typeof nl, string> = {
     'Long videos take up a lot of space. Your exported clips always stay.',
   'settings.imports.cleanup.toggle': 'Delete source videos automatically',
   'settings.imports.cleanup.days': 'Number of days',
-  'settings.imports.cleanup.days.help': 'Counted from the last export of a video.',
+  'settings.imports.cleanup.days.help':
+    'Counted from the last time you used the video. A video stays as long as you have not exported a clip from it.',
 
   // AI
   'settings.ai.method': 'Way to choose highlights',

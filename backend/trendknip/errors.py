@@ -22,6 +22,17 @@ class JobCancelled(RuntimeError):
     """The work was stopped on request: by the user, or because the app closes."""
 
 
+def describe(exc: BaseException) -> str:
+    """An error for the log, without text that can hold a title, path, or transcript."""
+    name = type(exc).__name__
+    if isinstance(exc, JobError | sqlite3.Error):
+        return f"{name}: {exc}"
+    if isinstance(exc, OSError) and exc.errno is not None:
+        return f"{name}: errno {exc.errno}"
+    code = getattr(exc, "code", None)
+    return f"{name}: {code}" if isinstance(code, str) else name
+
+
 def is_disk_full(exc: Exception) -> bool:
     if isinstance(exc, sqlite3.Error):
         # The low byte is the kind of error. On a full disk SQLite gives either.

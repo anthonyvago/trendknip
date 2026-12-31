@@ -124,6 +124,8 @@ _PATH = re.compile(r"(?:^|[\s\"'(=:])(?:~[\\/]|/\w|file:|[A-Za-z]:[\\/]|\\\\)")
 _MEDIA_FILE = re.compile(
     r"\.(?:mp4|mov|mkv|webm|m4v|avi|mp3|wav|m4a|aac|flac|ogg|opus|srt|ass|vtt)\b", re.IGNORECASE
 )
+#: What yt-dlp says about a video can name the video or its maker.
+_YTDLP = re.compile(r"\[youtube[\w:]*\]|\b(?:Extractor|Download)Error\b|yt-dlp stopped with \w+:")
 _URL = re.compile(r"\w+://\S+")
 _EMAIL = re.compile(r"\S+@\S+\.\w+")
 #: Text between quotes, or between brackets unless it is an amount or an error name.
@@ -176,6 +178,7 @@ class LogCleaner:
         if (
             _MEDIA_FILE.search(message)
             or _PATH.search(message)
+            or _YTDLP.search(message)
             or any(_mentions(lowered, text) for text in self._private)
             or _quotes(_words(message)) & self._quoted
         ):

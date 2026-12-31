@@ -121,15 +121,17 @@ def list_unused_since(moment: str) -> list[Source]:
 def delete_never_started(before: str) -> None:
     """Forget videos from the feed that were chosen before this moment and never analysed."""
     with connection() as conn:
-        conn.execute(
+        rows = conn.execute(
             f"""
-            DELETE FROM sources WHERE {store.NEVER_STARTED} AND NOT EXISTS (
+            SELECT id FROM sources WHERE {store.NEVER_STARTED} AND NOT EXISTS (
                 SELECT 1 FROM source_rights
                 WHERE source_id = sources.id AND confirmed_at >= ?
             )
             """,  # noqa: S608 - fixed text
             (before,),
-        )
+        ).fetchall()
+    for row in rows:
+        store.delete_source(row["id"])  # also from the log and the backups
 
 
 def follow_feed() -> None:
@@ -139,18 +141,24 @@ def follow_feed() -> None:
     keeps the title, the link, the rights, and the attribution (SPECIFICATION.md, 6.3).
     """
     with connection() as conn:
+        # Only rows that differ, because this runs often.
         conn.execute(
             """
-            UPDATE sources SET channel = (
-                SELECT channel_title FROM feed_videos WHERE feed_videos.video_id = sources.video_id
-            ) WHERE video_id IS NOT NULL
+            UPDATE sources SET channel = feed.channel_title
+            FROM (SELECT id, (SELECT channel_title FROM feed_videos AS v
+                              WHERE v.video_id = s.video_id) AS channel_title
+                  FROM sources AS s WHERE video_id IS NOT NULL) AS feed
+            WHERE sources.id = feed.id AND channel IS NOT feed.channel_title
             """
         )
         # Once there is a file, the duration comes from that file.
         conn.execute(
             """
-            UPDATE sources SET duration_s = COALESCE((
-                SELECT duration_s FROM feed_videos WHERE feed_videos.video_id = sources.video_id
-            ), 0) WHERE video_id IS NOT NULL AND file_state = 'pending'
+            UPDATE sources SET duration_s = feed.duration_s
+            FROM (SELECT id, COALESCE((SELECT duration_s FROM feed_videos AS v
+                                       WHERE v.video_id = s.video_id), 0) AS duration_s
+                  FROM sources AS s WHERE video_id IS NOT NULL) AS feed
+            WHERE sources.id = feed.id AND file_state = 'pending'
+                AND sources.duration_s != feed.duration_s
             """
         )

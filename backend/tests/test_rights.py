@@ -192,6 +192,29 @@ class TestStart:
 
         assert self.start(client, choose(client).json()["id"]).status_code == 201
 
+    def test_a_withdrawn_licence_stops_the_download(self, client: TestClient) -> None:
+        enable_youtube_import()
+        add_feed_video(VIDEO, license="creativeCommon")
+        source_id = choose(client, "creative_commons").json()["id"]
+        with connection() as conn:
+            conn.execute("UPDATE feed_videos SET license = 'youtube'")
+
+        refused = self.start(client, source_id)
+
+        assert (refused.status_code, code(refused)) == (422, "license_not_cc")
+        # Another right is a new choice.
+        choose(client, "permission", note="Mail")
+        assert self.start(client, source_id).status_code == 201
+
+    def test_the_licence_counts_when_the_feed_forgot_the_video(self, client: TestClient) -> None:
+        enable_youtube_import()
+        add_feed_video(VIDEO, license="creativeCommon")
+        source_id = choose(client, "creative_commons").json()["id"]
+        with connection() as conn:
+            conn.execute("DELETE FROM feed_videos")
+
+        assert self.start(client, source_id).status_code == 201
+
     @pytest.mark.parametrize("duration_s", [3 * 3600 + 1, 10_500])
     def test_large_video_needs_confirmation_once(self, client: TestClient, duration_s: int) -> None:
         enable_youtube_import()
