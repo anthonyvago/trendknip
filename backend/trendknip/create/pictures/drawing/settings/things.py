@@ -278,6 +278,137 @@ def _fire(b: Boxes, value: Rgb, t: float) -> None:
         )
 
 
+def _crystal(b: Boxes, value: Rgb, t: float) -> None:
+    b.add((0, 0.08, 0), (1.0, 0.16, 0.9), rgb("5d5a6e"))
+    for x, z, high, wide, lean in ((0, 0, 1.5, 0.4, 0.0), (-0.32, 0.05, 0.95, 0.3, 0.3), (0.34, -0.05, 1.1, 0.32, -0.26),
+                                   (0.12, -0.3, 0.7, 0.24, -0.12), (-0.2, -0.28, 0.55, 0.22, 0.18)):  # fmt: skip
+        around, foot = turn(0.7, 0, lean), (x, 0.1, z)
+        light = 0.62 + 0.12 * np.sin(t * 3 + x * 7)
+        b.add(
+            (x, 0.1 + high / 2, z),
+            (wide, high, wide),
+            value * 1.05,
+            rotation=around,
+            around=foot,
+            shine=light,
+        )
+        b.add(
+            (x, 0.1 + high * 1.06, z),
+            (wide * 0.6, high * 0.16, wide * 0.6),
+            mix(value, WHITE, 0.5),
+            rotation=around,
+            around=foot,
+            shine=0.85,
+        )
+
+
+def _creature(b: Boxes, value: Rgb, t: float) -> None:
+    hop = 0.12 * abs(np.sin(t * 4))
+    b.add((0, 0.5 + hop, 0), (0.8, 0.72, 0.7), value)
+    b.add((0, 0.36 + hop, -0.34), (0.5, 0.36, 0.06), mix(value, WHITE, 0.55), lift=0.1)
+    blink = 0.15 if (t * 0.5) % 1 < 0.05 else 1.0
+    for s in (-1, 1):
+        b.add(
+            (s * 0.3, 0.98 + hop, 0),
+            (0.16, 0.34, 0.16),
+            value * 0.9,
+            rotation=turn(0, 0, -s * 0.25),
+        )
+        b.add((s * 0.19, 0.64 + hop, -0.36), (0.2, 0.24 * blink, 0.04), WHITE, lift=0.15, shine=0.7)
+        b.add((s * 0.17, 0.63 + hop, -0.39), (0.1, 0.14 * blink, 0.03), BLACK, lift=0.2)
+        b.add((s * 0.22, 0.1 + hop * 0.6, -0.05), (0.24, 0.2, 0.3), value * 0.75)
+        flap = turn(0, 0, s * (0.5 + 0.5 * np.sin(t * 9)))
+        b.add(
+            (s * 0.62, 0.68 + hop, 0.12),
+            (0.5, 0.08, 0.36),
+            mix(value, WHITE, 0.4),
+            rotation=flap,
+            around=(s * 0.38, 0.62 + hop, 0.12),
+            shine=0.3,
+        )
+
+
+def _robot(b: Boxes, value: Rgb, t: float) -> None:
+    grey = mix(rgb("c3c9d8"), value, 0.25)
+    turned = turn(0.25 * np.sin(t * 1.4))
+    b.add((0, 0.62, 0), (0.78, 0.7, 0.55), grey)
+    b.add((0, 0.64, -0.29), (0.44, 0.34, 0.04), value, lift=0.1, shine=0.4)
+    b.add((0, 1.24, 0), (0.7, 0.48, 0.52), mix(grey, WHITE, 0.3), rotation=turned)
+    b.add(
+        (0, 1.25, -0.27),
+        (0.56, 0.24, 0.04),
+        rgb("1c2233"),
+        rotation=turned,
+        around=(0, 1.24, 0),
+        lift=0.15,
+    )
+    b.add((0, 1.58, 0), (0.05, 0.22, 0.05), rgb("7c8296"))
+    b.add((0, 1.72, 0), (0.14, 0.14, 0.14), value, shine=0.9)
+    for s in (-1, 1):
+        b.add(
+            (s * 0.14, 1.26, -0.3),
+            (0.1, 0.12, 0.03),
+            rgb("7ff0ff"),
+            rotation=turned,
+            around=(0, 1.24, 0),
+            shine=1,
+            lift=0.25,
+        )
+        b.add(
+            (s * 0.5, 0.6, 0),
+            (0.16, 0.56, 0.2),
+            grey * 0.8,
+            rotation=turn(0, 0.5 * np.sin(t * 3 + s)),
+            around=(s * 0.5, 0.9, 0),
+        )
+        b.add((s * 0.22, 0.14, 0), (0.26, 0.28, 0.4), grey * 0.65)
+
+
+def _shelf(b: Boxes, value: Rgb, t: float) -> None:
+    wood = rgb("8a5a35")
+    b.add((0, 1.15, 0.2), (1.9, 2.3, 0.06), wood * 0.6)
+    for s in (-1, 1):
+        b.add((s * 0.95, 1.15, 0), (0.1, 2.3, 0.45), wood)
+    colours = (value, rgb("3178d6"), rgb("35b25a"), rgb("f2b21d"), rgb("e0383e"), rgb("8b4fd0"))
+    for row in range(5):
+        b.add((0, 0.06 + row * 0.55, 0), (1.9, 0.08, 0.45), wood, lift=0.05)
+        for i in range(9 if row < 4 else 0):
+            n = row * 7 + i * 3
+            if n % 8:
+                high = 0.3 + 0.03 * (n % 5)
+                b.add(
+                    (-0.78 + i * 0.195, 0.1 + row * 0.55 + high / 2, -0.03),
+                    (0.15, high, 0.3),
+                    colours[n % 6],
+                    lift=0.08,
+                )
+
+
+def _bear(b: Boxes, value: Rgb, t: float) -> None:
+    light = mix(value, WHITE, 0.5)
+    b.add((0, 0.42, 0), (0.62, 0.62, 0.5), value)
+    b.add((0, 0.4, -0.26), (0.38, 0.38, 0.04), light, lift=0.1)
+    b.add((0, 0.98, 0), (0.62, 0.52, 0.5), value)
+    b.add((0, 0.88, -0.28), (0.28, 0.2, 0.08), light, lift=0.1)
+    b.add((0, 0.94, -0.33), (0.1, 0.07, 0.04), BLACK, lift=0.2)
+    for s in (-1, 1):
+        b.add((s * 0.25, 1.28, 0), (0.2, 0.18, 0.14), value * 0.85)
+        b.add((s * 0.15, 1.04, -0.26), (0.08, 0.1, 0.03), BLACK, lift=0.18)
+        b.add(
+            (s * 0.38, 0.5, -0.08), (0.2, 0.4, 0.22), value * 0.92, rotation=turn(0, -0.4, s * 0.4)
+        )
+        b.add((s * 0.22, 0.14, -0.28), (0.24, 0.24, 0.46), value * 0.9)
+
+
+def _block(b: Boxes, value: Rgb, t: float) -> None:
+    beat = 1 + 0.05 * np.sin(t * 4)
+    b.add((0, 0.6, 0), (0.8 * beat,) * 3, value, rotation=turn(t * 0.7, 0.35), shine=0.55)
+    for i in range(6):
+        way = t * 1.2 + i * np.pi / 3
+        spot = (0.85 * np.cos(way), 0.6 + 0.3 * np.sin(t * 2 + i), 0.85 * np.sin(way))
+        b.add(spot, (0.12, 0.12, 0.12), mix(value, WHITE, 0.4), rotation=turn(way), shine=0.9)
+
+
 THINGS: dict[str, Callable[[Boxes, Rgb, float], None]] = {
     "chest": _chest,
     "key": _key,
@@ -298,11 +429,18 @@ THINGS: dict[str, Callable[[Boxes, Rgb, float], None]] = {
     "wall": _wall,
     "gap": _gap,
     "fire": _fire,
+    "crystal": _crystal,
+    "creature": _creature,
+    "robot": _robot,
+    "shelf": _shelf,
+    "bear": _bear,
+    "block": _block,
 }
 
 
 #: These stand on the ground. The others float a little.
-STANDING = (_chest, _door, _coins, _sign, _button, _light, _flag, _portal, _wall, _gap, _fire)
+STANDING = (_chest, _door, _coins, _sign, _button, _light, _flag, _portal, _wall, _gap, _fire,
+            _crystal, _creature, _robot, _shelf, _bear)  # fmt: skip
 
 #: The top of what the thing stands on.
 FLOOR = -0.1
@@ -333,6 +471,10 @@ class Thing(Setting):
             _clock,
             _wall,
             _gap,
+            _creature,
+            _robot,
+            _shelf,
+            _bear,
         )
         b = Boxes()
         for i, (size, height) in enumerate(((3.6, 0.2), (2.9, 0.22), (2.3, 0.24))):

@@ -23,7 +23,7 @@ from ...pipeline.colour import OUTPUT_ARGS
 from ...pipeline.encoders import SOFTWARE
 from ..model import DRAWN, Cost, Picture
 from .base import Fetch, PictureError, SourceState, Wish
-from .drawing.choice import NAMES, details_of, mood_of, setting_of, shows_of
+from .drawing.choice import NAMES, details_of, setting_of, shows_of, video_mood
 from .drawing.details import FPS
 
 #: Better than the export needs, because the picture is encoded again later.
@@ -71,7 +71,7 @@ class Drawn:
             "setting": name,
             "variant": variant,
             "details": asdict(details_of(wish, shows)),
-            "mood": mood_of(wish),
+            "mood": video_mood(wish),
             "look": wish.look.model_dump() if wish.look else None,
             "cast": [character.model_dump() for character in wish.cast],
             "duration_s": wish.duration_s,
