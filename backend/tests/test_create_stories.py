@@ -71,7 +71,7 @@ class Scripted(LLMProvider):
         self.answers = [json.dumps(a) for a in answers]
         self.questions: list[str] = []
 
-    async def _complete(self, system: str, user: str, schema: Any = None) -> str:
+    async def _complete(self, system: str, user: str, schema: Any = None, images: Any = ()) -> str:
         assert schema is stories.SCHEMA
         self.questions.append(user)
         return self.answers.pop(0)
