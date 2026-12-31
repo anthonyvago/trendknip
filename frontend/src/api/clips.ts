@@ -20,6 +20,15 @@ export interface Framing {
 
 export type ClipStatus = 'candidate' | 'kept' | 'discarded' | 'exported'
 
+export type OpeningWarning = 'filler' | 'silence' | 'unclear' | 'slow'
+
+export interface Opening {
+  text: string
+  warnings: OpeningWarning[]
+  /** A sentence a little later without any of these. */
+  better_start_word: number | null
+}
+
 export interface Clip {
   id: string
   job_id: string
@@ -48,6 +57,17 @@ export interface Clip {
   pauses: PauseStrength
   /** Pauses that stay after all, by the index of the word after each. */
   kept_pauses: number[]
+  /** Suggestions for viewers, at most 3. Empty for clips of an older version. */
+  titles: string[]
+  /** A few words to show at the start. May be empty. */
+  opening_text: string
+  description: string
+  /** At most 3, without #. */
+  hashtags: string[]
+  /** How the clip opens where it starts now. */
+  opening: Opening
+  /** The last word of the sentence that is the point. */
+  payoff_word: number | null
   exports: Export[]
   /** Suggestions, at most three. */
   titles: string[]

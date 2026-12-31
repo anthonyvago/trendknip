@@ -170,6 +170,15 @@ class Clip:
     found_end_s: float | None = None
     found_start_word: int | None = None
     found_end_word: int | None = None
+    #: Suggestions for viewers. ``title`` starts as the first of ``titles``.
+    titles: list[str] = field(default_factory=list)
+    #: A few words to show at the start. May be empty.
+    opening_text: str = ""
+    description: str = ""
+    #: Without the #.
+    hashtags: list[str] = field(default_factory=list)
+    #: Last word of the sentence that is the point of the clip.
+    payoff_word: int | None = None
 
     @property
     def duration_s(self) -> float:
@@ -197,6 +206,11 @@ class Clip:
             found_end_s=row["found_end_s"],
             found_start_word=row["found_start_word"],
             found_end_word=row["found_end_word"],
+            titles=json.loads(row["titles_json"]),
+            opening_text=row["opening_text"],
+            description=row["description"],
+            hashtags=json.loads(row["hashtags_json"]),
+            payoff_word=row["payoff_word"],
         )
 
 

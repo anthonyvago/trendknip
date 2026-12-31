@@ -77,7 +77,14 @@ interface Clip { id: string; job_id: string; rank: number; start_s: number; end_
   pauses: PauseStrength; kept_pauses: number[]   // pauses that stay, by the index of the word after each
   logo: boolean | null      // null follows settings.branding.logo_default
   title_card: { show: 'never' | 'start' | 'always'; text: string | null }   // start: the first 4 seconds of the clip, without the pauses that are cut out. null: the title of the clip
+  titles: string[]          // suggestions for viewers, at most 3 of 60 characters; title starts as the first
+  opening_text: string      // a few words to show at the start, at most 45 characters; may be empty
+  description: string; hashtags: string[]   // at most 3, without #
+  opening: Opening          // for where the clip starts now; computed, not stored
+  payoff_word: number | null   // last word of the sentence that is the point. Clips of older versions have empty texts and null
   exports: Export[] }
+interface Opening { text: string; better_start_word: number | null   // a sentence a little later without any of these:
+  warnings: ('filler' | 'silence' | 'unclear' | 'slow')[] }          // says nothing, no speech, needs what came before, takes long
 type Ratio = '9:16' | '1:1' | '16:9'
 type PauseStrength = 'keep' | 'long' | 'all'
 interface Pause { word: number; start_s: number; end_s: number; long: boolean }   // word: index of the word after it
