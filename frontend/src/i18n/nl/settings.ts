@@ -195,9 +195,6 @@ const settings = {
   "settings.ai.quick": "Zonder AI",
   "settings.ai.quick.help":
     "Gratis en meteen klaar. Kijkt naar spreektempo, vragen en stiltes. Er gaat niets naar buiten.",
-  "settings.ai.ollama": "AI op je eigen computer (Ollama)",
-  "settings.ai.ollama.help":
-    "Gratis, en er gaat niets naar buiten. Je hebt het programma Ollama en een vlotte computer nodig.",
   "settings.ai.anthropic": "Claude van Anthropic",
   "settings.ai.anthropic.help":
     "Begrijpt de inhoud goed. Je betaalt Anthropic per gebruik en stuurt de tekst van de video mee.",
@@ -233,21 +230,50 @@ const settings = {
     "De dienst is even te druk, of je tegoed is op. Controleer je account of probeer het later opnieuw.",
   "settings.ai.status.error":
     "De dienst gaf een onverwacht antwoord. Probeer het later opnieuw.",
-  "settings.ai.status.ollama.ok": "Ollama werkt op deze computer.",
-  "settings.ai.status.ollama.unreachable":
-    "Ollama is niet gevonden. Installeer het, start het en controleer daarna opnieuw.",
-  "settings.ai.status.ollama.no_models":
-    "Ollama werkt, maar heeft nog geen model. Download er hieronder een.",
   "settings.ai.model": "Model",
   "settings.ai.model.choose": "Kies een model",
   "settings.ai.model.help": "Deze lijst komt rechtstreeks van de aanbieder.",
   "settings.ai.address.openai": "Een andere dienst gebruiken",
   "settings.ai.address.openai.help":
     "Voor diensten die werken zoals OpenAI. Laat leeg voor OpenAI zelf.",
-  "settings.ai.address.ollama": "Ollama draait ergens anders",
-  "settings.ai.address.ollama.help":
-    "Alleen nodig als Ollama op een andere computer staat.",
   "settings.ollama.get": "Ollama downloaden",
+  "settings.ai.ollama": "Je eigen AI, thuis (Ollama)",
+  "settings.ai.ollama.help":
+    "Gratis. Ollama is een programma op deze computer of op een andere bij jou thuis. Je tekst gaat niet naar een bedrijf.",
+  "settings.ollama.where": "Waar draait Ollama?",
+  "settings.ollama.here": "Op deze computer",
+  "settings.ollama.elsewhere": "Op een andere computer in mijn netwerk",
+  "settings.ollama.address.help":
+    "De naam of het nummer van die computer, zoals homeserver of 192.168.1.20. De app vult de rest aan.",
+  "settings.ollama.place.here": "deze computer",
+  "settings.ollama.connected": "Verbonden met Ollama op {place}",
+  "settings.ollama.text.here":
+    "De tekst van je video blijft op deze computer.",
+  "settings.ollama.text.network":
+    "De tekst van je video gaat naar {place} en blijft binnen je eigen netwerk.",
+  "settings.ollama.text.away":
+    "De tekst van je video gaat naar {place}, via internet.",
+  "settings.ollama.no_models":
+    "Ollama heeft nog geen model. Download er hieronder een.",
+  "settings.ollama.http_only":
+    "Ollama op {place} antwoordt, maar alleen zonder https. Dat is prima binnen je eigen netwerk.",
+  "settings.ollama.use": "{address} gebruiken",
+  "settings.ollama.not_ollama":
+    "Op dit adres antwoordt iets, maar dat is niet Ollama. Controleer het getal na de dubbele punt. Meestal is dat 11434.",
+  "settings.ollama.silent.here":
+    "Ollama is niet gevonden op deze computer. Installeer het, start het en controleer daarna opnieuw.",
+  "settings.ollama.silent": "Ollama op {place} antwoordt niet. Kijk dit na:",
+  "settings.ollama.check.on": "Staat die computer aan?",
+  "settings.ollama.check.runs": "Draait Ollama daar?",
+  "settings.ollama.check.host":
+    "Mogen andere computers erbij? Dan staat OLLAMA_HOST in Ollama op 0.0.0.0.",
+  "settings.ollama.check.firewall":
+    "Laat de firewall van die computer poort 11434 door?",
+  "settings.ollama.manual": "Handleiding van Ollama openen",
+  "settings.next.problem.not_ollama":
+    "Op het adres van Ollama antwoordt een ander programma.",
+  "settings.next.problem.http_only":
+    "Ollama antwoordt alleen zonder https.",
   "settings.ollama.pull": "Nog een model downloaden",
   "settings.ollama.pull.help":
     "Zoek een model op de website van Ollama en neem de naam over. Kies er een dat kleiner is dan het geheugen van je computer. Modellen met cloud in de naam werken hier niet, omdat je tekst dan je computer verlaat.",

@@ -513,7 +513,9 @@ The default model is `small`. The app recommends a model based on the computer a
 | Quick selection without AI | Free | Lowest, but usable right away | Nothing |
 
 - **AI models:** the app fetches the list of models from the provider. Do not fix model names in the code.
-- **Ollama:** the app detects whether Ollama is running and can download a model with a button.
+- **Ollama:** runs on this computer or on another one in the user's network. The app adds `http://` and port 11434 to an address, tells what answers there, and can download a model with a button.
+- **Ollama on a processor is slow**, so its questions are shorter: one number per sentence instead of per word, at most 3 clips per part, and no description. A question with a part of 4 minutes went from about 5,000 to 1,900 tokens (measured with the tokenizer of Gemma 3). The app reads the answer while it is written. It gives up when the first word takes 15 minutes or the next one 3 minutes, and after about a minute when that computer no longer answers at all `[inference]`.
+- **Check before the start:** the screen that starts an analysis says when the chosen AI does not work, and offers to do without it once. It never waits for that check.
 - **A clip ends with its point.** The end is the last word of the sentence that is the punchline, the answer or the advice, plus a short breath. A clip is never made longer to reach a length, and an ending is never cut off. A moment that is too long starts later, at a good sentence. If that is not possible, or if it is too short, it is left out.
 - **Quick selection:** choose stretches of whole sentences with a strong opening (a question, a number, a contrast, something at stake), one subject, and an end where the subject ends. Greetings, talk about the channel and sentences that lean on what was said before are no opening. Label the result clearly as "Without AI".
 - **Nothing strong, no clips.** A stretch that scores below 50 is not offered. If nothing is left, the app says that no strong moment was found and what the user can try.
@@ -528,7 +530,7 @@ The default model is `small`. The app recommends a model based on the computer a
 
 ### 7.5 Progress and errors
 
-Steps: prepare, transcribe, highlights, framing, captions, ready. Every step shows the progress. A video that waits says what it waits for, such as "Waiting for speech recognition". Several videos can be busy at once (5.6), and each has its own bar. Cancelling and resuming is always possible. Every error message says what went wrong and what the user can do.
+Steps: prepare, transcribe, highlights, framing, captions, ready. Every step shows the progress. It shows a percentage, and about how long the step still takes once that can be estimated: after 20 seconds and 5% of the step, or after the first part for an AI `[inference]`. While an AI thinks, the app names the model, the computer, and the part of the video, and how long it has been busy. A video that waits says what it waits for, such as "Waiting for speech recognition". Several videos can be busy at once (5.6), and each has its own bar. Cancelling and resuming is always possible. Every error message says what went wrong and what the user can do.
 
 ---
 

@@ -67,7 +67,9 @@ const errors = {
   'error.ai_rate_limited':
     'Je limiet of tegoed bij de AI-dienst is op. Wacht even, vul je tegoed aan of kies een andere methode.',
   'error.ai_unreachable':
-    'De AI-dienst is niet bereikbaar. Controleer je internetverbinding. Gebruik je Ollama, kijk dan of het draait.',
+    'De AI-dienst is niet bereikbaar. Controleer je internetverbinding en probeer het opnieuw.',
+  'error.ai_ollama_unreachable':
+    'Ollama op {address} antwoordt niet. Zet die computer aan, start Ollama en probeer het opnieuw.',
   'error.ai_model_missing':
     'Er is geen AI-model gekozen, of het gekozen model bestaat niet meer. Kies een model bij Instellingen.',
   'error.ai_refused':

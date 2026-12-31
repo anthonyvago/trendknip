@@ -49,6 +49,9 @@ const rights: Record<keyof typeof nl, string> = {
   'rights.method.cost':
     'This costs money: {service} charges it to your own account. A longer video costs more.',
   'rights.method.change': 'Choose another way',
+  'rights.ai.fix': 'Fix this',
+  'rights.ai.without': 'This time without AI',
+  'rights.ai.with': 'Use the AI after all',
   'rights.ai_settings': 'Go to the AI settings',
   'rights.choose_again': 'Choose the right again',
   'rights.live': 'This broadcast has not ended yet. After that you can make clips from it.',

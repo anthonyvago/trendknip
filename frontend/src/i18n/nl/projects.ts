@@ -101,6 +101,22 @@ const projects = {
   'projects.stage.ready': 'Klaar',
   'projects.stage.done': 'afgerond',
   'projects.stage.model': 'Het spraakmodel wordt eerst gedownload. Dat hoeft maar één keer.',
+  'projects.step.percent': '{percent}%',
+  'projects.step.percent_left': '{percent}%, {left}',
+  'projects.left.minutes': 'nog ongeveer {count} minuten',
+  'projects.left.minutes.one': 'nog ongeveer {count} minuut',
+  'projects.left.soon': 'nog minder dan een minuut',
+  'projects.left.hours': 'nog ongeveer {count} uur',
+  'projects.left.hours.one': 'nog ongeveer {count} uur',
+  'projects.left.hours_minutes': 'nog ongeveer {count} uur en {minutes} minuten',
+  'projects.left.hours_minutes.one': 'nog ongeveer {count} uur en {minutes} minuten',
+  'projects.thinking.part': 'Deel {part} van {parts}.',
+  'projects.thinking': '{model} op {place} denkt na.',
+  'projects.thinking.minutes':
+    '{model} op {place} denkt al {count} minuten na.',
+  'projects.thinking.minutes.one':
+    '{model} op {place} denkt al {count} minuut na.',
+  'projects.thinking.slow': 'Dit gaat langzaam, maar het werkt nog. Een kleiner model is sneller.',
   'projects.queued.help':
     "De app is ook met andere video's bezig. Deze gaat vanzelf verder.",
   'projects.running.help':

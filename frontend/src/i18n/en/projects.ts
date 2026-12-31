@@ -101,6 +101,22 @@ const projects: Record<keyof typeof nl, string> = {
   'projects.stage.ready': 'Ready',
   'projects.stage.done': 'finished',
   'projects.stage.model': 'The speech model is downloaded first. This happens only once.',
+  'projects.step.percent': '{percent}%',
+  'projects.step.percent_left': '{percent}%, {left}',
+  'projects.left.minutes': 'about {count} minutes left',
+  'projects.left.minutes.one': 'about {count} minute left',
+  'projects.left.soon': 'less than a minute left',
+  'projects.left.hours': 'about {count} hours left',
+  'projects.left.hours.one': 'about {count} hour left',
+  'projects.left.hours_minutes': 'about {count} hours and {minutes} minutes left',
+  'projects.left.hours_minutes.one': 'about {count} hour and {minutes} minutes left',
+  'projects.thinking.part': 'Part {part} of {parts}.',
+  'projects.thinking': '{model} on {place} is thinking.',
+  'projects.thinking.minutes':
+    '{model} on {place} has been thinking for {count} minutes.',
+  'projects.thinking.minutes.one':
+    '{model} on {place} has been thinking for {count} minute.',
+  'projects.thinking.slow': 'This is slow, but it still works. A smaller model is faster.',
   'projects.queued.help':
     'The app is also working on other videos. This one continues by itself.',
   'projects.running.help':

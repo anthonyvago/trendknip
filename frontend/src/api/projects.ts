@@ -73,7 +73,20 @@ export interface JobProgress {
   stage_progress: number
   overall: number
   /** What the stage is doing, when that takes long for another reason. */
-  detail?: 'model_download' | null
+  detail?: 'model_download' | 'thinking' | null
+  /** For this step. Null while nobody can tell. */
+  seconds_left?: number | null
+  thinking?: Thinking | null
+}
+
+/** What an AI is busy with. */
+export interface Thinking {
+  part: number
+  parts: number
+  /** How long it has been busy with this part. */
+  seconds: number
+  model: string
+  server: string
 }
 
 export const isActive = (job: Pick<Job, 'status'>) =>
@@ -131,8 +144,12 @@ export const attachSubtitles = (sourceId: string, path: string) =>
 export const attachFile = (sourceId: string, path: string) =>
   request<Source>('POST', `/api/sources/${sourceId}/file`, { path })
 
-export const startJob = (sourceId: string, confirmLarge = false) =>
-  request<Job>('POST', '/api/jobs', { source_id: sourceId, confirm_large: confirmLarge })
+export const startJob = (sourceId: string, confirmLarge = false, withoutAi = false) =>
+  request<Job>('POST', '/api/jobs', {
+    source_id: sourceId,
+    confirm_large: confirmLarge,
+    without_ai: withoutAi || undefined,
+  })
 
 export const retryJob = (id: string) => request<Job>('POST', `/api/jobs/${id}/retry`)
 

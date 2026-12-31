@@ -11,6 +11,7 @@ export const LINKS = {
   openaiKeys: 'https://platform.openai.com/api-keys',
   geminiKeys: 'https://aistudio.google.com/apikey',
   ollamaDownload: 'https://ollama.com/download',
+  ollamaNetwork: 'https://docs.ollama.com/faq',
   ollamaModels: 'https://ollama.com/search',
   youtubeStudio: 'https://studio.youtube.com/',
   postiz: 'https://platform.postiz.com/settings',

@@ -6,7 +6,7 @@ import contextlib
 import hashlib
 import json
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import replace
 from typing import Any
 
@@ -307,7 +307,7 @@ def gemini_answer(text: str = VALID, stop: str = "STOP") -> dict[str, Any]:
 
 
 def ollama_answer(text: str = VALID, stop: str = "stop") -> dict[str, Any]:
-    return {"message": {"role": "assistant", "content": text}, "done_reason": stop}
+    return {"message": {"role": "assistant", "content": text}, "done": True, "done_reason": stop}
 
 
 SERVICES: dict[type[LLMProvider], Callable[..., dict[str, Any]]] = {
@@ -373,7 +373,7 @@ async def test_nobody_answers(service: type[LLMProvider]) -> None:
     provider = service("some-model", api_key="k", base_url="http://127.0.0.1:9")
     with pytest.raises(ProviderError) as caught:
         await provider.detect_highlights(WINDOW, CONFIG)
-    assert caught.value.code == "ai_unreachable"
+    assert caught.value.code == service.unreachable_code
 
 
 @pytest.mark.parametrize(
@@ -534,7 +534,7 @@ async def test_ollama_has_settings_that_do_not_fit_together() -> None:
 
 
 async def test_ollama_answers_too_slowly(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(ollama_provider, "_REQUEST_TIMEOUT", httpx.Timeout(0.2))
+    monkeypatch.setattr(ollama_provider, "_FIRST_WORD_S", 0.2)
 
     def slow(_: Request) -> Reply:
         time.sleep(1)
@@ -543,6 +543,93 @@ async def test_ollama_answers_too_slowly(monkeypatch: pytest.MonkeyPatch) -> Non
     with serve(slow) as fake, pytest.raises(ProviderError) as caught:
         await connect(OllamaProvider, fake).detect_highlights(WINDOW, CONFIG)
     assert caught.value.code == "ai_model_slow"
+
+
+def spoken_answer(pause_s: float = 0.0) -> Iterator[bytes]:
+    """The way Ollama sends an answer: a few letters at a time."""
+    for start in range(0, len(VALID), 20):
+        time.sleep(pause_s)
+        part = {"message": {"role": "assistant", "content": VALID[start : start + 20]}}
+        yield json.dumps({**part, "done": False}).encode() + b"\n"
+    yield json.dumps({"message": {"content": ""}, "done": True, "done_reason": "stop"}).encode()
+
+
+async def test_an_answer_of_ollama_may_take_long_while_it_writes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(ollama_provider, "_FIRST_WORD_S", 0.5)
+    monkeypatch.setattr(ollama_provider, "_NEXT_WORD_S", 0.5)
+    started = time.monotonic()
+    with serve(lambda _: Reply(body=spoken_answer(0.06))) as fake:
+        clips = await connect(OllamaProvider, fake).detect_highlights(WINDOW, CONFIG)
+    assert clips[0].titles[0] == "Title"
+    assert time.monotonic() - started > 0.5
+    assert fake.requests[0].body["stream"] is True
+
+
+async def test_ollama_falls_silent_halfway(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(ollama_provider, "_NEXT_WORD_S", 0.2)
+
+    def halting() -> Iterator[bytes]:
+        yield next(spoken_answer())
+        time.sleep(1)
+
+    with serve(lambda _: Reply(body=halting())) as fake, pytest.raises(ProviderError) as caught:
+        await connect(OllamaProvider, fake).detect_highlights(WINDOW, CONFIG)
+    assert caught.value.code == "ai_model_slow"
+
+
+async def test_a_computer_that_is_turned_off_is_noticed_long_before_the_limit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(ollama_provider, "_ALIVE_EVERY_S", 0.05)
+    monkeypatch.setattr(ollama_provider, "_LIST_TIMEOUT", httpx.Timeout(0.1))
+
+    def dead(request: Request) -> Reply:
+        time.sleep(1.5)
+        return Reply(500)
+
+    with serve(dead) as fake, pytest.raises(ProviderError) as caught:
+        started = time.monotonic()
+        await connect(OllamaProvider, fake).detect_highlights(WINDOW, CONFIG)
+    assert caught.value.code == "ai_ollama_unreachable"
+    assert time.monotonic() - started < 1.4
+
+
+async def test_ollama_reports_a_problem_during_the_answer() -> None:
+    body = iter([b'{"error": "llama runner process has terminated"}\n'])
+    assert await error_code(OllamaProvider, Reply(body=body)) == "ai_model_unusable"
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        Reply(404, {}),
+        Reply(401, {}),
+        Reply(body=b"<html>"),
+        Reply(body={"models": None}),
+        Reply(body=[]),
+    ],
+)
+async def test_another_program_at_the_address_of_ollama(reply: Reply) -> None:
+    with serve(lambda _: reply) as fake, pytest.raises(ProviderError) as caught:
+        await connect(OllamaProvider, fake).list_models()
+    assert caught.value.code == "ai_not_ollama"
+
+
+async def test_https_for_an_ollama_that_only_speaks_http() -> None:
+    with serve(lambda _: Reply(body=MODEL_LISTS[OllamaProvider])) as fake:
+        secure = OllamaProvider("m", base_url=fake.url.replace("http://", "https://"))
+        with pytest.raises(ProviderError) as caught:
+            await secure.list_models()
+    assert caught.value.code == "ai_ollama_http"
+
+
+def test_http_is_only_offered_in_the_own_network() -> None:
+    assert ollama_provider.without_https("https://homeserver") == "http://homeserver:11434"
+    assert ollama_provider.without_https("https://192.168.1.2:1/x") == "http://192.168.1.2:1/x"
+    assert ollama_provider.without_https("https://ollama.example.com") is None
+    assert ollama_provider.without_https("http://homeserver") is None
 
 
 # --------------------------------------------------------------------------
@@ -596,7 +683,7 @@ async def test_impossible_addresses(service: type[LLMProvider], address: str) ->
     provider = service("m", api_key="k", base_url=address)
     with pytest.raises(ProviderError) as caught:
         await provider.list_models()
-    assert caught.value.code == "ai_unreachable"
+    assert caught.value.code == service.unreachable_code
 
 
 @pytest.mark.parametrize("service", [AnthropicProvider, OpenAIProvider, GeminiProvider])

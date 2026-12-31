@@ -110,7 +110,7 @@ class TestProviders:
             found = providers(client)
         assert found["gemini"]["detail_code"] == "bad_key"
         assert found["openai"]["detail_code"] == "error"
-        assert found["ollama"]["detail_code"] == "error"
+        assert found["ollama"]["detail_code"] == "not_ollama"
         assert found["anthropic"]["detail_code"] == "no_key"
 
     def test_impossible_keys_are_not_stored(self, client: TestClient, fake_keyring) -> None:
@@ -161,7 +161,7 @@ class TestOllamaPull:
     def test_ollama_is_not_running(self, client: TestClient) -> None:
         use(client, "ollama", "http://127.0.0.1:9")
         text = client.post("/api/ai/ollama/pull", json={"model": "some:7b"}).text
-        assert "ai_unreachable" in text
+        assert "ai_ollama_unreachable" in text
 
     @pytest.mark.parametrize("name", ["", "../x", "a b", "-x", "a" * 201])
     def test_strange_names_are_refused(self, client: TestClient, name: str) -> None:
@@ -240,3 +240,18 @@ class TestModels:
     def test_unknown_models(self, client: TestClient) -> None:
         assert client.post("/api/models/huge/download").status_code == 404
         assert client.delete("/api/models/huge").status_code == 404
+
+
+def test_one_provider_is_checked_by_itself(client: TestClient, no_keyring: None) -> None:
+    with serve(lambda _: Reply(body={"models": [{"name": "some:7b"}]})) as fake:
+        use(client, "ollama", fake.url)
+        found = client.get("/api/ai/providers/ollama").json()
+        assert (found["name"], found["detail_code"]) == ("ollama", "ok")
+        assert len(fake.requests) == 1
+    assert client.get("/api/ai/providers/other").status_code == 404
+
+
+def test_https_where_only_http_works_is_recognised(client: TestClient, no_keyring: None) -> None:
+    with serve(lambda _: Reply(body={"models": [{"name": "some:7b"}]})) as fake:
+        use(client, "ollama", fake.url.replace("http://", "https://"))
+        assert client.get("/api/ai/providers/ollama").json()["detail_code"] == "http_only"

@@ -63,7 +63,9 @@ const errors: Record<keyof typeof nl, string> = {
   'error.ai_rate_limited':
     'Your limit or credit at the AI service is used up. Wait a moment, add credit, or choose another method.',
   'error.ai_unreachable':
-    'The AI service cannot be reached. Check your internet connection. If you use Ollama, check that it is running.',
+    'The AI service cannot be reached. Check your internet connection and try again.',
+  'error.ai_ollama_unreachable':
+    'Ollama at {address} does not answer. Turn on that computer, start Ollama, and try again.',
   'error.ai_model_missing':
     'No AI model is chosen, or the chosen model no longer exists. Choose a model in Settings.',
   'error.ai_refused':

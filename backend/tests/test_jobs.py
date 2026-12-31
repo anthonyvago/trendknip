@@ -254,7 +254,7 @@ class TestFailures:
         client.put(
             "/api/settings", json={"active_provider": "ollama", "providers": {"ollama": ollama}}
         )
-        assert finish(client, add_source(tmp_path))["error_code"] == "ai_unreachable"
+        assert finish(client, add_source(tmp_path))["error_code"] == "ai_ollama_unreachable"
 
     def test_a_failure_does_not_stop_the_next_job(
         self, client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -453,7 +453,7 @@ class TestRetry:
             "/api/settings", json={"active_provider": "ollama", "providers": {"ollama": ollama}}
         )
         failed = finish(client, add_source(tmp_path))
-        assert failed["error_code"] == "ai_unreachable"
+        assert failed["error_code"] == "ai_ollama_unreachable"
 
         client.put("/api/settings", json={"active_provider": "quick"})
         monkeypatch.setattr(transcribe, "transcribe", raising(AssertionError("again")))
@@ -471,7 +471,7 @@ class TestRetry:
             "/api/settings", json={"active_provider": "ollama", "providers": {"ollama": ollama}}
         )
         failed = finish(client, add_source(tmp_path))
-        assert failed["error_code"] == "ai_unreachable"
+        assert failed["error_code"] == "ai_ollama_unreachable"
         client.put(
             "/api/settings", json={"active_provider": "quick", "whisper": {"language": "en"}}
         )
@@ -798,6 +798,8 @@ class TestEvents:
             "stage_progress": 0.15,
             "overall": pytest.approx(0.14),
             "detail": "model_download",
+            "seconds_left": None,
+            "thinking": None,
         } in progress
         assert progress[-1]["stage"] == "captions"
         overall = [data["overall"] for data in progress]
@@ -900,3 +902,12 @@ def test_the_key_never_reaches_the_job(
     assert "sk-secret-value" not in json.dumps(job)
     stored = store.get_job(job["id"])
     assert stored is not None and "sk-secret-value" not in json.dumps(stored.settings)
+
+
+def test_one_analysis_can_do_without_the_ai(idle_client: TestClient, tmp_path: Path) -> None:
+    """The chosen AI has no key, no model, and no agreement, and stays chosen."""
+    idle_client.put("/api/settings", json={"active_provider": "anthropic"})
+    body = {"source_id": add_source(tmp_path).id, "without_ai": True}
+    response = idle_client.post("/api/jobs", json=body)
+    assert (response.status_code, response.json()["provider"]) == (201, "quick")
+    assert idle_client.get("/api/settings").json()["active_provider"] == "anthropic"

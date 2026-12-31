@@ -1,5 +1,7 @@
+import { QueryClientContext } from '@tanstack/react-query'
 import {
   forwardRef,
+  useContext,
   useId,
   useLayoutEffect,
   useRef,
@@ -11,6 +13,7 @@ import {
 } from 'react'
 
 import { ApiError } from '../api/client'
+import type { Settings } from '../api/settings'
 import { formatBytes, formatTime } from '../app/format'
 import { hasMessage, useI18n } from '../i18n'
 
@@ -134,8 +137,14 @@ function readError(error: unknown): { code: string; data: Record<string, unknown
 const isDiskFull = (code: string) => code === 'disk_full' || code === 'batch_disk_full'
 
 /** Message key for an error from the backend. Unknown codes get a general message. */
+/** An address the way people say it, without http://. */
+export const shortAddress = (address: string | null | undefined) =>
+  (address ?? '').replace(/^https?:\/\//, '')
+
 export function useErrorText() {
   const { t, language } = useI18n()
+  // Only read, never fetched: some errors name the computer that has to be turned on.
+  const queries = useContext(QueryClientContext)
   return (error: unknown): string => {
     const { code, data } = readError(error)
     const { paused_until: until, needed_bytes: needed, free_bytes: free } = data
@@ -145,9 +154,11 @@ export function useErrorText() {
         free: formatBytes(free, language),
       })
     }
+    const settings = queries?.getQueryData<Settings>(['settings'])
+    const address = shortAddress(settings?.providers?.ollama?.base_url)
     const time = typeof until === 'string' ? formatTime(until, language) : ''
     const key = `error.${code}`
-    return t(hasMessage(key) ? key : 'error.unknown', { time })
+    return t(hasMessage(key) ? key : 'error.unknown', { time, address })
   }
 }
 

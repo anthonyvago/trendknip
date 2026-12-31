@@ -241,7 +241,7 @@ class TestRequestsOfTheAiProviders:
                 ):
                     with pytest.raises(ProviderError) as error:
                         await call
-                    assert error.value.code == "ai_unreachable"
+                    assert error.value.code == provider.unreachable_code
                 assert received(first, SECRET_TEXT)
             assert elsewhere.requests == []
 
@@ -269,7 +269,7 @@ class TestRequestsOfTheAiProviders:
 
         with pytest.raises(ProviderError, match="unencrypted") as error:
             await provider.detect_highlights(WINDOW, DetectionConfig())
-        assert error.value.code == "ai_unreachable"
+        assert error.value.code == provider.unreachable_code
         with pytest.raises(ProviderError, match="unencrypted"):
             await provider.list_models()
 

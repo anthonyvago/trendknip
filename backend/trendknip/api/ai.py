@@ -20,12 +20,25 @@ log = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/ai", tags=["ai"])
 
-DetailCode = Literal["ok", "no_key", "bad_key", "unreachable", "no_models", "rate_limited", "error"]
+DetailCode = Literal[
+    "ok",
+    "no_key",
+    "bad_key",
+    "unreachable",
+    "no_models",
+    "rate_limited",
+    "error",
+    "not_ollama",
+    "http_only",
+]
 
 _DETAIL_CODES: dict[str, DetailCode] = {
     "ai_no_key": "no_key",
     "ai_bad_key": "bad_key",
     "ai_unreachable": "unreachable",
+    "ai_ollama_unreachable": "unreachable",
+    "ai_not_ollama": "not_ollama",
+    "ai_ollama_http": "http_only",
     "ai_rate_limited": "rate_limited",
 }
 
@@ -77,6 +90,14 @@ async def providers() -> list[ProviderOut]:
     """Ask every provider with a key for its models. That costs no tokens."""
     settings = await asyncio.to_thread(config.load)
     return list(await asyncio.gather(*(_status(name, settings) for name in PROVIDER_NAMES)))
+
+
+@router.get("/providers/{name}")
+async def one_provider(name: str) -> ProviderOut:
+    """Only the chosen one, to check it right before an analysis."""
+    if name not in PROVIDER_NAMES:
+        raise api_error(404, "not_found", "There is no such AI provider.")
+    return await _status(name, await asyncio.to_thread(config.load))
 
 
 @router.post("/ollama/pull")

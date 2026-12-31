@@ -13,9 +13,11 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from bisect import bisect_left, bisect_right
 from collections import Counter
 from collections.abc import Callable
+from dataclasses import dataclass
 from itertools import accumulate, pairwise
 from pathlib import Path
 
@@ -52,8 +54,14 @@ MAX_WINDOWS = 60
 MAX_SUBJECTS = 12
 MIN_MENTIONS = 4
 
+#: The longest line with one number, for speech without punctuation.
+MAX_LINE_WORDS = 30
+
 #: Two candidates covering this much of the same words are the same clip.
 DEDUPE_IOU = 0.4
+
+#: How often somebody who waits hears that the AI is still busy.
+TELL_EVERY_S = 3.0
 
 #: Errors that say something about one window only. After any other error the next
 #: window would fail too.
@@ -61,7 +69,7 @@ _WINDOW_CODES = frozenset({"ai_refused", "ai_bad_answer"})
 
 
 def build_windows(
-    transcript: Transcript, *, window_s: float, overlap_s: float
+    transcript: Transcript, *, window_s: float, overlap_s: float, by_line: bool = False
 ) -> list[TranscriptWindow]:
     """Split a transcript into overlapping windows.
 
@@ -82,31 +90,49 @@ def build_windows(
     window_s = overlap_s + step_s
 
     subjects = _subjects(transcript)
+    lines = _lines(transcript) if by_line else []
     windows: list[TranscriptWindow] = []
     first = 0
     while True:
         last = bisect_right(positions, positions[first] + window_s) - 1
-        windows.append(_make_window(transcript, first, last, subjects))
+        windows.append(_make_window(transcript, first, last, subjects, lines))
         if last == len(words) - 1:
             return windows
         first = bisect_left(positions, positions[last] - overlap_s)
 
 
 def _make_window(
-    transcript: Transcript, first: int, last: int, subjects: list[str]
+    transcript: Transcript, first: int, last: int, subjects: list[str], lines: list[int]
 ) -> TranscriptWindow:
+    if lines:
+        lines = [first, *(index for index in lines if first < index <= last)]
     start_s, end_s = transcript.time_range(first, last)
     words = transcript.slice(first, last)
     speakers = sorted({w.speaker for w in words if w.speaker})
     return TranscriptWindow(
-        text=render_window_text(transcript, first, last),
+        text=(
+            render_lines(transcript, lines, last)
+            if lines
+            else render_window_text(transcript, first, last)
+        ),
         first_word=first,
         last_word=last,
         duration_s=end_s - start_s,
         speakers=speakers,
         words=[word.text for word in words],
         subjects=subjects,
+        lines=lines,
+        language=transcript.language[:2].lower(),
     )
+
+
+def _lines(transcript: Transcript) -> list[int]:
+    """The first word of every sentence, and more in a long one."""
+    return [
+        index
+        for sentence in sentences(transcript)
+        for index in range(sentence.first, sentence.last + 1, MAX_LINE_WORDS)
+    ]
 
 
 def _subjects(transcript: Transcript) -> list[str]:
@@ -139,9 +165,73 @@ def render_window_text(transcript: Transcript, first: int, last: int) -> str:
     return " ".join(parts).strip()
 
 
+def render_lines(transcript: Transcript, lines: list[int], last: int) -> str:
+    """Render ``[index]`` once per sentence, for a model that has to do the work slowly.
+
+    A number costs about as much as two words. The quotes in the answer say exactly which
+    word is meant.
+    """
+    rendered = []
+    speaker: str | None = None
+    for first, following in pairwise([*lines, last + 1]):
+        words = transcript.words[first:following]
+        if words[0].speaker and words[0].speaker != speaker:
+            speaker = words[0].speaker
+            rendered.append(f"<{speaker}>")
+        rendered.append(f"[{first}] " + " ".join(without_tags(word.text) for word in words))
+    return "\n".join(rendered)
+
+
 # --------------------------------------------------------------------------
 # Detection
 # --------------------------------------------------------------------------
+
+
+@dataclass
+class Thinking:
+    """What an AI is busy with, for somebody who waits."""
+
+    part: int
+    parts: int
+    #: How long this part takes so far.
+    seconds: float
+    #: How far this part probably is, never quite finished.
+    share: float
+    #: For all parts together. None until one part shows how long that takes.
+    seconds_left: float | None
+
+
+class _Clock:
+    """Times the questions, to tell something during the long ones."""
+
+    def __init__(self, parts: int, to_ask: int, at_once: int) -> None:
+        self._parts = parts
+        self._to_ask = to_ask
+        self._at_once = at_once
+        self._asking: dict[int, float] = {}
+        self._took: list[float] = []
+
+    def start(self, window: int) -> None:
+        self._asking[window] = time.monotonic()
+
+    def stop(self, window: int, *, answered: bool) -> None:
+        took = time.monotonic() - self._asking.pop(window)
+        self._to_ask -= 1
+        if answered:
+            self._took.append(took)
+
+    def thinking(self, completed: int) -> Thinking | None:
+        if not self._asking:
+            return None
+        seconds = time.monotonic() - min(self._asking.values())
+        left, share = None, 0.0
+        if self._took:
+            usual = sum(self._took) / len(self._took)
+            # A question that takes longer than usual is still not finished.
+            busy = max(usual - seconds, usual * 0.1)
+            share = min(seconds / usual, 0.9) if usual else 0.0
+            left = (self._to_ask - len(self._asking)) * usual / self._at_once + busy
+        return Thinking(min(completed + 1, self._parts), self._parts, seconds, share, left)
 
 
 async def detect(
@@ -151,6 +241,7 @@ async def detect(
     *,
     results: Path,
     on_progress: Callable[[float], None],
+    on_thinking: Callable[[Thinking], None] = lambda _: None,
 ) -> list[ClipCandidate]:
     """Ask the provider for candidates across the whole transcript.
 
@@ -158,23 +249,31 @@ async def detect(
     attempt only asks, and pays, for the windows that are missing.
     """
     overlap_s = max(MIN_OVERLAP_S, config.max_duration_s)
-    windows = build_windows(transcript, window_s=provider.window_s, overlap_s=overlap_s)
+    windows = build_windows(
+        transcript, window_s=provider.window_s, overlap_s=overlap_s, by_line=provider.by_line
+    )
     log.info("Detecting highlights across %d window(s) with %s.", len(windows), provider.name)
 
     candidates: list[ClipCandidate] = []
     errors: list[ProviderError] = []
     fatal: list[ProviderError] = []
     completed = 0
+    files_of = [
+        [results / f"{name}.json" for name in provider.request_ids(window, config)]
+        for window in windows
+    ]
+    known = [next(filter(None, map(_load_answer, stored)), None) for stored in files_of]
+    clock = _Clock(len(windows), known.count(None), provider.concurrency)
 
-    async def run_window(window: TranscriptWindow) -> None:
+    async def run_window(number: int, window: TranscriptWindow) -> None:
         nonlocal completed
         # Shared with other projects that use the same service.
         async with limits.slot(provider.address, provider.concurrency):
             if fatal:
                 return
-            stored = [results / f"{name}.json" for name in provider.request_ids(window, config)]
-            found = next(filter(None, map(_load_answer, stored)), None)
+            found = known[number]
             if found is None:
+                clock.start(number)
                 try:
                     found = ClipCandidates(clips=await provider.detect_highlights(window, config))
                 except ProviderError as exc:
@@ -183,12 +282,24 @@ async def detect(
                     )
                     (errors if exc.code in _WINDOW_CODES else fatal).append(exc)
                     return
-                files.write_text(stored[0], found.model_dump_json())
+                finally:
+                    clock.stop(number, answered=found is not None)
+                files.write_text(files_of[number][0], found.model_dump_json())
         candidates.extend(found.clips)
         completed += 1
         on_progress(completed / len(windows))
 
-    await asyncio.gather(*(run_window(window) for window in windows))
+    async def tell() -> None:
+        while True:
+            if thinking := clock.thinking(completed):
+                on_thinking(thinking)
+            await asyncio.sleep(TELL_EVERY_S)
+
+    telling = asyncio.create_task(tell())
+    try:
+        await asyncio.gather(*(run_window(*numbered) for numbered in enumerate(windows)))
+    finally:
+        telling.cancel()
 
     if fatal:
         raise fatal[0]

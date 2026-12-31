@@ -195,9 +195,6 @@ const settings: Record<keyof typeof nl, string> = {
   "settings.ai.quick": "Without AI",
   "settings.ai.quick.help":
     "Free and ready right away. Looks at pace, questions, and silences. Nothing leaves your computer.",
-  "settings.ai.ollama": "AI on your own computer (Ollama)",
-  "settings.ai.ollama.help":
-    "Free, and nothing leaves your computer. You need the Ollama program and a fast computer.",
   "settings.ai.anthropic": "Claude by Anthropic",
   "settings.ai.anthropic.help":
     "Understands the content well. You pay Anthropic per use and send along the text of the video.",
@@ -233,21 +230,49 @@ const settings: Record<keyof typeof nl, string> = {
     "The service is too busy, or your credit has run out. Check your account or try again later.",
   "settings.ai.status.error":
     "The service gave an unexpected answer. Try again later.",
-  "settings.ai.status.ollama.ok": "Ollama is running on this computer.",
-  "settings.ai.status.ollama.unreachable":
-    "Ollama was not found. Install it, start it, and then check again.",
-  "settings.ai.status.ollama.no_models":
-    "Ollama is running, but has no model yet. Download one below.",
   "settings.ai.model": "Model",
   "settings.ai.model.choose": "Choose a model",
   "settings.ai.model.help": "This list comes straight from the provider.",
   "settings.ai.address.openai": "Use another service",
   "settings.ai.address.openai.help":
     "For services that work like OpenAI. Leave empty for OpenAI itself.",
-  "settings.ai.address.ollama": "Ollama runs somewhere else",
-  "settings.ai.address.ollama.help":
-    "Only needed when Ollama is on another computer.",
   "settings.ollama.get": "Get Ollama",
+  "settings.ai.ollama": "Your own AI, at home (Ollama)",
+  "settings.ai.ollama.help":
+    "Free. Ollama is a program on this computer or on another one in your home. Your text does not go to a company.",
+  "settings.ollama.where": "Where does Ollama run?",
+  "settings.ollama.here": "On this computer",
+  "settings.ollama.elsewhere": "On another computer in my network",
+  "settings.ollama.address.help":
+    "The name or the number of that computer, such as homeserver or 192.168.1.20. The app adds the rest.",
+  "settings.ollama.place.here": "this computer",
+  "settings.ollama.connected": "Connected to Ollama on {place}",
+  "settings.ollama.text.here":
+    "The text of your video stays on this computer.",
+  "settings.ollama.text.network":
+    "The text of your video goes to {place} and stays within your own network.",
+  "settings.ollama.text.away":
+    "The text of your video goes to {place}, over the internet.",
+  "settings.ollama.no_models": "Ollama has no model yet. Download one below.",
+  "settings.ollama.http_only":
+    "Ollama on {place} answers, but only without https. That is fine within your own network.",
+  "settings.ollama.use": "Use {address}",
+  "settings.ollama.not_ollama":
+    "Something answers at this address, but it is not Ollama. Check the number after the colon. It is usually 11434.",
+  "settings.ollama.silent.here":
+    "Ollama was not found on this computer. Install it, start it, and then check again.",
+  "settings.ollama.silent": "Ollama on {place} does not answer. Check this:",
+  "settings.ollama.check.on": "Is that computer on?",
+  "settings.ollama.check.runs": "Does Ollama run there?",
+  "settings.ollama.check.host":
+    "May other computers use it? Then OLLAMA_HOST is set to 0.0.0.0 in Ollama.",
+  "settings.ollama.check.firewall":
+    "Does the firewall of that computer let port 11434 through?",
+  "settings.ollama.manual": "Open the Ollama manual",
+  "settings.next.problem.not_ollama":
+    "Another program answers at the address of Ollama.",
+  "settings.next.problem.http_only":
+    "Ollama only answers without https.",
   "settings.ollama.pull": "Download another model",
   "settings.ollama.pull.help":
     "Find a model on the Ollama website and copy its name. Choose one that is smaller than the memory of your computer. Models with cloud in their name do not work here, because your text would leave your computer.",

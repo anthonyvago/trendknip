@@ -18,6 +18,7 @@ export function BatchStart({ sources, onClose }: { sources: Source[]; onClose: (
   const refresh = useRefreshProjects()
   const [way, setWay] = useState<Way>('same')
   const [index, setIndex] = useState(0)
+  const [withoutAi, setWithoutAi] = useState(false)
   const [chosen, setChosen] = useState<Source[]>([])
   const [notice, setNotice] = useState<{ provider: AiService; videos: Source[] } | null>(null)
   // After a problem halfway, only the rest starts.
@@ -27,7 +28,7 @@ export function BatchStart({ sources, onClose }: { sources: Source[]; onClose: (
     try {
       for (const { id } of videos) {
         if (started.current.has(id)) continue
-        await startJob(id)
+        await startJob(id, false, withoutAi)
         started.current.add(id)
       }
     } catch (error) {
@@ -49,6 +50,7 @@ export function BatchStart({ sources, onClose }: { sources: Source[]; onClose: (
     else if (videos.length) await start(videos)
     else onClose()
   }
+  const method = <MethodNote withoutAi={withoutAi} onWithoutAi={setWithoutAi} />
   const startText = (count: number) => t('projects.batch.start', { count })
 
   return (
@@ -84,7 +86,7 @@ export function BatchStart({ sources, onClose }: { sources: Source[]; onClose: (
             startLabel={startText(sources.length)}
             onConfirmed={() => start(sources)}
           >
-            <MethodNote />
+            {method}
           </RightsForm>
         </>
       ) : (
@@ -105,7 +107,7 @@ export function BatchStart({ sources, onClose }: { sources: Source[]; onClose: (
               goOn([...chosen.filter(({ id }) => id !== confirmed.id), confirmed])
             }
           >
-            {isLast && <MethodNote />}
+            {isLast && method}
           </RightsForm>
           <Button
             className="justify-self-start"
