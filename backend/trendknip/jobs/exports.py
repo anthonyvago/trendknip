@@ -83,6 +83,8 @@ class ExportTask:
     export: Export | None = None
     #: Part of sending a post, which reports on its own.
     for_post: bool = False
+    #: A post waits for the file, also when the user asked for the same export.
+    post_waits: bool = False
     #: Exports the user started together, see ``jobs.batches``.
     batch: str | None = None
     cancel_requested: threading.Event = field(default_factory=threading.Event)
@@ -131,13 +133,18 @@ class ExportQueue:
         order = _order_for(clip, look or Look.now())
         with self._lock:
             for task in self._tasks.values():
-                if task.status in ACTIVE and task.order == order:
+                if (
+                    task.status in ACTIVE
+                    and not task.cancel_requested.is_set()
+                    and task.order == order
+                ):
                     task.for_post = task.for_post and for_post
+                    task.post_waits = task.post_waits or for_post
                     task.batch = batch or task.batch
                     return task
             if self._executor is None:
                 raise RuntimeError("The export queue is not running.")
-            task = ExportTask(order, for_post=for_post, batch=batch)
+            task = ExportTask(order, for_post=for_post, post_waits=for_post, batch=batch)
             self._tasks[task.id] = task
             self._forget_old()
             self._executor.submit(self._run, task)
@@ -151,11 +158,28 @@ class ExportQueue:
         with self._lock:
             task = self._tasks.get(task_id)
             if task is not None:
-                task.cancel_requested.set()
-                if task.status == "queued":
-                    task.status = "cancelled"
-                    task.ended.set()
+                self._cancel(task)
         return task
+
+    def cancel_batch(self, batch: str) -> None:
+        """Cancel what is not finished yet. An export that a post waits for goes on for
+        that post, outside the batch."""
+        with self._lock:
+            for task in self._tasks.values():
+                if task.batch != batch or task.status not in ACTIVE:
+                    continue
+                if task.post_waits:
+                    task.batch, task.for_post = None, True
+                else:
+                    self._cancel(task)
+
+    @staticmethod
+    def _cancel(task: ExportTask) -> None:
+        """Only call this while holding the lock."""
+        task.cancel_requested.set()
+        if task.status == "queued":
+            task.status = "cancelled"
+            task.ended.set()
 
     def is_working(self) -> bool:
         return any(task.status in ACTIVE for task in self.tasks())

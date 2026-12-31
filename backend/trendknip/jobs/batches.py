@@ -15,7 +15,7 @@ from ..db import store
 from ..db.models import Clip, new_id
 from ..pipeline import editing, pauses
 from ..pipeline.export import expected_bytes
-from .exports import ACTIVE, ExportTask, Look, exports, is_current
+from .exports import ExportTask, Look, exports, is_current
 
 APPROVED = ("kept", "exported")
 
@@ -44,10 +44,7 @@ def start(job_id: str) -> tuple[list[ExportTask], int]:
 
 def cancel(batch: str) -> list[ExportTask]:
     tasks = [task for task in exports.tasks() if task.batch == batch]
-    # The last one first: otherwise the next one starts before it is cancelled.
-    for task in reversed(tasks):
-        if task.status in ACTIVE:
-            exports.cancel(task.id)
+    exports.cancel_batch(batch)
     return tasks
 
 

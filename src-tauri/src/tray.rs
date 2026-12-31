@@ -116,6 +116,17 @@ pub fn window_shown(app: &AppHandle) {
     });
 }
 
+/// The backend has stopped for good, so the work the app stayed open for never ends. The
+/// window says what is wrong. Does not wait, like `update`.
+pub fn show_failure(app: &AppHandle) {
+    let handle = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        if is_on_until_shown(&handle) {
+            show_main_window(&handle);
+        }
+    });
+}
+
 fn show_icon(app: &AppHandle) -> tauri::Result<()> {
     if app.tray_by_id(TRAY).is_some() {
         return Ok(());

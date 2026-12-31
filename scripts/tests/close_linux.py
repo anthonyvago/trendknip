@@ -7,7 +7,10 @@ installed backend says that an export runs for as long as a file exists.
 
 from __future__ import annotations
 
+import contextlib
+import os
 import shutil
+import signal
 import sys
 import tempfile
 import time
@@ -53,6 +56,13 @@ class Session(Smoke):
         assert self.app
         lines = [line.split(None, 4) for line in run("wmctrl", "-l", "-p").splitlines()]
         return any(int(owner) == self.app.pid for _, _, owner, *_ in lines)
+
+    def crash_backend(self) -> None:
+        assert self.app
+        for pid, _ in self.platform.processes():
+            if pid != self.app.pid:
+                with contextlib.suppress(ProcessLookupError):
+                    os.kill(pid, signal.SIGKILL)
 
     def dialog(self) -> str:
         # An object, because an empty text counts as no answer.
@@ -105,6 +115,25 @@ def test_closing(session: Session) -> None:
     check(session.is_open(), "The app closed before the work was done.")
     session.working.unlink()
     session.expect_closed("finishing the work", 90)
+
+    session.start_ready()
+    step("The backend stops for good while the app goes on in the background")
+    session.working.touch()
+    session.ask_and_see_dialog()
+    session.window.click("Keep working in the background")
+    check(wait_until(lambda: not session.is_visible(), SCREEN_TIMEOUT_S), "The window stays.")
+    for _ in range(2):  # it comes back twice, see backend.rs
+        ready = session.log_text().count("ready.")
+        session.crash_backend()
+        check(
+            wait_until(lambda ready=ready: session.log_text().count("ready.") > ready, 60),
+            "The backend did not come back.",
+        )
+    check(not session.is_visible(), "The window came back too early.")
+    session.crash_backend()
+    check(wait_until(session.is_visible, SCREEN_TIMEOUT_S), "The window with the error stays away.")
+    session.ask()
+    session.expect_closed("closing without a backend")
 
     session.start_ready()
     step("Closing when the interface has stopped")

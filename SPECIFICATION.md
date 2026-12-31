@@ -293,7 +293,7 @@ Closing the window, **Quit** in the system tray, and Cmd+Q on a Mac all follow t
 
 - Nothing is running: the app closes at once.
 - An analysis, export, model download, update of yt-dlp, or post is running: the app says what is running and what happens to it, and offers **Keep working in the background**, **Close anyway** and **Cancel**. An analysis resumes by itself at the next start. An export stops, and the user has to start it again.
-- **Keep working in the background** hides the window and shows the icon in the system tray. The app closes by itself once the work is done, unless the user opened the window again.
+- **Keep working in the background** hides the window and shows the icon in the system tray. The app closes by itself once the work is done, unless the user opened the window again. If the backend stops for good before that, the window comes back with the error.
 - With "Stay active in the background" on, closing the window only hides it, without a question. Quitting from the tray does ask.
 - The shell gives the interface 5 seconds to react. If the interface or the backend does not answer, the app closes anyway, so nobody gets stuck.
 - Installing an update does not ask: that already waits until nothing is running (chapter 11).
@@ -520,7 +520,7 @@ The preview in the app and the export must match. A test therefore compares imag
 - Clips whose last export still matches are skipped. Pauses, logo, and title count too.
 - All clips get the settings and the logo of the moment the user clicked, also when those change while the exports wait.
 - The app checks beforehand whether all of them fit on the disk, with their length after the pauses are removed.
-- There is one overall progress and one button to cancel everything.
+- There is one overall progress and one button to cancel everything. An export that a post waits for as well goes on for that post.
 - If one clip fails, the rest goes on. At the end the app says how many succeeded, which ones failed, and offers the folder.
 
 ### 8.4 Removing pauses
