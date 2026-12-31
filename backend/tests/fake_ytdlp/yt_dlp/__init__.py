@@ -13,6 +13,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -92,7 +93,7 @@ class YoutubeDL:
         if role in REFUSALS:
             raise DownloadError(f"ERROR: [youtube] {video_id}: {REFUSALS[role]}")
         if video_id == "crash-video":
-            child = subprocess.Popen(["/bin/sleep", "60"])
+            child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
             _record(str(child.pid))
             os._exit(139)
         info = {

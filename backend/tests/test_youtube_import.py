@@ -11,6 +11,7 @@ import io
 import json
 import re
 import subprocess
+import sys
 import time
 from collections.abc import Iterator
 from dataclasses import replace
@@ -130,15 +131,21 @@ class TestDownload:
         attempt, child = calls.read_text().split()
         assert attempt == "extract"
 
-        def state() -> str:
-            ps = ["ps", "-o", "state=", "-p", child]
-            return subprocess.run(ps, capture_output=True, text=True, check=False).stdout.strip()
+        def is_running() -> bool:
+            if sys.platform == "win32":
+                command = ["tasklist", "/NH", "/FI", f"PID eq {child}"]
+            else:
+                command = ["ps", "-o", "state=", "-p", child]
+            answer = subprocess.run(command, capture_output=True, text=True, check=False).stdout
+            if sys.platform == "win32":
+                return child in answer.split()
+            return answer.strip() not in ("", "Z")
 
         # A killed process can take a moment to disappear on a busy computer.
         deadline = time.monotonic() + 5
-        while state() not in ("", "Z") and time.monotonic() < deadline:
+        while is_running() and time.monotonic() < deadline:
             await asyncio.sleep(0.05)
-        assert state() in ("", "Z")
+        assert not is_running()
 
     async def test_confirmed_large_video(self, calls: Path) -> None:
         source = new_source("long-video1")
