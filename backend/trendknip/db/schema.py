@@ -30,6 +30,7 @@ from .migrations import (
     original_cut,
     pauses,
     publish,
+    results,
     rights,
 )
 
@@ -49,6 +50,7 @@ MIGRATIONS: list[str] = [
     links.SQL,
     pauses.SQL,
     branding.SQL,
+    results.SQL,
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)

@@ -86,7 +86,7 @@ def _publication(
         title=item.title.strip(),
         settings={name: item.settings[name] for name in PROVIDERS[channel.identifier].required},
         own_contribution=request.own_contribution.strip(),
-        scheduled_at=request.moment(),
+        scheduled_at=request.moment(item),
     )
 
 

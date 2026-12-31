@@ -250,6 +250,19 @@ class TestDate:
         ]
         assert problems(make_clip(), mode=mode, scheduled_at=later(days=364)) == []
 
+    def test_every_clip_can_have_its_own(self) -> None:
+        clip = make_clip()
+        soon, past = {"scheduled_at": later(days=2)}, {"scheduled_at": later(days=-2)}
+
+        assert problems(clip, {**LINKEDIN, **soon}, mode="schedule", scheduled_at=None) == []
+        assert problems(
+            clip, {**LINKEDIN, **soon}, {**YOUTUBE, **past}, mode="schedule", scheduled_at=None
+        ) == [(1, "scheduled_at", "date_in_past")]
+        # The rest follows the shared date.
+        assert problems(
+            clip, {**LINKEDIN, **soon}, YOUTUBE, mode="schedule", scheduled_at=None
+        ) == [(-1, "scheduled_at", "date_required")]
+
     def test_other_modes_need_none(self) -> None:
         assert problems(make_clip(), mode="draft") == []
         assert problems(make_clip(), mode="now", scheduled_at=later(days=-1)) == []
