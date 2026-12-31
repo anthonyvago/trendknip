@@ -17,8 +17,8 @@ import pytest
 from fastapi.testclient import TestClient
 from helpers import make_client
 
+from trendknip import addresses, config, models, paths, rights
 from trendknip import app as app_module
-from trendknip import models, paths, rights
 from trendknip.api import jobs as jobs_api
 from trendknip.config import Settings
 from trendknip.db import store
@@ -272,6 +272,7 @@ class TestBeforeTheStart:
         idle_client.put("/api/settings", json={"active_provider": provider})
         detail = self.refusal(idle_client, tmp_path)
         assert (detail["code"], detail["provider"]) == ("ai_notice_required", provider)
+        assert detail["server"] == addresses.origin(config.DEFAULT_ADDRESSES[provider])
 
     def test_the_notice_counts_for_one_service(
         self, idle_client: TestClient, tmp_path: Path, fake_keyring
@@ -284,32 +285,81 @@ class TestBeforeTheStart:
 
     @pytest.mark.parametrize("provider", ["ollama", "openai"])
     @pytest.mark.parametrize(
-        ("address", "own"),
+        ("address", "here"),
         [
             ("http://localhost:11434", True),
             ("http://127.0.0.1:1234/v1", True),
-            ("http://192.168.1.20:11434", True),
-            ("http://nas.local:11434", True),
             ("http://[::1]:11434", True),
+            ("http://localhost.:11434", True),
+            ("http://192.168.1.20:11434", False),
+            ("http://nas.local:11434", False),
             ("https://ollama.example.com", False),
             ("https://localhost.example.com", False),
             ("https://8.8.8.8", False),
         ],
     )
-    def test_a_server_at_home_needs_no_notice(
+    def test_only_a_server_on_this_computer_needs_no_notice(
         self,
         idle_client: TestClient,
         tmp_path: Path,
         fake_keyring,
         provider: str,
         address: str,
-        own: bool,
+        here: bool,
     ) -> None:
         idle_client.put("/api/settings/secrets/openai", json={"value": "k"})
         chosen = {provider: {"model": "m", "base_url": address}}
         idle_client.put("/api/settings", json={"active_provider": provider, "providers": chosen})
         response = idle_client.post("/api/jobs", json={"source_id": add_source(tmp_path).id})
-        assert response.status_code == (201 if own else 409), response.text
+        assert response.status_code == (201 if here else 409), response.text
+
+    @pytest.mark.parametrize("name", ["openai", "ollama"])
+    def test_the_notice_counts_for_one_server(
+        self, idle_client: TestClient, tmp_path: Path, fake_keyring, name: str
+    ) -> None:
+        def use(address: str) -> dict[str, Any]:
+            chosen = {name: {"model": "m", "base_url": address}}
+            change = {"active_provider": name, "providers": chosen}
+            idle_client.put("/api/settings", json=change)
+            idle_client.put("/api/settings/secrets/openai", json={"value": "k"})
+            settings: dict[str, Any] = idle_client.get("/api/settings").json()
+            return settings["ai_receivers"][name]
+
+        def starts() -> bool:
+            body = {"source_id": add_source(tmp_path).id}
+            return idle_client.post("/api/jobs", json=body).status_code == 201
+
+        first = use("https://ai.example/v1")
+        assert first == {"server": "https://ai.example", "needs_notice": True}
+        agreed = {"general": {"ai_notice_accepted": [first["server"]]}}
+        idle_client.put("/api/settings", json=agreed)
+        assert starts()
+
+        assert use("https://other.example/v1")["needs_notice"] is True
+        assert not starts()
+
+        # The same server again, also with another path.
+        assert use("https://ai.example/v2")["needs_notice"] is False
+        assert starts()
+
+    def test_an_agreement_from_an_older_version_counts_for_the_address_of_then(
+        self, idle_client: TestClient, tmp_path: Path, fake_keyring
+    ) -> None:
+        old = config.load().model_dump(mode="json")
+        old["general"]["ai_notice_accepted"] = ["openai"]
+        old["providers"]["openai"] = {"model": "m", "base_url": "https://ai.example/v1"}
+        old["active_provider"] = "openai"
+        paths.config_path().write_text(json.dumps(old))
+
+        def receiver() -> dict[str, Any]:
+            settings: dict[str, Any] = idle_client.get("/api/settings").json()
+            return settings["ai_receivers"]["openai"]
+
+        assert receiver() == {"server": "https://ai.example", "needs_notice": False}
+        for address in ("https://other.example/v1", None):
+            chosen = {"openai": {"base_url": address}}
+            idle_client.put("/api/settings", json={"providers": chosen})
+            assert receiver()["needs_notice"] is True
 
     @pytest.mark.parametrize(
         ("key", "code"), [(None, "ai_no_key"), ("sk-test", "ai_model_missing")]

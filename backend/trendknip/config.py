@@ -20,7 +20,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field, ValidationError, model_validator
 
 from . import files, paths
 from .addresses import AddressError, origin, with_scheme
@@ -35,6 +35,8 @@ ProviderName = Literal["quick", "anthropic", "openai", "gemini", "ollama"]
 
 #: Providers that authenticate with an API key. Ollama runs locally and needs none.
 KEYED_PROVIDERS: tuple[str, ...] = ("anthropic", "openai", "gemini")
+
+AI_PROVIDERS: tuple[str, ...] = (*KEYED_PROVIDERS, "ollama")
 
 #: Every secret the app may store. Anything else is refused.
 SECRET_NAMES: tuple[str, ...] = (*KEYED_PROVIDERS, "youtube_api_key", "postiz_api_key")
@@ -102,7 +104,8 @@ class GeneralSettings(BaseModel):
     language: Literal["nl", "en"] | None = None
     terms_accepted_at: str | None = None
     onboarding_done: bool = False
-    #: Providers for which the user saw that transcript text leaves the computer.
+    #: Servers for which the user saw that transcript text goes there, as
+    #: :func:`trendknip.addresses.origin` writes them.
     ai_notice_accepted: list[str] = Field(default_factory=list)
     run_in_background: bool = False
 
@@ -171,12 +174,37 @@ class Settings(BaseModel):
         key = name or self.active_provider
         return self.providers.setdefault(key, ProviderSettings())
 
+    @model_validator(mode="after")
+    def _name_receivers(self) -> Settings:
+        """Older versions stored the name of the provider the user agreed to.
+
+        That counts for the address in the same settings. It is saved as a server from
+        then on, so a later address is not covered.
+        """
+        accepted = [
+            self.receiver(entry) if entry in AI_PROVIDERS else entry
+            for entry in self.general.ai_notice_accepted
+        ]
+        self.general.ai_notice_accepted = [server for server in accepted if server]
+        return self
+
+    def receiver(self, provider: str) -> str | None:
+        """The server that gets the text of a video, or None without a usable address."""
+        try:
+            return origin(self.address_for(provider) or "")
+        except AddressError:
+            return None
+
     def address_for(self, secret: str) -> str | None:
-        """Where a key goes with these settings. None when that is not filled in yet."""
+        """Where a key or a text goes with these settings.
+
+        ``secret`` is the name of a key or of an AI provider. None when the address is
+        not filled in yet.
+        """
         if secret == "postiz_api_key" and self.publish.postiz_mode == "self_hosted":  # noqa: S105
             url = self.publish.postiz_url.strip()
             return with_scheme(url) if url else None
-        custom = self.provider(secret).base_url if secret in KEYED_PROVIDERS else None
+        custom = self.provider(secret).base_url if secret in AI_PROVIDERS else None
         return custom or DEFAULT_ADDRESSES[secret]
 
 

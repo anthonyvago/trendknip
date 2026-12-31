@@ -382,6 +382,7 @@ Chosen in decision B1. The module conflicts with the terms from 3.1. The app exp
 - The module is off by default. The user turns it on once, after a short explanation of the terms and the risk to their API access.
 - After that, the rights choice from 3.3 applies per video. Only "Own video", "Permission" and "Creative Commons" give access. The backend enforces this.
 - "Creative Commons" can only be chosen if the API reports that licence for the video.
+- The app refuses a Creative Commons choice when YouTube reports another licence before the file is there. It checks rights and settings again right before the download.
 
 **Sequence**
 
@@ -856,10 +857,10 @@ A website in the user's browser can try to reach the local server. Therefore:
 
 ### 13.3 Privacy
 
-- "Delete all YouTube data" also removes channel names from projects. Deleted data also leaves the write-ahead log and the backups. A backup that cannot be cleaned is deleted.
 - No telemetry, also not from bundled libraries. ONNX Runtime reports its use to Microsoft unless `ORT_DISABLE_TELEMETRY` is set. The app sets it before every start. A test checks that transcribing and framing make no connection at all.
 - "Create error report" saves a file that the user can view and send themselves.
-- Before the first use of an AI service the app states that transcript text goes to that service. Above every button that starts an analysis it says which method is used, whether text leaves the computer, and whether that costs money. The app does not estimate the amount.
+- Before the first use of an AI service the app states that transcript text goes there, and names the server. Consent counts for that server only: another address asks again, also in the user's own network. Only a server on the computer itself needs no notice. Above every button that starts an analysis it says which method is used, whether text leaves the computer, and whether that costs money. The app does not estimate the amount.
+- "Delete all YouTube data" also removes channel names from projects. Deleted data also leaves the write-ahead log and the backups. A backup that cannot be cleaned is deleted.
 - "Delete all YouTube data" deletes the feed, the cache, saved and hidden videos and followed channels. The user's own topics and projects stay. After that, the feed only fills again at the next synchronisation.
 - For videos of recognisable people the app reminds the user that consent may be needed.
 

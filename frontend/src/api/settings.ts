@@ -53,10 +53,15 @@ export interface Settings {
   keys_present: Record<SecretName, boolean>
   /** Where a key goes now, and the server the stored key belongs to. It never goes anywhere else. */
   key_servers: Record<SecretName, { current: string | null; stored: string | null }>
+  /** Who gets the text of a video, and whether the user still has to be told. */
+  ai_receivers: Record<
+    Exclude<ProviderName, 'quick'>,
+    { server: string | null; needs_notice: boolean }
+  >
 }
 
 type DeepPartial<T> = T extends unknown[] ? T : { [K in keyof T]?: DeepPartial<T[K]> }
-export type SettingsPatch = DeepPartial<Omit<Settings, 'keys_present' | 'key_servers'>>
+export type SettingsPatch = DeepPartial<Omit<Settings, 'keys_present' | 'key_servers' | 'ai_receivers'>>
 
 const KEY = ['settings']
 

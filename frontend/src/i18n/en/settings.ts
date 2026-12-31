@@ -185,7 +185,7 @@ const settings: Record<keyof typeof nl, string> = {
   'settings.ai.gemini.help':
     'Understands the content well. Use goes through your Google account. You send along the text of the video.',
   'settings.ai.service.anthropic': 'Anthropic',
-  'settings.ai.service.openai': 'OpenAI, or to the service whose address you enter',
+  'settings.ai.service.openai': 'OpenAI',
   'settings.ai.service.gemini': 'Google',
   'settings.ai.notice.title': 'The text of your video leaves your computer',
   'settings.ai.notice.text':
@@ -234,7 +234,6 @@ const settings: Record<keyof typeof nl, string> = {
     '{model} was not downloaded. Check the name and your internet connection.',
   'settings.ai.key.not_needed':
     'This service runs on your own computer, so it does not need a key.',
-  'settings.ai.service.ollama': 'the computer that runs Ollama',
 
   // What the next analysis uses
   'settings.next.quick': 'The next analysis chooses highlights without AI.',

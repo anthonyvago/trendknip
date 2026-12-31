@@ -9,6 +9,12 @@ import { PendingDialogs } from './PendingDialogs'
 import { makeSource } from './testData'
 import { useStartAnalysis } from './useStartAnalysis'
 
+const settings = {
+  general: { ai_notice_accepted: [] },
+  providers: { anthropic: { model: '', base_url: null } },
+  ai_receivers: { anthropic: { server: 'https://api.anthropic.com', needs_notice: true } },
+}
+
 const source = makeSource({ type: 'youtube', video_id: 'v1', file_state: 'pending' })
 const estimate = {
   duration_s: 60,
@@ -30,7 +36,7 @@ function setup(code: string, answer: Answer = () => undefined) {
     const given = answer(url)
     if (given) return given
     if (url.endsWith('import-estimate')) return Response.json(estimate)
-    if (url === '/api/settings') return Response.json({ general: { ai_notice_accepted: [] } })
+    if (url === '/api/settings') return Response.json(settings)
     return Response.json(url.endsWith('/file') ? source : { id: 'j2' })
   })
   // jsdom has no modal dialogs.

@@ -13,6 +13,7 @@ from .. import config
 from ..addresses import AddressError, check, origin, with_scheme
 from ..discover import planning
 from ..discover.service import feed_service
+from ..providers import needs_notice
 from ..providers.base import is_possible_key
 from .errors import api_error, too_many_topics
 from .schemas import SecretIn
@@ -21,7 +22,7 @@ router = APIRouter(prefix="/api", tags=["settings"])
 
 
 #: Parts of the answer that are not settings, so they are ignored when they come back.
-_READ_ONLY = ("keys_present", "key_servers")
+_READ_ONLY = ("keys_present", "key_servers", "ai_receivers")
 
 
 def _settings_out(settings: config.Settings) -> dict[str, Any]:
@@ -35,6 +36,13 @@ def _settings_out(settings: config.Settings) -> dict[str, Any]:
             for name, server in servers.items()
         },
         "key_servers": servers,
+        "ai_receivers": {
+            name: {
+                "server": settings.receiver(name),
+                "needs_notice": needs_notice(settings, name),
+            }
+            for name in config.AI_PROVIDERS
+        },
     }
 
 

@@ -316,6 +316,8 @@ Without AI the app looks at pace, questions, numbers, and silences. An AI looks 
 3. Paste the key in TrendKnip and click **Save**.
 4. Choose a **Model**.
 
+The notice names the server that gets the text. If you fill in another address, the app shows it again.
+
 ### Using Ollama
 
 1. Choose **AI on your own computer (Ollama)** and click **Get Ollama**.
