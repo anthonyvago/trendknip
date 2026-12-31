@@ -20,7 +20,7 @@ import skia
 from .base import Setting
 from .details import FPS, Details, number_of
 from .figures import Cast
-from .look import HEIGHT, LOOKS, WIDTH, at_time, finish, from_palette
+from .look import HEIGHT, LOOKS, WIDTH, at_time, finish, from_palette, rgb
 from .settings import SETTINGS
 
 
@@ -42,6 +42,7 @@ def make_setting(request: dict[str, Any]) -> Setting:
         np.random.default_rng(number_of("cast", seed)),
         request.get("cast", ()),
         request["details"].get("feeling", ""),
+        [rgb(text) for text in chosen["palette"]["accents"]] if chosen else (),
     )
     rng = np.random.default_rng(number_of("scene", seed, request["scene"], request["variant"]))
     kind = SETTINGS[name]

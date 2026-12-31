@@ -153,6 +153,7 @@ _NOT = frozenset(
         "niemand",
         "niets",
         "zonder",
+        *("nearly", "almost", "bijna"),
     ]
 )
 _TIMES: dict[Time, str] = {

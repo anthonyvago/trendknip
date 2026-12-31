@@ -43,14 +43,19 @@ class Cast:
         rng: np.random.Generator,
         characters: Sequence[dict[str, Any]] = (),
         feeling: str = "",
+        colours: Sequence[Rgb] = (),
     ) -> None:
+        """``colours`` of the look that the user chose, for the clothes of new people."""
+        self._colours = colours
         self._feeling = feeling
         self._rng = rng
         self._chosen = [_dressed(character) for character in characters]
         self._before: Outfit | None = None
 
     def next(self) -> Outfit:
-        who = self._chosen.pop(0) if self._chosen else outfit(self._rng, self._before)
+        who = (
+            self._chosen.pop(0) if self._chosen else outfit(self._rng, self._before, self._colours)
+        )
         self._before = who
         return replace(who, feeling=self._feeling)
 
@@ -74,9 +79,14 @@ HEADS = ("short", "long", "curly", "ponytail", "cap", "beanie", "hood")
 FACES = ("plain", "smile", "smile", "glasses", "freckles")
 
 
-def outfit(rng: np.random.Generator, used: Outfit | None = None) -> Outfit:
+def outfit(
+    rng: np.random.Generator, used: Outfit | None = None, chosen: Sequence[Rgb] = ()
+) -> Outfit:
     """Clothes for one person, clearly different from those of ``used``."""
+    # A look can have a single colour, so lighter and darker ones of it count as well.
     colours = [rgb(text) for text in JACKETS]
+    if chosen:
+        colours = [*chosen, *(mix(c, WHITE, 0.45) for c in chosen), *(c * 0.6 for c in chosen)]
     colours = [c for c in colours if used is None or not np.array_equal(c, used.jacket)]
     first, second = (colours[i] for i in rng.permutation(len(colours))[:2])
     styles = [s for s in HEADS if used is None or s != used.head]
