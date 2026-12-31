@@ -13,6 +13,7 @@ const RATIOS: { value: Ratio; key: 'vertical' | 'square' | 'wide'; shape: string
   { value: '1:1', key: 'square', shape: 'size-8' },
   { value: '16:9', key: 'wide', shape: 'h-[1.4rem] w-10' },
 ]
+const PAUSES = ['keep', 'long', 'all'] as const
 const LOUDNESS = [-12, -14, -16]
 
 export function Export() {
@@ -45,6 +46,18 @@ export function Export() {
                 <span className={`${shape} rounded-sm border-2 border-muted`} />
               </span>
             ),
+          }))}
+        />
+      </Group>
+      <Group title={t('settings.export.pauses')} intro={t('settings.export.pauses.intro')}>
+        <Choices
+          label={t('settings.export.pauses')}
+          value={options.pauses}
+          onChange={(pauses) => save({ export: { pauses } })}
+          options={PAUSES.map((value) => ({
+            value,
+            label: t(`settings.export.pauses.${value}`),
+            help: t(`settings.export.pauses.${value}.help`),
           }))}
         />
       </Group>

@@ -20,6 +20,8 @@ export const makeClip = (id: string, fields: Partial<Clip> = {}): Clip => ({
   ratio: '9:16',
   framing: { mode: 'auto', x: 0.5, y: 0.5 },
   word_edits: {},
+  pauses: 'keep',
+  kept_pauses: [],
   exports: [],
   ...fields,
 })

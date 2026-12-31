@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { request } from './client'
 import { checkYoutubeKey, refreshDiscover } from './discover'
 
+export type PauseStrength = 'keep' | 'long' | 'all'
 export type Ratio = '9:16' | '1:1' | '16:9'
 export type ProviderName = 'quick' | 'anthropic' | 'openai' | 'gemini' | 'ollama'
 export type SecretName = 'anthropic' | 'openai' | 'gemini' | 'youtube_api_key' | 'postiz_api_key'
@@ -28,6 +29,7 @@ export interface Settings {
   export: {
     ratio: Ratio
     caption_style: string
+    pauses: PauseStrength
     loudness_lufs: number
     prefer_hardware_encoder: boolean
     crf: number

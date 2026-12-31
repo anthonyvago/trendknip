@@ -13,6 +13,7 @@ import { CaptionOverlay } from './captions/CaptionOverlay'
 import { captionAt, groupWords, type Frame, type TimedWord } from './captions/layout'
 import { cropAt, dragFraming, RATIOS, roomToMove, type Crop } from './framing'
 import { usePlayback, type Playback } from './playback'
+import { toClip, type Timeline } from './clipTime'
 
 /** Behind audio without a picture, the same as in the export. */
 export const EMPTY_PICTURE = '#14161a'
@@ -38,6 +39,7 @@ export function Player({
   hasVideo,
   clip,
   cropPath,
+  timeline,
   words,
   style,
   onFraming,
@@ -50,6 +52,8 @@ export function Player({
   hasVideo: boolean
   clip: Pick<Clip, 'framing' | 'ratio' | 'caption_position'>
   cropPath: PlacedCropPath | undefined
+  timeline: Timeline
+  /** In the time of the clip. */
   words: readonly TimedWord[]
   style: CaptionStyle | undefined
   onFraming: (framing: Framing) => void
@@ -145,6 +149,7 @@ export function Player({
         {style && (
           <LiveCaption
             playback={playback}
+            timeline={timeline}
             words={words}
             style={style}
             position={clip.caption_position}
@@ -215,12 +220,14 @@ function useDrag(
 
 function LiveCaption({
   playback,
+  timeline,
   words,
   style,
   position,
   frame,
 }: {
   playback: Playback
+  timeline: Timeline
   words: readonly TimedWord[]
   style: CaptionStyle
   position: number | null
@@ -228,17 +235,19 @@ function LiveCaption({
 }) {
   const groups = useMemo(() => groupWords(words, style.words_per_line), [words, style])
   // Only the karaoke animation changes with every frame, the others per word.
-  usePlayback(playback, ({ time }) => {
+  usePlayback(playback, (state) => {
+    const time = toClip(timeline, state.time)
     const caption = captionAt(groups, time)
     if (!caption) return ''
     return style.animation === 'karaoke' ? time : `${caption.group[0]!.index} ${caption.active}`
   })
-  const caption = captionAt(groups, playback.time)
+  const time = toClip(timeline, playback.time)
+  const caption = captionAt(groups, time)
   if (!caption) return null
   return (
     <CaptionOverlay
       caption={caption}
-      time={playback.time}
+      time={time}
       style={style}
       position={position}
       frame={frame}

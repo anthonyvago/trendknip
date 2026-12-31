@@ -6,6 +6,7 @@ import {
   useClipWords,
   useCropPath,
   useJobMedia,
+  usePauses,
   type Clip,
   type ClipEdits,
 } from '../../api/clips'
@@ -16,6 +17,7 @@ import { useI18n } from '../../i18n'
 import { CaptionSettings } from './CaptionSettings'
 import { Analyses } from '../projects/Analyses'
 import { Credit } from '../projects/Credit'
+import { lengthOf } from './clipTime'
 import { ClipActions } from './ClipActions'
 import { ClipList } from './ClipList'
 import { saveStatus, type EditState } from './edits'
@@ -23,6 +25,8 @@ import type { EditorStore } from './editorStore'
 import { cropAt, manualFrom } from './framing'
 import { FramingSettings } from './FramingSettings'
 import { Icon } from './icons'
+import { removedPauses } from './pauses'
+import { PauseSettings } from './PauseSettings'
 import { Playback } from './playback'
 import { MissingVideo } from './MissingVideo'
 import { Player } from './Player'
@@ -36,6 +40,7 @@ import { captionWords, moveEdge, timesOf, wordAt, type Range } from './words'
 
 const SEEK_STEP_S = 1
 const NO_WORDS: never[] = []
+const NO_PAUSES: never[] = []
 
 export function Editor({ job }: { job: Job }) {
   const { t } = useI18n()
@@ -171,9 +176,17 @@ function ClipEditor({
     () => ({ start_word: clip.start_word, end_word: clip.end_word }),
     [clip.start_word, clip.end_word],
   )
+  const pauses = usePauses(job.id)
+  const { pauses: strength, kept_pauses } = clip
+  const cutsIn = useCallback(
+    (within: Range) =>
+      removedPauses(pauses.data ?? NO_PAUSES, within, { pauses: strength, kept_pauses }),
+    [pauses.data, strength, kept_pauses],
+  )
+  const timeline = useMemo(() => ({ start, end, cuts: cutsIn(range) }), [start, end, cutsIn, range])
   const spoken = useMemo(
-    () => captionWords(words, { ...range, word_edits: clip.word_edits }),
-    [words, range, clip.word_edits],
+    () => captionWords(words, { ...range, word_edits: clip.word_edits }, timeline),
+    [words, range, clip.word_edits, timeline],
   )
   const source = useMemo(
     () => ({ width: job.source?.width || 1920, height: job.source?.height || 1080 }),
@@ -187,7 +200,7 @@ function ClipEditor({
   const setWordEdits = useCallback((word_edits: Clip['word_edits']) => edit({ word_edits }), [edit])
   const trim = useCallback((next: Range) => edit({ ...next }), [edit])
 
-  useEffect(() => playback.setRange(start, end), [playback, start, end])
+  useEffect(() => playback.setTimeline(timeline), [playback, timeline])
   // Another clip starts at its beginning. A trim of the same clip leaves the position alone.
   useEffect(() => {
     playback.pause()
@@ -223,7 +236,7 @@ function ClipEditor({
   const saveError = Object.values(state.errors)[0]
   // The list shows the length of the clip as it is now, also before it is saved.
   const listed = clips.map((other) =>
-    other.id === clip.id ? { ...clip, duration_s: end - start } : other,
+    other.id === clip.id ? { ...clip, duration_s: lengthOf(timeline) } : other,
   )
 
   return (
@@ -249,8 +262,8 @@ function ClipEditor({
             <Button onClick={() => void store.saveNow()}>{t('editor.save.retry')}</Button>
           </ErrorNote>
         )}
-        <ErrorNote error={transcript.error ?? styles.error}>
-          <Button onClick={() => void Promise.all([transcript.refetch(), styles.refetch()])}>
+        <ErrorNote error={transcript.error ?? styles.error ?? pauses.error}>
+          <Button onClick={() => void Promise.all([transcript.refetch(), styles.refetch(), pauses.refetch()])}>
             {t('projects.reload')}
           </Button>
         </ErrorNote>
@@ -273,13 +286,14 @@ function ClipEditor({
               hasVideo={hasVideo}
               clip={clip}
               cropPath={cropPath.data}
+              timeline={timeline}
               words={spoken}
               style={styles.data?.find(({ id }) => id === clip.caption_style)}
               onFraming={(framing) => edit({ framing }, true)}
             />
           )}
         </div>
-        <Transport playback={playback} start={start} end={end} />
+        <Transport playback={playback} timeline={timeline} />
         <div className="px-3">
           <Timeline
             playback={playback}
@@ -288,6 +302,7 @@ function ClipEditor({
             start={start}
             end={end}
             duration={job.source?.duration_s ?? end}
+            cutsIn={cutsIn}
             onTrim={trim}
           />
         </div>
@@ -310,6 +325,14 @@ function ClipEditor({
             position={clip.caption_position}
             onStyle={(caption_style) => edit({ caption_style })}
             onPosition={(caption_position) => edit({ caption_position }, true)}
+          />
+          <PauseSettings
+            clip={clip}
+            range={range}
+            pauses={pauses.data ?? NO_PAUSES}
+            words={words}
+            playback={playback}
+            onChange={edit}
           />
           {hasVideo && (
             <FramingSettings
