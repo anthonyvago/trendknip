@@ -4,6 +4,7 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useVersion } from '../api/system'
 import { DropZone } from '../features/projects/DropZone'
 import { FinishedBadge, FinishedNote, useFinishedWork } from '../features/projects/FinishedWork'
+import { RunningWork } from '../features/projects/RunningWork'
 import { useI18n, type MessageKey } from '../i18n'
 
 const ITEMS: { to: string; label: MessageKey }[] = [
@@ -50,6 +51,7 @@ export function Layout() {
               {to === '/projects' && <FinishedBadge work={work} />}
             </NavLink>
           ))}
+          <RunningWork />
           {version && (
             <Link
               to="/settings/updates"
