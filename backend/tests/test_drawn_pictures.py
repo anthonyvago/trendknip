@@ -74,7 +74,7 @@ def test_everything_on_the_lists_can_be_drawn() -> None:
     """And looks different, so no word of the writer does nothing."""
     places = [staged(place=place) for place in get_args(Place)]
     kinds = [staged(things=[{"kind": kind}]) for kind in get_args(Kind)]
-    actions = [staged(action=a, things=[{"kind": "key"}]) for a in get_args(Action)]
+    actions = [staged(1.2, action=a, things=[{"kind": "letter"}]) for a in get_args(Action)]
     shots = [staged(1.0, shot=shot) for shot in get_args(Shot)]
     times = [staged(time=time) for time in get_args(Time)]
     people = [staged(who=who) for who in get_args(Who)]
