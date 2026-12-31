@@ -1,4 +1,4 @@
-"""Import with yt-dlp, against an imitation and against a local server.
+"""Import with yt-dlp from the feed, against an imitation. See also test_links.py.
 
 Nothing here contacts YouTube.
 """
@@ -7,13 +7,10 @@ from __future__ import annotations
 
 import asyncio
 import errno
-import functools
-import http.server
 import io
 import json
 import re
 import subprocess
-import threading
 import time
 from collections.abc import Iterator
 from dataclasses import replace
@@ -246,7 +243,12 @@ class TestPermission:
     async def test_no_download_without_rights(self, calls: Path) -> None:
         source = store.create_source(
             Source(
-                id=new_id(), type="youtube", path="", video_id="good-video1", file_state="pending"
+                id=new_id(),
+                type="youtube",
+                path="",
+                url=rights.video_url("good-video1"),
+                video_id="good-video1",
+                file_state="pending",
             )
         )
 
@@ -284,7 +286,7 @@ class TestOptions:
     checking that it does not log in, pretend, or try again.
     """
 
-    REQUEST = {"folder": "/media/x", "ffmpeg_dir": "/ffmpeg", "deno": "/deno"}
+    REQUEST = {"folder": "/media/x", "ffmpeg_dir": "/ffmpeg", "deno": "/deno", "website": False}
 
     def options(self) -> dict:
         return ytdlp_worker.options(self.REQUEST, lambda _: None)
@@ -293,6 +295,7 @@ class TestOptions:
         assert set(self.options()) == {
             "allowed_extractors",
             "cachedir",
+            "external_downloader",
             "extractor_args",
             "extractor_retries",
             "ffmpeg_location",
@@ -365,6 +368,7 @@ class TestOptions:
         from yt_dlp.globals import plugin_ies
 
         request = {"folder": str(tmp_path), "ffmpeg_dir": "", "deno": ytdlp_engine.find_deno_bin()}
+        request["website"] = False
         with YoutubeDL(ytdlp_worker.options(request, lambda _: None)) as ydl:
             ydl.add_info_extractor(ytdlp_worker.one_attempt())
             assert list(ydl._ies) == ["Youtube"]
@@ -538,61 +542,12 @@ def test_the_short_side_is_at_most_1080(sizes: list, expected: str, tmp_path: Pa
         "webpage_url": "http://x",
         "formats": [*formats, sound | {"acodec": "mp4a.40.2", "abr": 128}],
     }
-    request = {"folder": str(tmp_path), "ffmpeg_dir": "", "deno": ""}
+    request = {"folder": str(tmp_path), "ffmpeg_dir": "", "deno": "", "website": False}
     with YoutubeDL(ytdlp_worker.options(request, lambda _: None)) as ydl:
         chosen = ydl.process_ie_result(info, download=False)
 
     picture, _ = chosen["requested_formats"]
     assert (f"{picture['width']}x{picture['height']}", picture["vcodec"][:4]) == (expected, "avc1")
-
-
-class LocalServer(http.server.SimpleHTTPRequestHandler):
-    def log_message(self, *args: object) -> None: ...
-
-
-@pytest.fixture
-def local_site(tmp_path: Path) -> Iterator[str]:
-    folder = tmp_path / "site"
-    folder.mkdir()
-    make_video(folder / "good-video1.mp4", size="320x180", duration_s=2)
-    server = http.server.ThreadingHTTPServer(
-        ("127.0.0.1", 0), functools.partial(LocalServer, directory=str(folder))
-    )
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    yield f"http://127.0.0.1:{server.server_port}"
-    server.shutdown()
-
-
-class TestRealYtDlp:
-    @pytest.fixture(autouse=True)
-    def generic(self, initialised_db: int, monkeypatch: pytest.MonkeyPatch, local_site: str):
-        script = Path(__file__).with_name("generic_ytdlp_worker.py")
-        command = ytdlp_engine._command()
-        monkeypatch.setattr(
-            ytdlp_engine, "_command", lambda: [*command[:-1], str(script), command[-1]]
-        )
-        monkeypatch.setattr(rights, "video_url", lambda name: f"{local_site}/{name}.mp4")
-        monkeypatch.setenv("NO_PROXY", "127.0.0.1")
-        monkeypatch.setenv("no_proxy", "127.0.0.1")
-        enable_youtube_import()
-
-    async def test_download_from_a_local_server(self) -> None:
-        source = new_source()
-
-        result = await fetch(source)
-
-        assert result.file_state == "present"
-        assert (result.width, result.height) == (320, 180)
-        assert media(source) == ["source.mp4", "thumbnail.jpg"]
-
-    async def test_missing_video(self) -> None:
-        source = new_source("missing-001")
-
-        with pytest.raises(ImportFailed) as error:
-            await fetch(source)
-
-        assert error.value.code == "download_failed"
-        assert media(source) == []
 
 
 class TestJob:
@@ -735,6 +690,7 @@ async def test_worker_stops_when_the_app_is_gone(calls: Path, tmp_path: Path) ->
         "ffmpeg_dir": "",
         "deno": "",
         "url": "https://www.youtube.com/watch?v=slow-video1",
+        "website": False,
         "video_id": "slow-video1",
         "large_bytes": 1e12,
         "large_duration_s": 1e6,

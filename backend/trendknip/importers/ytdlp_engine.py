@@ -24,6 +24,10 @@ WORKER = Path(__file__).with_name("ytdlp_worker.py")
 #: download at a time and no update during a download.
 in_use = threading.Lock()
 
+#: Held while yt-dlp looks up a pasted link. That may happen during a download, but
+#: not while yt-dlp is replaced.
+looking_up = threading.Lock()
+
 
 class WorkerError(RuntimeError):
     """yt-dlp stopped with a reason. ``code`` is explained in docs/API.md."""
@@ -59,6 +63,7 @@ async def run_worker(
         "ffmpeg_dir": str(Path(ffmpeg.ffmpeg_path()).parent),
         "deno": find_deno_bin(),
     }
+    request.setdefault("website", True)
     process = await asyncio.create_subprocess_exec(
         *_command(),
         stdin=asyncio.subprocess.PIPE,

@@ -19,7 +19,17 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from .. import files, paths
-from .migrations import base, clips, crashes, discover, exports, original_cut, publish, rights
+from .migrations import (
+    base,
+    clips,
+    crashes,
+    discover,
+    exports,
+    links,
+    original_cut,
+    publish,
+    rights,
+)
 
 log = logging.getLogger(__name__)
 
@@ -34,6 +44,7 @@ MIGRATIONS: list[str] = [
     rights.SQL,
     publish.SQL,
     original_cut.SQL,
+    links.SQL,
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -46,6 +57,7 @@ Changes = Iterable[tuple[str, Iterable[str]]]
 NOT_IN_BACKUPS: Changes = (
     (discover.SQL, discover.REMOVE_API_DATA),
     (clips.SQL, clips.REMOVE_API_DATA),
+    (links.SQL, links.REMOVE_DETAILS),
 )
 
 
