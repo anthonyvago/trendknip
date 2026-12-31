@@ -575,7 +575,7 @@ A clip plays tighter without its long silences. By default new clips lose the lo
   - a silence shorter than 1 second runs from word to word, with at most 0.4 seconds to each. A rest between two bursts of laughter is not a pause;
   - at most 2 minutes between the two words.
 - **When in doubt, it stays:** laughter and music that can be heard above the background noise stay. Two limits remain. A sound that is about as soft as the background noise can disappear with the pause. And in a recording with loud hum, above roughly 25 dB below the speech, pauses can stay.
-- **When it is measured:** the first time a clip needs it, from the sound that the analysis keeps. So it works for older projects without a new transcription. Without that sound the app removes nothing.
+- **When it is measured:** the first time a clip needs it, from the sound that the analysis keeps. So it works for older projects without a new transcription. The result is saved, and stays in use after the clean-up of 7.2 and after an update: a finished clip never changes because the sound is gone. Without the sound and without a saved result the app removes nothing.
 - **What stays of a pause:** 0.18 seconds after the last word and 0.12 seconds before the next, like a normal breath.
 - **Exceptions:** the user sees how many seconds disappear, can listen to every pause, and can keep a single one.
 - **Range:** the start and end of the clip stay where they are. Trimming keeps working on words.
