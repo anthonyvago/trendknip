@@ -31,6 +31,7 @@ from ..create.model import (
     Video,
 )
 from ..create.pictures.registry import sources
+from ..create.shows import Shows
 from ..create.understand import understand
 from ..create.unsuitable import is_unsuitable
 from ..create.voices import registry as voices
@@ -70,6 +71,7 @@ class SceneOut(BaseModel):
     id: str
     text: str
     wish: str
+    shows: Shows | None
     picture: PictureOut | None
     start_s: float | None
     end_s: float | None
@@ -553,6 +555,7 @@ class SceneIn(BaseModel):
     id: str | None = Field(default=None, max_length=40)
     text: str = Field(min_length=1, max_length=300)
     wish: str = Field(default="", max_length=300)
+    shows: Shows | None = None
 
 
 class VideoIn(BaseModel):
@@ -588,8 +591,7 @@ def _change_video(video: Video, payload: VideoIn) -> None:
     if payload.scenes is not None:
         known = {scene.id: scene for scene in before.scenes}
         story.scenes = [_scene(given, known) for given in payload.scenes]
-        looks = [(s.text, s.wish) for s in story.scenes]
-        if looks != [(s.text, s.wish) for s in before.scenes]:
+        if [_visible(scene) for scene in story.scenes] != [_visible(s) for s in before.scenes]:
             story.own = True
             outdated = outdated or video.status == "done"
     if is_unsuitable(f"{story.title} {story.description} {story.text}"):
@@ -602,21 +604,27 @@ def _change_video(video: Video, payload: VideoIn) -> None:
         )
 
 
+def _visible(scene: Scene) -> tuple[object, ...]:
+    return scene.text, scene.wish, scene.shows
+
+
 def _scene(given: SceneIn, known: dict[str, Scene]) -> Scene:
     earlier = known.pop(given.id, None) if given.id else None
-    text = stories.spoken(given.text)
+    text, wish, seen = stories.spoken(given.text), given.wish.strip(), given.shows
     if not text:
         raise api_error(422, "story_unusable", "A scene has no text that can be said.")
     if earlier is None:
-        return Scene(id=new_id(), text=text, wish=given.wish.strip())
-    keeps = earlier.picture and (earlier.picture.chosen or earlier.wish == given.wish.strip())
-    return earlier.model_copy(
-        update={
-            "text": text,
-            "wish": given.wish.strip(),
-            "picture": earlier.picture if keeps else None,
-        }
-    )
+        return Scene(id=new_id(), text=text, wish=wish, shows=seen)
+    if wish == earlier.wish:
+        if text != earlier.text and seen in (None, earlier.shows):
+            wish, seen = "", None  # what was drawn belonged to the earlier text
+        else:
+            seen = seen or earlier.shows
+    scene = earlier.model_copy(update={"text": text, "wish": wish, "shows": seen})
+    chosen = earlier.picture is not None and earlier.picture.chosen
+    if not chosen and _visible(scene) != _visible(earlier):
+        scene.picture = None
+    return scene
 
 
 @router.post("/api/create/{creation_id}/videos/{video_id}/voice")

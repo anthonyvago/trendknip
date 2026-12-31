@@ -43,12 +43,26 @@ export interface Picture {
   thumbnail_url: string | null
 }
 
+/** Words from the lists in `backend/trendknip/create/shows.py`. */
+export interface Shows {
+  place: string
+  /** At most two. `word` is on a sign. */
+  things: { kind: string; colour: string | null; word: string }[]
+  /** `one` is the main character. */
+  who: 'nobody' | 'one' | 'two' | 'group'
+  action: string
+  time: 'day' | 'evening' | 'night' | null
+  shot: 'wide' | 'close' | 'behind' | 'low' | null
+}
+
 export interface Scene {
   id: string
   /** What is said. */
   text: string
   /** What the picture should show, in English. */
   wish: string
+  /** What the app draws. Null: it follows from the text. */
+  shows: Shows | null
   picture: Picture | null
   start_s: number | null
   end_s: number | null
