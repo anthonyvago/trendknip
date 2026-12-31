@@ -12,6 +12,7 @@ const word = (page: Page, text: string) =>
     .getByRole('button', { name: text, exact: true })
     .first()
 test.beforeEach(async ({ page }) => {
+  await stayOnClip(page)
   await openProject(page, 'Podcast aflevering 12')
   await page.getByRole('list', { name: 'Clips, de beste eerst' }).getByRole('button').nth(2).click()
   await unfold(page, 'Pauzes')
@@ -80,10 +81,12 @@ test('skips the pause while playing, with the right caption', async ({ page }) =
 
 test('exports the clip without its pauses, and says when it changed again', async ({ page }) => {
   test.setTimeout(240_000)
-  await stayOnClip(page)
   // A clip that no other test approves.
   await openProject(page, 'Ondernemen zonder investeerder')
-  await page.getByRole('list', { name: 'Clips, de beste eerst' }).getByRole('button').nth(1).click()
+  const second = page.getByRole('list', { name: 'Clips, de beste eerst' }).getByRole('button').nth(1)
+  await second.click()
+  // On a busy computer the clip before it can still be open.
+  await expect(second).toHaveAttribute('aria-current', 'true')
   await unfold(page, 'Pauzes')
   await settings(page).getByText('Alle weg').click()
   await page.getByRole('button', { name: 'Goedkeuren' }).click()
