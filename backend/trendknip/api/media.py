@@ -20,11 +20,12 @@ from ..db.models import Source
 from ..jobs.previews import make_thumbnail, previews
 from ..security import Security
 from .errors import api_error
+from .schemas import SourceOut
 
 router = APIRouter(tags=["media"])
 
 
-def thumbnail_url(security: Security, source: Source) -> str | None:
+def thumbnail_url(security: Security, source: Source | SourceOut) -> str | None:
     """The signed path of a still from the video. None without a picture."""
     # The still stays when the video itself has been cleaned up.
     if source.has_video and source.file_state != "pending":

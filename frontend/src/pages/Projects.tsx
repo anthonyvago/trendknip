@@ -1,11 +1,13 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 
 import { pickFile } from '../api/bridge'
-import { useJobs, useSources, VIDEO_EXTENSIONS, type Source } from '../api/projects'
+import { useJobs, useSources, VIDEO_EXTENSIONS, type Job, type Source } from '../api/projects'
+import { useRememberedScroll } from '../app/useRememberedScroll'
 import { Button, Dialog, EmptyState, ErrorNote, PageHeader, ProgressBar } from '../components/ui'
 import { DeleteProject } from '../features/projects/DeleteProject'
 import { DropZone } from '../features/projects/DropZone'
+import { FindAgain } from '../features/projects/FindAgain'
 import { ProjectRow } from '../features/projects/ProjectRow'
 import { StartAnalysis } from '../features/projects/StartAnalysis'
 import { ADD_VIDEO, useAddVideos } from '../features/projects/useAddVideos'
@@ -17,7 +19,10 @@ export function Projects() {
   const sources = useSources()
   const jobs = useJobs()
   const [starting, setStarting] = useState<Source | null>(null)
+  const [again, setAgain] = useState<Source | null>(null)
   const [deleting, setDeleting] = useState<Source | null>(null)
+  const list = useRef<HTMLUListElement>(null)
+  useRememberedScroll('projects', list, Boolean(sources.data && jobs.data))
   const { add, adding, failure } = useAddVideos((added) => {
     if (added.length === 1) setStarting(added[0]!)
   })
@@ -35,8 +40,14 @@ export function Projects() {
     void choose()
   })
 
-  // Newest first, so the first match is the latest analysis.
-  const jobOf = (source: Source) => jobs.data?.find((job) => job.source_id === source.id)
+  // Newest first, so the first of each is the latest analysis.
+  const jobsOf = useMemo(() => {
+    const perSource = new Map<string, Job[]>()
+    for (const job of jobs.data ?? []) {
+      perSource.set(job.source_id, [...(perSource.get(job.source_id) ?? []), job])
+    }
+    return (source: Source) => perSource.get(source.id) ?? []
+  }, [jobs.data])
   const addButton = (
     <Button variant="primary" busy={adding !== null} onClick={() => void choose()}>
       {t('projects.add')}
@@ -71,14 +82,20 @@ export function Projects() {
             {addButton}
           </EmptyState>
         )}
+        {sources.data && sources.data.length > 0 && (
+          <p className="-mb-3 text-sm text-muted">
+            {t('projects.count', { count: sources.data.length })}
+          </p>
+        )}
         {sources.data && jobs.data && (
-          <ul className="grid gap-3">
+          <ul ref={list} className="grid gap-3" aria-label={t('projects.list')}>
             {sources.data.map((source) => (
               <ProjectRow
                 key={source.id}
                 source={source}
-                job={jobOf(source)}
+                jobs={jobsOf(source)}
                 onStart={() => setStarting(source)}
+                onAgain={() => setAgain(source)}
                 onDelete={() => setDeleting(source)}
               />
             ))}
@@ -93,10 +110,11 @@ export function Projects() {
           />
         </Dialog>
       )}
+      {again && <FindAgain source={again} onClose={() => setAgain(null)} />}
       {deleting && (
         <DeleteProject
           source={deleting}
-          clipCount={jobOf(deleting)?.clip_count ?? 0}
+          clipCount={jobsOf(deleting).reduce((sum, job) => sum + job.clip_count, 0)}
           onClose={() => setDeleting(null)}
         />
       )}

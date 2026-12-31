@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 
+import { FinishedBadge, FinishedNote, useFinishedWork } from '../features/projects/FinishedWork'
 import { UpdateBadge } from '../features/updates/AppUpdate'
 import { useI18n, type MessageKey } from '../i18n'
 
@@ -15,6 +16,7 @@ const ITEMS: { to: string; label: MessageKey }[] = [
 export function Layout() {
   const { t } = useI18n()
   const { pathname } = useLocation()
+  const work = useFinishedWork()
   const main = useRef<HTMLElement>(null)
 
   // The link that opened a screen may be gone. Continue in the new screen then,
@@ -42,9 +44,14 @@ export function Layout() {
             className={`nav-link ${to === '/settings' ? 'mt-auto max-[44rem]:mt-0 max-[44rem]:ml-auto' : ''}`}
           >
             {t(label)}
+            {to === '/projects' && <FinishedBadge work={work} />}
             {to === '/settings' && <UpdateBadge />}
           </NavLink>
         ))}
+        <FinishedNote
+          work={work}
+          className="mt-2 max-[44rem]:fixed max-[44rem]:inset-x-3 max-[44rem]:bottom-3 max-[44rem]:z-10"
+        />
       </nav>
       <main ref={main} tabIndex={-1} className="min-w-0 overflow-y-auto outline-none!">
         <Outlet />

@@ -124,7 +124,7 @@ class JobQueue:
     def status(self) -> QueueStatus:
         return QueueStatus(
             running_job_id=self._running_job_id,
-            queued=len(store.list_jobs(limit=1000, status="queued")),
+            queued=len(store.list_jobs(status="queued")),
         )
 
     # -- worker ------------------------------------------------------------
@@ -152,7 +152,7 @@ class JobQueue:
 
     def _requeue_after_crash(self) -> None:
         """Deal with jobs that were running when the app stopped without warning."""
-        for job in store.list_jobs(limit=1000, status="running"):
+        for job in store.list_jobs(status="running"):
             crashes = job.crashes + 1
             if crashes < MAX_CRASHES:
                 log.warning("Job %s was running at a crash; it continues.", job.id)

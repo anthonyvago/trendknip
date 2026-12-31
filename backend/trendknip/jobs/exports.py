@@ -63,6 +63,8 @@ class ExportTask:
     progress: float = 0.0
     error_code: str | None = None
     export: Export | None = None
+    #: Part of sending a post, which reports on its own.
+    for_post: bool = False
     cancel_requested: threading.Event = field(default_factory=threading.Event)
     ended: threading.Event = field(default_factory=threading.Event)
 
@@ -94,7 +96,7 @@ class ExportQueue:
 
     # -- control -----------------------------------------------------------
 
-    def submit(self, clip: Clip) -> ExportTask:
+    def submit(self, clip: Clip, *, for_post: bool = False) -> ExportTask:
         """Queue an export of the clip as it is saved now.
 
         Asking twice for the same thing gives the task that is already waiting.
@@ -103,10 +105,11 @@ class ExportQueue:
         with self._lock:
             for task in self._tasks.values():
                 if task.status in ACTIVE and task.order == order:
+                    task.for_post = task.for_post and for_post
                     return task
             if self._executor is None:
                 raise RuntimeError("The export queue is not running.")
-            task = ExportTask(order)
+            task = ExportTask(order, for_post=for_post)
             self._tasks[task.id] = task
             self._forget_old()
             self._executor.submit(self._run, task)
@@ -306,7 +309,7 @@ def render_clip(clip_id: str) -> Export:
     clip = store.get_clip(clip_id)
     if clip is None:
         raise MediaMissing("The clip is gone.")
-    task = exports.submit(clip)
+    task = exports.submit(clip, for_post=True)
     task.ended.wait()
     if task.export is not None:
         return task.export

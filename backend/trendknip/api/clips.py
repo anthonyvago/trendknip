@@ -110,7 +110,8 @@ def _patch(clip_id: str, patch: ClipPatchIn) -> ClipOut:
 
         if given & {"caption_style", "caption_position", "ratio", "framing", "word_edits"}:
             store.upsert_clip_edit(edit)
-        title = captions.clean_text(patch.title) if patch.title is not None else None
+        # A clip without a title would be a blank line everywhere, so an empty one changes nothing.
+        title = captions.clean_text(patch.title or "") or None
         store.update_clip(clip_id, title=title, status=patch.status, **clip_changes)
         return _clip_out(_get(clip_id))
 

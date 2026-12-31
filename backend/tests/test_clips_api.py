@@ -292,6 +292,11 @@ class TestIsCurrent:
 
 
 @pytest.mark.slow
+def test_an_empty_title_changes_nothing(client: TestClient, clip: str) -> None:
+    patch(client, clip, title="Een titel")
+    assert patch(client, clip, title="  ", status="kept")["title"] == "Een titel"
+
+
 class TestExport:
     def finish(self, client: TestClient, task: dict[str, Any], *wanted: str) -> dict[str, Any]:
         for _ in range(600):

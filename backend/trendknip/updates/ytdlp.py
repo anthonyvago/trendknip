@@ -202,7 +202,7 @@ def start(action: Action) -> None:
         if action == "rollback" and status()["previous"] is None:
             raise UpdateFailed("no_previous_version", "There is no previous version.")
         if action != "check" and (
-            store.list_jobs(limit=1, status="running") or not in_use.acquire(blocking=False)
+            store.list_jobs(status="running") or not in_use.acquire(blocking=False)
         ):
             raise UpdateFailed("busy", "A video is being processed.")
         _activity = "checking" if action == "check" else "installing"

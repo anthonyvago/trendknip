@@ -47,7 +47,11 @@ class SourceOut(BaseModel):
 
     @classmethod
     def of(cls, source: models.Source) -> SourceOut:
-        return cls.model_validate({**vars(source), "rights": rights_store.get(source.id)})
+        return cls.with_rights(source, rights_store.get(source.id))
+
+    @classmethod
+    def with_rights(cls, source: models.Source, rights: rights_store.Rights | None) -> SourceOut:
+        return cls.model_validate({**vars(source), "rights": rights})
 
 
 class TranscriptWordOut(BaseModel):
@@ -87,6 +91,9 @@ def _shows_clip(task: ExportTask) -> bool:
 class ExportTaskOut(BaseModel):
     id: str
     clip_id: str
+    clip_title: str
+    job_id: str
+    for_post: bool
     status: str
     progress: float
     error_code: str | None
@@ -97,6 +104,9 @@ class ExportTaskOut(BaseModel):
         return cls(
             id=task.id,
             clip_id=task.order.clip.id,
+            clip_title=task.order.clip.title,
+            job_id=task.order.clip.job_id,
+            for_post=task.for_post,
             status=task.status,
             progress=round(task.progress, 3),
             error_code=task.error_code,
