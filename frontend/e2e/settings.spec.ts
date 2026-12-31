@@ -341,7 +341,7 @@ test('a choice does not jump back when the computer is slow', async ({ page }) =
     if (!saves) await page.waitForTimeout(800)
     await route.fulfill({ response })
   })
-  const ollama = page.getByRole('radio', { name: 'AI op je eigen computer (Ollama)' })
+  const ollama = page.getByRole('radio', { name: 'Je eigen AI, thuis (Ollama)' })
   await ollama.click()
   await saved(page)
   await page.waitForTimeout(1000)
@@ -351,21 +351,29 @@ test('a choice does not jump back when the computer is slow', async ({ page }) =
   await saved(page)
 })
 
-test('an address outside the own network asks for the notice after all', async ({ page }) => {
+test('an address outside the own network asks for the notice after all', async ({
+  page,
+  request,
+}) => {
+  const { providers } = await callApi<{ providers: { ollama: { base_url: string } } }>(
+    request,
+    'GET',
+    '/settings',
+  )
   await open(page, 'ai')
-  await page.getByRole('radio', { name: 'AI op je eigen computer (Ollama)' }).check()
-  await page.getByText('Ollama draait ergens anders').click()
+  await page.getByRole('radio', { name: 'Je eigen AI, thuis (Ollama)' }).check()
+  await page.getByRole('radio', { name: 'Op een andere computer in mijn netwerk' }).check()
   const address = page.getByLabel('Adres')
-  const own = await address.inputValue()
   await address.fill('https://ollama.invalid')
   await address.press('Enter')
   await expect(page.getByText('Lees eerst wat er naar deze AI gaat.')).toBeVisible()
   await page.getByRole('button', { name: 'Lees wat er naar buiten gaat' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Annuleren' }).click()
-  await address.fill(own)
-  await address.press('Enter')
+  await page.getByRole('radio', { name: 'Op deze computer' }).check()
   await expect(page.getByText('Lees eerst wat er naar deze AI gaat.')).toHaveCount(0)
   await page.getByRole('radio', { name: 'Zonder AI' }).check()
+  await saved(page)
+  await saveSettings(request, { providers: { ollama: providers.ollama } })
 })
 
 test('the notice names the server, and another server asks again', async ({ page, request }) => {
@@ -410,7 +418,7 @@ test('the notice names the server, and another server asks again', async ({ page
 
 test('an Ollama model can be downloaded, but not one in the cloud', async ({ page }) => {
   await open(page, 'ai')
-  await page.getByRole('radio', { name: 'AI op je eigen computer (Ollama)' }).check()
+  await page.getByRole('radio', { name: 'Je eigen AI, thuis (Ollama)' }).check()
   const model = page.getByLabel('Model', { exact: true })
   await expect(model.getByRole('option')).toHaveText(['Kies een model', 'klein:1b'])
 
@@ -427,7 +435,7 @@ test('an Ollama model can be downloaded, but not one in the cloud', async ({ pag
   await download.click()
   await expect(page.getByRole('progressbar')).toBeVisible()
   await expect(model).toHaveValue('voorbeeld:7b')
-  await expect(page.getByText('(Ollama) met het model voorbeeld:7b.')).toBeVisible()
+  await expect(page.getByText('Ollama met het model voorbeeld:7b.')).toBeVisible()
   await page.getByRole('radio', { name: 'Zonder AI' }).check()
 })
 

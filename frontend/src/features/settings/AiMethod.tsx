@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-import { useAiProviders, useRefreshAiProviders, type AiProvider } from '../../api/ai'
+import { useAiProvider, useRefreshAiProviders, type AiProvider } from '../../api/ai'
 import type { ProviderName } from '../../api/settings'
 import { Button, ErrorNote, Field, Select } from '../../components/ui'
 import { hasMessage, useI18n, type MessageKey } from '../../i18n'
@@ -9,6 +9,7 @@ import { Choices, LinkButton, More, TextSetting, type Choice } from './fields'
 import { LINKS } from './links'
 import { NextAi } from './NextAnalysis'
 import { OllamaDownload } from './OllamaDownload'
+import { OllamaPlace } from './OllamaPlace'
 import { useSave } from './save'
 import { SecretField } from './SecretField'
 import { checkAddress } from './validate'
@@ -67,9 +68,9 @@ export function AiMethod() {
 function ProviderSetup({ name }: { name: Exclude<ProviderName, 'quick'> }) {
   const { t } = useI18n()
   const { settings, save } = useSave()
-  const providers = useAiProviders()
+  const status = useAiProvider(name)
   const refresh = useRefreshAiProviders()
-  const provider = providers.data?.find((item) => item.name === name)
+  const provider = status.data
   const saved = settings.providers[name] ?? { model: '', base_url: null }
 
   return (
@@ -95,13 +96,21 @@ function ProviderSetup({ name }: { name: Exclude<ProviderName, 'quick'> }) {
         </div>
       )}
 
-      <ErrorNote error={providers.error} />
-      <ProviderStatus
-        name={name}
-        provider={provider}
-        loading={providers.isFetching}
-        onRetry={() => void refresh()}
-      />
+      <ErrorNote error={status.error} />
+      {name === 'ollama' ? (
+        <OllamaPlace
+          provider={provider}
+          loading={status.isFetching}
+          onRetry={() => void refresh()}
+        />
+      ) : (
+        <ProviderStatus
+          name={name}
+          provider={provider}
+          loading={status.isFetching}
+          onRetry={() => void refresh()}
+        />
+      )}
 
       {provider?.available && (
         <ModelSelect
@@ -118,15 +127,15 @@ function ProviderSetup({ name }: { name: Exclude<ProviderName, 'quick'> }) {
         />
       )}
 
-      {(name === 'openai' || name === 'ollama') && (
-        <More label={t(`settings.ai.address.${name}`)}>
+      {name === 'openai' && (
+        <More label={t('settings.ai.address.openai')}>
           <TextSetting
             label={t('settings.address')}
-            help={t(`settings.ai.address.${name}.help`)}
+            help={t('settings.ai.address.openai.help')}
             value={saved.base_url ?? ''}
-            // Empty means OpenAI itself. Ollama always needs an address.
-            check={(text) => (name === 'openai' && !text ? null : checkAddress(text))}
-            onSave={(address) => save({ providers: { [name]: { base_url: address || null } } })}
+            // Empty means OpenAI itself.
+            check={(text) => (text ? checkAddress(text) : null)}
+            onSave={(address) => save({ providers: { openai: { base_url: address || null } } })}
             inputMode="url"
             spellCheck={false}
           />
@@ -166,9 +175,6 @@ function ProviderStatus({
     <div className="grid gap-3 text-sm">
       <p className="text-bad">{t(message)}</p>
       <div className="flex flex-wrap gap-2">
-        {name === 'ollama' && provider.detail_code === 'unreachable' && (
-          <LinkButton href={LINKS.ollamaDownload}>{t('settings.ollama.get')}</LinkButton>
-        )}
         <Button busy={loading} onClick={onRetry}>
           {loading ? t('settings.ai.checking') : t('settings.ai.retry')}
         </Button>

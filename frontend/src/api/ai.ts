@@ -22,20 +22,25 @@ export interface AiProvider {
     | 'no_models'
     | 'rate_limited'
     | 'error'
+    /** Another program answers at the address of Ollama. */
+    | 'not_ollama'
+    /** Ollama is there, but only without https. */
+    | 'http_only'
   models: AiModel[]
 }
 
 const KEY = ['ai', 'providers']
 
-/** Asks every provider for its models, so this can take a few seconds. */
-export function useAiProviders(enabled = true) {
-  const settings = useSettings().data
-  // Another address is another service, so it gets its own answer.
-  const addresses = Object.values(settings?.providers ?? {}).map((provider) => provider.base_url)
+/** Whether a provider can be used, and with which models. This can take a few seconds. */
+export function useAiProvider(name: ProviderName) {
+  const address = useSettings().data?.providers[name]?.base_url
   return useQuery({
-    queryKey: [...KEY, addresses],
-    queryFn: () => request<AiProvider[]>('GET', '/api/ai/providers'),
-    enabled,
+    queryKey: [...KEY, name, address],
+    queryFn: () => request<AiProvider>('GET', `/api/ai/providers/${name}`),
+    enabled: name !== 'quick',
+    // Somebody can have turned the computer on in the meantime.
+    staleTime: 0,
+    retry: false,
   })
 }
 
