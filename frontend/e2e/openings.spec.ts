@@ -124,7 +124,7 @@ test('makes a clip of a part of your own, with the keyboard', async ({ page }) =
 
 test('is honest when nothing was found, and helps with a part of your own', async ({ page }) => {
   await page.goto('/#/projects')
-  await page.getByRole('link', { name: 'Een rustig gesprek' }).click()
+  await page.getByRole('link', { name: 'Een rustig gesprek', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Geen sterk moment gevonden' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Lengte van clips aanpassen' })).toBeVisible()
   await page.getByRole('button', { name: 'Andere methode proberen' }).click()
@@ -142,7 +142,7 @@ test('offers to choose again when the shortest length left moments out', async (
   const open = async () => {
     await page.goto('/#/projects')
     await page.reload()
-    await page.getByRole('link', { name: 'Een rustig gesprek' }).click()
+    await page.getByRole('link', { name: 'Een rustig gesprek', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Geen sterk moment gevonden' })).toBeVisible()
   }
   await open()

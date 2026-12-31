@@ -15,10 +15,10 @@ const row = (page: Page, title: string) =>
 
 test('takes a video from file to clips', async ({ page }) => {
   await page.goto('/#/projects')
-  chooseFile(page, 'Eerste gesprek.mp4')
+  chooseFile(page, 'Van begin tot eind.mp4')
   await page.getByRole('button', { name: 'Video toevoegen' }).click()
 
-  const dialog = page.getByRole('dialog', { name: 'Eerste gesprek' })
+  const dialog = page.getByRole('dialog', { name: 'Van begin tot eind' })
   chooseFile(page, 'gesprek.srt')
   await dialog.getByRole('button', { name: 'Bestand kiezen' }).click()
   await expect(dialog.getByText('Transcriberen is niet nodig')).toBeVisible()
@@ -35,7 +35,7 @@ test('takes a video from file to clips', async ({ page }) => {
   })
 
   await page.goto('/#/projects')
-  await expect(row(page, 'Eerste gesprek')).toContainText(/\d clips?/)
+  await expect(row(page, 'Van begin tot eind')).toContainText(/\d clips?/)
 })
 
 test('says what is wrong with a file and keeps working', async ({ page }) => {
