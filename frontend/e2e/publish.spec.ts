@@ -50,7 +50,15 @@ const dateIn = (days: number) =>
 
 async function open(page: Page, clips: string, ...channels: string[]) {
   await page.goto(`/#/publish?clips=${clips}`)
+  // Only the hash changes, so an earlier choice stays in view until the app has read this one.
+  await expect(page).toHaveURL(/#\/publish$/)
   for (const name of channels) await page.getByRole('checkbox', { name }).check()
+}
+
+/** The card in the results hides but stays in the page, so wait until it is out of view. */
+async function showInCalendar(page: Page) {
+  await page.getByRole('button', { name: 'Bekijk in de kalender' }).click()
+  await expect(page.getByRole('grid')).toBeVisible()
 }
 
 async function schedule(page: Page, day: string, time: string) {
@@ -262,7 +270,7 @@ test('schedules in local time and shows it in the calendar', async ({ page }) =>
     `${dateIn(3)} 18:05:00`,
   )
 
-  await page.getByRole('button', { name: 'Bekijk in de kalender' }).click()
+  await showInCalendar(page)
   const chosen = calendarDay(page)
   await expect(chosen).toContainText('18:05')
   await expect(chosen).toHaveAccessibleName(/, 1 bericht\b/)
@@ -507,7 +515,7 @@ test.describe('asks for every risk of trying again by itself', () => {
     await page.getByRole('button', { name: 'Concept klaarzetten' }).click()
     await expect(status(page, 'Mijn bedrijf')).toHaveText('Concept')
     await api(page, 'DELETE', '/test/publish/posts')
-    await page.getByRole('button', { name: 'Bekijk in de kalender' }).click()
+    await showInCalendar(page)
     await expect(status(page, 'Mijn bedrijf')).toHaveText('Mislukt')
 
     await retry(page, 'Mijn bedrijf')
@@ -613,7 +621,7 @@ test.describe('edits a post that exists', () => {
     await open(page, 'publish-bench', 'Mijn kanaal')
     await schedule(page, dateIn(3), '18:05')
     await page.getByRole('button', { name: 'Bericht inplannen' }).click()
-    await page.getByRole('button', { name: 'Bekijk in de kalender' }).click()
+    await showInCalendar(page)
     const planned = card(page, 'Mijn kanaal')
     await expect(planned).toContainText('Wie ziet het: Alleen jij (privé)')
     await expect(planned).toContainText('Bouw je eigen werkbank.')
@@ -738,7 +746,7 @@ test('leads from a draft to Postiz, and never shows it as planned', async ({ pag
   await page.getByRole('button', { name: 'Postiz openen' }).click()
   await expect(await opened).toHaveURL('https://platform.postiz.com/launches')
 
-  await page.getByRole('button', { name: 'Bekijk in de kalender' }).click()
+  await showInCalendar(page)
   await expect(calendarDay(page)).toContainText('Concept')
   await expect(calendarDay(page)).not.toContainText(/\d\d:\d\d/)
 })
