@@ -264,6 +264,34 @@ class TestOverlap:
         # First come, first served, in every lane.
         assert work.reached("transcribe") == [first, *others]
 
+    @pytest.mark.parametrize("provider", ["quick", "openai"])
+    def test_the_first_video_is_ready_before_the_last_is_written_out(
+        self,
+        client: TestClient,
+        work: Work,
+        fake_keyring: object,
+        tmp_path: Path,
+        provider: str,
+    ) -> None:
+        if provider == "openai":
+            use_ai(client, "openai", "https://ai.example.com/v1")
+        work.seconds = {**SLOW, "transcribe": 0.4, "ai": 0.1}
+        jobs = [start(client, new_file(tmp_path)) for _ in range(4)]
+        finish(client, *jobs)
+        steps = [
+            f"{step} {jobs.index(who) + 1}"
+            for step, who in work.order
+            if step in ("transcribe", "reframe")
+        ]
+        assert steps[-1] == "reframe 4"
+        if provider == "quick":
+            # Each video is finished before the next one is written out.
+            wanted = [f"{step} {n}" for n in range(1, 5) for step in ("transcribe", "reframe")]
+            assert steps == wanted
+        else:
+            # The service thinks while the next one is written out, and then the first is next.
+            assert steps[:3] == ["transcribe 1", "transcribe 2", "reframe 1"]
+
     def test_subtitles_do_not_wait_for_the_speech_recognition(
         self, client: TestClient, work: Work, tmp_path: Path
     ) -> None:
@@ -645,6 +673,7 @@ class TestCrash:
             return needs(self)
 
         monkeypatch.setattr(PipelineRunner, "_highlights_need", slow)
+        monkeypatch.setattr(lanes, "COMES_BACK_S", 0.0)  # it is slow here on purpose
         jobs = [left_behind(tmp_path, "running", "transcribe") for _ in range(2)]
         work.hold["reframe"].clear()
         with make_client() as client:

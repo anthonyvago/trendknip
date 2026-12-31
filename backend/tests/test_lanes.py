@@ -14,7 +14,17 @@ from trendknip.errors import JobCancelled
 from trendknip.importers import refusals, website_of
 from trendknip.importers.ytdlp_engine import InUse
 from trendknip.jobs import lanes as lanes_module
-from trendknip.jobs.lanes import COMPUTER, NOTHING, PREPARE, Lanes, Need, ask_server, download_from
+from trendknip.jobs.lanes import (
+    FRAMING,
+    NOTHING,
+    PREPARE,
+    SPEECH,
+    SPEECH_AND_ON,
+    Lanes,
+    Need,
+    ask_server,
+    download_from,
+)
 from trendknip.providers import limits
 
 
@@ -68,7 +78,7 @@ def test_the_limits(lanes: Lanes) -> None:
     b = Worker(lanes, "b", download_from("youtube"))
     others = [Worker(lanes, f"d{n}", download_from(f"site{n}.org")) for n in range(3)]
     light = [Worker(lanes, f"p{n}", PREPARE) for n in range(3)]
-    heavy = [Worker(lanes, f"c{n}", COMPUTER) for n in range(2)]
+    heavy = [Worker(lanes, f"c{n}", SPEECH) for n in range(2)]
     cloud = [Worker(lanes, f"s{n}", ask_server("https://ai", jobs=2)) for n in range(3)]
     home = Worker(lanes, "h", ask_server("http://home", jobs=1))
     free = Worker(lanes, "n", NOTHING)
@@ -93,9 +103,9 @@ def test_the_limits(lanes: Lanes) -> None:
 def test_first_come_first_served(lanes: Lanes) -> None:
     for name in ("a", "b", "c", "d"):
         lanes.join(name)
-    busy = Worker(lanes, "a", COMPUTER)
+    busy = Worker(lanes, "a", SPEECH)
     # They arrive in another order than the user started them.
-    d, c, b = (Worker(lanes, name, COMPUTER) for name in ("d", "c", "b"))
+    d, c, b = (Worker(lanes, name, SPEECH) for name in ("d", "c", "b"))
     assert lanes.put_first("d")
     order = []
     for expected in (d, b, c):
@@ -108,8 +118,55 @@ def test_first_come_first_served(lanes: Lanes) -> None:
     assert not lanes.put_first("unknown")
 
 
+def test_what_is_nearly_done_goes_before_a_new_video(lanes: Lanes) -> None:
+    for name in ("a", "b", "c"):
+        lanes.join(name)
+    busy = Worker(lanes, "a", SPEECH)
+    speech = Worker(lanes, "b", SPEECH)
+    framing = Worker(lanes, "c", FRAMING)
+    busy.stop()
+    assert framing.inside.wait(5)
+    assert not speech.inside.is_set()
+    framing.stop()
+    assert speech.inside.wait(5)
+    # But what the user puts first is first.
+    framing, wanted = Worker(lanes, "c", FRAMING), Worker(lanes, "a", SPEECH)
+    lanes.put_first("a")
+    speech.stop()
+    assert wanted.inside.wait(5)
+    wanted.stop()
+    framing.stop()
+
+
+def test_the_computer_is_kept_for_a_job_that_comes_back(
+    lanes: Lanes, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    first = Worker(lanes, "a", SPEECH_AND_ON)
+    second = Worker(lanes, "b", SPEECH)
+    first.stop()
+    time.sleep(0.3)  # choosing the moments
+    assert not second.inside.is_set()
+    framing = Worker(lanes, "a", FRAMING)
+    assert framing.inside.is_set()
+    framing.stop()
+    assert second.inside.wait(5)
+    second.stop()
+
+    # A job that fails meanwhile, or takes too long, keeps nobody waiting.
+    first, second = Worker(lanes, "a", SPEECH_AND_ON), Worker(lanes, "b", SPEECH)
+    first.stop()
+    lanes.leave("a")
+    assert second.inside.wait(5)
+    second.stop()
+    monkeypatch.setattr(lanes_module, "COMES_BACK_S", 0.3)
+    first, second = Worker(lanes, "a", SPEECH_AND_ON), Worker(lanes, "b", SPEECH)
+    first.stop()
+    assert second.inside.wait(5)
+    second.stop()
+
+
 def test_cancel_while_waiting(lanes: Lanes) -> None:
-    a, b, c = (Worker(lanes, name, COMPUTER) for name in "abc")
+    a, b, c = (Worker(lanes, name, SPEECH) for name in "abc")
     begin = time.monotonic()
     b.cancel.set()
     b.thread.join(5)

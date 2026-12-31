@@ -1,6 +1,7 @@
 import { Link, useParams } from 'react-router-dom'
 
 import { useJob } from '../api/projects'
+import { Loading } from '../components/Loading'
 import { ErrorNote } from '../components/ui'
 import { Editor } from '../features/editor/Editor'
 import { Progress } from '../features/projects/Progress'
@@ -23,7 +24,7 @@ export function Project() {
       </div>
     )
   }
-  if (!job.data) return null
+  if (!job.data) return <Loading text={t('projects.loading')} />
   return job.data.status === 'done' ? (
     <Editor key={jobId} job={job.data} />
   ) : (

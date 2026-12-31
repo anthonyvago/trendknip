@@ -10,6 +10,7 @@ const projects = {
   'projects.empty.text':
     'Kies een video of geluidsbestand van je computer, of sleep het naar dit venster. Daarna zoekt de app de highlights.',
 
+  'projects.loading': 'Je project wordt geladen…',
   'projects.new': 'Klaar om highlights te zoeken',
   'projects.queued': 'Wacht op zijn beurt',
   'projects.waiting.download': 'Wacht op zijn beurt om te downloaden',

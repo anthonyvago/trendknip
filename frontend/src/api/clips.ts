@@ -269,8 +269,9 @@ export const useClipWords = ({ id, start_word, end_word }: SavedRange) =>
   })
 
 /** The whole transcript, for choosing a part by hand. */
-export const useJobWords = (jobId: string) =>
+export const useJobWords = (jobId: string, enabled = true) =>
   useQuery({
+    enabled,
     queryKey: ['words', 'job', jobId],
     queryFn: () => request<TranscriptWord[]>('GET', `/api/jobs/${jobId}/words`),
     staleTime: Infinity,
@@ -380,6 +381,9 @@ export const isApproved = ({ status }: Clip) => status === 'kept' || status === 
 /** Only the latest export counts, as everywhere in the editor. */
 export const hasCurrentFile = ({ exports: [latest] }: Clip) =>
   Boolean(latest?.exists && latest.is_current)
+
+/** Approved, and without a file that shows the clip as it is now. */
+export const waitsForExport = (clip: Clip) => isApproved(clip) && !hasCurrentFile(clip)
 
 /** Exports that were started together, the oldest first. */
 export function batchesOf(tasks: readonly ExportTask[]) {

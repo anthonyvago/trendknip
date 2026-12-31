@@ -315,7 +315,7 @@ Asked for by the owner on 31 December 2026: a video that waits should already do
 | An AI server at another address in the user's own network | One video. It runs next to the speech recognition here |
 | Ready answers: subtitles instead of transcribing, "without AI", results of an earlier attempt | No limit |
 
-- **Order:** per lane, the video that was started first goes first. **Do this first** puts a waiting video before all others. What is running is not interrupted. The app remembers this order when it closes.
+- **Order:** per lane, the video that was started first goes first. For the whole computer, a video that is nearly done goes before a new speech recognition: first framing, then an AI model on this computer. The amount of work stays the same, and the first clips are ready sooner. Without AI the framing follows within seconds, so the computer waits for it, at most 15 seconds. **Do this first** puts a waiting video before all others. What is running is not interrupted. The app remembers this order when it closes.
 - **Exports** have a queue of their own, next to all this (chapter 8).
 - **Cancelling** works in every lane, also while waiting, within about a second. Speech recognition stops at the end of the sentence it is in.
 - **Closing the app** stops all videos. Each goes on at the next start with the step it was in.
@@ -537,13 +537,16 @@ Steps: prepare, transcribe, highlights, framing, captions, ready. Every step sho
 - Player in 9:16 with a live preview of frame and captions
 - Trimming at word level through the transcript, or with handles on the timeline
 - Frame: automatic, fixed centre, moving it manually, or fitted with a blurred background
-- Captions: correct text per word, choose style and position
+- Captions: correct text per word, choose style and position. After a correction the editor says in how many other clips the same word stands, and corrects it everywhere with one click and as one step to undo. A name gets its capital everywhere, and every place keeps its own punctuation. The editor does not offer this for short words, for words that were left out, or when only a capital was removed
 - Pauses: leave them, remove the long ones, or remove all, and remove filler words, see 8.4
 - Logo and text on screen: on or off per clip, see 8.5
 - The first 3 seconds, choosing a title, and choosing a part yourself: see 8.6
 - The user's own voice: an introduction before the clip and comments over it, see 8.7
 - Undo and redo, with automatic saving
 - The choices are in sections that fold, in this order: what a viewer hears (the first 3 seconds, the user's own voice, pauses), what they see (captions, logo and text on screen, frame), and the title that goes with it. A folded section shows what is chosen, and the app remembers which ones the user opened. At first only the first 3 seconds are open, and in a low window all are folded, so everything stays in view.
+- After approving or rejecting a new clip, the editor opens the next new one and says "Approved. Undo". The user can turn that off in the window with the keys. When no new clip is left, it says so and offers to export the approved ones
+- What takes longer than 300 ms to load says so, instead of an empty screen. When a removed video comes back, the app makes its sound right away, so the project opens without that wait
+- With more than 10 clips the list can show only the new, the approved, or the exported ones. For the keyboard the list is one stop: the arrow keys go through it, and S selects the open clip
 - One hint at a time, so a first clip does not start with a pile of notes. First that apps cover the captions of this clip, then once that the app removes pauses by itself, and then what the user wanted to add to a video of someone else. That last one leads to the section for the voice, and goes away once the clip has the user's voice.
 
 ### 8.2 Caption styles

@@ -3,10 +3,9 @@ import { useState } from 'react'
 import { reveal } from '../../api/bridge'
 import {
   batchesOf,
-  hasCurrentFile,
-  isApproved,
   useCancelBatch,
-  useExportApproved,
+  waitsForExport,
+  type useExportApproved,
   useExportTasks,
   type Clip,
 } from '../../api/clips'
@@ -25,14 +24,15 @@ const closed = new Set<string>()
 export function BatchExport({
   jobId,
   clips,
-  saveFirst,
+  start,
+  onStart,
   canExport,
   className = '',
 }: {
   jobId: string
   clips: Clip[]
-  /** Export uses what is saved. False when saving failed. */
-  saveFirst: () => Promise<boolean>
+  start: ReturnType<typeof useExportApproved>
+  onStart: () => void
   /** False while the video file is missing. */
   canExport: boolean
   className?: string
@@ -42,19 +42,15 @@ export function BatchExport({
   const [, setClosed] = useState(0)
   const panel = useFocusAfterChange<HTMLDivElement>()
   const tasks = useExportTasks()
-  const start = useExportApproved()
   const cancel = useCancelBatch()
 
   const batch = batchesOf(tasks.data ?? [])
     .filter(({ id, projectId }) => projectId === jobId && !closed.has(id))
     .at(-1)
-  const waiting = clips.filter((clip) => isApproved(clip) && !hasCurrentFile(clip)).length
+  const waiting = clips.filter(waitsForExport).length
   const error = start.error ?? cancel.error
   if (!batch && !waiting && !error) return null
 
-  const run = async () => {
-    if (await saveFirst()) start.mutate(jobId)
-  }
   const file = batch?.done.at(-1)?.export
   const skipped = start.data?.tasks[0]?.batch === batch?.id ? (start.data?.skipped ?? 0) : 0
 
@@ -113,7 +109,7 @@ export function BatchExport({
             className={COMPACT}
             disabled={!canExport}
             busy={start.isPending}
-            onClick={() => void run()}
+            onClick={onStart}
           >
             {t('editor.batch.start', { count: waiting })}
           </Button>

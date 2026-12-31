@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest'
 
 import {
   edit,
+  editAll,
   emptyState,
   receive,
   redo,
   saved,
   saveStatus,
   savingFailed,
-  setStatus,
   startSaving,
   undo,
   withEdits,
@@ -19,6 +19,9 @@ import { makeClip } from './testData'
 const start = receive(emptyState, [makeClip('a'), makeClip('b')])
 const clipOf = (state: EditState, id: string) =>
   withEdits(state, state.clips.find((clip) => clip.id === id)!)
+
+const approve = (ids: string[]) =>
+  ids.map((clipId) => ({ clipId, edits: { status: 'kept' as const } }))
 
 describe('undo and redo', () => {
   it('never asks the backend for the status that only an export gives', () => {
@@ -52,7 +55,7 @@ describe('undo and redo', () => {
       makeClip('b', { status: 'discarded' }),
       makeClip('c', { status: 'exported' }),
     ])
-    const approved = setStatus(three, ['a', 'b', 'c'], 'kept', 0)
+    const approved = editAll(three, approve(['a', 'b', 'c']), 0)
     expect(approved.unsaved).toEqual({ a: { status: 'kept' }, b: { status: 'kept' } })
     expect(approved.past).toHaveLength(1)
 
@@ -62,7 +65,7 @@ describe('undo and redo', () => {
     expect(clipOf(undone.state, 'b').status).toBe('discarded')
     expect(clipOf(redo(undone.state)!.state, 'b').status).toBe('kept')
 
-    expect(setStatus(approved, ['a', 'b'], 'kept', 1)).toBe(approved)
+    expect(editAll(approved, approve(['a', 'b']), 1)).toBe(approved)
     // A clip that is gone does not take the step of the others along.
     expect(undo(receive(approved, [makeClip('a')]))!.clipIds).toEqual(['a'])
   })

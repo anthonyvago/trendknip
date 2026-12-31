@@ -56,6 +56,10 @@ export function soundFile(name: string, seconds: number, volume = 0.3) {
   return file
 }
 
+/** For tests about one clip: approving it must not open the next one. */
+export const stayOnClip = (page: Page) =>
+  page.addInitScript(() => localStorage.setItem('trendknip.editor.go_on', '0'))
+
 /** Some sections of the editor start folded. */
 export async function unfold(page: Page, section: string) {
   const heading = page.getByRole('region', { name: section, exact: true }).getByRole('heading').getByRole('button')

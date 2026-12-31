@@ -6,6 +6,7 @@ export type Shortcut =
   | 'nextClip'
   | 'selectUp'
   | 'selectDown'
+  | 'toggleSelection'
   | 'selectAll'
   | 'clearSelection'
   | 'setStart'
@@ -25,6 +26,7 @@ export const SHORTCUT_KEYS: Record<Shortcut, string> = {
   nextClip: '↓',
   selectUp: 'Shift ↑',
   selectDown: 'Shift ↓',
+  toggleSelection: 'S',
   selectAll: 'Ctrl A',
   clearSelection: 'Esc',
   setStart: 'I',
@@ -45,6 +47,7 @@ const PLAIN: Record<string, Shortcut> = {
   i: 'setStart',
   o: 'setEnd',
   a: 'approve',
+  s: 'toggleSelection',
   Escape: 'clearSelection',
   x: 'reject',
   '?': 'help',

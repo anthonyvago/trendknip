@@ -274,6 +274,10 @@ If the app says **No strong moment found**, you can do the same there. Did you s
 
 Click **Approve** if you want to use a clip, or **Reject** if you do not. You can only export after approving.
 
+The next new clip then opens by itself. Did you make a mistake? Click **Undo**. Would you rather stay at the same clip? Click the question mark at the top and turn off **Open the next new clip after approving or rejecting**. When you have seen them all, the app offers to export the approved ones.
+
+With more than 10 clips you can choose above the list which ones you see: **All**, **New**, **Approved**, or **Exported**.
+
 To decide about several clips at once, tick the boxes in the list, or hold Shift and click the last one. Then click **Approve** or **Reject** above the list. **Undo** takes back all of them together.
 
 ### Changing the start and end
@@ -334,6 +338,8 @@ The app only offers words that have silence around them, and that are in the tra
 1. Double-click the word in the **Transcript**.
 2. Type the right word and press Enter.
 
+Does the same word stand in other clips too, such as a name? Then the app says so. Click **Correct everywhere** to correct them all. Clips you already exported are then out of date, so export them again.
+
 If you leave the box empty, the word disappears from the captions. The sound does not change.
 
 ### Changing how the captions look
@@ -383,6 +389,7 @@ Click the curved arrows at the top to undo something or to do it again. The app 
 | X | **Reject**, all selected clips if there are any |
 | Ctrl Z, on a Mac ⌘ Z | **Undo** |
 | Shift Ctrl Z, on a Mac Shift ⌘ Z | **Redo** |
+| S | Select this clip, or not |
 | ? | Show all shortcuts |
 
 ## Saving a clip as a file

@@ -6,6 +6,7 @@ import {
   useState,
   type KeyboardEvent,
   type MouseEvent,
+  type ReactNode,
 } from 'react'
 
 import type { Clip, TranscriptWord } from '../../api/clips'
@@ -26,6 +27,7 @@ export const Transcript = memo(function Transcript({
   edits,
   onEdits,
   onEdge,
+  note,
   goTo = null,
   free = false,
 }: {
@@ -34,9 +36,14 @@ export const Transcript = memo(function Transcript({
   range: Range
   edits: WordEdits
   /** Without this the words cannot be corrected. */
-  onEdits?: (edits: WordEdits) => void
+  onEdits?: (
+    edits: WordEdits,
+    made: { index: number; before: string; after: string },
+  ) => void
   /** The clip starts or ends at the word with this index. */
   onEdge: (edge: 'start' | 'end', index: number) => void
+  /** Something about the last correction. */
+  note?: ReactNode
   /** Choose the word at this position and show it. A new object every time. */
   goTo?: { position: number } | null
   /** An edge may also go past the other one. */
@@ -78,7 +85,11 @@ export const Transcript = memo(function Transcript({
     if (editing === null) return
     const current = words[editing]!
     if (value !== null && value.trim() !== textOf(current, edits)) {
-      onEdits?.(correctWord(edits, current, value))
+      onEdits?.(correctWord(edits, current, value), {
+        index: current.index,
+        before: textOf(current, edits),
+        after: value.trim(),
+      })
     }
     const next = editing + step
     if (step && words[next]) {
@@ -170,6 +181,9 @@ export const Transcript = memo(function Transcript({
         >
           {t('editor.word.end')}
         </Button>
+        <p role="status" className="w-full text-xs text-muted empty:hidden">
+          {editing === null && note}
+        </p>
         {(!word || editing !== null) && (
           <p className="w-full text-xs text-muted">
             {t(

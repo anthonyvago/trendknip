@@ -249,6 +249,15 @@ The app promises nothing about results. It builds on what YouTube itself says, a
 - Exporting without a hardware encoder takes about a third less time, for larger files. See [chapter 8.3](../SPECIFICATION.md#83-export).
 - **Not tested:** asking Windows for the folder for videos, on a real Windows computer.
 
+## Version 0.1.2: the editor and the order of the work
+
+- After approving or rejecting, the next new clip opens, with "Undo" at hand. The app says when all clips are checked and offers the export.
+- A corrected word can be corrected everywhere in the clips of a project, as one step to undo.
+- A long list can show only the new, approved, or exported clips, and is one stop for the keyboard.
+- One click plays the new ending after **End after the point**. Loading says what is loading. No summary is cut off in a narrow window.
+- A video that is nearly done gets the computer before a new speech recognition, so the first clips are ready sooner.
+- **Left out for now:** framing next to speech recognition. That needs a measurement on a quiet computer.
+
 ## What the owner has to do
 
 **Now**

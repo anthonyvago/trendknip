@@ -93,6 +93,8 @@ Do 1.13 and 1.14 last.
 | 2.26 | Close the app while several videos are busy, with **Close anyway**, and open it again. | All of them go on. What was done is not done again. | `test_parallel_jobs.py` | | |
 | 2.27 | Install on a computer, or for a user, that never had TrendKnip, and export a clip. If you can, move the folder for videos to OneDrive or another drive first. Open **Publish** and click **Open folder**. | The clip is in `TrendKnip` in your folder for videos, wherever that is. The path on the screen is right. | `test_videos_folder.py`, on Windows only when the tests run there | | |
 | 2.28 | Update from an older version with exported clips. Open **Publish**. | The path of the old folder is there, with an offer. **Put new clips with my videos** changes the path; the old clips stay where they are and still play. | `test_videos_folder.py`, `ExportFolder.test.tsx` | | |
+| 2.29 | Approve and reject the clips of a project one after another with A and X. Undo one. | The next new clip opens every time. Undo goes back to the clip it is about. At the end the app offers the export. | `batch.spec.ts` | | |
+| 2.30 | Correct a name that is in several clips, and click **Correct everywhere**. Look at the captions of another clip. | The name is right there too, with its capital and the right punctuation. | `batch.spec.ts`, `everywhere.test.ts` | | |
 
 ## Phase 3: discover
 
