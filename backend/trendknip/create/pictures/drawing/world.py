@@ -106,6 +106,14 @@ class Solid:
     lift: np.ndarray
     flat: np.ndarray
 
+    def moved(self, by: Any) -> Solid:
+        corners = self.corners + np.asarray(by, np.float64)
+        return Solid(corners, self.colours, self.shine, self.lift, self.flat)
+
+    def where(self, chosen: np.ndarray) -> Solid:
+        values = (self.corners, self.colours, self.shine, self.lift, self.flat)
+        return Solid(*(value[chosen] for value in values))
+
     def __add__(self, other: Solid) -> Solid:
         return Solid(
             np.concatenate([self.corners, other.corners]),

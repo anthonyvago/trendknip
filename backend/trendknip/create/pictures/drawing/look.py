@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 import numpy as np
@@ -271,6 +271,29 @@ def from_palette(palette: dict[str, Any], light: str) -> Look:
         accents=tuple(accents),
         dark=night,
     )
+
+
+def at_time(look: Look, time: str | None) -> Look:
+    """The same colours by day, in the evening, or at night."""
+    if time == "night" and not look.dark:
+        top, low = mix(look.sky_top, rgb("0b1033"), 0.8), mix(look.sky_low, rgb("34408f"), 0.7)
+        return replace(look, sky_top=top, sky_low=low, haze=mix(top, low, 0.6), sun=mix(look.sun, rgb("b8c4ff"), 0.6),
+                       ambient=mix(look.ambient, rgb("6f78c4"), 0.6) * 0.85, dark=True)  # fmt: skip
+    if time == "day" and look.dark:
+        top, low = mix(look.sky_top, rgb("58a6f0"), 0.75), mix(look.sky_low, rgb("eef6ff"), 0.7)
+        return replace(look, sky_top=top, sky_low=low, haze=mix(low, top, 0.2), sun=mix(look.sun, np.ones(3), 0.5),
+                       ambient=mix(look.ambient, rgb("b4c2dc"), 0.6), dark=False)  # fmt: skip
+    if time == "evening":
+        top, low = mix(look.sky_top, rgb("3a3572"), 0.55), mix(look.sky_low, rgb("ff9d62"), 0.55)
+        return replace(
+            look,
+            sky_top=top,
+            sky_low=low,
+            haze=mix(low, top, 0.35),
+            sun=mix(look.sun, rgb("ffb070"), 0.6),
+            dark=False,
+        )
+    return look
 
 
 def _at_most(value: Rgb, lightness: float) -> Rgb:

@@ -1,103 +1,407 @@
-"""Which picture fits the words of a scene. By rules, so it needs no AI."""
+"""What a scene shows, read from its words by rules, and which setting draws that.
+
+The writer of a story mostly says it in fixed words (create/shows.py). This checks that
+against what is really spoken, and does the whole work for a story the user typed.
+"""
 
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 
-import numpy as np
-
+from ...shows import Action, Kind, Place, Shot, Shows, Thing, ThingColour, Time, Who
 from ..base import Wish
 from .details import Details, number_of
 
-#: Beginnings of words, in English and Dutch. Two words with a dash have to follow each other.
-_PLACES: dict[str, str] = {
-    "course": "obby parkour obstacle hindernis jump sprong spring sprint run running rent race"
-    " level platform lava chase achtervolg escape ontsnap checkpoint finish",
-    "town": "village dorp town island eiland world wereld houses huizen build bouw landscape"
-    " landschap farm boerderij kingdom koninkrijk castle kasteel server",
-    "room": "room kamer bedroom slaapkamer computer screen scherm desk bureau laptop typing"
-    " typt online chat bed gamer player speler account game",
-    "corridor": "corridor gang hallway hall school hospital ziekenhuis basement kelder dungeon"
-    " kerker tunnel maze doolhof abandoned verlaten haunted spook creepy prison gevangenis",
-    "street": "street straat city stad car auto cars neon building gebouw downtown road weg"
-    " taxi traffic verkeer shop winkel",
-    "forest": "forest bos tree boom bomen woods jungle oerwoud nature natuur camping leaves",
-    "talk": "talk praat says zegt friend vriend together samen meet ontmoet argue ruzie people"
-    " mensen group groep family familie laugh lacht conversation gesprek whisper fluister"
-    " stranger vreemde",
-    "space": "space ruimte rocket raket planet planeet stars sterren galaxy astronaut alien"
-    " orbit ufo spaceship ruimteschip",
-    "sea": "sea zee ocean oceaan boat boot ship schip water wave golf pirate piraat sail beach"
-    " strand river rivier",
-    "map": "map kaart route journey reis explore zoektocht quest expedition compass kompas",
-    "hills": "alone alleen walks loopt leaves vertrekt sunset zonsondergang sunrise mountain"
-    " hill heuvel goodbye afscheid silhouette moon maan horizon",
-    "window": "rain regen window raam cry huilt misses mist memory herinnering lonely eenzaam",
+# Words in English and Dutch. Forms are written out, because "car" would find "care".
+_PLACES: dict[Place, str] = {
+    "course": "obby obbies parkour course parcours obstacle obstacles hindernisbaan lava"
+    " checkpoint checkpoints platform platforms finish finishline level levels racetrack baan",
+    "tower": "tower towers toren torens skyscraper wolkenkrabber stairs staircase trap castle"
+    " kasteel",
+    "town": "town village dorp stadje house houses huis huizen garden tuin farm boerderij"
+    " neighbourhood buurt yard square plein",
+    "room": "room kamer bedroom slaapkamer computer laptop screen scherm keyboard toetsenbord"
+    " desk bureau bed home thuis server lobby",
+    "corridor": "corridor corridors hallway hallways gang hall school hospital ziekenhuis basement"
+    " kelder dungeon kerker tunnel maze doolhof prison gevangenis inside binnen classroom lokaal",
+    "street": "street streets straat straten city stad road weg traffic verkeer car cars auto"
+    " taxi bus shop winkel",
+    "forest": "forest forests bos bossen woods jungle oerwoud tree trees boom bomen path pad",
+    "hills": "hill hills heuvel heuvels mountain mountains berg bergen field veld grass gras"
+    " meadow wei horizon sunset zonsondergang",
+    "beach": "beach strand sand zand island eiland palm shore kust",
+    "sea": "sea zee ocean oceaan boat boot ship schip waves golven sail zeil",
+    "space": "space ruimte moon maan planet planeet rocket raket spaceship ruimteschip astronaut"
+    " galaxy stars sterren alien ufo",
+    "window": "raindrops window raam rain regen",
+    "map": "map kaart route atlas compass kompas",
 }
-_THINGS: dict[str, str] = {
-    "chest": "chest schatkist treasure schat loot",
-    "key": "key sleutel",
-    "trophy": "trophy beker prize prijs winner winnaar won gewonnen champion kampioen",
-    "phone": "phone telefoon mobiel notification melding",
-    "gift": "gift cadeau present surprise verrassing",
-    "door": "door deur portal poort",
-    "heart": "heart hart love liefde",
-    "coins": "coin munt money geld gold goud rich rijk",
-    "letter": "letter brief note briefje envelope",
+_KINDS: dict[Kind, str] = {
+    "door": "door doors deur deuren deurtje gate poort entrance ingang exit uitgang",
+    "sign": "sign signs bord bordje signpost notice poster plaque",
+    "chest": "chest chests schatkist kist treasure schat",
+    "key": "key keys sleutel sleutels",
+    "coins": "coin coins munt munten money geld gold goud robux",
+    "trophy": "trophy trophies beker prize prijs cup medal medaille",
+    "phone": "phone telefoon mobile mobiel notification melding",
+    "letter": "letter brief note briefje envelope envelop paper papier page",
+    "gift": "gift gifts cadeau cadeautje present package pakje box doos",
+    "heart": "heart hart hearts",
+    "button": "button buttons knop knoppen switch schakelaar lever hendel",
+    "light": "lamp lamps lantern lantaarn lightbulb spotlight",
+    "flag": "flag vlag finish finishline goal",
+    "portal": "portal portals portaal vortex",
+    "clock": "clock klok timer countdown alarm stopwatch",
+    "crown": "crown kroon",
+    "wall": "wall walls muur muren",
+    "gap": "gap hole gat kuil kloof pit abyss afgrond",
+    "fire": "fire campfire vuur kampvuur flames vlammen",
 }
-_NIGHT = "night nacht midnight middernacht dark donker evening avond"
-_RAIN = "rain regen storm thunder onweer"
-_SNOW = "snow sneeuw winter frozen bevroren"
-_MANY = "group groep people mensen crowd friends vrienden family familie three drie everyone"
-_TWO = "two twee friend vriend together samen talk praat meet ontmoet brother broer sister zus"
+#: From what says most to what says least.
+_ACTIONS: dict[Action, str] = {
+    "falls": "fall falls fell falling fallen slipped slips tripped trips val valt viel vallen"
+    " gevallen struikelt struikelde",
+    "climbs": "climb climbs climbed climbing klim klimt klom klimmen geklommen",
+    "jumps": "jump jumps jumped jumping leap leaps leaped leapt spring springt sprong springen"
+    " gesprongen",
+    "opens": "open opens opened opening unlock unlocks unlocked opent opende openen geopend",
+    "picks_up": "pick picks picked grab grabs grabbed lifts lifted pakt pakte raapt raapte",
+    "points": "point points pointed pointing wijst wees",
+    "cheers": "cheer cheers cheered celebrate celebrates celebrated won wins winner juicht juichte"
+    " juichen gewonnen wint",
+    "runs": "run runs ran running rush rushes rushed race races raced racing sprint sprints"
+    " sprinted chase chases chased chasing flees fled hurried ren rent rende renden rennen holt",
+    "sits_sad": "cry cries cried crying sad sadly sits sat huilt huilde huilen verdrietig zit zat",
+    "stops": "stop stops stopped stopt stopte stopten froze freezes halted bleef",
+    "turns": "turn turns turned turning draait draaide omdraaide",
+    "talks": "talk talks talked talking say says said ask asks asked answered shout shouts shouted"
+    " whisper whispers whispered tell tells told praat praatte praten zegt zei vraagt vroeg riep"
+    " roept fluistert fluisterde antwoordde vertelt vertelde called",
+    "looks": "look looks looked looking see sees saw seen stare stares stared staring watch watches"
+    " watched notice notices noticed read reads find finds found spots spotted kijkt keek kijken"
+    " ziet zag staart staarde leest las vindt vond",
+    "walks": "walk walks walked walking went goes enter enters entered came comes follows followed"
+    " loopt liep lopen gaat ging kwam komt volgt volgde",
+    "stands": "stand stands stood standing wait waits waited waiting staat stond wacht wachtte",
+}
+_TO_OPEN = ("door", "chest", "letter", "gift")
+_TO_PICK_UP = (*("key", "coins", "trophy", "phone", "letter", "gift", "heart", "crown", "clock"),)
+#: These easily say less than another word in the same sentence.
+_WEAK = ("looks", "walks", "stands", "talks", "sits_sad")
+
+_GROUP = (
+    "everyone everybody iedereen players spelers people mensen crowd group groep family familie"
+    " friends vrienden kids kinderen children they team others anderen"
+)
+_TWO = (
+    "two twee friend vriend vriendin together samen brother broer sister zus stranger vreemde both"
+)
+_ONE = (
+    "boy girl kid child man woman player figure character hero person he she him her his someone"
+    " somebody jongen meisje kind vrouw speler held hij zij hem haar iemand"
+)
+_EMPTY = "empty leeg lege deserted verlaten"
+_PLURAL = frozenset(
+    [
+        "renden",
+        "rennen",
+        "liepen",
+        "lopen",
+        "gingen",
+        "gaan",
+        "kwamen",
+        "komen",
+        "stonden",
+        "staan",
+        "zaten",
+        "zitten",
+        "keken",
+        "kijken",
+        "zagen",
+        "zien",
+        "sprongen",
+        "springen",
+        "vielen",
+        "vallen",
+        "klommen",
+        "klimmen",
+        "waren",
+        "zijn",
+        "hadden",
+        "hebben",
+    ]
+)
+_NOT = frozenset(
+    [
+        "not",
+        "never",
+        "no",
+        "nobody",
+        "nothing",
+        "without",
+        "don't",
+        "didn't",
+        "doesn't",
+        "can't",
+        "couldn't",
+        "won't",
+        "cannot",
+        "niet",
+        "nooit",
+        "geen",
+        "niemand",
+        "niets",
+        "zonder",
+    ]
+)
+_TIMES: dict[Time, str] = {
+    "night": "night nights nacht midnight middernacht dark donker donkere moonlight stars",
+    "evening": "evening avond sunset zonsondergang dusk schemering",
+    "day": "morning ochtend day dag noon middag sunny zonnig daylight",
+}
+_COLOURS: dict[ThingColour, str] = {
+    "red": "red rood rode",
+    "orange": "orange oranje",
+    "yellow": "yellow geel gele",
+    "gold": "gold golden goud gouden",
+    "green": "green groen groene",
+    "blue": "blue blauw blauwe",
+    "purple": "purple paars paarse",
+    "pink": "pink roze",
+    "brown": "brown bruin bruine wooden houten",
+    "black": "black zwart zwarte dark",
+    "white": "white wit witte",
+    "grey": "grey gray grijs grijze stone stenen",
+}
+_RAIN = "rain rains rained raining regen regent storm thunder onweer"
+_SNOW = "snow snowy sneeuw winter frozen bevroren"
 
 _FEELINGS: dict[str, str] = {
-    "tense": "scared bang fear angst danger gevaar creepy scary eng spook haunted scream gil"
-    " chase achtervolg trapped gevangen dark donker monster hide verstop warning waarschuwing",
-    "sad": "sad verdriet cry huil lost verloor alone alleen lonely eenzaam miss goodbye afscheid"
-    " died overleden sorry never nooit",
-    "mysterious": "secret geheim mystery mysterie strange vreemd hidden verborgen unknown onbekend"
-    " nobody niemand disappear verdwe odd raar weird code ancient oude",
-    "exciting": "win won race fast snel jump spring finally eindelijk biggest grootste epic record"
-    " battle strijd explode ontplof suddenly plotseling run ren",
-    "happy": "happy blij laugh lach friend vriend smile glimlach party feest love liefde hug"
-    " knuffel fun leuk thank bedank",
-    "calm": "quiet stil slow rustig morning ochtend every elke normal gewoon peaceful",
+    "tense": "scared bang fear angst danger gevaar creepy scary eng enge spook haunted scream"
+    " screamed gilde chase chased trapped gevangen dark donker monster hide verstopte warning"
+    " waarschuwing locked",
+    "sad": "sad verdriet verdrietig cry cried huilde lost verloor alone alleen lonely eenzaam"
+    " missed goodbye afscheid sorry",
+    "mysterious": "secret geheim mystery mysterie strange vreemd vreemde hidden verborgen unknown"
+    " onbekend nobody niemand disappeared verdween odd raar weird code ancient oude why",
+    "exciting": "win won race fast fastest snel jump jumped finally eindelijk biggest grootste epic"
+    " record battle suddenly plotseling running ran",
+    "happy": "happy blij laughed lachte friend vriend smiled party feest love hug knuffel fun leuk"
+    " thanked bedankte cheered",
+    "calm": "quiet stil slow rustig morning ochtend normal gewoon peaceful",
 }
-#: Everything that can be drawn, as in ``settings.SETTINGS``.
-NAMES = (*_PLACES, "thing")
 
-#: When nothing in the words helps.
-_BY_MOOD: dict[str, tuple[str, ...]] = {
-    "calm": ("hills", "town", "forest", "sea", "talk"),
-    "happy": ("course", "town", "talk", "sea"),
-    "tense": ("corridor", "street", "forest", "course", "sea"),
-    "sad": ("window", "hills", "room", "street"),
-    "mysterious": ("forest", "corridor", "map", "hills", "room"),
-    "exciting": ("course", "space", "street", "town"),
-}
-#: Shorter words have to match completely, or "car" would find "care".
-_WHOLE = 5
+#: Everything a ``ref`` can start with.
+NAMES = (
+    *("stage", "course", "tower", "town", "room", "corridor", "street", "forest", "talk", "thing"),
+    *("space", "sea", "map", "hills", "window"),
+)
 
 
-def _count(words: Sequence[str], stems: str) -> int:
-    return sum(
-        any(w == stem or (len(stem) >= _WHOLE and w.startswith(stem)) for w in words)
-        for stem in stems.split()
-    )
+def _sets(words: dict[str, str]) -> dict[str, frozenset[str]]:
+    return {name: frozenset(text.split()) for name, text in words.items()}
+
+
+_PLACE_WORDS = _sets({str(k): v for k, v in _PLACES.items()})
+_KIND_WORDS = _sets({str(k): v for k, v in _KINDS.items()})
+_ACTION_WORDS = _sets({str(k): v for k, v in _ACTIONS.items()})
+_COLOUR_WORDS = _sets({str(k): v for k, v in _COLOURS.items()})
 
 
 def _words(text: str) -> list[str]:
-    # "keys" is a key as well.
-    words = re.findall(r"\w+", text.lower())
-    return words + [w[:-1] for w in words if len(w) > 3 and w.endswith("s")]
+    return re.findall(r"[^\W_]+(?:'[^\W_]+)?", text.lower().replace("\u2019", "'"))
+
+
+def _has(words: Iterable[str], wanted: str) -> bool:
+    return not frozenset(wanted.split()).isdisjoint(words)
+
+
+# --------------------------------------------------------------------------
+# Reading
+# --------------------------------------------------------------------------
+
+
+def _place(words: Sequence[str]) -> Place | None:
+    """The place that most words name, and of those the first."""
+    best = max(_PLACES, key=lambda p: (sum(w in _PLACE_WORDS[p] for w in words), -_first(words, p)))
+    return best if any(w in _PLACE_WORDS[best] for w in words) else None
+
+
+def _first(words: Sequence[str], place: Place) -> int:
+    return next((i for i, w in enumerate(words) if w in _PLACE_WORDS[place]), len(words))
+
+
+def _action(words: Sequence[str]) -> Action | None:
+    for action in _ACTIONS:
+        for i, word in enumerate(words):
+            if word in _ACTION_WORDS[action] and not _NOT.intersection(words[max(0, i - 3) : i]):
+                # "The open door" and "a stop sign" are not something somebody does.
+                before = words[i - 1] if i else ""
+                if word in ("open", "stop", "race", "level") and before in (
+                    "the",
+                    "an",
+                    "a",
+                    "de",
+                    "een",
+                ):
+                    continue
+                return action
+    return None
+
+
+_AFTER_THROUGH = frozenset(
+    ["de", "het", "een", "mijn", "zijn", "haar", "hun", "ons", "onze", "die", "dat", "deze", "dit"]
+)
+
+
+def _things(text: str) -> list[Thing]:
+    words = _words(text)
+    found: dict[Kind, Thing] = {}
+    for i, word in enumerate(words):
+        for kind in _KINDS:
+            if word in _KIND_WORDS[kind] and kind not in found:
+                if word == "door" and words[i + 1 : i + 2] and words[i + 1] in _AFTER_THROUGH:
+                    continue  # Dutch for "through"
+                near = words[max(0, i - 3) : i]
+                colour = next(
+                    (c for w in reversed(near) for c in _COLOURS if w in _COLOUR_WORDS[c]), None
+                )
+                said = (
+                    re.search(r"[\"\u201c']([\w !?&.-]{1,10})[\"\u201d']", text)
+                    if kind == "sign"
+                    else None
+                )
+                found[kind] = Thing(kind=kind, colour=colour, word=said[1] if said else "")
+    return list(found.values())[:2]
+
+
+def _who(words: Sequence[str]) -> Who | None:
+    # "Nobody saw it" is about somebody. "There was nobody" is not.
+    alone = _has(words, "was were is are er") and not _has(words, f"{_ONE} saw knew zag wist")
+    if _has(words, _EMPTY) or (_has(words, "nobody niemand") and alone):
+        return "nobody"
+    if _has(words, "two twee both allebei"):
+        return "two"
+    if _has(words, _GROUP):
+        return "group"
+    # Dutch says it with the verb: "ze renden" is more than one.
+    if _has(words, "ze zij we wij") and any(w in _PLURAL for w in words):
+        return "group"
+    if _has(words, _TWO):
+        return "two"
+    return "one" if _has(words, _ONE) else None
+
+
+def _time(words: Sequence[str]) -> Time | None:
+    return next((time for time, text in _TIMES.items() if _has(words, text)), None)
+
+
+def shows_of(wish: Wish) -> Shows:
+    """What the picture of this scene has to show. What is spoken wins when it is clear."""
+    seen, said = _words(wish.text), _words(wish.spoken)
+    given = wish.shows
+    said_action, said_things = _action(said), _things(wish.spoken)
+    if given:
+        action: Action = given.action
+        if said_action and said_action not in _WEAK and said_action != action:
+            action = said_action
+        things = list(given.things)
+        place: Place = _place(said) or given.place
+        if _place(said) not in (None, given.place) and _is_told_earlier(wish, given.place):
+            place = given.place
+        who: Who = given.who
+        time, shot = given.time, given.shot
+    else:
+        found = _action(seen)
+        if found is None or (found in _WEAK and said_action and said_action not in _WEAK):
+            found = said_action or found
+        action = found or "stands"
+        things = _things(wish.text)
+        place = _place(seen) or _place(said) or _told_place(wish)
+        who = _who(seen) or _who(said) or "one"
+        time, shot = _time(seen) or _time(said) or _told_time(wish), None
+    # A thing that is spoken about has to be there. It comes first when the rest is a guess.
+    missing = [thing for thing in said_things if thing.kind not in {t.kind for t in things}]
+    things = [*things, *missing] if given or things else missing
+    if given and missing and said_action in ("opens", "picks_up", "stops", "points"):
+        things = [*missing, *things]
+    if action in ("opens", "picks_up"):
+        # The key is picked up, and the chest is opened.
+        fits = _TO_OPEN if action == "opens" else _TO_PICK_UP
+        things.sort(key=lambda thing: thing.kind not in fits)
+        if not things or things[0].kind not in fits:
+            action = "looks"
+    if who == "nobody" and (wish.scene == 0 or _was_empty(wish)):
+        who = "one"
+    if who == "nobody":
+        action = "stands"
+    if action == "talks" and who == "one" and not things:
+        who = "two"
+    return Shows(
+        place=place,
+        things=things[:2],
+        who=who,
+        action=action,
+        time=time,
+        shot=shot or _next_shot(wish, action),
+    )
+
+
+def _is_told_earlier(wish: Wish, place: Place) -> bool:
+    """Whether the writer keeps the story there, so one word does not move it."""
+    return any(
+        shows and shows.place == place for i, (_, shows) in enumerate(wish.story) if i != wish.scene
+    )
+
+
+def _told_place(wish: Wish) -> Place:
+    """Where the story is when this scene does not say it."""
+    before = list(reversed(wish.story[: wish.scene]))
+    for text, shows in (*before, *wish.story[wish.scene + 1 :]):
+        if place := (shows.place if shows else None) or _place(_words(text)):
+            return place
+    if place := _place(_words(wish.subject)):
+        return place
+    if wish.look and wish.look.places:
+        return wish.look.places[0]
+    if _has(_words(wish.subject), "roblox minecraft fortnite game games gaming spel spellen"):
+        return "course"
+    by_mood: tuple[Place, ...] = ("town", "hills", "forest", "street", "beach")
+    return by_mood[number_of("place", wish.seed) % len(by_mood)]
+
+
+def _told_time(wish: Wish) -> Time | None:
+    for text, shows in reversed(wish.story[: wish.scene]):
+        if time := (shows.time if shows else None) or _time(_words(text)):
+            return time
+    return None
+
+
+def _was_empty(wish: Wish) -> bool:
+    """One scene without people is enough for a video."""
+    earlier = wish.story[: wish.scene]
+    return any(s.who == "nobody" if s else _who(_words(text)) == "nobody" for text, s in earlier)
+
+
+def _next_shot(wish: Wish, action: Action) -> Shot:
+    """Another view than the scene before, so the same place does not get dull."""
+    order: tuple[Shot, ...] = ("wide", "low", "wide", "close", "wide", "behind")
+    shot = order[wish.scene % len(order)]
+    if shot == "behind" and action not in ("looks", "stops", "opens", "stands"):
+        return "low"
+    if shot == "close" and action in ("runs", "jumps", "climbs", "falls", "walks"):
+        return "wide"
+    return shot
 
 
 def mood_of(wish: Wish) -> str:
     """The feeling of the words. A video without any has a mood of its own."""
     seen, said = _words(wish.text), _words(wish.spoken)
-    scores = {mood: 2 * _count(seen, s) + _count(said, s) for mood, s in _FEELINGS.items()}
+    scores = {}
+    for mood, text in _FEELINGS.items():
+        stems = frozenset(text.split())
+        scores[mood] = 2 * len(stems.intersection(seen)) + len(stems.intersection(said))
     best = max(scores, key=lambda mood: scores[mood])
     if scores[best]:
         return best
@@ -107,39 +411,55 @@ def mood_of(wish: Wish) -> str:
     return moods[number_of("mood", wish.seed) % len(moods)]
 
 
-def details_of(wish: Wish, thing: str | None = None) -> Details:
-    seen, said = _words(wish.text), _words(wish.spoken)
+# --------------------------------------------------------------------------
+# Choosing
+# --------------------------------------------------------------------------
+
+#: Somebody alone who does this, without anything else, has a setting of its own that
+#: moves through the place.
+_OF_THEIR_OWN: dict[tuple[Place, Action], str] = {
+    ("course", "runs"): "course",
+    ("course", "jumps"): "course",
+    ("tower", "climbs"): "tower",
+    ("tower", "jumps"): "tower",
+    ("tower", "runs"): "tower",
+    ("room", "stands"): "room",
+    ("room", "looks"): "room",
+    ("corridor", "walks"): "corridor",
+    ("corridor", "runs"): "corridor",
+    ("street", "walks"): "street",
+    ("forest", "walks"): "forest",
+    ("hills", "walks"): "hills",
+    ("space", "stands"): "space",
+    ("space", "looks"): "space",
+}
+
+
+def setting_of(shows: Shows) -> str:
+    """Which setting draws this."""
+    place, alone = shows.place, not shows.things
+    if alone and place in ("window", "map", "sea") and shows.who in ("nobody", "one"):
+        return place
+    if alone and shows.who == "nobody" and place in ("town", "space"):
+        return place
+    if alone and shows.who == "one" and (place, shows.action) in _OF_THEIR_OWN:
+        return _OF_THEIR_OWN[place, shows.action]
+    if alone and shows.action == "talks" and place == "town":
+        return "talk"
+    if shows.who == "nobody" and place == "plain" and len(shows.things) == 1:
+        return "thing"
+    return f"stage:{place}"
+
+
+def details_of(wish: Wish, shows: Shows) -> Details:
+    seen = _words(f"{wish.text} {wish.spoken}")
     weather = wish.look.weather if wish.look else "clear"
     return Details(
-        people=3 if _count(seen, _MANY) else 2 if _count(seen, _TWO) else 1,
-        thing=thing or thing_of(seen, said),
-        night=bool(_count(seen, _NIGHT)),
-        rain=bool(_count(seen, _RAIN)) or weather == "rain",
-        snow=bool(_count(seen, _SNOW)) or weather == "snow",
-        sad=mood_of(wish) == "sad",
-    )
-
-
-def thing_of(seen: Sequence[str], said: Sequence[str]) -> str:
-    return max(
-        _THINGS, key=lambda name: 2 * _count(seen, _THINGS[name]) + _count(said, _THINGS[name])
-    )
-
-
-def ranked(wish: Wish) -> list[str]:
-    """Everything the app can draw, the best for this scene first."""
-    seen, said = _words(wish.text), _words(wish.spoken)
-    scores: dict[str, float] = {
-        name: 3 * _count(seen, s) + _count(said, s) for name, s in _PLACES.items()
-    }
-    things = _THINGS[thing_of(seen, said)]
-    scores["thing"] = 3 * _count(seen, things) + _count(said, things)
-    # What the scene shows goes first, then the places of the look, then the mood.
-    for rank, place in enumerate(wish.look.places if wish.look else ()):
-        scores[place] += 2 - 0.2 * rank
-    fitting = _BY_MOOD[mood_of(wish)]
-    rng = np.random.default_rng(number_of("choice", wish.seed, wish.scene))
-    luck = dict(zip(scores, rng.random(len(scores)).tolist(), strict=True))
-    return sorted(
-        scores, key=lambda n: scores[n] + 0.6 * (n in fitting) + 0.3 * luck[n], reverse=True
+        people={"nobody": 1, "one": 1, "two": 2, "group": 3}[shows.who],
+        thing=shows.things[0].kind if shows.things else None,
+        night=shows.time == "night",
+        rain=_has(seen, _RAIN) or weather == "rain",
+        snow=_has(seen, _SNOW) or weather == "snow",
+        sad=mood_of(wish) == "sad" or shows.action == "sits_sad",
+        shows=shows.model_dump(),
     )

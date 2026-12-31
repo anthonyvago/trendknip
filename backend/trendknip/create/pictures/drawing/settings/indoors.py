@@ -102,13 +102,16 @@ class Room(Setting):
         self.bumps = rng.random(40)
 
     def draw(self, canvas: Any, t: float) -> None:
-        look = self.look
         part = t / max(self.duration_s, 5)
         eye = (self.side * (1.5 - 1.0 * part), 2.3 - 0.2 * part, -2.3 + 0.8 * part)
         camera = Camera.towards(eye, (0, 1.75, 2.2), 0.84)
-        canvas.clear(colour(look.sky_top * 0.3))
         b = Boxes()
         b.add_group(person(self.who, "sit", t), (0, 0.42, 1.08), 0)
+        self.backdrop(canvas, camera, t, b)
+
+    def backdrop(self, canvas: Any, camera: Camera, t: float, b: Boxes) -> None:
+        look = self.look
+        canvas.clear(colour(look.sky_top * 0.3))
         for i in range(12):
             # The little lamps go on one after the other.
             on = smooth((t - 0.15 - 0.06 * i) * 6) * (0.8 + 0.2 * np.sin(t * 2 + i * 2.1))
@@ -195,20 +198,24 @@ class Corridor(Setting):
         self.speed = 1.05
 
     def draw(self, canvas: Any, t: float) -> None:
-        look = self.look
         z = t * self.speed
         step = t * 3.4
         eye = (0.1 * np.sin(step / 2), 1.72 + 0.035 * abs(np.sin(step)), z - 3.2)
         camera = Camera.towards(
             eye, (0.25 * np.sin(t * 0.4), 1.42, z + 4), 0.8, 0.012 * np.sin(step / 2)
         )
+        b = Boxes()
+        b.add_group(person(self.who, "walk", t), (0, 0, z), 0.1 * np.sin(t * 0.7))
+        self.backdrop(canvas, camera, t, b)
+
+    def backdrop(self, canvas: Any, camera: Camera, t: float, b: Boxes) -> None:
+        look = self.look
+        z = float(camera.position[2]) + 3.2
         canvas.clear(colour(look.haze * 0.35))
         start = 1.0 if t > 0.75 or 0.2 < t < 0.35 or 0.5 < t < 0.6 else 0.3
         flicker = start if np.sin(t * 2.1) + np.sin(t * 13.7) * 0.6 > -0.95 else 0.35
         dark = type(look)(**{**look.__dict__, "ambient": look.ambient * 1.7 * flicker,
                              "sun": look.sun * 0.35 * flicker, "haze": look.haze * 0.3})  # fmt: skip
-        b = Boxes()
-        b.add_group(person(self.who, "walk", t), (0, 0, z), 0.1 * np.sin(t * 0.7))
         draw(canvas, camera, self.static + b.frozen(), dark, Light((0.15, 0.9, -0.35), 4, 27))
         for place, luck in self.lamps:
             if z - 2.5 < place < z + 24:

@@ -12,17 +12,19 @@ from typing import get_args
 import numpy as np
 import pytest
 import skia
+from scene_lines import LINES, Line
 
 from trendknip.create.look import Camera, Character, Face, Head, Look, Palette
 from trendknip.create.model import Picture
 from trendknip.create.pictures import drawn
 from trendknip.create.pictures.base import Fetch, PictureError, Wish
-from trendknip.create.pictures.drawing.choice import NAMES, mood_of
+from trendknip.create.pictures.drawing.choice import NAMES, mood_of, shows_of
 from trendknip.create.pictures.drawing.details import Details
 from trendknip.create.pictures.drawing.painter import Page, make_setting
 from trendknip.create.pictures.drawing.portrait import portrait
 from trendknip.create.pictures.drawing.settings import SETTINGS
 from trendknip.create.pictures.drawn import Drawn
+from trendknip.create.shows import Action, Kind, Place, Shot, Shows, Time, Who
 from trendknip.pipeline import ffmpeg
 
 WISH = Wish("a dark corridor", "stories", 1.0, "He was scared.", video=0, scene=0, seed=7)
@@ -63,36 +65,102 @@ def test_every_setting_moves_and_differs_per_video(name: str) -> None:
     assert difference(first, picture(name, mood="tense")) > 5, "the mood does nothing"
 
 
-@pytest.mark.parametrize(
-    ("text", "name"),
-    [
-        ("a player at his computer", "room"),
-        ("an obby high in the sky", "course"),
-        ("a long dark hallway in a school", "corridor"),
-        ("two friends talking", "talk"),
-        ("a golden key", "thing"),
-        ("a small boat on the ocean", "sea"),
-        ("a village seen from above", "town"),
-    ],
-)
-def test_the_picture_follows_the_wish(text: str, name: str) -> None:
-    found = Drawn().find(replace(WISH, text=text, spoken=""), [])
-
-    assert found is not None
-    assert found.ref == f"{name}#0"
+def staged(t: float = 2.6, **given: object) -> np.ndarray:
+    shows = Shows.model_validate({"place": "town"} | given).model_dump()
+    return picture("stage", t, details=Details(shows=shows))
 
 
-def test_a_video_of_the_same_words_does_not_repeat_itself() -> None:
+def test_everything_on_the_lists_can_be_drawn() -> None:
+    """And looks different, so no word of the writer does nothing."""
+    places = [staged(place=place) for place in get_args(Place)]
+    kinds = [staged(things=[{"kind": kind}]) for kind in get_args(Kind)]
+    actions = [staged(action=a, things=[{"kind": "key"}]) for a in get_args(Action)]
+    shots = [staged(1.0, shot=shot) for shot in get_args(Shot)]
+    times = [staged(time=time) for time in get_args(Time)]
+    people = [staged(who=who) for who in get_args(Who)]
+
+    # Without a boat the sea is a beach, and a window and a map are plain with things in it.
+    same = {"beach", "sea", "plain", "window", "map"}
+    places = [p for p, name in zip(places, get_args(Place), strict=True) if name not in same]
+    # Without a tower, climbing is jumping.
+    actions = [a for a, name in zip(actions, get_args(Action), strict=True) if name != "climbs"]
+    for group in (places, kinds, actions, shots, times, people):
+        for one, other in itertools.combinations(group, 2):
+            assert difference(one, other) > 0.3
+
+
+def test_the_word_on_a_sign() -> None:
+    sign = {"kind": "sign"}
+    words = [staged(things=[sign | {"word": word}]) for word in ("", "STOP", "WWWWWWWWWW")]
+
+    assert difference(words[0], words[1]) > 0.02
+    assert difference(words[1], words[2]) > 0.02
+
+
+@pytest.mark.parametrize("line", LINES, ids=[line.spoken[:30] for line in LINES])
+def test_the_drawing_a_person_expects(line: Line) -> None:
+    shows = shows_of(replace(WISH, text=line.wish, spoken=line.spoken, scene=1))
+
+    assert line.place is None or shows.place in line.place.split("|")
+    assert shows.who in line.who.split("|")
+    assert shows.action in line.action.split("|")
+    kinds = [thing.kind for thing in shows.things]
+    assert set(line.things) <= set(kinds)
+    assert len(kinds) <= len(line.things) + 1
+
+
+def test_what_is_spoken_corrects_the_writer() -> None:
+    wrong = Shows(place="town", who="one", action="stands")
+    story = (("Leo ran a course.", Shows(place="course")), ("He opened a red door.", wrong))
+
+    shows = shows_of(
+        replace(WISH, spoken="He opened a red door.", shows=wrong, scene=1, story=story)
+    )
+
+    assert (shows.action, shows.things[0].kind, shows.things[0].colour) == ("opens", "door", "red")
+
+
+def test_a_story_of_the_user_stays_in_its_place() -> None:
+    texts = (
+        "Leo walked into the forest.",
+        "He heard something.",
+        "It was a door.",
+        "Night fell.",
+        "He waited.",
+    )
+    story = tuple((text, None) for text in texts)
+    wishes = [replace(WISH, text="", spoken=t, scene=i, story=story) for i, t in enumerate(texts)]
+
+    shown = [shows_of(wish) for wish in wishes]
+
+    assert {shows.place for shows in shown} == {"forest"}
+    assert shown[4].time == "night"
+    assert len({shows.shot for shows in shown}) > 1
+
+
+def test_never_empty_at_first_and_once_at_most() -> None:
+    empty = Shows(place="corridor", who="nobody")
+    story = (("It was empty.", empty),) * 3
+
+    who = [
+        shows_of(
+            replace(WISH, text="", spoken="It was empty.", shows=empty, scene=i, story=story)
+        ).who
+        for i in range(3)
+    ]
+
+    assert who[0] == "one"
+    assert who.count("nobody") <= 1
+
+
+def test_the_same_scene_again_gives_another_variant() -> None:
     used: list[Picture] = []
-    for scene in range(20):
-        found = Drawn().find(replace(WISH, scene=scene), used)
+    for _ in range(3):
+        found = Drawn().find(replace(WISH, text="a green door in a forest", spoken=""), used)
         assert found is not None
         used.append(found)
 
-    refs = [p.ref for p in used]
-    assert len(set(refs)) == len(refs)
-    names = [ref.partition("#")[0] for ref in refs]
-    assert all(len(set(names[i : i + 5])) == 5 for i in range(16))
+    assert [p.ref for p in used] == [f"stage:forest#{n}" for n in range(3)]
 
 
 @pytest.mark.parametrize(
@@ -166,12 +234,10 @@ LOOK = Look(
 
 
 def test_a_look_decides_what_the_story_leaves_open() -> None:
-    plain = replace(WISH, text="", spoken="", look=LOOK)
-    first = Drawn().find(plain, [])
-    second = Drawn().find(replace(plain, scene=1), [first] if first else [])
-    asked = Drawn().find(replace(plain, text="a computer in a bedroom"), [])
+    plain = replace(WISH, text="", spoken="", subject="a story", look=LOOK)
 
-    assert [p.ref for p in (first, second, asked) if p] == ["sea#0", "town#0", "room#0"]
+    assert shows_of(plain).place == "sea"
+    assert shows_of(replace(plain, text="a computer in a bedroom")).place == "room"
     assert mood_of(plain) == "tense"
 
 

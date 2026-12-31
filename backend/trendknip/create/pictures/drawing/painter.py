@@ -20,12 +20,14 @@ import skia
 from .base import Setting
 from .details import FPS, Details, number_of
 from .figures import Cast
-from .look import HEIGHT, LOOKS, WIDTH, finish, from_palette
+from .look import HEIGHT, LOOKS, WIDTH, at_time, finish, from_palette
 from .settings import SETTINGS
 
 
 def make_setting(request: dict[str, Any]) -> Setting:
     """Everything follows from the request, so a scene can be made again."""
+    # "stage:room" also says where, for who reads it.
+    name = request["setting"].partition(":")[0]
     seed, mood, chosen = request["seed"], request["mood"], request.get("look")
     # The same people and colours in a whole video.
     looks = LOOKS[mood]
@@ -34,9 +36,11 @@ def make_setting(request: dict[str, Any]) -> Setting:
     if chosen:
         look = from_palette(chosen["palette"], chosen["light"])
         view = (HEIGHTS[chosen["camera"]["height"]], DISTANCES[chosen["camera"]["distance"]])
+    if name != "stage":
+        look = at_time(look, (request["details"].get("shows") or {}).get("time"))
     cast = Cast(np.random.default_rng(number_of("cast", seed)), request.get("cast", ()))
     rng = np.random.default_rng(number_of("scene", seed, request["scene"], request["variant"]))
-    kind = SETTINGS[request["setting"]]
+    kind = SETTINGS[name]
     length = request["duration_s"] * pace_of(request)
     return kind(rng, look, length, Details(**request["details"]), cast, view)
 
