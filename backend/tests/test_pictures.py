@@ -12,7 +12,7 @@ from framing_scenes import fade, film, slide
 from media_files import run_ffmpeg
 
 from trendknip.pipeline.reframe import looking, pictures
-from trendknip.pipeline.reframe.pictures import Picture, fades, is_cut_off_slide
+from trendknip.pipeline.reframe.pictures import Picture, fades, is_cut_off_slide, soft_cuts
 
 #: Upright, out of the middle of a wide picture.
 UPRIGHT = (0.342, 0.0, 0.658, 1.0)
@@ -35,6 +35,16 @@ def test_a_fade_through_black_is_two_changes() -> None:
     assert fades(found, []) == [pytest.approx(1.5, abs=0.15), pytest.approx(3.5, abs=0.15)]
 
 
+def test_a_wipe() -> None:
+    def wipe(t: float) -> np.ndarray:
+        edge = round(960 * min(1, max(0, (t - 2) / 0.5)))
+        return np.concatenate([slide()[:, :edge], film(1)[:, edge:]], axis=1)
+
+    assert soft_cuts(read(wipe), []) == [pytest.approx(2.25, abs=0.2)]
+    # A cut in the same place was found already.
+    assert soft_cuts(read(wipe), [2.2]) == []
+
+
 @pytest.mark.parametrize(
     "image",
     [
@@ -42,8 +52,9 @@ def test_a_fade_through_black_is_two_changes() -> None:
         lambda t: film(1 if t < 2.5 else 2),
         lambda t: film(1, moved=t * 80),
         lambda t: slide(int(t / 1.5)),
+        lambda t: np.full((540, 960, 3), 255, dtype=np.uint8) if 2 <= t < 2.3 else film(1),
     ],
-    ids=["nothing happens", "a cut", "the camera moves", "one slide after another"],
+    ids=["nothing happens", "a cut", "the camera moves", "one slide after another", "a flash"],
 )
 def test_something_else_is_no_fade(image: Callable[[float], np.ndarray]) -> None:
     assert fades(read(image), []) == []

@@ -30,12 +30,15 @@ FADE_AROUND = 0.15
 #: How much of the first picture may disappear between two images. A cut is no fade.
 FADE_STEP = 0.65
 
+#: Average difference between two images during a wipe, and between the pictures.
+WIPE_CHANGE = 30
+
 #: A slide or a screen: a few even colours, often without movement.
 SLIDE_COLOURS = 0.6
 SLIDE_STILL = 0.4
 STILL_CHANGE = 1.5
 #: It only needs all of the picture when this share of the edges would be cut off.
-SLIDE_LOST = 0.3
+SLIDE_LOST = 0.2
 
 
 @dataclass(frozen=True)
@@ -89,6 +92,31 @@ def _blocks(values: np.ndarray) -> np.ndarray:
         shape[axis] = GRID
         values = np.add.reduceat(values, starts, axis=axis) / sizes.reshape(shape)
     return values
+
+
+def soft_cuts(pictures: Sequence[Picture], cuts: Sequence[float]) -> list[float]:
+    """Changes to another picture that are not in ``cuts``, because they take a moment."""
+    found = fades(pictures, cuts)
+    return sorted([*found, *_wipes(pictures, [*cuts, *found])])
+
+
+def _wipes(pictures: Sequence[Picture], cuts: Sequence[float]) -> list[float]:
+    """One picture pushes the other away in a few images. No person moves like that."""
+    found: list[float] = []
+    index = 1
+    while index < len(pictures):
+        last = index
+        while last < len(pictures) and pictures[last].change > WIPE_CHANGE:
+            last += 1
+        if last > index and last < len(pictures):
+            before, after = pictures[index - 1], pictures[last]
+            fastest = max(pictures[index:last], key=lambda picture: picture.change)
+            if float(np.abs(before.small - after.small).mean()) > WIPE_CHANGE and not any(
+                before.t <= cut <= after.t for cut in cuts
+            ):
+                found.append(fastest.t - (after.t - before.t) / (last - index + 1) / 2)
+        index = last + 1
+    return found
 
 
 def fades(pictures: Sequence[Picture], cuts: Sequence[float]) -> list[float]:

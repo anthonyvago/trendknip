@@ -27,6 +27,7 @@ from trendknip.pipeline.reframe.faces import FaceObservation
 from trendknip.pipeline.reframe.landmarker import Face
 from trendknip.pipeline.reframe.looking import Seen, look
 from trendknip.pipeline.reframe.scenes import Shot, split_at_cuts
+from trendknip.pipeline.safe_area import above_face
 
 
 @dataclass
@@ -287,7 +288,10 @@ class TestAuto:
             "trendknip.pipeline.reframe.look", lambda *_, **__: Seen([Shot(0, 4)], faces)
         )
         # 1080 pixels wide, so 608 of the 1920 high.
-        assert self.path(clip, source, workspace).faces == pytest.approx((0.342, 0.658), abs=0.001)
+        picture = self.path(clip, source, workspace).faces
+        assert picture == pytest.approx((0.342, 0.658), abs=0.001)
+        assert picture is not None
+        assert 0.64 - above_face(0.55, 0.64, picture) <= picture[0]
 
     def test_faces_too_far_apart_show_the_whole_picture(
         self, clip: Clip, source: Source, workspace: Workspace, monkeypatch: pytest.MonkeyPatch

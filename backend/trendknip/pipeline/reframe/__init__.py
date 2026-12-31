@@ -39,8 +39,8 @@ from .faces import DEFAULT_SAMPLE_FPS, FaceDetectionUnavailable, FaceObservation
 from .looking import look
 from .pictures import Picture, is_cut_off_slide
 from .scenes import Shot
-from .speaker import Subject, choose_subjects
-from .tracker import build_tracks
+from .speaker import Subject, choose_subjects, talking_share
+from .tracker import FaceTrack, build_tracks
 
 log = logging.getLogger(__name__)
 
@@ -78,6 +78,10 @@ LONG_SHOT_S = 3.0
 #: the shortest side, is somebody in front of a screen, not in a corner of it.
 MIN_SLIDE_S = 1.0
 SMALL_FACE = 0.1
+#: The same for a wide shot of several people.
+SMALL_IN_WIDE = 0.12
+#: In a wide shot, somebody has to talk for this share of it to be shown alone.
+CLEARLY_TALKS = 0.4
 
 #: How often to note the height of the faces.
 FACE_STEP_S = 0.2
@@ -123,12 +127,18 @@ def build_crop_path(
     segments: list[CropSegment] = []
     faces: list[np.ndarray] = []
     for shot in seen.shots:
-        subjects = _subjects(shot, _within(shot, seen.faces), crop, speech)
-        if _is_slide(shot, subjects, _within(shot, seen.pictures), source_size, crop):
+        tracks = _people(shot, _within(shot, seen.faces))
+        if _is_slide(shot, tracks, _within(shot, seen.pictures), source_size, crop) or _is_unclear(
+            shot, tracks, source_size
+        ):
             segments.append(_whole(shot.start_s, shot.end_s, source_size))
             faces.append(_picture_heights(segments[-1], aspect))
             continue
-        for subject in subjects:
+        if all(_passes_by(track, shot) for track in tracks):
+            # The rest of the shot is about something else.
+            tracks = []
+        room = (crop[0] * MAX_SPREAD, crop[1] * MAX_SPREAD)
+        for subject in choose_subjects(shot, tracks, room=room, speech=speech):
             if subject.tracks or not segments or shot.duration_s > 1 / DEFAULT_SAMPLE_FPS:
                 segments.append(_segment(subject, source_size, crop))
                 _keep_still(segments)
@@ -158,22 +168,41 @@ def _speech(transcript: Transcript, start_s: float, end_s: float) -> list[tuple[
     ]
 
 
-def _subjects(
-    shot: Shot,
-    seen: list[FaceObservation],
-    crop: tuple[int, int],
-    speech: list[tuple[float, float]] | None,
-) -> list[Subject]:
+def _people(shot: Shot, seen: list[FaceObservation]) -> list[FaceTrack]:
     # In a short shot even one sighting has to do.
     images = shot.duration_s * DEFAULT_SAMPLE_FPS
     tracks = build_tracks(seen, min_sightings=3 if images >= 6 else 1)
-    if shot.duration_s >= LONG_SHOT_S and all(
-        track.end_s - track.start_s < GLIMPSE * shot.duration_s for track in tracks
-    ):
-        # Somebody was only there for a moment. The rest of the shot is about something else.
-        tracks = []
-    room = (crop[0] * MAX_SPREAD, crop[1] * MAX_SPREAD)
-    return choose_subjects(shot, tracks, room=room, speech=speech)
+    return [track for track in tracks if not track.is_photo] or tracks
+
+
+def _is_glimpse(track: FaceTrack, shot: Shot) -> bool:
+    return (
+        shot.duration_s >= LONG_SHOT_S and track.end_s - track.start_s < GLIMPSE * shot.duration_s
+    )
+
+
+def _passes_by(track: FaceTrack, shot: Shot) -> bool:
+    """Only there for a moment, and on the way to somewhere else.
+
+    Whoever stays in one place was most likely there all the time, with the face turned away.
+    """
+    first, last = track.observations[0], track.observations[-1]
+    return _is_glimpse(track, shot) and abs(last.cx - first.cx) > track.size
+
+
+def _is_unclear(shot: Shot, tracks: list[FaceTrack], source: tuple[int, int]) -> bool:
+    """A wide shot, such as of a stage, in which it is not clear who to show.
+
+    Small faces are missed now and then, so who is seen most is not always who talks.
+    """
+    if not tracks or max(track.size for track in tracks) > SMALL_IN_WIDE * min(source):
+        return False
+    if all(_is_glimpse(track, shot) or track.is_photo for track in tracks):
+        return True
+    if len(tracks) == 1:
+        return False
+    talks = sorted((talking_share(track, shot) for track in tracks), reverse=True)
+    return talks[0] < CLEARLY_TALKS or talks[1] > talks[0] / 2
 
 
 def _within[T: (FaceObservation, Picture)](shot: Shot, seen: list[T]) -> list[T]:
@@ -182,7 +211,7 @@ def _within[T: (FaceObservation, Picture)](shot: Shot, seen: list[T]) -> list[T]
 
 def _is_slide(
     shot: Shot,
-    subjects: list[Subject],
+    tracks: list[FaceTrack],
     pictures: list[Picture],
     source: tuple[int, int],
     crop: tuple[int, int],
@@ -193,7 +222,7 @@ def _is_slide(
     """
     if shot.duration_s < MIN_SLIDE_S:
         return False
-    sizes = [track.size for subject in subjects for track in subject.tracks]
+    sizes = [track.size for track in tracks if not track.is_photo]
     if sizes and max(sizes) > SMALL_FACE * min(source):
         return False
     left, top = (source[0] - crop[0]) / 2, (source[1] - crop[1]) / 2

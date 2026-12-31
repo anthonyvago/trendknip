@@ -48,6 +48,8 @@ class Person:
     detected: Callable[[float], bool] = lambda t: True
     #: The mouth seems to move when the head does, without a word being said.
     restless: bool = False
+    #: Not a person but a picture of one.
+    photo: bool = False
 
 
 @dataclass
@@ -264,11 +266,32 @@ SCENES: dict[str, Scene] = {
         ],
         duration_s=15,
     ),
+    "in profile for most of the shot": Scene(
+        [Person(at(0.7), detected=between((11, 13)))], duration_s=14
+    ),
     "somebody walks past an empty stage": Scene(
         [Person(during(moving((3, 0.1), (4.2, 0.3)), (3, 4.2)), never)],
         duration_s=16,
         # Nobody has to be shown for that second.
         min_inside=0.9,
+    ),
+    "a wide shot of a stage, nobody clearly talks": Scene(
+        [
+            Person(at(0.12), never, size=0.05),
+            Person(during(at(0.6), (2, 3.6), (6, 7)), size=0.05),
+        ],
+        duration_s=9,
+        max_whole=1,
+    ),
+    "a wide shot of a stage, one of two talks": Scene(
+        [Person(at(0.25), size=0.06), Person(at(0.75), never, size=0.06)]
+    ),
+    "a slide with a photo of somebody": Scene(
+        [Person(at(0.64), never, size=0.13, photo=True)],
+        duration_s=6,
+        image=lambda t: slide(),
+        slides=[(0, 6)],
+        max_whole=1,
     ),
     "a slide": Scene(
         [], duration_s=8, image=lambda t: slide(int(t / 4)), slides=[(0, 8)], max_whole=1
@@ -335,19 +358,20 @@ def observations(scene: Scene, seed: int = 1) -> list[FaceObservation]:
             if not person.detected(t):
                 continue
             size = right - left
-            cy = (top + bottom) / 2 + noise.gauss(0, 0.01) * size
-            scale = noise.gauss(1, 0.02)
+            rough = 0.1 if person.photo else 1.0
+            cy = (top + bottom) / 2 + noise.gauss(0, 0.01) * size * rough
+            scale = noise.gauss(1, 0.02 * rough)
             result.append(
                 FaceObservation(
                     t=t,
-                    cx=(left + right) / 2 + noise.gauss(0, 0.01) * size,
+                    cx=(left + right) / 2 + noise.gauss(0, 0.01) * size * rough,
                     cy=cy,
                     width=size * scale,
                     height=(bottom - top) * scale,
                     eye_y=cy - 0.15 * size,
                     mar=noise.uniform(0.02, 0.5)
                     if person.speaks(t) or (person.restless and noise.random() < 0.9)
-                    else abs(noise.gauss(0.03, 0.01)),
+                    else abs(noise.gauss(0.03, 0.01 * rough)),
                 )
             )
     return result
@@ -357,7 +381,7 @@ def frame(scene: Scene, seed: int = 1) -> CropPath:
     reader = pictures.Reader()
     times = [index / DETECTOR_FPS for index in range(math.ceil(scene.duration_s * DETECTOR_FPS))]
     images = [reader.read(t, scene.image(t)) for t in times] if scene.image else []
-    cuts = sorted([*scene.cuts, *pictures.fades(images, scene.cuts)])
+    cuts = sorted([*scene.cuts, *pictures.soft_cuts(images, scene.cuts)])
     seen = Seen(scenes.split_at_cuts(cuts, scene.duration_s), observations(scene, seed), images)
     with mock.patch.object(reframe, "look", lambda *_, **__: seen):
         return build_crop_path(

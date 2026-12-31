@@ -29,6 +29,9 @@ WINDOW_S = 0.8
 
 #: Variance of the mouth opening below which a mouth is closed or still.
 STILL_MOUTH = 0.0004
+#: Talking measures about 0.01. Above this the landmarks jump about, on a face that is
+#: turned away or bent down, and say nothing about the mouth.
+WILD_MOUTH = 0.06
 
 #: Someone speaks from this share of all mouth movement in view, and certainly from the
 #: second. In between it is not clear who does.
@@ -37,7 +40,7 @@ UNCLEAR_SHARE, CLEAR_SHARE = 0.6, 0.8
 #: Points per second.
 IN_VIEW = 0.5
 SPEAKING = 1.0
-TOGETHER = 1.6  # everyone fits in the picture, so there is nothing to choose
+TOGETHER = 1.6  # the people who talk fit in the picture, so there is nothing to choose
 WHOLE_PICTURE = 0.95  # everyone is visible, but small
 #: The person shown is not there while someone else is. Never worth it.
 EMPTY = -3.0
@@ -60,7 +63,7 @@ LONG_ENOUGH_S = 4.0
 
 #: Mouths also seem to move when a head does. Somebody who hardly talks in the whole shot,
 #: compared with who talks most, counts for less.
-HARDLY_TALKS = 0.35
+HARDLY_TALKS = 0.29
 DOUBT = 0.3
 
 
@@ -108,6 +111,20 @@ def choose_subjects(
     return subjects
 
 
+def talking_share(track: FaceTrack, shot: Shot) -> float:
+    """For how much of the shot the mouth of this person moves."""
+    times = np.arange(shot.start_s, shot.end_s, STEP_S)
+    return float(
+        np.mean(
+            [
+                track.is_visible(t)
+                and STILL_MOUTH <= track.mouth_activity(t - WINDOW_S, t + WINDOW_S) <= WILD_MOUTH
+                for t in times
+            ]
+        )
+    )
+
+
 def _main(tracks: Sequence[FaceTrack], shot_s: float) -> list[FaceTrack]:
     """The people the shot is about."""
     stay = [
@@ -147,7 +164,8 @@ def _points(
     activity = np.array(
         [[track.mouth_activity(t - WINDOW_S, t + WINDOW_S) for track in tracks] for t in times]
     )
-    activity = np.where(visible & (activity >= STILL_MOUTH), activity, 0.0)
+    moves = (activity >= STILL_MOUTH) & (activity <= WILD_MOUTH)
+    activity = np.where(visible & moves, activity, 0.0)
     if speech is not None:
         said = [any(start - 0.3 <= t <= end + 0.3 for start, end in speech) for t in times]
         activity[~np.array(said)] = 0.0
@@ -156,16 +174,20 @@ def _points(
     hardly = talked < HARDLY_TALKS * talked.max()
     share = _share(np.where(hardly, DOUBT * activity, activity))
     speaking = np.clip((share - UNCLEAR_SHARE) / (CLEAR_SHARE - UNCLEAR_SHARE), 0, 1)
+    speaking = np.where(hardly, DOUBT * speaking, speaking)
 
     points = visible * (IN_VIEW * np.minimum(1, size / size[main].max()) + SPEAKING * speaking)
     someone = (visible & main).any(axis=1, keepdims=True)
     points = np.where(someone & ~visible, EMPTY, points)
 
+    silent = {track.id for track, is_hardly in zip(tracks, hardly, strict=True) if is_hardly}
     together = np.zeros(len(times))
     for index, t in enumerate(times):
         present = _present(everyone, t)
         if len(present) >= 2:
-            together[index] = TOGETHER if _fit_together(present, room) else WHOLE_PICTURE
+            in_talk = sum(track.is_visible(t) and track.id not in silent for track in everyone)
+            fit = in_talk >= 2 and _fit_together(present, room)
+            together[index] = TOGETHER if fit else WHOLE_PICTURE
     return np.column_stack([points, together])
 
 

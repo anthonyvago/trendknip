@@ -29,6 +29,10 @@ MAX_SIZE_RATIO = 1.5
 MAX_GAP_S = 2.0
 #: And for this long behind a hand or a microphone, when they come back in the same place.
 MAX_HIDDEN_S = 6.0
+#: Even somebody who sits still moves more than this share of their face. And how much the
+#: opening of the mouth of a photo seems to vary.
+PHOTO_MOVES = 0.006
+PHOTO_MOUTH = 1e-4
 #: Sightings that make a person. Fewer are a mistake of the detector.
 MIN_SIGHTINGS = 3
 
@@ -50,6 +54,18 @@ class FaceTrack:
     def size(self) -> float:
         """Typical width of the face in pixels. Only for a finished track."""
         return statistics.median(o.width for o in self.observations)
+
+    @cached_property
+    def is_photo(self) -> bool:
+        """A face in a picture on a slide: it stays exactly where it is, mouth included."""
+        seen = self.observations
+        if len(seen) < 5:
+            return False
+        moved = max(statistics.pstdev(o.cx for o in seen), statistics.pstdev(o.cy for o in seen))
+        return (
+            moved < PHOTO_MOVES * self.size
+            and statistics.pvariance(o.mar for o in seen) < PHOTO_MOUTH
+        )
 
     def is_visible(self, t: float) -> bool:
         """Whether this person is in view, also while the detector loses them briefly."""

@@ -26,6 +26,7 @@ from trendknip.pipeline import encoders, ffmpeg
 from trendknip.pipeline.captions import get_style
 from trendknip.pipeline.export import ExportError
 from trendknip.pipeline.reframe import FaceDetectionUnavailable
+from trendknip.pipeline.runner import JobWorkspace
 from trendknip.pipeline.transcript import Transcript, Word
 
 #: Word i is spoken from i to i + 0.8 seconds.
@@ -702,3 +703,20 @@ class TestOwnClip:
         words = [Word(word, i, i + 0.8) for i, word in enumerate(text.split())]
         title = own_clips._title(Transcript(words=words), 0, len(words) - 1)
         assert title == "Dit is een zin die echt veel te lang is om helemaal in een"
+
+
+def test_choosing_automatic_again_makes_a_new_frame(client: TestClient, clip: str) -> None:
+    def choose(mode: str) -> None:
+        response = client.patch(f"/api/clips/{clip}", json={"framing": {"mode": mode}})
+        assert response.status_code == 200
+
+    crops = JobWorkspace(client.get(f"/api/clips/{clip}").json()["job_id"]).root / "crops"
+    crops.mkdir(parents=True, exist_ok=True)
+    old = crops / f"{clip}-old.json"
+    old.write_text("{}")
+    choose("auto")
+    assert old.exists(), "it was automatic already"
+    choose("center")
+    assert old.exists()
+    choose("auto")
+    assert not old.exists()

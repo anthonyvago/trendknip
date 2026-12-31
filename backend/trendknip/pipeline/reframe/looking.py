@@ -14,7 +14,7 @@ from pathlib import Path
 
 from .. import ffmpeg
 from .faces import DEFAULT_SAMPLE_FPS, MAX_IMAGE_SIDE, FaceFinder, FaceObservation
-from .pictures import Picture, Reader, fades
+from .pictures import Picture, Reader, soft_cuts
 from .scenes import CUT_FILTER, Shot, cuts_in, split_at_cuts
 
 log = logging.getLogger(__name__)
@@ -67,6 +67,6 @@ def look(
             faces += [face.placed(t, 1 / shrink) for face in found]
 
     cuts = cuts_in("".join(messages))
-    cuts = sorted([*cuts, *fades(pictures, cuts)])
+    cuts = sorted([*cuts, *soft_cuts(pictures, cuts)])
     log.info("Saw %d faces and %d cuts in %d images.", len(faces), len(cuts), len(pictures))
     return Seen(split_at_cuts(cuts, end_s - start_s), faces, pictures)

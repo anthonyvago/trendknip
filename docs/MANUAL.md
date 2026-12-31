@@ -349,7 +349,7 @@ If you leave the box empty, the word disappears from the captions. The sound doe
 
 Choose a style under **Captions** and move the **Height** up or down. **Default** resets the height.
 
-Shorts, Reels, and TikTok put their own buttons and text over your video. The captions of a new clip stand above that, and above the face if they would cover it. Tick **Show where apps put their buttons** to see those places in the preview; they are never in the exported clip. If a caption is in the wrong place, click **Move them above it**. A style of your own stays where you put it.
+Shorts, Reels, and TikTok put their own buttons and text over your video. The captions of a new clip stand above that, and above the face, or above a picture that is shown small, if they would cover it. Tick **Show where apps put their buttons** to see those places in the preview; they are never in the exported clip. If a caption is in the wrong place, click **Move them above it**. A style of your own stays where you put it.
 
 ### Showing a logo or a text
 
@@ -361,12 +361,12 @@ For a text at the top of the picture, choose **First 4 seconds** or **Whole clip
 
 Choose one of these buttons under **Frame**:
 
-- **Automatic**: the frame follows whoever is speaking. If two people talk at the same time and do not fit in the frame together, you see the whole picture.
+- **Automatic**: the frame follows whoever is speaking. If two people talk at the same time and do not fit in the frame together, you see the whole picture. You also see all of a slide, and of a wide shot in which it is not clear who is talking.
 - **Centre**: the frame stays in the middle.
 - **Choose**: drag the picture to the right place.
 - **Whole picture**: everything fits in the clip, with a blurred background.
 
-The app is sometimes wrong about who is speaking. Use **Choose** then. Above these buttons you choose between vertical (9:16), square (1:1), and wide (16:9).
+The app is sometimes wrong about who is speaking. Use **Choose** then. After an update of the app, a clip keeps the frame it had. For a new one, click **Centre** and then **Automatic**. Above these buttons you choose between vertical (9:16), square (1:1), and wide (16:9).
 
 ### Choosing a title
 
@@ -498,7 +498,7 @@ YouTube and Facebook give less reach to channels that mostly repost videos of ot
 
 ## Better highlights with AI
 
-Without AI the app looks at how a part opens, where its subject ends, and words that often matter. An AI looks at what is said, finds stories better, and writes titles. Both only offer parts that stand out. If there are none, the app says so. Then try a video with a story, a question, or clear advice. Without AI it works best when the speaker pauses between subjects. Otherwise use an AI service, or choose a part yourself. Go to **Settings** → **Choosing highlights**. The top always shows what the next analysis uses.
+Without AI the app looks at how a part opens, where its subject ends, and words that often matter. Expect to adjust or skip most clips then: in our test with 12 real recordings, 14% of the clips were right as they were. An AI looks at what is said, finds stories better, and writes titles. Both only offer parts that stand out. If there are none, the app says so. Then try a video with a story, a question, or clear advice. Without AI it works best when the speaker pauses between subjects. Otherwise use an AI service, or choose a part yourself. Go to **Settings** → **Choosing highlights**. The top always shows what the next analysis uses.
 
 | Choice | Cost | What leaves your computer |
 |---|---|---|
