@@ -83,6 +83,7 @@ interface Clip { id: string; job_id: string; rank: number; start_s: number; end_
   description: string; hashtags: string[]   // at most 3, without #
   opening: Opening          // for where the clip starts now; computed, not stored
   payoff_word: number | null   // last word of the sentence that is the point. Clips of older versions have empty texts and null
+  voice: { parts: VoicePart[]; script: string | null }   // script: the text to read out. null: opening_text
   exports: Export[] }
 interface Opening { text: string; better_start_word: number | null   // a sentence a little later without any of these:
   warnings: ('filler' | 'silence' | 'unclear' | 'slow')[] }          // says nothing, no speech, needs what came before, takes long
@@ -117,7 +118,7 @@ interface CaptionStyle { id: string; name: string; builtin: boolean; font: 'Anto
   css_font_scale: number }  // read only: CSS font-size = size * frame height * css_font_scale, matches libass
 ```
 
-`start_s`, `end_s`, the words, the crop path, and the pauses are in the time of the source. `duration_s` is the length of the exported clip, so without the pauses that are cut out.
+`start_s`, `end_s`, the words, the crop path, and the pauses are in the time of the source. `duration_s` is the length of the exported clip, so without the pauses that are cut out, and with the introduction of the user.
 
 How pauses are cut out, in the preview and in the export:
 
@@ -133,7 +134,7 @@ How captions are drawn, in the preview and in the export (`H` is the frame heigh
 - Line height is `size * H`. The bottom of the last line is `position * H` above the bottom of the frame, but the caption always stays inside the picture, with the outline or `0.12` line height around it. Text is centred, with a margin of `0.03 * H` left and right.
 - `outline_width` and `shadow` are pixels at `H` = 1920. The outline grows outwards. The shadow is black at 50%.
 - `box` is one block behind all lines of a caption, `0.12` line height larger than the text on every side. It keeps one size during a caption. With a box there is no shadow.
-- A caption ends after `words_per_line` words, after a word that ends a sentence, and before a pause of more than 0.4 seconds. It stays for at least 0.3 seconds after its last word starts, but never into the next caption.
+- A caption ends after `words_per_line` words, after a word that ends a sentence, before a word of another speaker (the voice of the user), and before a pause of more than 0.4 seconds. It stays for at least 0.3 seconds after its last word starts, but never into the next caption.
 - `scale`: the spoken word gets the accent colour and is `scale_percent` as large, so its neighbours move sideways. `karaoke`: words fill from the primary to the accent colour until the next word starts.
 - **Lines are chosen once per caption**, so nothing jumps while it is spoken. The width of a line counts its longest word at the size it has when it is spoken. Fill lines from the top; then move the last word of a line down as long as that makes neighbouring lines more equal, by more than half a pixel.
 - **A word that does not fit** on a line makes the whole caption smaller, down to 60% of the size. If that is not enough, the word is cut after the last letter that fits.
@@ -159,7 +160,7 @@ How captions are drawn, in the preview and in the export (`H` is the frame heigh
 | `GET /jobs/{id}/words` → `TranscriptWord[]` | The whole transcript, for choosing a part by hand. `409 media_missing` when it is gone |
 | `POST /jobs/{id}/clips` `{start_word, end_word}` → `201 Clip` | A clip of a part the user chose, after the others. `provider` is `own` and there is no score. A job that ended with `no_clips` becomes `done`. `409 job_not_done`, `409 media_missing`, `422 bad_range` |
 | `GET /clips/{id}` | |
-| `PATCH /clips/{id}` | Any of `start_word`+`end_word`, `start_s`+`end_s`, `title`, `status`, `caption_style`, `caption_position`, `ratio`, `framing`, `logo`, `title_card`, `pauses`, `kept_pauses` (replaces the list), `word_edits` (replaces all edits; an empty text leaves the word out of the captions). An empty `title` keeps the earlier one. `end_word` is the last word of the clip. Times snap to words. A clip that is trimmed back to the words the analysis chose gets its original cut again. `status` cannot be set to `exported`: an export does that, unless the clip or its status changed in the meantime. `422 bad_range`, `422 unknown_style` |
+| `PATCH /clips/{id}` | Any of `start_word`+`end_word`, `start_s`+`end_s`, `title`, `status`, `caption_style`, `caption_position`, `ratio`, `framing`, `logo`, `title_card`, `voice` (replaces all of it, see [Your own voice](#your-own-voice)), `pauses`, `kept_pauses` (replaces the list), `word_edits` (replaces all edits; an empty text leaves the word out of the captions). An empty `title` keeps the earlier one. `end_word` is the last word of the clip. Times snap to words. A clip that is trimmed back to the words the analysis chose gets its original cut again. `status` cannot be set to `exported`: an export does that, unless the clip or its status changed in the meantime. `422 bad_range`, `422 unknown_style` |
 | `GET /clips/{id}/words?context_s=30` → `TranscriptWord[]` | Words of the clip plus context on both sides, for trimming |
 | `GET /jobs/{id}/pauses` → `Pause[]` | Every pause in the video that can be cut out |
 | `GET /clips/{id}/crop-path` → `CropPath` | For the saved range, ratio, and framing. The first time takes a few seconds with `auto`. `409 media_missing` |
@@ -172,11 +173,11 @@ How captions are drawn, in the preview and in the export (`H` is the frame heigh
 | `GET /ai/providers` → `{name, requires_key, has_key, available, detail_code, models: {id, name}[]}[]` | `detail_code`: `ok`, `no_key`, `bad_key`, `unreachable`, `no_models`, `rate_limited`, `error`. Ollama models that run in the cloud are left out. `requires_key` is false for a server in the user's own network. Providers do not follow redirects (`unreachable`), and use no proxy for the own network |
 | `POST /ai/ollama/pull` `{model}` | `422 cloud_model`. SSE: `progress` `{completed, total, status}`, `done`, `failed` `{error_code}`. Closing the connection stops the download |
 | `GET /models` → `Model[]`, `POST /models/{id}/download` → `202 Model`, `DELETE /models/{id}` | `Model = {id, kind: 'speech' \| 'face', size_bytes, installed, recommended, download: {progress, error_code} \| null, chip: {outcome: 'chip' \| 'slower' \| 'different' \| 'failed', gain: number \| null} \| null}`. `chip` says how the trial of a Mac's graphics chip ended. For speech models `id` is the value of `whisper.model`. Poll while `download` is set without an `error_code`. `DELETE` also stops a download. `409 busy` when a running job uses the model |
-| `GET /health` → `{status, version, busy, work}` | `work`: what is running, any of `analysis`, `export`, `post`, `model_download`, `ytdlp_update`. `busy`: whether that is anything. An app update waits for it, and closing the app asks first (SPECIFICATION.md, 5.5). New kinds of work are added in `backend/trendknip/activity.py` |
+| `GET /health` → `{status, version, busy, work}` | `work`: what is running, any of `analysis`, `export`, `voice`, `post`, `model_download`, `ytdlp_update`. `busy`: whether that is anything. An app update waits for it, and closing the app asks first (SPECIFICATION.md, 5.5). New kinds of work are added in `backend/trendknip/activity.py` |
 | `GET /system` | What this computer can do: versions, graphics card, hardware encoding |
 | `GET /storage` → `{root, free_bytes, media_bytes, work_bytes, exports_bytes, models_bytes}` | |
 
-Export task error codes: `disk_full`, `ffmpeg_failed`, `folder_unavailable`, `internal`. An unknown id gives `404 not_found`.
+Export task error codes: `disk_full`, `ffmpeg_failed`, `folder_unavailable`, `voice_missing` (a recording is gone), `internal`. An unknown id gives `404 not_found`.
 
 Job error codes: `rights_required`, `bad_subtitles`, `no_speech`, `no_clips`, `model_missing`, `model_download_failed`, `ai_no_key`, `ai_bad_key`, `ai_rate_limited`, `ai_unreachable`, `ai_model_missing`, `ai_model_unusable` (does not fit or work on this computer), `ai_refused`, `ai_bad_answer`, `media_missing`, `disk_full`, `ffmpeg_failed`, `crashed` (the app stopped twice during this job), `internal`.
 
@@ -391,3 +392,34 @@ How they are drawn, in the preview and in the export (`W` × `H` is the frame, `
 - **Title.** A caption without animation, at 0.8 times the size of the style, between 0.03 and 0.07 `H`. It takes the first row from the top with room at that size, beside the logo if they do not touch. Otherwise it takes the first row that is free over the full width, at 1, 0.9, 0.8, 0.7, or 0.6 times that size, with at most three lines. If that never fits, words are left out at the smallest size, and `…` follows.
 - The logo is below the title, and both are below the captions.
 - The code is in `backend/trendknip/pipeline/brand_layout.py` and `frontend/src/features/editor/branding/layout.ts`. `backend/tests/data/brand_cases.json` holds both to the same answers, and `frontend/e2e/branding.spec.ts` compares pictures.
+
+## Your own voice
+
+```ts
+interface VoicePart { recording: string; place: 'before' | 'over'
+  duration_s: number        // of the recording; a value from the client is ignored
+  at_s: number              // over: where it starts, in the time of the source. before: 0
+  word_edits: Record<string, string> }   // word of the recording -> corrected text; empty leaves it out
+interface Recording { id: string; duration_s: number; words: { text: string; start: number; end: number }[]
+  words_error: string | null   // why there are no words: an error code of a job, or voice_words_failed
+  url: string }                // signed
+```
+
+| Route | Purpose |
+|---|---|
+| `GET /jobs/{id}/voice` → `Recording[]` | All recordings of a project, also those that no clip uses |
+| `POST /jobs/{id}/voice` `{path}` → `201 Recording` | Copies an audio file, or the sound of a video, and writes down what is said. Answers when that is done, one at a time. `404 file_missing`, `422 no_audio`, `unreadable_media`, `voice_too_long` (over 2 minutes), `voice_silent`, `cannot_read`, `507 disk_full`, `503 voice_stopped` when the app closes |
+| `POST /jobs/{id}/voice/upload` (multipart `file`) | The same for what was recorded in the app |
+| `POST /jobs/{id}/voice/{recording}/transcribe` → `Recording` | Tries again after a `words_error`. Gives a new recording to put in the place of the old one, so an earlier export without its captions no longer matches. `404 media_missing` |
+| `/media/voice/{job}/{recording}` | Signed. WAV, supports ranges |
+
+A clip uses a recording once it is in `voice.parts` of `PATCH /clips/{id}`. That answers `422 voice_missing` for a recording that is not of this project. Removing it there keeps the file, for undo.
+
+How they are heard, in the preview and in the export, in the time of the finished clip:
+
+- The first part with `before` starts at 0. Everything else moves up by its length: **from source to clip** adds it, and `duration_s` counts it. The first picture of the clip stays on the screen meanwhile.
+- A part with `over` counts when `start_s <= at_s < end_s`. In the order of `at_s`, each starts at the latest of: the end of the introduction, the end of the comment before it, and the earliest of its own moment and the length of the clip minus its own length. What goes on after the clip is cut.
+- During a comment the clip has 0.126 of its volume. In the 0.25 seconds before and after, the volume goes there and back in a straight line. Between two comments the lowest of both counts.
+- Words of the clip whose middle is within a recording have no caption. A word that reaches into one ends there, or starts after it.
+- The export brings the clip to the chosen loudness first, mixes the voice in at the same loudness, and then measures and corrects the whole.
+- The code is in `backend/trendknip/pipeline/voice.py` and `frontend/src/features/editor/voice/layout.ts`. `backend/tests/data/voice.json` holds both to the same answers.

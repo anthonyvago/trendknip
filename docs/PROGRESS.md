@@ -198,6 +198,20 @@ Branch `claude/better-openings`.
 
 **Not tested:** a real Postiz account, and whether the explanation matches the current screens of YouTube Studio. macOS and Windows were not tested either.
 
+## Version 0.1.1: your own voice
+
+Branch `claude/voice-over`.
+
+**Done**
+
+- **Your own voice in a clip:** an introduction before the clip and comments over it, recorded in the app or from an audio file, with a text to read out. The clip gets softer during a comment. What you say is written down on the computer and gets captions that can be corrected.
+- Length, captions, `.srt`, loudness, pauses, title, logo, undo, saving, earlier exports, and exporting several clips all count with it. Preview and export follow one set of rules.
+- **Microphone:** on only while recording, with a clear sign. The shell gives the page nothing but the microphone.
+
+**Tested on Linux:** the sound and picture of rendered files, recordings in the formats that the windows of macOS and Windows make, and the screens with an imitated microphone in Chromium.
+
+**Not tested:** a real microphone anywhere, and the question of macOS. See E5 to E9 in the [test plan](TESTPLAN.md).
+
 ## What the owner has to do
 
 **Now**

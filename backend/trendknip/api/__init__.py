@@ -23,6 +23,7 @@ from . import (
     sources,
     storage,
     updates,
+    voice,
 )
 
 __all__ = ["api_router"]
@@ -46,3 +47,4 @@ api_router.include_router(customise.router)
 api_router.include_router(reports.router)
 api_router.include_router(branding.router)
 api_router.include_router(results.router)
+api_router.include_router(voice.router)

@@ -11,8 +11,9 @@ import errno
 import logging
 import shutil
 import tempfile
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
+from fractions import Fraction
 from pathlib import Path
 
 from .. import files
@@ -25,6 +26,7 @@ from .framing import RATIOS
 from .reframe.croppath import CropPath, fit_expression, position_expression, step_expression
 from .timeline import Timeline
 from .transcript import Word
+from .voice import Spoken, with_voice
 
 log = logging.getLogger(__name__)
 
@@ -84,6 +86,8 @@ class ExportRequest:
     ratio: str = "9:16"
     caption_position: float | None = None
     branding: branding.Branding = branding.Branding()
+    #: The user's own voice, at its place in the clip.
+    spoken: Sequence[Spoken] = ()
 
     @property
     def duration_s(self) -> float:
@@ -91,9 +95,10 @@ class ExportRequest:
 
     @property
     def captions(self) -> list[Word]:
-        """The words in the time of the clip."""
+        """The words in the time of the clip, with those of the user's own voice."""
         to_clip = self.timeline.to_clip
-        return [replace(w, start=to_clip(w.start), end=to_clip(w.end)) for w in self.words]
+        words = [replace(w, start=to_clip(w.start), end=to_clip(w.end)) for w in self.words]
+        return with_voice(words, self.spoken)
 
 
 # --------------------------------------------------------------------------
@@ -136,9 +141,11 @@ def build_video_graph(
         ]
 
     # Only now a constant frame rate: the crop needs the timestamps of the source. The
-    # last frame is held in case the picture stops before the sound.
+    # last frame is held in case the picture stops before the sound, and the first one
+    # stays on screen during an introduction.
     tighten = f"{_without_cuts(request.timeline, frame_rate)}," if request.timeline.cuts else ""
-    steady = f"fps={frame_rate}:start_time=0,tpad=stop=-1:stop_mode=clone,setsar=1"
+    hold = f"start={round(request.timeline.intro_s * Fraction(frame_rate))}:start_mode=clone"
+    steady = f"fps={frame_rate}:start_time=0,tpad={hold}:stop=-1:stop_mode=clone,setsar=1"
     final = f"[scene]{tighten}{steady}{brand}"
     if subtitles:
         final += f",ass=filename={subtitles}:fontsdir={fonts}"
@@ -231,7 +238,7 @@ def export_clip(
     try:
         video = _render(request, work_dir, settings, on_progress, cancelled)
         subtitles = None
-        if settings.write_srt and request.words:
+        if settings.write_srt and request.captions:
             subtitles = captions.write_srt(work_dir / "clip.srt", request.captions)
         return _place(video, subtitles, request)
     except ffmpeg.FFmpegError as exc:
@@ -282,11 +289,12 @@ def _render(
         audio_index=info.audio_index,
         timeline=request.timeline,
         target_lufs=settings.loudness_lufs,
+        spoken=request.spoken,
         cancelled=cancelled,
     )
 
     subtitles = None
-    if request.words:
+    if request.captions:
         subtitles = captions.write_ass(
             work_dir / "captions.ass",
             request.captions,

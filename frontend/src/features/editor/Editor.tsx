@@ -11,6 +11,7 @@ import {
   type ClipEdits,
 } from '../../api/clips'
 import { mediaUrl } from '../../api/client'
+import { useRecordings, type Recording, type VoicePart } from '../../api/voice'
 import type { Job } from '../../api/projects'
 import { Button, ErrorNote, ProgressBar } from '../../components/ui'
 import { useI18n } from '../../i18n'
@@ -22,7 +23,7 @@ import { BatchExport } from './BatchExport'
 import { ClipActions } from './ClipActions'
 import { ClipList } from './ClipList'
 import { lengthOf } from './clipTime'
-import { saveStatus, type EditState } from './edits'
+import { saveStatus, withEdits, type EditState } from './edits'
 import type { EditorStore } from './editorStore'
 import { cropAt, manualFrom } from './framing'
 import { FramingSettings } from './FramingSettings'
@@ -44,11 +45,15 @@ import { Transcript } from './Transcript'
 import { Transport } from './Transport'
 import { useSelection } from './useSelection'
 import { useEditor, useReloadAfterExport, useShortcuts } from './useEditor'
+import { VoiceLane } from './voice/VoiceLane'
+import { VoiceSettings } from './voice/VoiceSettings'
+import { introLength, placeVoice, withVoice } from './voice/layout'
 import { captionWords, moveEdge, timesOf, wordAt, type Range } from './words'
 
 const SEEK_STEP_S = 1
 const NO_WORDS: never[] = []
 const NO_PAUSES: never[] = []
+const NO_RECORDINGS: ReadonlyMap<string, Recording> = new Map()
 
 export function Editor({ job }: { job: Job }) {
   const i18n = useI18n()
@@ -199,10 +204,23 @@ function ClipEditor({
       removedPauses(pauses.data ?? NO_PAUSES, within, { pauses: strength, kept_pauses }),
     [pauses.data, strength, kept_pauses],
   )
-  const timeline = useMemo(() => ({ start, end, cuts: cutsIn(range) }), [start, end, cutsIn, range])
+  const { parts } = clip.voice
+  const intro = introLength(parts)
+  const timeline = useMemo(
+    () => ({ start, end, cuts: cutsIn(range), intro }),
+    [start, end, cutsIn, range, intro],
+  )
+  const recordings = useRecordings(job.id)
+  const known = recordings.data ?? NO_RECORDINGS
+  const placed = useMemo(() => placeVoice(timeline, parts), [timeline, parts])
   const spoken = useMemo(
-    () => captionWords(words, { ...range, word_edits: clip.word_edits }, timeline),
-    [words, range, clip.word_edits, timeline],
+    () =>
+      withVoice(
+        captionWords(words, { ...range, word_edits: clip.word_edits }, timeline),
+        placed,
+        known,
+      ),
+    [words, range, clip.word_edits, timeline, placed, known],
   )
   const source = useMemo(
     () => ({ width: job.source?.width || 1920, height: job.source?.height || 1080 }),
@@ -220,12 +238,28 @@ function ClipEditor({
     [trim, range],
   )
 
+  const setParts = (next: VoicePart[], continuous?: boolean) =>
+    edit({ voice: { ...clip.voice, parts: next } }, continuous)
+
+  const addVoice = (part: VoicePart, replaces: VoicePart | undefined) => {
+    const state = store.getState()
+    const now = withEdits(state, state.clips.find(({ id }) => id === clip.id) ?? saved).voice
+    const others = now.parts.filter(
+      (other) => other.recording !== replaces?.recording || other.place !== replaces.place,
+    )
+    edit({ voice: { ...now, parts: [...others, part] } })
+  }
+
   useEffect(() => playback.setTimeline(timeline), [playback, timeline])
+  useEffect(
+    () => playback.setVoices(placed, new Map([...known].map(([id, { url }]) => [id, url]))),
+    [playback, placed, known],
+  )
   // Another clip starts at its beginning. A trim of the same clip leaves the position alone.
   useEffect(() => {
     playback.pause()
-    playback.seek(store.getState().clips.find(({ id }) => id === clip.id)?.start_s ?? 0)
-  }, [playback, store, clip.id])
+    playback.rewind()
+  }, [playback, clip.id])
 
   const selection = useSelection(clips, clip.id, onSelect)
   /** The clips that are selected together, or else the one that is open. */
@@ -248,8 +282,8 @@ function ClipEditor({
   }
   useShortcuts({
     play: playback.toggle,
-    back: () => playback.seek(playback.time - SEEK_STEP_S),
-    forward: () => playback.seek(playback.time + SEEK_STEP_S),
+    back: () => playback.step(-SEEK_STEP_S),
+    forward: () => playback.step(SEEK_STEP_S),
     previousClip: () => neighbour(-1),
     nextClip: () => neighbour(1),
     setStart: () => trimHere('start'),
@@ -313,8 +347,8 @@ function ClipEditor({
             <Button onClick={() => void store.saveNow()}>{t('editor.save.retry')}</Button>
           </ErrorNote>
         )}
-        <ErrorNote error={transcript.error ?? styles.error ?? pauses.error}>
-          <Button onClick={() => void Promise.all([transcript.refetch(), styles.refetch(), pauses.refetch()])}>
+        <ErrorNote error={transcript.error ?? styles.error ?? pauses.error ?? recordings.error}>
+          <Button onClick={() => void Promise.all([transcript.refetch(), styles.refetch(), pauses.refetch(), recordings.refetch()])}>
             {t('projects.reload')}
           </Button>
         </ErrorNote>
@@ -337,7 +371,6 @@ function ClipEditor({
               hasVideo={hasVideo}
               clip={clip}
               cropPath={cropPath.data}
-              timeline={timeline}
               words={spoken}
               style={styles.data?.find(({ id }) => id === clip.caption_style)}
               onFraming={(framing) => edit({ framing }, true)}
@@ -354,6 +387,18 @@ function ClipEditor({
             end={end}
             duration={job.source?.duration_s ?? end}
             cutsIn={cutsIn}
+            intro={intro}
+            lane={(from, span) => (
+              <VoiceLane
+                placed={placed}
+                timeline={timeline}
+                from={from}
+                span={span}
+                onMove={(part, at_s) =>
+                  setParts(parts.map((other) => (other === part ? { ...part, at_s } : other)), true)
+                }
+              />
+            )}
             onTrim={trim}
           />
         </div>
@@ -388,6 +433,17 @@ function ClipEditor({
             position={clip.caption_position}
             onStyle={(caption_style) => edit({ caption_style })}
             onPosition={(caption_position) => edit({ caption_position }, true)}
+          />
+          <VoiceSettings
+            key={`voice-${clip.id}`}
+            jobId={job.id}
+            clip={clip}
+            timeline={timeline}
+            placed={placed}
+            recordings={known}
+            playback={playback}
+            onChange={(voice, continuous) => edit({ voice }, continuous)}
+            onAdd={addVoice}
           />
           <PauseSettings
             clip={clip}

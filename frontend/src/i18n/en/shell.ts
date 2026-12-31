@@ -16,6 +16,7 @@ const shell: Record<keyof typeof nl, string> = {
   'close.work.post':
     'Sending your post stops. Check on the Publish screen later whether it arrived.',
   'close.work.model_download': 'The download stops. You can start it again later.',
+  'close.work.voice': 'The app is still writing down what you said. You lose that recording.',
   'close.work.ytdlp_update': 'Updating yt-dlp stops. Your current version keeps working.',
   'close.work.other': 'Something the app is working on stops.',
   'close.background': 'Keep working in the background',

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from . import models
+from . import models, recordings
 from .jobs.exports import exports
 from .jobs.queue import queue
 from .publish.sender import sender
@@ -25,6 +25,7 @@ def _analysing() -> bool:
 WORK: dict[str, Callable[[], bool]] = {
     "analysis": _analysing,
     "export": exports.is_working,
+    "voice": recordings.is_working,
     "post": sender.is_working,
     "model_download": models.is_downloading,
     "ytdlp_update": ytdlp.is_working,

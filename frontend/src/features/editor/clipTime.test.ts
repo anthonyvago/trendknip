@@ -8,6 +8,7 @@ describe('the same answers as the backend', () => {
     const timeline: Timeline = {
       start: item.start_s,
       end: item.end_s,
+      intro: item.intro_s,
       cuts: item.cuts.map(([start_s, end_s]) => ({ start_s: start_s!, end_s: end_s! })),
     }
     expect(lengthOf(timeline)).toBeCloseTo(item.duration_s)

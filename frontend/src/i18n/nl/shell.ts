@@ -14,6 +14,7 @@ const shell = {
   'close.work.post':
     'Het versturen van je post stopt. Kijk later bij Publiceren of hij is aangekomen.',
   'close.work.model_download': 'De download stopt. Die kun je later opnieuw starten.',
+  'close.work.voice': 'De app schrijft nog op wat je insprak. Die opname raak je kwijt.',
   'close.work.ytdlp_update': 'Het bijwerken van yt-dlp stopt. Je huidige versie blijft werken.',
   'close.work.other': 'Iets waar de app mee bezig is, stopt.',
   'close.background': 'Doorwerken in de achtergrond',

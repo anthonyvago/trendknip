@@ -21,6 +21,7 @@ from .models import (
     JobStatus,
     Source,
     Transcript,
+    Voice,
     utcnow,
 )
 
@@ -435,8 +436,8 @@ def upsert_clip_edit(edit: ClipEdit) -> ClipEdit:
             """
             INSERT INTO clip_edits (clip_id, edited_words_json, caption_style, ratio,
                                     caption_position, framing_json, pauses, kept_pauses_json,
-                                    updated_at, logo, title_card_json)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                    updated_at, logo, title_card_json, voice_json)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(clip_id) DO UPDATE SET
                 edited_words_json = excluded.edited_words_json,
                 caption_style = excluded.caption_style,
@@ -447,7 +448,8 @@ def upsert_clip_edit(edit: ClipEdit) -> ClipEdit:
                 kept_pauses_json = excluded.kept_pauses_json,
                 updated_at = excluded.updated_at,
                 logo = excluded.logo,
-                title_card_json = excluded.title_card_json
+                title_card_json = excluded.title_card_json,
+                voice_json = excluded.voice_json
             """,
             (
                 edit.clip_id,
@@ -461,9 +463,17 @@ def upsert_clip_edit(edit: ClipEdit) -> ClipEdit:
                 utcnow(),
                 edit.logo,
                 json.dumps(asdict(edit.title_card)),
+                json.dumps(asdict(edit.voice)),
             ),
         )
     return edit
+
+
+def list_voice_recordings() -> set[str]:
+    """The recordings that a clip uses."""
+    with connection() as conn:
+        rows = conn.execute("SELECT voice_json FROM clip_edits").fetchall()
+    return {part.recording for row in rows for part in Voice.from_json(row[0]).parts}
 
 
 def get_clip_edit(clip_id: str) -> ClipEdit | None:

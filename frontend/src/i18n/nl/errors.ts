@@ -206,6 +206,21 @@ const errors = {
     'Dit bestand is te groot. Kies een PNG van hooguit 10 MB en 25 miljoen beeldpunten.',
   'error.logo_damaged':
     'Deze PNG is beschadigd of niet compleet. Sla je logo opnieuw op en probeer het nog eens.',
+  'error.microphone_denied':
+    'TrendKnip mag de microfoon niet gebruiken. Zet dat aan bij de privacy-instellingen van je computer, onder Microfoon. Je kunt ook een geluidsbestand kiezen.',
+  'error.microphone_missing':
+    'De app vindt geen microfoon. Sluit er een aan, of kies een geluidsbestand.',
+  'error.microphone_busy':
+    'De microfoon doet het niet. Misschien gebruikt een ander programma hem. Sluit dat en probeer het opnieuw, of kies een geluidsbestand.',
+  'error.microphone_failed': 'Opnemen lukt niet op deze computer. Kies een geluidsbestand.',
+  'error.voice_too_long':
+    'Dit duurt te lang. Een opname of geluidsbestand mag hoogstens 2 minuten zijn.',
+  'error.voice_silent':
+    'Er is niets te horen in dit geluid. Controleer of je de goede microfoon gebruikt.',
+  'error.voice_missing':
+    'Een opname van je stem is weg. Haal die uit de clip of neem hem opnieuw op.',
+  'error.voice_words_failed': 'Het lukte niet om op te schrijven wat je zei.',
+  'error.voice_stopped': 'Dit stopte omdat de app sloot. Neem het opnieuw op.',
 }
 
 export default errors

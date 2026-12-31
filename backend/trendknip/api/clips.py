@@ -8,20 +8,27 @@ from typing import Any
 
 from fastapi import APIRouter
 
-from .. import own_clips
+from .. import own_clips, recordings
 from ..db import store
-from ..db.models import Clip, Framing, Job, TitleCard
+from ..db.models import Clip, Framing, Job, TitleCard, Voice, VoicePart
 from ..pipeline import captions, editing, pauses
 from ..pipeline.framing import crop_path_for
 from ..pipeline.runner import JobWorkspace
 from ..pipeline.transcript import Transcript, Word
 from ..threads import framing, run_in
 from .errors import api_error
-from .schemas import ClipOut, ClipPatchIn, PauseOut, TranscriptWordOut, WordRangeIn
+from .schemas import (
+    ClipOut,
+    ClipPatchIn,
+    PauseOut,
+    TranscriptWordOut,
+    VoiceModel,
+    WordRangeIn,
+)
 
 EDIT_FIELDS = {
     *("caption_style", "caption_position", "ratio", "framing", "word_edits"),
-    *("pauses", "kept_pauses", "logo", "title_card"),
+    *("pauses", "kept_pauses", "logo", "title_card", "voice"),
 }
 
 router = APIRouter(prefix="/api", tags=["clips"])
@@ -168,7 +175,7 @@ def _patch(clip_id: str, patch: ClipPatchIn) -> ClipOut:
             text = captions.clean_text(patch.title_card.text or "") or None
             edit = replace(edit, title_card=TitleCard(patch.title_card.show, text))
         if patch.word_edits is not None:
-            word_edits = editing.clean_word_edits(patch.word_edits, _transcript(clip))
+            word_edits = editing.clean_word_edits(patch.word_edits, _transcript(clip).words)
             edit = replace(edit, word_edits=word_edits)
         if patch.pauses is not None:
             edit = replace(edit, pauses=patch.pauses)
@@ -176,12 +183,27 @@ def _patch(clip_id: str, patch: ClipPatchIn) -> ClipOut:
             kept = editing.clean_kept_pauses(patch.kept_pauses, _transcript(clip))
             edit = replace(edit, kept_pauses=kept)
 
+        if patch.voice is not None:
+            edit = replace(edit, voice=_voice(clip, patch.voice))
+
         if given & EDIT_FIELDS:
             store.upsert_clip_edit(edit)
         # A clip without a title would be a blank line everywhere, so an empty one changes nothing.
         title = captions.clean_text(patch.title or "") or None
         store.update_clip(clip_id, title=title, status=patch.status, **clip_changes)
         return _clip_out(_get(clip_id))
+
+
+def _voice(clip: Clip, wanted: VoiceModel) -> Voice:
+    parts = []
+    for part in wanted.parts:
+        recording = recordings.get(clip.job_id, part.recording)
+        if recording is None:
+            raise api_error(422, "voice_missing", "There is no such recording.")
+        edits = editing.clean_word_edits(part.word_edits, recording.words)
+        at_s = part.at_s if part.place == "over" else 0.0
+        parts.append(VoicePart(recording.id, part.place, recording.duration_s, at_s, edits))
+    return Voice(parts, wanted.script)
 
 
 def _new_range(clip: Clip, patch: ClipPatchIn) -> dict[str, Any]:

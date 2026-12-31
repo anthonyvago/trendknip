@@ -26,6 +26,7 @@ De app vraagt geen toegang tot je Google- of YouTube-account. Hij gebruikt allee
 | Kopieën van je video's | Clips maken | Tot je het project verwijdert. Heb je een clip geëxporteerd, dan verwijdert de app de kopie eerder: als je de video 14 dagen niet hebt gebruikt. De video kiezen of ophalen, een analyse en een export tellen als gebruik. Je kunt dit wijzigen bij **Instellingen**, **Importeren**. |
 | Transcript, clips, titels en posities van het kader | Bewerken | Tot je het project verwijdert |
 | Geëxporteerde clips | Voor jou | Tot je ze zelf verwijdert |
+| Opnamen van je eigen stem, en de tekst van wat je zegt | In een clip zetten, met ondertitels | Tot je het project verwijdert. Een opname die in geen enkele clip zit, verdwijnt bij de volgende start van de app, zodra die een dag oud is. |
 | Een kopie van je logo | In je clips zetten | Tot je het weghaalt of vervangt |
 | Je keuze per video: welk recht je hebt, je notitie, de bronvermelding en wat je zelf toevoegt | Terugzien waarom je de video mocht gebruiken | Tot je het project verwijdert |
 | Berichten voor Postiz: tekst, kanaal, tijdstip, status en wat je zelf toevoegt aan materiaal van anderen | Kalender, en dubbele berichten voorkomen | Tot je het bericht verwijdert |
@@ -87,6 +88,7 @@ De onderdelen in de app versturen geen gebruiksgegevens. Eén ervan, ONNX Runtim
 
 - **Gezichten:** een model op je computer zoekt waar een gezicht en de mond zijn. De app gebruikt dat alleen om het kader te kiezen. Hij maakt geen profiel van een gezicht, vergelijkt geen gezichten en zoekt geen naam bij een persoon.
 - **Stemmen:** de app zet spraak op je computer om in tekst. Hij herkent geen sprekers.
+- **Je eigen stem:** je kunt jezelf opnemen voor een clip. De microfoon staat alleen aan tussen **Opnemen** en **Stoppen en bewaren** of **Annuleren**, en de app laat dat zien. De opname en de tekst ervan blijven op je computer. Je stem verlaat je computer alleen in een clip die je exporteert en deelt. Neem alleen jezelf op, of iemand die dat goed vindt.
 
 **Jij bent verantwoordelijk voor de toestemming van mensen die herkenbaar in beeld of te horen zijn.** Regel die voordat je opneemt, verwerkt of publiceert.
 
@@ -101,7 +103,7 @@ Of deze wetten voor jouw video gelden, hangt af van je situatie. Vraag bij twijf
 
 | Wat | Hoe |
 |---|---|
-| Een project | **Projecten**, **Verwijderen**. Dit wist de kopie van de video, het transcript, de clips, de cijfers die je hebt ingevuld en je rechtenkeuze, ook uit de reservekopieën. Geëxporteerde clips en berichten voor Postiz blijven staan. |
+| Een project | **Projecten**, **Verwijderen**. Dit wist de kopie van de video, het transcript, de clips, de cijfers die je hebt ingevuld, opnamen van je stem en je rechtenkeuze, ook uit de reservekopieën. Geëxporteerde clips en berichten voor Postiz blijven staan. |
 | Gegevens van YouTube | **Instellingen**, **Trends**, **Alle YouTube-gegevens wissen**. Dit wist de lijst, bewaarde en verborgen video's, gevolgde en verborgen kanalen en de kanaalnaam in je projecten, ook uit de reservekopieën. Je onderwerpen, sleutel en projecten blijven staan, met de titel, link en bronvermelding. Aan YouTube zelf verandert niets. |
 | Een sleutel | **Instellingen**, bij de dienst, **Verwijderen**. Trek hem daarna ook in bij de dienst zelf. Voor YouTube doe je dat in [Google Cloud](https://console.cloud.google.com/apis/credentials). |
 | Een spraakmodel | **Instellingen**, **Transcriptie**, **Verwijderen** |

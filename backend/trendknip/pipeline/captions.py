@@ -194,8 +194,8 @@ def group_words(
 ) -> list[CaptionGroup]:
     """Split words into caption-sized groups.
 
-    Breaks on three signals, in priority order: sentence-ending punctuation, a
-    pause longer than ``max_gap_s``, and the word-count ceiling. Punctuation
+    Breaks on four signals, in priority order: sentence-ending punctuation, another
+    speaker, a pause longer than ``max_gap_s``, and the word-count ceiling. Punctuation
     first means a caption rarely spans two sentences, which reads badly even
     when the timing is correct.
     """
@@ -205,7 +205,8 @@ def group_words(
     for index, word in enumerate(words):
         if current:
             gap = word.start - current[-1].end
-            if gap > max_gap_s or len(current) >= max_words:
+            changed = word.speaker != current[-1].speaker
+            if changed or gap > max_gap_s or len(current) >= max_words:
                 groups.append(CaptionGroup(words=current))
                 current = []
 

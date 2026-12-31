@@ -30,6 +30,8 @@ class Timeline:
     end_s: float
     #: In order, apart from each other, and between ``start_s`` and ``end_s``.
     cuts: Sequence[Cut] = ()
+    #: What comes before the start in the clip: the user's own introduction.
+    intro_s: float = 0.0
 
     @property
     def duration_s(self) -> float:
@@ -38,14 +40,15 @@ class Timeline:
     def to_clip(self, time_s: float) -> float:
         """When the clip shows this moment. A moment in a cut gives the place of the cut.
 
-        Goes on in a straight line before the start and after the end.
+        Goes on in a straight line before the start and after the end, also through the
+        introduction, although the clip shows its first picture there.
         """
         removed = sum(min(max(time_s - c.start_s, 0.0), c.duration_s) for c in self.cuts)
-        return time_s - self.start_s - removed
+        return self.intro_s + time_s - self.start_s - removed
 
     def to_source(self, time_s: float) -> float:
         """Which moment the clip shows. At a cut that is the first moment after it."""
-        moment = self.start_s + time_s
+        moment = self.start_s + time_s - self.intro_s
         for cut in self.cuts:
             if moment < cut.start_s:
                 break

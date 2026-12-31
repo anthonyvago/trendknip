@@ -34,6 +34,7 @@ from .migrations import (
     publish,
     results,
     rights,
+    voice,
 )
 
 log = logging.getLogger(__name__)
@@ -55,6 +56,7 @@ MIGRATIONS: list[str] = [
     clip_texts.SQL,
     results.SQL,
     contribution.SQL,
+    voice.SQL,
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)

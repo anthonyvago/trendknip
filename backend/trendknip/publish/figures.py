@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from .. import own_clips
 from ..db import publish_store, results_store, store
 from ..db.models import Clip
 from ..db.results_store import Figures, Traits
@@ -13,8 +14,6 @@ from .learning import Comparison, compare
 
 #: For a clip that the user uploaded without Postiz.
 BY_HAND = ""
-#: In ``Clip.provider``. The score of such a clip is always 0, which is not a judgement.
-MARKED_BY_USER = "own"
 
 
 @dataclass(frozen=True)
@@ -108,5 +107,6 @@ def traits_of(clip: Clip) -> Traits:
         duration_s=round(pauses.timeline_of(clip, edit).duration_s, 1),
         without_pauses=edit.pauses != "keep",
         text_on_screen=edit.title_card.show != "never",
-        score=None if clip.provider == MARKED_BY_USER else clip.score,
+        # The score of a part the user marked is always 0, which is not a judgement.
+        score=None if clip.provider == own_clips.PROVIDER else clip.score,
     )

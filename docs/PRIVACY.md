@@ -26,6 +26,7 @@ The app does not ask for access to your Google or YouTube account. It only uses 
 | Copies of your videos | To make clips | Until you delete the project. Once you have exported a clip, the app deletes the copy earlier: when you have not used the video for 14 days. Choosing or fetching the video, an analysis, and an export all count as use. You can change this under **Settings**, **Importing**. |
 | Transcript, clips, titles, and positions of the frame | To edit | Until you delete the project |
 | Exported clips | For you | Until you delete them yourself |
+| Recordings of your own voice, and the text of what you say | To put them in a clip, with captions | Until you delete the project. A recording that no clip uses goes at the next start of the app, once it is a day old. |
 | A copy of your logo | To put it in your clips | Until you remove or replace it |
 | Your choice per video: the right you have, your note, the credit, and what you add yourself | To look up why you were allowed to use the video | Until you delete the project |
 | Posts for Postiz: text, channel, time, status, and what you add yourself to the material of others | Calendar, and preventing duplicate posts | Until you delete the post |
@@ -87,6 +88,7 @@ The components in the app send no usage data. One of them, ONNX Runtime by Micro
 
 - **Faces:** a model on your computer looks for the position of a face and its mouth. The app uses this only to choose the frame. It does not build a profile of a face, compare faces, or look up a name for a person.
 - **Voices:** the app turns speech into text on your computer. It does not recognise speakers.
+- **Your own voice:** you can record yourself for a clip. The microphone is only on between **Record** and **Stop and keep** or **Cancel**, and the app shows that. The recording and its text stay on your computer. Your voice only leaves it in a clip that you export and share. Only record yourself, or someone who agreed to it.
 
 **You are responsible for the consent of people who can be recognised by sight or voice.** Arrange it before you record, process, or publish.
 
@@ -101,7 +103,7 @@ Whether these laws apply to your video depends on your situation. Ask a lawyer w
 
 | What | How |
 |---|---|
-| A project | **Projects**, **Delete**. This deletes the copy of the video, the transcript, the clips, the figures you filled in, and your choice of rights, also from the backups. Exported clips and posts for Postiz stay. |
+| A project | **Projects**, **Delete**. This deletes the copy of the video, the transcript, the clips, the figures you filled in, recordings of your voice, and your choice of rights, also from the backups. Exported clips and posts for Postiz stay. |
 | Data from YouTube | **Settings**, **Trends**, **Delete all YouTube data**. This deletes the list, saved and hidden videos, followed and hidden channels, and the channel name in your projects, also from the backups. Your topics, key, and projects stay, with the title, link, and credit. Nothing changes on YouTube itself. |
 | A key | **Settings**, at the service, **Remove**. Then revoke it at the service as well. For YouTube you do that in [Google Cloud](https://console.cloud.google.com/apis/credentials). |
 | A speech model | **Settings**, **Transcription**, **Delete** |

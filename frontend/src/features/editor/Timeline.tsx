@@ -1,4 +1,12 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type PointerEvent,
+  type ReactNode,
+} from 'react'
 
 import type { TranscriptWord } from '../../api/clips'
 import { formatDuration } from '../../app/format'
@@ -22,6 +30,8 @@ export function Timeline({
   end,
   duration,
   cutsIn,
+  intro = 0,
+  lane,
   onTrim,
 }: {
   playback: Playback
@@ -33,6 +43,10 @@ export function Timeline({
   duration: number
   /** The pauses that disappear from the clip with this range. */
   cutsIn: (range: Range) => readonly Cut[]
+  /** Length of the introduction, which counts as part of the clip. */
+  intro?: number
+  /** A row below the words that shows the same stretch of time. */
+  lane?: (from: number, span: number) => ReactNode
   onTrim: (range: Range) => void
 }) {
   const { t } = useI18n()
@@ -159,9 +173,14 @@ export function Timeline({
           </div>
         ))}
       </div>
+      {lane?.(from, span)}
       <p className="flex justify-between text-xs text-muted tabular-nums">
         <span>{formatDuration(shown.start)}</span>
-        <span>{t('editor.trim.length', { length: formatDuration(lengthOf({ ...shown, cuts })) })}</span>
+        <span>
+          {t('editor.trim.length', {
+            length: formatDuration(lengthOf({ ...shown, cuts, intro })),
+          })}
+        </span>
         <span>{formatDuration(shown.end)}</span>
       </p>
     </div>

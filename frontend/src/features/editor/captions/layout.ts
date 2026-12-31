@@ -11,6 +11,8 @@ export interface TimedWord {
   text: string
   start: number
   end: number
+  /** Set for the user's own voice. A caption never holds words of two speakers. */
+  speaker?: string
 }
 
 export interface Frame {
@@ -57,7 +59,8 @@ export function groupWords(words: readonly TimedWord[], maxWords: number): Timed
     const last = current.at(-1)
     if (
       last &&
-      (word.start - last.end > MAX_GAP_S ||
+      (word.speaker !== last.speaker ||
+        word.start - last.end > MAX_GAP_S ||
         current.length >= maxWords ||
         SENTENCE_END.test(last.text.trim()))
     ) {

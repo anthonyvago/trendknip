@@ -18,12 +18,12 @@ from datetime import date
 from pathlib import Path
 from typing import Any, Literal
 
-from .. import logo, paths
+from .. import logo, paths, recordings
 from ..config import ExportSettings, Settings
 from ..config import load as load_settings
 from ..db import store
 from ..db.models import Clip, ClipEdit, Export, Source, new_id
-from ..pipeline import editing, export, ffmpeg, filenames, pauses
+from ..pipeline import editing, export, ffmpeg, filenames, pauses, voice
 from ..pipeline.branding import TITLE_START_S, Branding, Logo, LogoLook
 from ..pipeline.captions import CaptionStyle, get_style
 from ..pipeline.framing import crop_path_for, framing_used
@@ -312,6 +312,7 @@ def _render(task: ExportTask, work_dir: Path) -> Export:
             ratio=edit.ratio,
             caption_position=edit.caption_position,
             branding=order.branding,
+            spoken=_spoken(clip, edit),
         ),
         work_dir=work_dir,
         settings=order.settings,
@@ -336,6 +337,18 @@ def _render(task: ExportTask, work_dir: Path) -> Export:
     store.create_export(record)
     _mark_exported(order)
     return record
+
+
+def _spoken(clip: Clip, edit: ClipEdit) -> list[voice.Spoken]:
+    found = []
+    for item in voice.place(pauses.timeline_of(clip, edit), edit.voice.parts):
+        recording = recordings.get(clip.job_id, item.part.recording)
+        sound = recordings.sound_of(clip.job_id, item.part.recording)
+        if recording is None or sound is None:
+            raise export.ExportError("voice_missing", "A recording of the clip is gone.")
+        words = editing.corrected(recording.words, item.part.word_edits)
+        found.append(voice.Spoken(item.start_s, item.end_s, sound, words))
+    return found
 
 
 def _mark_exported(order: Order) -> None:
@@ -402,6 +415,18 @@ def fingerprint(
         look["logo"] = {"id": picture.id, "opacity": picture.opacity, **asdict(picture.look)}
     if branding.title:
         look["title"] = [branding.title, branding.title_s]
+    if edit.voice.parts and (
+        placed := voice.place(pauses.timeline_of(clip, edit), edit.voice.parts)
+    ):
+        look["voice"] = [
+            [
+                item.part.recording,
+                item.part.place,
+                round(item.start_s, 3),
+                sorted(item.part.word_edits.items()),
+            ]
+            for item in placed
+        ]
     return hashlib.sha256(json.dumps(look, sort_keys=True).encode()).hexdigest()
 
 
