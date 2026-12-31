@@ -17,6 +17,7 @@ import time
 from pathlib import Path
 
 from . import version
+from .networking.exceptions import TransportError
 
 __all__ = ["YoutubeDL", "version"]
 
@@ -52,9 +53,24 @@ WEBSITE_REFUSALS = {
     "gone": "Unable to download webpage: HTTP Error 404: Not Found",
 }
 
+#: Details of other pages below /watch/, on top of those in ``_website``.
+WEBSITE_PAGES = {
+    "free": {"license": "CC-BY-SA 4.0"},
+    "share-alike": {"license": "CC-BY-SA 4.0"},
+    "public-domain": {"license": "https://creativecommons.org/publicdomain/zero/1.0/"},
+    "unknown-size": {"duration": None, "requested_formats": [{"protocol": "https"}]},
+    "silent": {"requested_formats": [{"protocol": "https", "acodec": "none"}]},
+    "sound-only": {"requested_formats": [{"protocol": "https", "filesize": 60_000_000}]},
+    "license-changed": {"license": "by"},
+    "long-title": {"title": "Interview" + "x" * 291},
+}
+SLOW_S = 20
+
 
 class DownloadError(Exception):
-    pass
+    def __init__(self, message, cause=None):
+        super().__init__(message)
+        self.exc_info = (type(cause), cause, None)
 
 
 def _record(call):
@@ -117,6 +133,11 @@ class YoutubeDL:
         page = url.rsplit("/", 1)[-1]
         if "/list/" in url:
             return self.process_ie_result({"_type": "playlist", "entries": [{}, {}]})
+        if page == "slow":
+            time.sleep(SLOW_S)
+        if page == "unreachable":
+            error = TransportError("Failed to resolve 'videos.example.com'")
+            raise DownloadError(f"ERROR: [example] {page}: {error}", error)
         if page in WEBSITE_REFUSALS:
             raise DownloadError(f"ERROR: [example] {page}: {WEBSITE_REFUSALS[page]}")
         return {
@@ -125,12 +146,21 @@ class YoutubeDL:
             "uploader": "Example Studio",
             "webpage_url": url,
             "duration": 3600,
-            "license": {"free": "CC-BY-SA 4.0"}.get(page, "All rights reserved"),
+            "license": "All rights reserved",
+            "extractor_key": "Example",
             "requested_formats": [
                 {"filesize": 300_000_000, "protocol": "https"},
                 {"filesize": 30_000_000, "protocol": "m3u8_native"},
             ],
-        }
+        } | self._page(page)
+
+    def _page(self, page):
+        details = WEBSITE_PAGES.get(page, {})
+        # Only a lookup has no number for what is large.
+        downloading = self.params["progress_hooks"][0].__class__.__name__ == "Progress"
+        if page == "license-changed" and downloading:
+            return details | {"license": "All rights reserved"}
+        return details
 
     def process_ie_result(self, info, download=True):
         _record("download")
@@ -143,6 +173,17 @@ class YoutubeDL:
             return
         for hook in self.params["progress_hooks"]:
             hook({"status": "downloading", "downloaded_bytes": 30_000})
+            if info["id"] == "unknown-size":
+                hook(
+                    {"status": "downloading", "downloaded_bytes": 40_000, "total_bytes": 6 * 10**9}
+                )
+        if info["id"] == "sound-only":
+            subprocess.run(
+                [str(Path(self.params["ffmpeg_location"], "ffmpeg")), "-v", "error"]
+                + ["-f", "lavfi", "-i", "sine=d=60", str(folder / "source.m4a")],
+                check=True,
+            )
+            return
         if ALIASES.get(info["id"], info["id"]) == "slow-video1":
             subprocess.run(["/bin/sleep", "60"], check=True)
             time.sleep(60)

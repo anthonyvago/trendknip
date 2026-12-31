@@ -44,13 +44,28 @@ OUTPUT_NAME = "source"
 YOUTUBE = ["youtube"]
 #: Every other website yt-dlp knows. YouTube has rules of its own, so it is only
 #: reached through a link to YouTube.
-WEBSITES = ["default", "-youtube.*"]
+WEBSITES = ["default", "-.*youtube.*"]
 YOUTUBE_HOSTS = ("youtube.com", "youtube-nocookie.com", "youtu.be", "googlevideo.com")
 
 #: What yt-dlp fetches by itself. Everything else would need another program.
 PROTOCOLS = {"http", "https", "m3u8", "m3u8_native", "http_dash_segments"}
 
+#: Extractors of yt-dlp for a page or file it does not know.
+ANY_PAGE = ("Generic", "HTML5MediaEmbed")
+
 ADULT_AGE = 18
+
+#: Files the app can work with as they are. Anything else goes into Matroska, which
+#: holds every codec, so nothing is fetched for nothing.
+KEPT_AS_IS = ("mp4", "m4v", "mov", "mkv", "webm", "mp3", "m4a", "wav")
+MP4 = ("mp4", "m4v", "mov")
+
+#: Largest page, manifest, or other answer that is not the video.
+MAX_ANSWER_BYTES = 20_000_000
+#: A title or name longer than this is not one.
+MAX_TEXT = 1000
+#: Disk space that always stays free.
+RESERVE_BYTES = 500_000_000
 
 PROGRESS_INTERVAL_S = 0.25
 
@@ -180,12 +195,19 @@ def options(request: dict[str, Any], on_progress: Callable[[dict[str, Any]], Non
         "fragment_retries": 0,
         "skip_unavailable_fragments": False,
         "socket_timeout": 30,
-        "format": "bv*+ba/b",
+        "format": "bv*+ba/b/ba/bv*" if website else "bv*+ba/b",
         # "res" is the short side, so this means 1080p for upright videos too. Every
         # WebView and FFmpeg build can play H.264 with AAC.
         "format_sort": ["res:1080", "vcodec:h264", "acodec:aac"],
-        "merge_output_format": "mp4",
-        "postprocessors": [{"key": "FFmpegVideoRemuxer", "preferedformat": "mp4"}],
+        "merge_output_format": "mp4/mkv" if website else "mp4",
+        "postprocessors": [
+            {
+                "key": "FFmpegVideoRemuxer",
+                "preferedformat": "/".join([*(f"{e}>{e}" for e in KEPT_AS_IS), "mkv"])
+                if website
+                else "mp4",
+            }
+        ],
         "external_downloader": {"default": "native"},
         "ffmpeg_location": request["ffmpeg_dir"],
         "js_runtimes": {"deno": {"path": request["deno"]}},
@@ -220,13 +242,18 @@ def classify(error: BaseException, *, website: bool = False) -> str:
     return classify_text(str(error), website=website) or "download_failed"
 
 
-def is_offline(error: BaseException) -> bool:
-    """Whether the network failed, instead of the website giving an answer."""
+def network_failure(error: BaseException) -> str | None:
+    """The code when there was no connection, instead of an answer of the website."""
     from yt_dlp.networking.exceptions import SSLError, TransportError
 
     inner = (getattr(error, "exc_info", None) or (None, None))[1]
     causes = (error, inner, getattr(inner, "cause", None))
-    return any(isinstance(c, TransportError) and not isinstance(c, SSLError) for c in causes)
+    if not any(isinstance(c, TransportError) and not isinstance(c, SSLError) for c in causes):
+        return None
+    text = str(error).lower()
+    # Only Linux tells a missing connection apart from a name that does not exist.
+    offline = ("temporary failure in name resolution", "network is unreachable")
+    return "offline" if any(phrase in text for phrase in offline) else "site_unreachable"
 
 
 def classify_text(text: str, *, website: bool = False) -> str | None:
@@ -346,6 +373,10 @@ def is_public(address: str) -> bool:
     """Whether an IP address is on the internet, and not in some private network."""
     ip = ipaddress.ip_address(address.partition("%")[0])
     if isinstance(ip, ipaddress.IPv6Address):
+        # Old ways to write an IPv4 address or a local one. Nobody uses them for a website.
+        old = ("::/96", "::ffff:0:0:0/96")
+        if ip.is_site_local or any(ip in ipaddress.ip_network(network) for network in old):
+            return False
         # An IPv4 address can hide in these.
         nat64 = ip in ipaddress.ip_network("64:ff9b::/96")
         hidden = ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF) if nat64 else ip.ipv4_mapped
@@ -418,13 +449,15 @@ def restrict_website(ydl: Any) -> None:
     urlopen, process = ydl.urlopen, ydl.process_ie_result
 
     def open_url(request: Any) -> Any:
-        host = urlsplit(getattr(request, "url", request)).hostname or ""
-        if any(host == name or host.endswith(f".{name}") for name in YOUTUBE_HOSTS):
+        if is_youtube(getattr(request, "url", request)):
             raise Stop("link_not_supported", "This page shows a video of YouTube.")
         for name in ("Cookie", "X-Forwarded-For"):
             if name in getattr(request, "headers", {}):
                 del request.headers[name]
-        return urlopen(request)
+        response = urlopen(request)
+        if is_youtube(response.url):
+            raise Stop("link_not_supported", "This address leads to YouTube.")
+        return limited(response)
 
     def process_result(result: dict[str, Any], *args: Any, **kwargs: Any) -> Any:
         if result.get("_type") in ("playlist", "multi_video"):
@@ -432,9 +465,52 @@ def restrict_website(ydl: Any) -> None:
             if not isinstance(entries, list) or len(entries) != 1:
                 raise Stop("link_is_playlist", "This page has more than one video.")
             result = entries[0]
+        if "formats" in result:
+            result = result | {"formats": usable_formats(result["formats"])}
         return process(result, *args, **kwargs)
 
     ydl.urlopen, ydl.process_ie_result = open_url, process_result
+
+
+def is_youtube(url: str) -> bool:
+    host = urlsplit(url).hostname or ""
+    return any(host == name or host.endswith(f".{name}") for name in YOUTUBE_HOSTS)
+
+
+def limited(response: Any) -> Any:
+    """yt-dlp reads a page in one go, however large. It fetches a video in pieces."""
+    read = response.read
+
+    def read_answer(amount: int | None = None) -> bytes:
+        if amount is not None:
+            return read(amount)
+        parts, size = [], 0
+        while part := read(65536):
+            parts.append(part)
+            size += len(part)
+            if size > MAX_ANSWER_BYTES:
+                raise Stop("link_not_supported", "This page is too large.")
+        return b"".join(parts)
+
+    response.read = read_answer
+    return response
+
+
+def usable_formats(formats: Any) -> list[dict[str, Any]]:
+    """Choose mp4 when the website does not tell which codecs it offers.
+
+    yt-dlp then goes by the size of the picture, and might take a kind of video that
+    has to be converted while there is an mp4 next to it.
+    """
+    from yt_dlp.utils import determine_ext
+
+    formats = list(formats or [])
+    if all(item.get("vcodec") for item in formats):
+        return formats
+    known = [(item, item.get("ext") or determine_ext(item.get("url"))) for item in formats]
+    mp4 = [item for item, ext in known if ext in MP4 and item.get("vcodec") != "none"]
+    sound = [item for item in formats if item.get("vcodec") == "none"]
+    return mp4 + sound if mp4 else formats
 
 
 def refuse_other_programs() -> None:
@@ -475,11 +551,13 @@ def session(
 def expected_bytes(info: dict[str, Any]) -> int:
     """Size of the chosen formats together. 0 when the website does not say."""
     duration = info.get("duration") or 0
-    total = 0.0
-    for item in info.get("requested_formats") or [info]:
-        size = item.get("filesize") or item.get("filesize_approx")
-        total += size or (item.get("tbr") or 0) * 1000 / 8 * duration
-    return int(total)
+    sizes = [
+        item.get("filesize")
+        or item.get("filesize_approx")
+        or (item.get("tbr") or 0) * 1000 / 8 * duration
+        for item in info.get("requested_formats") or [info]
+    ]
+    return int(sum(sizes)) if all(sizes) else 0
 
 
 def get_details(ydl: Any, request: dict[str, Any]) -> dict[str, Any]:
@@ -499,6 +577,8 @@ def get_details(ydl: Any, request: dict[str, Any]) -> dict[str, Any]:
         chosen = info.get("requested_formats") or [info]
         if not {item.get("protocol") for item in chosen} <= PROTOCOLS:
             raise Stop("link_not_supported", "yt-dlp cannot fetch this by itself.")
+        if all(item.get("acodec") == "none" for item in chosen):
+            raise Stop("no_audio", "The video has no sound.")
     return info
 
 
@@ -506,15 +586,91 @@ def look_up(request: dict[str, Any], emit: Callable[..., None]) -> None:
     """Tell what a link leads to, before the user decides anything."""
     with session(request, lambda _: None) as ydl:
         info = get_details(ydl, request)
+    # Only an extractor for this website knows its permanent address. The generic one
+    # repeats where a redirect ended, which can be a temporary place.
+    own_address = info.get("extractor_key") not in (None, *ANY_PAGE)
     emit(
         event="done",
-        url=info.get("webpage_url"),
-        title=info.get("title"),
-        channel=info.get("channel") or info.get("uploader") or info.get("creator"),
+        url=_cut(info.get("webpage_url")) if own_address else None,
+        title=_cut(title_of(info)),
+        channel=_cut(maker_of(info, request)),
         duration_s=info.get("duration"),
         estimated_bytes=expected_bytes(info),
-        license=info.get("license"),
+        license=licence_name(info.get("license")),
     )
+
+
+def _cut(text: Any) -> str | None:
+    return text[:MAX_TEXT] if isinstance(text, str) else None
+
+
+def title_of(info: dict[str, Any]) -> Any:
+    """Without the number that yt-dlp adds for the first video of a page."""
+    title = info.get("title")
+    numbered = info.get("extractor_key") in ANY_PAGE and str(info.get("id")).endswith("-1")
+    return title.removesuffix(" (1)") if numbered and isinstance(title, str) else title
+
+
+_EMAIL = re.compile(r"[^\s@]+@[^\s@]+\.\w+")
+
+
+def maker_of(info: dict[str, Any], request: dict[str, Any]) -> str | None:
+    """Who made the video. On other websites the uploader is often somebody else."""
+    names: list[Any] = [info.get("channel"), info.get("uploader")]
+    if request["website"]:
+        lists = [*(info.get("creators") or []), *(info.get("artists") or [])]
+        names = [info.get("creator"), info.get("artist"), *lists[:1], *names]
+    usable = (n for n in names if isinstance(n, str) and n.strip() and not _EMAIL.search(n))
+    return next(usable, None)
+
+
+_VERSION = r"(?:[ -]v?\d\.\d(?: (?:International|Unported|Generic|Universal|[A-Z][a-z]+))?)?"
+_PAGE = r"(?:/[a-z]{2,8})?/?(?:(?:deed|legalcode)(?:\.[\w-]+)?)?"
+_SITE = r"https?://(?:www\.)?creativecommons\.org"
+_ATTRIBUTION = "Creative Commons Attribution"
+_LICENCES = tuple(
+    (name, re.compile("|".join(forms), re.IGNORECASE))
+    for name, forms in {
+        "CC BY": (
+            rf"CC[ -]BY{_VERSION}",
+            r"by",  # Vimeo
+            rf"{_ATTRIBUTION}{_VERSION}(?: licen[sc]e)?",
+            rf"{_ATTRIBUTION} licen[sc]e \(reuse allowed\)",  # YouTube
+            rf"{_SITE}/licenses/by/\d\.\d{_PAGE}",
+        ),
+        "CC BY-SA": (
+            rf"CC[ -]BY-SA{_VERSION}",
+            r"by-sa",
+            rf"{_ATTRIBUTION}[ -]Share[ -]?Alike{_VERSION}(?: licen[sc]e)?",
+            rf"{_SITE}/licenses/by-sa/\d\.\d{_PAGE}",
+        ),
+        "CC0": (
+            rf"CC[ -]?0{_VERSION}",
+            rf"Creative Commons Zero{_VERSION}",
+            rf"{_SITE}/publicdomain/zero/1\.0{_PAGE}",
+        ),
+    }.items()
+)
+
+
+def licence_name(text: Any) -> str | None:
+    """The name for the credit, when this licence allows clips to be made and sold.
+
+    Only complete, known names and addresses count. Any other text can say "not", "NC",
+    or "ND" in some way we do not see, and then the user needs permission.
+    """
+    if not isinstance(text, str) or len(text) > MAX_TEXT:
+        return None
+    text = " ".join(text.split())
+    return next((name for name, pattern in _LICENCES if pattern.fullmatch(text)), None)
+
+
+class TooLarge(Stop):
+    """The user has to agree first. ``size`` is what is known by now, 0 for nothing."""
+
+    def __init__(self, size: int) -> None:
+        super().__init__("confirm_large", "The video is larger than expected.")
+        self.size = size
 
 
 def check_size(info: dict[str, Any], request: dict[str, Any]) -> int:
@@ -523,7 +679,7 @@ def check_size(info: dict[str, Any], request: dict[str, Any]) -> int:
     if not request["confirmed_large"] and (
         size > request["large_bytes"] or (info.get("duration") or 0) > request["large_duration_s"]
     ):
-        raise Stop("confirm_large", "The video is larger than expected.")
+        raise TooLarge(size)
     # Picture and sound arrive as two files and exist twice while they are merged.
     if shutil.disk_usage(request["folder"]).free < 2 * size:
         raise Stop("disk_full", "Not enough free disk space.")
@@ -531,30 +687,42 @@ def check_size(info: dict[str, Any], request: dict[str, Any]) -> int:
 
 
 class Progress:
-    """Adds up the separate files of one download."""
+    """Adds up the separate files of one download, and guards a size nobody told us."""
 
-    def __init__(self, emit: Callable[..., None]) -> None:
+    def __init__(self, emit: Callable[..., None], request: dict[str, Any]) -> None:
         self.total = 0
         self._emit = emit
+        self._request = request
         self._finished = 0
         self._last = 0.0
 
     def __call__(self, status: dict[str, Any]) -> None:
         done = status.get("downloaded_bytes") or 0
-        total = self.total or status.get("total_bytes") or status.get("total_bytes_estimate")
+        this_file = int(status.get("total_bytes") or status.get("total_bytes_estimate") or 0)
         finished = status["status"] == "finished"
+        self._check(self._finished + max(done, this_file), this_file - done)
+        total = self.total or this_file
         if total and (finished or time.monotonic() - self._last > PROGRESS_INTERVAL_S):
             self._last = time.monotonic()
             self._emit(event="progress", fraction=min(1.0, (self._finished + done) / total))
         if finished:
             self._finished += done
 
+    def _check(self, size: int, to_come: int) -> None:
+        if size > self._request["large_bytes"] and not self._request["confirmed_large"]:
+            raise TooLarge(size)
+        if shutil.disk_usage(self._request["folder"]).free < RESERVE_BYTES + max(0, to_come):
+            raise Stop("disk_full", "The disk is getting full.")
+
 
 def download(request: dict[str, Any], emit: Callable[..., None]) -> None:
-    progress = Progress(emit)
+    progress = Progress(emit, request)
     with session(request, progress) as ydl:
         info = get_details(ydl, request)
+        if request["creative_commons"] and not licence_name(info.get("license")):
+            raise Stop("license_changed", "The website now reports another licence.")
         progress.total = check_size(info, request)
+        emit(event="started")
         # The same way yt-dlp continues from saved details, so the website is asked once.
         ydl.process_ie_result(ydl.sanitize_info(info, True), download=True)
     emit(event="done")
@@ -810,9 +978,12 @@ def main() -> None:
         actions[request["action"]](request, emit)
     except (Exception, NotPublic) as error:
         code = classify(error, website=website)
-        if request["action"] == "look_up" and code == "download_failed" and is_offline(error):
-            code = "offline"
-        emit(event="error", code=code, message=f"{type(error).__name__}: {error}"[:500])
+        looking_up = request["action"] == "look_up"
+        if code == "download_failed" and (website or looking_up):
+            failure = network_failure(error)
+            code = failure if failure and (looking_up or failure != "offline") else code
+        message = f"{type(error).__name__}: {error}"[:500]
+        emit(event="error", code=code, message=message, size=getattr(error, "size", 0))
         sys.exit(1)
 
 

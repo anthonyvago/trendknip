@@ -222,7 +222,8 @@ STYLE_NAME = "TrendKnip"
 #: Breaks up a backslash and the letter after it, without showing anything.
 WORD_JOINER = "\u2060"
 
-_CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029]+")
+#: Also the characters that turn the direction of all text after them.
+_CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028-\u202e\u2066-\u2069]+")
 
 
 def clean_text(text: str) -> str:

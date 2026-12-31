@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import asyncio
-from typing import Literal
+from typing import Any
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, Field
 
 from .. import links, rights
@@ -17,7 +17,11 @@ from .schemas import SourceOut
 
 router = APIRouter(prefix="/api/links", tags=["links"])
 
-STATUS = {"module_off": 409, "busy": 409, "offline": 503, "disk_full": 507}
+STATUS = {"module_off": 409, "busy": 409, "link_busy": 409, "disk_full": 507}
+STATUS |= {"offline": 503, "site_unreachable": 503}
+
+#: How often a lookup sees whether the user cancelled it.
+CANCEL_CHECK_S = 0.3
 
 
 class LinkIn(BaseModel):
@@ -33,7 +37,8 @@ class CheckedLinkOut(BaseModel):
     duration_s: float | None
     estimated_bytes: int | None
     thumbnail: None = None
-    license: Literal["creativeCommon"] | None
+    license: str | None
+    credit: str | None
     is_youtube: bool
     project_job_id: str | None
 
@@ -55,18 +60,26 @@ def _describe(link: Link) -> CheckedLinkOut:
         channel=video.channel,
         duration_s=duration_s,
         estimated_bytes=link.estimated_bytes or nominal,
-        license="creativeCommon" if video.license else None,
+        license=video.license,
+        credit=rights.credit_for(video),
         is_youtube=link.video_id is not None,
         project_job_id=latest.id if latest else None,
     )
 
 
-@router.post("/check")
-async def check_link(payload: LinkIn) -> CheckedLinkOut:
+@router.post("/check", response_model=CheckedLinkOut)
+async def check_link(payload: LinkIn, request: Request) -> Any:
+    lookup = asyncio.create_task(links.check(payload.url))
     try:
-        link = await links.check(payload.url)
+        while not (await asyncio.wait({lookup}, timeout=CANCEL_CHECK_S))[0]:
+            if await request.is_disconnected():
+                return Response(status_code=499)  # nobody reads this
+        link = lookup.result()
     except links.LinkError as exc:
         raise api_error(STATUS.get(exc.code, 422), exc.code, str(exc)) from exc
+    finally:
+        lookup.cancel()
+        await asyncio.wait({lookup})
     return await asyncio.to_thread(_describe, link)
 
 
