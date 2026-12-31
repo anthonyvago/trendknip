@@ -154,7 +154,7 @@ How captions are drawn, in the preview and in the export (`H` is the frame heigh
 | `GET /clips/{id}/crop-path` → `CropPath` | For the saved range, ratio, and framing. The first time takes a few seconds with `auto`. `409 media_missing` |
 | `POST /clips/{id}/export` → `202 ExportTask` | Renders the clip as it is saved now, in the background, one at a time. Asking again while the same export waits gives the same task. `409 media_missing`, `422 unknown_style` |
 | `POST /jobs/{id}/export` → `202 {tasks: ExportTask[], skipped}` | Renders every approved clip, one after another. `skipped`: clips that already have a file that matches. `507 batch_disk_full` `{needed_bytes, free_bytes}` when they do not all fit; then nothing starts. `409 media_missing`, `422 unknown_style`, `404 job_not_found` |
-| `POST /exports/batches/{batch}/cancel` → `ExportTask[]` | Cancels what is not finished yet |
+| `POST /exports/batches/{batch}/cancel` → `ExportTask[]` | Cancels what is not finished yet. An export that a post waits for as well goes on, outside the batch |
 | `GET /exports/tasks`, `POST /exports/tasks/{id}/cancel` | Poll while a task is active |
 | `GET /exports/{id}/media` → `{video_url}` | Signed path of an exported file. Only when it is unchanged, and in the current or the standard folder for exports. `404 media_missing` |
 | `GET /caption-styles` → `CaptionStyle[]` | The built-in styles, then those of the user (phase 6) |

@@ -33,12 +33,23 @@ test('approves and rejects several clips at once, as one step to undo', async ({
   await expect(statuses(page, 'Goedgekeurd')).toHaveCount(2)
   await expect(page.getByText('geselecteerd')).toHaveCount(0)
 
+  // The boxes select a range with Shift too.
+  await page.getByRole('checkbox', { name: 'Deel 2 selecteren' }).click()
+  await page.getByRole('checkbox', { name: 'Deel 4 selecteren' }).click({ modifiers: ['Shift'] })
+  await expect(page.getByText('3 clips geselecteerd')).toBeVisible()
+  await expect(page.getByRole('checkbox', { name: 'Deel 3 selecteren' })).toBeChecked()
+  await expect(page.getByRole('checkbox', { name: 'Deel 4 selecteren' })).toBeChecked()
+  await page.getByRole('button', { name: 'Selectie opheffen' }).click()
+  await expect(page.getByText('geselecteerd')).toHaveCount(0)
+
   // With the keyboard.
   await page.keyboard.press('Control+a')
   await expect(page.getByText('4 clips geselecteerd')).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(page.getByText('geselecteerd')).toHaveCount(0)
-  await list(page).getByRole('button', { name: 'Deel 1' }).click()
+  const first = list(page).getByRole('button', { name: 'Deel 1' })
+  await first.click()
+  await expect(first).toHaveAttribute('aria-current', 'true')
   await page.keyboard.press('Shift+ArrowDown')
   await expect(page.getByText('2 clips geselecteerd')).toBeVisible()
   await page.keyboard.press('x')

@@ -133,7 +133,7 @@ Turn on **Stay active in the background** under **Settings** → **Trends**. If 
 
 If you close TrendKnip during an analysis, an export, a download, or while a post is being sent, the app asks what you want:
 
-- **Keep working in the background**: the window disappears and the icon stays. The app closes by itself when everything is done.
+- **Keep working in the background**: the window disappears and the icon stays. The app closes by itself when everything is done. If something goes wrong, the window comes back and says so.
 - **Close anyway**: an analysis goes on by itself when you open the app again. An export stops, and you have to start it again yourself.
 - **Cancel**: nothing changes.
 

@@ -226,8 +226,12 @@ impl Backend {
         }
         inner.status = status.clone();
         drop(inner);
+        let failed = matches!(status, Status::Failed(_));
         let _ = app.emit(STATUS_EVENT, status);
         tray::update(app);
+        if failed {
+            tray::show_failure(app);
+        }
     }
 
     /// Start the backend, or replace the one that is there.
