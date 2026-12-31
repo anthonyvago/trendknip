@@ -8,7 +8,6 @@ video file. A file with ``no-speech`` in its name fails the first time.
 
 from __future__ import annotations
 
-import json
 import shutil
 import subprocess
 import time
@@ -18,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter
+from media_files import write_voice
 
 from trendknip import config, db, models, paths
 from trendknip.api import api_router
@@ -183,10 +183,8 @@ def _add_clips(job: Job, sentences: list[tuple[int, int]], reason: str) -> None:
     transcript = _transcript()
     transcript.save(JobWorkspace(job.id).transcript)
     words = transcript.words
-    # As the analysis finds them in a quiet recording: after every sentence.
-    gaps = [(a.end, b.start) for a, b in zip(words, words[1:], strict=False)]
-    silences = [{"start": a, "end": b} for a, b in gaps if b - a > 0.2]
-    JobWorkspace(job.id).silences.write_text(json.dumps(silences), encoding="utf-8")
+    # A quiet recording, with a pause after every sentence.
+    write_voice(JobWorkspace(job.id).audio, [(word.start, word.end) for word in words])
     starts = [0, *(i + 1 for i in transcript.sentence_end_indices())]
     clips = []
     for rank, (first, last) in enumerate(sentences, start=1):

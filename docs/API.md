@@ -114,10 +114,11 @@ interface CaptionStyle { id: string; name: string; builtin: boolean; font: 'Anto
 How pauses are cut out, in the preview and in the export:
 
 - `GET /jobs/{id}/pauses` has every pause in the video. `start_s` to `end_s` is what disappears: the breath around the words is already left out. `long` means that the whole silence lasts a second or more. Two pauses with the same `word` have a sound in between and are one choice.
+- They are measured from `audio.wav` of the analysis when first asked for, and kept in `pauses.json` next to it. That takes a few seconds for a video of hours. Without the sound the list is empty.
 - A clip loses the pauses with `start_word < word <= end_word` that are `long`, or all of them with `all`, except those in `kept_pauses`.
 - **From source to clip:** the time since `start_s`, minus everything cut out before that moment. A moment inside a cut gives the place of the cut. **From clip to source:** the other way around; at a cut, the first moment after it.
 - Captions use the time of the clip everywhere, also for grouping. So a caption can run on across a pause that is gone.
-- The code is in `pipeline/timeline.py` and `pipeline/pauses.py` in the backend, and `features/editor/clipTime.ts` and `pauses.ts` in the interface. `backend/tests/data/timeline.json` tests both sides.
+- The code is in `pipeline/timeline.py`, `pipeline/pauses.py`, and `pipeline/quiet.py` in the backend, and `features/editor/clipTime.ts` and `pauses.ts` in the interface. `backend/tests/data/timeline.json` tests both sides.
 
 How captions are drawn, in the preview and in the export (`H` is the frame height):
 

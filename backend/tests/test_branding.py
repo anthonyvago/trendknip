@@ -35,6 +35,7 @@ from trendknip.pipeline.brand_layout import (
 from trendknip.pipeline.branding import Branding, Logo
 from trendknip.pipeline.caption_layout import Box, font_metrics, lay_out
 from trendknip.pipeline.framing import RATIOS
+from trendknip.pipeline.pauses import Pause
 from trendknip.pipeline.reframe.croppath import centre_crop
 from trendknip.pipeline.timeline import Cut, Timeline
 from trendknip.pipeline.transcript import Word
@@ -389,7 +390,14 @@ class TestChoices:
         marks.add(self.mark(replace(edit, logo=False), settings))
         assert len(marks) == 9
 
-    def test_pauses_and_branding_both_count(self, settings: config.Settings) -> None:
+    def test_pauses_and_branding_both_count(
+        self, settings: config.Settings, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        pause = Pause(start_s=1, end_s=2, word=1, long=True)
+        monkeypatch.setattr(
+            "trendknip.pipeline.pauses.removed_from",
+            lambda _clip, edit: [pause] if edit.pauses == "all" else [],
+        )
         plain = ClipEdit("c", logo=False)
         title = replace(plain, title_card=TitleCard("always"))
         edits = (plain, title, replace(plain, pauses="all"), replace(title, pauses="all"))

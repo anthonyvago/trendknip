@@ -1,0 +1,179 @@
+"""Tell a real pause from a soft sound, whatever the volume of the recording.
+
+A fixed volume does not work: in a soft recording laughter is quieter than the silence
+in a loud one. So everything is compared with the speech and with the background noise
+of the recording itself. A stretch is quiet when it is far below the speech, no louder
+than the background elsewhere, steady, and without tones. Laughter goes up and down, and
+music has tones or a rhythm. When in doubt, it is not quiet.
+"""
+
+from __future__ import annotations
+
+import wave
+from collections.abc import Iterator, Sequence
+from pathlib import Path
+
+import numpy as np
+
+FRAME_S = 0.05
+HOP_S = 0.01
+
+#: Rumble below this is not something anybody hears. It fades out between the two.
+RUMBLE_HZ = (60, 100)
+
+#: In dB. How far under the speech a pause has to be.
+BELOW_SPEECH = 20
+#: How much louder than the background of the recording it may be.
+ABOVE_BACKGROUND = 6
+#: How much its volume may go up and down.
+STEADY = 6
+#: Below these levels nobody hears anything: absolute, and compared with the speech.
+INAUDIBLE = -75
+INAUDIBLE_BELOW_SPEECH = 50
+
+#: The part of the power that may be in tones. A fan whistles a little.
+TONES = 0.25
+#: How far a tone stands out from the frequencies around it, in dB.
+TONE_PEAK = 12
+#: Hum of the mains: these frequencies and their multiples are not music.
+MAINS_HZ = (50, 60)
+
+#: A shorter silence only counts from word to word. Next to a sound it is a rest in it,
+#: such as between two bursts of laughter.
+REST_S = 1.0
+#: How far from the word it may begin or end: words fade, and people breathe in.
+NEAR_WORD_S = 0.4
+
+#: No clip has a longer pause, and longer parts take too much memory.
+LONGEST_S = 120
+
+#: Samples. Other sizes than multiples of a round number make the transform many times slower.
+FFT_STEP = 800
+
+#: Words to measure the volume of the speech with, spread over the recording.
+SAMPLED_WORDS = 300
+
+Span = tuple[float, float]
+
+
+class Recording:
+    """A mono WAV file of 16 bits, read in parts: hours of sound do not fit in memory."""
+
+    def __init__(self, path: Path) -> None:
+        self._file = wave.open(str(path))  # noqa: SIM115 - closed in __exit__
+        self.rate = self._file.getframerate()
+        if self._file.getnchannels() != 1 or self._file.getsampwidth() != 2:
+            self._file.close()
+            raise wave.Error("Not a mono file of 16 bits.")
+
+    def __enter__(self) -> Recording:
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        self._file.close()
+
+    def read(self, span: Span) -> np.ndarray:
+        """The sound between two moments, without rumble."""
+        first = min(max(0, round(span[0] * self.rate)), self._file.getnframes())
+        self._file.setpos(first)
+        raw = self._file.readframes(max(0, round(span[1] * self.rate) - first))
+        sound = np.frombuffer(raw, dtype="<i2").astype(np.float32) / 32768
+        if not sound.size:
+            return sound
+        size = -(-sound.size // FFT_STEP) * FFT_STEP
+        low, high = RUMBLE_HZ
+        spectrum = np.fft.rfft(sound, size)
+        spectrum *= np.clip((np.fft.rfftfreq(size, 1 / self.rate) - low) / (high - low), 0, 1)
+        return np.fft.irfft(spectrum, size)[: sound.size]
+
+    def volume(self, span: Span) -> np.ndarray:
+        """The volume in dBFS of every frame."""
+        sound = self.read(span)
+        frame, hop = round(FRAME_S * self.rate), round(HOP_S * self.rate)
+        if sound.size < frame:
+            return np.empty(0)
+        power = np.concatenate([[0.0], np.cumsum(np.square(sound, dtype=np.float64))])
+        starts = np.arange(0, sound.size - frame + 1, hop)
+        return 10 * np.log10(np.maximum((power[starts + frame] - power[starts]) / frame, 1e-12))
+
+
+def find(
+    recording: Recording, words: Sequence[Span], gaps: Sequence[Span], *, shortest_s: float
+) -> list[list[Span]]:
+    """For every gap between words, the stretches in it that are really a pause."""
+    spoken = [recording.volume(word) for word in words[:: max(1, len(words) // SAMPLED_WORDS)]]
+    speech = np.concatenate(spoken) if spoken else np.empty(0)
+    volumes = [
+        recording.volume(gap) if gap[1] - gap[0] <= LONGEST_S else np.empty(0) for gap in gaps
+    ]
+    floors = [_floor(volume) for volume in volumes if volume.size]
+    if not speech.size or not floors:
+        return [[] for _ in gaps]
+
+    # The vowels, not the rests in the speech.
+    loud = float(np.percentile(speech, 80))
+    inaudible = max(INAUDIBLE, loud - INAUDIBLE_BELOW_SPEECH)
+    # The words have quiet moments too. That helps when most gaps hold a sound.
+    background = max(inaudible, min(np.percentile(floors, 25), np.percentile(speech, 5)))
+    limit = min(float(background) + ABOVE_BACKGROUND, loud - BELOW_SPEECH)
+
+    found: list[list[Span]] = []
+    for gap, volume in zip(gaps, volumes, strict=True):
+        volume = np.maximum(volume, inaudible)
+        found.append([])
+        for start, end in _steady_parts(volume, limit):
+            # The last frame can end a little before the next word.
+            at_word = end > (len(volume) - 1.5) * HOP_S + FRAME_S
+            span = (gap[0] + start, gap[1] if at_word else gap[0] + end)
+            length = round(span[1] - span[0], 6)
+            if length < shortest_s or (length < REST_S and not _from_word_to_word(span, gap)):
+                continue
+            heard = volume[round(start / HOP_S) : round(end / HOP_S)].max() > inaudible
+            if not (heard and _has_tones(recording.read(span), recording.rate)):
+                found[-1].append(span)
+    return found
+
+
+def _floor(volume: np.ndarray) -> float:
+    return float(np.percentile(volume, 10))
+
+
+def _from_word_to_word(span: Span, gap: Span) -> bool:
+    return span[0] - gap[0] <= NEAR_WORD_S and gap[1] - span[1] <= NEAR_WORD_S
+
+
+def _steady_parts(volume: np.ndarray, limit: float) -> Iterator[Span]:
+    """Where the volume stays near the lowest of the gap, in seconds from its start."""
+    if not volume.size:
+        return
+    calm = volume <= min(_floor(volume) + STEADY, limit)
+    edges = np.flatnonzero(np.diff(np.concatenate([[False], calm, [False]]).astype(np.int8)))
+    for first, after in zip(edges[::2], edges[1::2], strict=True):
+        yield float(first * HOP_S), float((after - 1) * HOP_S + FRAME_S)
+
+
+def _has_tones(sound: np.ndarray, rate: int) -> bool:
+    size = min(sound.size, rate) // FFT_STEP * FFT_STEP
+    window = np.hanning(size)
+    pieces = [sound[at : at + size] for at in range(0, sound.size - size + 1, max(1, size // 2))]
+    power = np.mean([np.abs(np.fft.rfft(piece * window)) ** 2 for piece in pieces], axis=0)
+    frequencies = np.fft.rfftfreq(size, 1 / rate)
+    audible = frequencies >= RUMBLE_HZ[1]
+    power, frequencies = power[audible], frequencies[audible]
+
+    step = rate / size
+    around = _surroundings(power, round(60 / step))
+    tones = power > around * 10 ** (TONE_PEAK / 10)
+    shares = []
+    for base in MAINS_HZ:
+        away = np.abs(frequencies - base * np.round(frequencies / base))
+        shares.append(power[tones & (away > max(2.0, 1.5 * step))].sum())
+    return bool(min(shares) > TONES * power.sum())
+
+
+def _surroundings(power: np.ndarray, width: int) -> np.ndarray:
+    """The usual power near every frequency. The median, so a tone itself hardly counts."""
+    blocks = power[: power.size // width * width].reshape(-1, width)
+    usual = np.median(blocks, axis=1)
+    middles = (np.arange(usual.size) + 0.5) * width
+    return np.interp(np.arange(power.size), middles, usual)

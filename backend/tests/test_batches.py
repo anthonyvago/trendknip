@@ -200,6 +200,9 @@ def test_pauses_logo_and_title_make_an_export_outdated(
 ) -> None:
     logo = Logo("1" * 32, LogoLook(10, 10, 0.2, 0.02, "top-left"), 1.0, b"png")
     monkeypatch.setattr(export_jobs, "_logo", lambda _settings: logo)
+    pause = Pause(start_s=2, end_s=7, word=1, long=True)
+    monkeypatch.setattr("trendknip.pipeline.pauses.of_job", lambda _job: [pause])
+    client.patch("/api/clips/a", json={"start_word": 0, "end_word": 1})
     start(client, project)
     finish(client)
     changes: dict[str, dict[str, Any]] = {

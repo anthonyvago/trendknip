@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import errno
-import json
 import threading
 import time
 from collections.abc import Iterator
@@ -15,7 +14,7 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 from helpers import make_client
-from media_files import frame_at, make_video
+from media_files import frame_at, make_video, write_voice
 
 from trendknip import app as app_module
 from trendknip import config, paths
@@ -245,9 +244,8 @@ class TestPauses:
         words = [Word("Dit", 0, 0.5), Word("is", 1, 1.4), *(Word(t, *at) for t, at in texts)]
         folder = paths.job_work_dir(job_id)
         Transcript(words=words).save(folder / "transcript.json")
-        quiet = [(3.1, 4.3), (5.2, 5.8), (6.6, 8.5)]
-        raw = [{"start": a, "end": b} for a, b in quiet]
-        (folder / "silences.json").write_text(json.dumps(raw))
+        # There is a sound in the other gaps, such as a laugh.
+        write_voice(folder / "audio.wav", [(0, 3.1), (4.3, 5.2), (5.8, 6.6), (8.5, 8.9)])
 
     def test_the_list_covers_the_whole_video(self, client: TestClient, clip: str) -> None:
         job_id = client.get(f"/api/clips/{clip}").json()["job_id"]
@@ -297,6 +295,17 @@ class TestPauses:
             body = patch(client, clip, **change)
             assert not body["exports"][0]["is_current"]
         assert patch(client, clip, kept_pauses=[])["exports"][0]["is_current"]
+
+    @pytest.mark.slow
+    def test_a_choice_that_cuts_nothing_changes_no_export(
+        self, client: TestClient, clip: str
+    ) -> None:
+        # Between words 0 and 3 nothing is silent for a second, and no more in this clip.
+        patch(client, clip, end_word=3, framing={"mode": "center"})
+        render_clip(clip)
+
+        for change in ({"pauses": "long"}, {"pauses": "all"}, {"kept_pauses": [4]}):
+            assert patch(client, clip, **change)["exports"][0]["is_current"]
 
 
 class TestCropPath:
