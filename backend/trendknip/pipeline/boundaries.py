@@ -1,13 +1,14 @@
 """Clip boundary refinement.
 
-An LLM proposes a word range. Turning that into a cut that sounds deliberate
-takes three passes:
+A proposal is a range of words that ends with the point of the story. Turning that into a
+cut that sounds deliberate takes three passes:
 
-1. **Sentence snap** — move the edges to sentence boundaries, so a clip never
-   opens or closes mid-thought.
-2. **Duration clamp** — pull the end back (or push it out) to land inside the
-   configured length range, always stopping on a sentence boundary.
-3. **Silence alignment** — nudge the final seconds into a measured audio trough.
+1. **Sentence snap** — move the edges to sentence boundaries, so a clip never opens or
+   closes mid-thought.
+2. **Length** — the end stays where the point is. A range that is too long starts later;
+   one that is too short is dropped. Nothing is ever added to fill a clip, and no ending is
+   ever cut off.
+3. **Silence alignment** — nudge both edges into a measured audio trough.
 
 Step 3 is what a fixed ±0.25s pad can't do. Padding by a constant clips breaths
 and plosives, because the gap before a word varies with how the speaker breathes.
@@ -19,6 +20,7 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass
 
+from .language import sentences
 from .prepare import Silence
 from .transcript import Transcript
 
@@ -63,51 +65,64 @@ def refine(
     end_word: int,
     *,
     silences: list[Silence] | None = None,
-    min_duration_s: float = 20.0,
+    min_duration_s: float = 8.0,
     max_duration_s: float = 90.0,
     media_duration_s: float | None = None,
 ) -> Boundary | None:
     """Refine a proposed word range into a cuttable boundary.
 
-    Returns None when the range cannot be made to satisfy the duration
-    constraints — a candidate that would need to be butchered is better dropped.
-
-    Preconditions:
-        transcript has word-level timings; start_word and end_word are valid
-        indices with start_word < end_word.
+    Returns None when the range does not fit the allowed length with its own ending.
     """
-    if not transcript.words:
+    words = transcript.words
+    if not words:
         return None
 
-    last_index = len(transcript.words) - 1
-    start_word = max(0, min(start_word, last_index))
-    end_word = max(start_word, min(end_word, last_index))
+    last_index = len(words) - 1
+    start_word = snap_start_to_sentence(transcript, max(0, min(start_word, last_index)))
+    end_word = snap_end_to_sentence(transcript, max(0, min(end_word, last_index)))
 
-    start_word = snap_start_to_sentence(transcript, start_word)
-    end_word = snap_end_to_sentence(transcript, end_word)
-
-    if end_word <= start_word:
+    later = _start_that_fits(transcript, start_word, end_word, max_duration_s)
+    if later is None:
         return None
-
-    clamped = _clamp_duration(transcript, start_word, end_word, min_duration_s, max_duration_s)
-    if clamped is None:
-        return None
-    end_word = clamped
+    start_word = later
 
     speech_start, speech_end = transcript.time_range(start_word, end_word)
     start_s = align_start(speech_start, silences or [])
     end_s = align_end(speech_end, silences or [])
 
-    # Alignment can only ever widen the clip, so re-check the end of the video and
-    # the ceiling. Give up padding for that, never part of a word.
+    # A breath, but nothing of the words around the clip.
+    if start_word > 0:
+        start_s = max(start_s, min(words[start_word - 1].end, speech_start))
+    if end_word < last_index:
+        end_s = min(end_s, max(words[end_word + 1].start, speech_end))
+    # Also not past the video and the longest length. Give up breath for that, never a word.
     if media_duration_s:
         end_s = min(end_s, media_duration_s)
     end_s = max(speech_end, min(end_s, start_s + max_duration_s))
-    start_s = max(start_s, end_s - max_duration_s)
+    start_s = max(0.0, start_s, end_s - max_duration_s)
 
-    return Boundary(
-        start_s=max(0.0, start_s), end_s=end_s, start_word=start_word, end_word=end_word
-    )
+    if end_s - start_s < min_duration_s:
+        return None
+    return Boundary(start_s=start_s, end_s=end_s, start_word=start_word, end_word=end_word)
+
+
+def _start_that_fits(
+    transcript: Transcript, start_word: int, end_word: int, max_duration_s: float
+) -> int | None:
+    """The proposed start, or else the first good sentence from where the end fits."""
+    words = transcript.words
+    if end_word <= start_word:
+        return None
+    if words[end_word].end - words[start_word].start <= max_duration_s:
+        return start_word
+    for sentence in sentences(transcript):
+        if (
+            start_word < sentence.first < end_word
+            and words[end_word].end - sentence.start <= max_duration_s
+            and not (sentence.has_filler or sentence.leans_on_before)
+        ):
+            return sentence.first
+    return None
 
 
 # --------------------------------------------------------------------------
@@ -157,59 +172,6 @@ def snap_end_to_sentence(transcript: Transcript, index: int) -> int:
                 return candidate
 
     return index
-
-
-def _clamp_duration(
-    transcript: Transcript,
-    start_word: int,
-    end_word: int,
-    min_duration_s: float,
-    max_duration_s: float,
-) -> int | None:
-    """Adjust ``end_word`` so the clip fits the duration range.
-
-    Returns the adjusted end index, or None if no sentence boundary produces a
-    valid length.
-    """
-    start_s = transcript.words[start_word].start
-
-    def duration_at(index: int) -> float:
-        return transcript.words[index].end - start_s
-
-    if duration_at(end_word) > max_duration_s:
-        # Walk back to the last sentence end that fits.
-        for candidate in range(end_word, start_word, -1):
-            if (
-                duration_at(candidate) <= max_duration_s
-                and transcript.words[candidate].ends_sentence
-            ):
-                end_word = candidate
-                break
-        else:
-            # No sentence boundary fits — the speaker is running long without
-            # punctuation. Take the last word that fits rather than dropping it.
-            for candidate in range(end_word, start_word, -1):
-                if duration_at(candidate) <= max_duration_s:
-                    end_word = candidate
-                    break
-            else:
-                return None
-
-    if duration_at(end_word) < min_duration_s:
-        last_index = len(transcript.words) - 1
-        for candidate in range(end_word + 1, last_index + 1):
-            if duration_at(candidate) > max_duration_s:
-                break
-            if transcript.words[candidate].ends_sentence:
-                end_word = candidate
-                if duration_at(end_word) >= min_duration_s:
-                    break
-
-    duration = duration_at(end_word)
-    if duration < min_duration_s or duration > max_duration_s:
-        return None
-
-    return end_word
 
 
 # --------------------------------------------------------------------------

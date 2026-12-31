@@ -89,4 +89,5 @@ def detection_config(settings: Settings) -> DetectionConfig:
         max_duration_s=settings.clips.max_duration_s,
         max_clips=settings.clips.max_clips,
         extra_instructions=settings.clips.extra_instructions,
+        channel_topic=settings.clips.channel_topic,
     )

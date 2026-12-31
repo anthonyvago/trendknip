@@ -230,13 +230,15 @@ def test_pauses_disappear_and_no_word_does(cached_models: Path, tmp_path: Path) 
         assert backend.wait_for(again, "done", "failed")
 
     assert sum(pause["long"] for pause in pauses) >= 2
-    removed = sum(pause["end_s"] - pause["start_s"] for pause in pauses)
+    first, last = clip["start_word"], clip["end_word"]
+    removed = sum(p["end_s"] - p["start_s"] for p in pauses if first < p["word"] <= last)
     assert removed > 3
     assert clip["duration_s"] == pytest.approx(clip["end_s"] - clip["start_s"] - removed)
     assert ffmpeg.probe(exported).duration_s == pytest.approx(clip["duration_s"], abs=0.05)
 
     before, after = (home / "work" / job / "transcript.json" for job in (job_id, again))
     said, heard = ([w.text.lower() for w in Transcript.load(f).words] for f in (before, after))
+    said = said[first : last + 1]
     # The small model does not hear every word the same way twice.
     assert abs(len(said) - len(heard)) <= 2
     assert SequenceMatcher(None, said, heard).ratio() > 0.85

@@ -217,7 +217,7 @@ TrendKnip looks for the position of faces on your own computer, to keep people i
 
 ![The screen for editing clips, with the clips on the left, the video in the middle, and the transcript on the right](images/edit.png)
 
-Open your project. The clips are on the left, the best first. The number is a score from 0 to 100. If you chose **Without AI**, the score is about pace, questions, numbers, and silences. The app does not understand the content then. So always watch and listen yourself.
+Open your project. The clips are on the left, the best first. The number is a score from 0 to 100. If you chose **Without AI**, the score is about the opening sentence, where the subject ends, and words that often matter. The app does not understand the content then. So always watch and listen yourself.
 
 ### Approving or rejecting
 
@@ -362,7 +362,7 @@ YouTube and Facebook give less reach to channels that mostly repost videos of ot
 
 ## Better highlights with AI
 
-Without AI the app looks at pace, questions, numbers, and silences. An AI looks at what is said. Go to **Settings** → **Choosing highlights**. The top always shows what the next analysis uses.
+Without AI the app looks at how a part opens, where its subject ends, and words that often matter. An AI looks at what is said, finds stories better, and writes titles. Both only offer parts that stand out. If there are none, the app says so. Then try a video with a story, a question, or clear advice. Go to **Settings** → **Choosing highlights**. The top always shows what the next analysis uses.
 
 | Choice | Cost | What leaves your computer |
 |---|---|---|

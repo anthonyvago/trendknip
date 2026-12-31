@@ -3,7 +3,8 @@ import type nl from '../nl/editor'
 const editor: Record<keyof typeof nl, string> = {
   'editor.clips': 'Clips, best first',
   'editor.score': 'Score {score}',
-  'editor.quick.help': 'Chosen by pace, questions, numbers, and pauses in the speech.',
+  'editor.quick.help':
+    'Chosen by how the opening sounds, by where a subject ends, and by words that often matter.',
   'editor.status.candidate': 'New',
   'editor.status.kept': 'Approved',
   'editor.status.discarded': 'Rejected',
@@ -11,12 +12,14 @@ const editor: Record<keyof typeof nl, string> = {
   'editor.reason.question': 'Asks a question.',
   'editor.reason.number': 'Mentions concrete numbers.',
   'editor.reason.signal': 'Announces something important.',
+  'editor.reason.contrast': 'Says something you may not expect.',
+  'editor.reason.ending': 'Ends on a strong sentence.',
   'editor.reason.pace': 'Told at a brisk pace.',
   'editor.reason.pause': 'A rounded-off part, with a pause before and after.',
   'editor.reason.length': 'A complete part of a good length.',
   'editor.empty.title': 'No clips found',
   'editor.empty.text':
-    'Choose another method or shorter clips in the settings, and then search again.',
+    'No part of this video stands out enough. Try a video with a story, a question, or clear advice, or choose another method in the settings.',
 
   'editor.save.saved': 'Saved',
   'editor.save.saving': 'Saving…',

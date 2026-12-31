@@ -169,13 +169,23 @@ def _clips(prompt: str) -> str:
     found = re.search(r"words (\d+) to (\d+)", prompt)
     assert found, "The prompt no longer says which words it holds."
     first, last = int(found[1]), int(found[2])
+    # The tags are gone from what a quote shows, as the prompt asks.
+    words = {int(index): word for index, word in re.findall(r"\[(\d+)\](\S+)", prompt)}
+
+    def quote(start: int) -> str:
+        return " ".join(words.get(index, "") for index in range(start, start + 5))
+
     clips = [
         {
             "start_word_index": start,
-            "end_word_index": min(start + _CLIP_WORDS, last),
-            "title": f"Fragment {number}",
-            "hook": "Dit had niemand verwacht",
-            "score": max(10, 95 - 7 * number),
+            "hook": quote(start),
+            "payoff_word_index": min(start + _CLIP_WORDS, last),
+            "payoff": quote(min(start + _CLIP_WORDS, last) - 4),
+            "titles": [f"Fragment {number}", f"Titel {number}b", f"Titel {number}c"],
+            "opening_text": "Kijk tot het einde",
+            "description": "Waar dit stukje over gaat.",
+            "hashtags": ["ondernemen", "bakkerij"],
+            "score": max(50, 95 - 7 * number),
             "reason": "Een afgerond verhaal met een duidelijke les.",
         }
         for number, start in enumerate(range(first, last - _CLIP_WORDS // 2, _CLIP_WORDS), 1)

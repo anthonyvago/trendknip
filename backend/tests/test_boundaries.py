@@ -66,26 +66,42 @@ class TestRefine:
         assert 20.0 <= result.duration_s <= 90.0
         assert result.start_word == 10
 
-    def test_over_long_range_is_trimmed_to_a_sentence_end(self, transcript: Transcript) -> None:
+    def test_too_long_starts_later_and_keeps_its_ending(self, transcript: Transcript) -> None:
         # Words 0-99 span 50s; ask for a 10s ceiling.
-        result = boundaries.refine(transcript, 0, 99, min_duration_s=5.0, max_duration_s=10.0)
+        result = boundaries.refine(transcript, 0, 99, min_duration_s=5.0, max_duration_s=10.4)
 
         assert result is not None
-        assert result.duration_s <= 10.0
-        assert transcript.words[result.end_word].ends_sentence
+        assert (result.start_word, result.end_word) == (80, 99)
+        assert result.duration_s <= 10.4
 
-    def test_too_short_range_is_extended(self, transcript: Transcript) -> None:
-        # Words 0-9 span 5s; require at least 12s.
-        result = boundaries.refine(transcript, 0, 9, min_duration_s=12.0, max_duration_s=40.0)
-
-        assert result is not None
-        assert result.duration_s >= 12.0
-
-    def test_returns_none_when_no_valid_length_exists(self, transcript: Transcript) -> None:
-        # The whole transcript is 50s; a 200s floor cannot be met.
-        assert (
-            boundaries.refine(transcript, 0, 99, min_duration_s=200.0, max_duration_s=300.0) is None
+    def test_a_later_start_is_a_good_one(self) -> None:
+        transcript = make_transcript(
+            [["We"] * 10, ["And"] * 10, ["Welcome"] * 10, ["Money"] * 10, ["Point"] * 10]
         )
+        transcript.language = "en"
+        result = boundaries.refine(transcript, 0, 49, min_duration_s=5.0, max_duration_s=21.0)
+        assert result is not None
+        assert result.start_word == 30
+
+    def test_one_endless_sentence_is_dropped(self) -> None:
+        transcript = make_transcript([[f"w{i}" for i in range(39)]], word_duration=1.0)
+        assert boundaries.refine(transcript, 0, 38, max_duration_s=20) is None
+
+    def test_too_short_is_never_filled_up(self, transcript: Transcript) -> None:
+        # Words 0-9 span 5s.
+        assert boundaries.refine(transcript, 0, 9, min_duration_s=12.0, max_duration_s=40) is None
+        result = boundaries.refine(transcript, 0, 9, min_duration_s=5.0, max_duration_s=40)
+        assert result is not None
+        assert result.end_word == 9
+
+    def test_nothing_of_the_next_word_is_heard(self) -> None:
+        words = [Word("One", 0, 0.5), Word("two.", 0.5, 9.0), Word("Three", 9.1, 9.5)]
+        words += [Word("four.", 9.6, 20)]
+        first = boundaries.refine(Transcript(words=words), 0, 1)
+        second = boundaries.refine(Transcript(words=words), 2, 3)
+        assert first is not None and second is not None
+        assert first.end_s == pytest.approx(9.1)
+        assert second.start_s == pytest.approx(9.0)
 
     def test_inverted_range_is_rejected(self, transcript: Transcript) -> None:
         assert boundaries.refine(transcript, 50, 50) is None

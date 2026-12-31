@@ -258,7 +258,7 @@ class PipelineRunner:
         config = detection_config(self.settings)
 
         if self.job.provider == quick.PROVIDER_NAME:
-            candidates = quick.select(transcript, silences, config)
+            candidates = quick.select(transcript, config)
         else:
             provider = build_provider(self.job.provider, self.settings)
             provider.check_ready()
@@ -281,7 +281,7 @@ class PipelineRunner:
             silences=silences,
         )
         if not clips:
-            raise JobError("no_clips", "No part of the video qualifies as a clip.")
+            raise JobError("no_clips", "No part of the video stands out enough for a clip.")
         return store.replace_clips(self.job.id, clips)
 
     async def _until_cancelled[T](self, work: Coroutine[Any, Any, T]) -> T:

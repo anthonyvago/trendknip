@@ -21,6 +21,7 @@ import pytest
 from fastapi.testclient import TestClient
 from helpers import add_feed_video, enable_youtube_import, make_client
 from media_files import make_video
+from spoken import strong_words
 
 import trendknip
 from trendknip import models, paths, rights
@@ -37,7 +38,7 @@ from trendknip.importers import (
 )
 from trendknip.jobs.queue import queue
 from trendknip.pipeline import framing, prepare, transcribe
-from trendknip.pipeline.transcript import Transcript, Word
+from trendknip.pipeline.transcript import Transcript
 from trendknip.updates import ytdlp
 
 FAKE_YTDLP = Path(__file__).parent / "fake_ytdlp"
@@ -566,7 +567,7 @@ class TestJob:
             destination.write_bytes(b"audio")
             return destination
 
-        words = [Word("woord." if i % 6 == 5 else "woord", i / 2, i / 2 + 0.4) for i in range(120)]
+        words = strong_words(120)
         spoken = Transcript(words=words, language="nl", model="small")
         monkeypatch.setattr(prepare, "extract_audio", extract_audio)
         monkeypatch.setattr(prepare, "detect_silences", lambda *_, **__: [])

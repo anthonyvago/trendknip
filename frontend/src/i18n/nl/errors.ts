@@ -50,7 +50,7 @@ const errors = {
   'error.no_speech':
     'In deze video is geen spraak gevonden. Controleer of het geluid klopt, of kies een groter spraakmodel bij Instellingen.',
   'error.no_clips':
-    'Er is geen geschikt fragment gevonden. Probeer een kortere minimale lengte of een andere methode bij Instellingen.',
+    'Er is geen sterk moment gevonden, dus krijg je ook geen saaie clips. Probeer een video met een verhaal, een vraag of duidelijk advies. Bij Instellingen kun je een AI-dienst of een kortere minimale lengte kiezen.',
   'error.model_missing':
     'Dit spraakmodel bestaat niet meer. Kies een ander model bij Instellingen.',
   'error.model_download_failed':

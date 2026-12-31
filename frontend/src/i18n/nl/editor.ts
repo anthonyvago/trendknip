@@ -1,7 +1,8 @@
 const editor = {
   'editor.clips': 'Clips, de beste eerst',
   'editor.score': 'Score {score}',
-  'editor.quick.help': 'Gekozen op tempo, vragen, getallen en stiltes in de spraak.',
+  'editor.quick.help': 
+    'Gekozen op hoe de opening klinkt, waar een onderwerp eindigt en woorden die er vaak toe doen.',
   'editor.status.candidate': 'Nieuw',
   'editor.status.kept': 'Goedgekeurd',
   'editor.status.discarded': 'Afgewezen',
@@ -9,12 +10,14 @@ const editor = {
   'editor.reason.question': 'Stelt een vraag.',
   'editor.reason.number': 'Noemt concrete getallen.',
   'editor.reason.signal': 'Kondigt iets belangrijks aan.',
+  'editor.reason.contrast': 'Zegt iets wat je misschien niet verwacht.',
+  'editor.reason.ending': 'Eindigt met een sterke zin.',
   'editor.reason.pace': 'Vlot verteld.',
   'editor.reason.pause': 'Een afgerond stuk, met een stilte ervoor en erna.',
   'editor.reason.length': 'Een compleet stuk met een goede lengte.',
   'editor.empty.title': 'Geen clips gevonden',
   'editor.empty.text':
-    'Kies in de instellingen een andere methode of kortere clips, en zoek daarna opnieuw.',
+    'Geen enkel stuk van deze video springt eruit. Probeer een video met een verhaal, een vraag of duidelijk advies, of kies een andere methode in de instellingen.',
 
   'editor.save.saved': 'Opgeslagen',
   'editor.save.saving': 'Opslaan…',

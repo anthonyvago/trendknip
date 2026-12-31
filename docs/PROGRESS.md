@@ -173,6 +173,17 @@ Branch `claude/all-features`. It brings together the branches for removing pause
 
 **Not tested:** a real Mac. GitHub only has a virtual graphics chip, on which the chip was slower.
 
+## After version 0.1: better moments
+
+**Done**
+
+- A clip ends with its point. It is never filled up to reach a length, and its ending is never cut off. The default shortest length went from 20 to 8 seconds.
+- Without AI, the app chooses by the opening, by one subject, and by where that ends. If nothing stands out, it says so instead of offering dull clips.
+- A new question for the AI, with quotes to check its answer, three titles, a text for the start, a description, and hashtags. Unusable texts are replaced.
+- A test set of 32 texts in Dutch and English, with targets in CI. See [MOMENTS.md](MOMENTS.md) for the numbers.
+
+**Not tested:** a real AI service, and videos of real people. The texts of the test set were written for it.
+
 ## What the owner has to do
 
 **Now**
