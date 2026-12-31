@@ -27,7 +27,7 @@ jobs:
           cache-dependency-glob: backend/uv.lock
       # strace watches for network connections in tests/test_privacy.py.
       - name: Install FFmpeg and test tools
-        run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg espeak-ng strace
+        run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg espeak-ng strace libegl1 libgl1
       - run: uv sync --frozen
       - run: uv run --no-sync ruff check .
       - run: uv run --no-sync ruff format --check .
