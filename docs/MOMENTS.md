@@ -36,7 +36,7 @@ A reviewer keeps 24 moments that nobody who works on the choices has seen. This 
 |---|---|---|---|---|---|
 | 0.1.0 | 24 of 24 | 2 | 32% | 19% | 19% |
 | First version of this improvement (`abf85de`) | 19 of 24 | 11 | 43% | 53% | 63% |
-| Second version (`77a0a6f`) | Not given | 14 | 55% | 58% | 71% |
+| Second version (`77a0a6f`) | 19 | 14 | 55% | 58% | 71% |
 
 The first version scored 100% on texts of our own that it was not adjusted to. The reviewer's numbers are what a new text really gives.
 
