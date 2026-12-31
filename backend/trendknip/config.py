@@ -70,7 +70,7 @@ class WhisperSettings(BaseModel):
     compute_type: str = ""
     #: ISO 639-1 code, or empty for auto-detection.
     language: str = ""
-    #: Use an NVIDIA card when there is one.
+    #: Use an NVIDIA card, or the graphics chip of a Mac where that proves to be better.
     use_gpu: bool = True
 
 

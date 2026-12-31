@@ -1,7 +1,7 @@
 """Speech recognition engines.
 
-One implementation today. The protocol exists because whisper.cpp may join it
-for Apple Silicon (SPECIFICATION.md, 7.3).
+``faster_whisper`` uses the processor or an NVIDIA card. ``apple_gpu`` runs the same library
+on the graphics chip of a Mac, where that proves to be better (SPECIFICATION.md, 7.3).
 """
 
 from __future__ import annotations
