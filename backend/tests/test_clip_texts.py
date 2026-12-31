@@ -96,6 +96,15 @@ def test_a_long_description_ends_with_a_sentence() -> None:
         ("We threw away 60 loaves", {60}),
         ("two hundred and fifty dollars", {250}),
         ("twenty two thousand", {22_000}),
+        ("I owed them forty thousand pounds", {40_000}),
+        ("40 thousand, or 40k, or 40.000", {40_000}),
+        ("three hundred dollars and nine lamps", {300, 9}),
+        ("one million two hundred thousand and five", {1_200_005}),
+        ("nineteen ninety four", {19, 94}),
+        ("two and three, or four", {2, 3, 4}),
+        ("a hundred", {100}),
+        ("tweeduizend negen", {2009}),
+        ("drie miljoen, zevenendertig en twee", {3_000_000, 37, 2}),
         ("vierenvijftig was hij", {54}),
         ("honderdtwintig koeien", {120}),
         ("1.000 euro en 2,5 procent", {1000, 2.5}),
@@ -103,9 +112,7 @@ def test_a_long_description_ends_with_a_sentence() -> None:
     ],
 )
 def test_numbers_in_figures_and_words(text: str, numbers: set[float]) -> None:
-    found = numbers_in(text)
-    assert numbers <= found
-    assert bool(found) == bool(numbers)
+    assert numbers_in(text) == numbers
 
 
 LOAVES = (
@@ -130,6 +137,20 @@ LOAVES = (
 def test_each_title_is_checked(title: str, usable: bool) -> None:
     found = texts.checked(Texts([title]), said(LOAVES)).titles
     assert (title in found) is usable
+
+
+@pytest.mark.parametrize(
+    ("said_text", "title", "usable"),
+    [
+        ("I owed them forty thousand pounds", "How I came to owe 40 pounds", False),
+        ("I owed them forty thousand pounds", "How I came to owe 40,000 pounds", True),
+        ("We bought three hundred lamps", "Why we bought 3 lamps", False),
+        ("Wij kochten driehonderd lampen", "Waarom wij 300 lampen kochten", True),
+    ],
+)
+def test_a_part_of_a_number_is_another_number(said_text: str, title: str, usable: bool) -> None:
+    inside = said(f"{said_text} for the shop. Nobody ever thanked us. That was the last time.")
+    assert (title in texts.checked(Texts([title]), inside).titles) is usable
 
 
 def test_a_description_loses_only_the_sentences_that_are_wrong() -> None:
