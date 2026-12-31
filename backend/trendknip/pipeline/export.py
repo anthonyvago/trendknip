@@ -18,7 +18,7 @@ from pathlib import Path
 from .. import files
 from ..config import ExportSettings
 from ..errors import describe, is_disk_full
-from . import captions, colour, encoders, ffmpeg, filenames, loudness
+from . import branding, captions, colour, encoders, ffmpeg, filenames, loudness
 from .captions import CaptionStyle
 from .encoders import Encoder
 from .framing import RATIOS
@@ -78,6 +78,7 @@ class ExportRequest:
     style: CaptionStyle
     ratio: str = "9:16"
     caption_position: float | None = None
+    branding: branding.Branding = branding.Branding()
 
     @property
     def duration_s(self) -> float:
@@ -90,9 +91,18 @@ class ExportRequest:
 
 
 def build_video_graph(
-    request: ExportRequest, *, frame_rate: str, colours: str, subtitles: str | None, fonts: str
+    request: ExportRequest,
+    *,
+    frame_rate: str,
+    colours: str,
+    subtitles: str | None,
+    fonts: str,
+    brand: str = "",
 ) -> str:
-    """The filtergraph for the picture. ``subtitles`` and ``fonts`` are bare names."""
+    """The filtergraph for the picture. ``subtitles`` and ``fonts`` are bare names.
+
+    ``brand`` comes from :func:`branding.filters`.
+    """
     width, height = RATIOS[request.ratio]
     path = request.crop_path
     fits = [segment.fit for segment in path.segments]
@@ -116,7 +126,7 @@ def build_video_graph(
 
     # Only now a constant frame rate: the crop needs the timestamps of the source. The
     # last frame is held in case the picture stops before the sound.
-    final = f"[scene]fps={frame_rate}:start_time=0,tpad=stop=-1:stop_mode=clone,setsar=1"
+    final = f"[scene]fps={frame_rate}:start_time=0,tpad=stop=-1:stop_mode=clone,setsar=1{brand}"
     if subtitles:
         final += f",ass=filename={subtitles}:fontsdir={fonts}"
     return ";\n".join([*parts, f"{final}[vout]"])
@@ -250,12 +260,23 @@ def _render(
             time_offset_s=request.start_s,
             position=request.caption_position,
         ).name
+    fonts = captions.stage_fonts(work_dir)
+    brand = branding.filters(
+        request.branding,
+        request.words,
+        request.style,
+        frame=(width, height),
+        position=request.caption_position,
+        work_dir=work_dir,
+        fonts=fonts,
+    )
     graph = build_video_graph(
         request,
         frame_rate=nearest_frame_rate(info.fps),
         colours=colour.normalise(info),
         subtitles=subtitles,
-        fonts=captions.stage_fonts(work_dir),
+        fonts=fonts,
+        brand=brand,
     )
 
     def video_progress(fraction: float) -> None:

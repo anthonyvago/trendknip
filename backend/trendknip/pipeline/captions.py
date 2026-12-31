@@ -22,7 +22,16 @@ import pysubs2
 from pydantic import BaseModel, Field, computed_field
 
 from ..customise.styles import styles as user_styles
-from .caption_layout import FONT_DIR, Layout, Line, font_metrics, is_right_to_left, lay_out
+from .caption_layout import (
+    BOX_PADDING,
+    FONT_DIR,
+    Box,
+    Layout,
+    Line,
+    font_metrics,
+    is_right_to_left,
+    lay_out,
+)
 from .transcript import Word
 
 #: Words are grouped into caption events; more than this is hard to read at a
@@ -264,15 +273,7 @@ def build_ass(
     Preconditions:
         words are in chronological order and carry start/end timings.
     """
-    subs = pysubs2.SSAFile()
-    subs.info["PlayResX"] = str(width)
-    subs.info["PlayResY"] = str(height)
-    subs.info["ScaledBorderAndShadow"] = "yes"
-    subs.info["WrapStyle"] = "2"
-    # Colours as written, instead of as the BT.601 that old subtitle files assume.
-    subs.info["YCbCr Matrix"] = "None"
-    subs.styles[STYLE_NAME] = _build_ass_style(style, height=height)
-
+    subs = _empty_file(style, width=width, height=height)
     for group in caption_groups(words, max_words=style.words_per_line):
         subs.events += _caption_events(
             group,
@@ -281,6 +282,52 @@ def build_ass(
             position=style.position if position is None else position,
             offset=time_offset_s,
         )
+    return subs
+
+
+def build_still(
+    texts: list[str], style: CaptionStyle, *, frame: tuple[int, int], position: float, end_s: float
+) -> pysubs2.SSAFile:
+    """One text that does not move, from the start of the clip, in the look of the captions."""
+    style = style.model_copy(update={"animation": "none"})
+    subs = _empty_file(style, width=frame[0], height=frame[1])
+    group = CaptionGroup([Word(text, 0.0, end_s) for text in texts])
+    subs.events = _caption_events(group, style, frame=frame, position=position, offset=0)
+    return subs
+
+
+def captions_area(
+    words: list[Word], style: CaptionStyle, *, frame: tuple[int, int], position: float | None
+) -> Box | None:
+    """The part of the picture that the captions of a clip use, outline included."""
+    boxes = []
+    for group in caption_groups(words, max_words=style.words_per_line):
+        layout = _lay_out(
+            _shown_texts(group, style),
+            style,
+            frame=frame,
+            position=style.position if position is None else position,
+        )
+        extra = max(0.0, _edge(style, frame) - BOX_PADDING * layout.line_height)
+        box = layout.box
+        boxes.append(
+            (box.x - extra, box.y - extra, box.x + box.width + extra, box.y + box.height + extra)
+        )
+    if not boxes:
+        return None
+    left, top = min(b[0] for b in boxes), min(b[1] for b in boxes)
+    return Box(left, top, max(b[2] for b in boxes) - left, max(b[3] for b in boxes) - top)
+
+
+def _empty_file(style: CaptionStyle, *, width: int, height: int) -> pysubs2.SSAFile:
+    subs = pysubs2.SSAFile()
+    subs.info["PlayResX"] = str(width)
+    subs.info["PlayResY"] = str(height)
+    subs.info["ScaledBorderAndShadow"] = "yes"
+    subs.info["WrapStyle"] = "2"
+    # Colours as written, instead of as the BT.601 that old subtitle files assume.
+    subs.info["YCbCr Matrix"] = "None"
+    subs.styles[STYLE_NAME] = _build_ass_style(style, height=height)
     return subs
 
 
@@ -336,6 +383,35 @@ def _event(start_s: float, end_s: float, text: str, offset: float) -> pysubs2.SS
     )
 
 
+def _shown_texts(group: CaptionGroup, style: CaptionStyle) -> list[str]:
+    texts = [clean_text(word.text) for word in group.words]
+    return [text.upper() for text in texts] if style.all_caps else texts
+
+
+def _is_still(texts: list[str], style: CaptionStyle) -> bool:
+    # Effects per word would put the words of these scripts in the wrong order.
+    return style.animation == "none" or is_right_to_left("".join(texts))
+
+
+def _edge(style: CaptionStyle, frame: tuple[int, int]) -> float:
+    return style.outline_width * frame[1] / REFERENCE_HEIGHT
+
+
+def _lay_out(
+    texts: list[str], style: CaptionStyle, *, frame: tuple[int, int], position: float
+) -> Layout:
+    grows = style.animation == "scale" and not _is_still(texts, style)
+    return lay_out(
+        texts,
+        font_metrics(style.font, style.bold),
+        frame=frame,
+        size=style.size,
+        position=position,
+        grow=style.scale_percent / 100 if grows else 1.0,
+        edge=_edge(style, frame),
+    )
+
+
 def _caption_events(
     group: CaptionGroup,
     style: CaptionStyle,
@@ -344,22 +420,11 @@ def _caption_events(
     position: float,
     offset: float,
 ) -> list[pysubs2.SSAEvent]:
-    texts = [clean_text(word.text) for word in group.words]
-    if style.all_caps:
-        texts = [text.upper() for text in texts]
-    # Effects per word would put the words of these scripts in the wrong order.
-    still = style.animation == "none" or is_right_to_left("".join(texts))
-    grow = 1.0 if still or style.animation != "scale" else style.scale_percent / 100
+    texts = _shown_texts(group, style)
+    still = _is_still(texts, style)
+    grow = style.scale_percent / 100
     metrics = font_metrics(style.font, style.bold)
-    layout = lay_out(
-        texts,
-        metrics,
-        frame=frame,
-        size=style.size,
-        position=position,
-        grow=grow,
-        edge=style.outline_width * frame[1] / REFERENCE_HEIGHT,
-    )
+    layout = _lay_out(texts, style, frame=frame, position=position)
 
     def place(line: Line, *, scale: float = 1.0) -> str:
         # libass puts the bottom of the largest text at this height, so its baseline

@@ -110,6 +110,25 @@ class GeneralSettings(BaseModel):
     run_in_background: bool = False
 
 
+class LogoFile(BaseModel):
+    """The copy that ``trendknip.logo`` keeps. Only that module changes it."""
+
+    id: str = Field(pattern=r"^[0-9a-f]{32}$")
+    width: int = Field(ge=1)
+    height: int = Field(ge=1)
+
+
+class BrandingSettings(BaseModel):
+    logo: LogoFile | None = None
+    #: For clips where the user did not choose.
+    logo_default: bool = True
+    #: Longest side, and distance to the free area, as fractions of the short side of the clip.
+    logo_size: float = Field(default=0.18, ge=0.05, le=0.5)
+    logo_margin: float = Field(default=0.02, ge=0, le=0.15)
+    logo_corner: Literal["top-left", "top-right", "bottom-left", "bottom-right"] = "top-left"
+    logo_opacity: float = Field(default=0.9, ge=0.1, le=1)
+
+
 class DiscoverSettings(BaseModel):
     region: str = Field(default="NL", pattern=r"^[A-Z]{2}$")
     interval_hours: Literal[2, 3, 4, 6] = 3
@@ -161,6 +180,7 @@ class Settings(BaseModel):
     whisper: WhisperSettings = Field(default_factory=WhisperSettings)
     clips: ClipSettings = Field(default_factory=ClipSettings)
     export: ExportSettings = Field(default_factory=ExportSettings)
+    branding: BrandingSettings = Field(default_factory=BrandingSettings)
     discover: DiscoverSettings = Field(default_factory=DiscoverSettings)
     imports: ImportSettings = Field(default_factory=ImportSettings)
     publish: PublishSettings = Field(default_factory=PublishSettings)

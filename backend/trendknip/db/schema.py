@@ -21,6 +21,7 @@ from pathlib import Path
 from .. import files, paths
 from .migrations import (
     base,
+    branding,
     clips,
     crashes,
     discover,
@@ -45,6 +46,7 @@ MIGRATIONS: list[str] = [
     publish.SQL,
     original_cut.SQL,
     links.SQL,
+    branding.SQL,
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)

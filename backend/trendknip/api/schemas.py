@@ -127,6 +127,13 @@ class FramingModel(BaseModel):
     y: float = Field(default=0.5, ge=0, le=1)
 
 
+class TitleCardModel(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    show: models.TitleShow
+    text: str | None = Field(default=None, max_length=300)
+
+
 class ClipOut(BaseModel):
     id: str
     job_id: str
@@ -146,6 +153,8 @@ class ClipOut(BaseModel):
     caption_position: float | None
     ratio: str
     framing: FramingModel
+    logo: bool | None
+    title_card: TitleCardModel
     word_edits: dict[int, str]
     exports: list[ExportOut]
 
@@ -172,6 +181,8 @@ class ClipOut(BaseModel):
             caption_position=edit.caption_position,
             ratio=edit.ratio,
             framing=FramingModel.model_validate(edit.framing),
+            logo=edit.logo,
+            title_card=TitleCardModel.model_validate(edit.title_card),
             word_edits=edit.word_edits,
             exports=[
                 ExportOut.of(export, is_current=is_current(export, clip, edit))
@@ -181,7 +192,8 @@ class ClipOut(BaseModel):
 
 
 class ClipPatchIn(BaseModel):
-    """Fields left out stay the same. Only ``caption_position`` can be set to null."""
+    """Fields left out stay the same. Only ``caption_position`` and ``logo`` can be
+    set to null."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -196,6 +208,8 @@ class ClipPatchIn(BaseModel):
     caption_position: float | None = Field(default=None, ge=0, le=1)
     ratio: Ratio | None = None
     framing: FramingModel | None = None
+    logo: bool | None = None
+    title_card: TitleCardModel | None = None
     word_edits: dict[int, Annotated[str, Field(max_length=200)]] | None = None
 
 

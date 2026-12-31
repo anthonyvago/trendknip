@@ -9,7 +9,7 @@ from typing import Any
 from fastapi import APIRouter
 
 from ..db import store
-from ..db.models import Clip, Framing
+from ..db.models import Clip, Framing, TitleCard
 from ..pipeline import captions, editing
 from ..pipeline.framing import crop_path_for
 from ..pipeline.runner import JobWorkspace
@@ -104,11 +104,16 @@ def _patch(clip_id: str, patch: ClipPatchIn) -> ClipOut:
             edit = replace(edit, ratio=patch.ratio)
         if patch.framing is not None:
             edit = replace(edit, framing=Framing(**patch.framing.model_dump()))
+        if "logo" in given:
+            edit = replace(edit, logo=patch.logo)
+        if patch.title_card is not None:
+            text = captions.clean_text(patch.title_card.text or "") or None
+            edit = replace(edit, title_card=TitleCard(patch.title_card.show, text))
         if patch.word_edits is not None:
             word_edits = editing.clean_word_edits(patch.word_edits, _transcript(clip))
             edit = replace(edit, word_edits=word_edits)
 
-        if given & {"caption_style", "caption_position", "ratio", "framing", "word_edits"}:
+        if given - {"title", "status", "start_word", "end_word", "start_s", "end_s"}:
             store.upsert_clip_edit(edit)
         # A clip without a title would be a blank line everywhere, so an empty one changes nothing.
         title = captions.clean_text(patch.title or "") or None

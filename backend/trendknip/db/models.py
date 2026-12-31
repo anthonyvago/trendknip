@@ -207,6 +207,16 @@ class Framing:
     y: float = 0.5
 
 
+TitleShow = Literal["never", "start", "always"]
+
+
+@dataclass
+class TitleCard:
+    show: TitleShow = "never"
+    #: None shows the title of the clip.
+    text: str | None = None
+
+
 @dataclass
 class ClipEdit:
     clip_id: str
@@ -218,6 +228,9 @@ class ClipEdit:
     #: Distance from the bottom, 0..1. None uses the position of the style.
     caption_position: float | None = None
     framing: Framing = field(default_factory=Framing)
+    #: None follows the settings.
+    logo: bool | None = None
+    title_card: TitleCard = field(default_factory=TitleCard)
     updated_at: str = field(default_factory=utcnow)
 
     @classmethod
@@ -230,6 +243,8 @@ class ClipEdit:
             ratio=row["ratio"],
             caption_position=row["caption_position"],
             framing=Framing(**json.loads(row["framing_json"])),
+            logo=None if row["logo"] is None else bool(row["logo"]),
+            title_card=TitleCard(**json.loads(row["title_card_json"])),
             updated_at=row["updated_at"],
         )
 
