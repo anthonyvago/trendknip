@@ -190,6 +190,10 @@ jobs:
           key: downloads-${{ matrix.platform }}-${{ hashFiles('scripts/pins.env') }}
       - name: Fetch the FFmpeg of the installer
         run: uv run --no-project --python 3.12 scripts/prepare_runtime.py
+      # Linux and Windows answer on all of 127.x.x.x, macOS only on the first address.
+      - name: Add a second local address
+        if: matrix.platform == 'macos'
+        run: sudo ifconfig lo0 alias 127.0.0.2 up
       - name: Run the backend tests
         working-directory: backend
         run: |
