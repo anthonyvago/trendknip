@@ -22,6 +22,7 @@ from .. import files, paths
 from .migrations import (
     base,
     branding,
+    clip_texts,
     clips,
     crashes,
     discover,
@@ -49,6 +50,7 @@ MIGRATIONS: list[str] = [
     links.SQL,
     pauses.SQL,
     branding.SQL,
+    clip_texts.SQL,
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)

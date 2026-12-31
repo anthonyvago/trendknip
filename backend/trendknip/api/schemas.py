@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from ..db import models, rights_store, store
 from ..jobs.exports import ExportTask, is_current
-from ..pipeline import editing
+from ..pipeline import editing, openings
 from ..pipeline.pauses import timeline_of
 
 
@@ -152,6 +152,16 @@ class TitleCardModel(BaseModel):
     text: str | None = Field(default=None, max_length=300)
 
 
+class OpeningOut(BaseModel):
+    """How the clip opens where it starts now, see ``pipeline/openings.py``."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    text: str
+    warnings: list[openings.Warning]
+    better_start_word: int | None
+
+
 class ClipOut(BaseModel):
     id: str
     job_id: str
@@ -176,6 +186,12 @@ class ClipOut(BaseModel):
     word_edits: dict[int, str]
     pauses: models.PauseMode
     kept_pauses: list[int]
+    titles: list[str]
+    opening_text: str
+    description: str
+    hashtags: list[str]
+    opening: OpeningOut
+    payoff_word: int | None
     exports: list[ExportOut]
 
     @classmethod
@@ -206,6 +222,12 @@ class ClipOut(BaseModel):
             word_edits=edit.word_edits,
             pauses=edit.pauses,
             kept_pauses=edit.kept_pauses,
+            titles=clip.titles,
+            opening_text=clip.opening_text,
+            description=clip.description,
+            hashtags=clip.hashtags,
+            opening=OpeningOut.model_validate(openings.of_clip(clip)),
+            payoff_word=clip.payoff_word,
             exports=[
                 ExportOut.of(export, is_current=is_current(export, clip, edit))
                 for export in exports
