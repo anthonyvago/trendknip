@@ -104,6 +104,12 @@ class TestFigures:
         [result] = results_store.list_all()
         assert (result.figures.views, result.traits.duration_s) == (9, 30)
 
+    def test_a_clip_the_user_marked_has_no_score(self, client: TestClient) -> None:
+        for provider in ("own", "quick"):
+            put(client, make_clip(provider=provider, score=0), "", views=3)
+
+        assert [r.traits.score for r in results_store.list_all()] == [None, 0]
+
     def test_go_with_the_project(self, client: TestClient) -> None:
         clip = make_clip()
         put(client, clip, "", views=3)
@@ -160,6 +166,16 @@ class TestComparing:
         found = next(c for c in compare(results) if c.subject == "length")
 
         assert (found.verdict, found.split) == ("first", 29.5)
+
+    def test_clips_without_a_score_only_count_for_the_rest(self) -> None:
+        scored = [result(40 + s, score=s) for s in range(10, 60, 5)]
+        marked = [result(95, score=None, opens_with_question=True)] * 6
+
+        found = {c.subject: c for c in compare(scored + marked)}
+
+        assert (found["score"].first_count, found["score"].second_count) == (5, 5)
+        assert (found["score"].verdict, found["score"].split) == ("second", 32.5)
+        assert (found["question"].verdict, found["question"].first_count) == ("first", 6)
 
     def test_clips_without_the_figure_do_not_count(self) -> None:
         results = [result(None)] * 30 + [result(50)] * 3

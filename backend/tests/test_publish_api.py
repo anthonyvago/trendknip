@@ -95,6 +95,23 @@ def test_suggest(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     assert client.post("/api/publish/suggest", json=payload).status_code == 422
 
 
+@pytest.mark.parametrize(
+    ("provider", "title"), [("youtube", "Dit is mijn eigen stuk"), ("tiktok", "")]
+)
+def test_suggest_for_a_clip_the_user_marked(client: TestClient, provider: str, title: str) -> None:
+    """It has only a title: no score, no hook, and no suggested texts."""
+    clip = make_clip(title="Dit is mijn eigen stuk", provider="own")
+
+    found = client.post("/api/publish/suggest", json={"clip_id": clip.id, "provider": provider})
+
+    assert found.json() == {
+        "title": title,
+        "content": "Dit is mijn eigen stuk",
+        "hashtags": [],
+        "attribution": "",
+    }
+
+
 def test_validate_reports_the_limit(client: TestClient) -> None:
     channel = {**LINKEDIN, "content": "x" * 3001}
     answer = client.post("/api/publish/validate", json=request(make_clip(), channel)).json()

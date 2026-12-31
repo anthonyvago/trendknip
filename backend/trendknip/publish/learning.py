@@ -51,8 +51,8 @@ _YES_NO: list[tuple[str, Metric, Callable[[Result], bool]]] = [
     ("text", "viewed_percent", lambda r: r.traits.text_on_screen),
     ("pauses", "average_percent", lambda r: r.traits.without_pauses),
 ]
-#: The trait as a number. The first group has the lower half.
-_NUMBERS: list[tuple[str, Metric, Callable[[Result], float]]] = [
+#: The trait as a number, or None when the clip has none. The first group has the lower half.
+_NUMBERS: list[tuple[str, Metric, Callable[[Result], float | None]]] = [
     ("length", "average_percent", lambda r: r.traits.duration_s),
     ("score", "viewed_percent", lambda r: r.traits.score),
 ]
@@ -67,10 +67,11 @@ def compare(results: list[Result]) -> list[Comparison]:
         second = [_value(r, metric) for r in usable if not has(r)]
         found.append(_compare(subject, metric, first, second))
     for subject, metric, number in _NUMBERS:
-        usable = _with(results, metric)
-        split = median([number(r) for r in usable]) if usable else None
-        first = [_value(r, metric) for r in usable if split is not None and number(r) < split]
-        second = [_value(r, metric) for r in usable if split is not None and number(r) >= split]
+        pairs = [(number(r), _value(r, metric)) for r in _with(results, metric)]
+        known = [(trait, value) for trait, value in pairs if trait is not None]
+        split = median([trait for trait, _ in known]) if known else None
+        first = [value for trait, value in known if split is not None and trait < split]
+        second = [value for trait, value in known if split is not None and trait >= split]
         found.append(_compare(subject, metric, first, second, split))
     return found
 

@@ -30,7 +30,8 @@ class Traits:
     duration_s: float
     without_pauses: bool
     text_on_screen: bool
-    score: int
+    #: None for a clip the user marked: nobody judged it.
+    score: int | None
 
 
 @dataclass(frozen=True)

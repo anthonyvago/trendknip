@@ -13,6 +13,8 @@ from .learning import Comparison, compare
 
 #: For a clip that the user uploaded without Postiz.
 BY_HAND = ""
+#: In ``Clip.provider``. The score of such a clip is always 0, which is not a judgement.
+MARKED_BY_USER = "own"
 
 
 @dataclass(frozen=True)
@@ -106,5 +108,5 @@ def traits_of(clip: Clip) -> Traits:
         duration_s=round(pauses.timeline_of(clip, edit).duration_s, 1),
         without_pauses=edit.pauses != "keep",
         text_on_screen=edit.title_card.show != "never",
-        score=clip.score,
+        score=None if clip.provider == MARKED_BY_USER else clip.score,
     )
