@@ -228,6 +228,30 @@ const errors: Record<keyof typeof nl, string> = {
     'A recording of your voice is gone. Remove it from the clip or record it again.',
   'error.voice_words_failed': 'Writing down what you said did not work.',
   'error.voice_stopped': 'This stopped because the app closed. Record it again.',
+
+  // Videos from a prompt
+  'error.story_too_alike':
+    'This story stayed too much like one of the others. Try again, or write it yourself.',
+  'error.story_unusable':
+    'Three times the AI wrote something that cannot become a video. Try again, or choose another model.',
+  'error.story_unsuitable':
+    'The story was not suitable for everyone. Change your prompt a little and try again.',
+  'error.prompt_empty':
+    'First type what video you want.',
+  'error.prompt_unsuitable':
+    'The app does not make a video of this. Choose a subject that is suitable for children too, without real people.',
+  'error.writer_missing':
+    'First choose an AI that writes the story, or write it yourself.',
+  'error.voice_model_missing':
+    'The voice is not on your computer yet. Try again, and the app downloads it.',
+  'error.voice_failed':
+    'Reading out the story did not work. Try again, or choose another voice.',
+  'error.picture_failed':
+    'The pictures did not work. Try again, or choose another source.',
+  'error.picture_missing':
+    'This picture is no longer there. Choose another one.',
+  'error.picture_source_missing':
+    'This source of pictures cannot be used now. Look in Settings, Videos from a prompt.',
 }
 
 export default errors

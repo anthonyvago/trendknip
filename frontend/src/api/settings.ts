@@ -50,6 +50,14 @@ export interface Settings {
     logo_corner: 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right'
     logo_opacity: number
   }
+  /** Defaults for videos from a prompt. A voice of null is the first one of that language. */
+  create: {
+    voices: { en: string | null; nl: string | null }
+    speed: number
+    own_voice: boolean
+    pictures: string[]
+    sound: 'none' | 'soft'
+  }
   discover: {
     region: string
     interval_hours: 2 | 3 | 4 | 6

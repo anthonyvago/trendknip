@@ -28,6 +28,9 @@ const settings: Record<keyof typeof nl, string> = {
   "settings.section.ai": "Choosing highlights",
   "settings.section.ai.intro":
     "Choose who picks the best moments from a video. You can always change this.",
+  "settings.section.create": "Videos from a prompt",
+  "settings.section.create.intro":
+    "This is for new videos. You can still change it with every prompt.",
   "settings.section.transcription": "Transcription",
   "settings.section.transcription.intro":
     "The app turns speech into text on your own computer. That text is used for highlights and captions.",

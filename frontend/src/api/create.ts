@@ -1,4 +1,7 @@
 /** Videos from a prompt. See "Videos from a prompt" in docs/API.md. */
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+
+import { request } from './client'
 import type { Character, Look } from './look'
 import type { Model } from './models'
 
@@ -137,4 +140,107 @@ export interface CreateChoices {
     /** An AI makes them. */
     synthetic: boolean
   }[]
+}
+
+export interface NewCreation {
+  prompt: string
+  /** What the user changed. The rest is read from the prompt. */
+  plan?: Partial<Pick<Plan, 'count' | 'seconds' | 'language'>>
+  options?: CreationOptions
+  /** Texts of the user, one per video. Then no AI is needed. */
+  stories?: string[]
+  confirm_download?: boolean
+}
+
+export interface StoryChange {
+  title?: string
+  description?: string
+  hashtags?: string[]
+  scenes?: { id?: string; text: string; wish: string }[]
+}
+
+const CREATIONS = ['create', 'list']
+const CHOICES = ['create', 'choices']
+const POLL_MS = 1000
+
+export const useCreateChoices = () =>
+  useQuery({
+    queryKey: CHOICES,
+    queryFn: () => request<CreateChoices>('GET', '/api/create/choices'),
+  })
+
+export const useRefreshChoices = () => {
+  const queries = useQueryClient()
+  return () => queries.invalidateQueries({ queryKey: CHOICES })
+}
+
+/** How the app understands a prompt. By rules on this computer, so it can follow the typing. */
+export const usePlan = (prompt: string) =>
+  useQuery({
+    queryKey: ['create', 'plan', prompt],
+    queryFn: ({ signal }) => request<Plan>('POST', '/api/create/understand', { prompt }, signal),
+    enabled: prompt !== '',
+    placeholderData: (previous) => previous,
+    staleTime: Infinity,
+  })
+
+/** The newest creations, newest first. */
+export const useCreations = () =>
+  useQuery({
+    queryKey: CREATIONS,
+    queryFn: () => request<Creation[]>('GET', '/api/create'),
+    refetchInterval: (query) =>
+      query.state.data?.some(({ status }) => status === 'working') ? POLL_MS : false,
+  })
+
+function useCreateMutation<Input, Output>(run: (input: Input) => Promise<Output>) {
+  const queries = useQueryClient()
+  return useMutation({
+    mutationFn: run,
+    onSettled: () =>
+      Promise.all(
+        [CREATIONS, ['jobs'], ['sources']].map((queryKey) =>
+          queries.invalidateQueries({ queryKey }),
+        ),
+      ),
+  })
+}
+
+export const useStartCreation = () =>
+  useCreateMutation((creation: NewCreation) => request<Creation>('POST', '/api/create', creation))
+
+export type CreationAction = 'cancel' | 'resume' | 'videos'
+export const useCreationAction = (id: string) =>
+  useCreateMutation((action: CreationAction) =>
+    request<Creation>('POST', `/api/create/${id}/${action}`),
+  )
+export const useDeleteCreation = () =>
+  useCreateMutation((id: string) => request<void>('DELETE', `/api/create/${id}`))
+export const useAnswerCost = (id: string) =>
+  useCreateMutation((accepted: boolean) =>
+    request<Creation>('POST', `/api/create/${id}/cost`, { accepted }),
+  )
+
+/** Everything that can be done with one video of a creation. */
+export function useVideoActions(creationId: string, videoId: string) {
+  const path = `/api/create/${creationId}/videos/${videoId}`
+  return {
+    make: useCreateMutation(() => request<unknown>('POST', `${path}/make`)),
+    cancel: useCreateMutation(() => request<unknown>('POST', `${path}/cancel`)),
+    rewrite: useCreateMutation((wish: string) =>
+      request<unknown>('POST', `${path}/rewrite`, wish ? { wish } : {}),
+    ),
+    change: useCreateMutation((change: StoryChange) => request<unknown>('PATCH', path, change)),
+    /** Another picture for one scene. Without a source the app picks one. */
+    picture: useCreateMutation(({ scene, source }: { scene: string; source?: string }) =>
+      request<unknown>('POST', `${path}/scenes/${scene}/picture`, source ? { source } : {}),
+    ),
+    /** The user's own voice: a file on this computer, or what was recorded here. */
+    voice: useCreateMutation((sound: string | Blob) => {
+      if (typeof sound === 'string') return request<unknown>('POST', `${path}/voice`, { path: sound })
+      const form = new FormData()
+      form.append('file', sound, 'recording')
+      return request<unknown>('POST', `${path}/voice/upload`, form)
+    }),
+  }
 }
