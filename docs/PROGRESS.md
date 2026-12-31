@@ -167,6 +167,12 @@ Branch `claude/all-features`. It brings together the branches for removing pause
 
 **Not tested:** the new parts by hand on macOS and Windows, such as how smoothly the preview jumps over a pause, Cmd+Q, and quitting from the icon. Nobody has judged with real recordings whether the chosen lengths of pauses sound natural, or looked at a clip inside the apps of TikTok, Instagram, and YouTube. See 2.13 to 2.18 and 6.10 in the [test plan](TESTPLAN.md).
 
+## After version 0.1: speech on the graphics chip of a Mac
+
+**Done:** an experimental option, off by default, that first tries out on your own Mac whether the graphics chip is faster and as good. Numbers are in [chapter 7.3](../SPECIFICATION.md#73-transcription).
+
+**Not tested:** a real Mac. GitHub only has a virtual graphics chip, on which the chip was slower.
+
 ## What the owner has to do
 
 **Now**

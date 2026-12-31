@@ -1,39 +1,46 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { request } from './client'
+import { request } from "./client";
 
 export interface Model {
-  id: string
-  kind: 'speech' | 'face'
-  size_bytes: number
-  installed: boolean
-  recommended: boolean
-  download: { progress: number; error_code: string | null } | null
+  id: string;
+  kind: "speech" | "face";
+  size_bytes: number;
+  installed: boolean;
+  recommended: boolean;
+  download: { progress: number; error_code: string | null } | null;
+  /** How the trial of a Mac's graphics chip ended. Null before it, and on other computers. */
+  chip: {
+    outcome: "chip" | "slower" | "different" | "failed";
+    gain: number | null;
+  } | null;
 }
 
-const KEY = ['models']
+const KEY = ["models"];
 
 export const isDownloading = (model: Model) =>
-  model.download !== null && model.download.error_code === null
+  model.download !== null && model.download.error_code === null;
 
 export const useModels = () =>
   useQuery({
     queryKey: KEY,
-    queryFn: () => request<Model[]>('GET', '/api/models'),
-    refetchInterval: (query) => (query.state.data?.some(isDownloading) ? 1000 : false),
-  })
+    queryFn: () => request<Model[]>("GET", "/api/models"),
+    refetchInterval: (query) =>
+      query.state.data?.some(isDownloading) ? 1000 : false,
+  });
 
 function useModelAction(action: (id: string) => Promise<void>) {
-  const queries = useQueryClient()
+  const queries = useQueryClient();
   return useMutation({
     mutationFn: action,
     onSettled: () => queries.invalidateQueries({ queryKey: KEY }),
-  })
+  });
 }
 
-const path = (id: string) => `/api/models/${encodeURIComponent(id)}`
+const path = (id: string) => `/api/models/${encodeURIComponent(id)}`;
 
 export const useDownloadModel = () =>
-  useModelAction((id) => request<void>('POST', `${path(id)}/download`))
+  useModelAction((id) => request<void>("POST", `${path(id)}/download`));
 
-export const useDeleteModel = () => useModelAction((id) => request<void>('DELETE', path(id)))
+export const useDeleteModel = () =>
+  useModelAction((id) => request<void>("DELETE", path(id)));

@@ -9,8 +9,6 @@ from __future__ import annotations
 
 import json
 import shutil
-import subprocess
-import sys
 import time
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -20,6 +18,7 @@ from typing import Any
 
 import pytest
 from backend_process import Backend
+from spoken import say
 
 from trendknip.pipeline import ffmpeg
 from trendknip.pipeline.transcript import Transcript
@@ -58,25 +57,6 @@ class Result:
     @property
     def transcript(self) -> Transcript:
         return Transcript.load(self.home / "work" / self.job["id"] / "transcript.json")
-
-
-def say(text: str, target: Path) -> None:
-    """Speak with espeak-ng, or else with the voice of macOS or Windows."""
-    if shutil.which("espeak-ng"):
-        command = ["espeak-ng", "-v", "en-us", "-s", "150", "-w", str(target), text]
-    elif sys.platform == "darwin":
-        command = ["say", "-r", "160", "--data-format=LEI16@22050", "-o", str(target), text]
-    elif sys.platform == "win32":
-        script = (
-            "Add-Type -AssemblyName System.Speech;"
-            "$voice = New-Object System.Speech.Synthesis.SpeechSynthesizer;"
-            f"$voice.SetOutputToWaveFile('{target}');"
-            "$voice.Speak([Console]::In.ReadToEnd()); $voice.Dispose()"
-        )
-        command = ["powershell", "-NoProfile", "-Command", script]
-    else:
-        pytest.skip("espeak-ng is not installed.")
-    subprocess.run(command, input=text, text=True, check=True)
 
 
 @pytest.fixture(scope="module")

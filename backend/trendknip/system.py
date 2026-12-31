@@ -136,8 +136,8 @@ class GPUInfo:
             no_fp16 = cc is not None and cc < FP16_MIN_COMPUTE_CAPABILITY
             preference = CUDA_NO_FP16_PREFERENCE if no_fp16 else CUDA_FP16_PREFERENCE
         else:
-            # CTranslate2 has no Metal backend, so Apple Silicon takes the CPU
-            # path too — its NEON int8 kernels handle it well.
+            # Also for Apple Silicon: its NEON int8 kernels are fast, and the graphics
+            # chip has to prove itself first (pipeline/engines/apple_gpu.py).
             preference = CPU_PREFERENCE
 
         for candidate in preference:
@@ -257,7 +257,8 @@ def probe_gpu() -> GPUInfo:
 
     if sys.platform == "darwin" and platform.machine() == "arm64":
         info.accel = "mps"
-        info.name = platform.processor() or "Apple Silicon"
+        chip = _run(["/usr/sbin/sysctl", "-n", "machdep.cpu.brand_string"]).strip()
+        info.name = chip or "Apple Silicon"
         return info
 
     if shutil.which("nvidia-smi"):

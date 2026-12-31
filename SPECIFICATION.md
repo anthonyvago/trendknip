@@ -451,9 +451,21 @@ The base code reports that in 2026 YouTube blocks most anonymous downloads with 
 |---|---|---|
 | Windows with NVIDIA | faster-whisper on the graphics card | |
 | Windows without NVIDIA | faster-whisper on the processor | |
-| Apple Silicon | faster-whisper on the processor | whisper.cpp with Metal |
+| Apple Silicon | faster-whisper on the processor, and as an experimental option on the graphics chip | The graphics chip by default, once CTranslate2 no longer calls it experimental and it is measured on real Macs |
 
-On a Mac faster-whisper only uses the processor, while whisper.cpp makes use of the graphics chip [24]. Therefore build a `TranscriptionEngine` interface, so that a second engine can be added later. Requirement for every engine: reliable times per word, because the captions depend on them.
+Every engine follows the `TranscriptionEngine` interface. Requirement for every engine: reliable times per word, because the captions depend on them.
+
+**The graphics chip of a Mac.** CTranslate2, the library under faster-whisper, can use it since version 4.9, with the same model files. The option is off by default. After it is turned on, the first recording of 5 minutes or more starts with a trial: the processor and the chip both transcribe the same minute. The app only uses the chip if it is at least 1.25 times as fast and hears at least 90% the same words at the same times. The settings show the answer, which the app remembers per model, version, and computer. The chip works in a process of its own. After an error, empty text, or repetition the processor does the work.
+
+Measured with `scripts/measure_speech.py` on a GitHub computer, with 10 minutes of English and 5 minutes of Dutch. That is an M1 with 3 cores and a virtual graphics chip, so the speed says little about a real Mac.
+
+| On the chip | Speed against the processor | Words and times |
+|---|---|---|
+| CTranslate2 4.9.5, `small` | 0.7 to 0.8 times | 95 to 99% the same words. Times differ 0 ms (median) and at most 40 ms (95th percentile) |
+| CTranslate2 4.9.5, `large-v3-turbo` | Not known | Stops with an error in a full recording, so the app does not try this model |
+| whisper.cpp 1.8.5, `small` and `large-v3-turbo` [24] | 0.4 to 0.6 times | 86 to 97% the same words. Times are as close to the truth as those of faster-whisper |
+
+whisper.cpp was not taken over: it was slower here, needs its own model files, and adds a package.
 
 The default model is `small`. The app recommends a model based on the computer and shows the download size in advance. Supplying an `.srt` file is also allowed. That skips the transcription, with less precise word times.
 
@@ -1077,7 +1089,7 @@ The working agreements for the session are in [CLAUDE.md](CLAUDE.md). A cloud se
 | Trending contains mainly music, films and games | Certain | Feed less relevant | Topics and channels |
 | Packaging Python causes problems | Medium | Delay | Phase 1 first, follow a proven approach |
 | Old files stay behind after an update | Medium | App does not start | Clean up in the installer, update test |
-| Transcription on the Mac is slow | Medium | Long wait | Small model by default, whisper.cpp later |
+| Transcription on the Mac is slow | Medium | Long wait | Small model by default, the graphics chip as an option |
 | Framing follows the wrong person | Medium | Unusable clip | Manual frame, fixed test set |
 | APIs of YouTube, Postiz or TikTok change | Medium | Part stops working | Separate modules, contract tests, updates |
 | WebView2 on Windows blocks requests to 127.0.0.1 [39] | Medium `[inference]` | App does not get past the start screen, also in installed copies, because WebView2 updates itself | Test with the check turned on (test plan, E3), follow the announcements, grant the permission in the shell once Tauri offers it by name |

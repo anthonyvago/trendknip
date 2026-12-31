@@ -9,17 +9,13 @@ on:
       task:
         description: What to do
         type: choice
-        options: [installers, draft release, update test, backend tests]
+        options: [installers, draft release, update test, backend tests, speech measurement]
         default: installers
       platforms:
         description: For which system (a draft release needs both)
         type: choice
         options: [both, macos, windows]
         default: both
-      reuse_run:
-        description: Only for "update test" - number of an earlier run, to test its builds again
-        type: string
-        default: ""
 
 permissions: {}
 
@@ -55,16 +51,10 @@ jobs:
         env:
           PLATFORMS: ${{ inputs.platforms }}
           RELEASE: ${{ inputs.task == 'draft release' }}
-          TASK: ${{ inputs.task }}
-          REUSE_RUN: ${{ inputs.reuse_run }}
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           version="$(python3 scripts/set_version.py --check)"
-          if [ -n "$REUSE_RUN" ] && [ "$TASK" != "update test" ]; then
-            echo "::error::Only the update test can use the builds of an earlier run."
-            exit 1
-          fi
           if [ "$RELEASE" = true ]; then
             if [ "$PLATFORMS" != both ]; then
               echo "::error::A draft release needs both platforms."
@@ -97,7 +87,7 @@ jobs:
 
   build:
     needs: check
-    if: inputs.task != 'backend tests'
+    if: inputs.task != 'backend tests' && inputs.task != 'speech measurement'
     strategy:
       fail-fast: false
       matrix:
@@ -107,7 +97,6 @@ jobs:
     timeout-minutes: 120
     permissions:
       contents: read
-      actions: read # the builds of an earlier run
     env:
       PLATFORM: ${{ matrix.platform }}
       VERSION: ${{ needs.check.outputs.version }}
@@ -123,54 +112,27 @@ jobs:
           node-version: 22
           package-manager-cache: false
       - name: Install Rust
-        if: inputs.reuse_run == ''
         run: |
           source scripts/pins.env
           rustup toolchain install "$RUST_VERSION" --profile minimal --no-self-update
           rustup default "$RUST_VERSION"
       # Not for a release: compiled code from an earlier run cannot be verified.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-        if: needs.check.outputs.release != 'true' && inputs.reuse_run == ''
+        if: needs.check.outputs.release != 'true'
         with:
           workspaces: src-tauri
           prefix-key: ${{ inputs.task }}
       # Safe for every run: prepare_runtime.py checks the hash of each cached file.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
-        if: inputs.reuse_run == ''
         with:
           path: build/downloads
           key: downloads-${{ matrix.platform }}-${{ hashFiles('scripts/pins.env') }}
 
-      # The update test builds the app twice, with a key made on the spot, and gets no
-      # secrets. The builds are kept, so a mistake in the test does not cost new ones.
-      - name: Build two versions for the update test
-        if: inputs.task == 'update test' && inputs.reuse_run == ''
-        run: scripts/test_update.sh --build
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: inputs.task == 'update test' && inputs.reuse_run == ''
-        with:
-          name: only-for-the-update-test-${{ matrix.platform }}
-          path: build/update-test/
-          compression-level: 0
-          retention-days: 3
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-        if: inputs.task == 'update test' && inputs.reuse_run != ''
-        with:
-          name: only-for-the-update-test-${{ matrix.platform }}
-          path: build/update-test/
-          run-id: ${{ inputs.reuse_run }}
-          github-token: ${{ github.token }}
+      # Builds the app twice, with a key made on the spot. Gets no secrets, and its
+      # results are not kept.
       - name: Let the installed app update itself
         if: inputs.task == 'update test'
-        timeout-minutes: 40
-        run: scripts/test_update.sh --test
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: failure() && inputs.task == 'update test'
-        with:
-          name: update-test-screen-${{ matrix.platform }}
-          path: build/update-test/failure.png
-          if-no-files-found: ignore
-          retention-days: 3
+        run: scripts/test_update.sh
 
       - name: Build
         if: inputs.task != 'update test'
@@ -240,6 +202,33 @@ jobs:
           ffmpeg -version | head -1
           uv sync --frozen
           uv run --no-sync pytest -n auto -rs
+
+  # Is the graphics chip of a Mac worth it? The chip of this runner is a virtual one, so
+  # the times say less than those of a real Mac.
+  speech:
+    needs: check
+    if: inputs.task == 'speech measurement'
+    runs-on: macos-15
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+        with:
+          enable-cache: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: build/downloads
+          key: downloads-macos-${{ hashFiles('scripts/pins.env') }}
+      - name: Fetch the FFmpeg of the installer
+        run: uv run --no-project --python 3.12 scripts/prepare_runtime.py
+      - name: Measure
+        run: |
+          export PATH="$GITHUB_WORKSPACE/src-tauri/resources/ffmpeg:$PATH"
+          uv run --project backend --frozen --with pyarrow==27.0.0 scripts/measure_speech.py
 
   release:
     needs: [check, build]

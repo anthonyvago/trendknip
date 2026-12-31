@@ -72,6 +72,9 @@ class WhisperSettings(BaseModel):
     language: str = ""
     #: Use an NVIDIA card when there is one.
     use_gpu: bool = True
+    #: Let the graphics chip of a Mac do it where a trial shows that is better. Off, because
+    #: that part of CTranslate2 is experimental and stops with an error now and then.
+    use_apple_gpu: bool = False
 
 
 class ClipSettings(BaseModel):

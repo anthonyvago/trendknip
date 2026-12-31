@@ -16,6 +16,7 @@ from trendknip import app as app_module
 from trendknip import config, models, system
 from trendknip.db import store
 from trendknip.db.models import Job, Source
+from trendknip.pipeline.engines import apple_gpu
 
 
 @pytest.fixture
@@ -183,6 +184,7 @@ class TestModels:
             "installed": False,
             "recommended": False,
             "download": None,
+            "chip": None,
         }
         assert listed["large-v3"]["recommended"] is True
         assert listed["face_landmarker"]["kind"] == "face"
@@ -214,6 +216,15 @@ class TestModels:
         assert client.delete("/api/models/tiny").status_code == 204
         listed = {model["id"]: model for model in client.get("/api/models").json()}
         assert listed["tiny"]["download"] is None
+
+    def test_the_trial_of_a_mac(self, client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(system, "gpu", lambda: system.GPUInfo(accel="mps"))
+        apple_gpu._remember("tiny", apple_gpu.Answer("chip", 2.1))
+        listed = {model["id"]: model["chip"] for model in client.get("/api/models").json()}
+        assert listed["tiny"] == {"outcome": "chip", "gain": 2.1}
+        assert listed["base"] is None
+        assert listed["large-v3-turbo"] == {"outcome": "failed", "gain": None}
+        assert listed["face_landmarker"] is None
 
     def test_a_model_in_use_stays(self, client: TestClient) -> None:
         store.create_source(Source(id="s", type="upload", path="x"))

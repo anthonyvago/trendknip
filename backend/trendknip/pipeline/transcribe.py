@@ -7,11 +7,12 @@ import re
 from collections.abc import Callable
 from pathlib import Path
 
-from .. import models
+from .. import models, system
 from ..config import WhisperSettings
 from ..errors import JobError
 from . import srt
 from .engines import TranscriptionEngine
+from .engines.apple_gpu import AppleGpuEngine
 from .engines.faster_whisper import FasterWhisperEngine
 from .transcript import Segment, Transcript, Word
 
@@ -33,7 +34,6 @@ def transcribe(
     *,
     on_progress: ProgressFn,
     cancelled: Callable[[], bool],
-    engine: TranscriptionEngine | None = None,
 ) -> Transcript:
     """Transcribe a 16 kHz mono file, downloading the speech model if needed."""
     if settings.model not in {spec.id for spec in models.SPEECH_MODELS}:
@@ -47,7 +47,7 @@ def transcribe(
     )
 
     on_progress(share, None)
-    transcript = (engine or FasterWhisperEngine()).transcribe(
+    transcript = _engine(settings).transcribe(
         audio,
         model,
         settings,
@@ -60,6 +60,13 @@ def transcribe(
     _order_times(transcript.words)
     log.info("Transcribed %d words.", len(transcript.words))
     return transcript
+
+
+def _engine(settings: WhisperSettings) -> TranscriptionEngine:
+    # A compute type is a choice for the processor or an NVIDIA card.
+    if system.gpu().accel == "mps" and settings.use_apple_gpu and not settings.compute_type:
+        return AppleGpuEngine()
+    return FasterWhisperEngine()
 
 
 def _order_times(words: list[Word]) -> None:

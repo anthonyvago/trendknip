@@ -151,7 +151,7 @@ The app cannot ask this when you shut down the computer, or when you choose Quit
 The app now goes through all steps, from **Preparing** to **Ready**. You can do something else in the meantime. The clips appear by themselves.
 
 - This works with mp4, mov, mkv, webm, m4v, mp3, wav, and m4a.
-- How long it takes depends on your computer and the length of the video. Without an NVIDIA graphics card, a long video can take a lot of time.
+- How long it takes depends on your computer and the length of the video. Without an NVIDIA graphics card, a long video can take a lot of time. On a Mac you can try **Use the graphics chip (experimental)** under **Settings** → **Transcription**.
 - The app processes one video at a time. The others wait in line.
 - **Cancel** stops the work. **Continue** goes on later where it stopped. If you close the app during the search, it goes on by itself when you open it again.
 

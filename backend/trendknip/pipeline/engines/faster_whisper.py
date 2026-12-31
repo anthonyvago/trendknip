@@ -68,25 +68,25 @@ class FasterWhisperEngine:
         on_progress: Callable[[float], None],
         cancelled: Callable[[], bool],
     ) -> Transcript:
-        def run(device: GPUInfo) -> Transcript:
+        def run_on(device: GPUInfo) -> Transcript:
             name, compute_type = resolve_compute(settings, device)
-            return _run(audio, model, settings.language, name, compute_type, on_progress, cancelled)
+            return run(audio, model, settings.language, name, compute_type, on_progress, cancelled)
 
         gpu = system.gpu() if settings.use_gpu else cpu()
         if gpu.device == "cpu":
-            return run(gpu)
+            return run_on(gpu)
         try:
-            return run(gpu)
+            return run_on(gpu)
         except JobCancelled:
             raise
         except Exception as exc:
             # A missing CUDA library or too little memory only shows up while
             # running. Slower is better than nothing.
             log.warning("Transcription on the GPU failed (%s); using the processor.", describe(exc))
-            return run(cpu())
+            return run_on(cpu())
 
 
-def _run(
+def run(
     audio: Path,
     model: Path,
     language: str,
@@ -94,7 +94,13 @@ def _run(
     compute_type: str,
     on_progress: Callable[[float], None],
     cancelled: Callable[[], bool],
+    *,
+    on_ready: Callable[[], None] = lambda: None,
 ) -> Transcript:
+    """Transcribe on one device, without a second attempt.
+
+    ``on_ready`` is called when the model is loaded.
+    """
     whisper_model = import_whisper()
 
     log.info("Transcribing with %s on %s (%s).", model.name, device, compute_type)
@@ -107,9 +113,10 @@ def _run(
     )
     if cancelled():
         raise JobCancelled("Transcription cancelled.")
+    on_ready()
 
     segments, info = whisper.transcribe(
-        _load_audio(audio),
+        load_audio(audio),
         language=language or None,
         word_timestamps=True,
         # Trims long silences before decoding, which both speeds things up and
@@ -160,7 +167,7 @@ def _stand_in_for_pyav() -> None:
     sys.modules.setdefault("av", ModuleType("av"))
 
 
-def _load_audio(path: Path) -> np.ndarray:
+def load_audio(path: Path) -> np.ndarray:
     """Read a 16 kHz mono WAV file."""
     with wave.open(str(path)) as audio:
         samples = np.frombuffer(audio.readframes(audio.getnframes()), dtype="<i2")

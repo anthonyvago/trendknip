@@ -19,7 +19,7 @@ export interface Settings {
   }
   active_provider: ProviderName
   providers: Record<string, { model: string; base_url: string | null }>
-  whisper: { model: string; language: string; use_gpu: boolean; compute_type: string }
+  whisper: { model: string; language: string; use_gpu: boolean; use_apple_gpu: boolean; compute_type: string }
   clips: {
     min_duration_s: number
     max_duration_s: number

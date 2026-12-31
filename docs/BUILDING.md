@@ -78,6 +78,7 @@ Save the contents of `trendknip-updater.key` in your password manager, next to t
 |---|---|
 | `installers` | Installers to try out. When the run is done, they are at the bottom of its page, for 7 days. |
 | `draft release` | The same, plus a draft release. See [Releasing a version](#releasing-a-version). |
+| `speech measurement` | No installers. Compares speech recognition on the processor and the graphics chip of a Mac, see [chapter 7.3](../SPECIFICATION.md#73-transcription). |
 | `update test` | No installers. Checks on a real Mac and Windows computer whether the app can update itself. |
 
 With `installers` and `draft release`, the workflow also tests every installer: installing, starting, quitting, a crash, installing over an existing version, and uninstalling.
