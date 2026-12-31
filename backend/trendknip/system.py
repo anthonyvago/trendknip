@@ -359,6 +359,50 @@ def total_memory_bytes() -> int:
         return 0
 
 
+def available_memory_bytes() -> int:
+    """Memory that programs can still take without swapping, or 0 when it cannot be read."""
+    try:
+        if sys.platform == "win32":
+            return _available_on_windows()
+        if sys.platform == "darwin":
+            return _available_on_mac()
+        with open("/proc/meminfo", encoding="ascii") as file:
+            found = next(line for line in file if line.startswith("MemAvailable:"))
+        return int(found.split()[1]) * 1024
+    except (OSError, ValueError, StopIteration, subprocess.SubprocessError):
+        return 0
+
+
+def _available_on_windows() -> int:
+    import ctypes
+
+    class MemoryStatus(ctypes.Structure):
+        _fields_ = [
+            ("length", ctypes.c_ulong),
+            ("load", ctypes.c_ulong),
+            ("total", ctypes.c_ulonglong),
+            ("available", ctypes.c_ulonglong),
+            ("others", ctypes.c_ulonglong * 5),
+        ]
+
+    status = MemoryStatus(length=ctypes.sizeof(MemoryStatus))
+    windll = ctypes.windll  # type: ignore[attr-defined,unused-ignore]
+    return status.available if windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)) else 0
+
+
+def _available_on_mac() -> int:
+    """Free, and used for something that can be fetched again. As in "Activity Monitor"."""
+    answer = subprocess.run(
+        ["/usr/bin/vm_stat"], capture_output=True, text=True, timeout=5, check=True
+    ).stdout
+    page = re.search(r"page size of (\d+) bytes", answer)
+    pages = {
+        name: int(count) for name, count in re.findall(r"^Pages ([^:]+):\s+(\d+)", answer, re.M)
+    }
+    usable = sum(pages.get(name, 0) for name in ("free", "inactive", "speculative", "purgeable"))
+    return usable * int(page[1]) if page else 0
+
+
 def _platform_string() -> str:
     """Human-readable OS description.
 

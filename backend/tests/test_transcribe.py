@@ -10,7 +10,7 @@ from trendknip import models, system
 from trendknip.config import WhisperSettings
 from trendknip.errors import JobCancelled, JobError
 from trendknip.pipeline import transcribe
-from trendknip.pipeline.engines import faster_whisper
+from trendknip.pipeline.engines import process
 from trendknip.pipeline.engines.faster_whisper import FasterWhisperEngine
 from trendknip.pipeline.transcript import Transcript, Word
 from trendknip.system import GPUInfo
@@ -139,21 +139,21 @@ class TestProcessorFallback:
         """The devices tried on a computer whose GPU fails while running."""
         tried: list[str] = []
 
-        def fake_run(audio, model, language, device, compute_type, on_progress, cancelled):
-            tried.append(device)
-            if device == "cuda":
+        def fake_run(order, hearing, on_progress, cancelled):
+            tried.append(order.device)
+            if order.device == "cuda":
                 raise RuntimeError("Library libcudnn.so is not found or cannot be loaded")
             return Transcript(words=[Word("a", 0, 1)])
 
         gpu = GPUInfo(accel="cuda", supported_compute_types=frozenset({"float16", "int8"}))
         monkeypatch.setattr(system, "gpu", lambda: gpu)
-        monkeypatch.setattr(faster_whisper, "run", fake_run)
+        monkeypatch.setattr(process, "run", fake_run)
         return tried
 
     def _transcribe(self, **settings: bool) -> None:
         FasterWhisperEngine().transcribe(
             Path("a.wav"),
-            Path("m"),
+            Path("small"),
             WhisperSettings(**settings),
             on_progress=lambda _: None,
             cancelled=lambda: False,
@@ -174,7 +174,7 @@ class TestProcessorFallback:
             devices.append("cancelled")
             raise JobCancelled("stop")
 
-        monkeypatch.setattr(faster_whisper, "run", cancelled)
+        monkeypatch.setattr(process, "run", cancelled)
         with pytest.raises(JobCancelled):
             self._transcribe()
         assert devices == ["cancelled"]
