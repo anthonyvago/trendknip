@@ -289,6 +289,13 @@ The app promises nothing about results. It builds on what YouTube itself says, a
 - One field, how the app understood it, and the videos while they are made. Inspiration, looks, and characters. Settings for the voice and the pictures
 - Tested on Linux, with imitated answers and with the real routes up to a finished video in the editor (own story, own voice). Not yet with a real AI and a computer voice, nor on macOS and Windows
 
+## Videos from a prompt: the pictures
+
+- Drawn by the app: 16 places, 25 things, and people who do what the text says, in the colours of the mood or the look
+- The user's own footage, free videos of Pexels and Pixabay, and AI pictures of OpenAI or Google with the user's own key
+- Tested on Linux. The websites and AI services only as imitations, because we have no keys. Not tested: drawing on macOS and Windows, and whether a real story fits its pictures often enough
+- AI video and AI pictures made on the computer itself are left out, see [the decision](DECISIONS.md#pictures-for-videos-from-a-prompt)
+
 ## Videos from a prompt: inspiration
 
 - Examples become a look: colours, light, pace, and place of the captions are measured on the computer. An AI that can see adds places, mood, and figures

@@ -10,11 +10,13 @@ from helpers import make_client
 from media_files import make_audio, make_video
 
 from trendknip.create import footage
+from trendknip.create.assemble import join, make_piece
 from trendknip.create.model import Picture
 from trendknip.create.pictures.base import Fetch, PictureError, Wish
 from trendknip.create.pictures.own import OwnFootage
 from trendknip.db import footage_store
 from trendknip.importers.base import ImportFailed
+from trendknip.pipeline import ffmpeg
 
 WISH = Wish("a game", "stories", 2.0, "", video=0, scene=0, seed=5)
 
@@ -146,3 +148,23 @@ def test_the_routes(trendknip_home: Path, tmp_path: Path) -> None:
     assert file.is_file()
     assert not kept.exists()
     assert list((trendknip_home / "footage").iterdir()) == []
+
+
+def test_the_part_becomes_a_piece_of_the_video(initialised_db: int, tmp_path: Path) -> None:
+    """Lying gameplay with sound becomes an upright, silent piece of the asked part."""
+    file = make_video(tmp_path / "game.mp4", size="640x360", fps="60", duration_s=12)
+    footage.add(file)
+    before = file.read_bytes()
+    [picture] = parts(1, [])
+    source = OwnFootage().fetch(picture, WISH, Fetch(tmp_path, "scene"))
+
+    pieces = [
+        make_piece(picture.model_copy(update={"file": str(source)}), 60, tmp_path, number=n)
+        for n in range(2)
+    ]
+    video = join(pieces, tmp_path / "video.mp4")
+
+    info = ffmpeg.probe(video)
+    assert (info.width, info.height, info.fps, info.has_audio) == (1080, 1920, 30, False)
+    assert info.duration_s == pytest.approx(4, abs=0.1)
+    assert file.read_bytes() == before
