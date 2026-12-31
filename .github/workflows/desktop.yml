@@ -11,6 +11,10 @@ on:
         type: choice
         options: [both, macos, windows]
         default: both
+      run_tests:
+        description: Also run all backend tests on these systems
+        type: boolean
+        default: false
       draft_release:
         description: Create a draft release (needs both platforms)
         type: boolean
@@ -139,6 +143,42 @@ jobs:
           if-no-files-found: ignore
           compression-level: 0
           retention-days: 7
+
+  # The same tests as in ci.yml, but on the systems the app is for. They use the FFmpeg
+  # that the installers contain, and make clips from a video with a spoken text.
+  tests:
+    needs: check
+    if: inputs.run_tests
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: ${{ fromJSON(needs.check.outputs.platforms) }}
+    name: tests (${{ matrix.platform }})
+    runs-on: ${{ matrix.platform == 'macos' && 'macos-15' || 'windows-latest' }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+        with:
+          enable-cache: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: build/downloads
+          key: downloads-${{ matrix.platform }}-${{ hashFiles('scripts/pins.env') }}
+      - name: Fetch the FFmpeg of the installer
+        run: uv run --no-project --python 3.12 scripts/prepare_runtime.py
+      - name: Run the backend tests
+        working-directory: backend
+        run: |
+          export PATH="$GITHUB_WORKSPACE/src-tauri/resources/ffmpeg:$PATH"
+          [ "${{ matrix.platform }}" = windows ] && export PATH="$(cygpath -u "$GITHUB_WORKSPACE")/src-tauri/resources/ffmpeg:$PATH"
+          ffmpeg -version | head -1
+          uv sync --frozen
+          uv run --no-sync pytest -n auto -rs
 
   release:
     needs: [check, build]
