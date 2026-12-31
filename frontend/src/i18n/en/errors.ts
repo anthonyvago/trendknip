@@ -75,6 +75,13 @@ const errors: Record<keyof typeof nl, string> = {
     'There is not enough space for all these clips. Free up some space, or export them one by one.',
   'error.disk_full':
     'Your disk is full. Free up some space and try again.',
+  'error.disk_full.space':
+    'Not enough space on your disk. Needed: {needed}. Free: {free}. Free up some space and try again.',
+  'error.batch_disk_full.space':
+    'Not enough space for all these clips. Needed: {needed}. Free: {free}. Free up some space, or export them one by one.',
+  'error.disk_full.storage': 'Look at storage',
+  'error.export_failed':
+    'This clip could not be exported. Your video and your edits are safe. Try again. If it keeps happening, make an error report.',
   'error.ffmpeg_failed':
     'The video could not be processed. The file may be damaged. Try another file.',
   'error.internal':

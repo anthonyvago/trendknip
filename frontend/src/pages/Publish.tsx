@@ -3,6 +3,7 @@ import { Link, useLocation, useSearchParams } from 'react-router-dom'
 
 import { useApprovedClips, type Publication } from '../api/publish'
 import { useSettings } from '../api/settings'
+import { ExportFolder } from '../components/ExportFolder'
 import { Button, PageHeader } from '../components/ui'
 import { Calendar } from '../features/publish/Calendar'
 import { Compose } from '../features/publish/Compose'
@@ -125,6 +126,7 @@ export function Publish() {
           })}
         </nav>
       </PageHeader>
+      {!showResults && edited === null && <ExportFolder label={t('publish.folder')} />}
       {showResults && <FiguresView />}
       {!connected && !showResults && settings.data && <NotConnected approved={clips} />}
       {connected && (

@@ -22,7 +22,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field, ValidationError, model_validator
 
-from . import files, paths
+from . import files, paths, videos_folder
 from .addresses import AddressError, origin, with_scheme
 from .errors import describe
 
@@ -101,8 +101,11 @@ class ExportSettings(BaseModel):
     crf: int = Field(default=18, ge=12, le=32)
     #: Also write a .srt sidecar next to each exported clip.
     write_srt: bool = False
-    #: Folder for finished clips. None means the exports folder in the data directory.
+    #: Folder for finished clips. None means the default one, see ``export_folder``.
     directory: str | None = None
+    #: "videos": a folder between the videos of the user. "app": the hidden data folder of
+    #: the app, as before version 0.1.2. "ask": the same, but the user can still be asked.
+    default_folder: Literal["videos", "app", "ask"] = "videos"
     #: Placeholders: {title}, {rank}, {ratio}, {date}, {project}.
     filename_pattern: str = Field(default="{title}_{ratio}", min_length=1, max_length=200)
 
@@ -282,6 +285,7 @@ def _parse(content: bytes) -> tuple[Settings, list[str]]:
         return Settings(), ["everything"]
 
     _forget_old_defaults(raw)
+    _keep_old_folder(raw)
     problems: list[str] = []
     while True:
         try:
@@ -309,6 +313,36 @@ def _forget_old_defaults(raw: Any) -> None:
     clips = raw.get("clips")
     if isinstance(clips, dict) and clips.get("min_duration_s") == 20:
         del clips["min_duration_s"]
+
+
+def _keep_old_folder(raw: Any) -> None:
+    """Whoever used a version before 0.1.2 finds new clips where the earlier ones are."""
+    if isinstance(raw, dict):
+        export = raw.setdefault("export", {})
+        if isinstance(export, dict):
+            export.setdefault("default_folder", "ask")
+
+
+def videos_export_folder() -> Path | None:
+    """The folder for clips between the videos of the user, if there is one."""
+    videos = videos_folder.find()
+    return videos / paths.APP_DIR_NAME if videos else None
+
+
+def export_folder(settings: ExportSettings) -> Path:
+    """Where finished clips go. Not always there yet."""
+    if settings.directory:
+        return Path(settings.directory)
+    if settings.default_folder == "videos" and (folder := videos_export_folder()):
+        return folder
+    return paths.exports_dir()
+
+
+def suggested_export_folder(settings: ExportSettings) -> Path | None:
+    """A better place than the hidden folder, to offer once."""
+    if settings.directory or settings.default_folder != "ask":
+        return None
+    return videos_export_folder()
 
 
 def _remove(raw: Any, place: tuple[int | str, ...]) -> bool:

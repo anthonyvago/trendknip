@@ -9,9 +9,10 @@ from __future__ import annotations
 from pathlib import Path
 
 from .. import disk, paths
-from ..config import ExportSettings
+from ..config import ExportSettings, export_folder
 from ..db import store
 from ..db.models import Clip, new_id
+from ..errors import Space
 from ..pipeline import editing, pauses
 from ..pipeline.export import expected_bytes
 from .exports import ExportTask, Look, exports, is_current
@@ -20,10 +21,9 @@ APPROVED = ("kept", "exported")
 
 
 class NotEnoughSpace(RuntimeError):
-    def __init__(self, needed: int, free: int) -> None:
+    def __init__(self, space: Space) -> None:
         super().__init__("There is not enough free disk space for these clips.")
-        self.needed = needed
-        self.free = free
+        self.space = space
 
 
 def start(job_id: str) -> tuple[list[ExportTask], int]:
@@ -65,9 +65,9 @@ def _check_space(clips: list[Clip], settings: ExportSettings) -> None:
     if not clips:
         return
     sizes = [expected_bytes(_length_of(clip)) for clip in clips]
-    folder = Path(settings.directory) if settings.directory else paths.root()
+    folder = export_folder(settings)
     places = [(paths.work_dir(), max(sizes))]
-    if folder.is_dir():  # every export reports a missing drive itself
+    if folder.parent.is_dir():  # every export reports a missing drive itself
         places.append((folder, sum(sizes)))
 
     # Two folders on one drive share the space there.
@@ -76,7 +76,8 @@ def _check_space(clips: list[Clip], settings: ExportSettings) -> None:
     for place, size in places:
         drive = disk.drive_of(place)
         needed[drive] = needed.get(drive, 0) + size
-        free[drive] = disk.free(place)
+        free[drive] = disk.space_for(place, 0).free_bytes
     for drive, size in needed.items():
-        if free[drive] < size:
-            raise NotEnoughSpace(size, free[drive])
+        space = Space(size + disk.RESERVE_BYTES, free[drive])
+        if space.free_bytes < space.needed_bytes:
+            raise NotEnoughSpace(space)

@@ -38,6 +38,8 @@ MAX_S = 120
 MIN_S = 0.5
 #: Larger files are refused before reading them.
 MAX_BYTES = 500_000_000
+#: What the longest recording takes while it is worked on, generously.
+ROOM_BYTES = 200_000_000
 
 #: Softer than the loud parts by this much counts as silence.
 SILENCE_DB = 30

@@ -49,6 +49,9 @@ export interface Job {
   progress: number
   error_code: string | null
   error: string | null
+  /** With `disk_full`. */
+  needed_bytes: number | null
+  free_bytes: number | null
   provider: string
   created_at: string
   updated_at: string

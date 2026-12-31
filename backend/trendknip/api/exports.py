@@ -5,15 +5,24 @@ from __future__ import annotations
 import asyncio
 
 from fastapi import APIRouter
+from pydantic import BaseModel
 
+from ..config import export_folder
+from ..config import load as load_settings
 from ..db import store
+from ..errors import describe
 from ..jobs import batches
 from ..jobs.exports import MediaMissing, exports
 from ..pipeline.captions import UnknownStyle
-from .errors import api_error
+from .errors import api_error, disk_full
 from .schemas import BatchOut, ExportTaskOut
 
 router = APIRouter(prefix="/api", tags=["exports"])
+
+
+class FolderOut(BaseModel):
+    #: The newest clip, or the folder itself while it is empty.
+    show: str
 
 
 @router.post("/clips/{clip_id}/export", status_code=202)
@@ -44,9 +53,7 @@ async def export_approved(job_id: str) -> BatchOut:
     try:
         return await asyncio.to_thread(start)
     except batches.NotEnoughSpace as exc:
-        raise api_error(
-            507, "batch_disk_full", str(exc), needed_bytes=exc.needed, free_bytes=exc.free
-        ) from exc
+        raise disk_full(exc.space, "batch_disk_full") from exc
     except MediaMissing as exc:
         raise api_error(409, "media_missing", str(exc)) from exc
     except UnknownStyle as exc:
@@ -59,6 +66,25 @@ async def cancel_batch(batch: str) -> list[ExportTaskOut]:
         return [ExportTaskOut.of(task) for task in batches.cancel(batch)]
 
     return await asyncio.to_thread(cancel)
+
+
+@router.post("/exports/folder")
+async def open_folder() -> FolderOut:
+    """What to show in Finder or Explorer to open the folder for clips. Makes the folder."""
+
+    def find() -> FolderOut:
+        folder = export_folder(load_settings().export)
+        try:
+            # Not the parents: a missing one means a disconnected drive.
+            folder.mkdir(exist_ok=True)
+            clips = [file for file in folder.glob("*.mp4") if file.is_file()]
+            # Showing a file opens the folder it is in.
+            newest = max(clips, key=lambda file: file.stat().st_mtime, default=folder)
+        except OSError as exc:
+            raise api_error(409, "folder_unavailable", describe(exc)) from exc
+        return FolderOut(show=str(newest))
+
+    return await asyncio.to_thread(find)
 
 
 @router.get("/exports/tasks")

@@ -202,6 +202,8 @@ def update_job(
     put_first: int | None = None,
     error: str | None | _Unset = UNSET,
     error_code: str | None | _Unset = UNSET,
+    needed_bytes: int | None | _Unset = UNSET,
+    free_bytes: int | None | _Unset = UNSET,
     started_at: str | None | _Unset = UNSET,
     finished_at: str | None | _Unset = UNSET,
 ) -> None:
@@ -225,9 +227,11 @@ def update_job(
         if value is not None:
             fields[name] = value
 
-    nullable: tuple[tuple[str, str | None | _Unset], ...] = (
+    nullable: tuple[tuple[str, str | int | None | _Unset], ...] = (
         ("error", error),
         ("error_code", error_code),
+        ("needed_bytes", needed_bytes),
+        ("free_bytes", free_bytes),
         ("started_at", started_at),
         ("finished_at", finished_at),
     )

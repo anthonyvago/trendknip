@@ -29,7 +29,6 @@ STAGING_PREFIX = "incoming-"
 CHUNK_BYTES = 8 * 1024 * 1024
 
 #: Space to leave free, because the analysis needs some too.
-RESERVE_BYTES = 500 * 1024 * 1024
 
 
 @contextlib.contextmanager
@@ -51,8 +50,8 @@ def check_suffix(filename: str) -> str:
 
 
 def check_space(folder: Path, size: int) -> None:
-    if disk.free(folder) < size + RESERVE_BYTES:
-        raise ImportFailed("disk_full", "There is not enough free disk space for this file.")
+    if space := disk.missing(folder, size):
+        raise ImportFailed("disk_full", "There is not enough free disk space for this file.", space)
 
 
 def store_media(
@@ -70,6 +69,7 @@ def store_media(
     if not usable:
         raise ImportFailed("unreadable_media", "This is not a file.")
     suffix = check_suffix(original.name)
+    original_size = original.stat().st_size
 
     with staging_folder() as staging:
         staged = staging / f"source{suffix}"
@@ -82,7 +82,8 @@ def store_media(
             info.path = _install(staged, paths.source_media_dir(source_id))
         except OSError as exc:
             if is_disk_full(exc):
-                raise ImportFailed("disk_full", "The disk is full.") from exc
+                space = disk.space_for(staging, original_size)
+                raise ImportFailed("disk_full", "The disk is full.", space) from exc
             raise ImportFailed(
                 "unreadable_media", f"Could not copy the file ({describe(exc)})."
             ) from exc
@@ -97,8 +98,10 @@ def check_media(file: Path) -> ffmpeg.MediaInfo:
             _add_duration(file, info)
             info = ffmpeg.probe(file, formats=ACCEPTED_FORMATS)
     except ffmpeg.FFmpegError as exc:
-        code = "disk_full" if exc.disk_full else "unreadable_media"
-        raise ImportFailed(code, str(exc)) from exc
+        if exc.disk_full:
+            space = disk.space_for(file.parent, file.stat().st_size)
+            raise ImportFailed("disk_full", str(exc), space) from exc
+        raise ImportFailed("unreadable_media", str(exc)) from exc
     if not info.has_audio:
         raise ImportFailed("no_audio", "The file has no sound, so there is no speech to analyse.")
     if info.duration_s <= 0 or (info.has_video and not (info.width and info.height)):

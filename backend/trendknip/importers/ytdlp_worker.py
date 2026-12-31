@@ -160,9 +160,12 @@ STATUSES = {
 class Stop(Exception):
     """The download may not continue. ``code`` is explained in docs/API.md."""
 
-    def __init__(self, code: str, message: str) -> None:
+    def __init__(self, code: str, message: str, *, needed: int = 0, free: int = 0) -> None:
         super().__init__(message)
         self.code = code
+        #: With ``disk_full``, in bytes.
+        self.needed = needed
+        self.free = free
 
 
 class NotPublic(BaseException):
@@ -686,8 +689,9 @@ def check_size(info: dict[str, Any], request: dict[str, Any]) -> int:
     ):
         raise TooLarge(size)
     # Picture and sound arrive as two files and exist twice while they are merged.
-    if _free(request) < 2 * size:
-        raise Stop("disk_full", "Not enough free disk space.")
+    needed, free = 2 * size + RESERVE_BYTES, _free(request)
+    if free < needed:
+        raise Stop("disk_full", "Not enough free disk space.", needed=needed, free=max(0, free))
     return size
 
 
@@ -716,8 +720,10 @@ class Progress:
     def _check(self, size: int, to_come: int) -> None:
         if size > self._request["large_bytes"] and not self._request["confirmed_large"]:
             raise TooLarge(size)
-        if shutil.disk_usage(self._request["folder"]).free < RESERVE_BYTES + max(0, to_come):
-            raise Stop("disk_full", "The disk is getting full.")
+        needed = RESERVE_BYTES + max(0, to_come)
+        free = shutil.disk_usage(self._request["folder"]).free
+        if free < needed:
+            raise Stop("disk_full", "The disk is getting full.", needed=needed, free=free)
 
 
 def download(request: dict[str, Any], emit: Callable[..., None]) -> None:
@@ -988,7 +994,8 @@ def main() -> None:
             failure = network_failure(error)
             code = failure if failure and (looking_up or failure != "offline") else code
         message = f"{type(error).__name__}: {error}"[:500]
-        emit(event="error", code=code, message=message, size=getattr(error, "size", 0))
+        numbers = {name: getattr(error, name, 0) for name in ("size", "needed", "free")}
+        emit(event="error", code=code, message=message, **numbers)
         sys.exit(1)
 
 

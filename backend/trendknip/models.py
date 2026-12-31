@@ -23,8 +23,8 @@ from typing import Literal
 
 import httpx
 
-from . import files, paths
-from .errors import JobCancelled, JobError, is_disk_full
+from . import disk, files, paths
+from .errors import JobCancelled, JobError, Space, is_disk_full
 
 log = logging.getLogger(__name__)
 
@@ -38,8 +38,13 @@ _POLL_S = 0.2
 class ModelDownloadError(JobError):
     """A model could not be fetched."""
 
-    def __init__(self, message: str, code: str = "model_download_failed") -> None:
-        super().__init__(code, message)
+    def __init__(
+        self,
+        message: str,
+        code: str = "model_download_failed",
+        space: Space | None = None,
+    ) -> None:
+        super().__init__(code, message, space)
 
 
 @dataclass(frozen=True)
@@ -352,8 +357,12 @@ def _run(download: Download) -> None:
     except httpx.HTTPError as exc:
         download.error = ModelDownloadError(f"Could not download {spec.id}: {type(exc).__name__}.")
     except OSError as exc:
-        code = "disk_full" if is_disk_full(exc) else "model_download_failed"
-        download.error = ModelDownloadError(f"Could not store {spec.id}: {exc.strerror}.", code)
+        message = f"Could not store {spec.id}: {exc.strerror}."
+        if is_disk_full(exc):
+            space = disk.space_for(spec.partial_folder, spec.size_bytes - download.received)
+            download.error = ModelDownloadError(message, "disk_full", space)
+        else:
+            download.error = ModelDownloadError(message)
     except Exception as exc:
         log.exception("Download of model %s failed.", spec.id)
         download.error = ModelDownloadError(f"Could not download {spec.id}: {type(exc).__name__}.")
@@ -378,8 +387,9 @@ def _fetch_all(download: Download) -> None:
     partial.mkdir(parents=True, exist_ok=True)
 
     missing = spec.size_bytes - sum(_size(partial / file.name) for file in spec.files)
-    if shutil.disk_usage(partial).free < missing:
-        raise ModelDownloadError(f"Not enough disk space for {spec.id}.", "disk_full")
+    if space := disk.missing(partial, missing):
+        message = f"Not enough disk space for {spec.id}."
+        raise ModelDownloadError(message, "disk_full", space)
 
     with httpx.Client(timeout=_TIMEOUT, follow_redirects=True) as client:
         for file in spec.files:

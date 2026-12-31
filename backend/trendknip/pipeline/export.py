@@ -18,7 +18,7 @@ from pathlib import Path
 
 from .. import disk, files
 from ..config import ExportSettings
-from ..errors import describe, is_disk_full
+from ..errors import Space, describe, is_disk_full
 from . import branding, captions, colour, encoders, ffmpeg, filenames, loudness
 from .captions import CaptionStyle
 from .encoders import Encoder
@@ -65,9 +65,11 @@ class ExportError(RuntimeError):
     The message ends up in the log, so it must not name the clip or the folder.
     """
 
-    def __init__(self, code: str, message: str) -> None:
+    def __init__(self, code: str, message: str, space: Space | None = None) -> None:
         super().__init__(message)
         self.code = code
+        #: Only with ``disk_full``.
+        self.space = space
 
 
 @dataclass
@@ -251,10 +253,13 @@ def export_clip(
             subtitles = captions.write_srt(work_dir / "clip.srt", request.captions)
         return _place(video, subtitles, request)
     except ffmpeg.FFmpegError as exc:
-        raise ExportError("disk_full" if exc.disk_full else "ffmpeg_failed", str(exc)) from exc
+        if exc.disk_full:
+            raise ExportError("disk_full", str(exc), _tightest(request, work_dir)) from exc
+        raise ExportError("export_failed", str(exc)) from exc
     except OSError as exc:
-        code = "disk_full" if is_disk_full(exc) else "folder_unavailable"
-        raise ExportError(code, describe(exc)) from exc
+        if is_disk_full(exc):
+            raise ExportError("disk_full", describe(exc), _tightest(request, work_dir)) from exc
+        raise ExportError("folder_unavailable", describe(exc)) from exc
 
 
 def _prepare_directory(directory: Path) -> None:
@@ -277,9 +282,19 @@ def expected_bytes(duration_s: float) -> int:
 
 
 def _check_space(request: ExportRequest, work_dir: Path, room: disk.Promise) -> None:
-    needed = expected_bytes(request.duration_s)
-    if any(disk.free(place, before=room) < needed for place in (work_dir, request.directory)):
-        raise ExportError("disk_full", "There is not enough free disk space for this clip.")
+    space = _tightest(request, work_dir, room)
+    if space.free_bytes < space.needed_bytes:
+        raise ExportError("disk_full", "There is not enough free disk space for this clip.", space)
+
+
+def _tightest(request: ExportRequest, work_dir: Path, room: disk.Promise | None = None) -> Space:
+    """The numbers of the drive with the least room: that of the work or of the result."""
+    size = expected_bytes(request.duration_s)
+    places = (work_dir, request.directory)
+    return min(
+        (disk.space_for(place, size, before=room) for place in places),
+        key=lambda space: space.free_bytes,
+    )
 
 
 def _render(

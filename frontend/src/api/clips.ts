@@ -157,6 +157,9 @@ export interface ExportTask {
   status: 'queued' | 'running' | 'done' | 'failed' | 'cancelled'
   progress: number
   error_code: string | null
+  /** With `disk_full`. */
+  needed_bytes: number | null
+  free_bytes: number | null
   export: Export | null
 }
 
@@ -351,6 +354,10 @@ export function useExportClip() {
 }
 
 /** Every approved clip of a project that has no matching file yet. */
+/** What to show in Finder or Explorer to open the folder for clips. */
+export const useExportFolder = () =>
+  useMutation({ mutationFn: () => request<{ show: string }>('POST', '/api/exports/folder') })
+
 export function useExportApproved() {
   const queries = useQueryClient()
   return useMutation({

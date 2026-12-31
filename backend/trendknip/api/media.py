@@ -14,6 +14,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse
 
 from .. import paths
+from ..config import export_folder, videos_export_folder
 from ..config import load as load_settings
 from ..db import store
 from ..db.models import Source
@@ -86,8 +87,9 @@ def _exported_file(export_id: str) -> Path:
     if export is None:
         raise api_error(404, "not_found", "There is no such export.")
     file = Path(export.path)
-    chosen = load_settings().export.directory
-    folders = [paths.exports_dir(), *([Path(chosen)] if chosen else [])]
+    # The other default as well: earlier clips stay there after a change.
+    places = (paths.exports_dir(), export_folder(load_settings().export), videos_export_folder())
+    folders = [place for place in places if place]
     if (
         file.suffix != ".mp4"
         or not any(paths.is_inside(file, folder) for folder in folders)

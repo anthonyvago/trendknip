@@ -35,7 +35,10 @@ export interface Settings {
     prefer_hardware_encoder: boolean
     crf: number
     write_srt: boolean
+    /** Null is the default folder, which `default_folder` tells apart. */
     directory: string | null
+    /** `ask`: still in the hidden folder of an older version, and the user can be asked. */
+    default_folder: 'videos' | 'app' | 'ask'
     filename_pattern: string
   }
   branding: {
@@ -61,6 +64,8 @@ export interface Settings {
   publish: { postiz_mode: 'cloud' | 'self_hosted'; postiz_url: string }
   appearance: { follow_system: boolean; theme: string; light_theme: string; dark_theme: string }
   updates: { auto_check: boolean; auto_download: boolean; channel: 'stable' | 'beta' }
+  /** Read only. Where clips go now, and a better place to offer once. */
+  export_folder: { path: string; suggested: string | null }
   /** Whether there is a key for the server in `key_servers.current`. */
   keys_present: Record<SecretName, boolean>
   /** Where a key goes now, and the server the stored key belongs to. It never goes anywhere else. */
@@ -73,7 +78,7 @@ export interface Settings {
 }
 
 type DeepPartial<T> = T extends unknown[] ? T : { [K in keyof T]?: DeepPartial<T[K]> }
-export type SettingsPatch = DeepPartial<Omit<Settings, 'keys_present' | 'key_servers' | 'ai_receivers'>>
+export type SettingsPatch = DeepPartial<Omit<Settings, 'keys_present' | 'key_servers' | 'ai_receivers' | 'export_folder'>>
 
 const KEY = ['settings']
 

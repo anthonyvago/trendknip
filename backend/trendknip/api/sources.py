@@ -11,7 +11,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, Request
 
-from .. import paths, recordings
+from .. import disk, paths, recordings
 from ..db import publish_store, rights_store, store
 from ..db.models import Source, utcnow
 from ..db.publish_store import Publication
@@ -22,7 +22,7 @@ from ..importers.subtitles import BadSubtitles, store_subtitles
 from ..jobs.exports import exports
 from ..jobs.previews import previews
 from .claims import claim_source
-from .errors import api_error
+from .errors import api_error, disk_full
 from .publish import PublicationOut
 from .schemas import PathIn, SourceOut
 from .uploads import receive_file
@@ -31,10 +31,12 @@ log = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/sources", tags=["sources"])
 
-IMPORT_STATUS = {"unsupported_format": 415, "disk_full": 507}
+IMPORT_STATUS = {"unsupported_format": 415}
 
 
 def import_error(exc: ImportFailed) -> Exception:
+    if exc.code == "disk_full":
+        return disk_full(exc.space)
     return api_error(IMPORT_STATUS.get(exc.code, 422), exc.code, str(exc))
 
 
@@ -71,10 +73,11 @@ async def import_file(payload: PathIn) -> SourceOut:
 @router.post("/upload", status_code=201)
 async def upload_file(request: Request) -> SourceOut:
     """The same for a file that arrives as form data."""
+    size = request.headers.get("content-length", "")
+    expected = int(size) if size.isdigit() else 0
     try:
         with staging_folder() as staging:
-            size = request.headers.get("content-length", "")
-            check_space(staging, int(size) if size.isdigit() else 0)
+            check_space(staging, expected)
             received = staging / "upload"
             filename = await receive_file(request, received)
             # The importer goes by the suffix; the rest of the name is only for show.
@@ -87,7 +90,7 @@ async def upload_file(request: Request) -> SourceOut:
         raise import_error(exc) from exc
     except OSError as exc:
         if is_disk_full(exc):
-            raise api_error(507, "disk_full", "The disk is full.") from exc
+            raise disk_full(disk.space_for(paths.media_dir(), expected)) from exc
         raise
 
 

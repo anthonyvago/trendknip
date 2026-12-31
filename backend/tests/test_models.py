@@ -11,8 +11,8 @@ from pathlib import Path
 import pytest
 from fake_http import FakeService, Reply, Request, serve
 
-from trendknip import models
-from trendknip.errors import JobCancelled
+from trendknip import disk, models
+from trendknip.errors import JobCancelled, Space
 from trendknip.models import ModelDownloadError, ModelFile, ModelSpec
 
 CONTENT = {"config.json": b"{}", "model.bin": bytes(range(256)) * 20_000}
@@ -140,6 +140,9 @@ def test_full_disk(service: Use, monkeypatch: pytest.MonkeyPatch) -> None:
     with pytest.raises(ModelDownloadError) as caught:
         models.ensure("test")
     assert caught.value.code == "disk_full"
+    assert caught.value.space is not None
+    size = sum(map(len, CONTENT.values()))
+    assert caught.value.space == Space(size + disk.RESERVE_BYTES, 1)
     assert fake.requests == []
 
 

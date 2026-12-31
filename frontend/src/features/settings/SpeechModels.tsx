@@ -8,7 +8,7 @@ import {
   type Model,
 } from '../../api/models'
 import { formatBytes } from '../../app/format'
-import { Button, Dialog, ErrorNote, ProgressBar } from '../../components/ui'
+import { Button, Dialog, ErrorNote, ProgressBar, useErrorText } from '../../components/ui'
 import { hasMessage, useI18n } from '../../i18n'
 import { More } from './fields'
 import { NextSpeech } from './NextAnalysis'
@@ -89,6 +89,7 @@ function ModelRow({
   onDownload?: () => void
 }) {
   const { t, language } = useI18n()
+  const errorText = useErrorText()
   const modelName = useModelName()
   const download = useDownloadModel()
   const remove = useDeleteModel()
@@ -164,7 +165,7 @@ function ModelRow({
       )}
       {failed && !downloading && (
         <p role="alert" className="text-xs text-bad">
-          {t(model.download?.error_code === 'disk_full' ? 'settings.model.disk_full' : 'settings.model.failed')}
+          {model.download?.error_code === 'disk_full' ? errorText(model.download) : t('settings.model.failed')}
         </p>
       )}
       {!removing && <ErrorNote error={remove.error} />}

@@ -79,6 +79,13 @@ const errors = {
     'Er is niet genoeg ruimte voor al deze clips. Maak ruimte vrij, of exporteer ze een voor een.',
   'error.disk_full':
     'Je schijf is vol. Maak ruimte vrij en probeer het opnieuw.',
+  'error.disk_full.space':
+    'Niet genoeg ruimte op je schijf. Nodig: {needed}. Vrij: {free}. Maak ruimte vrij en probeer het opnieuw.',
+  'error.batch_disk_full.space':
+    'Niet genoeg ruimte voor al deze clips. Nodig: {needed}. Vrij: {free}. Maak ruimte vrij, of exporteer ze een voor een.',
+  'error.disk_full.storage': 'Opslag bekijken',
+  'error.export_failed':
+    'Deze clip kon niet worden geëxporteerd. Je video en je aanpassingen zijn veilig. Probeer het opnieuw. Blijft het misgaan, maak dan een foutrapport.',
   'error.ffmpeg_failed':
     'De video kon niet worden verwerkt. Misschien is het bestand beschadigd. Probeer een ander bestand.',
   'error.internal':

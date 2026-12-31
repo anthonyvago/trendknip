@@ -18,6 +18,7 @@ from . import ffmpeg
 #: Whisper resamples to 16 kHz mono internally; doing it once up front avoids
 #: repeating the work on every model invocation.
 AUDIO_SAMPLE_RATE = 16_000
+AUDIO_BYTES_PER_S = 2 * AUDIO_SAMPLE_RATE
 
 
 @dataclass
