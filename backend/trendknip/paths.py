@@ -16,6 +16,7 @@ Layout::
       logs/                rotating log files
       trendknip.db         SQLite database
       config.json          settings; secrets live in the OS keyring
+      speech_trials.json   whether the graphics chip of this Mac is better at speech
 """
 
 from __future__ import annotations

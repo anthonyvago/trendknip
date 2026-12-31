@@ -54,10 +54,14 @@ export function Transcription() {
         </Field>
       </Group>
       <Group title={t('settings.speech.speed')}>
-        {system?.accel === 'cuda' ? (
+        {system && system.accel !== 'cpu' ? (
           <Toggle
             label={t('settings.speech.gpu')}
-            help={t('settings.speech.gpu.help', { name: system.gpu_name ?? 'NVIDIA' })}
+            help={
+              system.accel === 'mps'
+                ? t('settings.speech.gpu.mac')
+                : t('settings.speech.gpu.help', { name: system.gpu_name ?? 'NVIDIA' })
+            }
             checked={whisper.use_gpu}
             onChange={(use_gpu) => save({ whisper: { use_gpu } })}
           />

@@ -305,6 +305,8 @@ const settings = {
   'settings.speech.speed': 'Snelheid',
   'settings.speech.gpu': 'Videokaart gebruiken',
   'settings.speech.gpu.help': 'Veel sneller. Gevonden: {name}.',
+  'settings.speech.gpu.mac':
+    'Experimenteel. Bij je eerste lange video probeert de app of de grafische chip van je Mac sneller is en dezelfde woorden hoort. Alleen dan gebruikt de app de chip.',
   'settings.speech.cpu':
     'De processor van je computer doet het werk. Alleen met een geschikte videokaart van NVIDIA kan het sneller.',
   'settings.speech.checking': 'Je computer wordt bekeken…',

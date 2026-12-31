@@ -80,25 +80,27 @@ class FakeEngine:
         return Transcript(words=self.words)
 
 
-def run(engine: FakeEngine, model: str = "tiny") -> tuple[Transcript, list[tuple[float, str]]]:
+def run(model: str = "tiny") -> tuple[Transcript, list[tuple[float, str]]]:
     seen: list = []
     transcript = transcribe.transcribe(
         Path("audio.wav"),
         WhisperSettings(model=model),
         on_progress=lambda fraction, detail: seen.append((fraction, detail)),
         cancelled=lambda: False,
-        engine=engine,
     )
     return transcript, seen
 
 
 class TestStage:
     @pytest.fixture(autouse=True)
-    def model(self, monkeypatch: pytest.MonkeyPatch) -> None:
+    def engine(self, monkeypatch: pytest.MonkeyPatch) -> FakeEngine:
+        engine = FakeEngine(Word("a", 0, 1))
         monkeypatch.setattr(models, "is_installed", lambda _: True)
+        monkeypatch.setattr(transcribe, "_engine", lambda _: engine)
+        return engine
 
     def test_progress_with_an_installed_model(self) -> None:
-        _, seen = run(FakeEngine(Word("a", 0, 1)))
+        _, seen = run()
         assert seen == [(0.0, None), (0.5, None)]
 
     def test_progress_includes_the_download(self, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -108,23 +110,24 @@ class TestStage:
 
         monkeypatch.setattr(models, "is_installed", lambda _: False)
         monkeypatch.setattr(models, "ensure", ensure)
-        _, seen = run(FakeEngine(Word("a", 0, 1)))
+        _, seen = run()
         assert seen == [(0.15, "model_download"), (0.3, None), (pytest.approx(0.65), None)]
 
-    def test_silence_is_reported(self) -> None:
+    def test_silence_is_reported(self, engine: FakeEngine) -> None:
+        engine.words = []
         with pytest.raises(JobError) as caught:
-            run(FakeEngine())
+            run()
         assert caught.value.code == "no_speech"
 
     @pytest.mark.parametrize("model", ["huge", "", "../../etc", "face_landmarker"])
     def test_unknown_models(self, model: str) -> None:
         with pytest.raises(JobError) as caught:
-            run(FakeEngine(), model)
+            run(model)
         assert caught.value.code == "model_missing"
 
-    def test_times_never_run_backwards(self) -> None:
-        engine = FakeEngine(Word("a", 1.0, 1.5), Word("b", 0.9, 0.8), Word("c", 2.0, 2.5))
-        transcript, _ = run(engine)
+    def test_times_never_run_backwards(self, engine: FakeEngine) -> None:
+        engine.words = [Word("a", 1.0, 1.5), Word("b", 0.9, 0.8), Word("c", 2.0, 2.5)]
+        transcript, _ = run()
         starts = [word.start for word in transcript.words]
         assert starts == sorted(starts)
         assert all(word.end >= word.start for word in transcript.words)
@@ -144,7 +147,7 @@ class TestProcessorFallback:
 
         gpu = GPUInfo(accel="cuda", supported_compute_types=frozenset({"float16", "int8"}))
         monkeypatch.setattr(system, "gpu", lambda: gpu)
-        monkeypatch.setattr(faster_whisper, "_run", fake_run)
+        monkeypatch.setattr(faster_whisper, "run", fake_run)
         return tried
 
     def _transcribe(self, **settings: bool) -> None:
@@ -171,7 +174,7 @@ class TestProcessorFallback:
             devices.append("cancelled")
             raise JobCancelled("stop")
 
-        monkeypatch.setattr(faster_whisper, "_run", cancelled)
+        monkeypatch.setattr(faster_whisper, "run", cancelled)
         with pytest.raises(JobCancelled):
             self._transcribe()
         assert devices == ["cancelled"]

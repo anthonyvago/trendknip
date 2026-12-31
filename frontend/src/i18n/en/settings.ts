@@ -301,6 +301,8 @@ const settings: Record<keyof typeof nl, string> = {
   'settings.speech.speed': 'Speed',
   'settings.speech.gpu': 'Use the graphics card',
   'settings.speech.gpu.help': 'Much faster. Found: {name}.',
+  'settings.speech.gpu.mac':
+    'Experimental. During your first long video, the app tries whether the graphics chip of your Mac is faster and hears the same words. Only then does it use the chip.',
   'settings.speech.cpu':
     'The processor of your computer does the work. Only a suitable NVIDIA graphics card makes it faster.',
   'settings.speech.checking': 'Looking at your computer…',

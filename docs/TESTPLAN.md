@@ -76,6 +76,7 @@ Do 1.13 and 1.14 last.
 | 2.10 | Use a file with spaces, accents, and an emoji in its name. Export to a folder with a space in its name. | That works. | `test_filenames.py` | | |
 | 2.11 | With NVIDIA only: compare an analysis with and without **Use the graphics card**. | Both work. With the graphics card it is faster. | No, only the fallback: `test_transcribe.py` | n/a | |
 | 2.12 | Export with **Export faster with the graphics card** on and off. | Both files play. | `test_export_render.py`, without a real graphics card | | |
+| 2.13 | On a Mac: analyse a video of more than 5 minutes with much speech. Then turn off **Use the graphics card** and analyse another video. | Both work, and the captions follow the speech equally well. The log says how the trial of the graphics chip ended. | `test_apple_gpu.py`, without the chip | | n/a |
 
 ## Phase 3: discover
 
