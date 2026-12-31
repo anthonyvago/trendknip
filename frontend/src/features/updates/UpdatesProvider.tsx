@@ -144,7 +144,9 @@ function AutomaticUpdates({ settings, updates }: { settings: Settings; updates: 
 
 function useAutomaticYtdlp(autoCheck: boolean, autoUpdate: boolean, hours: number) {
   const queries = useQueryClient()
-  const { data: ytdlp, dataUpdatedAt } = useYtdlp(autoCheck)
+  const { data: ytdlp } = useYtdlp(autoCheck)
+  // A check that finds nothing new still has to lead to the next step.
+  const [actions, setActions] = useState(0)
   const lastCheck = useRef<number | null>(null)
   const attempted = useRef<string | null>(null)
 
@@ -155,6 +157,7 @@ function useAutomaticYtdlp(autoCheck: boolean, autoUpdate: boolean, hours: numbe
       runYtdlp(action)
         .catch(() => undefined)
         .then(() => queries.invalidateQueries({ queryKey: YTDLP }))
+        .then(() => setActions((count) => count + 1))
 
     // PyPI gets at most one automatic question a day, also when the app starts more often
     // (docs/PRIVACY.md). After a failed check there is no time, only our own attempt.
@@ -174,6 +177,5 @@ function useAutomaticYtdlp(autoCheck: boolean, autoUpdate: boolean, hours: numbe
         return run('update')
       })
       .catch(() => undefined)
-    // `dataUpdatedAt`: a check that finds nothing new still has to lead to the next step.
-  }, [autoCheck, autoUpdate, ytdlp, dataUpdatedAt, queries, hours])
+  }, [autoCheck, autoUpdate, ytdlp, actions, queries, hours])
 }
