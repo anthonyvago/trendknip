@@ -36,7 +36,7 @@ Updated with every phase. The build plan is in [SPECIFICATION.md, chapter 14](..
 - Tauri starts the Python backend with a new session token, watches it, and cleans up all processes when the app closes
 - Secured local server as in chapter 13.1
 - Updater that checks the signature and the version number
-- Bundled Python and FFmpeg with fixed versions and hash checks. About 370 MB compressed on Linux.
+- Bundled Python and FFmpeg with fixed versions and hash checks. Compressed about 290 MB for Windows and 210 MB for macOS, measured on Linux with the files for those systems `[inference]`. The limit is 500 MB.
 - Build scripts, installation tests, and the workflow `Desktop installers`
 
 **Tested on Linux:** starting, quitting, a hard stop, finding and downloading an update, and refusing a forged update. The Windows installer was checked under Wine with empty test files.
