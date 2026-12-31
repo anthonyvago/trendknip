@@ -130,7 +130,10 @@ class TestRun:
         assert error.disk_full
 
     def test_a_long_filtergraph_is_no_problem(self, video: Path, tmp_path: Path) -> None:
-        graph = "[0:v]" + ",".join(["null"] * 10_000) + "[out]"
+        # Longer than a command on Windows can be. Not with thousands of filters in a row:
+        # FFmpeg visits those one inside the other, and on macOS its stack is too small.
+        graph = "[0:v]" + ",".join(f"null@{'x' * 100}{i}" for i in range(400)) + "[out]"
+        assert len(graph) > 40_000
 
         args = ffmpeg.graph_args(graph, tmp_path / "graph.txt")
         ffmpeg.run(["-i", str(video), *args, "-map", "[out]", "-frames:v", "1", "-f", "null", "-"])

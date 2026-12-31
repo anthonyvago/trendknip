@@ -5,6 +5,7 @@ from __future__ import annotations
 import errno
 import os
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -668,6 +669,8 @@ def test_a_listed_encoder_that_does_not_work_is_not_used(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     encoders.hardware_encoder.cache_clear()
+    # A Mac only has one hardware encoder, so nothing to choose from.
+    monkeypatch.setattr(encoders, "sys", SimpleNamespace(platform="linux"))
     monkeypatch.setattr(encoders, "_NVENC", encoders.Encoder("no_such_encoder", ()))
     monkeypatch.setattr(encoders, "_QSV", encoders.Encoder("libx264", ("-crf", "{q}")))
     try:

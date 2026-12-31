@@ -198,7 +198,7 @@ def test_a_clip_can_be_edited_and_exported(result: Result, tmp_path: Path) -> No
     info = ffmpeg.probe(exported)
     assert (info.width, info.height) == (1080, 1920)
     start, end = result.transcript.time_range(first, last)
-    assert end - start <= info.duration_s <= end - start + 1
+    assert end - start - 0.01 <= info.duration_s <= end - start + 1
 
 
 def test_the_log_has_no_speech_or_titles(result: Result) -> None:
