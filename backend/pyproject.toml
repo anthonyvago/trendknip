@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "trendknip"
-version = "0.1.0"
+version = "0.1.1"
 description = "Backend of TrendKnip: trending videos in, captioned vertical clips out."
 license = "MIT"
 # Python stays on 3.12: the base code requires <3.13 (SPECIFICATION.md, 5.2).
