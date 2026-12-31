@@ -8,7 +8,7 @@ export function contributionText(
   rights: Source['rights'] | undefined,
   { t, language }: Pick<ReturnType<typeof useI18n>, 't' | 'language'>,
 ): string | null {
-  if (!rights?.contribution || rights.basis === 'own') return null
+  if (!rights?.contribution || rights.basis === 'own' || rights.basis === 'made') return null
   return new Intl.ListFormat(language).format(
     rights.contribution.map((item) => t(`rights.contribution.${item}.short`)),
   )

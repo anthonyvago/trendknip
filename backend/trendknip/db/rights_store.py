@@ -10,7 +10,8 @@ from typing import Literal
 from . import connection, store
 from .models import Source, utcnow
 
-Basis = Literal["own", "permission", "creative_commons"]
+#: "made": by TrendKnip itself. The user never chooses that one.
+Basis = Literal["own", "permission", "creative_commons", "made"]
 Contribution = Literal["voice", "intro", "own_material"]
 
 

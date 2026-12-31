@@ -1,0 +1,138 @@
+"""Videos from a prompt."""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+from typing import Any
+
+from ..create.model import Cost, Creation, Options, Plan, Story, Video
+from . import connection
+
+_VIDEO_FIELDS = {
+    *("status", "step", "step_done", "step_of", "error_code", "outdated", "clip_id", "position"),
+}
+
+
+def add(creation: Creation) -> Creation:
+    with connection() as conn:
+        conn.execute(
+            "INSERT INTO creations (id, prompt, plan_json, options_json, status, created_at)"
+            " VALUES (?, ?, ?, ?, ?, ?)",
+            (
+                creation.id,
+                creation.prompt,
+                creation.plan.model_dump_json(),
+                creation.options.model_dump_json(),
+                creation.status,
+                creation.created_at,
+            ),
+        )
+        for video in creation.videos:
+            _add_video(conn, video)
+    return creation
+
+
+def add_video(video: Video) -> Video:
+    with connection() as conn:
+        _add_video(conn, video)
+    return video
+
+
+def _add_video(conn: sqlite3.Connection, video: Video) -> None:
+    conn.execute(
+        "INSERT INTO creation_videos (id, creation_id, position, status, story_json)"
+        " VALUES (?, ?, ?, ?, ?)",
+        (video.id, video.creation_id, video.position, video.status, _story(video.story)),
+    )
+
+
+def _story(story: Story | None) -> str | None:
+    return story.model_dump_json() if story else None
+
+
+def get(creation_id: str) -> Creation | None:
+    with connection() as conn:
+        row = conn.execute("SELECT * FROM creations WHERE id = ?", (creation_id,)).fetchone()
+        return _creation(conn, row) if row else None
+
+
+def list_all() -> list[Creation]:
+    """The newest first."""
+    with connection() as conn:
+        rows = conn.execute("SELECT * FROM creations ORDER BY created_at DESC, rowid DESC")
+        return [_creation(conn, row) for row in rows.fetchall()]
+
+
+def list_ids() -> set[str]:
+    with connection() as conn:
+        return {row[0] for row in conn.execute("SELECT id FROM creations")}
+
+
+def _creation(conn: sqlite3.Connection, row: sqlite3.Row) -> Creation:
+    videos = conn.execute(
+        "SELECT * FROM creation_videos WHERE creation_id = ? ORDER BY position", (row["id"],)
+    )
+    return Creation(
+        id=row["id"],
+        prompt=row["prompt"],
+        plan=Plan.model_validate_json(row["plan_json"]),
+        options=Options.model_validate_json(row["options_json"]),
+        status=row["status"],
+        cost=Cost.model_validate_json(row["cost_json"]) if row["cost_json"] else None,
+        cost_accepted=bool(row["cost_accepted"]),
+        job_id=row["job_id"],
+        created_at=row["created_at"],
+        videos=[_video(video) for video in videos],
+    )
+
+
+def _video(row: sqlite3.Row) -> Video:
+    values: dict[str, Any] = {key: row[key] for key in row.keys() if key != "story_json"}  # noqa: SIM118
+    story = json.loads(row["story_json"]) if row["story_json"] else None
+    return Video.model_validate({**values, "outdated": bool(row["outdated"]), "story": story})
+
+
+def get_video(video_id: str) -> Video | None:
+    with connection() as conn:
+        row = conn.execute("SELECT * FROM creation_videos WHERE id = ?", (video_id,)).fetchone()
+    return _video(row) if row else None
+
+
+def update(creation_id: str, **fields: Any) -> None:
+    """Change ``status``, ``cost``, ``cost_accepted``, ``job_id``, or ``options``."""
+    values = {
+        "status": lambda value: value,
+        "job_id": lambda value: value,
+        "cost_accepted": int,
+        "cost": lambda value: value.model_dump_json() if value else None,
+        "options": lambda value: value.model_dump_json(),
+    }
+    columns = {"cost": "cost_json", "options": "options_json"}
+    names = [columns.get(name, name) for name in fields]
+    with connection() as conn:
+        conn.execute(
+            f"UPDATE creations SET {', '.join(f'{n} = ?' for n in names)} WHERE id = ?",  # noqa: S608
+            (*(values[name](value) for name, value in fields.items()), creation_id),
+        )
+
+
+def update_video(video_id: str, *, story: Story | None = None, **fields: Any) -> None:
+    """Change what is given. A story is never taken away, only replaced."""
+    if unknown := fields.keys() - _VIDEO_FIELDS:
+        raise ValueError(f"Unknown fields: {', '.join(sorted(unknown))}")
+    if story is not None:
+        fields["story_json"] = _story(story)
+    if not fields:
+        return
+    names = ", ".join(f"{name} = ?" for name in fields)
+    with connection() as conn:
+        conn.execute(
+            f"UPDATE creation_videos SET {names} WHERE id = ?",  # noqa: S608 - names checked
+            (*fields.values(), video_id),
+        )
+
+
+def delete(creation_id: str) -> None:
+    with connection() as conn:
+        conn.execute("DELETE FROM creations WHERE id = ?", (creation_id,))

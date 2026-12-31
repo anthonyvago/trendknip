@@ -26,7 +26,9 @@ export function FileStep({
   const returnState = useReturnState()
   const fetchingIsOff =
     source.url !== null && imports && !(imports.youtube_enabled && imports.youtube_consent_at)
-  const basis = source.rights?.basis ?? 'own'
+  const chosen = source.rights?.basis ?? 'own'
+  // A video that the app made is not asked for a file.
+  const basis = chosen === 'made' ? 'own' : chosen
 
   return (
     <div className="grid grid-cols-1 gap-4 text-sm">

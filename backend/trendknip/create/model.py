@@ -1,0 +1,142 @@
+"""What a creation consists of. The shapes are explained in docs/API.md."""
+
+from __future__ import annotations
+
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from ..db.models import new_id, utcnow
+
+Language = Literal["en", "nl"]
+CreationStatus = Literal["working", "asks", "done", "cancelled"]
+VideoStatus = Literal["waiting", "working", "needs_voice", "done", "failed", "cancelled"]
+Step = Literal["", "story", "voice", "pictures", "video"]
+
+MAX_VIDEOS = 10
+MIN_SECONDS, MAX_SECONDS = 15, 90
+DEFAULT_SECONDS = 35
+MAX_SCENES = 20
+MAX_SCENE_TEXT = 300
+MAX_PROMPT = 2000
+
+#: The source of pictures that always works.
+DRAWN = "drawn"
+
+
+class Part(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class Plan(Part):
+    """What the app understood of a prompt."""
+
+    subject: str = Field(max_length=MAX_PROMPT)
+    count: int = Field(default=1, ge=1, le=MAX_VIDEOS)
+    seconds: int = Field(default=DEFAULT_SECONDS, ge=MIN_SECONDS, le=MAX_SECONDS)
+    language: Language = "en"
+    different: bool = True
+    #: What the prompt itself named. The rest is a default.
+    said: list[Literal["count", "seconds", "language"]] = []
+
+
+class ComputerVoice(Part):
+    kind: Literal["computer"] = "computer"
+    #: Empty for the first voice of the language.
+    id: str = Field(default="", max_length=100)
+    speed: float = Field(default=1.0, ge=0.8, le=1.3)
+
+
+class OwnVoice(Part):
+    kind: Literal["own"]
+
+
+class Options(Part):
+    voice: ComputerVoice | OwnVoice = Field(default_factory=ComputerVoice, discriminator="kind")
+    #: Sources that may be used, the most wanted first.
+    pictures: list[str] = Field(default=[DRAWN], max_length=10)
+    sound: Literal["none", "soft"] = "none"
+
+
+class Picture(Part):
+    #: Which source gave it, and what that source knows it by.
+    source: str = Field(max_length=40)
+    ref: str = Field(max_length=500)
+    kind: Literal["image", "video"]
+    #: For a video: where the used part starts.
+    from_s: float = Field(default=0.0, ge=0)
+    #: Maker and link, when the terms of the source ask for it.
+    credit: str = Field(default="", max_length=500)
+    #: By the user, so it stays when the story changes.
+    chosen: bool = False
+    #: Name of the file in the folder of the video, once it is there.
+    file: str = ""
+
+
+class Scene(Part):
+    id: str = Field(default_factory=new_id)
+    #: What is said.
+    text: str = Field(min_length=1, max_length=MAX_SCENE_TEXT)
+    #: What the picture should show, in English.
+    wish: str = Field(default="", max_length=300)
+    picture: Picture | None = None
+    #: In the finished video.
+    start_s: float | None = None
+    end_s: float | None = None
+
+
+class Story(Part):
+    title: str = ""
+    description: str = ""
+    hashtags: list[str] = []
+    #: What the app compares the videos of one prompt by.
+    hero: str = ""
+    place: str = ""
+    ending: str = ""
+    scenes: list[Scene] = Field(min_length=1, max_length=MAX_SCENES)
+
+    @property
+    def text(self) -> str:
+        return " ".join(scene.text for scene in self.scenes)
+
+
+class CostItem(Part):
+    source: str
+    count: int
+    amount: float
+
+
+class Cost(Part):
+    currency: str
+    amount: float
+    #: False when it is an estimate.
+    exact: bool = False
+    items: list[CostItem] = []
+
+
+class Video(BaseModel):
+    id: str = Field(default_factory=new_id)
+    creation_id: str
+    position: int
+    status: VideoStatus = "waiting"
+    step: Step = ""
+    step_done: int = 0
+    step_of: int = 0
+    error_code: str | None = None
+    #: Changed since it was made.
+    outdated: bool = False
+    story: Story | None = None
+    clip_id: str | None = None
+
+
+class Creation(BaseModel):
+    id: str = Field(default_factory=new_id)
+    prompt: str
+    plan: Plan
+    options: Options = Field(default_factory=Options)
+    status: CreationStatus = "working"
+    cost: Cost | None = None
+    cost_accepted: bool = False
+    job_id: str | None = None
+    created_at: str = Field(default_factory=utcnow)
+    videos: list[Video] = []
