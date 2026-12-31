@@ -88,13 +88,13 @@ const errors = {
   'error.job_active':
     'Deze analyse loopt nog. Wacht tot die klaar is, of stop die eerst.',
   'error.busy':
-    'Dit is nu in gebruik. Wacht tot de analyse klaar is en probeer het opnieuw.',
+    'Dit wordt nu gebruikt, door een analyse of een update. Wacht even en probeer het opnieuw.',
   'error.rights_required': 'Kies eerst welk recht je hebt om deze video te gebruiken.',
   'error.file_required': 'Er is nog geen bestand bij deze video. Kies een bestand op je computer.',
   'error.confirm_large': 'Dit is een grote video. Bevestig dat je hem wilt ophalen.',
   'error.note_required': 'Vul in waaruit de toestemming van de maker blijkt.',
   'error.license_not_cc':
-    'YouTube meldt voor deze video geen Creative Commons-licentie. Kies een ander recht.',
+    'De website meldt voor deze video geen Creative Commons-licentie. Kies een ander recht.',
   'error.file_present': 'Er is al een bestand bij deze video.',
   'error.file_mismatch':
     'Dit bestand heeft een andere lengte dan de video waar je clips uit komen. Kies het oorspronkelijke bestand.',
@@ -178,6 +178,26 @@ const errors = {
     'Opslaan op deze plek lukt niet. Kies een andere map of maak ruimte vrij.',
   'error.faces_unavailable':
     'De app kan nu geen gezichten zoeken, dus het kader staat in het midden. Controleer je internetverbinding en open de clip opnieuw, of kies zelf een kader.',
+
+  // Links
+  'error.module_off':
+    'De importmodule staat uit. Zet hem aan, of kies een bestand op je computer.',
+  'error.bad_link':
+    'Dit is geen link naar een video op internet. Kopieer het hele adres uit de browser. Het begint met https://.',
+  'error.link_not_supported':
+    'De app kan op deze pagina geen video vinden. Controleer de link, of kies een bestand op je computer.',
+  'error.link_is_playlist':
+    'Deze link hoort bij een lijst of kanaal. Open één video en kopieer die link.',
+  'error.link_busy':
+    'Er wordt al een andere link opgezocht. Wacht even en probeer het opnieuw.',
+  'error.site_unreachable':
+    'Deze website is niet bereikbaar. Controleer de link en je internetverbinding.',
+  'error.license_changed':
+    'De website noemt nu een andere licentie dan toen je de link opzocht. Kies opnieuw welk recht je hebt.',
+  'error.link_expired':
+    'Dit is te lang geleden opgezocht. Kies “Andere link gebruiken” en zoek de video opnieuw op.',
+  'error.site_refused':
+    'Deze website geeft de video niet vrij. Kies een bestand op je computer.',
 }
 
 export default errors

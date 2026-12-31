@@ -24,6 +24,7 @@ router = APIRouter(prefix="/api", tags=["rights"])
 
 STATUS = {
     "video_not_found": 404,
+    "link_expired": 404,
     "rights_required": 409,
     "file_required": 409,
     "confirm_large": 409,
@@ -42,7 +43,7 @@ class RightsIn(ChoiceIn):
     attribution: str | None = Field(default=None, max_length=1000)
 
 
-def _refused(error: rights.RightsError):
+def refused(error: rights.RightsError):
     return api_error(STATUS[error.code], error.code, str(error), **error.details)
 
 
@@ -68,7 +69,7 @@ def job_start(source_id: str, *, confirm_large: bool = False) -> Iterator[Source
         try:
             rights.check_start(source, confirm_large=confirm_large)
         except rights.RightsError as exc:
-            raise _refused(exc) from exc
+            raise refused(exc) from exc
         yield source
 
 
@@ -80,7 +81,7 @@ async def put_rights(source_id: str, payload: RightsIn) -> SourceOut:
             rights.choose, source, payload.basis, payload.note, payload.attribution
         )
     except rights.RightsError as exc:
-        raise _refused(exc) from exc
+        raise refused(exc) from exc
     return SourceOut.of(source)
 
 
@@ -91,7 +92,7 @@ async def source_for_video(video_id: str, payload: ChoiceIn) -> SourceOut:
             rights.source_for_video, video_id, payload.basis, payload.note
         )
     except rights.RightsError as exc:
-        raise _refused(exc) from exc
+        raise refused(exc) from exc
     return SourceOut.of(source)
 
 
@@ -100,7 +101,7 @@ async def estimate_video(video_id: str) -> rights.Estimate:
     try:
         return await asyncio.to_thread(rights.estimate_video, video_id)
     except rights.RightsError as exc:
-        raise _refused(exc) from exc
+        raise refused(exc) from exc
 
 
 @router.get("/sources/{source_id}/import-estimate")

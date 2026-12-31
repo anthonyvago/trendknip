@@ -17,7 +17,7 @@ from dataclasses import dataclass, field, fields
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
-from . import connection, empty_log, rights_store, schema
+from . import connection, empty_log, links_store, rights_store, schema
 from .migrations import clips, discover
 
 #: YouTube API Services Developer Policies, III.E.4.d.
@@ -285,7 +285,10 @@ def _fresh(now: datetime) -> tuple[str, dict[str, str]]:
 
 
 def cleanup(now: datetime) -> None:
-    """Delete everything from YouTube that was not refreshed in the last 30 days."""
+    """Delete everything from YouTube that was not refreshed in the last 30 days.
+
+    What other websites told about a pasted link gets the same care.
+    """
     fresh, limits = _fresh(now)
     limits["lists"] = stamp(now - KEEP_LISTS)
     with connection() as conn:
@@ -316,6 +319,7 @@ def cleanup(now: datetime) -> None:
             """,
             limits,
         )
+    links_store.forget_old(now)
     rights_store.follow_feed()
     if conn.total_changes != before:
         empty_log()
@@ -337,6 +341,7 @@ def delete_all(now: datetime) -> None:
     with connection() as conn:
         for statement in _DELETE_ALL:
             conn.execute(statement)
+        conn.execute("DELETE FROM links WHERE video_id IS NOT NULL")
         conn.execute(
             "UPDATE feed_sources SET last_synced_at = NULL, last_error = NULL, last_attempt_at = ?",
             (stamp(now),),

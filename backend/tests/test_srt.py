@@ -55,7 +55,7 @@ def test_no_file_takes_long(tmp_path: Path, filler: str) -> None:
     """These took from seconds to an hour, and the whole backend stood still."""
     file = tmp_path / "slow.srt"
     head = f"1\n{TIMES}\nHallo "
-    file.write_text(head + filler * ((srt.MAX_BYTES - len(head)) // len(filler)))
+    file.write_text(head + filler * ((srt.MAX_BYTES - len(head)) // len(filler)), newline="\n")
 
     started = time.process_time()
     transcribe.load_subtitles(file)

@@ -3,6 +3,8 @@
 mod backend;
 mod process_tree;
 mod tray;
+#[cfg(feature = "update-test")]
+mod update_test;
 mod updates;
 
 use backend::{Backend, Status};
@@ -74,8 +76,9 @@ fn may_navigate(url: &Url, dev_server: Option<&Url>) -> bool {
     is_interface(url, dev_server) || (!cfg!(windows) && is_player_frame(url))
 }
 
-/// The window from tauri.conf.json. Nothing can replace the interface in it. Links in the YouTube player ask for a new window;
-/// those open in the browser of the user, and nothing else does.
+/// The window from tauri.conf.json. Nothing can replace the interface in it. Links in the
+/// YouTube player ask for a new window; those open in the browser of the user, and
+/// nothing else does.
 fn create_main_window(app: &AppHandle) -> tauri::Result<()> {
     let config = app.config();
     let dev_server = config.build.dev_url.clone().filter(|_| tauri::is_dev());
@@ -125,6 +128,8 @@ pub fn run() {
         ])
         .setup(|app| {
             create_main_window(app.handle())?;
+            #[cfg(feature = "update-test")]
+            update_test::start(app.handle());
             let handle = app.handle().clone();
             // In the background, so the window is there at once.
             std::thread::spawn(move || handle.state::<Backend>().start(&handle));

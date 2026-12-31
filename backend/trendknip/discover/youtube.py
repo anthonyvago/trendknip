@@ -21,6 +21,7 @@ import httpx
 
 from ..config import DEFAULT_ADDRESSES
 from ..db.feed_store import Bucket, VideoDetails, stamp
+from ..pipeline.captions import clean_text
 from .planning import Budget
 
 log = logging.getLogger(__name__)
@@ -135,9 +136,10 @@ def _thumbnail(thumbnails: Any) -> str:
 
 
 def _text(value: Any) -> str:
-    if not isinstance(value, str) or not value.strip():
+    text = clean_text(value) if isinstance(value, str) else ""
+    if not text:
         raise ValueError("text is missing")
-    return value.strip()
+    return text
 
 
 def _matching(pattern: re.Pattern[str], value: Any) -> str:

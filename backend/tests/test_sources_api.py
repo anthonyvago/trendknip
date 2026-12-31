@@ -148,6 +148,8 @@ class TestImport:
     ) -> None:
         usage = type("Usage", (), {"free": files.RESERVE_BYTES})
         monkeypatch.setattr(files.shutil, "disk_usage", lambda _: usage)
+        # On a Mac a copy on the same disk takes no space.
+        monkeypatch.setattr(files, "_clone", lambda *_: False)
 
         response = import_path(client, video)
 
@@ -182,6 +184,7 @@ class TestImport:
     ) -> None:
         growing = tmp_path / "growing.mp4"
         growing.write_bytes(b"x" * 10)
+        monkeypatch.setattr(files, "_clone", lambda *_: False)
         monkeypatch.setattr(files, "CHUNK_BYTES", 4)
         monkeypatch.setattr(files, "check_space", lambda *_: None)
         seen: list[float] = []

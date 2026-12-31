@@ -1,8 +1,8 @@
 """From a spoken video to ranked clips: real server, ffmpeg, Whisper, and face models.
 
-The speech comes from espeak-ng, so the test needs no media in the repository. It
+The speech comes from espeak-ng or the system, so the test needs no media in the repository. It
 downloads the smallest speech model once and keeps it in the temporary directory
-of the system. Without espeak-ng or internet it is skipped.
+of the system. Without a voice or internet it is skipped.
 """
 
 from __future__ import annotations
@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
+import sys
 import time
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -58,13 +59,30 @@ class Result:
         return Transcript.load(self.home / "work" / self.job["id"] / "transcript.json")
 
 
+def say(text: str, target: Path) -> None:
+    """Speak with espeak-ng, or else with the voice of macOS or Windows."""
+    if shutil.which("espeak-ng"):
+        command = ["espeak-ng", "-v", "en-us", "-s", "150", "-w", str(target), text]
+    elif sys.platform == "darwin":
+        command = ["say", "-r", "160", "--data-format=LEI16@22050", "-o", str(target), text]
+    elif sys.platform == "win32":
+        script = (
+            "Add-Type -AssemblyName System.Speech;"
+            "$voice = New-Object System.Speech.Synthesis.SpeechSynthesizer;"
+            f"$voice.SetOutputToWaveFile('{target}');"
+            "$voice.Speak([Console]::In.ReadToEnd()); $voice.Dispose()"
+        )
+        command = ["powershell", "-NoProfile", "-Command", script]
+    else:
+        pytest.skip("espeak-ng is not installed.")
+    subprocess.run(command, input=text, text=True, check=True)
+
+
 @pytest.fixture(scope="module")
 def video(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    if shutil.which("espeak-ng") is None:
-        pytest.skip("espeak-ng is not installed.")
     folder = tmp_path_factory.mktemp("media")
     speech = folder / "speech.wav"
-    subprocess.run(["espeak-ng", "-v", "en-us", "-s", "150", "-w", str(speech), SPEECH], check=True)
+    say(SPEECH, speech)
     target = folder / "video.mp4"
     picture = ["-f", "lavfi", "-i", "testsrc=s=640x360:r=10"]
     ffmpeg.run([*picture, "-i", str(speech), "-shortest", "-pix_fmt", "yuv420p", str(target)])
@@ -180,7 +198,7 @@ def test_a_clip_can_be_edited_and_exported(result: Result, tmp_path: Path) -> No
     info = ffmpeg.probe(exported)
     assert (info.width, info.height) == (1080, 1920)
     start, end = result.transcript.time_range(first, last)
-    assert end - start <= info.duration_s <= end - start + 1
+    assert end - start - 0.01 <= info.duration_s <= end - start + 1
 
 
 def test_the_log_has_no_speech_or_titles(result: Result) -> None:

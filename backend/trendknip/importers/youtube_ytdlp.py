@@ -1,4 +1,4 @@
-"""Optional import of a YouTube video with yt-dlp (SPECIFICATION.md, 7.2).
+"""Optional import of a video with yt-dlp, from YouTube or a pasted link (SPECIFICATION.md, 7.2).
 
 This conflicts with the terms of YouTube (3.1), so it is off by default and needs
 a rights choice per video. When YouTube refuses, the download ends after that one
@@ -15,20 +15,19 @@ from dataclasses import replace
 from pathlib import Path
 
 from .. import paths, rights
-from ..db import rights_store
+from ..db import links_store, rights_store
 from ..db.models import Source
 from ..errors import JobError, is_disk_full
-from ..pipeline import ffmpeg
 
 # As a module: it needs this package itself.
 from ..updates import ytdlp as versions
 from .base import ImportFailed, ImportRequest, ProgressFn
+from .files import ACCEPTED_SUFFIXES, check_media
 from .ytdlp_engine import WorkerError, in_use, run_worker
 from .ytdlp_worker import OUTPUT_NAME
 
 log = logging.getLogger(__name__)
 
-FILE_NAME = f"{OUTPUT_NAME}.mp4"
 PARTIAL_FOLDER = ".download"
 
 #: How often a download looks whether an update of yt-dlp is done.
@@ -39,12 +38,12 @@ class YoutubeImport:
     id = "youtube_ytdlp"
 
     def can_handle(self, request: ImportRequest) -> bool:
-        return request.path is None and bool(request.source and request.source.video_id)
+        return request.path is None and bool(request.source and request.source.url)
 
     async def run(self, request: ImportRequest, progress: ProgressFn) -> Source:
         """Download the video. Cancelling this task stops it and removes partial files."""
         source = request.source
-        assert source and source.video_id
+        assert source and source.url
         # Also checked when a job is created, but a job can start again after a restart.
         await asyncio.to_thread(rights.check_download, source)
 
@@ -53,7 +52,7 @@ class YoutubeImport:
         try:
             # The user can have turned the module off in the meantime.
             await asyncio.to_thread(rights.check_download, source)
-            return await _download(source, source.video_id, progress)
+            return await _download(source, source.url, progress)
         except JobError:
             raise
         except Exception as exc:
@@ -66,7 +65,7 @@ class YoutubeImport:
             in_use.release()
 
 
-async def _download(source: Source, video_id: str, progress: ProgressFn) -> Source:
+async def _download(source: Source, url: str, progress: ProgressFn) -> Source:
     folder = paths.source_media_dir(source.id)
     partial = folder / PARTIAL_FOLDER
     shutil.rmtree(partial, ignore_errors=True)
@@ -77,30 +76,44 @@ async def _download(source: Source, video_id: str, progress: ProgressFn) -> Sour
             partial,
             library=await asyncio.to_thread(versions.library),
             on_progress=progress,
-            url=rights.video_url(video_id),
-            video_id=video_id,
+            url=url,
+            website=source.video_id is None,
+            video_id=source.video_id,
             large_bytes=rights.LARGE_BYTES,
             large_duration_s=rights.LARGE_DURATION_S,
             confirmed_large=rights_store.is_large_confirmed(source.id),
+            creative_commons=rights.depends_on_website_licence(source),
         )
-        return _accept(source, partial / FILE_NAME, folder / FILE_NAME)
+        return _accept(source, partial, folder)
     except WorkerError as exc:
         # Not its text, which can name the video or its maker.
         log.warning("yt-dlp stopped with %s.", exc.code)
+        if exc.size:
+            links_store.set_size(url, exc.size)
         raise ImportFailed(exc.code, "yt-dlp could not get the video.") from exc
+    except TimeoutError as exc:
+        raise ImportFailed("download_failed", "The website took too long.") from exc
     finally:
         shutil.rmtree(partial, ignore_errors=True)
 
 
-def _accept(source: Source, downloaded: Path, target: Path) -> Source:
-    """Check the result with ffprobe before it counts as the file of the source."""
+def _accept(source: Source, partial: Path, folder: Path) -> Source:
+    """Check the result like a file of the user before it counts as the file of the source."""
+    found = [
+        file
+        for file in partial.iterdir()
+        if file.stem == OUTPUT_NAME and file.suffix in ACCEPTED_SUFFIXES
+    ]
+    if len(found) != 1:
+        raise ImportFailed("download_failed", "There is no complete file.")
     try:
-        info = ffmpeg.probe(downloaded)
-    except ffmpeg.FFmpegError as exc:
-        raise ImportFailed("download_failed", "The download is not readable.") from exc
-    if not (info.has_video and info.has_audio and info.duration_s > 0):
-        raise ImportFailed("download_failed", "The download has no picture or no sound.")
-    os.replace(downloaded, target)
+        info = check_media(found[0])
+    except ImportFailed as exc:
+        if exc.code == "unreadable_media":
+            raise ImportFailed("download_failed", "The download is not readable.") from exc
+        raise
+    target = folder / found[0].name
+    os.replace(found[0], target)
     return replace(
         source,
         path=str(target),
@@ -111,8 +124,8 @@ def _accept(source: Source, downloaded: Path, target: Path) -> Source:
         width=info.width,
         height=info.height,
         fps=info.fps,
-        has_audio=True,
-        has_video=True,
+        has_audio=info.has_audio,
+        has_video=info.has_video,
     )
 
 

@@ -145,9 +145,9 @@ def test_full_disk(service: Use, monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_cancel_keeps_what_was_received(service: Use) -> None:
     service(slowly)
-    started = time.monotonic()
+    received = models.MODELS["test"].partial_folder / "model.bin"
     with pytest.raises(JobCancelled):
-        models.ensure("test", cancelled=lambda: time.monotonic() - started > 0.5)
+        models.ensure("test", cancelled=lambda: received.is_file() and received.stat().st_size > 0)
     download = models.current_download("test")
     if download is not None:
         assert download.finished.wait(2)

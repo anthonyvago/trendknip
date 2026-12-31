@@ -130,6 +130,8 @@ Updated with every phase. The build plan is in [SPECIFICATION.md, chapter 14](..
 - Overview of decisions and of what must happen before a public release
 - Licence texts of all bundled packages in the installer
 - An older version says what to do when a newer one has changed the data
+- Updates from the releases of this repository. A release is made as a draft, and publishing it offers it to the installed apps.
+- A test in which the installed app updates itself, for Linux in CI and for macOS and Windows by hand
 - A test that checks whether every bold text in the manual and the test plan is literally in the app
 
 **Not done yet**
@@ -138,11 +140,21 @@ Updated with every phase. The build plan is in [SPECIFICATION.md, chapter 14](..
 
 **Not tested:** macOS and Windows. Nobody has followed the manual on a real computer yet, and no lawyer has read the privacy policy.
 
+## After version 0.1: your own link, and updates
+
+**Done**
+
+- **Paste a link** in Projects and Discover: a YouTube link or a link to a video on another website. The choice of rights stays mandatory, and the app does not get around logins, age checks, or protection.
+- Updating from within the app, from the public releases of this repository. A published release is offered to installed apps by itself.
+- The installers were built and tested on real Windows and macOS computers of GitHub: install, start, quit, crash, replace, and remove. All backend tests run there too.
+
+**Not tested:** a real YouTube link, most other websites, and a real release with the key of the owner.
+
 ## What the owner has to do
 
 **Now**
 
-- [ ] Have the installers built: **Actions**, **Desktop installers**, **Run workflow**. Run `windows` first and then `macos`: Windows is cheaper and has the most that is still unknown. This costs credit, see [BUILDING.md](BUILDING.md#costs).
+- [ ] Have the installers built: **Actions**, **Desktop installers**, **Run workflow**. This is free, see [BUILDING.md](BUILDING.md#having-installers-built).
 
 **Testing on a Mac and a Windows PC**
 
@@ -156,7 +168,8 @@ Updated with every phase. The build plan is in [SPECIFICATION.md, chapter 14](..
 
 **Before the first release**
 
-- [ ] Make the key pair for updates and choose a public place for releases, see [BUILDING.md](BUILDING.md#set-up-once)
+- [ ] Run the workflow with `update test` for both systems. Both have to be green.
+- [ ] Make the key for updates and give it to GitHub, see [BUILDING.md](BUILDING.md#the-key-for-updates)
 - [ ] Test an update from within the app, from one version to the next
 
 **Only if others get the app**

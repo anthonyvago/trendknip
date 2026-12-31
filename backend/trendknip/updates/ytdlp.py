@@ -33,7 +33,7 @@ import httpx
 from .. import files, paths
 from ..db import store
 from ..db.models import utcnow
-from ..importers.ytdlp_engine import WorkerError, in_use, run_worker
+from ..importers.ytdlp_engine import WorkerError, in_use, looking_up, run_worker
 
 log = logging.getLogger(__name__)
 
@@ -201,9 +201,7 @@ def start(action: Action) -> None:
             raise UpdateFailed("busy", "Another update action is running.")
         if action == "rollback" and status()["previous"] is None:
             raise UpdateFailed("no_previous_version", "There is no previous version.")
-        if action != "check" and (
-            store.list_jobs(status="running") or not in_use.acquire(blocking=False)
-        ):
+        if action != "check" and (store.list_jobs(status="running") or not _claim()):
             raise UpdateFailed("busy", "A video is being processed.")
         _activity = "checking" if action == "check" else "installing"
 
@@ -238,8 +236,19 @@ def _run(action: Action) -> None:
         _unsaved_error = _code_for(exc)
     finally:
         if action != "check":
+            looking_up.release()
             in_use.release()
         _activity = "idle"
+
+
+def _claim() -> bool:
+    """Make sure nothing uses yt-dlp until this action ends."""
+    if not in_use.acquire(blocking=False):
+        return False
+    if not looking_up.acquire(blocking=False):
+        in_use.release()
+        return False
+    return True
 
 
 def _code_for(error: Exception) -> str:

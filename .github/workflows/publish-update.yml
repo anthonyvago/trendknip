@@ -1,0 +1,37 @@
+name: Publish update
+
+# Runs when the owner publishes a release, and offers it to the installed apps
+# (SPECIFICATION.md, chapter 11). `released` is there for a pre-release that becomes
+# a normal release. The releases `stable` and `beta` themselves start nothing.
+on:
+  release:
+    types: [published, released]
+
+permissions: {}
+
+concurrency:
+  group: publish-update
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: startsWith(github.event.release.tag_name, 'v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Offer the version to the installed apps
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.event.release.tag_name }}
+          PRERELEASE: ${{ github.event.release.prerelease }}
+          TRENDKNIP_UPDATE_PUBKEY: ${{ vars.TRENDKNIP_UPDATE_PUBKEY }}
+        run: |
+          options=()
+          if [ "$PRERELEASE" = true ]; then options=(--prerelease); fi
+          python3 scripts/publish_update.py "$TAG" "${options[@]}"

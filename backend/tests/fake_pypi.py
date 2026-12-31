@@ -12,26 +12,15 @@ from pathlib import Path
 
 import httpx
 
-NEEDED_EXTRACTORS = {
-    *("__init__", "common", "extractors", "lazy_extractors"),
-    # yt-dlp itself imports these three.
-    *("adobepass", "afreecatv", "openload"),
-}
-
 
 @functools.cache
 def installed_files(package: str) -> dict[str, bytes]:
-    """The real files, so the self-test runs against the real yt-dlp.
-
-    The hundreds of extractors for other sites would only make these tests slow.
-    """
+    """The real files, so the self-test runs against the real yt-dlp."""
     folder = Path(importlib.import_module(package).__file__).parent
     return {
         f"{package}/{path.relative_to(folder).as_posix()}": path.read_bytes()
         for path in folder.rglob("*")
-        if path.is_file()
-        and "__pycache__" not in path.parts
-        and (path.parent.name != "extractor" or path.stem in NEEDED_EXTRACTORS)
+        if path.is_file() and "__pycache__" not in path.parts
     }
 
 

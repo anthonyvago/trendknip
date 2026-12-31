@@ -9,12 +9,17 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-PROGRAM="${1:-$ROOT/src-tauri/target/debug/trendknip}"
+if [ "${1:-}" = --update ]; then # from test_update.sh
+  test=("$ROOT/scripts/update_test.py" "${@:2}")
+else
+  PROGRAM="${1:-$ROOT/src-tauri/target/debug/trendknip}"
+  [ -x "$PROGRAM" ] || { echo "ERROR: $PROGRAM does not exist; run cargo build." >&2; exit 1; }
+  test=("$ROOT/scripts/tests/shell_linux.py" "$PROGRAM")
+fi
 
 for tool in Xvfb openbox wmctrl dbus-run-session; do
   command -v "$tool" >/dev/null || { echo "ERROR: $tool is not installed." >&2; exit 1; }
 done
-[ -x "$PROGRAM" ] || { echo "ERROR: $PROGRAM does not exist; run cargo build." >&2; exit 1; }
 
 pids=()
 # shellcheck disable=SC2317,SC2329  # called by the trap
@@ -36,4 +41,4 @@ pids+=("$!")
 # started by the bus complain about the missing desktop, so only our output is shown.
 # shellcheck disable=SC2016  # expanded by the inner shell
 dbus-run-session -- sh -c 'exec python3 "$@" 2>&3 3>&-' sh \
-  "$ROOT/scripts/tests/shell_linux.py" "$PROGRAM" 3>&2 2>/dev/null
+  "${test[@]}" 3>&2 2>/dev/null

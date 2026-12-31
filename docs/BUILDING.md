@@ -2,55 +2,112 @@
 
 You build a macOS installer on a Mac and a Windows installer on Windows. GitHub Actions does both, so you do not need a Mac and a Windows PC yourself.
 
-## Set up once
+## The key for updates
 
-**This can wait.** The installers also build without these steps. The app then says that updates are not set up.
+**Do this once, before the first version.** The app only installs an update that was signed with your key. A version that was built without the key can never update itself, so a release does not start without it.
 
-1. Create the key pair for updates on your own computer. Choose a password when asked for one.
+You need about ten minutes and your password manager. Never send the private key or the password to anyone, and never put them in a chat or in this repository.
 
-   ```bash
-   npx @tauri-apps/cli@2.13.1 signer generate -w ~/trendknip-updater.key
+### 1. Make the key
+
+Run this on your own computer. It downloads the official tool of Tauri, the framework of the app. When it asks for a password, make up a long one and save it in your password manager. You do not see what you type.
+
+**Windows:** open the app "PowerShell" and paste:
+
+```powershell
+cd $HOME
+curl.exe -L -o cargo-tauri.zip https://github.com/tauri-apps/tauri/releases/download/tauri-cli-v2.13.1/cargo-tauri-x86_64-pc-windows-msvc.zip
+Expand-Archive -Force cargo-tauri.zip cargo-tauri
+.\cargo-tauri\cargo-tauri.exe signer generate -w $HOME\trendknip-updater.key
+```
+
+**Mac:** open the app "Terminal" and paste:
+
+```bash
+cd ~
+curl -L -o cargo-tauri.zip https://github.com/tauri-apps/tauri/releases/download/tauri-cli-v2.13.1/cargo-tauri-aarch64-apple-darwin.zip
+unzip -o cargo-tauri.zip -d cargo-tauri
+./cargo-tauri/cargo-tauri signer generate -w ~/trendknip-updater.key
+```
+
+### 2. Give it to GitHub
+
+The commands copy a value, so you can paste it right away. **The private key only goes to the page for secrets.**
+
+1. Open [New secret](https://github.com/anthonyvago/trendknip/settings/secrets/actions/new). Name: `TAURI_SIGNING_PRIVATE_KEY`. Value: run the command and paste.
+
+   Windows:
+
+   ```powershell
+   Get-Content -Raw $HOME\trendknip-updater.key | Set-Clipboard
    ```
 
-2. Keep `trendknip-updater.key` and the password in your password manager. Never put them in the repository or in a chat. **Without this key, existing installations can no longer receive updates.**
-3. On GitHub, go to **Settings**, **Secrets and variables**, **Actions** and fill in:
+   Mac:
 
-| Tab | Name | Value |
-|---|---|---|
-| Secrets | `TAURI_SIGNING_PRIVATE_KEY` | Contents of `trendknip-updater.key` |
-| Secrets | `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | The password |
-| Variables | `TRENDKNIP_UPDATE_PUBKEY` | Contents of `trendknip-updater.key.pub` |
-| Variables | `TRENDKNIP_UPDATE_URL` | Address of `latest.json`, with `{channel}` in it |
-| Variables | `TRENDKNIP_DOWNLOAD_URL` | Address of the folder with installers, with `{version}` in it |
+   ```bash
+   pbcopy < ~/trendknip-updater.key
+   ```
 
-The app replaces `{channel}` with `stable` or `beta`. Both addresses must work without logging in. This repository is private, so that takes a separate public repository (decision B2 in [DECISIONS.md](DECISIONS.md)). For example:
+2. Open [New secret](https://github.com/anthonyvago/trendknip/settings/secrets/actions/new) again. Name: `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Value: the password.
+3. Open [New variable](https://github.com/anthonyvago/trendknip/settings/variables/actions/new). Name: `TRENDKNIP_UPDATE_PUBKEY`. Value: run the command and paste.
 
-```
-TRENDKNIP_UPDATE_URL    https://github.com/<owner>/<releases-repo>/releases/download/{channel}/latest.json
-TRENDKNIP_DOWNLOAD_URL  https://github.com/<owner>/<releases-repo>/releases/download/v{version}
-```
+   Windows:
 
-The public repository then has a fixed release `stable` and a fixed release `beta`, with only `latest.json` in them.
+   ```powershell
+   Get-Content -Raw $HOME\trendknip-updater.key.pub | Set-Clipboard
+   ```
+
+   Mac:
+
+   ```bash
+   pbcopy < ~/trendknip-updater.key.pub
+   ```
+
+### 3. Keep the key
+
+Save the contents of `trendknip-updater.key` in your password manager, next to the password. Then delete the file, `cargo-tauri.zip`, and the folder `cargo-tauri` from your computer. GitHub never shows a secret again, so your password manager has the only copy.
+
+**If you lose the key or the password,** installed apps can no longer get updates. You then make a new key and everyone has to download and install the next version by hand once. Their projects stay. **If someone else gets the key,** also make a new one, because that person could sign an update.
 
 ## Having installers built
 
-1. On GitHub, go to **Actions**, **Desktop installers**, **Run workflow**. The button only appears once the workflow is in `main`.
-2. Choose the branch and the platform: `both`, `macos`, or `windows`. **The first time, run `windows` and only then `macos`.** Windows is the cheaper runner and has the most that is still unknown.
-3. When the run is done, the installers are at the bottom of its page, for 7 days.
+1. Go to [Desktop installers](https://github.com/anthonyvago/trendknip/actions/workflows/desktop.yml) and click **Run workflow**. The button only appears once the workflow is in `main`.
+2. Choose the branch and what to do:
 
-The workflow also tests every installer: installing, starting, quitting, a crash, installing over an existing version, and uninstalling.
+| What to do | Result |
+|---|---|
+| `installers` | Installers to try out. When the run is done, they are at the bottom of its page, for 7 days. |
+| `draft release` | The same, plus a draft release. See [Releasing a version](#releasing-a-version). |
+| `update test` | No installers. Checks on a real Mac and Windows computer whether the app can update itself. |
+
+With `installers` and `draft release`, the workflow also tests every installer: installing, starting, quitting, a crash, installing over an existing version, and uninstalling.
+
+`update test` builds the app twice, with a key that only exists during the test. It installs the older one and clicks on the buttons in its window. A damaged update has to be refused. The right one has to be installed, and the new version has to start with all data still there. An ordinary build stops if anything of this test is in the program.
+
+If only `scripts/update_test.py` changed after a failed test, fill in the number of that run under "number of an earlier run". The test then uses the builds of that run, for up to 3 days. The number is in the address of the run. Never install those builds yourself.
 
 ### Costs
 
-The workflow never starts by itself with a pull request. In a private repository, macOS costs $0.062 and Windows $0.010 per minute once the included credit is used up ([chapter 4.4](../SPECIFICATION.md#44-building-with-github-actions)). With 25 minutes of macOS and 30 minutes of Windows that is about $1.85 per run `[inference]`. The real duration has not been measured yet.
+Nothing, as long as this repository is public: GitHub does not charge for its standard computers then ([chapter 4.4](../SPECIFICATION.md#44-building-with-github-actions)). The workflow never starts by itself.
 
 ## Releasing a version
 
-1. Put the new version number in all files: `python3 scripts/set_version.py 1.2.0`
-2. If you like, write the text for the update screen in `docs/releases/1.2.0.md`.
-3. Merge this into `main` and tag it: `git tag v1.2.0 && git push origin v1.2.0`
-4. The workflow creates a **draft release** with the installers and `latest.json`. Only people with access to the repository can see it.
-5. Test the installers yourself. Then put all files in release `v1.2.0` of the public repository and, last of all, `latest.json` in `stable`, `beta`, or both. Only then do users see the update.
+1. Raise the version number: `python3 scripts/set_version.py 1.2.0`. If you like, write what is new in `docs/releases/1.2.0.md`; the app shows that text. Merge this into `main`. You can also ask Claude: "Prepare version 1.2.0".
+2. Run [Desktop installers](https://github.com/anthonyvago/trendknip/actions/workflows/desktop.yml) with `draft release` and `both`. It first checks your key.
+3. When it is done, open the draft under [Releases](https://github.com/anthonyvago/trendknip/releases). Only you can see it. Download the installers and test them.
+4. Click the pencil and then **Publish release**. For a trial version, first tick **Set as a pre-release**.
+
+After that everything goes by itself. The workflow [Publish update](https://github.com/anthonyvago/trendknip/actions/workflows/publish-update.yml) checks the files and offers the version. An app sees it when it starts, or at its daily check:
+
+| You publish | Apps that get it |
+|---|---|
+| A normal release | Everyone |
+| A pre-release | Only people who chose Beta under **Settings** → **Updates** |
+| A pre-release that you later change to a normal release | Then everyone |
+
+If the workflow fails, open it, read the message, and click **Re-run jobs**. Until then nobody gets the update.
+
+The releases `stable` and `beta` hold the address of the newest version. **Do not delete them**, and do not remove files from a published release.
 
 An update that users already have cannot be taken back. If it has a mistake, release a higher version.
 
@@ -74,5 +131,7 @@ The app is not signed by Apple or Microsoft (decision B3 in [DECISIONS.md](DECIS
 | Cleaning up by the Windows installer and uninstaller | The steps were tested with Wine and test files. Old files are gone. User data and keys stay, unless you tick "Delete the application data". |
 | Stopping background processes by the Windows installer | Not tested, Wine has no PowerShell |
 | Building and installing on a real Mac and on Windows | Not tested. Start the workflow for that. |
-| An update from within the app on macOS and Windows | Not tested. The workflow only tests installing again. |
+| An update from within the app on Linux | Tested, also in CI with `scripts/test_update.sh`. Linux has no installer, so this replaces only the program. |
+| An update from within the app on macOS and Windows | Not tested yet. Run the workflow with `update test`. |
+| Offering a release to installed apps | Tested with an imitation of GitHub. The first real release has to show it. |
 | Signing and notarising with Apple | Not tested |

@@ -152,6 +152,16 @@ jobs:
           uv sync --project ../backend --frozen --no-dev
           cargo build --locked
           ../scripts/test_shell_linux.sh
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      # The real installers are tested by "update test" in desktop.yml.
+      - name: Update from within the app
+        run: |
+          npm ci --prefix ../frontend --no-fund
+          CARGO_OPTIONS=--locked ../scripts/test_update.sh
 
   secrets:
     runs-on: ubuntu-latest
