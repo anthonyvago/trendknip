@@ -21,7 +21,8 @@ on:
 permissions: {}
 
 concurrency:
-  group: desktop-${{ github.ref }}
+  # Per platform, so starting macOS does not stop a Windows build that costs money.
+  group: desktop-${{ github.ref }}-${{ inputs.platforms || 'both' }}
   cancel-in-progress: true
 
 defaults:

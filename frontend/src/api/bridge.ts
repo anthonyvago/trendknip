@@ -121,6 +121,12 @@ export async function openExternal(url: string): Promise<void> {
   await openUrl(url)
 }
 
+/** Open the calendar of a Postiz server, which can have any address. */
+export async function openPostizCalendar(url: string): Promise<void> {
+  if (!isDesktop) return openExternal(url)
+  await invoke('open_postiz', { address: url })
+}
+
 /** Files dropped on the window. Browsers do not reveal paths, so this is desktop only. */
 export function onFileDrop(onDrop: (paths: string[]) => void): () => void {
   if (!isDesktop) return () => undefined

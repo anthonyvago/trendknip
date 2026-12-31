@@ -16,7 +16,7 @@ import numpy as np
 from ... import system
 from ...config import WhisperSettings
 from ...cuda import ensure_cuda_libraries
-from ...errors import JobCancelled
+from ...errors import JobCancelled, describe
 from ...privacy import load_onnxruntime
 from ...system import GPUInfo
 from ..transcript import Segment, Transcript, Word
@@ -82,7 +82,7 @@ class FasterWhisperEngine:
         except Exception as exc:
             # A missing CUDA library or too little memory only shows up while
             # running. Slower is better than nothing.
-            log.warning("Transcription on the GPU failed (%s); using the processor.", str(exc))
+            log.warning("Transcription on the GPU failed (%s); using the processor.", describe(exc))
             return run(cpu())
 
 

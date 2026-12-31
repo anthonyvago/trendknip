@@ -142,7 +142,6 @@ Updated with every phase. The build plan is in [SPECIFICATION.md, chapter 14](..
 
 **Now**
 
-- [ ] Review and merge the pull requests in order, starting with phase 0
 - [ ] Have the installers built: **Actions**, **Desktop installers**, **Run workflow**. Run `windows` first and then `macos`: Windows is cheaper and has the most that is still unknown. This costs credit, see [BUILDING.md](BUILDING.md#costs).
 
 **Testing on a Mac and a Windows PC**

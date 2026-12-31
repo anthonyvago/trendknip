@@ -20,6 +20,29 @@ fn backend_restart(app: AppHandle, backend: State<'_, Backend>) {
     backend.start(&app);
 }
 
+/// The calendar page of a Postiz server. The user can have a server of their own, so its
+/// address cannot be on the list in capabilities/main.json; the page always is the same.
+fn postiz_calendar(address: &str) -> Option<Url> {
+    let mut url = Url::parse(address).ok()?;
+    if !matches!(url.scheme(), "http" | "https")
+        || !url.has_host()
+        || !url.username().is_empty()
+        || url.password().is_some()
+    {
+        return None;
+    }
+    url.set_path("/launches");
+    url.set_query(None);
+    url.set_fragment(None);
+    Some(url)
+}
+
+#[tauri::command]
+fn open_postiz(address: String) -> Result<(), String> {
+    let url = postiz_calendar(&address).ok_or("bad_address")?;
+    tauri_plugin_opener::open_url(url, None::<&str>).map_err(|e| e.to_string())
+}
+
 fn is_youtube(url: &Url) -> bool {
     url.scheme() == "https" && url.host_str() == Some("www.youtube.com") && url.port().is_none()
 }
@@ -95,6 +118,7 @@ pub fn run() {
             backend_status,
             backend_restart,
             tray::set_background_mode,
+            open_postiz,
             updates::update_check,
             updates::update_download,
             updates::update_install,
@@ -160,6 +184,27 @@ mod tests {
         assert!(allowed("http://127.0.0.1:1420/#/projects"));
         assert!(!allowed("http://127.0.0.1:1421/"));
         assert!(!allowed("tauri://localhost/"));
+    }
+
+    #[test]
+    fn opens_only_the_calendar_of_a_postiz_server() {
+        let opened = |address: &str| postiz_calendar(address).map(|url| url.to_string());
+        assert_eq!(
+            opened("http://192.168.1.20:4007/launches").as_deref(),
+            Some("http://192.168.1.20:4007/launches")
+        );
+        assert_eq!(
+            opened("https://postiz.example.com/other?a=b#c").as_deref(),
+            Some("https://postiz.example.com/launches")
+        );
+        for address in [
+            "file:///etc/passwd",
+            "https://u:p@example.com/",
+            "launches",
+            "ms-settings:x",
+        ] {
+            assert_eq!(opened(address), None, "{address}");
+        }
     }
 
     #[test]

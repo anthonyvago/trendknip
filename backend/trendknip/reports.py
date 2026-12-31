@@ -24,7 +24,7 @@ LOG_LINES = 200
 MAX_LINE = 300
 SUFFIX = ".txt"
 
-PACKAGES = ("faster-whisper", "ctranslate2", "mediapipe", "onnxruntime", "yt-dlp")
+PACKAGES = ("faster-whisper", "ctranslate2", "onnxruntime", "yt-dlp")
 
 # -- Settings ----------------------------------------------------------------
 

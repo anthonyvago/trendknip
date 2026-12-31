@@ -126,8 +126,15 @@ pub async fn update_download(app: AppHandle, pending: State<'_, Pending>) -> Res
                 _ => "download_failed",
             }
         })?;
-    *pending.0.lock().unwrap() = Some((update, Some(bytes)));
-    Ok(())
+    let mut pending = pending.0.lock().unwrap();
+    // Another channel can have found another version in the meantime.
+    match &*pending {
+        Some((current, _)) if current.version == update.version => {
+            *pending = Some((update, Some(bytes)));
+            Ok(())
+        }
+        _ => Err("nothing_to_install".into()),
+    }
 }
 
 /// Install a downloaded update and restart. The interface only offers this when
