@@ -1,4 +1,10 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  keepPreviousData,
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
 
 import { request } from './client'
 import type { Ratio } from './settings'
@@ -130,11 +136,13 @@ export const clipsKey = (jobId: string) => ['clips', jobId]
 export const isRendering = (task: Pick<ExportTask, 'status'>) =>
   task.status === 'queued' || task.status === 'running'
 
-export const useClips = (jobId: string) =>
-  useQuery({
+export const clipsQuery = (jobId: string) =>
+  queryOptions({
     queryKey: clipsKey(jobId),
     queryFn: () => request<Clip[]>('GET', `/api/jobs/${jobId}/clips`),
   })
+
+export const useClips = (jobId: string) => useQuery(clipsQuery(jobId))
 
 export const patchClip = (id: string, edits: Partial<ClipEdits>) =>
   request<Clip>('PATCH', `/api/clips/${id}`, edits)

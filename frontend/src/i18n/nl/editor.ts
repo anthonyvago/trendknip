@@ -71,6 +71,7 @@ const editor = {
   'editor.export.queued': 'De export wacht op zijn beurt.',
   'editor.export.running': 'De clip wordt geëxporteerd…',
   'editor.export.cancel': 'Export annuleren',
+  'editor.publish': 'Publiceren',
   'editor.export.options': 'Exportopties',
   'editor.export.folder': 'Map',
   'editor.export.folder.default': 'De standaardmap van TrendKnip',

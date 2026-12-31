@@ -73,6 +73,7 @@ const editor: Record<keyof typeof nl, string> = {
   'editor.export.queued': 'The export is waiting for its turn.',
   'editor.export.running': 'Exporting the clip…',
   'editor.export.cancel': 'Cancel export',
+  'editor.publish': 'Publish',
   'editor.export.options': 'Export options',
   'editor.export.folder': 'Folder',
   'editor.export.folder.default': 'The default folder of TrendKnip',

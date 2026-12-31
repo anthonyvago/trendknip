@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 
-import { addTopic, deleteSource, saveSettings, setYoutubeKey } from './backend'
+import { addTopic, callApi, deleteSource, saveSettings, setKey, setYoutubeKey } from './backend'
 import { fakeThumbnails } from './thumbnails'
 
 const open = (page: Page, section: string) => page.goto(`/#/settings/${section}`)
@@ -337,7 +337,7 @@ test('YouTube import stays off until the user has read the warning', async ({ pa
   await expect(toggle).not.toBeChecked()
 })
 
-test('an own Postiz server needs a safe address', async ({ page }) => {
+test('an own Postiz server needs a safe address', async ({ page, request }) => {
   await open(page, 'postiz')
   await page.getByRole('radio', { name: 'Eigen server' }).check()
   await expect(page.getByText('hooguit 5 mensen per 24 uur')).toBeVisible()
@@ -349,10 +349,20 @@ test('an own Postiz server needs a safe address', async ({ page }) => {
   await address.press('Enter')
   await saved(page)
 
-  await page.getByLabel('Sleutel van Postiz').fill('good-key')
+  // From here on the stand-in for Postiz answers, on this computer.
+  const postiz = await callApi<{ address: string }>(request, 'GET', '/test/publish')
+  await address.fill(postiz.address)
+  await address.press('Enter')
+  await saved(page)
+  const test = page.getByRole('button', { name: 'Verbinding testen' })
+  await page.getByLabel('Sleutel van Postiz').fill('wrong-key')
   await page.getByRole('button', { name: 'Bewaren' }).click()
-  await page.getByRole('button', { name: 'Verbinding testen' }).click()
+  await test.click()
+  await expect(page.getByText('Postiz accepteert deze sleutel niet.')).toBeVisible()
+  await setKey(request, 'postiz_api_key', 'test-key-0123456789')
+  await test.click()
   await expect(page.getByText('De verbinding werkt.')).toBeVisible()
+  await setKey(request, 'postiz_api_key', null)
   await page.getByRole('radio', { name: 'Postiz Cloud' }).check()
 })
 

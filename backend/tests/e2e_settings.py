@@ -7,27 +7,12 @@ They take precedence. Remove a route here once the real one works in interface t
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
 
 from fastapi import APIRouter
 
 from trendknip import api, config
 
 router = APIRouter(prefix="/api")
-
-MB = 1_000_000
-
-
-def _key_check(name: str) -> dict[str, Any]:
-    """A key containing "wrong" is refused, any other key works."""
-    key = config.get_secret(name)
-    code = "key_missing" if key is None else "key_invalid" if "wrong" in key else "ok"
-    return {"ok": code == "ok", "code": code}
-
-
-@router.post("/publish/test")
-async def test_postiz() -> dict[str, Any]:
-    return _key_check("postiz_api_key")
 
 
 @router.post("/reports", status_code=204)

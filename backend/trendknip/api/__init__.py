@@ -12,6 +12,7 @@ from . import (
     jobs,
     media,
     models,
+    publish,
     rights,
     settings,
     sources,
@@ -34,3 +35,4 @@ api_router.include_router(models.router)
 api_router.include_router(rights.router)
 api_router.include_router(updates.router)
 api_router.include_router(discover.router)
+api_router.include_router(publish.router)

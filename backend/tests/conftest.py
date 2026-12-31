@@ -10,9 +10,12 @@ import tempfile
 from collections.abc import Iterator
 from pathlib import Path
 
+import publish_fixtures
 import pytest
+from fake_postiz import KEY, FakePostiz
 
 from trendknip import config, db, models, paths, system
+from trendknip.publish.sender import sender
 
 #: The smallest real models, kept between runs.
 MODEL_CACHE = Path(tempfile.gettempdir()) / "trendknip-test-models"
@@ -82,6 +85,19 @@ def failing_keyring(monkeypatch: pytest.MonkeyPatch) -> FakeKeyring:
     kr = FakeKeyring(failing=True)
     monkeypatch.setattr(config, "_keyring", lambda: kr)
     return kr
+
+
+@pytest.fixture
+def fake_postiz(
+    trendknip_home: Path, fake_keyring: FakeKeyring, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[FakePostiz]:
+    """A Postiz server the app is connected to."""
+    publish_fixtures.stand_ins(monkeypatch.setattr)
+    config.set_secret("postiz_api_key", KEY)
+    with FakePostiz() as fake:
+        publish_fixtures.use_server(fake.address)
+        yield fake
+        sender.wait()
 
 
 @pytest.fixture(scope="session")
