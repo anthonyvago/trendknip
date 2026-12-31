@@ -158,7 +158,7 @@ const editor: Record<keyof typeof nl, string> = {
   'editor.opening.nothing': 'You do not hear anyone yet.',
   'editor.opening.no_problem': 'The clip starts with speech right away, without a run-up.',
   'editor.opening.filler': 'The clip starts with a run-up, such as “so” or “yeah, well”.',
-  'editor.opening.silence': 'The clip starts with silence.',
+  'editor.opening.silence': 'There is a silence at the start.',
   'editor.opening.unclear':
     'The clip starts in the middle of a story, for example with “this” or “he”. A viewer does not know yet what it is about.',
   'editor.opening.slow': 'The start is slow to get going.',

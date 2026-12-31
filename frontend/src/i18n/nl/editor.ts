@@ -156,7 +156,7 @@ const editor = {
   'editor.opening.nothing': 'Je hoort dan nog niemand.',
   'editor.opening.no_problem': 'De clip begint meteen met spraak, zonder aanloop.',
   'editor.opening.filler': 'De clip begint met een aanloop, zoals “dus” of “ja, nou”.',
-  'editor.opening.silence': 'De clip begint met stilte.',
+  'editor.opening.silence': 'Er valt een stilte in het begin.',
   'editor.opening.unclear':
     'De clip begint midden in een verhaal, bijvoorbeeld met “dit” of “hij”. Een kijker weet dan nog niet waar het over gaat.',
   'editor.opening.slow': 'Het begin komt langzaam op gang.',
