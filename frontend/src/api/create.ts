@@ -23,6 +23,8 @@ export interface Plan {
 /** With how many stories the app has for this prompt without an AI. */
 export interface Understood extends Plan {
   stories: number
+  /** How long one of those can last at most. Null when an AI writes the stories. */
+  longest_s: number | null
 }
 
 export interface CreationOptions {

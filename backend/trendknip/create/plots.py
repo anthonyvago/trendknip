@@ -45,9 +45,28 @@ GAME_WORDS = (
     *("level", "chat", "player", "speler", "game", "spawn", "pixel", "respawn", "ronde"),
 )
 
-#: First names of nobody in particular, so five videos have five main characters.
-_SHE = ("Mila", "Noor", "Zoe", "Ivy", "Lotte", "Ada", "Yara", "Sofie", "Nina", "Jade", "Amira")
-_HE = ("Finn", "Milo", "Sem", "Omar", "Hugo", "Tijn", "Ravi", "Otis", "Luca", "Bram", "Kai")
+#: First names of nobody in particular, so five videos have five main characters. A voice of
+#: that language has to say them well.
+_SHE: dict[Language, tuple[str, ...]] = {
+    "en": (
+        *("Maya", "Ruby", "Layla", "Amara", "Priya", "Nina", "Grace", "Sofia", "Jade", "Naomi"),
+        *("Zoe", "Hannah"),
+    ),
+    "nl": (
+        *("Mila", "Noor", "Zoe", "Lotte", "Yara", "Sofie", "Nina", "Amira", "Fleur", "Samira"),
+        *("Roos", "Lina"),
+    ),
+}
+_HE: dict[Language, tuple[str, ...]] = {
+    "en": (
+        *("Leo", "Omar", "Max", "Marcus", "Ravi", "Diego", "Kofi", "Lucas", "Theo", "Jamal"),
+        *("Oscar", "Eli"),
+    ),
+    "nl": (
+        *("Finn", "Milo", "Sem", "Omar", "Hugo", "Tijn", "Ravi", "Luca", "Bram", "Kai"),
+        *("Youssef", "Daan"),
+    ),
+}
 
 
 @dataclass(frozen=True)
@@ -175,11 +194,11 @@ def pick(
     random.Random(seed).shuffle(order)  # noqa: S311 - variety, not a secret
     recent = list(used)
 
-    def fit(plot: Plot) -> tuple[int, bool, bool, bool]:
+    def fit(plot: Plot) -> tuple[int, bool, float, bool]:
         # The one that was used longest ago, when all of them were.
         last = max((n for n, name in enumerate(recent, 1) if name == plot.id), default=0)
         length = _count(plot, parts_near(plot, words)) if words else 0
-        too_far = abs(length - words) > _ROOM * words
+        too_far = max(0.0, abs(length - words) - _ROOM * words)
         return last, tone not in plot.tones if tone else False, too_far, not worlds & plot.fits
 
     return min(order, key=fit)
@@ -191,6 +210,11 @@ _ROOM = 0.12
 
 def _count(plot: Plot, parts: Collection[str]) -> int:
     return sum(len(plot.lines[part].split()) for part in parts)
+
+
+def most_words(plots: Sequence[Plot], count: int) -> int:
+    """How long this many different stories can all be, at most."""
+    return sorted((_count(plot, PARTS) for plot in plots), reverse=True)[count - 1]
 
 
 def parts_near(plot: Plot, words: int) -> list[str]:
@@ -267,6 +291,7 @@ def cast_for(
 ) -> Cast:
     """Names that the user chose go first, and no other video of this prompt has them."""
     rng = random.Random(seed)  # noqa: S311
-    free = [name for name in (*_SHE, *_HE) if name.lower() not in taken and name not in chosen]
-    names = [*chosen, *rng.sample(free, 2)] if len(free) > 1 else [*chosen, "Mila", "Finn"]
-    return Cast(names[0], names[1], names[0] in _SHE, names[0] not in (*_SHE, *_HE), language)
+    she, he = _SHE[language], _HE[language]
+    free = [name for name in (*she, *he) if name.lower() not in taken and name not in chosen]
+    names = [*chosen, *rng.sample(free, 2)] if len(free) > 1 else [*chosen, she[0], he[0]]
+    return Cast(names[0], names[1], names[0] in she, names[0] not in (*she, *he), language)

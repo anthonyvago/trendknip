@@ -14,7 +14,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from .. import config, disk, files, paths, recordings
-from ..create import plots, project, stories
+from ..create import plots, project, speech, stories
 from ..create.maker import maker
 from ..create.model import (
     DRAWN,
@@ -308,13 +308,22 @@ class CreateIn(BaseModel):
 class UnderstoodOut(Plan):
     #: How many different stories the app has for this without an AI.
     stories: int
+    #: When the app tells them: how long the video can be at most, about. None when an AI writes.
+    longest_s: int | None
 
 
 @router.post("/api/create/understand")
 async def understand_prompt(payload: PromptIn) -> UnderstoodOut:
-    plan = understand(payload.prompt)
-    told = plots.tellable(plan, payload.prompt)
-    return UnderstoodOut(**plan.model_dump(), stories=len(told))
+    def run() -> UnderstoodOut:
+        plan = understand(payload.prompt)
+        told = plots.tellable(plan, payload.prompt)
+        longest = None
+        if _can_tell(config.load(), plan, payload.prompt, plan.count):
+            words = plots.most_words(told, plan.count)
+            longest = round(words / stories.WORDS_PER_S / speech.SLOWEST)
+        return UnderstoodOut(**plan.model_dump(), stories=len(told), longest_s=longest)
+
+    return await asyncio.to_thread(run)
 
 
 @router.post("/api/create", status_code=201)

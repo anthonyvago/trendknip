@@ -69,6 +69,8 @@ const create: Record<keyof typeof nl, string> = {
   'create.source.online': 'uses the internet',
   'create.source.first': 'Try sooner',
   'create.source.first_name': 'Try {name} sooner',
+  'create.story.longest':
+    'The app tells its own story here, of about {seconds} seconds at most. For a longer one, choose a larger AI or write the story yourself.',
   'create.writer.none': 'To write a story about this subject, the app needs an AI. You have not chosen one yet.',
   'create.writer.choose': 'Choose an AI',
   'create.writer.again': 'Try again',

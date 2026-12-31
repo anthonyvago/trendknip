@@ -73,6 +73,21 @@ Content Credentials are in the file of the picture, and making a video of it lea
 | **AI pictures made on this computer** | A desktop processor from 2022 (Core i7-12700) [makes 512 x 512 in about 2 seconds](https://github.com/rupeshs/fastsdcpu) with SD Turbo and similar models. That is less than a quarter of the pixels we need, and some of these models are not for commercial use according to the same page. For newer models with a free licence we found no times without a graphics card. Not good enough for now `[inference]` |
 | **AI video** | OpenAI [ended its video API](https://help.openai.com/en/articles/20001152-what-to-know-about-the-sora-discontinuation) on 24 September 2026. Google asks [about $0.07 a second](https://aistudio.google.com/docs/pricing) at 720p, so about $2.50 for a video of 35 seconds. Perhaps later |
 
+### Who writes the stories
+
+**For a general prompt the app tells a story of its own; for a subject of the user an AI writes.** Tried on 31 December 2026 with gemma3:4b, a model that fits on a laptop:
+
+| Way of asking | What came out |
+|---|---|
+| One question for the whole story, with what to draw | Half of the words that were asked (26 of 52), and things to draw that were not in the sentence. Refused |
+| One field per part of the story, with a least length | Right length and whole sentences at the first or second attempt, in 160 to 200 words of the model. But without a plot: nothing at stake, a "single blue feather" that is never used, an end that does not answer the beginning |
+| The app brings the plot, and the model retells it | The way that is used when the user has a subject of their own |
+| The app tells the plot itself | 37 stories, written for the app in Dutch and in English, with other names and details each time. No AI, no waiting |
+
+So a model of less than 10 billion parameters is not asked when the app can tell the story. A larger model or a cloud service writes its own, with one plot as an example of how a good one is built. The limit of 10 billion is our estimate; no larger model was tried.
+
+Two users can get the same story. The app never repeats one within the last 20 prompts as long as there are others, and says once that a change of your own makes the story yours.
+
 ### The voice for videos from a prompt
 
 **No voice of our own is chosen yet.** The app uses the voices of macOS and Windows, or the recording of the user. A voice that the app downloads has a place in the code (`create/voices/`, `models.VOICE_MODELS`), so adding one is small. Comparing them by ear still has to be done; nothing below about how natural a voice sounds was measured by us.

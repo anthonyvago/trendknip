@@ -567,6 +567,9 @@ class TestRefusing:
         client.put("/api/settings", json={"active_provider": "quick"})
         told = client.post("/api/create/understand", json={"prompt": ONE}).json()
         assert told["stories"] >= 10
+        assert 40 <= told["longest_s"] <= 60
+        other = client.post("/api/create/understand", json={"prompt": "a submarine"}).json()
+        assert (other["stories"], other["longest_s"]) == (0, None)
 
         done = finished(client, create(client))
 

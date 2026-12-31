@@ -68,6 +68,8 @@ const create = {
   'create.source.online': 'zoekt op internet',
   'create.source.first': 'Eerder proberen',
   'create.source.first_name': '{name} eerder proberen',
+  'create.story.longest':
+    'De app vertelt hier een eigen verhaal, van hooguit ongeveer {seconds} seconden. Kies voor een langer verhaal een grotere AI, of schrijf het zelf.',
   'create.writer.none':
     'Voor een verhaal over dit onderwerp heeft de app een AI nodig. Je hebt er nog geen gekozen.',
   'create.writer.choose': 'AI kiezen',
