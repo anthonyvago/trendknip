@@ -274,7 +274,7 @@ If the app says **No strong moment found**, you can do the same there. Did you s
 
 Click **Approve** if you want to use a clip, or **Reject** if you do not. You can only export after approving.
 
-The next new clip then opens by itself. Did you make a mistake? Click **Undo**. Would you rather stay at the same clip? Click **?** at the top and turn off **Open the next new clip after approving or rejecting**. When you have seen them all, the app offers to export the approved ones.
+The next new clip then opens by itself. Did you make a mistake? Click **Undo**. Would you rather stay at the same clip? Click the question mark at the top and turn off **Open the next new clip after approving or rejecting**. When you have seen them all, the app offers to export the approved ones.
 
 With more than 10 clips you can choose above the list which ones you see: **All**, **New**, **Approved**, or **Exported**.
 
