@@ -20,7 +20,8 @@ not fit the quota at a new `discover.interval_hours`.
 ```ts
 interface Settings {
   general: { language: 'nl' | 'en' | null; terms_accepted_at: string | null; onboarding_done: boolean
-             ai_notice_accepted: string[]; run_in_background: boolean }
+             ai_notice_accepted: string[]    // servers, such as https://api.openai.com
+             run_in_background: boolean }
   active_provider: 'quick' | 'anthropic' | 'openai' | 'gemini' | 'ollama'   // 'quick' = without AI
   providers: Record<string, { model: string; base_url: string | null }>
   whisper: { model: string; language: string; use_gpu: boolean; compute_type: string }
@@ -34,6 +35,8 @@ interface Settings {
   updates: { auto_check: boolean; auto_download: boolean; channel: 'stable' | 'beta' }
   keys_present: Record<SecretName, boolean>      // read only: a key for key_servers.current is stored
   key_servers: Record<SecretName, { current: string | null; stored: string | null }>   // read only
+  ai_receivers: Record<'anthropic' | 'openai' | 'gemini' | 'ollama',                   // read only
+                       { server: string | null; needs_notice: boolean }>
 }
 type SecretName = 'anthropic' | 'openai' | 'gemini' | 'youtube_api_key' | 'postiz_api_key'
 ```
@@ -113,7 +116,7 @@ How captions are drawn, in the preview and in the export (`H` is the frame heigh
 | `POST /sources/upload` (multipart `file`) | The same for a dropped or browser file |
 | `POST /sources/{id}/subtitles` `{path}` | Attach an `.srt`; transcription is skipped. `422 bad_subtitles` |
 | `GET /sources`, `GET /sources/{id}`, `DELETE /sources/{id}` | `DELETE` removes the media, jobs, and clips, never exported files. `409 busy` while a job runs |
-| `POST /jobs` `{source_id, confirm_large?}` → `201 Job` | Start the analysis with the current settings. The job keeps its own copy of them. `404 source_not_found`. `409 ai_notice_required` `{provider}`: text would go to a service that is not in `general.ai_notice_accepted`; show `AiNotice` and start again. Not for Ollama or an OpenAI-compatible server on this computer or the own network. `409 ai_no_key` and `409 ai_model_missing` `{provider}`: the chosen AI is not set up |
+| `POST /jobs` `{source_id, confirm_large?}` → `201 Job` | Start the analysis with the current settings. The job keeps its own copy of them. `404 source_not_found`. `409 ai_notice_required` `{provider, server}`: text would go to a server that is not in `general.ai_notice_accepted`; show `AiNotice` and start again. Another address is another server, also in the own network. Only an Ollama or OpenAI-compatible server on this computer needs no notice. Older versions stored the name of the provider; that counts for the address in the settings at that moment. `409 ai_no_key` and `409 ai_model_missing` `{provider}`: the chosen AI is not set up |
 | `GET /jobs`, `GET /jobs/{id}` | Newest first |
 | `GET /jobs/{id}/events` | SSE: `snapshot` (Job), `progress` `{stage, stage_progress, overall, detail}`, `done`, `failed` `{error_code, error}`, `cancelled`, `heartbeat`. `detail`: `model_download` while the speech model is fetched, else null. The stream ends after `done`, `failed`, `cancelled`, or the snapshot of a job that has ended |
 | `POST /jobs/{id}/cancel`, `POST /jobs/{id}/retry` | A running job answers `running` until it has stopped, then the `cancelled` event follows. Retry resumes at the stage that stopped. Parts of the text that an AI service already judged are not sent, or paid for, again. While there are no clips yet it takes over the current settings, because a missing key or model is fixed there; then the same `409` answers as for a start apply. `409 job_not_active`, `409 job_active` |

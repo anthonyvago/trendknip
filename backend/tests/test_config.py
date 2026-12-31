@@ -72,7 +72,10 @@ def test_one_bad_value_costs_only_that_value() -> None:
     settings = config.load()
 
     assert settings.general.onboarding_done is True
-    assert settings.general.ai_notice_accepted == ["openai", "gemini"]
+    assert settings.general.ai_notice_accepted == [
+        "https://api.openai.com",
+        "https://generativelanguage.googleapis.com",
+    ]
     assert settings.whisper.model == "medium"
     assert settings.updates.channel == "stable"
     assert settings.clips.max_clips == 10

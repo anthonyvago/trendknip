@@ -49,6 +49,17 @@ def is_private_host(host: str) -> bool:
     return any(address in network for network in _PRIVATE_NETWORKS)
 
 
+def is_this_computer(address: str) -> bool:
+    """Whether nothing sent to this address leaves the computer."""
+    try:
+        host = _split(address)[1].rstrip(".")
+        return host.endswith(".localhost") or ipaddress.ip_address(host).is_loopback
+    except AddressError:
+        return False
+    except ValueError:  # a name
+        return host == "localhost"
+
+
 def is_private(address: str) -> bool:
     """The same for a whole address. False when it makes no sense."""
     try:

@@ -98,6 +98,7 @@ def _settings_to_start() -> Settings:
             "ai_notice_required",
             "The user has not been told that text goes to this service.",
             provider=provider,
+            server=settings.receiver(provider),
         )
     if provider != "quick":
         try:

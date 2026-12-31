@@ -848,7 +848,7 @@ A website in the user's browser can try to reach the local server. Therefore:
 ### 13.3 Privacy
 
 - No telemetry. "Create error report" saves a file that the user can view and send themselves.
-- Before the first use of an AI service the app states that transcript text goes to that service.
+- Before the first use of an AI service the app states that transcript text goes there, and names the server. Consent counts for that server only: another address asks again, also in the user's own network. Only a server on the computer itself needs no notice.
 - "Delete all YouTube data" deletes the feed, the cache, saved and hidden videos and followed channels. The user's own topics and projects stay. After that, the feed only fills again at the next synchronisation.
 - For videos of recognisable people the app reminds the user that consent may be needed.
 

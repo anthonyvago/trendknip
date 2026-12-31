@@ -182,7 +182,7 @@ const settings = {
   'settings.ai.gemini.help':
     'Begrijpt de inhoud goed. Gebruik gaat via je Google-account. Je stuurt de tekst van de video mee.',
   'settings.ai.service.anthropic': 'Anthropic',
-  'settings.ai.service.openai': 'OpenAI, of naar de dienst waarvan je het adres invult',
+  'settings.ai.service.openai': 'OpenAI',
   'settings.ai.service.gemini': 'Google',
   'settings.ai.notice.title': 'De tekst van je video gaat naar buiten',
   'settings.ai.notice.text':
@@ -232,7 +232,6 @@ const settings = {
     '{model} is niet gedownload. Controleer de naam en je internetverbinding.',
   'settings.ai.key.not_needed':
     'Deze dienst staat op je eigen computer, dus een sleutel is niet nodig.',
-  'settings.ai.service.ollama': 'de computer waarop Ollama draait',
 
   // What the next analysis uses
   'settings.next.quick': 'De volgende analyse kiest highlights zonder AI.',

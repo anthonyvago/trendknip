@@ -365,6 +365,46 @@ test('an address outside the own network asks for the notice after all', async (
   await page.getByRole('radio', { name: 'Zonder AI' }).check()
 })
 
+test('the notice names the server, and another server asks again', async ({ page, request }) => {
+  // Reserved names: nothing answers there.
+  await saveSettings(request, {
+    active_provider: 'openai',
+    providers: { openai: { base_url: 'https://een.invalid/v1' } },
+  })
+  const unread = page.getByText('Lees eerst wat er naar deze AI gaat.')
+  const read = page.getByRole('button', { name: 'Lees wat er naar buiten gaat' })
+  const dialog = page.getByRole('dialog', { name: 'De tekst van je video gaat naar buiten' })
+  const agree = dialog.getByRole('button', { name: 'Begrepen, deze AI gebruiken' })
+  const address = page.getByLabel('Adres')
+  const go = async (to: string) => {
+    await address.fill(to)
+    await address.press('Enter')
+  }
+
+  await open(page, 'ai')
+  await read.click()
+  await expect(dialog).toContainText('als tekst, naar een.invalid.')
+  await agree.click()
+  await expect(unread).toHaveCount(0)
+
+  await page.getByText('Een andere dienst gebruiken').click()
+  await go('https://twee.invalid/v1')
+  await read.click()
+  await expect(dialog).toContainText('als tekst, naar twee.invalid.')
+  await dialog.getByRole('button', { name: 'Annuleren' }).click()
+
+  // The text leaves this computer here too.
+  await go('http://nas.invalid.local:1234/v1')
+  await read.click()
+  await expect(dialog).toContainText('als tekst, naar nas.invalid.local:1234.')
+  await agree.click()
+  await expect(unread).toHaveCount(0)
+
+  await go('https://een.invalid/v2')
+  await saved(page)
+  await expect(unread).toHaveCount(0)
+})
+
 test('an Ollama model can be downloaded, but not one in the cloud', async ({ page }) => {
   await open(page, 'ai')
   await page.getByRole('radio', { name: 'AI op je eigen computer (Ollama)' }).check()

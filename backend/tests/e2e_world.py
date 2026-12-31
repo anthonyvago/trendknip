@@ -298,21 +298,25 @@ _SERVICES: dict[str, Callable[[Request], Reply]] = {
     "ollama": _ollama,
 }
 
-# The server stops when its context manager is cleaned up, so hold on to it.
-_server = serve(lambda request: _SERVICES[request.path.split("/")[1]](request))
+# One server each, because keys and agreements belong to a server. They stop when their
+# context manager is cleaned up, so hold on to those.
+_servers = {
+    name: serve(lambda request: _SERVICES[request.path.split("/")[1]](request))
+    for name in _SERVICES
+}
 
 
 def install() -> None:
-    url = _server.__enter__().url
+    urls = {name: server.__enter__().url for name, server in _servers.items()}
     # Unlike an address in the settings, this leaves them cloud services for the rest of
     # the app.
-    config.DEFAULT_ADDRESSES["anthropic"] = f"{url}/anthropic"
-    config.DEFAULT_ADDRESSES["openai"] = f"{url}/openai/v1"
-    config.DEFAULT_ADDRESSES["gemini"] = f"{url}/gemini"
+    config.DEFAULT_ADDRESSES["anthropic"] = f"{urls['anthropic']}/anthropic"
+    config.DEFAULT_ADDRESSES["openai"] = f"{urls['openai']}/openai/v1"
+    config.DEFAULT_ADDRESSES["gemini"] = f"{urls['gemini']}/gemini"
     settings = config.load()
-    settings.provider("ollama").base_url = f"{url}/ollama"
+    settings.provider("ollama").base_url = f"{urls['ollama']}/ollama"
     config.save(settings)
 
-    _shrink_models(url)
+    _shrink_models(urls["files"])
     FasterWhisperEngine.transcribe = _transcribe  # type: ignore[method-assign]
     reframe.sample_faces = lambda *_, **__: []  # type: ignore[assignment]

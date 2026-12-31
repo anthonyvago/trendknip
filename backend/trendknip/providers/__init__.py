@@ -7,7 +7,8 @@ Together, and any local OpenAI-compatible server.
 
 from __future__ import annotations
 
-from ..addresses import is_private
+from ..addresses import is_this_computer
+from ..config import AI_PROVIDERS as PROVIDER_NAMES
 from ..config import Settings, get_secret
 from .base import (
     ClipCandidate,
@@ -30,8 +31,6 @@ __all__ = [
     "detection_config",
     "needs_notice",
 ]
-
-PROVIDER_NAMES = ("anthropic", "openai", "gemini", "ollama")
 
 
 def _provider_class(name: str) -> type[LLMProvider]:
@@ -67,18 +66,21 @@ def build_provider(name: str, settings: Settings) -> LLMProvider:
     )
 
 
-def needs_notice(settings: Settings) -> bool:
-    """Whether text would go to a service the user was not told about (13.3).
+def needs_notice(settings: Settings, name: str | None = None) -> bool:
+    """Whether text would go to a server the user was not told about (13.3).
 
-    Ollama and OpenAI-compatible servers can also run at home; then nothing leaves.
+    Only a server on this computer needs no notice. In the user's own network the text
+    still leaves the computer. The services themselves always need one.
     """
-    name = settings.active_provider
-    if name == "quick" or name in settings.general.ai_notice_accepted:
+    name = name or settings.active_provider
+    if name == "quick":
         return False
-    if name not in ("ollama", "openai"):
-        return True
-    address = settings.provider(name).base_url
-    return not is_private(address) if address else name == "openai"
+    server = settings.receiver(name)
+    # Without a usable address nothing is sent. The start of the analysis explains that.
+    if server is None or server in settings.general.ai_notice_accepted:
+        return False
+    chosen = name == "ollama" or bool(settings.provider(name).base_url)
+    return not (chosen and is_this_computer(server))
 
 
 def detection_config(settings: Settings) -> DetectionConfig:
