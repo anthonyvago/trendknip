@@ -245,9 +245,7 @@ class LLMProvider(ABC):
     # -- to implement ------------------------------------------------------
 
     @abstractmethod
-    async def _complete(
-        self, system: str, user: str, schema: dict[str, Any] | None = None
-    ) -> str:
+    async def _complete(self, system: str, user: str, schema: dict[str, Any] | None = None) -> str:
         """Send one prompt and return the raw answer. ``schema`` is by default the one for
         highlights.
 
@@ -347,7 +345,9 @@ class LLMProvider(ABC):
         """
         self.check_ready()
         try:
-            return read(extract_json_object(await self._guarded(self._complete(system, user, schema))))
+            return read(
+                extract_json_object(await self._guarded(self._complete(system, user, schema)))
+            )
         except BadAnswer as first:
             log.warning("%s gave an unusable answer (%s); asking again.", self.name, str(first))
             user += (
@@ -355,7 +355,9 @@ class LLMProvider(ABC):
                 "Answer again with only the corrected JSON object."
             )
         try:
-            return read(extract_json_object(await self._guarded(self._complete(system, user, schema))))
+            return read(
+                extract_json_object(await self._guarded(self._complete(system, user, schema)))
+            )
         except BadAnswer as second:
             raise ProviderError(
                 "ai_bad_answer", f"{self.name} gave an unusable answer twice: {second}"

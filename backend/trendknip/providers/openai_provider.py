@@ -77,9 +77,7 @@ class OpenAIProvider(LLMProvider):
             http_client=openai.DefaultAsyncHttpxClient(**self._http_options()),
         )
 
-    async def _complete(
-        self, system: str, user: str, schema: dict[str, Any] | None = None
-    ) -> str:
+    async def _complete(self, system: str, user: str, schema: dict[str, Any] | None = None) -> str:
         try:
             async with self._client() as client:
                 completion = await self._create(client, system, user, schema or ANSWER_SCHEMA)

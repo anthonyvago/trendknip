@@ -95,9 +95,7 @@ class OllamaProvider(LLMProvider):
             base_url=address or self.address, timeout=timeout, **self._http_options()
         )
 
-    async def _complete(
-        self, system: str, user: str, schema: dict[str, Any] | None = None
-    ) -> str:
+    async def _complete(self, system: str, user: str, schema: dict[str, Any] | None = None) -> str:
         payload = {
             "model": self.model,
             "messages": [

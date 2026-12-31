@@ -47,9 +47,7 @@ class GeminiProvider(LLMProvider):
             async with client.aio as calls:
                 yield calls
 
-    async def _complete(
-        self, system: str, user: str, schema: dict[str, Any] | None = None
-    ) -> str:
+    async def _complete(self, system: str, user: str, schema: dict[str, Any] | None = None) -> str:
         try:
             async with self._client(TIMEOUT_MS) as client:
                 response = await client.models.generate_content(
