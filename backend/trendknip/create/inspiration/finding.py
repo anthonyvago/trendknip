@@ -15,7 +15,7 @@ from .measure import Measured, oklab, to_rgb
 from .sight import Seen
 
 #: Between which darkness and light the horizon of the drawings stays readable.
-_DARKEST, _LIGHTEST = 0.12, 0.97
+_DARKEST, _LIGHTEST = 0.22, 0.97
 #: Two accents closer than this look the same.
 _SAME = 0.1
 

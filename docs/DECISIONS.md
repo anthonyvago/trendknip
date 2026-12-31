@@ -23,6 +23,17 @@ For your own use you can go on with these decisions. **Before a public release y
 | An own app on a small base, instead of using or forking AutoClip Desktop | 30 December 2026 | Clear and fully adaptable. See [chapter 1.1](../SPECIFICATION.md#11-existing-alternatives). |
 | The code is under the MIT licence | 30 December 2026 | This was the proposal in the README. The code taken from others is MIT too. |
 | Figures from YouTube Studio are typed in by hand | 31 December 2026 | The useful percentages need a login with Google, and the rules of YouTube forbid new figures made from API data. See [chapter 9.7](../SPECIFICATION.md#97-learning-from-results). |
+| A look is not made from a YouTube video of somebody else | 31 December 2026 | See [below](#examples-from-youtube). |
+
+### Examples from YouTube
+
+The owner wants to give a YouTube video as inspiration. Checked at the source on 31 December 2026:
+
+- The [Developer Policies](https://developers.google.com/youtube/terms/developer-policies) forbid downloading videos without written approval (III.E.1), using API data "to create new or derived data or metrics" (III.E.4.h), and scraping (III.E.6). Other data may be kept for 30 days at most (III.E.4.d).
+- The [guide to those policies](https://developers.google.com/youtube/terms/developer-policies-guide) says that a thumbnail must not be altered.
+- The [terms of YouTube](https://www.youtube.com/static?template=terms) forbid access "using any automated means (such as robots, botnets or scrapers)" without permission.
+
+Colours measured from a thumbnail, or a description that an AI makes of it, are new data derived from API data `[inference]`. Reading the public page is an automated means. So the app does neither. It keeps only the address, shows the official player, and asks the user for a screenshot or an own recording. A video that the user fetched with a choice of rights (B1) can be used completely.
 
 ## To settle before a public release
 

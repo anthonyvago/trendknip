@@ -89,6 +89,10 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+### OKLab, by Björn Ottosson (public domain)
+
+The two matrices in `backend/trendknip/create/inspiration/measure.py` come from [A perceptual color space for image processing](https://bottosson.github.io/posts/oklab/), whose code is in the public domain.
+
 ## 2. Bundled fonts (SIL Open Font License 1.1)
 
 | Font | Files | License text |

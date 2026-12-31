@@ -282,6 +282,12 @@ The app promises nothing about results. It builds on what YouTube itself says, a
 - One field, how the app understood it, and the videos while they are made. Inspiration, looks, and characters. Settings for the voice and the pictures
 - Tested on Linux with imitated answers. Still to do: run it against the real routes, and on macOS and Windows
 
+## Videos from a prompt: inspiration
+
+- Examples become a look: colours, light, pace, and place of the captions are measured on the computer. An AI that can see adds places, mood, and figures
+- Of a YouTube video of somebody else the app reads nothing, because the rules forbid it. See [the decision](DECISIONS.md#examples-from-youtube)
+- Tested on Linux with free films and recordings, and with imitated AI services and websites. Not tested: real cloud services, real websites, macOS, and Windows
+
 ## What the owner has to do
 
 **Now**

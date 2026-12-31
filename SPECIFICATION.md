@@ -768,10 +768,24 @@ The user types what they want, such as "5 short videos based on Roblox stories, 
 
 ### 8.9 Inspiration, looks, and characters
 
-Under the prompt the user can give examples: links, videos, pictures, and texts. The app makes a **look** of them: colours, light, kinds of places, camera, pace, place of the captions, and tone. If there are people in the example, it also proposes figures with clothes in the same colours. The user sees all of it as a card and can change every part, save it under **My looks**, and use it again.
+Under the prompt the user can give examples: links, videos, pictures, and texts. The app makes a **look** of them: colours, light, kinds of places, camera, pace, place of the captions, and tone. If an AI that can see finds people in the example, it also proposes figures with clothes in the same colours. The user sees all of it as a card and can change every part, save it under **My looks**, and use it again.
 
 - **It is a look, not a copy.** A look has only words from fixed lists, colours, numbers, and one sentence. No picture, sound, name, logo, or text of the example gets into a video.
 - **Characters** are figures the user puts together: skin, hair or something on the head, face, clothes, backpack, and colours. Saved under **My characters**, one keeps its appearance in every video. The shapes are fixed and generic, so a known character cannot be copied.
+
+**Without an AI**, everything happens on the computer. The app measures up to 24 moments of a video, or the picture itself: the colours that a person would name, with their place (sky, horizon, ground, light, and what stands out), brightness, contrast, detail, the time between cuts, and where captions stand. Black bars, title cards, the empty page around a screenshot, and buttons or watermarks that stand still are left out. A text gives places, weather, light, mood, and tone, by lists of Dutch and English words.
+
+**With an AI that can see**, it gets one small picture with four moments next to each other, and a fixed question whose answer has to come from the same lists. It decides on places, light, weather, mood, tone, camera, and figures; the colours and the pace stay measured. The sentence it writes is kept without quotes and words with a capital. For Ollama the app asks the model first whether it can see. Sending pictures needs its own agreement, apart from the one for text (13.3). If there is no usable answer, the measured look is used.
+
+**Links**
+
+| Link | What the app does |
+|---|---|
+| A video that the user has in the app, with a choice of rights | Measures the file |
+| Another YouTube video | Reads and sends nothing. It keeps the address, shows the official player, and asks for a screenshot or an own recording. The rules of YouTube forbid more, see [the decisions](docs/DECISIONS.md) |
+| Another website | One request for the page and one for the picture that the page offers for previews (Open Graph), only over `https`, without cookies or scripts, through the guarded connections of 7.2 |
+
+**Attachments**: mp4, mov, mkv, webm, m4v, png, jpg, webp, bmp, gif, txt, md, and srt. A file is opened where it is, never as a playlist, up to 50 million pixels and 200 kB of text. What stays is at most four pictures of 320 pixels, made anew, and the words and colours. An example goes with the last creation that uses it, or after a day when none does.
 
 ---
 
@@ -1227,9 +1241,21 @@ CREATE TABLE creation_videos (
   wish TEXT NOT NULL DEFAULT '',      -- what the next story has to do differently
   clip_id TEXT REFERENCES clips(id) ON DELETE SET NULL
 );
+
+CREATE TABLE looks (id TEXT PRIMARY KEY, look_json TEXT NOT NULL, created_at TEXT NOT NULL);
+CREATE TABLE characters (id TEXT PRIMARY KEY, character_json TEXT NOT NULL, created_at TEXT NOT NULL);
+CREATE TABLE inspirations (
+  id TEXT PRIMARY KEY,
+  kind TEXT NOT NULL,             -- link | video | picture | text
+  name TEXT NOT NULL, url TEXT,
+  status TEXT NOT NULL,           -- reading | ready | failed
+  error_code TEXT, limited INTEGER NOT NULL, seen_by_ai INTEGER NOT NULL,
+  finding_json TEXT,              -- only words, colours, and numbers
+  created_at TEXT NOT NULL
+);
 ```
 
-`source_rights.basis` also takes `made`. Sound and pictures of a creation are files in the folder `creations` of the data folder.
+`source_rights.basis` also takes `made`. Sound and pictures of a creation are files in the folder `creations` of the data folder, and the small pictures of examples in `inspiration`.
 
 ### 12.2 Internal API
 
@@ -1290,6 +1316,7 @@ A website in the user's browser can try to reach the local server. Therefore:
 - No telemetry, also not from bundled libraries. ONNX Runtime reports its use to Microsoft unless `ORT_DISABLE_TELEMETRY` is set. The app sets it before every start. A test checks that transcribing and framing make no connection at all.
 - "Create error report" saves a file that the user can view and send themselves.
 - Before the first use of an AI service the app states that transcript text goes there, and names the server. Consent counts for that server only: another address asks again, also in the user's own network. Only a server on the computer itself needs no notice. Above every button that starts an analysis it says which method is used, whether text leaves the computer, and whether that costs money. The app does not estimate the amount.
+- Pictures of an example (8.9) go to an AI service only after a consent of their own, which names the server and says that pictures go there.
 - "Delete all YouTube data" also removes channel names from projects. Deleted data also leaves the write-ahead log and the backups. A backup that cannot be cleaned is deleted.
 - "Delete all YouTube data" deletes the feed, the cache, saved and hidden videos and followed channels. The user's own topics and projects stay. After that, the feed only fills again at the next synchronisation.
 - Recordings of the user's own voice stay on the computer, see 8.7. They only leave it as part of an exported clip.
