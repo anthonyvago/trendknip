@@ -502,6 +502,15 @@ async def test_ollama_cannot_run_the_model(status: int) -> None:
     assert await error_code(OllamaProvider, Reply(status, body)) == "ai_model_unusable"
 
 
+async def test_ollama_has_settings_that_do_not_fit_together() -> None:
+    """The message of Ollama 0.40, with a quantized cache and without flash attention."""
+    body = {
+        "error": "llama-server process has terminated: exit status 1: "
+        "llama_init_from_model: quantized V cache requires flash_attn to be enabled"
+    }
+    assert await error_code(OllamaProvider, Reply(500, body)) == "ai_ollama_settings"
+
+
 async def test_ollama_answers_too_slowly(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(ollama_provider, "_REQUEST_TIMEOUT", httpx.Timeout(0.2))
 
@@ -511,7 +520,7 @@ async def test_ollama_answers_too_slowly(monkeypatch: pytest.MonkeyPatch) -> Non
 
     with serve(slow) as fake, pytest.raises(ProviderError) as caught:
         await connect(OllamaProvider, fake).detect_highlights(WINDOW, CONFIG)
-    assert caught.value.code == "ai_model_unusable"
+    assert caught.value.code == "ai_model_slow"
 
 
 # --------------------------------------------------------------------------

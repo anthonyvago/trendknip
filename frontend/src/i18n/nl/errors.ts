@@ -128,7 +128,11 @@ const errors = {
   'error.crashed':
     'De app stopte twee keer tijdens deze analyse. Kies bij Instellingen een kleiner spraakmodel of zet de videokaart uit, en probeer het opnieuw.',
   'error.ai_model_unusable':
-    'Dit AI-model werkt niet op deze computer. Vaak is er te weinig geheugen. Kies bij Instellingen een kleiner model.',
+    'Ollama kan dit AI-model niet draaien. Vaak heeft de computer met Ollama te weinig geheugen. Kies bij Instellingen een kleiner model. In het logboek van Ollama staat meer.',
+  'error.ai_model_slow':
+    'Het AI-model doet te lang over een antwoord. Kies bij Instellingen een kleiner model, of gebruik Ollama op een snellere computer.',
+  'error.ai_ollama_settings':
+    'Twee instellingen van Ollama passen niet bij elkaar. Zet in Ollama OLLAMA_FLASH_ATTENTION op 1, start Ollama opnieuw en probeer het daarna hier nog eens.',
   'error.invalid_key':
     'In deze sleutel staan tekens die er niet in horen. Kopieer de sleutel opnieuw en plak hem hier.',
   'error.bad_address':

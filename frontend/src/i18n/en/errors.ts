@@ -122,7 +122,11 @@ const errors: Record<keyof typeof nl, string> = {
   'error.crashed':
     'The app stopped twice during this analysis. Choose a smaller speech model or turn off the graphics card in Settings, and try again.',
   'error.ai_model_unusable':
-    'This AI model does not work on this computer. Often there is too little memory. Choose a smaller model in Settings.',
+    'Ollama cannot run this AI model. Often the computer with Ollama has too little memory. Choose a smaller model in Settings. The log of Ollama says more.',
+  'error.ai_model_slow':
+    'The AI model takes too long to answer. Choose a smaller model in Settings, or use Ollama on a faster computer.',
+  'error.ai_ollama_settings':
+    'Two settings of Ollama do not fit together. In Ollama, set OLLAMA_FLASH_ATTENTION to 1, start Ollama again, and then try again here.',
   'error.invalid_key':
     'This key has characters that do not belong in it. Copy the key again and paste it here.',
   'error.bad_address':

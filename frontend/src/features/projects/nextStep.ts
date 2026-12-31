@@ -15,6 +15,8 @@ const STEPS: Record<string, NextStep> = {
   ai_unreachable: { settings: 'ai' },
   ai_model_missing: { settings: 'ai' },
   ai_model_unusable: { settings: 'ai' },
+  ai_model_slow: { settings: 'ai' },
+  ai_ollama_settings: { settings: 'ai' },
   ai_refused: { settings: 'ai' },
   ai_bad_answer: { settings: 'ai' },
   crashed: { settings: 'transcription' },

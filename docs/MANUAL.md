@@ -496,6 +496,8 @@ The notice names the server that gets the text. If you fill in another address, 
 2. Install and start Ollama. In TrendKnip, click **Check again**.
 3. Click **Download another model** and enter the name of a model. Take one that is smaller than the memory of your computer.
 
+Ollama can also run on another computer in your home, for example as an add-on of Home Assistant. Fill in its address under **Ollama runs somewhere else**. The text of your video then goes to that computer. Ollama itself asks for no password, so only use it in your own network. If TrendKnip says that two settings of Ollama do not fit together, set `OLLAMA_FLASH_ATTENTION` to 1 there and start Ollama again.
+
 Ollama also offers models that run on its own servers. TrendKnip does not use those, because your text would leave your computer.
 
 ### Telling the AI what to look for
