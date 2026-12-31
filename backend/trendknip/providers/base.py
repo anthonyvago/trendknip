@@ -24,6 +24,7 @@ import logging
 import re
 import unicodedata
 from abc import ABC, abstractmethod
+from bisect import bisect_right
 from collections.abc import Awaitable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -155,6 +156,8 @@ class TranscriptWindow:
     words: list[str] = field(default_factory=list)
     #: Words that come back in the whole video, which show what it is about.
     subjects: list[str] = field(default_factory=list)
+    #: The first word of every line, when only those have a number in the text.
+    lines: list[int] = field(default_factory=list)
 
 
 @dataclass
@@ -189,6 +192,13 @@ class LLMProvider(ABC):
     #: Seconds of speech per request, and how many requests run side by side.
     window_s: float = 8 * 60
     concurrency: int = 3
+    #: Whether only the first word of a sentence gets a number, instead of every word.
+    by_line: bool = False
+    #: What helps against no answer depends on whose computer it is.
+    unreachable_code: str = "ai_unreachable"
+    prompt_version: str = PROMPT_VERSION
+    old_prompt_versions: tuple[str, ...] = OLD_PROMPT_VERSIONS
+    max_clips_per_window: int = MAX_CLIPS_PER_WINDOW
 
     def __init__(self, model: str, *, api_key: str | None = None, base_url: str | None = None):
         """``base_url`` is None for the address of the service itself.
@@ -242,7 +252,7 @@ class LLMProvider(ABC):
             addresses.check(self.address)
         except addresses.AddressError as exc:
             raise ProviderError(
-                "ai_unreachable", f"The address for {self.name} is not usable: {exc}"
+                self.unreachable_code, f"The address for {self.name} is not usable: {exc}"
             ) from exc
 
     def check_ready(self) -> None:
@@ -259,9 +269,12 @@ class LLMProvider(ABC):
         """The same for the same question to the same model: first of this version, and
         then of older ones, whose answers were paid for and can still be used."""
         return [
-            self._request_id(load_prompt(version), render_window_prompt(window, config, version))
-            for version in (PROMPT_VERSION, *OLD_PROMPT_VERSIONS)
+            self._request_id(load_prompt(version), self._question(window, config, version))
+            for version in (self.prompt_version, *self.old_prompt_versions)
         ]
+
+    def _question(self, window: TranscriptWindow, config: DetectionConfig, version: str) -> str:
+        return render_window_prompt(window, config, version, max_clips=self.max_clips_per_window)
 
     def _request_id(self, system: str, user: str) -> str:
         question = [self.name, self.base_url, self.model, system, user]
@@ -289,8 +302,8 @@ class LLMProvider(ABC):
         the validation error back so the model can correct itself.
         """
         self.check_ready()
-        system = load_prompt()
-        user = render_window_prompt(window, config)
+        system = load_prompt(self.prompt_version)
+        user = self._question(window, config, self.prompt_version)
         try:
             return parse_answer(await self._guarded(self._complete(system, user)), window)
         except BadAnswer as first:
@@ -326,16 +339,20 @@ def load_prompt(version: str = PROMPT_VERSION) -> str:
 
 
 def render_window_prompt(
-    window: TranscriptWindow, config: DetectionConfig, version: str = PROMPT_VERSION
+    window: TranscriptWindow,
+    config: DetectionConfig,
+    version: str = PROMPT_VERSION,
+    *,
+    max_clips: int = MAX_CLIPS_PER_WINDOW,
 ) -> str:
     """Build the user message for one transcript window."""
     shortest, longest = f"{config.min_duration_s:.0f}", f"{config.max_duration_s:.0f}"
     parts = [f"The section holds words {window.first_word} to {window.last_word}."]
-    if version == PROMPT_VERSION:
+    old = version in OLD_PROMPT_VERSIONS
+    if not old:
         parts += [
             f"A moment lasts at least {shortest} and at most {longest} seconds.",
-            f"Return at most {min(config.max_clips, MAX_CLIPS_PER_WINDOW)} clips, "
-            "and only the best.",
+            f"Return at most {min(config.max_clips, max_clips)} clips, and only the best.",
         ]
     else:
         parts += [
@@ -344,10 +361,10 @@ def render_window_prompt(
         ]
     if window.speakers:
         parts.append(f"Speaker labels are shown inline: {', '.join(window.speakers)}.")
-    if window.subjects and version == PROMPT_VERSION:
+    if window.subjects and not old:
         subjects = without_tags(", ".join(window.subjects))
         parts.append(f"<subjects>\n{subjects}\n</subjects>")
-    if version == PROMPT_VERSION and (channel := without_tags(config.channel_topic).strip()):
+    if not old and (channel := without_tags(config.channel_topic).strip()):
         parts.append(f"<channel>\n{channel}\n</channel>")
     if wishes := without_tags(config.extra_instructions).strip():
         parts.append(f"<wishes>\n{wishes}\n</wishes>")
@@ -429,6 +446,10 @@ def _find(
         said = False
     if index is None or not window.first_word <= index <= window.last_word:
         return None, said
+    if at_end and window.lines:
+        # The number of a line is that of its first word, and the point ends with its last.
+        following = bisect_right(window.lines, index)
+        index = window.lines[following] - 1 if following < len(window.lines) else window.last_word
     return index, said
 
 

@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 from bisect import bisect_left
 from itertools import pairwise
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -19,6 +21,7 @@ from trendknip.providers import (
     ProviderError,
     TranscriptWindow,
 )
+from trendknip.providers.base import parse_answer
 
 CONFIG = DetectionConfig(min_duration_s=5, max_duration_s=30)
 
@@ -291,3 +294,82 @@ def test_only_a_whole_greeting_is_skipped(opening: str, stays: bool) -> None:
         duration_s=60,
     )
     assert clip.start_word == (0 if stays else len(opening.split()))
+
+
+# --------------------------------------------------------------------------
+# One number per line, for a slow computer
+# --------------------------------------------------------------------------
+
+SPOKEN = "Nobody tells you this. Growing cost me money. So I fired my biggest client. Bye now."
+
+
+def lines_of(text: str) -> TranscriptWindow:
+    words = [Word(word, i / 2, i / 2 + 0.4) for i, word in enumerate(text.split())]
+    (window,) = highlights.build_windows(
+        Transcript(words=words, language="en"), window_s=240, overlap_s=90, by_line=True
+    )
+    return window
+
+
+def test_every_sentence_gets_one_number() -> None:
+    window = lines_of(SPOKEN)
+    assert window.text.splitlines() == [
+        "[0] Nobody tells you this.",
+        "[4] Growing cost me money.",
+        "[8] So I fired my biggest client.",
+        "[14] Bye now.",
+    ]
+
+
+def test_speech_without_periods_still_gets_numbers() -> None:
+    lines = lines_of(" ".join(["word"] * 100)).lines
+    assert lines[0] == 0
+    assert max(later - earlier for earlier, later in pairwise([*lines, 100])) <= 30
+
+
+@pytest.mark.parametrize("payoff", ["my biggest client.", "something else entirely was said"])
+def test_the_number_of_a_line_stands_for_the_whole_line(payoff: str) -> None:
+    answer = {
+        "start_word_index": 0,
+        "hook": "Nobody tells you this",
+        "payoff_word_index": 8,
+        "payoff": payoff,
+        "score": 80,
+    }
+    (clip,) = parse_answer(json.dumps({"clips": [answer]}), lines_of(SPOKEN))
+    assert (clip.start_word_index, clip.end_word_index) == (0, 13)
+
+
+# --------------------------------------------------------------------------
+# Telling what the AI is doing
+# --------------------------------------------------------------------------
+
+
+async def test_a_long_wait_is_explained(results: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(highlights, "TELL_EVERY_S", 0.02)
+
+    class Slow(FakeProvider):
+        concurrency = 1
+
+        async def detect_highlights(self, *_: Any) -> list[ClipCandidate]:
+            await asyncio.sleep(0.15)
+            return []
+
+    told: list[highlights.Thinking] = []
+    await highlights.detect(
+        transcript(125),
+        Slow(),
+        CONFIG,
+        results=results,
+        on_progress=lambda _: None,
+        on_thinking=told.append,
+    )
+    first = [now for now in told if now.part == 1]
+    second = [now for now in told if now.part == 2]
+    assert first and second
+    assert {now.parts for now in told} == {2}
+    # Nobody knows how long a part takes before one is done.
+    assert {now.seconds_left for now in first} == {None}
+    assert all(now.seconds_left is not None and now.seconds_left < 0.4 for now in second)
+    assert second[-1].seconds > second[0].seconds
+    assert all(now.share <= 0.9 for now in told)

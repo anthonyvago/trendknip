@@ -280,7 +280,7 @@ def _ollama(request: Request) -> Reply:
         return Reply(body=_pull(request.body["model"]))
     text = _clips(request.body["messages"][-1]["content"])
     message = {"role": "assistant", "content": text}
-    return Reply(body={"message": message, "done_reason": "stop"})
+    return Reply(body={"message": message, "done": True, "done_reason": "stop"})
 
 
 def _pull(model: str) -> Iterator[bytes]:

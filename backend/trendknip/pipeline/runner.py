@@ -32,6 +32,7 @@ from ..jobs import lanes
 from ..jobs.lanes import Need
 from ..providers import LLMProvider, build_provider, detection_config
 from . import Stage, captions, ffmpeg, framing, highlights, prepare, quick, transcribe
+from .pace import Pace
 from .prepare import Silence
 from .transcript import Transcript
 
@@ -63,6 +64,10 @@ class ProgressEvent:
     overall: float
     #: Explains an unusual wait, such as a model download (docs/API.md).
     detail: str | None = None
+    #: How long this step still takes, or None while nobody can tell.
+    seconds_left: float | None = None
+    #: What an AI is doing, with the model and the server that does it.
+    thinking: dict[str, Any] | None = None
 
 
 ProgressHandler = Callable[[ProgressEvent], None]
@@ -136,6 +141,8 @@ class PipelineRunner:
         self._current = Stage.PREPARE
         self._completed_weight = 0.0
         self._overall = 0.0
+        self._pace = Pace()
+        self._detail: str | None = None
 
     def run(self) -> list[Clip]:
         """Run every stage that has no result yet and return the clips.
@@ -172,6 +179,7 @@ class PipelineRunner:
         self._stop_if_cancelled()
         self._current = stage
         with self._enter(stage, needs()):
+            self._pace.restart(0.0)
             self._report(0.0)
             result = work()
             self._completed_weight += self._weights[stage]
@@ -184,10 +192,39 @@ class PipelineRunner:
 
     def _report(self, fraction: float, detail: str | None = None) -> None:
         fraction = max(0.0, min(1.0, fraction))
-        overall = self._completed_weight + self._weights[self._current] * fraction
-        self._emit(fraction, overall, detail)
+        if detail != self._detail:  # a download has a speed of its own
+            self._detail = detail
+            self._pace.restart(fraction)
+        left = None if detail else self._pace.seconds_left(fraction)
+        self._emit(fraction, self._overall_at(fraction), detail, left)
 
-    def _emit(self, fraction: float, overall: float, detail: str | None = None) -> None:
+    def _overall_at(self, fraction: float) -> float:
+        return self._completed_weight + self._weights[self._current] * fraction
+
+    def _report_thinking(self, provider: LLMProvider, now: highlights.Thinking) -> None:
+        fraction = (now.part - 1 + now.share) / now.parts
+        self._emit(
+            fraction,
+            self._overall_at(fraction),
+            "thinking",
+            now.seconds_left,
+            {
+                "part": now.part,
+                "parts": now.parts,
+                "seconds": round(now.seconds),
+                "model": provider.model,
+                "server": addresses.origin(provider.address),
+            },
+        )
+
+    def _emit(
+        self,
+        fraction: float,
+        overall: float,
+        detail: str | None = None,
+        seconds_left: float | None = None,
+        thinking: dict[str, Any] | None = None,
+    ) -> None:
         # Transcription starts over on the processor when the GPU fails; the
         # bar waits for it instead of running backwards.
         self._overall = max(self._overall, min(1.0, overall))
@@ -195,7 +232,11 @@ class PipelineRunner:
             self.job.id, current_stage=self._current.value, progress=round(self._overall, 4)
         )
         if self.on_progress:
-            self.on_progress(ProgressEvent(self._current, fraction, self._overall, detail))
+            self.on_progress(
+                ProgressEvent(
+                    self._current, fraction, self._overall, detail, seconds_left, thinking
+                )
+            )
 
     # -- stages ------------------------------------------------------------
 
@@ -324,15 +365,18 @@ class PipelineRunner:
 
         config = detection_config(self.settings)
 
-        if self._provider is None:
+        provider = self._provider
+        if provider is None:
             candidates = quick.select(transcript, config)
         else:
             detection = highlights.detect(
                 transcript,
-                self._provider,
+                provider,
                 config,
                 results=self.workspace.answers,
-                on_progress=self._report,
+                # What the AI is doing says more, and already comes every few seconds.
+                on_progress=lambda _: None,
+                on_thinking=lambda now: self._report_thinking(provider, now),
             )
             candidates = asyncio.run(self._until_cancelled(detection))
 

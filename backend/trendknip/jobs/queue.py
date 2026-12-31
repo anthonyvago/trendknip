@@ -429,6 +429,8 @@ def _progress(job_id: str, event: ProgressEvent) -> Event:
             "stage_progress": round(event.stage_progress, 4),
             "overall": round(event.overall, 4),
             "detail": event.detail,
+            "seconds_left": None if event.seconds_left is None else round(event.seconds_left),
+            "thinking": event.thinking,
         },
     )
 
