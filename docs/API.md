@@ -121,10 +121,11 @@ How captions are drawn, in the preview and in the export (`H` is the frame heigh
 | `GET /clips/{id}/crop-path` → `CropPath` | For the saved range, ratio, and framing. The first time takes a few seconds with `auto`. `409 media_missing` |
 | `POST /clips/{id}/export` → `202 ExportTask` | Renders the clip as it is saved now, in the background, one at a time. Asking again while the same export waits gives the same task. `409 media_missing`, `422 unknown_style` |
 | `GET /exports/tasks`, `POST /exports/tasks/{id}/cancel` | Poll while a task is active |
-| `GET /caption-styles` → `CaptionStyle[]` | |
+| `GET /caption-styles` → `CaptionStyle[]` | The built-in styles, then those of the user (phase 6) |
 | `GET /ai/providers` → `{name, requires_key, has_key, available, detail_code, models: {id, name}[]}[]` | `detail_code`: `ok`, `no_key`, `bad_key`, `unreachable`, `no_models`, `rate_limited`, `error`. Ollama models that run in the cloud are left out |
 | `POST /ai/ollama/pull` `{model}` | `422 cloud_model`. SSE: `progress` `{completed, total, status}`, `done`, `failed` `{error_code}`. Closing the connection stops the download |
 | `GET /models` → `Model[]`, `POST /models/{id}/download` → `202 Model`, `DELETE /models/{id}` | `Model = {id, kind: 'speech' \| 'face', size_bytes, installed, recommended, download: {progress, error_code} \| null}`. For speech models `id` is the value of `whisper.model`. Poll while `download` is set without an `error_code`. `DELETE` also stops a download. `409 busy` when a running job uses the model |
+| `GET /health` → `{status, version, busy}` | `busy`: an analysis, export, model download, or yt-dlp update runs. An app update has to wait for it. New kinds of work are added in `backend/trendknip/activity.py` |
 | `GET /system` | What this computer can do: versions, graphics card, hardware encoding |
 | `GET /storage` → `{root, free_bytes, media_bytes, work_bytes, exports_bytes, models_bytes}` | |
 
@@ -259,12 +260,23 @@ Error codes of a failed publication: `unknown_outcome` (the post may exist or be
 
 ## Customise (phase 6)
 
+```ts
+interface Theme { id: string; name: string; mode: 'dark' | 'light'
+  colors: Record<'bg' | 'surface' | 'text' | 'muted' | 'accent' | 'onAccent' | 'good' | 'bad', string>
+  shape: { radius: number }; type: { scale: number }; density: 'comfortable' | 'compact' }
+interface Problem { field: string; code: string }   // field: 'colors.bg', or '' for the whole file
+```
+
+The interface makes the ID of a new item: `user-` and 8 to 32 of `a-z0-9`. Importing never replaces an item: a taken ID or name becomes a new one. The rules for every field are in `backend/trendknip/customise/{themes,styles}.py`.
+
 | Route | Purpose |
 |---|---|
-| `GET /themes` → `Theme[]`, `PUT /themes/{id}`, `DELETE /themes/{id}` | The user's own themes. The built-in ones are part of the interface |
-| `PUT /caption-styles/{id}`, `DELETE /caption-styles/{id}` | Built-in styles are read only: `409 builtin` |
+| `GET /themes` → `Theme[]`, `PUT /themes/{id}`, `DELETE /themes/{id}` | The user's own themes. The built-in ones are part of the interface. Deleting a theme or style in use puts the default back in the settings |
+| `PUT /caption-styles/{id}`, `DELETE /caption-styles/{id}` | Built-in styles are read only: `409 builtin`. `builtin` and `css_font_scale` are ignored and not returned |
 | `POST /themes/import` `{path}`, `POST /themes/{id}/export` `{path}` | JSON file `.trendknip-theme`. `422 bad_theme {problems}` |
 | `POST /caption-styles/import` `{path}`, `POST /caption-styles/{id}/export` `{path}` | JSON file `.trendknip-style`. `422 bad_style {problems}` |
-| `GET /updates` → `{ytdlp: {active, bundled, latest, previous, state, error_code, checked_at}}` | Versions as text. `latest` and `checked_at` are null before the first check, `previous` is null when there is nothing to go back to. `state`: `idle`, `checking`, `installing`, `testing`. `error_code` of the last action: `offline`, `disk_full`, `update_bad_hash`, `update_test_failed`, `update_failed` |
+| `GET /updates` → `{ytdlp: {active, bundled, latest, update_available, rejected, previous, state, error_code, checked_at}}` | Versions as text. `latest` and `checked_at` are null before the first check, `previous` is null when there is nothing to go back to. `rejected`: the user went back from `latest`, so it is not installed by itself. `state`: `idle`, `checking`, `installing`, `testing`. `error_code` of the last action: `offline`, `disk_full`, `update_bad_hash`, `update_test_failed`, `update_failed` |
 | `POST /updates/ytdlp` `{action: 'check' \| 'update' \| 'rollback'}` → `202`, the same answer as `GET /updates` | Poll `GET /updates` until `state` is `idle`. `409 busy` while a video is processed or another action runs, `409 no_previous_version` |
-| `POST /reports` `{path}` | Save an error report the user can read first. No keys, transcripts, or titles |
+| `POST /reports` `{path}` → `204` | Save an error report (`.txt`) the user can read first. No keys, transcripts, or titles |
+
+Files: `404 file_missing`, `404 not_found`, `422 wrong_file_type {expected}`, `422 cannot_read`, `422 cannot_write`. Problem codes: `not_json`, `too_large`, `not_an_object`, `unknown`, `missing`, `bad_color`, `bad_number`, `bad_choice`, `bad_flag`, `bad_name`, `bad_id`.

@@ -2,132 +2,32 @@
 
 from __future__ import annotations
 
-import base64
 import errno
-import functools
-import hashlib
-import importlib
-import io
-import json
 import time
-import zipfile
 from collections.abc import Iterator
 from pathlib import Path
 
-import httpx
 import pytest
+from fake_pypi import FakePyPI, client_for
 from fastapi.testclient import TestClient
 from helpers import add_feed_video, enable_youtube_import, make_client
 
 from trendknip import app as app_module
-from trendknip import config, rights
+from trendknip import rights
 from trendknip.db import store
 from trendknip.db.models import Job, Source, new_id
 from trendknip.importers import ImportFailed, ImportRequest, run_import, youtube_ytdlp
 from trendknip.importers.ytdlp_engine import WorkerError, in_use
 from trendknip.updates import ytdlp
 
-NEEDED_EXTRACTORS = {
-    *("__init__", "common", "extractors", "lazy_extractors"),
-    # yt-dlp itself imports these three.
-    *("adobepass", "afreecatv", "openload"),
-}
 VIDEO = "yt_dlp/extractor/youtube/_video.py"
 BUNDLED = ytdlp.bundled_version()
-
-
-@functools.cache
-def installed_files(package: str) -> dict[str, bytes]:
-    """The real files, so the self-test runs against the real yt-dlp.
-
-    The hundreds of extractors for other sites would only make these tests slow.
-    """
-    folder = Path(importlib.import_module(package).__file__).parent
-    return {
-        f"{package}/{path.relative_to(folder).as_posix()}": path.read_bytes()
-        for path in folder.rglob("*")
-        if path.is_file()
-        and "__pycache__" not in path.parts
-        and (path.parent.name != "extractor" or path.stem in NEEDED_EXTRACTORS)
-    }
-
-
-def wheel(name: str, version: str, files: dict[str, bytes], metadata: str = "") -> bytes:
-    """Build a wheel. The same one is needed twice, for its hash and its download."""
-    info = f"{name}-{version}.dist-info"
-    head = f"Metadata-Version: 2.4\nName: {name}\n{metadata}"
-    files = files | {f"{info}/METADATA": head.encode()}
-    record = "".join(
-        f"{path},sha256="
-        + base64.urlsafe_b64encode(hashlib.sha256(data).digest()).rstrip(b"=").decode()
-        + f",{len(data)}\n"
-        for path, data in files.items()
-    )
-    record += f"{info}/RECORD,,\n"
-    buffer = io.BytesIO()
-    with zipfile.ZipFile(buffer, "w") as archive:
-        for path, data in (files | {f"{info}/RECORD": record.encode()}).items():
-            # The date in ZipInfo is fixed, so building twice gives the same file.
-            archive.writestr(zipfile.ZipInfo(path), data)
-    return buffer.getvalue()
-
-
-class FakePyPI:
-    def __init__(self) -> None:
-        self.latest = "2099.1.1"
-        self.reported_version: str | None = None
-        #: Changes to the files of yt-dlp: name, old text, new text.
-        self.changes: list[tuple[str, str, str]] = []
-        self.wrong_hash_for = ""
-        self.host = "files.pythonhosted.org"
-        self.offline = False
-        self.requests: list[str] = []
-
-    def _wheel(self, name: str, version: str) -> bytes:
-        files = dict(installed_files(name))
-        if name == "yt_dlp_ejs":
-            files["yt_dlp_ejs/_version.py"] = f'version = "{version}"\n'.encode()
-            return wheel(name, version, files)
-        module = f'__version__ = "{self.reported_version or version}"\n'
-        extra = (
-            'CHANNEL = "stable"\nORIGIN = "x"\nRELEASE_GIT_HEAD = VARIANT = UPDATE_HINT = None\n'
-        )
-        files["yt_dlp/version.py"] = (module + extra).encode()
-        for path, old, new in self.changes:
-            assert old.encode() in files[path]
-            files[path] = files[path].replace(old.encode(), new.encode())
-        needs = "Requires-Dist: requests; extra == 'default'\n"
-        needs += "Requires-Dist: yt-dlp-ejs==9.9.9; extra == 'default'\n"
-        return wheel(name, version, files, needs)
-
-    def __call__(self, request: httpx.Request) -> httpx.Response:
-        self.requests.append(str(request.url))
-        if self.offline:
-            raise httpx.ConnectError("no network")
-        if request.url.host == "files.pythonhosted.org":
-            name, version, *_ = request.url.path.rsplit("/", 1)[-1].split("-")
-            return httpx.Response(200, content=self._wheel(name, version))
-
-        _, _, project, *rest = request.url.path.split("/")
-        name = project.replace("-", "_")
-        version = rest[0] if rest[0] != "json" else self.latest
-        digest = hashlib.sha256(self._wheel(name, version)).hexdigest()
-        filename = f"{name}-{version}-py3-none-any.whl"
-        source = {"packagetype": "sdist", "filename": "x.tar.gz", "yanked": False}
-        built = {
-            "packagetype": "bdist_wheel",
-            "filename": filename,
-            "yanked": False,
-            "url": f"https://{self.host}/packages/{filename}",
-            "digests": {"sha256": "0" * 64 if project == self.wrong_hash_for else digest},
-        }
-        return httpx.Response(200, json={"info": {"version": version}, "urls": [source, built]})
 
 
 @pytest.fixture
 def pypi(monkeypatch: pytest.MonkeyPatch) -> FakePyPI:
     fake = FakePyPI()
-    monkeypatch.setattr(ytdlp, "_client", lambda: httpx.Client(transport=httpx.MockTransport(fake)))
+    monkeypatch.setattr(ytdlp, "_client", lambda: client_for(fake))
     return fake
 
 
@@ -166,6 +66,8 @@ class TestUpdate:
             "active": BUNDLED,
             "bundled": BUNDLED,
             "latest": None,
+            "update_available": False,
+            "rejected": False,
             "previous": None,
             "state": "idle",
             "error_code": None,
@@ -193,6 +95,11 @@ class TestUpdate:
         back = run(client, "rollback")
         assert (back["active"], back["previous"]) == (BUNDLED, None)
         assert folders() == []
+        # Newer, but the user left it. A later version is welcome again.
+        assert (back["update_available"], back["rejected"]) == (True, True)
+        pypi.latest = "2099.3.1"
+        again = run(client, "check")
+        assert (again["update_available"], again["rejected"]) == (True, False)
 
         refused = client.post("/api/updates/ytdlp", json={"action": "rollback"})
         assert refused.json()["detail"]["code"] == "no_previous_version"
@@ -371,57 +278,9 @@ class TestBusy:
         assert run(client, "check")["latest"] == "2099.1.1"
 
 
-class TestAutomatic:
-    @pytest.fixture(autouse=True)
-    def same_thread(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """Run background work at once, so nothing has to be waited for."""
-
-        class Thread:
-            def __init__(self, target, args=(), **_: object) -> None:
-                self.start = lambda: target(*args)
-
-        monkeypatch.setattr(ytdlp.threading, "Thread", Thread)
-
-    def test_only_when_the_module_is_on(self, initialised_db: int, pypi: FakePyPI) -> None:
-        ytdlp.check_automatically()
-
-        assert pypi.requests == []
-
-    def test_checks_once_a_day(self, initialised_db: int, pypi: FakePyPI) -> None:
-        enable_youtube_import()
-
-        ytdlp.check_automatically()
-        ytdlp.check_automatically()
-
-        assert len(pypi.requests) == 1
-        assert ytdlp.status()["latest"] == "2099.1.1"
-        assert ytdlp.status()["active"] == BUNDLED
-
-    def test_can_be_turned_off(self, initialised_db: int, pypi: FakePyPI) -> None:
-        enable_youtube_import()
-        settings = config.load()
-        settings.updates.auto_check = False
-        config.save(settings)
-
-        ytdlp.check_automatically()
-
-        assert pypi.requests == []
-
-    def test_installs_but_never_a_version_the_user_left(
-        self, initialised_db: int, pypi: FakePyPI
-    ) -> None:
-        enable_youtube_import()
-        settings = config.load()
-        settings.updates.auto_download = True
-        config.save(settings)
-
-        ytdlp.check_automatically()
-        assert ytdlp.status()["active"] == "2099.1.1"
-
-        ytdlp.start("rollback")
-        state = json.loads(ytdlp._state_path().read_text())
-        ytdlp._state_path().write_text(json.dumps(state | {"checked_at": None}))
-        ytdlp.check_automatically()
-
-        assert ytdlp.status()["checked_at"]
-        assert ytdlp.status()["active"] == BUNDLED
+def test_starting_the_app_asks_nothing(client: TestClient, pypi: FakePyPI) -> None:
+    """The interface decides when to look for updates (UpdatesProvider.tsx)."""
+    enable_youtube_import()
+    with make_client() as again:
+        assert again.get("/api/updates").json()["ytdlp"]["checked_at"] is None
+    assert pypi.requests == []

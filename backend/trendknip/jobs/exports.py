@@ -126,6 +126,9 @@ class ExportQueue:
                     task.ended.set()
         return task
 
+    def is_working(self) -> bool:
+        return any(task.status in ACTIVE for task in self.tasks())
+
     def is_busy_with(self, source_id: str) -> bool:
         return any(t.status in ACTIVE and t.order.source.id == source_id for t in self.tasks())
 

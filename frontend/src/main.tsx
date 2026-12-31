@@ -5,9 +5,10 @@ import { createRoot } from 'react-dom/client'
 import { App } from './app/App'
 import './app/styles.css'
 import { detectLanguage, I18nProvider } from './i18n'
-import { applyTheme, DEFAULT_DARK, DEFAULT_LIGHT } from './themes/themes'
+import { rememberedTheme } from './themes/cache'
+import { applyTheme } from './themes/themes'
 
-applyTheme(matchMedia('(prefers-color-scheme: light)').matches ? DEFAULT_LIGHT : DEFAULT_DARK)
+applyTheme(rememberedTheme(matchMedia('(prefers-color-scheme: light)').matches))
 
 const queries = new QueryClient({
   // The backend runs on this computer: a retry seldom helps, and refetching on
