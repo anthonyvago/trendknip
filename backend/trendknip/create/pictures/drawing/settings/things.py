@@ -294,7 +294,7 @@ class Space(Setting):
         camera = Camera((0, 0, -7))
         rocks = Boxes()
         for rx, ry, rz, size, luck in self.rocks:
-            away = float((rz - t * 5) % 60 - 4)
+            away: float = (rz - t * 5) % 60 - 4
             if np.hypot(rx, ry) > 2.8:
                 rocks.add((rx, ry, away), (size, size * 0.8, size), mix(rgb("8d86a8"), look.haze, 0.3),
                       rotation=turn(luck + t * 0.6, luck + t * 0.4))  # fmt: skip

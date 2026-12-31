@@ -25,7 +25,11 @@ _CORNERS = (
 _FACES = np.array(
     [(0, 1, 2, 3), (5, 4, 7, 6), (4, 0, 3, 7), (1, 5, 6, 2), (3, 2, 6, 7), (4, 5, 1, 0)]
 )
+TOP = 4
 NEAR = 0.15
+#: How high the camera aims, as a part of the picture. Above the middle, because captions
+#: and the buttons of the apps cover the lower part (pipeline/safe_area.py).
+MIDDLE = 0.405
 
 
 def turn(yaw: float = 0, pitch: float = 0, roll: float = 0) -> np.ndarray:
@@ -47,6 +51,7 @@ class Boxes:
         self._colours: list[Any] = []
         self._glow: list[float] = []
         self._lift: list[float] = []
+        self._flat: list[bool] = []
 
     def add(
         self,
@@ -58,8 +63,12 @@ class Boxes:
         around: Any = None,
         shine: float = 0,
         lift: float = 0,
+        flat: bool = False,
     ) -> None:
-        """``lift`` draws small parts, such as eyes, over what they are attached to."""
+        """``lift`` draws small parts, such as eyes, over what they are attached to.
+
+        Of a ``flat`` box only the top is drawn, for a floor between other tiles.
+        """
         corners = _CORNERS * np.asarray(size, np.float64) + np.asarray(centre, np.float64)
         if rotation is not None:
             pivot = np.asarray(centre if around is None else around, np.float64)
@@ -68,6 +77,7 @@ class Boxes:
         self._colours.append(value)
         self._glow.append(shine)
         self._lift.append(lift)
+        self._flat.append(flat)
 
     def add_group(
         self, group: Boxes, position: Any, yaw: float = 0, scale: float = 1, pitch: float = 0
@@ -78,11 +88,13 @@ class Boxes:
         self._colours += group._colours
         self._glow += group._glow
         self._lift += [lift * scale for lift in group._lift]
+        self._flat += group._flat
 
     def frozen(self) -> Solid:
         if not self._corners:
-            return Solid(np.zeros((0, 8, 3)), np.zeros((0, 3)), np.zeros(0), np.zeros(0))
-        lists = (self._corners, self._colours, self._glow, self._lift)
+            return Solid(np.zeros((0, 8, 3)), np.zeros((0, 3)), np.zeros(0), np.zeros(0),
+                         np.zeros(0, bool))  # fmt: skip
+        lists = (self._corners, self._colours, self._glow, self._lift, self._flat)
         return Solid(*(np.array(values) for values in lists))
 
 
@@ -92,6 +104,7 @@ class Solid:
     colours: np.ndarray
     shine: np.ndarray
     lift: np.ndarray
+    flat: np.ndarray
 
     def __add__(self, other: Solid) -> Solid:
         return Solid(
@@ -99,6 +112,7 @@ class Solid:
             np.concatenate([self.colours, other.colours]),
             np.concatenate([self.shine, other.shine]),
             np.concatenate([self.lift, other.lift]),
+            np.concatenate([self.flat, other.flat]),
         )
 
 
@@ -131,7 +145,7 @@ class Camera:
         return np.stack(
             [
                 WIDTH / 2 + view[..., 0] / z * self._focal,
-                HEIGHT / 2 - view[..., 1] / z * self._focal,
+                HEIGHT * MIDDLE - view[..., 1] / z * self._focal,
             ],
             axis=-1,
         )
@@ -146,7 +160,7 @@ class Camera:
 
     @property
     def horizon(self) -> float:
-        return float(HEIGHT / 2 - np.tan(self.pitch) * self._focal)
+        return float(HEIGHT * MIDDLE - np.tan(self.pitch) * self._focal)
 
 
 @dataclass(frozen=True)
@@ -170,8 +184,8 @@ def draw(canvas: Any, camera: Camera, solid: Solid, look: Look, light: Light) ->
         & (depth.min(1) < light.far)
         & ((view[..., 0] / limit).min(1) < WIDTH / 2 + 20)
         & ((view[..., 0] / limit).max(1) > -WIDTH / 2 - 20)
-        & ((view[..., 1] / limit).min(1) < HEIGHT / 2 + 20)
-        & ((view[..., 1] / limit).max(1) > -HEIGHT / 2 - 20)
+        & ((view[..., 1] / limit).min(1) < HEIGHT * MIDDLE + 20)
+        & ((view[..., 1] / limit).max(1) > -HEIGHT * (1 - MIDDLE) - 20)
     )
     seen |= (depth.min(1) < NEAR) & (depth.max(1) > NEAR)
     if not seen.any():
@@ -187,6 +201,7 @@ def draw(canvas: Any, camera: Camera, solid: Solid, look: Look, light: Light) ->
     normal /= np.maximum(np.linalg.norm(normal, axis=1, keepdims=True), 1e-9)
     centre = world.mean(1)
     front = np.einsum("ij,ij->i", normal, camera.position - centre) > 1e-6
+    front &= ~np.repeat(solid.flat[seen], faces) | (np.arange(len(front)) % faces == TOP)
     world, view, normal = world[front], view[front], normal[front]
     base, shine, lift = base[front], shine[front][:, None], lift[front]
 
@@ -207,23 +222,26 @@ def draw(canvas: Any, camera: Camera, solid: Solid, look: Look, light: Light) ->
     order = np.argsort(lift - distance)
     top_colour = _packed(top)
     low_colour = _packed(low)
-    flat = np.abs(top - low).max(1) < 0.02
     points = camera.screen(view)
     close = view[..., 2].min(1) < NEAR
-    # The thin line hides the seams between sides that touch.
-    style = {"AntiAlias": True, "Style": skia.Paint.kStrokeAndFill_Style, "StrokeWidth": 0.8}
-    plain, shaded = skia.Paint(**style), skia.Paint(**style)
+    size = np.ptp(points, axis=1)
+    # Nobody sees the shading of a small side, and it takes most of the time.
+    flat = (np.abs(top - low).max(1) < 0.02) | (size.max(1) < SHADED_FROM)
+    middle_colour = _packed((top + low) / 2)
+    # A little larger hides the seams between sides that touch.
+    points = _grown(points)
+    plain, shaded = skia.Paint(AntiAlias=True), skia.Paint(AntiAlias=True)
+    corners_of = points.tolist()
     for i in order.tolist():
+        corners = corners_of[i]
         if close[i]:
             clipped = _clip(view[i])
             if len(clipped) < 3:
                 continue
             corners = camera.screen(clipped).tolist()
-        else:
-            corners = points[i].tolist()
         if flat[i] or close[i]:
             paint = plain
-            paint.setColor(top_colour[i])
+            paint.setColor(middle_colour[i])
         else:
             a, b, c, d = corners
             paint = shaded
@@ -237,8 +255,21 @@ def draw(canvas: Any, camera: Camera, solid: Solid, look: Look, light: Light) ->
                 )
             )
         path = skia.Path()
-        path.addPoly([skia.Point(x, y) for x, y in corners], True)
+        path.moveTo(*corners[0])
+        for corner in corners[1:]:
+            path.lineTo(*corner)
+        path.close()
         canvas.drawPath(path, paint)
+
+
+#: Pixels. Smaller sides get one colour.
+SHADED_FROM = 45
+
+
+def _grown(points: np.ndarray, by: float = 0.5) -> np.ndarray:
+    """Every corner about half a pixel further from the middle."""
+    outward = points - points.mean(1, keepdims=True)
+    return points + outward * (by / np.maximum(np.abs(outward).max(2, keepdims=True), 1.0))
 
 
 def _packed(colours: np.ndarray) -> list[int]:
