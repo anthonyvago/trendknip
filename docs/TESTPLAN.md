@@ -82,7 +82,7 @@ Do 1.13 and 1.14 last.
 | 2.16 | Start an export and close the window. Choose **Keep working in the background**. | The window disappears and the icon stays. The app closes by itself within two minutes after the export is ready. | `close_linux.py` | | |
 | 2.17 | Start an export. Quit with Cmd+Q on a Mac, and with **Stay active in the background** on, from the icon with **Quit TrendKnip**. | The app asks what you want, in its window. | No, only the choice itself: `close.rs` | | |
 | 2.18 | Export all approved clips. Change the pauses, the logo, or the title of one clip, and click "Export all approved clips" again. | Only the changed clip is exported again. | `batch.spec.ts`, `test_batches.py` | | |
-| 2.13 | On a Mac: turn on **Use the graphics chip (experimental)** with the model `small`. Analyse a video of more than 5 minutes with much speech. Look at **Settings** → **Transcription** again. | The analysis works and the captions follow the speech. Below the switch you read whether the chip is faster on this Mac. Write down that sentence and the type of Mac. | `test_apple_gpu.py`, without the chip | | n/a |
+| 2.19 | On a Mac: turn on **Use the graphics chip (experimental)** with the model `small`. Analyse a video of more than 5 minutes with much speech. Look at **Settings** → **Transcription** again. | The analysis works and the captions follow the speech. Below the switch you read whether the chip is faster on this Mac. Write down that sentence and the type of Mac. | `test_apple_gpu.py`, without the chip | | n/a |
 
 ## Phase 3: discover
 
