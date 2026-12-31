@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
+from urllib.parse import parse_qs
 
 import pytest
 from fastapi.testclient import TestClient
@@ -10,7 +11,7 @@ from helpers import TOKEN, make_client
 
 from trendknip import app as app_module
 from trendknip.app import create_app
-from trendknip.security import TOKEN_HEADER, Security
+from trendknip.security import SIGNATURE_BLOCK_S, SIGNATURE_TTL_S, TOKEN_HEADER, Security
 
 
 @pytest.fixture
@@ -112,6 +113,18 @@ class TestSignedLinks:
         assert not security.signature_matches(
             *self._split(security.sign("/media/source/abc", ttl_s=-1))
         )
+
+    def test_a_link_stays_the_same_for_a_while(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        security = Security(TOKEN)
+        links = set()
+        for now in range(1_800_000_000, 1_800_000_000 + 2 * SIGNATURE_BLOCK_S, 60):
+            monkeypatch.setattr("time.time", lambda now=now: now + 0.4)
+            link = security.sign("/media/thumbnail/abc")
+            links.add(link)
+            assert security.signature_matches(*self._split(link))
+            lives = int(parse_qs(link.partition("?")[2])["exp"][0]) - now
+            assert SIGNATURE_TTL_S - SIGNATURE_BLOCK_S < lives <= SIGNATURE_TTL_S
+        assert len(links) == 3
 
     @pytest.mark.parametrize("query", ["", "exp=1", "sig=x", "exp=x&sig=y", "exp=9999999999&sig=é"])
     def test_malformed_queries_are_refused(self, query: str) -> None:
