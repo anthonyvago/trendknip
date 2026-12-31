@@ -183,7 +183,7 @@ The app now goes through all steps, from **Preparing** to **Ready**. You can do 
 1. Click the video. You see the YouTube player, the figures, and the licence.
 2. Under **Why may you use this video?** choose what is true for you.
 3. Click **Find highlights**.
-4. Does the app ask for a file? Click **Choose file** and choose the video on your computer.
+4. Does the app ask **Which file do you need?** It means the original file of your own video, or the file the maker gave you. You do not have to download the video from YouTube. Click **Choose file**. Made the wrong choice before? Click **Choose the right again**.
 
 ### Which choice fits you?
 
@@ -192,7 +192,7 @@ The app now goes through all steps, from **Preparing** to **Ready**. You can do 
 | **It is my own video** | You made it yourself | Nothing more |
 | **I have permission** | The maker agrees | What shows that, such as an email with a date |
 | **The video is Creative Commons** | YouTube reports that licence | Nothing. The app fills in the credit. |
-| **No right, or I do not know** | In all other cases | The app makes no clips. Ask the maker for permission first. |
+| **No right, or I do not know** | In all other cases | The app makes no clips. This is a normal answer: ask the maker, or click **My own videos** or **Creative Commons videos**. |
 
 For a video of someone else the app also asks **What do you add yourself?** Choose your voice, your introduction, your own footage or opinion, or **Nothing yet**. You may leave it open. You see your answer again in the editor and when you post.
 

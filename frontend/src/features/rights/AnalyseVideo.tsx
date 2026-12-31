@@ -9,9 +9,7 @@ import { useI18n } from '../../i18n'
 import { useIsOwnVideo } from '../discover/sources'
 import { useReturnState } from '../settings/returnTo'
 import { AnalysisSteps } from './AnalysisSteps'
-import { fromFeed } from './newVideo'
-
-const IMPORT_SETTINGS = '/settings/imports'
+import { fromFeed, IMPORT_SETTINGS } from './newVideo'
 
 /** What happens after the click: a download with its size, or a question for the file. */
 function ImportNote({ video }: { video: VideoDetails }) {

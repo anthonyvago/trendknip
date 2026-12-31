@@ -1,12 +1,13 @@
 import { useMutation } from '@tanstack/react-query'
 import { useEffect, useId, useRef, type FormEvent, type ReactNode } from 'react'
-import { useLocation } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 
 import type { Source } from '../../api/projects'
 import { saveRights, type Basis } from '../../api/rights'
 import { Button, Field, TextInput } from '../../components/ui'
 import { useFocusAfterRemoval } from '../../components/useFocusAfterRemoval'
 import { useI18n } from '../../i18n'
+import { showFeed } from '../discover/session'
 import { ContributionField } from './ContributionField'
 import { useRightsDraft, type Choice } from './drafts'
 import { MAKE_CLIPS, type NewVideo } from './newVideo'
@@ -21,6 +22,8 @@ type Props = {
   children?: ReactNode
   /** Goes with the choice "permission". The user can change it in the project. */
   suggestedCredit?: string
+  /** The user came back to change the choice. */
+  takeFocus?: boolean
 } & (
   | { source: Source; video?: undefined }
   | { video: NewVideo; source?: Source }
@@ -76,7 +79,7 @@ function Option({
  * Asks why the user may use a video, and stores the answer with the source.
  * Without an answer no analysis starts (SPECIFICATION.md, 3.3).
  */
-export function RightsForm({ source, video, onConfirmed, children, suggestedCredit }: Props) {
+export function RightsForm({ source, video, onConfirmed, children, suggestedCredit, takeFocus = false }: Props) {
   const { t } = useI18n()
   const name = useId()
   const { choice, note, contribution, change } = useRightsDraft(video?.draftId ?? source!.id, {
@@ -88,10 +91,10 @@ export function RightsForm({ source, video, onConfirmed, children, suggestedCred
 
   // Ready to confirm: the keyboard is at the answer, but the user gives it.
   const form = useRef<HTMLFormElement>(null)
-  const asked = (useLocation().state as typeof MAKE_CLIPS | null)?.makeClips === true
+  const asked = (useLocation().state as typeof MAKE_CLIPS | null)?.makeClips === true || takeFocus
   useEffect(() => {
     if (!asked) return
-    form.current?.querySelector('input')?.focus({ preventScroll: true })
+    form.current?.querySelector<HTMLInputElement>('input:checked, input')?.focus({ preventScroll: true })
     form.current?.scrollIntoView({ block: 'nearest' })
   }, [asked])
   const { target: button, onFocus } = useFocusAfterRemoval<HTMLButtonElement>()
@@ -194,9 +197,19 @@ export function RightsForm({ source, video, onConfirmed, children, suggestedCred
         />
       )}
       {choice === 'none' ? (
-        <p role="status" className="text-sm">
-          {t('rights.blocked')}
-        </p>
+        <div className="grid justify-items-start gap-3 text-sm">
+          <p role="status">{t('rights.blocked')}</p>
+          <Link to="/discover" state={showFeed({ view: 'mine' })} className="btn btn-secondary">
+            {t('rights.blocked.mine')}
+          </Link>
+          <Link
+            to="/discover"
+            state={showFeed({ view: 'default', license: 'creativeCommon' })}
+            className="btn btn-secondary"
+          >
+            {t('rights.blocked.creative_commons')}
+          </Link>
+        </div>
       ) : (
         children
       )}
