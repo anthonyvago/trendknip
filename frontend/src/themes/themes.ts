@@ -95,3 +95,18 @@ export function applyTheme(theme: Theme, root: HTMLElement = document.documentEl
   root.dataset.density = theme.density
   root.style.colorScheme = theme.mode
 }
+
+/** Pick the theme for the current settings. `custom` holds the user's own themes. */
+export function selectTheme(
+  appearance: { follow_system: boolean; theme: string; light_theme: string; dark_theme: string },
+  systemIsLight: boolean,
+  custom: readonly Theme[] = [],
+): Theme {
+  const id = !appearance.follow_system
+    ? appearance.theme
+    : systemIsLight
+      ? appearance.light_theme
+      : appearance.dark_theme
+  const fallback = appearance.follow_system && systemIsLight ? DEFAULT_LIGHT : DEFAULT_DARK
+  return [...custom, ...BUILTIN_THEMES].find((theme) => theme.id === id) ?? fallback
+}

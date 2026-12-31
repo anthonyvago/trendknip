@@ -1,0 +1,26 @@
+// One file per part of the app. Keys start with the name of the file, except in shell.
+import shell from './shell'
+import projects from './projects'
+import editor from './editor'
+import settings from './settings'
+import onboarding from './onboarding'
+import discover from './discover'
+import rights from './rights'
+import publish from './publish'
+import customise from './customise'
+import errors from './errors'
+
+const en = {
+  ...shell,
+  ...projects,
+  ...editor,
+  ...settings,
+  ...onboarding,
+  ...discover,
+  ...rights,
+  ...publish,
+  ...customise,
+  ...errors,
+}
+
+export default en

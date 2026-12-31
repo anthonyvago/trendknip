@@ -1,0 +1,76 @@
+"""Files for the player: the source video and its thumbnail.
+
+``<video>`` and ``<img>`` cannot send the session token, so these paths carry a
+signature. They are chosen by id; a client never names a file.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from pathlib import Path
+from typing import Any
+
+from fastapi import APIRouter, Request
+from fastapi.responses import FileResponse
+
+from .. import paths
+from ..db import store
+from ..db.models import Source
+from ..jobs.previews import make_thumbnail, previews
+from ..security import Security
+from .errors import api_error
+
+router = APIRouter(tags=["media"])
+
+
+def thumbnail_url(security: Security, source: Source) -> str | None:
+    """The signed path of a still from the video. None without a picture."""
+    if source.has_video and source.file_state == "present":
+        return security.sign(f"/media/thumbnail/{source.id}")
+    return None
+
+
+@router.get("/api/jobs/{job_id}/media")
+async def job_media(job_id: str, request: Request) -> dict[str, Any]:
+    """Where the player finds the video, or how far making a playable copy has come."""
+    source = await asyncio.to_thread(_source_of, job_id)
+    preview = await asyncio.to_thread(previews.get, source)
+    if preview.file is None:
+        return {"video_url": None, "progress": preview.progress}
+    security: Security = request.app.state.security
+    return {"video_url": security.sign(f"/media/source/{job_id}"), "progress": None}
+
+
+@router.get("/media/source/{item_id}")
+async def source_media(item_id: str) -> FileResponse:
+    """The video of a job or a source. ``FileResponse`` answers range requests."""
+    source = await asyncio.to_thread(_source_of, item_id)
+    preview = await asyncio.to_thread(previews.get, source)
+    if preview.file is None:
+        raise api_error(409, "not_ready", "A playable copy is still being made.")
+    return FileResponse(preview.file, media_type=preview.media_type)
+
+
+@router.get("/media/thumbnail/{item_id}")
+async def thumbnail(item_id: str) -> FileResponse:
+    source = await asyncio.to_thread(_source_of, item_id)
+    file = await asyncio.to_thread(make_thumbnail, source)
+    if file is None:
+        raise api_error(404, "media_missing", "This source has no picture.")
+    return FileResponse(file, media_type="image/jpeg")
+
+
+def _source_of(item_id: str) -> Source:
+    """Find a source by its own id or that of a job, and make sure its file may be served."""
+    job = store.get_job(item_id)
+    source = store.get_source(job.source_id if job else item_id)
+    if source is None:
+        raise api_error(404, "not_found", "There is no such video.")
+    file = Path(source.path)
+    if (
+        source.file_state != "present"
+        or not paths.is_inside(file, paths.media_dir())
+        or not file.is_file()
+    ):
+        raise api_error(404, "media_missing", "The video file is gone.")
+    return source

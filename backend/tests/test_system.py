@@ -109,7 +109,7 @@ class TestComputeTypeOverride:
         return WhisperSettings(compute_type=compute_type)
 
     def test_supported_override_is_honoured(self) -> None:
-        from trendknip.pipeline.transcribe import resolve_compute
+        from trendknip.pipeline.engines.faster_whisper import resolve_compute
 
         gpu = GPUInfo(accel="cuda", compute_capability=6.1, supported_compute_types=PASCAL_SUPPORT)
 
@@ -118,7 +118,7 @@ class TestComputeTypeOverride:
     def test_unsupported_override_is_ignored(self) -> None:
         # Honouring it would fail at model load with a message blaming cuDNN,
         # which sends the user chasing the wrong problem entirely.
-        from trendknip.pipeline.transcribe import resolve_compute
+        from trendknip.pipeline.engines.faster_whisper import resolve_compute
 
         gpu = GPUInfo(accel="cuda", compute_capability=6.1, supported_compute_types=PASCAL_SUPPORT)
 
@@ -128,7 +128,7 @@ class TestComputeTypeOverride:
         assert compute_type == "int8_float32"
 
     def test_empty_override_uses_automatic_selection(self) -> None:
-        from trendknip.pipeline.transcribe import resolve_compute
+        from trendknip.pipeline.engines.faster_whisper import resolve_compute
 
         gpu = GPUInfo(accel="cuda", compute_capability=7.5, supported_compute_types=TURING_SUPPORT)
 
@@ -136,7 +136,7 @@ class TestComputeTypeOverride:
 
     def test_override_is_trusted_when_support_is_unknown(self) -> None:
         # No probe result means no basis to overrule the user.
-        from trendknip.pipeline.transcribe import resolve_compute
+        from trendknip.pipeline.engines.faster_whisper import resolve_compute
 
         gpu = GPUInfo(accel="cuda", supported_compute_types=frozenset())
 

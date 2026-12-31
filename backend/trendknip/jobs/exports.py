@@ -1,0 +1,312 @@
+"""Exports in the background, one at a time.
+
+Separate from the analysis queue, so a clip can be exported while the next video is
+being analysed. The list lives in memory: a finished export is in the database, and an
+export that was interrupted by closing the app is simply started again by the user.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import logging
+import shutil
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import asdict, dataclass, field, replace
+from datetime import date
+from pathlib import Path
+from typing import Literal
+
+from .. import paths
+from ..config import ExportSettings
+from ..config import load as load_settings
+from ..db import store
+from ..db.models import Clip, ClipEdit, Export, Source, new_id
+from ..pipeline import editing, export, ffmpeg, filenames
+from ..pipeline.captions import CaptionStyle, get_style
+from ..pipeline.framing import crop_path_for, framing_used
+from ..pipeline.transcript import Transcript
+
+log = logging.getLogger(__name__)
+
+Status = Literal["queued", "running", "done", "failed", "cancelled"]
+ACTIVE: tuple[Status, ...] = ("queued", "running")
+
+#: Finished tasks to remember, so the interface can still show how they ended.
+KEEP_FINISHED = 50
+
+#: Share of the progress bar for finding the faces.
+FRAMING_SHARE = 0.1
+
+
+class MediaMissing(RuntimeError):
+    """The source file or the transcript of a clip is gone."""
+
+
+@dataclass(frozen=True)
+class Order:
+    """Everything an export depends on, as it was when the user asked for it."""
+
+    clip: Clip
+    edit: ClipEdit
+    source: Source
+    style: CaptionStyle
+    settings: ExportSettings
+
+
+@dataclass
+class ExportTask:
+    order: Order
+    id: str = field(default_factory=new_id)
+    status: Status = "queued"
+    progress: float = 0.0
+    error_code: str | None = None
+    export: Export | None = None
+    cancel_requested: threading.Event = field(default_factory=threading.Event)
+    ended: threading.Event = field(default_factory=threading.Event)
+
+
+@dataclass(frozen=True)
+class _Workspace:
+    root: Path
+
+
+class ExportQueue:
+    def __init__(self) -> None:
+        self._tasks: dict[str, ExportTask] = {}
+        self._lock = threading.Lock()
+        self._executor: ThreadPoolExecutor | None = None
+
+    # -- lifecycle ---------------------------------------------------------
+
+    def start(self) -> None:
+        shutil.rmtree(_work_root(), ignore_errors=True)  # left behind by a crash
+        self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="export")
+
+    def stop(self) -> None:
+        for task in self.tasks():
+            self.cancel(task.id)
+        if self._executor is not None:
+            self._executor.shutdown(wait=True)
+            self._executor = None
+        self._tasks.clear()
+
+    # -- control -----------------------------------------------------------
+
+    def submit(self, clip: Clip) -> ExportTask:
+        """Queue an export of the clip as it is saved now.
+
+        Asking twice for the same thing gives the task that is already waiting.
+        """
+        order = _order_for(clip)
+        with self._lock:
+            for task in self._tasks.values():
+                if task.status in ACTIVE and task.order == order:
+                    return task
+            if self._executor is None:
+                raise RuntimeError("The export queue is not running.")
+            task = ExportTask(order)
+            self._tasks[task.id] = task
+            self._forget_old()
+            self._executor.submit(self._run, task)
+        return task
+
+    def tasks(self) -> list[ExportTask]:
+        with self._lock:
+            return list(self._tasks.values())
+
+    def cancel(self, task_id: str) -> ExportTask | None:
+        with self._lock:
+            task = self._tasks.get(task_id)
+            if task is not None:
+                task.cancel_requested.set()
+                if task.status == "queued":
+                    task.status = "cancelled"
+                    task.ended.set()
+        return task
+
+    def is_busy_with(self, source_id: str) -> bool:
+        return any(t.status in ACTIVE and t.order.source.id == source_id for t in self.tasks())
+
+    def _forget_old(self) -> None:
+        finished = [t.id for t in self._tasks.values() if t.status not in ACTIVE]
+        for task_id in finished[:-KEEP_FINISHED]:
+            del self._tasks[task_id]
+
+    # -- worker ------------------------------------------------------------
+
+    def _run(self, task: ExportTask) -> None:
+        with self._lock:
+            if task.status != "queued":
+                return
+            task.status = "running"
+        work_dir = _work_root() / task.id
+        try:
+            task.export = _render(task, work_dir)
+            task.progress = 1.0
+            task.status = "done"
+        except ffmpeg.Cancelled:
+            task.status = "cancelled"
+        except export.ExportError as exc:
+            log.warning("Export of clip %s failed (%s): %s", task.order.clip.id, exc.code, exc)
+            task.error_code = exc.code
+            task.status = "failed"
+        except Exception:
+            log.exception("Export of clip %s failed.", task.order.clip.id)
+            task.error_code = "internal"
+            task.status = "failed"
+        finally:
+            shutil.rmtree(work_dir, ignore_errors=True)
+            task.ended.set()
+
+
+def _work_root() -> Path:
+    return paths.work_dir() / "exports"
+
+
+def _order_for(clip: Clip) -> Order:
+    job = store.get_job(clip.job_id)
+    source = store.get_source(job.source_id) if job else None
+    if job is None or source is None or not Path(source.path).is_file():
+        raise MediaMissing("The source file of this clip is gone.")
+    if not editing.transcript_file(clip.job_id).is_file():
+        raise MediaMissing("The transcript of this clip is gone.")
+    edit = editing.edit_for(clip, job)
+    return Order(clip, edit, source, get_style(edit.caption_style), load_settings().export)
+
+
+def _render(task: ExportTask, work_dir: Path) -> Export:
+    order = task.order
+    clip, edit, source = order.clip, order.edit, order.source
+    cancelled = task.cancel_requested.is_set
+
+    transcript = Transcript.load(editing.transcript_file(clip.job_id))
+    crop_path = crop_path_for(
+        clip,
+        source,
+        transcript,
+        ratio=edit.ratio,
+        framing=edit.framing,
+        workspace=_Workspace(paths.job_work_dir(clip.job_id)),
+        cancelled=cancelled,
+    )
+    task.progress = FRAMING_SHARE
+
+    def on_progress(fraction: float) -> None:
+        task.progress = FRAMING_SHARE + (1 - FRAMING_SHARE) * fraction
+
+    path = export.export_clip(
+        export.ExportRequest(
+            source=Path(source.path),
+            directory=_directory(order.settings),
+            name=_name(order),
+            start_s=clip.start_s,
+            end_s=clip.end_s,
+            crop_path=crop_path,
+            words=editing.caption_words(transcript, clip, edit.word_edits),
+            style=order.style,
+            ratio=edit.ratio,
+            caption_position=edit.caption_position,
+        ),
+        work_dir=work_dir,
+        settings=order.settings,
+        on_progress=on_progress,
+        cancelled=cancelled,
+    )
+    record = Export(
+        id=new_id(),
+        clip_id=clip.id,
+        path=str(path),
+        ratio=edit.ratio,
+        style=order.style.id,
+        size_bytes=path.stat().st_size,
+        fingerprint=fingerprint(
+            clip,
+            replace(edit, framing=framing_used(edit.framing, crop_path)),
+            order.style,
+            order.settings.loudness_lufs,
+        ),
+    )
+    store.create_export(record)
+    _mark_exported(order)
+    return record
+
+
+def _mark_exported(order: Order) -> None:
+    """Unless the user changed the clip or its status in the meantime: that choice stands."""
+    with editing.lock:
+        clip = store.get_clip(order.clip.id)
+        if clip is None or clip.status != order.clip.status:
+            return
+        edit = editing.edit_for(clip, store.get_job(clip.job_id))
+        loudness = order.settings.loudness_lufs
+        now = fingerprint(clip, edit, get_style(edit.caption_style), loudness)
+        if now == fingerprint(order.clip, order.edit, order.style, loudness):
+            store.update_clip(clip.id, status="exported")
+
+
+def _directory(settings: ExportSettings) -> Path:
+    return Path(settings.directory) if settings.directory else paths.exports_dir()
+
+
+def _name(order: Order) -> str:
+    return filenames.fill_pattern(
+        order.settings.filename_pattern,
+        {
+            "title": order.clip.title or f"Clip {order.clip.rank}",
+            "rank": str(order.clip.rank),
+            "ratio": order.edit.ratio.replace(":", "x"),
+            "date": date.today().isoformat(),
+            "project": order.source.title,
+        },
+    )
+
+
+def fingerprint(clip: Clip, edit: ClipEdit, style: CaptionStyle, loudness_lufs: float) -> str:
+    """Identifies everything that is visible or audible in an export.
+
+    Includes the fields of the style, because the user can change their own styles.
+    Corrections outside the range of the clip make no difference.
+    """
+    look = {
+        "range": [clip.start_s, clip.end_s, clip.start_word, clip.end_word],
+        "words": sorted(
+            item for item in edit.word_edits.items() if clip.start_word <= item[0] <= clip.end_word
+        ),
+        "style": style.model_dump(exclude={"id", "name"}),
+        "position": edit.caption_position,
+        "ratio": edit.ratio,
+        "loudness": float(loudness_lufs),
+        "framing": asdict(edit.framing) if edit.framing.mode == "manual" else edit.framing.mode,
+    }
+    return hashlib.sha256(json.dumps(look, sort_keys=True).encode()).hexdigest()
+
+
+def is_current(exported: Export, clip: Clip, edit: ClipEdit) -> bool:
+    """Whether the export still shows the clip as it is now. Says nothing about the file."""
+    return exported.fingerprint == fingerprint(
+        clip, edit, get_style(edit.caption_style), load_settings().export.loudness_lufs
+    )
+
+
+#: Process-wide queue.
+exports = ExportQueue()
+
+
+def render_clip(clip_id: str) -> Export:
+    """Export a clip and wait for it, in the same lane as the exports of the user.
+
+    For worker threads only. Raises :class:`MediaMissing`, :class:`export.ExportError`, or
+    :class:`ffmpeg.Cancelled` when the user or closing the app stops it.
+    """
+    clip = store.get_clip(clip_id)
+    if clip is None:
+        raise MediaMissing("The clip is gone.")
+    task = exports.submit(clip)
+    task.ended.wait()
+    if task.export is not None:
+        return task.export
+    if task.status == "cancelled":
+        raise ffmpeg.Cancelled("Cancelled.")
+    raise export.ExportError(task.error_code or "internal", "The export failed.")

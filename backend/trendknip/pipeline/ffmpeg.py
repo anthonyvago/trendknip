@@ -1,17 +1,8 @@
 """ffmpeg and ffprobe wrappers.
 
-Two things here are easy to get wrong and expensive to debug, so they're
-centralised:
-
-**Filtergraph path escaping.** ``ass=filename=C:\\x\\y.ass`` is not valid — the
-drive-letter colon is read as an option separator, and backslashes as escapes.
-Every path that reaches a filtergraph must go through
-:func:`escape_filter_path`. This is the single most common Windows-only failure
-in ffmpeg-based tools.
-
-**Progress reporting.** ``-progress pipe:1`` emits machine-readable key=value
-lines; parsing those beats scraping the human-readable stderr banner, which
-changes between ffmpeg versions.
+Paths never go into a filtergraph: the drive colon and backslashes of Windows
+would need several rounds of escaping. Filters that read a file get a bare name,
+and ffmpeg runs in the folder that holds it (``cwd``).
 """
 
 from __future__ import annotations
@@ -19,12 +10,19 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import shutil
 import subprocess
-from collections.abc import Callable, Sequence
+import tempfile
+import threading
+from collections.abc import Callable, Generator, Sequence
 from dataclasses import dataclass
+from fractions import Fraction
+from functools import lru_cache
 from pathlib import Path
-from typing import Any
+from typing import IO, Any
+
+import numpy as np
 
 log = logging.getLogger(__name__)
 
@@ -46,13 +44,17 @@ class FFmpegError(RuntimeError):
             return base + "\n" + "\n".join(tail)
         return base
 
+    @property
+    def disk_full(self) -> bool:
+        return "No space left on device" in self.stderr
 
-@dataclass
-class StreamInfo:
-    codec: str
-    #: Audio only.
-    sample_rate: int | None = None
-    channels: int | None = None
+
+class Cancelled(RuntimeError):
+    """The user cancelled the work."""
+
+
+#: Transfer curves of HLG (phones) and PQ (HDR10).
+HDR_TRANSFERS = ("arib-std-b67", "smpte2084")
 
 
 @dataclass
@@ -61,23 +63,27 @@ class MediaInfo:
     duration_s: float
     has_video: bool
     has_audio: bool
+    #: As displayed: rotation and non-square pixels are already applied.
     width: int | None = None
     height: int | None = None
     fps: float | None = None
+    #: ffprobe's list of container names, such as "mov,mp4,m4a,3gp,3g2,mj2".
+    container: str = ""
     video_codec: str | None = None
     audio_codec: str | None = None
-    title: str | None = None
+    #: Position in the file of the audio track to use, for ``-map 0:<index>``.
+    audio_index: int = 0
+    audio_count: int = 0
+    pixel_format: str | None = None
+    #: Labels of the colours in ffmpeg's names. None when the file does not say.
+    matrix: str | None = None
+    primaries: str | None = None
+    transfer: str | None = None
+    full_range: bool = False
 
     @property
-    def aspect_ratio(self) -> float | None:
-        if not self.width or not self.height:
-            return None
-        return self.width / self.height
-
-    @property
-    def is_vertical(self) -> bool:
-        ar = self.aspect_ratio
-        return ar is not None and ar < 1.0
+    def is_hdr(self) -> bool:
+        return self.transfer in HDR_TRANSFERS
 
 
 #: Set by the desktop shell to the folder with the bundled programs.
@@ -111,170 +117,151 @@ def ffprobe_path() -> str:
 
 
 # --------------------------------------------------------------------------
-# Filtergraph escaping
-# --------------------------------------------------------------------------
-
-#: Characters that terminate or restructure a filtergraph if left unescaped.
-_FILTER_SPECIALS = "\\'[],;:"
-
-
-def escape_filter_path(path: Path | str) -> str:
-    r"""Escape a filesystem path for use inside an ffmpeg filtergraph option.
-
-    Filter option values pass through *two* unescaping rounds — once when the
-    filtergraph is split into filters and options, once when a filter parses its
-    own arguments — so each special character needs two backslashes. A single
-    backslash produces the classic ``No option name near '/Users/...'`` error,
-    because the drive-letter colon survives the first round and is then read as
-    an option separator.
-
-    Prefer :func:`relative_filter_workspace` for paths the user controls.
-    Quoting and escaping interact badly around apostrophes, and a relative name
-    has no special characters to escape in the first place.
-
-    Preconditions:
-        path is a filesystem path, not an already-escaped filtergraph fragment.
-    """
-    text = str(path).replace("\\", "/")
-    out: list[str] = []
-    for char in text:
-        if char in _FILTER_SPECIALS:
-            out.append("\\\\" + char)
-        else:
-            out.append(char)
-    return "".join(out)
-
-
-def escape_filter_value(value: str) -> str:
-    """Escape a non-path filter option value (font names, style overrides)."""
-    out: list[str] = []
-    for char in value:
-        if char in _FILTER_SPECIALS:
-            out.append("\\" + char)
-        else:
-            out.append(char)
-    return "".join(out)
-
-
-# --------------------------------------------------------------------------
 # Probing
 # --------------------------------------------------------------------------
 
+PROBE_TIMEOUT_S = 60
 
-def probe(path: Path) -> MediaInfo:
-    """Inspect a media file with ffprobe.
+#: The first video track that is not cover art, which is the one ``probe`` describes.
+MAIN_PICTURE = "0:V:0"
 
-    Raises :class:`FFmpegError` if the file is unreadable or not media.
+
+def probe(path: Path, *, formats: Sequence[str] = ()) -> MediaInfo:
+    """Inspect a media file. Raises :class:`FFmpegError` when it is not readable media.
+
+    Pass ``formats`` for a file that comes from outside. Without it ffprobe goes by
+    the content, and a playlist that is named .mp4 can make it open other files or
+    addresses.
     """
-    command = [
-        ffprobe_path(),
-        "-v",
-        "error",
-        "-print_format",
-        "json",
-        "-show_format",
-        "-show_streams",
-        str(path),
-    ]
-    proc = subprocess.run(command, capture_output=True, text=True, check=False, encoding="utf-8")
-    if proc.returncode != 0:
-        raise FFmpegError(f"Could not read {path.name}.", command=command, stderr=proc.stderr or "")
-
+    command = [ffprobe_path(), "-v", "error"]
+    if formats:
+        command += ["-format_whitelist", ",".join(formats), "-protocol_whitelist", "file"]
+    command += ["-print_format", "json", "-show_format", "-show_streams", str(path)]
     try:
-        data = json.loads(proc.stdout)
-    except json.JSONDecodeError as exc:
-        raise FFmpegError(
-            f"ffprobe returned unreadable output for {path.name}.", command=command
-        ) from exc
+        proc = subprocess.run(
+            command,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            check=False,
+            encoding="utf-8",
+            errors="replace",
+            timeout=PROBE_TIMEOUT_S,
+        )
+        data = json.loads(proc.stdout) if proc.returncode == 0 else None
+    except (subprocess.TimeoutExpired, json.JSONDecodeError) as exc:
+        raise FFmpegError(f"Could not read {path.name}.", command=command) from exc
+    if data is None:
+        raise FFmpegError(f"Could not read {path.name}.", command=command, stderr=proc.stderr)
 
     streams = data.get("streams", [])
     fmt = data.get("format", {})
-
-    video = next((s for s in streams if s.get("codec_type") == "video"), None)
-    audio = next((s for s in streams if s.get("codec_type") == "audio"), None)
-
-    # Cover art in an audio file shows up as a video stream; a still image is
-    # not something we can reframe, so don't count it as video.
-    if video is not None and video.get("disposition", {}).get("attached_pic"):
-        video = None
+    # Cover art in an audio file shows up as a video stream.
+    video = next(
+        (
+            s
+            for s in streams
+            if s.get("codec_type") == "video" and not s.get("disposition", {}).get("attached_pic")
+        ),
+        None,
+    )
+    audio = _choose_audio(streams)
 
     info = MediaInfo(
         path=path,
         duration_s=float(fmt.get("duration") or 0.0),
         has_video=video is not None,
         has_audio=audio is not None,
-        title=(fmt.get("tags") or {}).get("title"),
+        container=fmt.get("format_name", ""),
     )
-
     if video is not None:
-        info.width = _as_int(video.get("width"))
-        info.height = _as_int(video.get("height"))
-        info.fps = _parse_fps(video.get("avg_frame_rate") or video.get("r_frame_rate"))
+        info.width, info.height = _displayed_size(video)
+        info.fps = _parse_fps(video.get("avg_frame_rate")) or _parse_fps(video.get("r_frame_rate"))
         info.video_codec = video.get("codec_name")
+        info.pixel_format = video.get("pix_fmt")
+        info.matrix = _label(video.get("color_space"))
+        info.primaries = _label(video.get("color_primaries"))
+        info.transfer = _label(video.get("color_transfer"))
+        info.full_range = video.get("color_range") == "pc"
     if audio is not None:
         info.audio_codec = audio.get("codec_name")
-
+        info.audio_index = audio["index"]
+        info.audio_count = sum(s.get("codec_type") == "audio" for s in streams)
     return info
 
 
-def _as_int(value: Any) -> int | None:
+def _label(value: str | None) -> str | None:
+    return None if value in (None, "", "unknown", "reserved") else value
+
+
+def _choose_audio(streams: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """The track to listen to: marked as default, then with the most channels.
+
+    The same choice for the transcript, the player, and the export. Left to themselves
+    ffmpeg's options each choose differently.
+    """
+    # Without a codec name ffmpeg cannot decode it, such as Apple's spatial audio.
+    tracks = [s for s in streams if s.get("codec_type") == "audio" and s.get("codec_name")]
+    return max(
+        tracks,
+        key=lambda s: (s.get("disposition", {}).get("default", 0), s.get("channels", 0)),
+        default=None,
+    )
+
+
+def _displayed_size(stream: dict[str, Any]) -> tuple[int | None, int | None]:
     try:
-        return int(value)
-    except (TypeError, ValueError):
+        width, height = int(stream["width"]), int(stream["height"])
+    except (KeyError, TypeError, ValueError):
+        return None, None
+
+    ratio = _parse_ratio(stream.get("sample_aspect_ratio"), separator=":")
+    if ratio:
+        width = round(width * ratio)
+    rotation = next((s["rotation"] for s in stream.get("side_data_list", []) if "rotation" in s), 0)
+    return (height, width) if round(float(rotation)) % 180 == 90 else (width, height)
+
+
+def _parse_ratio(text: str | None, *, separator: str) -> float | None:
+    """Convert "30000/1001" or "4:3" to a number. None when it is missing or zero."""
+    try:
+        return float(Fraction((text or "").replace(separator, "/"))) or None
+    except (ValueError, ZeroDivisionError):
         return None
 
 
 def _parse_fps(rate: str | None) -> float | None:
-    """Convert ffprobe's ``"30000/1001"`` rational frame rate to a float."""
-    if not rate:
-        return None
-    try:
-        if "/" in rate:
-            num, den = rate.split("/", 1)
-            denominator = float(den)
-            return float(num) / denominator if denominator else None
-        return float(rate)
-    except (ValueError, ZeroDivisionError):
-        return None
+    return _parse_ratio(rate, separator="/")
 
 
 # --------------------------------------------------------------------------
 # Running
 # --------------------------------------------------------------------------
 
+#: How often a running process is checked for progress and cancellation.
+POLL_S = 0.2
 
-def relative_filter_workspace(subtitle_path: Path, fonts_dir: Path) -> tuple[Path, str, str]:
-    """Stage subtitles and fonts so a filtergraph can reference them by bare name.
 
-    Returns ``(working_directory, subtitle_name, fonts_name)``. Running ffmpeg
-    from that directory lets the ``ass`` filter take ``filename=captions.ass``
-    and ``fontsdir=fonts`` — names with no colons, separators, quotes, or
-    spaces, which removes the whole escaping problem rather than trying to
-    out-escape it.
+@lru_cache(maxsize=1)
+def _graph_option() -> str:
+    """The option that reads a filtergraph from a file. It changed in ffmpeg 7."""
+    banner = subprocess.run(
+        [ffmpeg_path(), "-hide_banner", "-version"],
+        capture_output=True,
+        text=True,
+        check=False,
+        encoding="utf-8",
+        errors="replace",
+    ).stdout
+    version = re.match(r"ffmpeg version n?(\d+)", banner)
+    old = version is not None and int(version[1]) < 7
+    return "-filter_complex_script" if old else "-/filter_complex"
 
-    Paths passed as ordinary argv arguments (inputs, outputs) never need any of
-    this; only filtergraph option values do.
 
-    Preconditions:
-        subtitle_path exists; fonts_dir exists and holds the bundled fonts.
-    """
-    import shutil
-
-    workspace = subtitle_path.parent
-    staged_subtitles = workspace / "captions.ass"
-    if subtitle_path.resolve() != staged_subtitles.resolve():
-        shutil.copyfile(subtitle_path, staged_subtitles)
-
-    staged_fonts = workspace / "fonts"
-    if fonts_dir.exists():
-        staged_fonts.mkdir(exist_ok=True)
-        for font in fonts_dir.iterdir():
-            if font.is_file() and font.suffix.lower() in (".ttf", ".otf", ".ttc"):
-                target = staged_fonts / font.name
-                if not target.exists():
-                    shutil.copyfile(font, target)
-
-    return workspace, staged_subtitles.name, staged_fonts.name
+def graph_args(graph: str, file: Path) -> list[str]:
+    """Pass a filtergraph through a file, because Windows limits a command to 32K characters."""
+    file.write_text(graph, encoding="utf-8")
+    return [_graph_option(), str(file)]
 
 
 def run(
@@ -284,15 +271,14 @@ def run(
     on_progress: ProgressCallback | None = None,
     cancelled: Callable[[], bool] | None = None,
     cwd: Path | None = None,
-) -> None:
-    """Run ffmpeg, optionally reporting progress as a 0..1 fraction.
+    log_level: str = "error",
+) -> str:
+    """Run ffmpeg to completion and return what it logged.
 
-    ``args`` excludes the executable name and the flags this function supplies
-    (``-hide_banner``, ``-y``, ``-nostdin``, and the progress plumbing).
-
-    Preconditions:
-        total_duration_s is the expected output duration when on_progress is set;
-        without it progress cannot be computed and the callback is never invoked.
+    ``args`` excludes the executable name and the flags this function supplies.
+    ``on_progress`` receives a fraction of ``total_duration_s`` and is called on the
+    calling thread. Raises :class:`Cancelled` when ``cancelled`` returns True; the
+    process is gone by then.
     """
     command = [
         ffmpeg_path(),
@@ -300,82 +286,98 @@ def run(
         "-nostdin",
         "-y",
         "-loglevel",
-        "error",
+        log_level,
+        "-nostats",
+        "-progress",
+        "pipe:1",
+        *args,
     ]
-    if on_progress and total_duration_s:
-        command += ["-progress", "pipe:1", "-nostats"]
-    command += list(args)
-
+    if cancelled is not None and cancelled():
+        raise Cancelled("Cancelled.")
     log.debug("ffmpeg %s", " ".join(command[1:]))
+    position = _Position()
 
-    proc = subprocess.Popen(
-        command,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        cwd=str(cwd) if cwd else None,
-    )
-
-    try:
-        if on_progress and total_duration_s and proc.stdout is not None:
-            _pump_progress(proc, total_duration_s, on_progress, cancelled)
-        elif cancelled is not None:
-            _wait_cancellable(proc, cancelled)
-
-        stdout, stderr = proc.communicate()
-    except BaseException:
-        proc.kill()
-        proc.wait()
-        raise
+    # A file for the log: a pipe that nobody reads would block ffmpeg when full.
+    with tempfile.TemporaryFile() as log_file:
+        proc = subprocess.Popen(
+            command,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=log_file,
+            cwd=str(cwd) if cwd else None,
+        )
+        assert proc.stdout is not None
+        reader = threading.Thread(target=position.follow, args=(proc.stdout,), daemon=True)
+        reader.start()
+        try:
+            while True:
+                try:
+                    proc.wait(timeout=POLL_S)
+                    break
+                except subprocess.TimeoutExpired:
+                    if cancelled is not None and cancelled():
+                        raise Cancelled("Cancelled.") from None
+                    if on_progress and total_duration_s:
+                        on_progress(max(0.0, min(1.0, position.seconds / total_duration_s)))
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait()
+            reader.join()
+            proc.stdout.close()
+        log_file.seek(0)
+        output = log_file.read().decode("utf-8", errors="replace")
 
     if proc.returncode != 0:
         raise FFmpegError(
-            f"ffmpeg exited with code {proc.returncode}.",
-            command=command,
-            stderr=stderr or "",
+            f"ffmpeg exited with code {proc.returncode}.", command=command, stderr=output
         )
-
     if on_progress:
         on_progress(1.0)
+    return output
 
 
-class Cancelled(RuntimeError):
-    """Raised when a cancellation predicate returns True mid-render."""
+class _Position:
+    """How far ffmpeg has come, read from its ``-progress`` output."""
+
+    seconds = 0.0
+
+    def follow(self, stream: IO[bytes]) -> None:
+        for line in stream:
+            key, _, value = line.strip().partition(b"=")
+            # "N/A" until the first frame is written.
+            if key == b"out_time_us" and value.lstrip(b"-").isdigit():
+                self.seconds = int(value) / 1_000_000
 
 
-def _pump_progress(
-    proc: subprocess.Popen[str],
-    total_duration_s: float,
-    on_progress: ProgressCallback,
-    cancelled: Callable[[], bool] | None,
-) -> None:
+def read_frames(
+    video: Path, *, start_s: float, end_s: float, fps: float, width: int, height: int
+) -> Generator[tuple[float, np.ndarray]]:
+    """Yield ``(seconds since start_s, RGB image)``, scaled to ``width`` x ``height``.
+
+    Uses the same seeking, rotation, and timing as the export, so what is measured
+    here lines up with what is rendered later. Also for a variable frame rate.
+    """
+    command = [
+        ffmpeg_path(),
+        *("-hide_banner", "-nostdin", "-loglevel", "error"),
+        *("-ss", f"{start_s:.4f}", "-t", f"{end_s - start_s:.4f}", "-i", str(video)),
+        *("-map", MAIN_PICTURE),
+        # round=up shows at each moment the frame that is on screen then.
+        *("-vf", f"fps={fps}:start_time=0:round=up,scale={width}:{height},format=rgb24"),
+        *("-f", "rawvideo", "pipe:1"),
+    ]
+    size = width * height * 3
+    proc = subprocess.Popen(
+        command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL
+    )
     assert proc.stdout is not None
-    for line in proc.stdout:
-        if cancelled is not None and cancelled():
-            proc.kill()
-            raise Cancelled("Render cancelled.")
-
-        key, _, value = line.strip().partition("=")
-        # out_time_us is microseconds; older builds emit out_time_ms which is
-        # *also* microseconds despite the name. Handle both identically.
-        if key in ("out_time_us", "out_time_ms"):
-            try:
-                elapsed = int(value) / 1_000_000
-            except ValueError:
-                continue
-            on_progress(max(0.0, min(1.0, elapsed / total_duration_s)))
-        elif key == "progress" and value == "end":
-            on_progress(1.0)
-
-
-def _wait_cancellable(proc: subprocess.Popen[str], cancelled: Callable[[], bool]) -> None:
-    while True:
-        try:
-            proc.wait(timeout=0.5)
-            return
-        except subprocess.TimeoutExpired:
-            if cancelled():
-                proc.kill()
-                raise Cancelled("Render cancelled.") from None
+    try:
+        index = 0
+        while len(data := proc.stdout.read(size)) == size:
+            yield index / fps, np.frombuffer(data, dtype=np.uint8).reshape(height, width, 3)
+            index += 1
+    finally:
+        proc.kill()
+        proc.wait()
+        proc.stdout.close()

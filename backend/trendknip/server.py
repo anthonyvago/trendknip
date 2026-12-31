@@ -28,14 +28,16 @@ import uvicorn
 
 from . import logs
 from .app import create_app
+from .jobs.queue import queue
 from .security import APP_ORIGINS, Security
 
 log = logging.getLogger(__name__)
 
 READY_PREFIX = "TRENDKNIP_READY"
-DEV_PORT = 8737
+DEV_PORT = int(os.environ.get("TRENDKNIP_DEV_PORT", "8737"))
+DEV_UI_PORT = os.environ.get("TRENDKNIP_DEV_UI_PORT", "1420")
 DEV_TOKEN = "dev-token-not-secret"  # noqa: S105 - only used with --dev
-DEV_ORIGINS = ("http://127.0.0.1:1420", "http://localhost:1420")
+DEV_ORIGINS = (f"http://127.0.0.1:{DEV_UI_PORT}", f"http://localhost:{DEV_UI_PORT}")
 
 #: Open event streams never finish by themselves, so stop waiting for them.
 GRACEFUL_SHUTDOWN_S = 2
@@ -51,6 +53,8 @@ class _Server(uvicorn.Server):
         if self.started:
             sys.stdout.write(f"{READY_PREFIX} {json.dumps({'port': self._port})}\n")
             sys.stdout.flush()
+            # Last, because a job can take the process down. See JobQueue.start.
+            await queue.start()
 
 
 def _bind(port: int) -> socket.socket:
@@ -102,7 +106,7 @@ def main() -> None:
     listener = _bind(port)
     server = _Server(
         uvicorn.Config(
-            create_app(Security(token, origins)),
+            create_app(Security(token, origins), start_jobs=False),
             log_config=None,
             access_log=False,
             timeout_graceful_shutdown=GRACEFUL_SHUTDOWN_S,

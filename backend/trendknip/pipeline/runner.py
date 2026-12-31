@@ -3,10 +3,10 @@
 Runs a job stage by stage, writing each stage's artifacts into
 ``work/{job_id}/``. Because every stage's output is a file on disk, a retry
 skips everything already done and resumes at the stage that failed — which
-matters when stage two took eleven minutes and stage four hit a rate limit.
+matters when stage two took eleven minutes and stage three hit a rate limit.
 
-Progress is reported through a callback rather than written directly, so the
-same runner serves the CLI (a progress bar) and the web API (an SSE stream).
+The runner does the work and reports progress. Whether a job counts as done,
+failed, or cancelled is up to the queue.
 """
 
 from __future__ import annotations
@@ -14,47 +14,37 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-from collections.abc import Callable
-from dataclasses import dataclass
+import wave
+from collections.abc import Callable, Coroutine
+from dataclasses import asdict, dataclass
 from pathlib import Path
+from typing import Any
 
-from .. import paths
-from ..config import Settings
-from ..config import load as load_settings
+from .. import files, models, paths
+from ..config import ExportSettings, Settings
 from ..db import store
-from ..db.models import Clip, Export, Job, Source, new_id, utcnow
+from ..db.models import Clip, Framing, Job, Source
 from ..db.models import Transcript as TranscriptRow
+from ..errors import JobCancelled, JobError
 from ..providers import build_provider, detection_config
-from . import Stage, captions, export, ffmpeg, highlights, prepare, transcribe
+from . import Stage, captions, ffmpeg, framing, highlights, prepare, quick, transcribe
 from .prepare import Silence
-from .reframe import ReframeConfig, build_crop_path
-from .reframe.croppath import CropPath
 from .transcript import Transcript
 
 log = logging.getLogger(__name__)
 
 #: Weight of each stage in the overall progress bar. Rough proportions of wall
-#: time on a mid-range machine — transcription and export dominate.
+#: time on a mid-range machine; transcription dominates.
 STAGE_WEIGHTS: dict[Stage, float] = {
     Stage.PREPARE: 0.05,
-    Stage.TRANSCRIBE: 0.35,
-    Stage.HIGHLIGHTS: 0.15,
+    Stage.TRANSCRIBE: 0.60,
+    Stage.HIGHLIGHTS: 0.13,
     Stage.REFRAME: 0.20,
     Stage.CAPTIONS: 0.02,
-    Stage.EXPORT: 0.23,
 }
 
-
-class JobCancelled(RuntimeError):
-    """The job was cancelled by the user."""
-
-
-class PipelineError(RuntimeError):
-    """A stage failed in a way the user should see."""
-
-    def __init__(self, message: str, *, stage: Stage) -> None:
-        super().__init__(message)
-        self.stage = stage
+#: How often a cancellation is checked while waiting for a provider.
+_POLL_S = 0.25
 
 
 @dataclass
@@ -64,7 +54,8 @@ class ProgressEvent:
     stage_progress: float
     #: Progress across the whole job, 0..1.
     overall: float
-    message: str = ""
+    #: Explains an unusual wait, such as a model download (docs/API.md).
+    detail: str | None = None
 
 
 ProgressHandler = Callable[[ProgressEvent], None]
@@ -90,15 +81,9 @@ class JobWorkspace:
         return self.root / "silences.json"
 
     @property
-    def thumbnails(self) -> Path:
-        return self.root / "thumbnails"
-
-    def crop_path(self, clip_id: str) -> Path:
-        return self.root / "crops" / f"{clip_id}.json"
-
-    @property
-    def captions_dir(self) -> Path:
-        return self.root / "captions"
+    def answers(self) -> Path:
+        """What an AI service answered per part of the transcript."""
+        return self.root / "answers"
 
 
 class PipelineRunner:
@@ -109,132 +94,118 @@ class PipelineRunner:
         job: Job,
         source: Source,
         *,
-        settings: Settings | None = None,
         on_progress: ProgressHandler | None = None,
-        is_cancelled: Callable[[], bool] | None = None,
+        cancelled: Callable[[], bool] = lambda: False,
     ) -> None:
         self.job = job
         self.source = source
-        self.settings = settings or load_settings()
+        #: What the user had set when starting the job, not what is set now.
+        self.settings = Settings.model_validate(job.settings)
         self.on_progress = on_progress
-        self._is_cancelled = is_cancelled or (lambda: False)
+        self.cancelled = cancelled
         self.workspace = JobWorkspace(job.id)
+        self._current = Stage.PREPARE
         self._completed_weight = 0.0
+        self._overall = 0.0
+
+    def run(self) -> list[Clip]:
+        """Run every stage that has no result yet and return the clips.
+
+        Raises :class:`JobCancelled` soon after ``cancelled`` turns true.
+        """
+        files.remove_temporary(self.workspace.root)
+        try:
+            # Phase 4 puts a download stage in front, for sources without a file.
+            silences = self._stage(Stage.PREPARE, self._prepare)
+            transcript = self._stage(Stage.TRANSCRIBE, self._transcribe)
+            clips = self._stage(
+                Stage.HIGHLIGHTS, lambda: self._find_highlights(transcript, silences)
+            )
+            self._stage(Stage.REFRAME, lambda: self._reframe(clips, transcript))
+            self._stage(Stage.CAPTIONS, self._choose_captions)
+        except ffmpeg.Cancelled as exc:
+            raise JobCancelled("The job was cancelled.") from exc
+        return clips
 
     # -- progress ----------------------------------------------------------
 
-    def _check_cancelled(self) -> None:
-        if self._is_cancelled():
-            raise JobCancelled("Job cancelled.")
-
-    def _emit(
-        self,
-        stage: Stage,
-        stage_progress: float,
-        message: str = "",
-        *,
-        overall: float | None = None,
-    ) -> None:
-        if overall is None:
-            overall = self._completed_weight + STAGE_WEIGHTS[stage] * stage_progress
-        overall = min(1.0, overall)
-        store.update_job(self.job.id, current_stage=stage.value, progress=round(overall, 4))
-        if self.on_progress:
-            self.on_progress(
-                ProgressEvent(
-                    stage=stage,
-                    stage_progress=stage_progress,
-                    overall=overall,
-                    message=message or stage.label,
-                )
-            )
-
-    def _finish_stage(self, stage: Stage) -> None:
-        """Mark a stage complete.
-
-        ``overall`` is passed explicitly rather than derived. Deriving it after
-        incrementing the accumulated weight counts the stage twice, so the bar
-        jumped past the true total and then snapped backwards when the next
-        stage reported 0 — visibly, at every stage boundary.
-        """
+    def _stage[T](self, stage: Stage, work: Callable[[], T]) -> T:
+        self._stop_if_cancelled()
+        self._current = stage
+        self._report(0.0)
+        result = work()
         self._completed_weight += STAGE_WEIGHTS[stage]
-        self._emit(stage, 1.0, overall=self._completed_weight)
+        self._emit(1.0, self._completed_weight)
+        return result
 
-    def _stage_progress(self, stage: Stage) -> Callable[[float], None]:
-        def report(fraction: float) -> None:
-            self._emit(stage, max(0.0, min(1.0, fraction)))
+    def _stop_if_cancelled(self) -> None:
+        if self.cancelled():
+            raise JobCancelled("The job was cancelled.")
 
-        return report
+    def _report(self, fraction: float, detail: str | None = None) -> None:
+        fraction = max(0.0, min(1.0, fraction))
+        overall = self._completed_weight + STAGE_WEIGHTS[self._current] * fraction
+        self._emit(fraction, overall, detail)
 
-    # -- entry point -------------------------------------------------------
-
-    async def run(self) -> list[Clip]:
-        """Run the full pipeline and return the exported clips."""
-        store.update_job(self.job.id, status="running", started_at=utcnow(), error=None)
-
-        try:
-            audio = self._stage_prepare()
-            transcript = self._stage_transcribe(audio)
-            silences = self._load_or_detect_silences(audio)
-            clips = await self._stage_highlights(transcript, silences)
-            crop_paths = self._stage_reframe(clips, transcript)
-            self._stage_captions(clips, transcript)
-            self._stage_export(clips, transcript, crop_paths)
-        except JobCancelled:
-            store.update_job(self.job.id, status="cancelled", finished_at=utcnow(), progress=0.0)
-            raise
-        except Exception as exc:
-            log.exception("Job %s failed.", self.job.id)
-            store.update_job(self.job.id, status="failed", error=str(exc), finished_at=utcnow())
-            raise
-
-        store.update_job(self.job.id, status="done", progress=1.0, finished_at=utcnow())
-        return clips
+    def _emit(self, fraction: float, overall: float, detail: str | None = None) -> None:
+        # Transcription starts over on the processor when the GPU fails; the
+        # bar waits for it instead of running backwards.
+        self._overall = max(self._overall, min(1.0, overall))
+        store.update_job(
+            self.job.id, current_stage=self._current.value, progress=round(self._overall, 4)
+        )
+        if self.on_progress:
+            self.on_progress(ProgressEvent(self._current, fraction, self._overall, detail))
 
     # -- stages ------------------------------------------------------------
 
-    def _stage_prepare(self) -> Path:
-        stage = Stage.PREPARE
-        self._check_cancelled()
-        source_path = Path(self.source.path)
+    def _reuse[T](self, artifact: Path, load: Callable[[Path], T]) -> T | None:
+        """Load what an earlier run left behind, or None when that has to be made again.
 
-        if self.workspace.audio.exists() and self.workspace.audio.stat().st_size > 0:
-            log.info("Reusing existing audio for job %s.", self.job.id)
-        else:
-            self._emit(stage, 0.0, "Extracting audio")
+        A damaged file, for example after a power cut, is removed. Otherwise every
+        retry would run into it.
+        """
+        if not artifact.exists():
+            return None
+        try:
+            return load(artifact)
+        except Exception as exc:
+            log.warning("%s is damaged (%s); redoing it.", artifact.name, type(exc).__name__)
+            artifact.unlink(missing_ok=True)
+            return None
+
+    def _prepare(self) -> list[Silence]:
+        source = Path(self.source.path)
+        if not source.is_file():
+            raise JobError("media_missing", "The source file is gone.")
+
+        if self._reuse(self.workspace.audio, _check_wav) is None:
             prepare.extract_audio(
-                source_path,
+                source,
                 self.workspace.audio,
                 duration_s=self.source.duration_s,
-                on_progress=self._stage_progress(stage),
+                on_progress=self._report,
+                cancelled=self.cancelled,
             )
+        silences = self._reuse(self.workspace.silences, _load_silences)
+        if silences is None:
+            silences = prepare.detect_silences(
+                self.workspace.audio,
+                duration_s=self.source.duration_s,
+                cancelled=self.cancelled,
+            )
+            files.write_text(self.workspace.silences, json.dumps([asdict(s) for s in silences]))
+        return silences
 
-        if self.source.has_video and not self.workspace.thumbnails.exists():
-            prepare.generate_thumbnails(source_path, self.workspace.thumbnails)
+    def _transcribe(self) -> Transcript:
+        transcript = self._reuse(self.workspace.transcript, _load_transcript)
+        if transcript is None:
+            # Clips point at words by number, so they belong to one transcript.
+            store.replace_clips(self.job.id, [])
+            transcript = self._new_transcript()
+            transcript.save(self.workspace.transcript)
 
-        self._finish_stage(stage)
-        return self.workspace.audio
-
-    def _stage_transcribe(self, audio: Path) -> Transcript:
-        stage = Stage.TRANSCRIBE
-        self._check_cancelled()
-
-        if self.workspace.transcript.exists():
-            log.info("Reusing existing transcript for job %s.", self.job.id)
-            transcript = Transcript.load(self.workspace.transcript)
-            self._finish_stage(stage)
-            return transcript
-
-        self._emit(stage, 0.0, "Transcribing")
-        transcript = transcribe.transcribe(
-            audio,
-            self.settings.whisper,
-            duration_s=self.source.duration_s,
-            on_progress=self._stage_progress(stage),
-            cancelled=self._is_cancelled,
-        )
-
-        transcript.save(self.workspace.transcript)
+        # Also after a resume: the app may have stopped between the two writes.
         store.upsert_transcript(
             TranscriptRow(
                 job_id=self.job.id,
@@ -246,200 +217,113 @@ class PipelineRunner:
                 source=transcript.source,
             )
         )
-
-        self._finish_stage(stage)
         return transcript
 
-    def _load_or_detect_silences(self, audio: Path) -> list[Silence]:
-        if self.workspace.silences.exists():
-            raw = json.loads(self.workspace.silences.read_text(encoding="utf-8"))
-            return [Silence(**item) for item in raw]
-
-        silences = prepare.detect_silences(audio)
-        self.workspace.silences.write_text(
-            json.dumps([{"start": s.start, "end": s.end} for s in silences]),
-            encoding="utf-8",
+    def _new_transcript(self) -> Transcript:
+        if self.source.subtitles_path:
+            return transcribe.load_subtitles(
+                Path(self.source.subtitles_path), duration_s=self.source.duration_s
+            )
+        return transcribe.transcribe(
+            self.workspace.audio,
+            self.settings.whisper,
+            on_progress=self._report,
+            cancelled=self.cancelled,
         )
-        return silences
 
-    async def _stage_highlights(
-        self, transcript: Transcript, silences: list[Silence]
-    ) -> list[Clip]:
-        stage = Stage.HIGHLIGHTS
-        self._check_cancelled()
-
-        existing = store.list_clips(self.job.id)
-        if existing:
-            log.info("Reusing %d existing clips for job %s.", len(existing), self.job.id)
-            self._finish_stage(stage)
+    def _find_highlights(self, transcript: Transcript, silences: list[Silence]) -> list[Clip]:
+        if existing := store.list_clips(self.job.id):
             return existing
 
-        provider_name = self.job.provider or self.settings.active_provider
-        provider = build_provider(provider_name, self.settings)
         config = detection_config(self.settings)
 
-        self._emit(stage, 0.0, f"Finding highlights with {provider.name}")
-        clips = await highlights.detect(
+        if self.job.provider == quick.PROVIDER_NAME:
+            candidates = quick.select(transcript, silences, config)
+        else:
+            provider = build_provider(self.job.provider, self.settings)
+            provider.check_ready()
+            detection = highlights.detect(
+                transcript,
+                provider,
+                config,
+                results=self.workspace.answers,
+                on_progress=self._report,
+            )
+            candidates = asyncio.run(self._until_cancelled(detection))
+
+        clips = highlights.build_clips(
             transcript,
-            provider,
+            candidates,
             config,
             job_id=self.job.id,
+            provider=self.job.provider,
+            duration_s=self.source.duration_s,
             silences=silences,
-            on_progress=self._stage_progress(stage),
         )
+        if not clips:
+            raise JobError("no_clips", "No part of the video qualifies as a clip.")
+        return store.replace_clips(self.job.id, clips)
 
-        store.replace_clips(self.job.id, clips)
-        self._finish_stage(stage)
-        return clips
+    async def _until_cancelled[T](self, work: Coroutine[Any, Any, T]) -> T:
+        task = asyncio.create_task(work)
+        while not task.done():
+            await asyncio.wait({task}, timeout=_POLL_S)
+            if self.cancelled():
+                task.cancel()
+                await asyncio.gather(task, return_exceptions=True)
+                self._stop_if_cancelled()
+        return task.result()
 
-    def _stage_reframe(self, clips: list[Clip], transcript: Transcript) -> dict[str, CropPath]:
-        stage = Stage.REFRAME
-        self._check_cancelled()
-        source_path = Path(self.source.path)
-
-        crop_paths: dict[str, CropPath] = {}
-
+    def _reframe(self, clips: list[Clip], transcript: Transcript) -> None:
         if not self.source.has_video:
-            # Audio-only sources render as captions on a solid background, so
-            # there is nothing to reframe.
-            self._finish_stage(stage)
-            return crop_paths
-
-        config = ReframeConfig(
-            aspect_w=9 if self.settings.export.ratio == "9:16" else 1,
-            aspect_h=16 if self.settings.export.ratio == "9:16" else 1,
-        )
-        if self.settings.export.ratio == "16:9":
-            config = ReframeConfig(aspect_w=16, aspect_h=9)
+            return
+        try:
+            models.ensure(models.FACE_LANDMARKER.id, cancelled=self.cancelled)
+        except models.ModelDownloadError as exc:
+            # A centred frame beats no clips at all, for example without internet.
+            log.warning("Framing without face detection: %s", exc)
 
         for index, clip in enumerate(clips):
-            self._check_cancelled()
-            cached = self.workspace.crop_path(clip.id)
-            if cached.exists():
-                crop_paths[clip.id] = CropPath.load(cached)
-            else:
-                crop_paths[clip.id] = build_crop_path(
-                    source_path,
-                    start_s=clip.start_s,
-                    end_s=clip.end_s,
-                    transcript=transcript,
-                    config=config,
-                )
-                crop_paths[clip.id].save(cached)
-
-            self._emit(stage, (index + 1) / len(clips), f"Reframing clip {index + 1}")
-
-        self._finish_stage(stage)
-        return crop_paths
-
-    def _stage_captions(self, clips: list[Clip], transcript: Transcript) -> None:
-        stage = Stage.CAPTIONS
-        self._check_cancelled()
-        # Caption files are written during export, where the output dimensions
-        # are known. This stage validates the style so a typo fails fast rather
-        # than after the reframe work is already done.
-        captions.get_style(self.settings.export.caption_style)
-        self._finish_stage(stage)
-
-    def _stage_export(
-        self,
-        clips: list[Clip],
-        transcript: Transcript,
-        crop_paths: dict[str, CropPath],
-    ) -> None:
-        stage = Stage.EXPORT
-        self._check_cancelled()
-
-        style = captions.get_style(self.settings.export.caption_style)
-        ratio = self.settings.export.ratio
-        source_path = Path(self.source.path)
-        destination_dir = paths.exports_dir() / self.job.id
-        destination_dir.mkdir(parents=True, exist_ok=True)
-
-        for index, clip in enumerate(clips):
-            self._check_cancelled()
-
-            crop_path = crop_paths.get(clip.id) or self._fallback_crop_path(clip, ratio)
-            words = transcript.slice(clip.start_word, clip.end_word)
-            destination = destination_dir / export.output_filename(
-                clip.title or f"clip-{clip.rank}", ratio
+            self._stop_if_cancelled()
+            framing.crop_path_for(
+                clip,
+                self.source,
+                transcript,
+                ratio=self.settings.export.ratio,
+                framing=Framing(),
+                workspace=self.workspace,
+                cancelled=self.cancelled,
             )
+            self._report((index + 1) / len(clips))
 
-            request = export.ExportRequest(
-                source=source_path,
-                destination=destination,
-                start_s=clip.start_s,
-                end_s=clip.end_s,
-                crop_path=crop_path,
-                words=words,
-                style=style,
-                ratio=ratio,
-            )
+    def _choose_captions(self) -> None:
+        """Settle the caption style that the clips read from the job.
 
-            def clip_progress(fraction: float, i: int = index) -> None:
-                self._emit(stage, (i + fraction) / len(clips), f"Exporting clip {i + 1}")
-
-            export.export_clip(
-                request,
-                work_dir=self.workspace.captions_dir,
-                settings=self.settings.export,
-                on_progress=clip_progress,
-                cancelled=self._is_cancelled,
-            )
-
-            store.create_export(
-                Export(
-                    id=new_id(),
-                    clip_id=clip.id,
-                    path=str(destination),
-                    ratio=ratio,
-                    style=style.key,
-                    size_bytes=destination.stat().st_size,
-                )
-            )
-            store.update_clip(clip.id, status="exported")
-
-        self._finish_stage(stage)
-
-    def _fallback_crop_path(self, clip: Clip, ratio: str) -> CropPath:
-        """Centre crop for sources with no reframe data (audio-only, or a failure)."""
-        from .reframe.croppath import centre_crop
-
-        width, height = export.ratio_dimensions(ratio)
-        info = ffmpeg.probe(Path(self.source.path))
-        return centre_crop(
-            info.width or width,
-            info.height or height,
-            clip.end_s - clip.start_s,
-            aspect_w=9 if ratio == "9:16" else (1 if ratio == "1:1" else 16),
-            aspect_h=16 if ratio == "9:16" else (1 if ratio == "1:1" else 9),
-        )
+        The chosen style can be gone by now, because users can delete their own.
+        """
+        try:
+            captions.get_style(self.settings.export.caption_style)
+        except ValueError:
+            self.settings.export.caption_style = ExportSettings().caption_style
+            store.update_job(self.job.id, settings=self.settings.model_dump(mode="json"))
 
 
-async def run_job(
-    job_id: str,
-    *,
-    settings: Settings | None = None,
-    on_progress: ProgressHandler | None = None,
-    is_cancelled: Callable[[], bool] | None = None,
-) -> list[Clip]:
-    """Load a job and run it to completion."""
-    job = store.get_job(job_id)
-    if job is None:
-        raise PipelineError(f"Job {job_id} not found.", stage=Stage.PREPARE)
-
-    source = store.get_source(job.source_id)
-    if source is None:
-        raise PipelineError(f"Source {job.source_id} not found.", stage=Stage.PREPARE)
-
-    runner = PipelineRunner(
-        job, source, settings=settings, on_progress=on_progress, is_cancelled=is_cancelled
-    )
-    # The pipeline is mostly blocking work (ffmpeg, Whisper, MediaPipe) with one
-    # async stage. Running it in a worker thread keeps the web server's event
-    # loop responsive while a job is going.
-    return await asyncio.get_running_loop().run_in_executor(None, _run_sync, runner)
+def _check_wav(file: Path) -> Path:
+    """Compare what the header promises with what is there."""
+    with wave.open(str(file)) as audio:
+        promised = audio.getnframes() * audio.getnchannels() * audio.getsampwidth()
+    if promised == 0 or file.stat().st_size < promised:
+        raise ValueError("The file is incomplete.")
+    return file
 
 
-def _run_sync(runner: PipelineRunner) -> list[Clip]:
-    return asyncio.run(runner.run())
+def _load_silences(file: Path) -> list[Silence]:
+    items = json.loads(file.read_text(encoding="utf-8"))
+    return [Silence(float(item["start"]), float(item["end"])) for item in items]
+
+
+def _load_transcript(file: Path) -> Transcript:
+    transcript = Transcript.load(file)
+    if not transcript.words:
+        raise ValueError("The transcript is empty.")
+    return transcript

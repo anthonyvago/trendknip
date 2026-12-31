@@ -13,73 +13,74 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from bisect import bisect_left, bisect_right
 from collections.abc import Callable
+from itertools import accumulate, pairwise
+from pathlib import Path
 
+from .. import files
 from ..db.models import Clip, new_id
-from ..providers import ClipCandidate, DetectionConfig, LLMProvider, TranscriptWindow
+from ..providers import (
+    ClipCandidate,
+    DetectionConfig,
+    LLMProvider,
+    ProviderError,
+    TranscriptWindow,
+)
+from ..providers.base import ClipCandidates, without_tags
 from . import boundaries
 from .prepare import Silence
 from .transcript import Transcript
 
 log = logging.getLogger(__name__)
 
-#: Window length and overlap in seconds of speech.
-WINDOW_S = 8 * 60
-OVERLAP_S = 60
+#: Seconds of speech that two neighbouring windows share, at the least.
+MIN_OVERLAP_S = 60
+
+#: The most a word and the silence after it count for in the length of a window.
+#: Long silences cost the provider nothing, so they should not use up a window.
+MAX_STEP_S = 5.0
+
+#: Longer videos get longer windows instead of more requests.
+MAX_WINDOWS = 60
 
 #: Two candidates covering this much of the same words are the same clip.
 DEDUPE_IOU = 0.4
 
-#: Hosted providers tolerate parallel windows; a local model is already
-#: saturating the GPU, so extra concurrency only adds contention.
-HOSTED_CONCURRENCY = 3
-LOCAL_CONCURRENCY = 1
-
-
-class HighlightError(RuntimeError):
-    """Highlight detection produced nothing usable."""
+#: Errors that say something about one window only. After any other error the next
+#: window would fail too.
+_WINDOW_CODES = frozenset({"ai_refused", "ai_bad_answer"})
 
 
 def build_windows(
-    transcript: Transcript,
-    *,
-    window_s: float = WINDOW_S,
-    overlap_s: float = OVERLAP_S,
+    transcript: Transcript, *, window_s: float, overlap_s: float
 ) -> list[TranscriptWindow]:
     """Split a transcript into overlapping windows.
 
-    Preconditions:
-        overlap_s is less than window_s, otherwise windows would never advance.
+    Every span of at most ``overlap_s`` seconds lies in one window as a whole.
     """
-    if not transcript.words:
+    words = transcript.words
+    if not words:
         return []
-    if overlap_s >= window_s:
-        raise ValueError("overlap_s must be smaller than window_s")
+
+    # The time line without long silences.
+    positions = list(
+        accumulate(
+            (min(after.start - before.start, MAX_STEP_S) for before, after in pairwise(words)),
+            initial=0.0,
+        )
+    )
+    step_s = max(window_s - overlap_s, overlap_s, MAX_STEP_S + positions[-1] / (MAX_WINDOWS - 1))
+    window_s = overlap_s + step_s
 
     windows: list[TranscriptWindow] = []
-    total_words = len(transcript.words)
-    cursor = 0
-
-    while cursor < total_words:
-        window_start_time = transcript.words[cursor].start
-        window_end_time = window_start_time + window_s
-
-        last = cursor
-        while last + 1 < total_words and transcript.words[last + 1].end <= window_end_time:
-            last += 1
-
-        windows.append(_make_window(transcript, cursor, last))
-
-        if last >= total_words - 1:
-            break
-
-        # Step forward by (window - overlap), measured in time then converted
-        # back to a word index so overlap stays constant regardless of pace.
-        next_time = transcript.words[last].end - overlap_s
-        next_cursor = transcript.index_at_time(next_time)
-        cursor = max(cursor + 1, next_cursor)
-
-    return windows
+    first = 0
+    while True:
+        last = bisect_right(positions, positions[first] + window_s) - 1
+        windows.append(_make_window(transcript, first, last))
+        if last == len(words) - 1:
+            return windows
+        first = bisect_left(positions, positions[last] - overlap_s)
 
 
 def _make_window(transcript: Transcript, first: int, last: int) -> TranscriptWindow:
@@ -109,7 +110,7 @@ def render_window_text(transcript: Transcript, first: int, last: int) -> str:
         if word.speaker and word.speaker != current_speaker:
             current_speaker = word.speaker
             parts.append(f"\n<{word.speaker}>")
-        parts.append(f"[{index}]{word.text}")
+        parts.append(f"[{index}]{without_tags(word.text)}")
 
     return " ".join(parts).strip()
 
@@ -124,55 +125,60 @@ async def detect(
     provider: LLMProvider,
     config: DetectionConfig,
     *,
-    job_id: str,
-    silences: list[Silence] | None = None,
-    on_progress: Callable[[float], None] | None = None,
-) -> list[Clip]:
-    """Run detection across the whole transcript and return ranked clips."""
-    windows = build_windows(transcript)
-    if not windows:
-        raise HighlightError("The transcript is empty, so there is nothing to clip.")
+    results: Path,
+    on_progress: Callable[[float], None],
+) -> list[ClipCandidate]:
+    """Ask the provider for candidates across the whole transcript.
 
+    The answer for every window is kept in the folder ``results``, so another
+    attempt only asks, and pays, for the windows that are missing.
+    """
+    overlap_s = max(MIN_OVERLAP_S, config.max_duration_s)
+    windows = build_windows(transcript, window_s=provider.window_s, overlap_s=overlap_s)
     log.info("Detecting highlights across %d window(s) with %s.", len(windows), provider.name)
 
-    concurrency = LOCAL_CONCURRENCY if provider.name == "ollama" else HOSTED_CONCURRENCY
-    semaphore = asyncio.Semaphore(concurrency)
+    semaphore = asyncio.Semaphore(provider.concurrency)
+    candidates: list[ClipCandidate] = []
+    errors: list[ProviderError] = []
+    fatal: list[ProviderError] = []
     completed = 0
-    lock = asyncio.Lock()
 
-    async def run_window(window: TranscriptWindow) -> list[ClipCandidate]:
+    async def run_window(window: TranscriptWindow) -> None:
         nonlocal completed
         async with semaphore:
-            try:
-                result = await provider.detect_highlights(window, config)
-                candidates = result.clips
-            except Exception as exc:
-                # One bad window shouldn't lose the whole video's other windows.
-                log.warning(
-                    "Window %d-%d failed (%s); continuing with the remaining windows.",
-                    window.first_word,
-                    window.last_word,
-                    exc,
-                )
-                candidates = []
-            async with lock:
-                completed += 1
-                if on_progress:
-                    on_progress(completed / len(windows))
-            return candidates
+            if fatal:
+                return
+            file = results / f"{provider.request_id(window, config)}.json"
+            found = _load_answer(file)
+            if found is None:
+                try:
+                    found = await provider.detect_highlights(window, config)
+                except ProviderError as exc:
+                    log.warning(
+                        "Words %d-%d failed: %s", window.first_word, window.last_word, exc.code
+                    )
+                    (errors if exc.code in _WINDOW_CODES else fatal).append(exc)
+                    return
+                files.write_text(file, ClipCandidates(clips=found).model_dump_json())
+        candidates.extend(found)
+        completed += 1
+        on_progress(completed / len(windows))
 
-    results = await asyncio.gather(*(run_window(w) for w in windows))
-    candidates = [c for group in results for c in group]
+    await asyncio.gather(*(run_window(window) for window in windows))
 
-    if not candidates:
-        raise HighlightError(
-            "No clips were found. This can mean the video genuinely has no "
-            "self-contained highlights, or that the model struggled with the "
-            "transcript — try a larger model or a different provider."
-        )
+    if fatal:
+        raise fatal[0]
+    if errors and not candidates:
+        raise errors[0]
+    log.info("%d candidates, %d failed window(s).", len(candidates), len(errors))
+    return candidates
 
-    log.info("Providers proposed %d raw candidates.", len(candidates))
-    return build_clips(transcript, candidates, config, job_id=job_id, silences=silences or [])
+
+def _load_answer(file: Path) -> list[ClipCandidate] | None:
+    try:
+        return ClipCandidates.model_validate_json(file.read_bytes()).clips
+    except (OSError, ValueError):
+        return None
 
 
 def build_clips(
@@ -181,6 +187,8 @@ def build_clips(
     config: DetectionConfig,
     *,
     job_id: str,
+    provider: str,
+    duration_s: float,
     silences: list[Silence] | None = None,
 ) -> list[Clip]:
     """Deduplicate, refine, rank, and truncate raw candidates into clips."""
@@ -196,6 +204,7 @@ def build_clips(
             silences=silences or [],
             min_duration_s=config.min_duration_s,
             max_duration_s=config.max_duration_s,
+            media_duration_s=duration_s,
         )
         if boundary is None:
             log.debug(
@@ -220,6 +229,7 @@ def build_clips(
                 hook=candidate.hook.strip(),
                 score=candidate.score,
                 reason=candidate.reason.strip(),
+                provider=provider,
             )
         )
 

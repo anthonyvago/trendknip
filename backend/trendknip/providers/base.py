@@ -11,80 +11,113 @@ Two design choices carry most of the weight:
 model that is bad at arithmetic — which they all are — cannot produce a clip
 that starts at the wrong moment.
 
-**Validate, then retry with the error.** Small local models produce malformed
-JSON often enough that a single retry carrying the actual validation message
-turns most failures into successes. That loop lives here so every provider
-inherits it.
+**Validate, then retry with the error.** Small local models break the schema
+often enough that a single retry carrying the validation message turns most
+failures into successes. That loop lives here so every provider inherits it.
 """
 
 from __future__ import annotations
 
+import hashlib
+import ipaddress
 import json
 import logging
 import re
 from abc import ABC, abstractmethod
+from collections.abc import Awaitable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
-from pydantic import BaseModel, Field, ValidationError, field_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+
+from ..errors import JobError
 
 log = logging.getLogger(__name__)
 
 PROMPT_DIR = Path(__file__).resolve().parent.parent / "prompts"
 
+#: Prompt file in ``trendknip/prompts/``. A changed prompt gets a new version.
+PROMPT_VERSION = "highlight_v2"
 
-class ProviderError(RuntimeError):
-    """A provider could not produce a usable response."""
+MAX_TITLE = 100
+MAX_TEXT = 300
 
-    def __init__(self, message: str, *, provider: str = "", hint: str = "") -> None:
-        super().__init__(message)
-        self.provider = provider
-        self.hint = hint
 
-    def __str__(self) -> str:
-        base = super().__str__()
-        return f"{base}\n\n{self.hint}" if self.hint else base
+class ProviderError(JobError):
+    """A provider cannot do its work. ``code`` is one of the ``ai_`` codes in docs/API.md."""
+
+
+class BadAnswer(ValueError):
+    """The model answered, but not with a complete object that fits the schema."""
 
 
 # --------------------------------------------------------------------------
 # Contracts
 # --------------------------------------------------------------------------
 
+#: What providers are asked to enforce while generating. Limits on numbers are
+#: left out, because not every provider accepts them; ClipCandidate checks those.
+ANSWER_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "clips": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "start_word_index": {"type": "integer"},
+                    "end_word_index": {"type": "integer"},
+                    "title": {"type": "string"},
+                    "hook": {"type": "string"},
+                    "score": {"type": "integer"},
+                    "reason": {"type": "string"},
+                },
+                "required": [
+                    "start_word_index",
+                    "end_word_index",
+                    "title",
+                    "hook",
+                    "score",
+                    "reason",
+                ],
+                "additionalProperties": False,
+            },
+        }
+    },
+    "required": ["clips"],
+    "additionalProperties": False,
+}
+
 
 class ClipCandidate(BaseModel):
-    """One proposed clip, as returned by the model."""
+    """One proposed clip."""
+
+    model_config = ConfigDict(strict=True, extra="forbid")
 
     start_word_index: int = Field(ge=0)
     end_word_index: int = Field(ge=0)
-    title: str = ""
-    hook: str = ""
-    score: int = Field(default=50, ge=0, le=100)
-    reason: str = ""
+    title: str
+    hook: str
+    score: int = Field(ge=0, le=100)
+    reason: str
 
-    @field_validator("title", "hook", "reason", mode="before")
+    @field_validator("title", "hook", "reason")
     @classmethod
-    def _coerce_to_string(cls, value: Any) -> str:
-        # Models occasionally return null or a number where text was asked for.
-        return "" if value is None else str(value)
+    def _one_line(cls, value: str) -> str:
+        return " ".join(value.split())[:MAX_TEXT]
 
-    @field_validator("score", mode="before")
+    @field_validator("title")
     @classmethod
-    def _coerce_score(cls, value: Any) -> int:
-        """Accept floats and 0-1 fractions, which models emit despite the schema."""
-        if value is None:
-            return 50
-        try:
-            number = float(value)
-        except (TypeError, ValueError):
-            return 50
-        if 0.0 < number <= 1.0:
-            number *= 100
-        return max(0, min(100, round(number)))
+    def _short(cls, value: str) -> str:
+        return value[:MAX_TITLE]
 
 
 class ClipCandidates(BaseModel):
-    clips: list[ClipCandidate] = Field(default_factory=list)
+    model_config = ConfigDict(strict=True, extra="forbid")
+
+    clips: list[ClipCandidate]
 
 
 @dataclass
@@ -101,9 +134,8 @@ class TranscriptWindow:
     duration_s: float = 0.0
     speakers: list[str] = field(default_factory=list)
 
-    @property
-    def word_count(self) -> int:
-        return self.last_word - self.first_word + 1
+    def clamp(self, index: int) -> int:
+        return max(self.first_word, min(index, self.last_word))
 
 
 @dataclass
@@ -111,19 +143,16 @@ class DetectionConfig:
     min_duration_s: float = 20.0
     max_duration_s: float = 90.0
     max_clips: int = 10
-    language: str = ""
-    #: Prompt file stem in ``trendknip/prompts/``. Versioned so contributors can
-    #: iterate on prompts without touching code.
-    prompt_version: str = "highlight_v1"
-    temperature: float = 0.3
+    #: Wishes of the user, such as "mostly funny moments".
+    extra_instructions: str = ""
 
 
 @dataclass
-class ProviderStatus:
+class ModelChoice:
+    """A model the user can pick."""
+
+    id: str
     name: str
-    available: bool
-    detail: str = ""
-    models: list[str] = field(default_factory=list)
 
 
 # --------------------------------------------------------------------------
@@ -136,176 +165,210 @@ class LLMProvider(ABC):
 
     #: Stable identifier, matching the key used in settings.
     name: str = ""
-    #: Whether the provider needs an API key.
-    requires_key: bool = True
+    #: Seconds of speech per request, and how many requests run side by side.
+    window_s: float = 8 * 60
+    concurrency: int = 3
 
     def __init__(self, model: str, *, api_key: str | None = None, base_url: str | None = None):
+        """``base_url`` is None for the address of the service itself.
+
+        Every provider names that address explicitly. Left to the SDKs, an
+        environment variable could send the key and the transcript elsewhere.
+        """
         self.model = model
         self.api_key = api_key
         self.base_url = base_url
 
+    @property
+    def requires_key(self) -> bool:
+        return True
+
     # -- to implement ------------------------------------------------------
 
     @abstractmethod
-    async def _complete(self, system: str, user: str, config: DetectionConfig) -> str:
-        """Send one prompt and return the raw response text."""
+    async def _complete(self, system: str, user: str) -> str:
+        """Send one prompt and return the raw answer.
+
+        Raises :class:`BadAnswer` when the answer is incomplete, and
+        :class:`ProviderError` for everything a second try would not fix.
+        """
 
     @abstractmethod
-    async def health_check(self) -> ProviderStatus:
-        """Report whether this provider is usable right now."""
+    async def _list_models(self) -> list[ModelChoice]:
+        """Ask the provider which models it offers. Must not cost tokens."""
 
     # -- shared behaviour --------------------------------------------------
 
+    def _check_access(self) -> None:
+        if self.requires_key and not self.api_key:
+            raise ProviderError("ai_no_key", f"No API key is set for {self.name}.")
+        if self.api_key and not is_possible_key(self.api_key):
+            raise ProviderError("ai_bad_key", f"The key for {self.name} has impossible characters.")
+        if self.base_url and _host(self.base_url) is None:
+            raise ProviderError("ai_unreachable", f"The address for {self.name} is not valid.")
+
+    def check_ready(self) -> None:
+        """Raise when settings are missing, before any work starts."""
+        self._check_access()
+        if not self.model:
+            raise ProviderError("ai_model_missing", f"No model is chosen for {self.name}.")
+
+    async def list_models(self) -> list[ModelChoice]:
+        self._check_access()
+        return await self._guarded(self._list_models())
+
+    def request_id(self, window: TranscriptWindow, config: DetectionConfig) -> str:
+        """The same for the same question to the same model."""
+        question = [self.name, self.base_url, self.model, load_prompt()]
+        question.append(render_window_prompt(window, config))
+        return hashlib.sha256(json.dumps(question).encode()).hexdigest()[:32]
+
+    async def _guarded[T](self, request: Awaitable[T]) -> T:
+        """Turn whatever an odd answer causes in an SDK into a normal error."""
+        try:
+            return await request
+        except (ProviderError, BadAnswer):
+            raise
+        except Exception as exc:
+            # The message can quote the answer, and with it the transcript.
+            log.warning("Unexpected answer from %s (%s).", self.name, type(exc).__name__)
+            raise ProviderError(
+                "ai_bad_answer", f"{self.name} gave an unexpected answer ({type(exc).__name__})."
+            ) from exc
+
     async def detect_highlights(
         self, window: TranscriptWindow, config: DetectionConfig
-    ) -> ClipCandidates:
-        """Ask the model for clip candidates in ``window``, validating the reply.
+    ) -> list[ClipCandidate]:
+        """Ask the model for clip candidates in ``window``, validating the answer.
 
-        One retry is attempted on a schema violation, feeding the validation
-        error back so the model can correct itself.
+        One retry is attempted when the answer does not fit the schema, feeding
+        the validation error back so the model can correct itself.
         """
-        system = load_prompt(config.prompt_version)
+        self.check_ready()
+        system = load_prompt()
         user = render_window_prompt(window, config)
-
-        raw = await self._complete(system, user, config)
         try:
-            return self._parse(raw, window)
-        except (ValidationError, ValueError) as first_error:
-            log.warning("%s returned invalid JSON; retrying with feedback.", self.name)
-            repair = (
-                f"{user}\n\n"
-                "Your previous response did not match the required schema.\n"
-                f"Validation error:\n{first_error}\n\n"
-                "Respond again with ONLY the corrected JSON object. No prose, no "
-                "markdown fences."
+            return parse_answer(await self._guarded(self._complete(system, user)), window)
+        except BadAnswer as first:
+            log.warning("%s gave an unusable answer (%s); asking again.", self.name, first)
+            user += (
+                f"\n\nYour previous answer could not be used: {first}\n"
+                "Answer again with only the corrected JSON object."
             )
-            raw = await self._complete(system, repair, config)
-            try:
-                return self._parse(raw, window)
-            except (ValidationError, ValueError) as second_error:
-                raise ProviderError(
-                    f"{self.name} returned malformed clip data twice.",
-                    provider=self.name,
-                    hint=(
-                        f"Last validation error: {second_error}\n\n"
-                        "Smaller local models struggle with strict JSON. Try a larger "
-                        "model, or switch to a hosted provider."
-                    ),
-                ) from second_error
+        try:
+            return parse_answer(await self._guarded(self._complete(system, user)), window)
+        except BadAnswer as second:
+            raise ProviderError(
+                "ai_bad_answer", f"{self.name} gave an unusable answer twice: {second}"
+            ) from second
 
-    def _parse(self, raw: str, window: TranscriptWindow) -> ClipCandidates:
-        """Validate a raw response and clamp indices into the window."""
-        payload = extract_json_object(raw)
-        candidates = ClipCandidates.model_validate(payload)
 
-        cleaned: list[ClipCandidate] = []
-        for candidate in candidates.clips:
-            start = max(window.first_word, min(candidate.start_word_index, window.last_word))
-            end = max(window.first_word, min(candidate.end_word_index, window.last_word))
-            if end <= start:
-                # A zero-or-negative-length clip is a model slip, not a candidate.
-                continue
-            candidate.start_word_index = start
-            candidate.end_word_index = end
-            cleaned.append(candidate)
+def is_possible_key(value: str) -> bool:
+    """Whether a key can be sent in a header at all."""
+    return value.isascii() and value.isprintable()
 
-        return ClipCandidates(clips=cleaned)
+
+def _host(url: str | None) -> str | None:
+    """The host in a web address, or None when the address makes no sense."""
+    try:
+        parts = urlsplit(url or "")
+        _ = parts.port  # raises for an impossible port
+    except ValueError:
+        return None
+    return parts.hostname if parts.scheme in ("http", "https") else None
+
+
+def is_this_computer(url: str | None) -> bool:
+    return _host(url) in ("localhost", "127.0.0.1", "::1")
+
+
+def is_own_network(url: str | None) -> bool:
+    """Whether an address is on this computer or in the user's own network."""
+    host = _host(url) or ""
+    if host == "localhost" or host.endswith(".local"):
+        return True
+    try:
+        return ipaddress.ip_address(host).is_private
+    except ValueError:
+        return False
 
 
 # --------------------------------------------------------------------------
-# Prompt handling
+# Prompt and answer
 # --------------------------------------------------------------------------
 
 
-def load_prompt(version: str) -> str:
-    """Read a versioned prompt file from ``trendknip/prompts/``."""
-    path = PROMPT_DIR / f"{version}.txt"
-    if not path.exists():
-        raise ProviderError(
-            f"Prompt '{version}' not found at {path}.",
-            hint="Prompt files live in backend/trendknip/prompts/ as versioned .txt files.",
-        )
-    return path.read_text(encoding="utf-8")
+def load_prompt() -> str:
+    return (PROMPT_DIR / f"{PROMPT_VERSION}.txt").read_text(encoding="utf-8")
 
 
 def render_window_prompt(window: TranscriptWindow, config: DetectionConfig) -> str:
     """Build the user message for one transcript window."""
-    speaker_note = ""
-    if window.speakers:
-        speaker_note = (
-            f"\nThis section has {len(window.speakers)} distinct speakers "
-            f"({', '.join(window.speakers)}); speaker labels are shown inline.\n"
-        )
-
-    return (
-        f"Transcript section, words {window.first_word} to {window.last_word}.\n"
-        f"Each word is tagged with its index as [index]word.\n"
-        f"{speaker_note}\n"
+    parts = [
+        f"The section holds words {window.first_word} to {window.last_word}.",
         f"Clip length must be between {config.min_duration_s:.0f} and "
-        f"{config.max_duration_s:.0f} seconds.\n"
-        f"Return at most {config.max_clips} clips.\n\n"
-        f"---\n{window.text}\n---\n\n"
-        "Respond with ONLY a JSON object matching the schema. No prose, no markdown fences."
+        f"{config.max_duration_s:.0f} seconds.",
+        f"Return at most {config.max_clips} clips.",
+    ]
+    if window.speakers:
+        parts.append(f"Speaker labels are shown inline: {', '.join(window.speakers)}.")
+    if wishes := without_tags(config.extra_instructions).strip():
+        parts.append(f"<wishes>\n{wishes}\n</wishes>")
+    parts.append(f"<transcript>\n{window.text}\n</transcript>")
+    return "\n\n".join(parts)
+
+
+def without_tags(text: str) -> str:
+    """Remove angle brackets, so no text can close the block it is quoted in."""
+    return text.replace("<", "").replace(">", "")
+
+
+def parse_answer(raw: str, window: TranscriptWindow) -> list[ClipCandidate]:
+    """Validate a raw answer and clamp the indices into the window."""
+    try:
+        clips = ClipCandidates.model_validate(extract_json_object(raw)).clips
+    except ValidationError as exc:
+        # Only the place and the rule: the rejected values quote the transcript.
+        problems = [
+            f"{_place(error['loc'])}: {error['msg']}"
+            for error in exc.errors(include_input=False, include_url=False)[:5]
+        ]
+        raise BadAnswer("; ".join(problems)) from None
+
+    accepted: list[ClipCandidate] = []
+    for clip in clips:
+        clip.start_word_index = window.clamp(clip.start_word_index)
+        clip.end_word_index = window.clamp(clip.end_word_index)
+        if clip.end_word_index > clip.start_word_index:
+            accepted.append(clip)
+    return accepted
+
+
+def _place(location: tuple[int | str, ...]) -> str:
+    """Where an answer is wrong. The model makes up unknown names, so those stay out."""
+    known = {"clips", *ClipCandidate.model_fields}
+    return ".".join(
+        str(part) if isinstance(part, int) or part in known else "unknown field"
+        for part in location
     )
 
 
 _JSON_FENCE = re.compile(r"```(?:json)?\s*(.*?)```", re.DOTALL)
 
 
-def extract_json_object(raw: str) -> dict[str, Any]:
-    """Pull a JSON object out of a model response.
+def extract_json_object(raw: str) -> Any:
+    """Find the JSON object in an answer.
 
-    Handles the three things models do despite being told not to: wrap the JSON
-    in markdown fences, prepend an explanatory sentence, and append a trailing
-    note. Falls back to brace matching so a stray character outside the object
-    doesn't cost a retry round-trip.
+    Servers without support for a schema return whatever the model writes, which
+    may be wrapped in a markdown fence or a sentence.
     """
-    text = raw.strip()
-    if not text:
-        raise ValueError("The provider returned an empty response.")
-
-    if match := _JSON_FENCE.search(text):
-        text = match.group(1).strip()
-
+    text = match.group(1) if (match := _JSON_FENCE.search(raw)) else raw
+    start = text.find("{")
+    if start == -1:
+        raise BadAnswer("there is no JSON object in it")
     try:
-        parsed = json.loads(text)
-    except json.JSONDecodeError:
-        parsed = _json_by_brace_matching(text)
-
-    if isinstance(parsed, list):
-        # Some models skip the wrapper object and return the array directly.
-        return {"clips": parsed}
-    if not isinstance(parsed, dict):
-        raise ValueError(f"Expected a JSON object, got {type(parsed).__name__}.")
-    return parsed
-
-
-def _json_by_brace_matching(text: str) -> Any:
-    """Extract the first balanced ``{...}`` or ``[...]`` region and parse it."""
-    for opener, closer in (("{", "}"), ("[", "]")):
-        start = text.find(opener)
-        if start == -1:
-            continue
-        depth = 0
-        in_string = False
-        escaped = False
-        for i in range(start, len(text)):
-            char = text[i]
-            if in_string:
-                if escaped:
-                    escaped = False
-                elif char == "\\":
-                    escaped = True
-                elif char == '"':
-                    in_string = False
-                continue
-            if char == '"':
-                in_string = True
-            elif char == opener:
-                depth += 1
-            elif char == closer:
-                depth -= 1
-                if depth == 0:
-                    return json.loads(text[start : i + 1])
-
-    raise ValueError("No JSON object found in the response.")
+        return json.JSONDecoder().raw_decode(text, start)[0]
+    except json.JSONDecodeError as exc:
+        raise BadAnswer(f"invalid JSON: {exc.msg} at character {exc.pos}") from None
+    except (ValueError, RecursionError):  # endless digits, or endless brackets
+        raise BadAnswer("invalid JSON: a value is far too large") from None

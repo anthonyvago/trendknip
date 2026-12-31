@@ -1,20 +1,27 @@
-"""Face observation via MediaPipe's FaceLandmarker.
+"""Which faces are where, in frames sampled from a video.
 
 Landmarks rather than plain detection boxes, for two reasons: eye positions give
 the headroom rule something real to anchor to, and lip landmarks give a
 mouth-aspect ratio whose variance over time is the cheapest usable
 active-speaker signal.
-
-MediaPipe 1.0 removed the legacy ``mp.solutions`` API, so this uses the Tasks
-API with a downloaded model bundle.
 """
 
 from __future__ import annotations
 
+import contextlib
 import logging
-from collections.abc import Iterator
-from dataclasses import dataclass
+import math
+from collections.abc import Callable
+from dataclasses import dataclass, replace
+from itertools import islice
 from pathlib import Path
+
+import numpy as np
+
+from ... import models
+from ...errors import JobCancelled
+from .. import ffmpeg
+from .landmarker import Face, FaceLandmarker
 
 log = logging.getLogger(__name__)
 
@@ -23,16 +30,24 @@ log = logging.getLogger(__name__)
 #: whole reframe stage.
 DEFAULT_SAMPLE_FPS = 5.0
 
-#: Maximum simultaneous faces. Beyond four, framing decisions stop being
-#: meaningful and we fall back to a wide shot regardless.
-MAX_FACES = 4
+#: Longest side of the frames to look at. Enough for the smallest face that is found.
+MAX_IMAGE_SIDE = 960
+
+#: The detector shrinks every image to 128 pixels, where a person at a normal distance
+#: is too small to see. It therefore gets overlapping squares instead of whole frames:
+#: first as large as the frame allows, then smaller. As fractions of the short side.
+SQUARES = (1.0, 0.6)
+
+#: Only the largest faces are looked at. With more people than this in view, nobody can
+#: tell from a small picture who speaks.
+MAX_FACES = 6
 
 # Canonical FaceMesh landmark indices.
 _UPPER_INNER_LIP = 13
 _LOWER_INNER_LIP = 14
 _LEFT_MOUTH_CORNER = 61
 _RIGHT_MOUTH_CORNER = 291
-_EYE_LANDMARKS = (33, 133, 362, 263)
+_EYE_LANDMARKS = [33, 133, 362, 263]
 
 
 @dataclass
@@ -69,6 +84,18 @@ class FaceObservation:
     def bottom(self) -> float:
         return self.cy + self.height / 2
 
+    def placed(self, t: float, scale: float) -> FaceObservation:
+        """At a moment in the clip, with every size multiplied by ``scale``."""
+        return replace(
+            self,
+            t=t,
+            cx=self.cx * scale,
+            cy=self.cy * scale,
+            width=self.width * scale,
+            height=self.height * scale,
+            eye_y=self.eye_y * scale,
+        )
+
     def iou(self, other: FaceObservation) -> float:
         overlap_w = max(0.0, min(self.right, other.right) - max(self.left, other.left))
         overlap_h = max(0.0, min(self.bottom, other.bottom) - max(self.top, other.top))
@@ -86,136 +113,108 @@ class FaceDetectionUnavailable(RuntimeError):
 def sample_faces(
     video: Path,
     *,
-    start_s: float = 0.0,
-    end_s: float | None = None,
+    start_s: float,
+    end_s: float,
+    width: int,
+    height: int,
     sample_fps: float = DEFAULT_SAMPLE_FPS,
-    max_faces: int = MAX_FACES,
+    cancelled: Callable[[], bool] | None = None,
 ) -> list[FaceObservation]:
     """Sample the video and return every face observed, in clip-relative time.
 
-    Preconditions:
-        video exists and has a video stream.
+    ``width`` and ``height`` are those of the displayed video; positions are in that space.
     """
     try:
-        import cv2
-        import mediapipe as mp
-        from mediapipe.tasks.python import BaseOptions
-        from mediapipe.tasks.python.vision import (
-            FaceLandmarker,
-            FaceLandmarkerOptions,
-            RunningMode,
-        )
-    except ImportError as exc:
-        raise FaceDetectionUnavailable(f"MediaPipe or OpenCV is unavailable: {exc}") from exc
+        landmarker = FaceLandmarker(models.ensure(models.FACE_LANDMARKER.id, cancelled=cancelled))
+    except JobCancelled as exc:
+        raise ffmpeg.Cancelled("Cancelled.") from exc
+    except Exception as exc:
+        # No internet for the model, a damaged file, or a missing system library.
+        raise FaceDetectionUnavailable(f"{type(exc).__name__}: {exc}") from exc
 
-    from ... import models
-
-    model_file = models.ensure("face_landmarker")
-
-    options = FaceLandmarkerOptions(
-        base_options=BaseOptions(model_asset_path=str(model_file)),
-        running_mode=RunningMode.VIDEO,
-        num_faces=max_faces,
-        min_face_detection_confidence=0.4,
-        min_tracking_confidence=0.4,
+    shrink = min(1.0, MAX_IMAGE_SIDE / max(width, height))
+    frames = ffmpeg.read_frames(
+        video,
+        start_s=start_s,
+        end_s=end_s,
+        fps=sample_fps,
+        width=max(2, round(width * shrink)),
+        height=max(2, round(height * shrink)),
     )
-
     observations: list[FaceObservation] = []
+    sizes = list(SQUARES)
+    with contextlib.closing(frames):
+        for timestamp, frame in frames:
+            if cancelled is not None and cancelled():
+                raise ffmpeg.Cancelled("Cancelled.")
+            for size in sizes:
+                if found := _faces_in_squares(frame, size, landmarker):
+                    observations += [face.placed(timestamp, 1 / shrink) for face in found]
+                    # The next frame most likely needs the same size, so start there.
+                    sizes = [size, *(other for other in SQUARES if other != size)]
+                    break
 
-    with FaceLandmarker.create_from_options(options) as landmarker:
-        for timestamp, frame, width, height in _iter_frames(cv2, video, start_s, end_s, sample_fps):
-            image = mp.Image(image_format=mp.ImageFormat.SRGB, data=frame)
-            # VIDEO mode demands monotonically increasing integer milliseconds.
-            result = landmarker.detect_for_video(image, int(timestamp * 1000))
-
-            for landmarks in result.face_landmarks or []:
-                observation = _to_observation(landmarks, timestamp, width, height)
-                if observation is not None:
-                    observations.append(observation)
-
-    log.info("Sampled %d face observations from %s.", len(observations), video.name)
+    log.info("Sampled %d face observations.", len(observations))
     return observations
 
 
-def _iter_frames(
-    cv2, video: Path, start_s: float, end_s: float | None, sample_fps: float
-) -> Iterator[tuple[float, object, int, int]]:
-    """Yield ``(clip_relative_t, rgb_frame, width, height)`` at the sample rate."""
-    capture = cv2.VideoCapture(str(video))
-    if not capture.isOpened():
-        raise FaceDetectionUnavailable(f"OpenCV could not open {video}.")
+def _faces_in_squares(
+    frame: np.ndarray, size: float, landmarker: FaceLandmarker
+) -> list[FaceObservation]:
+    """Look in overlapping squares and return every face once, in pixels of the frame."""
+    height, width = frame.shape[:2]
+    side = round(min(width, height) * size)
+    found: list[tuple[float, Face]] = []
+    for top in _offsets(height, side):
+        for left in _offsets(width, side):
+            for face in landmarker.find(frame[top : top + side, left : left + side]):
+                room = min(*face.box[:2], *(side - face.box[2:]))
+                found.append((float(room), face.moved(left, top)))
 
-    try:
-        source_fps = capture.get(cv2.CAP_PROP_FPS) or 30.0
-        width = int(capture.get(cv2.CAP_PROP_FRAME_WIDTH))
-        height = int(capture.get(cv2.CAP_PROP_FRAME_HEIGHT))
-        if width <= 0 or height <= 0:
-            raise FaceDetectionUnavailable(f"{video} reports no frame dimensions.")
+    # A face in two squares: keep the one furthest from an edge, which sees all of it.
+    unique: list[Face] = []
+    for _, face in sorted(found, key=lambda item: item[0], reverse=True):
+        if not any(_is_same(face, other) for other in unique):
+            unique.append(face)
 
-        step = max(1, round(source_fps / sample_fps))
-        start_frame = int(start_s * source_fps)
-        end_frame = int(end_s * source_fps) if end_s is not None else None
-
-        capture.set(cv2.CAP_PROP_POS_FRAMES, start_frame)
-        frame_index = start_frame
-        # Timestamps come from the frame index rather than CAP_PROP_POS_MSEC,
-        # which drifts on variable-frame-rate sources.
-        while True:
-            ok, frame = capture.read()
-            if not ok:
-                break
-            if end_frame is not None and frame_index >= end_frame:
-                break
-
-            if (frame_index - start_frame) % step == 0:
-                timestamp = (frame_index / source_fps) - start_s
-                yield timestamp, cv2.cvtColor(frame, cv2.COLOR_BGR2RGB), width, height
-
-            frame_index += 1
-    finally:
-        capture.release()
+    # The slow part, so only once per face and not for a whole audience.
+    unique.sort(key=lambda face: face.width, reverse=True)
+    points = (landmarker.landmarks(frame, face) for face in unique)
+    return [_to_observation(p) for p in islice((p for p in points if p is not None), MAX_FACES)]
 
 
-def _to_observation(landmarks, timestamp: float, width: int, height: int) -> FaceObservation | None:
-    """Convert normalised landmarks into a pixel-space observation."""
-    if not landmarks:
-        return None
+def _is_same(face: Face, other: Face) -> bool:
+    distance = math.hypot(*(face.centre - other.centre))
+    return distance <= max(face.width, other.width) / 2
 
-    xs = [lm.x * width for lm in landmarks]
-    ys = [lm.y * height for lm in landmarks]
-    if not xs or not ys:
-        return None
 
-    min_x, max_x = min(xs), max(xs)
-    min_y, max_y = min(ys), max(ys)
-    face_width = max_x - min_x
-    face_height = max_y - min_y
-    if face_width <= 1 or face_height <= 1:
-        return None
+def _offsets(length: int, side: int) -> list[int]:
+    """Where squares start so that neighbours overlap by at least half."""
+    steps = math.ceil((length - side) / (side / 2))
+    return [round(i * (length - side) / steps) for i in range(steps + 1)] if steps else [0]
 
-    eye_y = sum(ys[i] for i in _EYE_LANDMARKS) / len(_EYE_LANDMARKS)
 
+def _to_observation(points: np.ndarray) -> FaceObservation:
+    left, top = points.min(axis=0)
+    right, bottom = points.max(axis=0)
     return FaceObservation(
-        t=timestamp,
-        cx=(min_x + max_x) / 2,
-        cy=(min_y + max_y) / 2,
-        width=face_width,
-        height=face_height,
-        eye_y=eye_y,
-        mar=_mouth_aspect_ratio(xs, ys),
+        t=0.0,
+        cx=float(left + right) / 2,
+        cy=float(top + bottom) / 2,
+        width=float(right - left),
+        height=float(bottom - top),
+        eye_y=float(points[_EYE_LANDMARKS, 1].mean()),
+        mar=_mouth_aspect_ratio(points),
     )
 
 
-def _mouth_aspect_ratio(xs: list[float], ys: list[float]) -> float:
+def _mouth_aspect_ratio(points: np.ndarray) -> float:
     """Mouth opening height divided by mouth width.
 
     Normalising by mouth width makes the value comparable between a face close
     to camera and one further away, which matters when comparing two people in
     the same frame.
     """
-    try:
-        opening = abs(ys[_LOWER_INNER_LIP] - ys[_UPPER_INNER_LIP])
-        mouth_width = abs(xs[_RIGHT_MOUTH_CORNER] - xs[_LEFT_MOUTH_CORNER])
-    except IndexError:
-        return 0.0
-    return opening / mouth_width if mouth_width > 1 else 0.0
+    opening = abs(points[_LOWER_INNER_LIP, 1] - points[_UPPER_INNER_LIP, 1])
+    width = abs(points[_RIGHT_MOUTH_CORNER, 0] - points[_LEFT_MOUTH_CORNER, 0])
+    return float(opening / width) if width > 1 else 0.0

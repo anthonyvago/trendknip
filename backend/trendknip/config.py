@@ -15,24 +15,27 @@ import json
 import logging
 import os
 import stat
+import threading
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field, ValidationError
 
-from . import paths
+from . import files, paths
 
 log = logging.getLogger(__name__)
 
 KEYRING_SERVICE = "TrendKnip"
 
-ProviderName = Literal["anthropic", "openai", "gemini", "ollama"]
+#: "quick" selects highlights without AI (SPECIFICATION.md, 7.4).
+ProviderName = Literal["quick", "anthropic", "openai", "gemini", "ollama"]
 
 #: Providers that authenticate with an API key. Ollama runs locally and needs none.
 KEYED_PROVIDERS: tuple[str, ...] = ("anthropic", "openai", "gemini")
 
 #: Every secret the app may store. Anything else is refused.
-SECRET_NAMES: tuple[str, ...] = (*KEYED_PROVIDERS,)
+SECRET_NAMES: tuple[str, ...] = (*KEYED_PROVIDERS, "youtube_api_key", "postiz_api_key")
 
 
 class ProviderSettings(BaseModel):
@@ -46,47 +49,107 @@ class ProviderSettings(BaseModel):
 
 
 class WhisperSettings(BaseModel):
-    #: tiny | base | small | medium | large-v3 — or a local path.
+    #: ID of a speech model, see SPEECH_MODELS in models.py.
     model: str = "small"
     #: Force a CTranslate2 compute type. Empty means "let hardware detection pick".
     compute_type: str = ""
     #: ISO 639-1 code, or empty for auto-detection.
     language: str = ""
+    #: Use an NVIDIA card when there is one.
+    use_gpu: bool = True
 
 
 class ClipSettings(BaseModel):
     min_duration_s: float = 20.0
     max_duration_s: float = 90.0
-    max_clips: int = 10
+    max_clips: int = Field(default=10, ge=1, le=50)
+    #: Extra wishes for the AI, such as "mostly funny moments".
+    extra_instructions: str = Field(default="", max_length=1000)
 
 
 class ExportSettings(BaseModel):
     ratio: Literal["9:16", "1:1", "16:9"] = "9:16"
     caption_style: str = "bold_pop"
     #: Integrated loudness target in LUFS. -14 is the de-facto platform standard.
-    loudness_lufs: float = -14.0
+    loudness_lufs: float = Field(default=-14.0, ge=-30, le=-8)
     #: Use h264_nvenc when the hardware supports it. Falls back to libx264.
     prefer_hardware_encoder: bool = True
-    crf: int = 18
+    #: Quality of the picture for libx264. Lower is better and larger.
+    crf: int = Field(default=18, ge=12, le=32)
     #: Also write a .srt sidecar next to each exported clip.
     write_srt: bool = False
+    #: Folder for finished clips. None means the exports folder in the data directory.
+    directory: str | None = None
+    #: Placeholders: {title}, {rank}, {ratio}, {date}, {project}.
+    filename_pattern: str = Field(default="{title}_{ratio}", min_length=1, max_length=200)
+
+
+class GeneralSettings(BaseModel):
+    #: None follows the language of the system.
+    language: Literal["nl", "en"] | None = None
+    terms_accepted_at: str | None = None
+    onboarding_done: bool = False
+    #: Providers for which the user saw that transcript text leaves the computer.
+    ai_notice_accepted: list[str] = Field(default_factory=list)
+    run_in_background: bool = False
+
+
+class DiscoverSettings(BaseModel):
+    region: str = Field(default="NL", pattern=r"^[A-Z]{2}$")
+    interval_hours: Literal[2, 3, 4, 6] = 3
+    hide_live: bool = True
+    hide_shorter_than_s: int = Field(default=180, ge=0)
+
+
+class ImportSettings(BaseModel):
+    #: The yt-dlp module is off until the user turns it on (SPECIFICATION.md, 7.2).
+    youtube_enabled: bool = False
+    youtube_consent_at: str | None = None
+    #: Days after the last export. None keeps source files.
+    delete_sources_after_days: int | None = Field(default=14, ge=1)
+
+
+class PublishSettings(BaseModel):
+    postiz_mode: Literal["cloud", "self_hosted"] = "cloud"
+    postiz_url: str = ""
+
+
+class AppearanceSettings(BaseModel):
+    follow_system: bool = True
+    #: Used when follow_system is off.
+    theme: str = "montage"
+    light_theme: str = "daylight"
+    dark_theme: str = "montage"
+
+
+class UpdateSettings(BaseModel):
+    auto_check: bool = True
+    auto_download: bool = False
+    channel: Literal["stable", "beta"] = "stable"
 
 
 class Settings(BaseModel):
     """Top-level persisted settings."""
 
-    active_provider: ProviderName = "anthropic"
+    general: GeneralSettings = Field(default_factory=GeneralSettings)
+    active_provider: ProviderName = "quick"
     providers: dict[str, ProviderSettings] = Field(
         default_factory=lambda: {
-            "anthropic": ProviderSettings(model="claude-sonnet-5"),
-            "openai": ProviderSettings(model="gpt-4o"),
-            "gemini": ProviderSettings(model="gemini-2.0-flash"),
+            # No model names in code: the app asks the provider for its list (7.4).
+            "anthropic": ProviderSettings(),
+            "openai": ProviderSettings(),
+            "gemini": ProviderSettings(),
             "ollama": ProviderSettings(model="", base_url="http://localhost:11434"),
         }
     )
     whisper: WhisperSettings = Field(default_factory=WhisperSettings)
     clips: ClipSettings = Field(default_factory=ClipSettings)
     export: ExportSettings = Field(default_factory=ExportSettings)
+    discover: DiscoverSettings = Field(default_factory=DiscoverSettings)
+    imports: ImportSettings = Field(default_factory=ImportSettings)
+    publish: PublishSettings = Field(default_factory=PublishSettings)
+    appearance: AppearanceSettings = Field(default_factory=AppearanceSettings)
+    updates: UpdateSettings = Field(default_factory=UpdateSettings)
 
     model_config = {"extra": "ignore"}
 
@@ -96,37 +159,86 @@ class Settings(BaseModel):
         return self.providers.setdefault(key, ProviderSettings())
 
 
-def load() -> Settings:
-    """Read settings from disk, falling back to defaults on a missing or bad file."""
-    path = paths.config_path()
-    if not path.exists():
-        return Settings()
-    try:
-        raw: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
-        log.warning("Could not read %s (%s); falling back to defaults.", path, exc)
-        return Settings()
+#: One thread at a time reads, changes, and writes the file. Reentrant, because a
+#: change is a read and a write.
+_file_lock = threading.RLock()
 
+
+def load() -> Settings:
+    """Read the settings, or the defaults when there are none yet.
+
+    Values that do not fit are dropped one by one, for example after going back to
+    an older version of the app. The original file is kept as ``config.json.bad``.
+    Raises ``OSError`` when the file is there but cannot be read: answering with
+    defaults would make the next change wipe everything.
+    """
+    path = paths.config_path()
+    with _file_lock:
+        try:
+            content = path.read_bytes()
+        except FileNotFoundError:
+            return Settings()
+
+        settings, problems = _parse(content)
+        if problems:
+            log.warning("Dropped from %s: %s.", path.name, ", ".join(problems))
+            try:
+                path.with_name(f"{path.name}.bad").write_bytes(content)
+                save(settings)
+            except OSError as exc:
+                # The file is still as it was, so the next read tries again.
+                log.warning("Could not repair %s: %s", path.name, exc)
+        return settings
+
+
+def _parse(content: bytes) -> tuple[Settings, list[str]]:
+    """The usable settings in a file, and the places that were not usable."""
     try:
-        return Settings.model_validate(raw)
-    except ValidationError as exc:
-        log.warning("Invalid settings in %s (%s); falling back to defaults.", path, exc)
-        return Settings()
+        raw = json.loads(content)
+    except ValueError:
+        return Settings(), ["everything"]
+
+    problems: list[str] = []
+    while True:
+        try:
+            return Settings.model_validate(raw), problems
+        except ValidationError as exc:
+            # One at a time: removing an item from a list moves the others.
+            place = exc.errors()[0]["loc"]
+        if not _remove(raw, place):
+            return Settings(), ["everything"]
+        problems.append(".".join(str(part) for part in place))
+
+
+def _remove(raw: Any, place: tuple[int | str, ...]) -> bool:
+    """Remove the innermost part of ``place`` that exists in ``raw``."""
+    container, key = None, None
+    for part in place:
+        inside = isinstance(raw, dict) and part in raw
+        inside = inside or (isinstance(raw, list) and isinstance(part, int) and part < len(raw))
+        if not inside:
+            break
+        container, key = raw, part
+        raw = raw[part]
+    if container is None:
+        return False
+    del container[key]
+    return True
 
 
 def save(settings: Settings) -> None:
     """Write settings to disk atomically, with owner-only permissions."""
-    paths.ensure_layout()
-    path = paths.config_path()
+    with _file_lock, files.atomic_path(paths.config_path()) as temporary:
+        temporary.write_text(json.dumps(settings.model_dump(mode="json"), indent=2), "utf-8")
+        _restrict_permissions(temporary)
 
-    payload = settings.model_dump(mode="json")
 
-    # Write to a sibling temp file then replace, so an interrupted write can
-    # never leave a truncated config behind.
-    tmp = path.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(payload, indent=2), encoding="utf-8")
-    _restrict_permissions(tmp)
-    os.replace(tmp, path)
+def update(change: Callable[[Settings], Settings]) -> Settings:
+    """Change the settings without losing a change that is made at the same time."""
+    with _file_lock:
+        settings = change(load())
+        save(settings)
+        return settings
 
 
 def _restrict_permissions(path: Path) -> None:

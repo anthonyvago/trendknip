@@ -17,6 +17,8 @@ from typing import Any, Literal
 SourceType = Literal["youtube", "upload"]
 JobStatus = Literal["queued", "running", "failed", "done", "cancelled"]
 ClipStatus = Literal["candidate", "kept", "discarded", "exported"]
+FileState = Literal["present", "pending", "removed"]
+FramingMode = Literal["auto", "center", "manual", "fit"]
 
 
 def new_id() -> str:
@@ -45,6 +47,12 @@ class Source:
     has_audio: bool = True
     has_video: bool = True
     created_at: str = field(default_factory=utcnow)
+    #: YouTube ID, also for a chosen file that belongs to a feed video.
+    video_id: str | None = None
+    size_bytes: int = 0
+    file_state: FileState = "present"
+    #: An .srt supplied by the user, which replaces transcription.
+    subtitles_path: str | None = None
 
     @classmethod
     def from_row(cls, row: sqlite3.Row) -> Source:
@@ -63,6 +71,10 @@ class Source:
             has_audio=bool(row["has_audio"]),
             has_video=bool(row["has_video"]),
             created_at=row["created_at"],
+            video_id=row["video_id"],
+            size_bytes=row["size_bytes"],
+            file_state=row["file_state"],
+            subtitles_path=row["subtitles_path"],
         )
 
 
@@ -74,12 +86,16 @@ class Job:
     current_stage: str = ""
     progress: float = 0.0
     error: str | None = None
+    #: Stable code for the interface (docs/API.md); ``error`` is for logs.
+    error_code: str | None = None
     provider: str = ""
     settings: dict[str, Any] = field(default_factory=dict)
     created_at: str = field(default_factory=utcnow)
     updated_at: str = field(default_factory=utcnow)
     started_at: str | None = None
     finished_at: str | None = None
+    #: How often the app stopped without warning while this job was running.
+    crashes: int = 0
 
     @classmethod
     def from_row(cls, row: sqlite3.Row) -> Job:
@@ -90,12 +106,14 @@ class Job:
             current_stage=row["current_stage"],
             progress=row["progress"],
             error=row["error"],
+            error_code=row["error_code"],
             provider=row["provider"],
             settings=json.loads(row["settings_json"] or "{}"),
             created_at=row["created_at"],
             updated_at=row["updated_at"],
             started_at=row["started_at"],
             finished_at=row["finished_at"],
+            crashes=row["crashes"],
         )
 
 
@@ -141,6 +159,13 @@ class Clip:
     status: ClipStatus = "candidate"
     user_trimmed: bool = False
     created_at: str = field(default_factory=utcnow)
+    #: What selected this clip: a provider name, or "quick" for no AI.
+    provider: str = ""
+    #: Where the analysis cut the clip, whatever the user did since.
+    found_start_s: float | None = None
+    found_end_s: float | None = None
+    found_start_word: int | None = None
+    found_end_word: int | None = None
 
     @property
     def duration_s(self) -> float:
@@ -163,15 +188,33 @@ class Clip:
             status=row["status"],
             user_trimmed=bool(row["user_trimmed"]),
             created_at=row["created_at"],
+            provider=row["provider"],
+            found_start_s=row["found_start_s"],
+            found_end_s=row["found_end_s"],
+            found_start_word=row["found_start_word"],
+            found_end_word=row["found_end_word"],
         )
+
+
+@dataclass
+class Framing:
+    mode: FramingMode = "auto"
+    #: Centre of the frame as a fraction of the room to move. Only for "manual".
+    x: float = 0.5
+    y: float = 0.5
 
 
 @dataclass
 class ClipEdit:
     clip_id: str
-    edited_words: list[dict[str, Any]] | None = None
+    #: Corrected text per transcript word index. Keyed by index rather than
+    #: stored as a list, so corrections survive trimming the clip.
+    word_edits: dict[int, str] = field(default_factory=dict)
     caption_style: str = "bold_pop"
     ratio: str = "9:16"
+    #: Distance from the bottom, 0..1. None uses the position of the style.
+    caption_position: float | None = None
+    framing: Framing = field(default_factory=Framing)
     updated_at: str = field(default_factory=utcnow)
 
     @classmethod
@@ -179,9 +222,11 @@ class ClipEdit:
         raw = row["edited_words_json"]
         return cls(
             clip_id=row["clip_id"],
-            edited_words=json.loads(raw) if raw else None,
+            word_edits={int(index): text for index, text in json.loads(raw or "{}").items()},
             caption_style=row["caption_style"],
             ratio=row["ratio"],
+            caption_position=row["caption_position"],
+            framing=Framing(**json.loads(row["framing_json"])),
             updated_at=row["updated_at"],
         )
 
@@ -195,6 +240,8 @@ class Export:
     style: str = "bold_pop"
     size_bytes: int = 0
     created_at: str = field(default_factory=utcnow)
+    #: See ``jobs.exports.is_current``.
+    fingerprint: str = ""
 
     @classmethod
     def from_row(cls, row: sqlite3.Row) -> Export:
@@ -206,4 +253,5 @@ class Export:
             style=row["style"],
             size_bytes=row["size_bytes"],
             created_at=row["created_at"],
+            fingerprint=row["fingerprint"],
         )

@@ -19,7 +19,11 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from . import __version__, db, paths
 from .api import api_router
+from .api.errors import InternalErrorMiddleware, add_error_handlers
+from .cleanup import remove_leftovers
 from .jobs.events import broker
+from .jobs.exports import exports
+from .jobs.previews import previews
 from .jobs.queue import queue
 from .security import TOKEN_HEADER, Security, SecurityMiddleware
 
@@ -34,22 +38,26 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     paths.ensure_layout()
     db.init()
     broker.bind_loop(asyncio.get_running_loop())
+    remove_leftovers()
+    exports.start()
+    previews.start()
 
     # Running without a worker makes API tests deterministic: jobs stay queued
     # instead of racing off.
-    worker_enabled = os.environ.get(ENV_NO_WORKER) != "1"
-    if worker_enabled:
+    if app.state.start_jobs and os.environ.get(ENV_NO_WORKER) != "1":
         await queue.start()
 
     log.info("TrendKnip backend %s ready.", __version__)
     try:
         yield
     finally:
-        if worker_enabled:
-            await queue.stop()
+        await asyncio.to_thread(exports.stop)
+        await asyncio.to_thread(previews.stop)
+        await queue.stop()
 
 
-def create_app(security: Security) -> FastAPI:
+def create_app(security: Security, *, start_jobs: bool = True) -> FastAPI:
+    """Build the app. Without ``start_jobs`` the caller starts the job queue itself."""
     app = FastAPI(
         title="TrendKnip",
         version=__version__,
@@ -59,8 +67,12 @@ def create_app(security: Security) -> FastAPI:
         openapi_url=None,
     )
     app.state.security = security
-    # Added last runs first: CORS answers preflight requests, which by design
-    # carry no token, and then every real request passes the security checks.
+    app.state.start_jobs = start_jobs
+    add_error_handlers(app)
+    # Added last runs first. CORS answers preflight requests, which by design carry no
+    # token, and then every real request passes the security checks. Closest to the
+    # routes is the one that catches their errors, so its answer passes CORS too.
+    app.add_middleware(InternalErrorMiddleware)
     app.add_middleware(SecurityMiddleware, security=security)
     app.add_middleware(
         CORSMiddleware,

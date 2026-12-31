@@ -8,86 +8,82 @@ Together, and any local OpenAI-compatible server.
 from __future__ import annotations
 
 from ..config import Settings, get_secret
-from .anthropic_provider import AnthropicProvider
 from .base import (
     ClipCandidate,
-    ClipCandidates,
     DetectionConfig,
     LLMProvider,
+    ModelChoice,
     ProviderError,
-    ProviderStatus,
     TranscriptWindow,
+    is_own_network,
 )
-from .gemini_provider import GeminiProvider
-from .ollama_provider import OllamaProvider
-from .openai_provider import OpenAIProvider
 
 __all__ = [
-    "PROVIDERS",
-    "AnthropicProvider",
+    "PROVIDER_NAMES",
     "ClipCandidate",
-    "ClipCandidates",
     "DetectionConfig",
-    "GeminiProvider",
     "LLMProvider",
-    "OllamaProvider",
-    "OpenAIProvider",
+    "ModelChoice",
     "ProviderError",
-    "ProviderStatus",
     "TranscriptWindow",
     "build_provider",
     "detection_config",
-    "provider_names",
+    "needs_notice",
 ]
 
-PROVIDERS: dict[str, type[LLMProvider]] = {
-    "anthropic": AnthropicProvider,
-    "openai": OpenAIProvider,
-    "gemini": GeminiProvider,
-    "ollama": OllamaProvider,
-}
+PROVIDER_NAMES = ("anthropic", "openai", "gemini", "ollama")
 
 
-def provider_names() -> list[str]:
-    return list(PROVIDERS)
+def _provider_class(name: str) -> type[LLMProvider]:
+    # Imported on first use: together the SDKs take seconds to load, and most
+    # starts of the app do not need them.
+    if name == "anthropic":
+        from .anthropic_provider import AnthropicProvider
+
+        return AnthropicProvider
+    if name == "openai":
+        from .openai_provider import OpenAIProvider
+
+        return OpenAIProvider
+    if name == "gemini":
+        from .gemini_provider import GeminiProvider
+
+        return GeminiProvider
+    if name == "ollama":
+        from .ollama_provider import OllamaProvider
+
+        return OllamaProvider
+    raise ValueError(f"Unknown provider {name!r}.")
 
 
-def build_provider(name: str | None = None, settings: Settings | None = None) -> LLMProvider:
-    """Construct a configured provider.
-
-    Pulls the model and base URL from settings and the API key from the keyring,
-    so callers never handle secrets themselves.
-    """
-    from ..config import load
-
-    settings = settings if settings is not None else load()
-    key = name or settings.active_provider
-
-    provider_cls = PROVIDERS.get(key)
-    if provider_cls is None:
-        raise ProviderError(
-            f"Unknown provider '{key}'.",
-            hint=f"Available providers: {', '.join(PROVIDERS)}",
-        )
-
-    provider_settings = settings.provider(key)
-    api_key = get_secret(key) if provider_cls.requires_key else None
-
-    return provider_cls(
-        provider_settings.model,
-        api_key=api_key,
-        base_url=provider_settings.base_url,
+def build_provider(name: str, settings: Settings) -> LLMProvider:
+    """Construct a provider with its settings and, if it uses one, its API key."""
+    chosen = settings.provider(name)
+    return _provider_class(name)(
+        chosen.model,
+        api_key=None if name == "ollama" else get_secret(name),
+        base_url=chosen.base_url or None,
     )
 
 
-def detection_config(settings: Settings | None = None) -> DetectionConfig:
-    """Build a :class:`DetectionConfig` from user settings."""
-    from ..config import load
+def needs_notice(settings: Settings) -> bool:
+    """Whether text would go to a service the user was not told about (13.3).
 
-    settings = settings if settings is not None else load()
+    Ollama and OpenAI-compatible servers can also run at home; then nothing leaves.
+    """
+    name = settings.active_provider
+    if name == "quick" or name in settings.general.ai_notice_accepted:
+        return False
+    address = settings.provider(name).base_url
+    if name == "ollama":
+        return bool(address) and not is_own_network(address)
+    return name != "openai" or not is_own_network(address)
+
+
+def detection_config(settings: Settings) -> DetectionConfig:
     return DetectionConfig(
         min_duration_s=settings.clips.min_duration_s,
         max_duration_s=settings.clips.max_duration_s,
         max_clips=settings.clips.max_clips,
-        language=settings.whisper.language,
+        extra_instructions=settings.clips.extra_instructions,
     )

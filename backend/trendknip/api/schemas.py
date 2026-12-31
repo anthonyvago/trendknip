@@ -1,133 +1,108 @@
 """Pydantic request and response models for the REST API.
 
-Kept separate from the dataclasses in ``db.models``: those mirror SQLite rows,
-these are the wire contract. Splitting them means a schema change doesn't
-silently reshape the API, and the API can expose derived fields (durations,
-export URLs) that don't belong in storage.
+The wire contract of docs/API.md, separate from the dataclasses in ``db.models`` that
+mirror SQLite rows. A field is only public when it is listed here.
 """
 
 from __future__ import annotations
 
-from typing import Any, Literal
+from pathlib import Path
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from ..db import models
+from ..jobs.exports import ExportTask
+
+
+class PathIn(BaseModel):
+    """A file or folder the user chose in a dialog of the system."""
+
+    path: str = Field(min_length=1)
 
 
 class SourceOut(BaseModel):
+    """Without the path: where the app keeps its copy is nobody's business."""
+
+    model_config = ConfigDict(from_attributes=True)
+
     id: str
     type: str
     title: str
-    url: str | None = None
-    filename: str | None = None
-    channel: str | None = None
+    url: str | None
+    video_id: str | None
+    filename: str | None
+    channel: str | None
     duration_s: float
-    width: int | None = None
-    height: int | None = None
-    fps: float | None = None
+    width: int | None
+    height: int | None
+    fps: float | None
     has_audio: bool
     has_video: bool
+    file_state: str
+    size_bytes: int
     created_at: str
+    rights: None = None  # phase 4
 
     @classmethod
     def of(cls, source: models.Source) -> SourceOut:
-        # Built field by field rather than from vars(): the row carries an
-        # absolute filesystem path that has no business leaving the process.
-        return cls(
-            id=source.id,
-            type=source.type,
-            title=source.title,
-            url=source.url,
-            filename=source.filename,
-            channel=source.channel,
-            duration_s=source.duration_s,
-            width=source.width,
-            height=source.height,
-            fps=source.fps,
-            has_audio=source.has_audio,
-            has_video=source.has_video,
-            created_at=source.created_at,
-        )
+        return cls.model_validate(source)
 
 
-class JobSettingsIn(BaseModel):
-    """Per-job overrides. Anything omitted falls back to saved settings."""
-
-    provider: str | None = None
-    whisper_model: str | None = None
-    language: str | None = None
-    min_duration_s: float | None = Field(default=None, gt=0)
-    max_duration_s: float | None = Field(default=None, gt=0)
-    max_clips: int | None = Field(default=None, ge=1, le=50)
-    caption_style: str | None = None
-    ratio: Literal["9:16", "1:1", "16:9"] | None = None
-
-
-class JobCreateIn(BaseModel):
-    source_id: str
-    settings: JobSettingsIn = Field(default_factory=JobSettingsIn)
-
-
-class JobOut(BaseModel):
-    id: str
-    source_id: str
-    status: str
-    current_stage: str
-    progress: float
-    error: str | None = None
-    provider: str
-    created_at: str
-    updated_at: str
-    started_at: str | None = None
-    finished_at: str | None = None
-    source: SourceOut | None = None
-
-    @classmethod
-    def of(cls, job: models.Job, source: models.Source | None = None) -> JobOut:
-        return cls(
-            id=job.id,
-            source_id=job.source_id,
-            status=job.status,
-            current_stage=job.current_stage,
-            progress=job.progress,
-            error=job.error,
-            provider=job.provider,
-            created_at=job.created_at,
-            updated_at=job.updated_at,
-            started_at=job.started_at,
-            finished_at=job.finished_at,
-            source=SourceOut.of(source) if source else None,
-        )
-
-
-class WordOut(BaseModel):
+class TranscriptWordOut(BaseModel):
+    index: int
     text: str
+    original: str
     start: float
     end: float
-    speaker: str | None = None
 
 
 class ExportOut(BaseModel):
     id: str
     clip_id: str
+    path: str
+    filename: str
+    exists: bool
     ratio: str
     style: str
     size_bytes: int
     created_at: str
-    download_url: str
 
     @classmethod
     def of(cls, export: models.Export) -> ExportOut:
+        path = Path(export.path)
+        return cls.model_validate({**vars(export), "filename": path.name, "exists": path.is_file()})
+
+
+class ExportTaskOut(BaseModel):
+    id: str
+    clip_id: str
+    status: str
+    progress: float
+    error_code: str | None
+    export: ExportOut | None
+
+    @classmethod
+    def of(cls, task: ExportTask) -> ExportTaskOut:
         return cls(
-            id=export.id,
-            clip_id=export.clip_id,
-            ratio=export.ratio,
-            style=export.style,
-            size_bytes=export.size_bytes,
-            created_at=export.created_at,
-            download_url=f"/api/exports/{export.id}/download",
+            id=task.id,
+            clip_id=task.order.clip.id,
+            status=task.status,
+            progress=round(task.progress, 3),
+            error_code=task.error_code,
+            export=ExportOut.of(task.export) if task.export else None,
         )
+
+
+Ratio = Literal["9:16", "1:1", "16:9"]
+
+
+class FramingModel(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    mode: models.FramingMode
+    x: float = Field(default=0.5, ge=0, le=1)
+    y: float = Field(default=0.5, ge=0, le=1)
 
 
 class ClipOut(BaseModel):
@@ -144,18 +119,17 @@ class ClipOut(BaseModel):
     score: int
     reason: str
     status: str
-    user_trimmed: bool
-    caption_style: str = "bold_pop"
-    ratio: str = "9:16"
-    exports: list[ExportOut] = Field(default_factory=list)
+    provider: str
+    caption_style: str
+    caption_position: float | None
+    ratio: str
+    framing: FramingModel
+    word_edits: dict[int, str]
+    exports: list[ExportOut]
 
     @classmethod
     def of(
-        cls,
-        clip: models.Clip,
-        *,
-        edit: models.ClipEdit | None = None,
-        exports: list[models.Export] | None = None,
+        cls, clip: models.Clip, *, edit: models.ClipEdit, exports: list[models.Export]
     ) -> ClipOut:
         return cls(
             id=clip.id,
@@ -171,81 +145,43 @@ class ClipOut(BaseModel):
             score=clip.score,
             reason=clip.reason,
             status=clip.status,
-            user_trimmed=clip.user_trimmed,
-            caption_style=edit.caption_style if edit else "bold_pop",
-            ratio=edit.ratio if edit else "9:16",
-            exports=[ExportOut.of(e) for e in (exports or [])],
+            provider=clip.provider,
+            caption_style=edit.caption_style,
+            caption_position=edit.caption_position,
+            ratio=edit.ratio,
+            framing=FramingModel.model_validate(edit.framing),
+            word_edits=edit.word_edits,
+            exports=[ExportOut.of(export) for export in exports],
         )
 
 
 class ClipPatchIn(BaseModel):
+    """Fields left out stay the same. Only ``caption_position`` can be set to null."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    start_word: int | None = Field(default=None, ge=0)
+    end_word: int | None = Field(default=None, ge=0)
     start_s: float | None = Field(default=None, ge=0)
     end_s: float | None = Field(default=None, gt=0)
-    title: str | None = None
-    status: Literal["candidate", "kept", "discarded", "exported"] | None = None
-
-
-class CaptionPatchIn(BaseModel):
-    """Word-level caption edits for one clip."""
-
-    words: list[WordOut] | None = None
+    title: str | None = Field(default=None, max_length=300)
+    #: "exported" is for the app itself to say.
+    status: Literal["candidate", "kept", "discarded"] | None = None
     caption_style: str | None = None
-    ratio: Literal["9:16", "1:1", "16:9"] | None = None
+    caption_position: float | None = Field(default=None, ge=0, le=1)
+    ratio: Ratio | None = None
+    framing: FramingModel | None = None
+    word_edits: dict[int, Annotated[str, Field(max_length=200)]] | None = None
 
 
-class ExportRequestIn(BaseModel):
-    ratio: Literal["9:16", "1:1", "16:9"] = "9:16"
-    style: str = "bold_pop"
-    write_srt: bool = False
-
-
-class CaptionStyleOut(BaseModel):
-    key: str
-    label: str
-    description: str
-    #: Enough for the UI to approximate the look in HTML/CSS before rendering.
-    preview: dict[str, Any]
-
-
-class ProviderStatusOut(BaseModel):
-    name: str
-    available: bool
-    detail: str = ""
-    models: list[str] = Field(default_factory=list)
-    requires_key: bool = True
-    has_key: bool = False
-
-
-class SettingsOut(BaseModel):
-    active_provider: str
-    providers: dict[str, dict[str, Any]]
-    whisper: dict[str, Any]
-    clips: dict[str, Any]
-    export: dict[str, Any]
-    #: Which providers have a key stored. The keys themselves never leave the
-    #: keyring, so the UI shows presence, not value.
-    keys_present: dict[str, bool] = Field(default_factory=dict)
-
-
-class SettingsIn(BaseModel):
-    active_provider: str | None = None
-    providers: dict[str, dict[str, Any]] | None = None
-    whisper: dict[str, Any] | None = None
-    clips: dict[str, Any] | None = None
-    export: dict[str, Any] | None = None
+class StorageOut(BaseModel):
+    root: str
+    free_bytes: int
+    media_bytes: int
+    work_bytes: int
+    exports_bytes: int
+    models_bytes: int
 
 
 class SecretIn(BaseModel):
     value: str
-
-
-class SystemOut(BaseModel):
-    ready: bool
-    python_version: str
-    platform: str
-    ffmpeg_version: str | None
-    has_libass: bool
-    nvenc_works: bool
-    accel: str
-    gpu_name: str | None
-    compute_type: str

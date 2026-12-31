@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import re
+
 import pysubs2
 import pytest
+from pydantic import ValidationError
 
 from trendknip.pipeline import captions
 from trendknip.pipeline.transcript import Word
@@ -67,38 +70,73 @@ class TestGrouping:
         assert groups[0].end == pytest.approx(0.8 + 0.32, abs=0.01)
 
 
-class TestColour:
-    def test_hex_converts_to_rgb(self) -> None:
-        colour = captions.hex_to_ass("#FFE500")
+class TestStyles:
+    def test_the_four_built_in_styles(self) -> None:
+        styles = captions.list_styles()
 
-        assert (colour.r, colour.g, colour.b) == (255, 229, 0)
+        assert [s.id for s in styles] == ["bold_pop", "karaoke_fill", "clean_lower", "boxed"]
+        assert all(s.builtin for s in styles)
 
-    def test_leading_hash_is_optional(self) -> None:
-        assert captions.hex_to_ass("FFFFFF").r == 255
+    def test_has_the_fields_of_the_contract(self) -> None:
+        body = captions.get_style("boxed").model_dump()
 
-    def test_bad_hex_raises(self) -> None:
-        with pytest.raises(ValueError):
-            captions.hex_to_ass("#FFF")
-
-
-class TestPresets:
-    def test_all_four_presets_exist(self) -> None:
-        assert set(captions.PRESETS) == {
-            "bold_pop",
-            "karaoke_fill",
-            "clean_lower",
-            "boxed",
+        assert body["box"] == {"color": "#000000", "opacity": 0.88}
+        assert body.keys() == {
+            *("id", "name", "builtin", "font", "size", "primary", "accent", "outline"),
+            *("outline_width", "shadow", "bold", "all_caps", "position", "words_per_line"),
+            *("animation", "scale_percent", "box", "css_font_scale"),
         }
 
-    @pytest.mark.parametrize("key", list(captions.PRESETS))
-    def test_every_preset_ships_its_font(self, key: str) -> None:
-        # A missing font file means libass silently substitutes, and the caption
-        # looks nothing like the preview.
-        assert captions.get_style(key).font_path.exists()
-
     def test_unknown_style_raises(self) -> None:
-        with pytest.raises(ValueError, match="Unknown caption style"):
+        with pytest.raises(captions.UnknownStyle):
             captions.get_style("neon-explosion")
+
+    def test_a_removed_style_of_the_user_becomes_the_default(self) -> None:
+        assert captions.get_style("user-gone").id == captions.DEFAULT_STYLE
+
+    @pytest.mark.parametrize("colour", ["#FFF", "red", "#12345G", "#FFFFFF&\\b1"])
+    def test_a_colour_is_six_hex_digits(self, colour: str) -> None:
+        with pytest.raises(ValidationError):
+            captions.CaptionStyle(id="x", name="x", primary=colour)
+
+    @pytest.mark.parametrize("font", ["Anton", "Inter", "Archivo"])
+    def test_every_font_and_its_licence_are_there(self, font: str) -> None:
+        # Without the file libass silently takes another font.
+        assert (captions.FONT_DIR / f"{font}-Regular.ttf").exists()
+        assert (captions.FONT_DIR / f"{font}-OFL.txt").exists()
+        assert 0.4 < captions.css_font_scale(font) < 1
+
+
+class TestUntrustedText:
+    def test_override_tags_are_escaped(self) -> None:
+        words = evenly_spaced(["{\\b1}", "a\\Nb", "}{"])
+
+        for style in captions.list_styles():
+            subs = captions.build_ass(words, style, width=1080, height=1920)
+            for event in subs.events:
+                own_tags = re.compile(r"(?<!\\)\{\\(?:an7|pos|k|c&H)[^{}]*\}")
+                rest = own_tags.sub("", event.text)
+                assert not re.search(r"(?<!\\)[{}]", rest), rest
+                assert not re.search(r"\\[a-zA-Z]", rest), rest
+
+    def test_a_line_break_cannot_add_an_event(self, tmp_path) -> None:
+        evil = "x\nDialogue: 0,0:00:00.00,0:00:09.00,TrendKnip,,0,0,0,,INJECTED\r\x85\u2028y"
+        style = captions.get_style("clean_lower")
+
+        path = captions.write_ass(
+            tmp_path / "x.ass", evenly_spaced([evil]), style, width=1080, height=1920
+        )
+
+        rows = path.read_text(encoding="utf-8").split("[Events]")[1].splitlines()[2:]
+        assert rows
+        assert all(row.startswith("Dialogue: 1,") and "{\\pos(" in row for row in rows)
+
+    def test_srt_keeps_braces_and_stays_one_cue(self, tmp_path) -> None:
+        words = evenly_spaced(["{\\b1}hi", "a\n\n2\n00:00:00,000"])
+
+        text = captions.write_srt(tmp_path / "x.srt", words).read_text(encoding="utf-8")
+
+        assert text == "1\n00:00:00,000 --> 00:00:00,720\n{\\b1}hi a 2 00:00:00,000\n"
 
 
 class TestAssGeneration:
@@ -136,9 +174,7 @@ class TestAssGeneration:
             time_offset_s=100.0,
         )
 
-        # Absolute times were 0-2.7s, so everything clamps to zero rather than
-        # going negative.
-        assert offset.events[0].start == 0
+        assert offset.events == []  # over long before the clip starts
 
     def test_offset_preserves_relative_spacing(self) -> None:
         words = [Word(text=t, start=100.0 + i, end=100.5 + i) for i, t in enumerate("abc")]
@@ -179,16 +215,40 @@ class TestAssGeneration:
 
     def test_clean_lower_emits_one_event_per_group(self, words: list[Word]) -> None:
         style = captions.get_style("clean_lower")
-        groups = captions.group_words(words, max_words=style.max_words)
+        groups = captions.group_words(words, max_words=style.words_per_line)
 
         subs = captions.build_ass(words, style, width=1080, height=1920)
 
         assert len(subs.events) == len(groups)
 
-    def test_boxed_uses_an_opaque_border_style(self, words: list[Word]) -> None:
-        subs = captions.build_ass(words, captions.get_style("boxed"), width=1080, height=1920)
+    def test_a_box_is_one_block_behind_the_caption(self) -> None:
+        words = evenly_spaced(["een", "veel", "te", "lange", "zin", "voor", "één", "regel"])
+        style = captions.get_style("boxed").model_copy(update={"words_per_line": 8})
 
-        assert subs.styles[captions.STYLE_NAME].borderstyle == 3
+        subs = captions.build_ass(words, style, width=1080, height=1920)
+
+        boxes = [event for event in subs.events if event.layer == 0]
+        assert len(boxes) == 1
+        assert "\\1c&H000000&\\1a&H1F&" in boxes[0].text
+        assert (boxes[0].start, boxes[0].end) == (0, subs.events[-1].end)
+
+    def test_karaoke_goes_from_the_primary_to_the_accent_colour(self, words: list[Word]) -> None:
+        style = captions.get_style("karaoke_fill")
+
+        ass = captions.build_ass(words, style, width=1080, height=1920).styles[captions.STYLE_NAME]
+
+        assert ass.secondarycolor == pysubs2.Color(255, 255, 255, 0)
+        assert ass.primarycolor == pysubs2.Color(0x31, 0xE9, 0x81, 0)
+
+    def test_overlapping_words_do_not_stack_captions(self) -> None:
+        words = words_from([("One.", 0.0, 1.0), ("Two.", 0.8, 1.5)])
+
+        for style in captions.list_styles():
+            events = captions.build_ass(words, style, width=1080, height=1920).events
+            first, second = (
+                [e for e in events if text in e.text.upper()] for text in ("ONE", "TWO")
+            )
+            assert max(e.end for e in first) <= min(e.start for e in second)
 
     def test_events_never_start_before_zero(self, words: list[Word]) -> None:
         subs = captions.build_ass(
@@ -219,3 +279,45 @@ class TestAssGeneration:
 
         assert path.exists()
         assert len(pysubs2.load(str(path), encoding="utf-8").events) > 0
+
+
+class TestReadableTime:
+    def spans(self, *words: tuple[str, float, float], style: str = "bold_pop") -> list[list[int]]:
+        subs = captions.build_ass(
+            words_from(list(words)), captions.get_style(style), width=1080, height=1920
+        )
+        return [[event.start, event.end] for event in subs.events]
+
+    @pytest.mark.parametrize("style", list(captions.PRESETS))
+    def test_a_word_without_length_can_be_read(self, style: str) -> None:
+        spans = self.spans(("Ja.", 1.0, 1.0), style=style)
+
+        assert {tuple(span) for span in spans} == {(1000, 1300)}
+
+    def test_never_into_the_next_caption(self) -> None:
+        assert self.spans(("Ja.", 1.0, 1.0), ("Nee.", 1.2, 1.25)) == [[1000, 1200], [1200, 1500]]
+
+    def test_the_srt_file_too(self, tmp_path) -> None:
+        text = captions.write_srt(tmp_path / "x.srt", words_from([("Ja.", 1.0, 1.0)])).read_text()
+
+        assert "00:00:01,000 --> 00:00:01,300" in text
+
+
+class TestRightToLeft:
+    @pytest.mark.parametrize("style", list(captions.PRESETS))
+    def test_a_caption_has_no_effects_per_word(self, style: str) -> None:
+        words = evenly_spaced(["שלום", "עולם", "2026"])
+
+        subs = captions.build_ass(words, captions.get_style(style), width=1080, height=1920)
+
+        texts = [event.text for event in subs.events if event.layer == 1]
+        assert len(texts) == 1
+        assert texts[0].endswith("}שלום עולם 2026")
+        assert "\\fe-1" in texts[0]
+
+    def test_other_captions_keep_theirs(self) -> None:
+        words = evenly_spaced(["Hij", "zei.", "שלום"])
+
+        subs = captions.build_ass(words, captions.get_style("bold_pop"), width=1080, height=1920)
+
+        assert len(subs.events) == 3

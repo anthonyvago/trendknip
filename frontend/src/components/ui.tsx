@@ -1,4 +1,15 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react'
+import {
+  useEffect,
+  useId,
+  useRef,
+  type ButtonHTMLAttributes,
+  type InputHTMLAttributes,
+  type ReactNode,
+  type SelectHTMLAttributes,
+} from 'react'
+
+import { ApiError } from '../api/client'
+import { hasMessage, useI18n } from '../i18n'
 
 type Variant = 'primary' | 'secondary' | 'quiet' | 'danger'
 
@@ -19,6 +30,27 @@ export function Card({ children, className = '' }: { children: ReactNode; classN
   )
 }
 
+/** Title of a screen with its one main action on the right. */
+export function PageHeader({
+  title,
+  intro,
+  children,
+}: {
+  title: string
+  intro?: string
+  children?: ReactNode
+}) {
+  return (
+    <header className="flex flex-wrap items-start justify-between gap-4">
+      <div>
+        <h1 className="font-display text-2xl font-bold">{title}</h1>
+        {intro && <p className="mt-1 max-w-prose text-sm text-muted">{intro}</p>}
+      </div>
+      {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
+    </header>
+  )
+}
+
 /** Progress from 0 to 1, or an indeterminate bar when the value is unknown. */
 export function ProgressBar({ value, label }: { value: number | null; label: string }) {
   return (
@@ -35,5 +67,160 @@ export function ProgressBar({ value, label }: { value: number | null; label: str
         style={value === null ? undefined : { width: `${value * 100}%` }}
       />
     </div>
+  )
+}
+
+/** Tells what to do next, never just that there is nothing. */
+export function EmptyState({
+  title,
+  text,
+  children,
+}: {
+  title: string
+  text: string
+  children?: ReactNode
+}) {
+  return (
+    <div className="grid justify-items-center gap-3 rounded-tk border border-dashed border-line px-6 py-14 text-center">
+      <h2 className="font-display text-lg font-semibold">{title}</h2>
+      <p className="max-w-md text-sm text-muted">{text}</p>
+      {children && <div className="mt-2 flex flex-wrap justify-center gap-2">{children}</div>}
+    </div>
+  )
+}
+
+/** Message key for an error from the backend. Unknown codes get a general message. */
+export function useErrorText() {
+  const { t } = useI18n()
+  return (error: unknown): string => {
+    const code = error instanceof ApiError ? error.code : typeof error === 'string' ? error : ''
+    const key = `error.${code}`
+    return t(hasMessage(key) ? key : 'error.unknown')
+  }
+}
+
+export function ErrorNote({ error, children }: { error: unknown; children?: ReactNode }) {
+  const text = useErrorText()
+  if (!error) return null
+  return (
+    <div role="alert" className="grid gap-3 rounded-tk border border-bad px-4 py-3 text-sm">
+      <p>{text(error)}</p>
+      {children && <div className="flex flex-wrap gap-2">{children}</div>}
+    </div>
+  )
+}
+
+/** Label, optional help, and error around one control. */
+export function Field({
+  label,
+  help,
+  error,
+  children,
+}: {
+  label: string
+  help?: string
+  error?: string
+  children: (props: { id: string; 'aria-describedby': string | undefined }) => ReactNode
+}) {
+  const id = useId()
+  const describedBy = help || error ? `${id}-help` : undefined
+  return (
+    <div className="grid gap-1.5">
+      <label htmlFor={id} className="text-sm font-medium">
+        {label}
+      </label>
+      {children({ id, 'aria-describedby': describedBy })}
+      {describedBy && (
+        <p id={describedBy} className={`text-xs ${error ? 'text-bad' : 'text-muted'}`}>
+          {error ?? help}
+        </p>
+      )}
+    </div>
+  )
+}
+
+export function TextInput({ className = '', ...props }: InputHTMLAttributes<HTMLInputElement>) {
+  return <input className={`input ${className}`} {...props} />
+}
+
+export function Select({ className = '', ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
+  return <select className={`input ${className}`} {...props} />
+}
+
+export function Toggle({
+  label,
+  help,
+  checked,
+  onChange,
+  disabled,
+}: {
+  label: string
+  help?: string
+  checked: boolean
+  onChange: (checked: boolean) => void
+  disabled?: boolean
+}) {
+  const id = useId()
+  return (
+    <div className="flex items-start gap-3">
+      <input
+        id={id}
+        type="checkbox"
+        role="switch"
+        className="switch"
+        checked={checked}
+        disabled={disabled}
+        aria-describedby={help ? `${id}-help` : undefined}
+        onChange={(event) => onChange(event.target.checked)}
+      />
+      <div>
+        <label htmlFor={id} className="text-sm font-medium">
+          {label}
+        </label>
+        {help && (
+          <p id={`${id}-help`} className="text-xs text-muted">
+            {help}
+          </p>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/** Modal built on <dialog>, which handles focus, Escape, and the backdrop. */
+export function Dialog({
+  title,
+  onClose,
+  children,
+  footer,
+}: {
+  title: string
+  onClose: () => void
+  children: ReactNode
+  footer?: ReactNode
+}) {
+  const ref = useRef<HTMLDialogElement>(null)
+  const titleId = useId()
+  useEffect(() => {
+    const dialog = ref.current
+    dialog?.showModal()
+    return () => dialog?.close()
+  }, [])
+  return (
+    <dialog
+      ref={ref}
+      aria-labelledby={titleId}
+      onCancel={(event) => {
+        event.preventDefault()
+        onClose()
+      }}
+      className="m-auto w-full max-w-lg rounded-tk border border-line bg-surface p-6 text-text backdrop:bg-bg/80"
+    >
+      <h2 id={titleId} className="font-display text-lg font-semibold">
+        {title}
+      </h2>
+      <div className="mt-3 grid gap-4 text-sm">{children}</div>
+      {footer && <div className="mt-6 flex flex-wrap justify-end gap-2">{footer}</div>}
+    </dialog>
   )
 }

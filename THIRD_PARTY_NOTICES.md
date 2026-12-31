@@ -20,6 +20,9 @@ This file lists the copied code, the bundled assets, and the main dependencies.
 | `backend/autoclip/db/` | `backend/trendknip/db/` |
 | `backend/autoclip/api/` | `backend/trendknip/api/` |
 | `backend/autoclip/{app,config,cuda,models,paths,system}.py` | `backend/trendknip/` |
+| `frontend/src/components/ClipPlayer.tsx` | `frontend/src/features/editor/{Player,Transport}.tsx`, `framing.ts`, `captions/` |
+| `frontend/src/components/TrimBar.tsx` | `frontend/src/features/editor/Timeline.tsx` |
+| `frontend/src/components/CaptionEditor.tsx` | `frontend/src/features/editor/Transcript.tsx` |
 | `tests/` | `backend/tests/` |
 
 Not copied: the command line tool, the Docker files, the YouTube download with browser
@@ -91,8 +94,10 @@ SOFTWARE.
 | Font | Files | License text |
 |---|---|---|
 | Anton | `Anton-Regular.ttf` | `backend/trendknip/assets/fonts/Anton-OFL.txt` |
-| Inter | `Inter-Variable.ttf` | `backend/trendknip/assets/fonts/Inter-OFL.txt` |
-| Archivo | `Archivo-Variable.ttf` | `frontend/src/fonts/Archivo-OFL.txt` |
+| Inter | `Inter-Variable.ttf`, and `Inter-Regular.ttf` and `Inter-Bold.ttf` cut from it | `backend/trendknip/assets/fonts/Inter-OFL.txt` |
+| Archivo | `Archivo-Variable.ttf`, and `Archivo-Regular.ttf` and `Archivo-Bold.ttf` cut from it | `frontend/src/fonts/Archivo-OFL.txt` |
+
+`scripts/make_caption_fonts.py` makes the static files.
 
 ## 3. Bundled programs
 
@@ -108,10 +113,11 @@ Exact versions are in `backend/uv.lock` `frontend/package-lock.json`, and
 | Component | License | Use |
 |---|---|---|
 | FastAPI, Uvicorn, Pydantic, HTTPX | MIT / BSD-3-Clause | Local API |
-| faster-whisper, CTranslate2 | MIT | Transcription |
-| MediaPipe | Apache-2.0 | Face landmarks |
-| PySceneDetect | BSD-3-Clause | Scene detection |
-| pysubs2 | MIT | Subtitles |
+| faster-whisper, CTranslate2 | MIT | Transcription. PyAV, which faster-whisper asks for, is left out: it contains libx264 and libx265 (GPL) |
+| Whisper models in CTranslate2 format (Systran, dropbox-dash) | MIT | Speech models, downloaded by the app |
+| ONNX Runtime | MIT | Runs the face models and finds speech. Its usage reports are switched off |
+| MediaPipe Face Landmarker models (Google) | Apache-2.0 | Face landmarks, downloaded by the app and converted to ONNX on the computer of the user. MediaPipe itself is not shipped |
+| pysubs2, fontTools | MIT | Subtitles |
 | React, Vite, Tailwind CSS, TanStack Query | MIT | Interface |
 | Tauri and plugins | MIT or Apache-2.0 | Desktop shell |
 | python-build-standalone | MPL-2.0 (build), PSF-2.0 (Python) | Bundled Python |

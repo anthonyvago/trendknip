@@ -1,0 +1,208 @@
+"""Projects and clips for the interface tests.
+
+Everything runs for real, from import to export, except what needs a model: the
+transcript is written here, and the framing follows the two people in the generated
+video. Three finished or failed projects are there from the start. A file with
+``no-speech`` in its name fails the first time.
+"""
+
+from __future__ import annotations
+
+import shutil
+import subprocess
+import time
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+from trendknip import config, db, models, paths
+from trendknip.db import store
+from trendknip.db.models import Clip, Job, Source, new_id
+from trendknip.errors import JobCancelled, JobError
+from trendknip.pipeline import framing, transcribe
+from trendknip.pipeline.reframe.croppath import (
+    CropKeyframe,
+    CropPath,
+    CropSegment,
+    target_crop_size,
+)
+from trendknip.pipeline.runner import JobWorkspace
+from trendknip.pipeline.transcript import Transcript, Word
+
+WIDTH, HEIGHT, DURATION_S, SCENE_S = 480, 270, 85, 12
+#: Where the people stand, as a fraction of the width.
+LEFT, RIGHT = 0.27, 0.70
+
+#: Files the tests can import, in the folder ``e2e`` of the data directory.
+IMPORTABLE = ("Eerste gesprek", "no-speech", "Lang verhaal", "Weg ermee")
+
+TRANSCRIBE_STEPS = 10
+STEP_S = 0.15
+
+SPEECH = """
+Iedereen vraagt mij hoe je een bedrijf begint zonder geld. Mijn antwoord is altijd hetzelfde.
+Begin klein. Heel klein. Mijn eerste klant betaalde vijftig euro en ik was de koning te rijk!
+Weet je wat het probleem is met grote plannen? Ze voelen als vooruitgang, maar je verkoopt niets.
+In 2019 had ik een plan van veertig pagina's, en nul klanten. Nul. Toen heb ik het weggegooid.
+De volgende dag belde ik tien mensen op. Drie zeiden ja, en één van hen is nog steeds klant.
+Dus als je morgen wilt beginnen, bel dan vandaag iemand op. Vraag wat ze nodig hebben.
+En luister dan echt. Niet praten, maar luisteren. Dat is het hele geheim, eerlijk waar.
+Mensen willen geen product, ze willen dat hun probleem verdwijnt. Dat besef veranderde alles.
+Vorig jaar draaiden we een miljoen omzet met vier mensen. Zonder investeerder, zonder kantoor.
+Zou ik het anders doen als ik opnieuw mocht beginnen? Ja. Ik zou veel eerder nee zeggen.
+"""
+
+
+def _transcript() -> Transcript:
+    words: list[Word] = []
+    now = 1.0
+    for text in SPEECH.split():
+        length = 0.16 + 0.045 * len(text)
+        words.append(Word(text, round(now, 3), round(now + length, 3)))
+        now += length + (0.55 if text[-1] in ".!?" else 0.04)
+    return Transcript(words=words, language="nl", model="script")
+
+
+def _make_video(target: Path) -> None:
+    """Someone on the left, then on the right, so a wrong frame is easy to see."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    filters = []
+    for test, centre, wall, shirt in (
+        ("lt", LEFT, "0x31485f", "0xd9772b"),
+        ("gte", RIGHT, "0x4a3f57", "0x3d9a8b"),
+    ):
+        enabled = f"enable='{test}(mod(t,{2 * SCENE_S}),{SCENE_S})'"
+        middle = f"iw*{centre}+15*sin(2*PI*t/{SCENE_S})"
+        filters += [
+            f"drawbox=0:0:iw:ih:{wall}:fill:{enabled}",
+            f"drawbox=x='{middle}-45':y=158:w=90:h=112:c={shirt}:t=fill:{enabled}",
+            f"drawbox=x='{middle}-24':y=82:w=48:h=64:c=0xe8b58c:t=fill:{enabled}",
+        ]
+    command = ["ffmpeg", "-v", "error", "-y"]
+    command += ["-f", "lavfi", "-i", f"color=black:s={WIDTH}x{HEIGHT}:r=15:d={DURATION_S}"]
+    command += ["-f", "lavfi", "-i", f"sine=frequency=220:beep_factor=4:duration={DURATION_S}"]
+    command += ["-vf", ",".join(filters), "-pix_fmt", "yuv420p"]
+    command += ["-c:v", "libx264", "-preset", "ultrafast", "-g", "15", "-c:a", "aac", str(target)]
+    subprocess.run(command, check=True)
+
+
+# -- What needs a model ------------------------------------------------------
+
+
+def _fake_transcribe(
+    audio: Path,
+    _settings: object,
+    *,
+    on_progress: Callable[[float, str | None], None],
+    cancelled: Callable[[], bool],
+) -> Transcript:
+    for step in range(TRANSCRIBE_STEPS):
+        if cancelled():
+            raise JobCancelled("The job was cancelled.")
+        on_progress(step / TRANSCRIBE_STEPS, None)
+        time.sleep(STEP_S)
+
+    job = store.get_job(audio.parent.name)
+    source = store.get_source(job.source_id) if job else None
+    first_time = audio.parent / "heard-nothing"
+    if source and "no-speech" in (source.filename or "") and not first_time.exists():
+        first_time.touch()
+        raise JobError("no_speech", "No speech was detected in this audio.")
+    return _transcript()
+
+
+def _fake_crop_path(
+    _video: Path, *, start_s: float, end_s: float, aspect: tuple[int, int], **_: Any
+) -> CropPath:
+    width, height = target_crop_size(WIDTH, HEIGHT, *aspect)
+    path = CropPath(source_width=WIDTH, source_height=HEIGHT)
+    now = start_s
+    while now < end_s:
+        scene = int(now // SCENE_S)
+        end = min((scene + 1) * SCENE_S, end_s)
+        x = WIDTH * (RIGHT if scene % 2 else LEFT) - width / 2
+        x = min(max(0.0, x), WIDTH - width)
+        shot = CropSegment(now - start_s, end - start_s, width, height)
+        shot.keyframes = [CropKeyframe(shot.start_s, x, (HEIGHT - height) / 2)]
+        path.segments.append(shot)
+        now = end
+    return path
+
+
+# -- Projects that are there from the start ----------------------------------
+
+
+def _add_project(title: str, day: int, video: Path, provider: str, **job: Any) -> Job:
+    source = Source(id=new_id(), type="upload", path="", title=title, filename=f"{title}.mp4")
+    target = paths.source_media_dir(source.id) / "source.mp4"
+    target.parent.mkdir(parents=True)
+    shutil.copy(video, target)
+    source.path = str(target)
+    source.duration_s, source.fps = float(DURATION_S), 15.0
+    source.width, source.height = WIDTH, HEIGHT
+    source.size_bytes = target.stat().st_size
+    source.created_at = f"2026-12-{day}T10:00:00+00:00"
+    store.create_source(source)
+    return store.create_job(
+        Job(
+            id=new_id(),
+            source_id=source.id,
+            provider=provider,
+            settings=config.load().model_dump(mode="json"),
+            created_at=source.created_at,
+            **job,
+        )
+    )
+
+
+def _add_clips(job: Job, sentences: list[tuple[int, int]], reason: str) -> None:
+    """Each clip runs from the first sentence up to, but not including, the last."""
+    transcript = _transcript()
+    transcript.save(JobWorkspace(job.id).transcript)
+    words = transcript.words
+    starts = [0, *(i + 1 for i in transcript.sentence_end_indices())]
+    clips = []
+    for rank, (first, last) in enumerate(sentences, start=1):
+        start, end = starts[first], starts[last] - 1
+        clip = Clip(id=new_id(), job_id=job.id, start_s=words[start].start, end_s=words[end].end)
+        clip.rank, clip.score, clip.provider = rank, 97 - 6 * rank, job.provider
+        clip.start_word, clip.end_word = start, end
+        clip.title = transcript.text_between(start, start + 6).rstrip(".,!?")
+        clip.hook = transcript.text_between(start, start + 8)
+        clip.reason = reason
+        clips.append(clip)
+    store.replace_clips(job.id, clips)
+
+
+def _seed(video: Path) -> None:
+    db.init()
+    interview = _add_project(
+        "Ondernemen zonder investeerder", 29, video, "anthropic", status="done", progress=1.0
+    )
+    _add_clips(
+        interview,
+        [(0, 7), (5, 11), (10, 14), (19, 24), (14, 19)],
+        "Opent met een herkenbare vraag en eindigt met een concrete les.",
+    )
+    podcast = _add_project("Podcast aflevering 12", 27, video, "quick", status="done", progress=1.0)
+    _add_clips(podcast, [(4, 9), (14, 18), (21, 24)], "quick:question,number")
+    _add_project(
+        *("Lezing over luisteren", 26, video, "openai"),
+        **{"status": "failed", "error_code": "ai_bad_key"},
+        **{"current_stage": "highlights", "progress": 0.4},
+    )
+
+
+def install() -> None:
+    models.ensure = lambda *_args, **_kwargs: paths.models_dir()
+    transcribe.transcribe = _fake_transcribe  # type: ignore[assignment]
+    framing.build_crop_path = _fake_crop_path  # type: ignore[assignment]
+
+    paths.ensure_layout()
+    video = paths.root() / "e2e" / "video.mp4"
+    _make_video(video)
+    for name in IMPORTABLE:
+        shutil.copy(video, video.with_name(f"{name}.mp4"))
+    subtitles = "1\n00:00:01,000 --> 00:00:40,000\n" + " ".join(SPEECH.split()[:80]) + "\n"
+    video.with_name("gesprek.srt").write_text(subtitles, encoding="utf-8")
+    _seed(video)

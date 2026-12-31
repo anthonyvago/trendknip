@@ -1,25 +1,27 @@
 """Shot boundary detection.
 
-The crop path is computed per shot and never interpolated across a cut — panning
-through an edit is the single most obvious "this was auto-reframed" artifact.
+The crop path is computed per shot and never interpolated across a cut. Panning
+through an edit is the most obvious sign that a clip was reframed automatically.
 """
 
 from __future__ import annotations
 
-import logging
+import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-log = logging.getLogger(__name__)
+from .. import ffmpeg
 
-#: PySceneDetect content-detector threshold. Lower finds more cuts. 27 is the
-#: library default and holds up well on talking-head and podcast footage; going
-#: lower starts firing on lighting changes and gesture blur.
-DEFAULT_THRESHOLD = 27.0
+#: ffmpeg's change score that counts as a cut, on RGB images. Fast camera movement
+#: stays around 5, and a cut between two similar pictures scores about 11. In the usual
+#: YUV a cut between colours of the same brightness would go unnoticed.
+CUT_THRESHOLD = 8
 
-#: Shots shorter than this are merged into their neighbour. A sub-second shot
-#: isn't worth its own framing decision, and re-framing across one looks frantic.
-MIN_SHOT_S = 0.8
+#: Cuts closer together than this are the same one, seen twice.
+SAME_CUT_S = 0.01
+
+_CUT = re.compile(r"lavfi\.scd\.time: ([\d.]+)")
 
 
 @dataclass
@@ -31,76 +33,45 @@ class Shot:
     def duration_s(self) -> float:
         return self.end_s - self.start_s
 
-    def contains(self, t: float) -> bool:
-        return self.start_s <= t < self.end_s
-
 
 def detect_shots(
     video: Path,
     *,
-    start_s: float = 0.0,
-    end_s: float | None = None,
-    threshold: float = DEFAULT_THRESHOLD,
-    min_shot_s: float = MIN_SHOT_S,
+    start_s: float,
+    end_s: float,
+    cancelled: Callable[[], bool] | None = None,
 ) -> list[Shot]:
-    """Return shots within ``[start_s, end_s)``, in clip-relative seconds.
+    """Split ``[start_s, end_s)`` into shots, in seconds since ``start_s``.
 
-    Always returns at least one shot: footage with no detectable cuts is a
-    single shot, not an error.
+    Cuts carry the timestamp of the first frame of the new shot, seen through the same
+    seeking as the export. One frame off would show as a flash of the wrong framing.
     """
-    duration = (end_s - start_s) if end_s is not None else None
-
-    try:
-        shots = _detect_with_scenedetect(video, start_s, end_s, threshold)
-    except Exception as exc:
-        log.warning("Scene detection failed (%s); treating the clip as one shot.", exc)
-        shots = []
-
-    if not shots:
-        return [Shot(0.0, duration if duration is not None else 0.0)]
-
-    return _merge_short_shots(shots, min_shot_s)
-
-
-def _detect_with_scenedetect(
-    video: Path, start_s: float, end_s: float | None, threshold: float
-) -> list[Shot]:
-    from scenedetect import ContentDetector, SceneManager, open_video
-
-    stream = open_video(str(video))
-    manager = SceneManager()
-    manager.add_detector(ContentDetector(threshold=threshold))
-
-    if start_s > 0:
-        stream.seek(start_s)
-
-    manager.detect_scenes(video=stream, end_time=end_s, show_progress=False)
-    scenes = manager.get_scene_list()
-
-    shots: list[Shot] = []
-    for scene_start, scene_end in scenes:
-        # Rebase onto the clip's own timeline so downstream code never has to
-        # care where the clip sat in the source.
-        relative_start = max(0.0, scene_start.get_seconds() - start_s)
-        relative_end = scene_end.get_seconds() - start_s
-        if end_s is not None:
-            relative_end = min(relative_end, end_s - start_s)
-        if relative_end > relative_start:
-            shots.append(Shot(relative_start, relative_end))
-
-    return shots
+    log = ffmpeg.run(
+        [
+            *("-ss", f"{start_s:.4f}", "-t", f"{end_s - start_s:.4f}", "-i", str(video)),
+            *(
+                "-map",
+                ffmpeg.MAIN_PICTURE,
+                "-vf",
+                f"scale=640:-2,format=rgb24,scdet=threshold={CUT_THRESHOLD}",
+            ),
+            *("-f", "null", "-"),
+        ],
+        cancelled=cancelled,
+        log_level="info",
+    )
+    return split_at_cuts(sorted(float(time) for time in _CUT.findall(log)), end_s - start_s)
 
 
-def _merge_short_shots(shots: list[Shot], min_shot_s: float) -> list[Shot]:
-    """Absorb sub-threshold shots into the neighbour they're closest to."""
-    if len(shots) <= 1:
-        return shots
+def split_at_cuts(cuts: list[float], duration_s: float) -> list[Shot]:
+    """Divide a clip at its cuts.
 
-    merged: list[Shot] = [shots[0]]
-    for shot in shots[1:]:
-        if shot.duration_s < min_shot_s or merged[-1].duration_s < min_shot_s:
-            merged[-1] = Shot(merged[-1].start_s, shot.end_s)
-        else:
-            merged.append(shot)
-
-    return merged
+    Short shots count too. Framing a remnant of half a second with the shot after it would
+    show the wrong place in one of the two.
+    """
+    edges = [0.0]
+    for cut in cuts:
+        if cut - edges[-1] >= SAME_CUT_S and duration_s - cut >= SAME_CUT_S:
+            edges.append(cut)
+    edges.append(duration_s)
+    return [Shot(a, b) for a, b in zip(edges, edges[1:], strict=False)]

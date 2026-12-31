@@ -1,0 +1,93 @@
+import { useEffect, useRef } from 'react'
+
+import type { Clip, ClipStatus } from '../../api/clips'
+import { formatDuration } from '../../app/format'
+import { useI18n } from '../../i18n'
+import { reasonText } from './reason'
+
+const STATUS_COLOR: Record<ClipStatus, string> = {
+  candidate: 'text-muted',
+  kept: 'text-good',
+  discarded: 'text-bad',
+  exported: 'text-good',
+}
+
+export function ClipList({
+  clips,
+  selectedId,
+  onSelect,
+}: {
+  clips: Clip[]
+  selectedId: string
+  onSelect: (id: string) => void
+}) {
+  const { t } = useI18n()
+  const list = useRef<HTMLOListElement>(null)
+  const quick = clips.some((clip) => clip.provider === 'quick')
+
+  useEffect(() => {
+    const item = list.current?.querySelector<HTMLElement>('[aria-current="true"]')
+    item?.scrollIntoView({ block: 'nearest' })
+    // Keep the keyboard on the clip when the arrow keys choose another one.
+    if (list.current?.contains(document.activeElement)) item?.focus()
+  }, [selectedId])
+
+  return (
+    <div className="grid h-full grid-rows-[auto_minmax(0,1fr)]">
+      <header className="border-b border-line px-4 py-3">
+        <h2 className="flex items-center justify-between gap-2 text-sm font-semibold">
+          {t('projects.clips', { count: clips.length })}
+          {quick && (
+            <span className="rounded-tk border border-line px-1.5 py-0.5 text-xs font-medium text-muted">
+              {t('projects.method.quick')}
+            </span>
+          )}
+        </h2>
+        {quick && <p className="mt-1.5 text-xs text-muted">{t('editor.quick.help')}</p>}
+      </header>
+      <ol ref={list} className="overflow-y-auto p-2" aria-label={t('editor.clips')}>
+        {clips.map((clip) => {
+          const selected = clip.id === selectedId
+          const reason = reasonText(clip.reason, t)
+          return (
+            <li key={clip.id}>
+              <button
+                type="button"
+                aria-current={selected}
+                onClick={() => onSelect(clip.id)}
+                className={`grid w-full grid-cols-[1.75rem_minmax(0,1fr)] gap-x-2 rounded-tk border px-2 py-2.5 text-left text-sm outline-offset-[-2px] ${
+                  selected
+                    ? 'border-line bg-surface'
+                    : `border-transparent hover:bg-surface ${clip.status === 'discarded' ? 'text-muted' : ''}`
+                }`}
+              >
+                <span
+                  className="font-display text-base leading-5 font-bold tabular-nums"
+                  aria-label={t('editor.score', { score: clip.score })}
+                >
+                  {clip.score}
+                </span>
+                <span className="min-w-0">
+                  <span className={`font-medium ${selected ? '' : 'line-clamp-2'}`}>
+                    {clip.title}
+                  </span>
+                  <span className="mt-1 flex justify-between gap-2 text-xs text-muted">
+                    <span className="tabular-nums">{formatDuration(clip.duration_s)}</span>
+                    <span className={STATUS_COLOR[clip.status]}>
+                      {t(`editor.status.${clip.status}`)}
+                    </span>
+                  </span>
+                  {selected && reason && (
+                    <span className="mt-2 block border-t border-line pt-2 text-xs text-muted">
+                      {reason}
+                    </span>
+                  )}
+                </span>
+              </button>
+            </li>
+          )
+        })}
+      </ol>
+    </div>
+  )
+}

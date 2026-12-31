@@ -66,3 +66,58 @@ export async function downloadUpdate(onProgress: (progress: UpdateProgress) => v
     stop()
   }
 }
+
+export interface FileFilter {
+  name: string
+  extensions: string[]
+}
+
+/*
+ * System dialogs. Outside the desktop app they fall back to a prompt for a path,
+ * which interface tests answer with Playwright's dialog handler.
+ */
+export async function pickFile(filters: FileFilter[]): Promise<string | null> {
+  if (!isDesktop) return window.prompt('Path of the file')
+  const { open } = await import('@tauri-apps/plugin-dialog')
+  return open({ multiple: false, directory: false, filters })
+}
+
+export async function pickFolder(): Promise<string | null> {
+  if (!isDesktop) return window.prompt('Path of the folder')
+  const { open } = await import('@tauri-apps/plugin-dialog')
+  return open({ multiple: false, directory: true })
+}
+
+export async function pickSavePath(name: string, filters: FileFilter[]): Promise<string | null> {
+  if (!isDesktop) return window.prompt('Path to save to', name)
+  const { save } = await import('@tauri-apps/plugin-dialog')
+  return save({ defaultPath: name, filters })
+}
+
+/** Show a file in Finder or Explorer. */
+export async function reveal(path: string): Promise<void> {
+  if (!isDesktop) return
+  const { revealItemInDir } = await import('@tauri-apps/plugin-opener')
+  await revealItemInDir(path)
+}
+
+/** Open a page in the user's browser. Allowed sites are listed in capabilities/main.json. */
+export async function openExternal(url: string): Promise<void> {
+  if (!isDesktop) {
+    window.open(url, '_blank', 'noopener')
+    return
+  }
+  const { openUrl } = await import('@tauri-apps/plugin-opener')
+  await openUrl(url)
+}
+
+/** Files dropped on the window. Browsers do not reveal paths, so this is desktop only. */
+export function onFileDrop(onDrop: (paths: string[]) => void): () => void {
+  if (!isDesktop) return () => undefined
+  const stop = import('@tauri-apps/api/webview').then(({ getCurrentWebview }) =>
+    getCurrentWebview().onDragDropEvent((event) => {
+      if (event.payload.type === 'drop') onDrop(event.payload.paths)
+    }),
+  )
+  return () => void stop.then((unlisten) => unlisten())
+}
