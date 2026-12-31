@@ -9,7 +9,7 @@ import skia
 
 from ..base import Setting
 from ..figures import WHITE, person
-from ..look import HEIGHT, WIDTH, colour, mix, rgb
+from ..look import HEIGHT, WIDTH, colour, mix, rgb, smooth
 from ..world import Boxes, Camera, Light, draw, shine_at, turn
 
 
@@ -85,9 +85,7 @@ class Room(Setting):
                     accents[int(rng.integers(len(accents)))] * 0.9,
                 )
                 x += w + 0.02 + (0.3 if rng.random() < 0.15 else 0)
-        for i in range(12):
-            b.add((-3.0 + i * 0.545, 4.25 - 0.18 * np.sin(np.pi * ((i * 0.5) % 1)), 2.9), (0.09, 0.12, 0.09),
-                  accents[i % 3], shine=1)  # fmt: skip
+        self.bulbs = accents[:3]
         b.add((shelf * 1.9, 0.4, 0.4), (1.3, 0.5, 2.7), accents[0] * 0.75)
         b.add((shelf * 1.9, 0.72, 0.1), (1.34, 0.2, 2.0), accents[0])
         b.add((shelf * 1.9, 0.75, 1.4), (1.0, 0.24, 0.5), WHITE)
@@ -111,8 +109,14 @@ class Room(Setting):
         canvas.clear(colour(look.sky_top * 0.3))
         b = Boxes()
         b.add_group(person(self.who, "sit", t), (0, 0.42, 1.08), 0)
-        # The screen shows a little game of blocks.
-        b.add((0, 1.55, 2.45), (1.62, 0.92, 0.03), mix(look.sky_low, WHITE, 0.25), shine=1)
+        for i in range(12):
+            # The little lamps go on one after the other.
+            on = smooth((t - 0.15 - 0.06 * i) * 6) * (0.8 + 0.2 * np.sin(t * 2 + i * 2.1))
+            place = (-3.0 + i * 0.545, 4.25 - 0.18 * np.sin(np.pi * ((i * 0.5) % 1)), 2.9)
+            b.add(place, (0.09, 0.12, 0.09), self.bulbs[i % 3] * (0.25 + 0.75 * on), shine=1)
+        # The screen shows a little game of blocks. It goes on first.
+        glass = mix(look.sky_low, WHITE, 0.25) * (0.15 + 0.85 * smooth(t * 5))
+        b.add((0, 1.55, 2.45), (1.62, 0.92, 0.03), glass, shine=1)
         shift = t * 1.6
         for i in range(12):
             n = int(i + shift)
@@ -199,7 +203,8 @@ class Corridor(Setting):
             eye, (0.25 * np.sin(t * 0.4), 1.42, z + 4), 0.8, 0.012 * np.sin(step / 2)
         )
         canvas.clear(colour(look.haze * 0.35))
-        flicker = 1.0 if np.sin(t * 2.1) + np.sin(t * 13.7) * 0.6 > -0.95 else 0.35
+        start = 1.0 if t > 0.75 or 0.2 < t < 0.35 or 0.5 < t < 0.6 else 0.3
+        flicker = start if np.sin(t * 2.1) + np.sin(t * 13.7) * 0.6 > -0.95 else 0.35
         dark = type(look)(**{**look.__dict__, "ambient": look.ambient * 1.7 * flicker,
                              "sun": look.sun * 0.35 * flicker, "haze": look.haze * 0.3})  # fmt: skip
         b = Boxes()

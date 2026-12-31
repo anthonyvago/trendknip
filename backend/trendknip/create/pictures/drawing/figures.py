@@ -106,8 +106,10 @@ def person(who: Outfit, pose: str, t: float, *, mouth: bool = False) -> Boxes:
         legs, arms = [-1.5, -1.5], [-1.05 + 0.05 * np.sin(t * 9), -1.05 + 0.05 * np.sin(t * 8 + 1)]
         bob = -0.42
     elif pose == "talk":
-        arms = [-0.55 + 0.5 * np.sin(t * 3.1), 0.05 * np.sin(t * 2)]
-        bob = 0.012 * np.sin(t * 3)
+        # Both hands help, but never at the same moment.
+        arms = [-0.95 + 0.6 * np.sin(t * 4.3), -0.5 + 0.55 * np.sin(t * 3.1 + 2)]
+        bob, lean = 0.02 * np.sin(t * 4.3), 0.05 + 0.05 * np.sin(t * 2.1)
+        spread = 0.16
     elif pose == "cheer":
         arms, bob = [-2.8 + 0.25 * np.sin(t * 9)] * 2, abs(np.sin(t * 5)) * 0.16
         spread = 0.25
@@ -159,16 +161,22 @@ def person(who: Outfit, pose: str, t: float, *, mouth: bool = False) -> Boxes:
             around=joint,
         )
     # A large head reads well on a small screen.
-    head = body @ turn(0.06 * np.sin(t * 1.3), -lean * 0.6 if pose != "sad" else 0.25)
+    nod = {"sad": 0.25, "talk": 0.13 * np.sin(t * 5.2), "stand": 0.09 * max(0.0, np.sin(t * 2.6))}
+    aside = 0.2 * np.sin(t * 2.3) if pose == "talk" else 0.06 * np.sin(t * 1.3)
+    head = body @ turn(aside, nod.get(pose, -lean * 0.6))
     y = hip + 0.83
-    parts: list[tuple[Any, Any, Rgb, float]] = [((0, y, 0.02), (0.56, 0.52, 0.5), who.skin, 0.0)]
+    parts: list[_Part] = [((0, y, 0.02), (0.56, 0.52, 0.5), who.skin, 0.0, FACE_LIGHT)]
     for side in (-1, 1):
-        blink = 0.02 if (t * 0.4 + 0.1) % 1 < 0.03 else 0.11
-        parts.append(((side * 0.125, y - 0.01, 0.275), (0.075, blink, 0.02), BLACK, 0.16))
+        # White around the eye, so it can be seen in every skin colour.
+        opened = 0.2 if (t * 0.4 + 0.1) % 1 < 0.03 else 1.0
+        x = side * 0.125
+        parts.append(((x, y, 0.272), (0.12, 0.13 * opened, 0.02), WHITE, 0.15, 0.75))
+        parts.append(((x, y - 0.005, 0.28), (0.07, 0.1 * opened, 0.02), BLACK, 0.17, 0))
     parts += _face(who, y, abs(np.sin(t * 13)) if mouth else 0.0)
     parts += _head(who, y)
-    for centre, size, value, lift in parts:
-        b.add(centre, size, value, rotation=head, around=(0, hip + 0.56, 0), lift=lift)
+    for centre, size, value, lift, shine in parts:
+        neck = (0, hip + 0.56, 0)
+        b.add(centre, size, value, rotation=head, around=neck, lift=lift, shine=shine)
     if who.size == 1:
         return b
     sized = Boxes()
@@ -176,26 +184,34 @@ def person(who: Outfit, pose: str, t: float, *, mouth: bool = False) -> Boxes:
     return sized
 
 
-_Part = tuple[Any, Any, Rgb, float]
+#: Place, size, colour, how far to the front, and how much light of its own.
+_Part = tuple[Any, Any, Rgb, float, float]
+#: A face has to be readable in the dark as well.
+FACE_LIGHT = 0.45
 
 
 def _face(who: Outfit, y: float, talking: float) -> list[_Part]:
-    lips = rgb("8c3b3b")
-    parts: list[_Part] = [((0, y - 0.15, 0.275), (0.13, 0.03 + 0.06 * talking, 0.02), lips, 0.16)]
+    dark = float(who.skin @ np.array((0.3, 0.59, 0.11))) < 0.42
+    lips = rgb("e08a80") if dark else rgb("9c3f3f")
+    parts: list[_Part] = [
+        ((0, y - 0.15, 0.275), (0.13, 0.03 + 0.06 * talking, 0.02), lips, 0.16, 0.4)
+    ]
     if who.face == "smile":
-        parts += [((s * 0.08, y - 0.13, 0.275), (0.035, 0.04, 0.02), lips, 0.16) for s in (-1, 1)]
+        parts += [
+            ((s * 0.08, y - 0.13, 0.275), (0.035, 0.04, 0.02), lips, 0.16, 0.4) for s in (-1, 1)
+        ]
     elif who.face == "glasses":
         frame = rgb("30303c")
         for s in (-1, 1):
             x = s * 0.125
             parts += [
-                ((x, y + v, 0.285), (0.18, 0.022, 0.03), frame, 0.18) for v in (-0.085, 0.075)
+                ((x, y + v, 0.285), (0.18, 0.022, 0.03), frame, 0.18, 0.4) for v in (-0.085, 0.075)
             ]
             parts += [
-                ((x + h, y - 0.005, 0.285), (0.022, 0.18, 0.03), frame, 0.18)
+                ((x + h, y - 0.005, 0.285), (0.022, 0.18, 0.03), frame, 0.18, 0.4)
                 for h in (-0.085, 0.085)
             ]
-        parts.append(((0, y + 0.02, 0.285), (0.07, 0.022, 0.03), frame, 0.18))
+        parts.append(((0, y + 0.02, 0.285), (0.07, 0.022, 0.03), frame, 0.18, 0.4))
     elif who.face == "freckles":
         spots = (
             (-0.2, -0.08),
@@ -206,7 +222,8 @@ def _face(who: Outfit, y: float, talking: float) -> list[_Part]:
             (0.12, -0.075),
         )
         parts += [
-            ((x, y + v, 0.273), (0.022, 0.022, 0.02), who.skin * 0.72, 0.15) for x, v in spots
+            ((x, y + v, 0.273), (0.022, 0.022, 0.02), who.skin * 0.72, 0.15, FACE_LIGHT)
+            for x, v in spots
         ]
     return parts
 
@@ -217,28 +234,28 @@ def _head(who: Outfit, y: float) -> list[_Part]:
         return []
     if who.head == "hood":
         return [
-            ((0, y + 0.29, -0.02), (0.64, 0.1, 0.56), cloth, 0.1),
-            ((0, y, -0.27), (0.64, 0.58, 0.1), cloth, 0),
-            *(((s * 0.3, y, -0.05), (0.07, 0.56, 0.44), cloth, 0.05) for s in (-1, 1)),
+            ((0, y + 0.29, -0.02), (0.64, 0.1, 0.56), cloth, 0.1, 0),
+            ((0, y, -0.27), (0.64, 0.58, 0.1), cloth, 0, 0),
+            *(((s * 0.3, y, -0.05), (0.07, 0.56, 0.44), cloth, 0.05, 0) for s in (-1, 1)),
         ]
     if who.head == "cap":
         return [
-            ((0, y + 0.27, 0), (0.6, 0.16, 0.56), cloth, 0.1),
-            ((0, y + 0.21, 0.36), (0.52, 0.05, 0.22), cloth * 0.85, 0.12),
-            ((0, y + 0.02, -0.21), (0.6, 0.36, 0.14), hair, 0),
+            ((0, y + 0.27, 0), (0.6, 0.16, 0.56), cloth, 0.1, 0),
+            ((0, y + 0.21, 0.36), (0.52, 0.05, 0.22), cloth * 0.85, 0.12, 0),
+            ((0, y + 0.02, -0.21), (0.6, 0.36, 0.14), hair, 0, 0),
         ]
     if who.head == "beanie":
         return [
-            ((0, y + 0.31, -0.01), (0.56, 0.2, 0.52), cloth, 0.1),
-            ((0, y + 0.2, 0), (0.62, 0.12, 0.58), cloth * 0.82, 0.12),
-            ((0, y + 0.46, 0), (0.15, 0.13, 0.15), WHITE, 0.14),
-            ((0, y - 0.02, -0.23), (0.6, 0.32, 0.12), hair, 0),
+            ((0, y + 0.31, -0.01), (0.56, 0.2, 0.52), cloth, 0.1, 0),
+            ((0, y + 0.2, 0), (0.62, 0.12, 0.58), cloth * 0.82, 0.12, 0),
+            ((0, y + 0.46, 0), (0.15, 0.13, 0.15), WHITE, 0.14, 0),
+            ((0, y - 0.02, -0.23), (0.6, 0.32, 0.12), hair, 0, 0),
         ]
     if who.head == "curly":
-        parts: list[_Part] = [((0, y + 0.27, -0.03), (0.62, 0.18, 0.56), hair, 0.08)]
+        parts: list[_Part] = [((0, y + 0.27, -0.03), (0.62, 0.18, 0.56), hair, 0.08, 0)]
         for i in range(9):
             place = (-0.24 + 0.24 * (i % 3), y + 0.37, -0.22 + 0.2 * (i // 3))
-            parts.append((place, (0.2, 0.14, 0.18), hair * (0.92 + 0.07 * (i % 2)), 0.1))
+            parts.append((place, (0.2, 0.14, 0.18), hair * (0.92 + 0.07 * (i % 2)), 0.1, 0))
         for s in (-1, 1):
             parts += [
                 (
@@ -246,27 +263,52 @@ def _head(who: Outfit, y: float) -> list[_Part]:
                     (0.13, 0.16, 0.34),
                     hair * (1 - 0.06 * k),
                     0.05,
+                    0,
                 )
                 for k in range(2)
             ]
-        return [*parts, ((0, y + 0.05, -0.28), (0.6, 0.42, 0.14), hair, 0)]
+        return [*parts, ((0, y + 0.05, -0.28), (0.6, 0.42, 0.14), hair, 0, 0)]
     long = 0.34 if who.head == "long" else 0.12
     parts = [
-        ((0, y + 0.28, -0.01), (0.61, 0.13, 0.56), hair, 0.1),
-        ((0, y + 0.1 - long / 2, -0.25), (0.61, 0.3 + long, 0.1), hair, 0),
-        ((0.14, y + 0.2, 0.265), (0.32, 0.1, 0.06), hair, 0.14),
+        ((0, y + 0.28, -0.01), (0.61, 0.13, 0.56), hair, 0.1, 0),
+        ((0, y + 0.1 - long / 2, -0.25), (0.61, 0.3 + long, 0.1), hair, 0, 0),
+        ((0.14, y + 0.2, 0.265), (0.32, 0.1, 0.06), hair, 0.14, 0),
         *(
-            ((s * 0.29, y + 0.12 - long / 2, -0.06), (0.06, 0.24 + long, 0.36), hair, 0.05)
+            ((s * 0.29, y + 0.12 - long / 2, -0.06), (0.06, 0.24 + long, 0.36), hair, 0.05, 0)
             for s in (-1, 1)
         ),
     ]
     if who.head == "ponytail":
         parts += [
-            ((0, y + 0.37, -0.2), (0.18, 0.1, 0.18), cloth, 0.12),
-            ((0, y + 0.47, -0.3), (0.26, 0.17, 0.34), hair, 0.12),
-            ((0, y + 0.14, -0.42), (0.22, 0.5, 0.14), hair, 0.02),
+            ((0, y + 0.37, -0.2), (0.18, 0.1, 0.18), cloth, 0.12, 0),
+            ((0, y + 0.47, -0.3), (0.26, 0.17, 0.34), hair, 0.12, 0),
+            ((0, y + 0.14, -0.42), (0.22, 0.5, 0.14), hair, 0.02, 0),
         ]
     return parts
+
+
+def birds(b: Boxes, place: Any, t: float, count: int = 7) -> None:
+    """A flock that flies up in the first second."""
+    x, y, z = place
+    for i in range(count):
+        begin = t - 0.12 - 0.07 * i
+        if not 0 < begin < 5:
+            continue
+        way = i * 2.4
+        spot = (x + (1.1 + np.cos(way)) * begin * 1.6, y + 2.2 * begin + 0.2 * np.sin(begin * 5 + i),
+                z + np.sin(way) * begin * 1.5)  # fmt: skip
+        flap = 0.75 * np.sin(begin * 17 + i)
+        b.add(spot, (0.09, 0.08, 0.26), WHITE, shine=0.4)
+        for side in (-1, 1):
+            wing = (spot[0] + side * 0.16, spot[1], spot[2])
+            b.add(
+                wing,
+                (0.3, 0.03, 0.15),
+                WHITE,
+                rotation=turn(0, 0, side * flap),
+                around=spot,
+                shine=0.4,
+            )
 
 
 def tree(rng: np.random.Generator, look: Look, kind: str = "round") -> Boxes:

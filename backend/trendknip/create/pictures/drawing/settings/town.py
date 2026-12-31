@@ -7,8 +7,8 @@ from typing import Any
 import numpy as np
 
 from ..base import Setting
-from ..figures import cloud, house, person, tree
-from ..look import mix, rgb, sky
+from ..figures import birds, cloud, house, person, tree
+from ..look import mix, rgb, sky, smooth
 from ..world import Boxes, Light, draw, shine_at
 
 SIZE = 46
@@ -120,11 +120,14 @@ class Town(Setting):
             turned = t * 0.5 + phase
             spot = (x + np.cos(turned) * 0.9, y, z + np.sin(turned) * 0.9)
             moving.add_group(person(who, "walk", t + phase), spot, -turned, 0.62)
+        birds(moving, (eye[0] * 0.55, 5.0, eye[2] * 0.55), t, 12)
         for shape, (a, b, c), scale in self.clouds:
             spot = ((a * 50 + t * 0.7) % 50 - 25, 7.4 + b * 2, c * 40 - 20)
             if np.linalg.norm(np.array(spot) - eye) > 9:
                 moving.add_group(shape, spot, scale=scale)
         draw(canvas, camera, self.static + moving.frozen(), look, Light(near=20, far=52))
         if self.night:
-            for x, y, z in self.lamps:
-                shine_at(canvas, camera, (x, y + 0.9, z), 2.6, rgb("ffb95e"), 0.35)
+            for n, (x, y, z) in enumerate(self.lamps):
+                # One after the other in the first second.
+                on = smooth((t - 0.07 * n) * 5)
+                shine_at(canvas, camera, (x, y + 0.9, z), 2.6, rgb("ffb95e"), 0.45 * on)

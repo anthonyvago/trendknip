@@ -10,7 +10,7 @@ import skia
 
 from ..base import Setting
 from ..figures import BLACK, WHITE, person
-from ..look import HEIGHT, WIDTH, Rgb, colour, glow, mix, rgb, sky
+from ..look import HEIGHT, WIDTH, Rgb, colour, glow, mix, rgb, sky, smooth
 from ..world import MIDDLE, Boxes, Camera, Light, draw, shadow, shine_at, turn
 from .outside import rain
 
@@ -200,7 +200,9 @@ class Thing(Setting):
         self.make(group, self.value, t)
         hover = 0.0 if self.make in (_chest, _door, _coins) else 0.16 + 0.07 * np.sin(t * 2)
         spin = 0.32 * np.sin(t * 0.9) if self.still else t * 0.9
-        b.add_group(group, (0, 0.02 + hover, 0), spin, 1.15)
+        # Falls down and bounces.
+        fall = max(0.0, 1 - t / 0.35) ** 2 * 3 + 0.35 * abs(np.sin(t * 9)) * max(0.0, 0.8 - t)
+        b.add_group(group, (0, 0.02 + hover + fall, 0), spin, 1.15)
         draw(canvas, camera, b.frozen(), look, light)
         paint = skia.Paint(AntiAlias=True, BlendMode=skia.BlendMode.kPlus)
         for a, c, speed, size in self.sparks:
@@ -340,7 +342,7 @@ class Space(Setting):
         canvas.restore()
 
     def _rocket(self, canvas: Any, camera: Camera, t: float) -> None:
-        x, y = 0.55 * np.sin(t * 0.7), -0.75 + 0.3 * np.sin(t * 0.9)
+        x, y = 0.55 * np.sin(t * 0.7), -0.75 + 0.3 * np.sin(t * 0.9) - 3.2 * (1 - smooth(t * 1.3))
         shake = 1 + 0.12 * np.sin(t * 31)
         shine_at(canvas, camera, (x - 0.12, y - 1.35, -1), 2.1 * shake, rgb("ff9d3b"), 0.75)
         b, r = Boxes(), Boxes()
@@ -428,6 +430,20 @@ class Sea(Setting):
             )
         boat.add_group(person(self.who, "stand", t), (-0.12, 0.27, -0.45), 0.35)
         tilt = float(self.wave(0.0, 3.0, t) - self.wave(0.0, 1.0, t)) * -0.4
+        leap = (t - 0.25) / 1.1
+        if 0 < leap < 1:
+            fish = Boxes()
+            fish.add((0, 0, 0), (0.2, 0.3, 0.75), mix(self.sail, WHITE, 0.25), shine=0.2)
+            fish.add((0, 0, -0.48), (0.08, 0.36, 0.22), self.sail)
+            fish.add((0, 0.2, 0.02), (0.07, 0.18, 0.24), self.sail * 0.9)
+            arc = Boxes()
+            place = (
+                1.5 - 0.5 * leap,
+                float(self.wave(1.3, 1.0, t)) - 0.3 + 5.6 * leap * (1 - leap),
+                0.3 + 1.6 * leap,
+            )
+            arc.add_group(fish, place, -0.35, 1, 1.9 * (leap - 0.5))
+            draw(canvas, camera, arc.frozen(), look, Light((-0.3, 0.8, -0.4), 14, 42))
         whole = Boxes()
         whole.add_group(boat, (0, y, 2), 0.35 + 0.1 * np.sin(t * 0.4), 1, tilt)
         draw(canvas, camera, whole.frozen(), look, Light((-0.3, 0.8, -0.4), 14, 42))
