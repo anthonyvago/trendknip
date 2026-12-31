@@ -169,7 +169,7 @@ def test_a_clean_up_without_work_writes_nothing(filled: None) -> None:
 
 
 def _project() -> Source | None:
-    return rights_store.find_by_video(video_id("project"))
+    return rights_store.find_by_url(rights.video_url(video_id("project")))
 
 
 class TestDeletingAProject:
