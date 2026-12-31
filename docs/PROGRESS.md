@@ -230,6 +230,16 @@ The app promises nothing about results. It builds on what YouTube itself says, a
 1. **Choosing without AI leans on a pause around a story.** With a pause of 1.1 seconds it got 19 of 24 written moments right, and without a pause 1 of 24. See [MOMENTS.md](MOMENTS.md#an-independent-measurement).
 2. Other patterns that often go wrong without AI: conversations in questions and answers, long stories that are cut at a quiet turning point, calm stories, jokes whose set-up sounds ordinary, and speech without punctuation.
 
+## Version 0.1.2: what a newcomer ran into
+
+**Adding and following videos** (`next/adding`)
+
+- Several videos at once, chosen or dropped on any screen, in one list with real progress. One question about the rights, and a warning for a file that is there already
+- Running work in the menu of every screen, and the place in line of a video that waits
+- Trying again from the list, one or all that stopped together. The settings lead back to the project
+- Search and filters from eight projects. The first start ends with the first video
+- Not tested: dragging files in the real app on macOS and Windows
+
 ## What the owner has to do
 
 **Now**
