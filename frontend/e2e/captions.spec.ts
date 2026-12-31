@@ -12,7 +12,8 @@ const FRAMES = [
   { width: 1080, height: 1080 },
 ]
 /** Part of the frame height. */
-const TOLERANCE = 0.005
+// Versions of libass round differently: up to 0.65% was measured between two of them.
+const TOLERANCE = 0.0075
 
 const say = (sentence: string) =>
   sentence.split(' ').map((text, index) => ({
