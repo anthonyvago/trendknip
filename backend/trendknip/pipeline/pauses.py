@@ -43,10 +43,12 @@ BEFORE_WORD_S = 0.12
 #: Raise one of these when other pauses or fillers would be found. A video is then measured
 #: again as long as its sound is there. Without it the saved ones stay in use: a finished
 #: clip was made with them, and nobody can measure them again.
-VERSION = 2
+VERSION = 4
 FILLERS_VERSION = 1
-#: Written by test versions, with the same pauses.
-SAME_PAUSES = (VERSION, 3)
+#: Older rules, whose pauses stay. They found much less in a real room, but clips that the
+#: user already watched, approved, or exported must not become shorter by an update. Choosing
+#: again in the same video uses the new rules.
+SAME_PAUSES = (2, 3, VERSION)
 
 #: Speech models put the last word a little too late now and then.
 ENDS_EARLIER_S = 2.0

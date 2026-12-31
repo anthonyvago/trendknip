@@ -257,6 +257,7 @@ The app promises nothing about results. It builds on what YouTube itself says, a
 - One click plays the new ending after **End after the point**. Loading says what is loading. No summary is cut off in a narrow window.
 - A video that is nearly done gets the computer before a new speech recognition, so the first clips are ready sooner.
 - A project opens as soon as its clips exist. The app frames the clip that is open first, and the others in the background.
+- Pauses are now also removed in recordings from a real room, where somebody breathes or a chair creaks. Projects you already have keep their clips as they are.
 - **Left out for now:** framing next to speech recognition. That needs a measurement on a quiet computer.
 
 ## Version 0.1.2: what a newcomer ran into

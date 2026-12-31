@@ -624,12 +624,14 @@ A clip plays tighter without its long silences. By default new clips lose the lo
 
 - **What counts as a pause:** a place between two words of the clip where nothing else is heard. The app compares the sound there with the recording itself, so it works the same for loud and soft recordings. A pause meets all of these conditions `[inference]`:
   - at least 20 dB below the speech;
-  - at most 6 dB above the background noise of the recording, such as hiss or a fan;
-  - steady: the volume goes up and down by less than 6 dB;
+  - at its softest at most 10 dB above the background noise of the recording, such as hiss or a fan;
+  - no more than breathing in, or a creak, goes above that by 12 dB: one sound, or one per second in a long pause, and together at most 40% of the time. It is at least 24 dB below the speech, or shorter than 0.15 seconds. A click shorter than 0.1 seconds may be louder;
   - no tones, except the hum of the mains (50 or 60 Hz and multiples);
   - a silence shorter than 1 second runs from word to word, with at most 0.4 seconds to each. A rest between two bursts of laughter is not a pause;
   - at most 2 minutes between the two words.
 - **When in doubt, it stays:** laughter and music that can be heard above the background noise stay. Two limits remain. A sound that is about as soft as the background noise can disappear with the pause. And in a recording with loud hum, above roughly 25 dB below the speech, pauses can stay.
+- **Measured on 11 real recordings** (2 hours, Dutch and English, halls, a studio, an interview by telephone): the first rules, which asked for one steady stretch, took hardly anything out of a recording in a room. These rules take out more than twice as much. A sound classifier (YAMNet) heard no laughter, applause, or music in any of the cuts, and with music under the speech nothing goes. Most of what stays holds a sound, such as somebody in the audience.
+- **Older projects keep their pauses.** A clip that somebody already watched or exported does not get shorter by an update. Choosing highlights again in the same video uses the new rules.
 - **When it is measured:** the first time a clip needs it, from the sound that the analysis keeps. So it works for older projects without a new transcription. The result is saved, and stays in use after the clean-up of 7.2 and after an update: a finished clip never changes because the sound is gone. Without the sound and without a saved result the app removes nothing.
 - **What stays of a pause:** 0.18 seconds after the last word and 0.12 seconds before the next, like a normal breath.
 - **Exceptions:** the user sees how many seconds disappear, can listen to every pause, and can keep a single one.
