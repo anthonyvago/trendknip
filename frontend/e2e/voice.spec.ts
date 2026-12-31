@@ -3,7 +3,8 @@ import { join } from 'node:path'
 
 import { expect, test, type Page } from '@playwright/test'
 
-import { chooseFile, folder, openProject, unfold } from './helpers'
+import { callApi } from './backend'
+import { chooseFile, folder, unfold } from './helpers'
 
 // Chromium then has a microphone that beeps every second, and does not ask about it.
 test.use({
@@ -70,7 +71,14 @@ const watchMicrophone = (page: Page) =>
 const isOn = (page: Page) => page.evaluate(() => (window as unknown as { isOn(): boolean }).isOn())
 
 async function open(page: Page, clip = 2) {
-  await openProject(page, 'Podcast aflevering 12')
+  // Another test looks for highlights again, so take the first analysis.
+  const jobs = await callApi<{ id: string; source: { title: string } }[]>(
+    page.request,
+    'GET',
+    '/jobs',
+  )
+  const first = jobs.filter(({ source }) => source.title === 'Podcast aflevering 12').at(-1)!
+  await page.goto(`/#/projects/${first.id}`)
   await page.getByRole('list', { name: 'Clips, de beste eerst' }).getByRole('button').nth(clip).click()
   await unfold(page, 'Je eigen stem')
   // What a test that failed left behind.
