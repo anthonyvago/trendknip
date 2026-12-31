@@ -29,7 +29,8 @@ De app vraagt geen toegang tot je Google- of YouTube-account. Hij gebruikt allee
 | Opnamen van je eigen stem, en de tekst van wat je zegt | In een clip zetten, met ondertitels | Tot je het project verwijdert. Een opname die in geen enkele clip zit, verdwijnt bij de volgende start van de app, zodra die een dag oud is. |
 | Een kopie van je logo | In je clips zetten | Tot je het weghaalt of vervangt |
 | Je keuze per video: welk recht je hebt, je notitie, de bronvermelding en wat je zelf toevoegt | Terugzien waarom je de video mocht gebruiken | Tot je het project verwijdert |
-| Berichten voor Postiz: tekst, kanaal, tijdstip, status en wat je zelf toevoegt aan materiaal van anderen | Kalender, en dubbele berichten voorkomen | Tot je het bericht verwijdert |
+| Berichten, ook die waarvan je zegt dat je ze zelf plaatste: tekst, kanaal, tijdstip, status en wat je zelf toevoegt aan materiaal van anderen | Kalender, en dubbele berichten voorkomen | Tot je het bericht verwijdert |
+| Teksten die je aanpast om een clip zelf te plaatsen | Ze opnieuw kopiëren | Tot je het voorstel terugzet of het project verwijdert |
 | Cijfers uit YouTube Studio die je zelf invult, en hoe de clip was | Je eigen clips vergelijken | Tot je de velden leegmaakt of het project verwijdert |
 | Gegevens van YouTube over video's en kanalen | Ontdekken | Hooguit 30 dagen zonder vernieuwing, zie [hieronder](#gegevens-van-youtube) |
 | Links die je plakt, met titel, maker, lengte en licentie | Laten zien waar een link naartoe gaat, en er een project van maken | Een dag als je er geen project van maakt. Anders houdt het project de titel, link, je rechtenkeuze en de bronvermelding tot je het verwijdert, en de rest hooguit 30 dagen. Nooit in een reservekopie. |

@@ -139,6 +139,7 @@ Only do 4.6 if you accept the risk of decision B1 in [DECISIONS.md](DECISIONS.md
 | 5.7 | Prepare a clip of a Creative Commons video. | The credit is already in it, and you have to fill in what you add yourself. | `test_publish_validation.py` | | |
 | 5.8 | Choose three clips and **Schedule**. Under **Order and spreading**, choose one per day and **This is a series**. | All dates are in view before sending. In Postiz each clip is on its own day at the same local time, with "Part 1 of 3" in the title. | With imitated answers: `test_publish_sending.py`, `publish.spec.ts` | | |
 | 5.9 | Open YouTube Studio next to the app. Fill in the figures of a Short under **Publish**, **Results**. | The explanation matches what YouTube Studio shows. After a restart the figures are still there. | Without YouTube Studio: `test_results.py`, `publish.spec.ts` | | |
+| 5.10 | Remove the Postiz key. Under **Publish**, click **Copy title** and **Copy text and hashtags**, and paste both in another app. | The button says **Copied**, and the right text is pasted, with its line breaks. | In a browser: `publish.spec.ts` | | |
 
 Delete the test posts afterwards.
 

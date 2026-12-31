@@ -297,7 +297,8 @@ interface Publication { id: string; export_id: string; clip_id: string; clip_tit
   progress: number | null          // 0..1 while the clip is uploading
   error_code: string | null; error: string | null   // error: the text of Postiz or the platform, if any
   retry_at: string | null          // only with rate_limited
-  remote_url: string | null; created_at: string }
+  remote_url: string | null; created_at: string
+  clip_changed: boolean }          // the clip is different now than in this post; only set by the calendar and GET /publish/{id}
 interface PublishItem { clip_id: string; integration_id: string
   content: string                  // the final text, hashtags and attribution included
   title?: string; settings?: Record<string, string | boolean>
@@ -346,6 +347,22 @@ Required settings, for drafts too. The backend adds `__type` and the title:
 A problem with `scheduled_at` has the index of the item when that item has its own moment.
 
 Error codes of a failed publication: `unknown_outcome` (the post may exist or be online; `error` can be empty), `interrupted` (the app closed before it was sent), `rate_limited`, `plan_limit`, `postiz_refused`, `platform_failed`, `remote_missing` (deleted in Postiz), `export_changed`, `not_exported`, those of an export task, `file_too_large`, `date_in_past`, `internal`, and the connection codes above. A post with mode `now` stays `scheduled` until a refresh sees that the platform published it. A draft that the user plans in Postiz becomes `scheduled`, with that moment.
+
+### Posting without Postiz
+
+```ts
+interface PostTexts { title: string; content: string   // content: complete, with credit and hashtags
+  edited: boolean; attribution: string; title_limit: number | null; text_limit: number }
+```
+
+`platform`: `youtube`, `tiktok`, `instagram`, `facebook`, `linkedin`; another one: `422 invalid_request`.
+
+| Route | Purpose |
+|---|---|
+| `GET /publish/texts/{clip_id}/{platform}` → `PostTexts` | The texts of the user, or else a suggestion |
+| `PUT /publish/texts/{clip_id}/{platform}` `{title, content}` → `PostTexts` | Remembers them |
+| `DELETE /publish/texts/{clip_id}/{platform}` → `PostTexts` | Back to the suggestion |
+| `POST /publish/by-hand` `{clip_id, platform, posted_at}` → `201 Publication` | The user posted the clip. Sends nothing. The publication is `published`, with an empty `integration_id`. The same file on the same platform again corrects the date. `409 not_exported`, `422 date_in_future` |
 
 ## Results
 

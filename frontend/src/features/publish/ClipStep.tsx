@@ -1,9 +1,11 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 
+import { useOnline } from '../../api/byHand'
 import type { ApprovedClip, Problem } from '../../api/publish'
 import { Button, EmptyState } from '../../components/ui'
 import { useI18n } from '../../i18n'
+import { Online } from './ByHand'
 import { ClipRow } from './ClipRow'
 import { toggled, type Draft, type UpdateDraft } from './draft'
 import { Step } from './parts'
@@ -22,6 +24,7 @@ export function ClipStep({
 }) {
   const { t } = useI18n()
   const problemText = useProblemText()
+  const online = useOnline()
   const chosen = approved.filter(({ id }) => draft.clipIds.includes(id))
   // Coming from the editor with a clip, the other clips only distract.
   const [showAll, setShowAll] = useState(chosen.length === 0)
@@ -66,7 +69,9 @@ export function ClipStep({
                   update(({ clipIds }) => ({ clipIds: toggled(clipIds, clip.id) }))
                 }}
                 problem={problem && problemText(problem)}
-              />
+              >
+                <Online posts={online.data?.filter(({ clip_id }) => clip_id === clip.id) ?? []} />
+              </ClipRow>
             )
           })}
         </ul>

@@ -78,18 +78,16 @@ async function expectNoSidewaysScrolling(page: Page) {
   expect(await main.evaluate((area) => area.scrollWidth - area.clientWidth)).toBe(0)
 }
 
-test('explains Postiz and still saves files without a key', async ({ page }) => {
+test('explains Postiz after posting by hand, and still saves files without a key', async ({ page }) => {
   await api(page, 'DELETE', KEY)
   await page.goto('/')
   await page.getByRole('link', { name: 'Publiceren' }).click()
 
-  await expect(page.getByText('Koppel eerst Postiz')).toBeVisible()
+  await expect(page.getByText('Automatisch plaatsen met Postiz (hoeft niet)')).toBeVisible()
   await expect(page.getByRole('link', { name: 'Postiz instellen' })).toHaveAttribute(
     'href',
     '#/settings/postiz',
   )
-  await expect(page.getByRole('link', { name: 'Kalender' })).toBeHidden()
-
   await page.getByRole('button', { name: 'Clip exporteren: Schuren zonder stof' }).click()
   await expect(
     page.getByRole('button', { name: 'Bestand tonen: Schuren zonder stof' }),
@@ -695,11 +693,11 @@ test('shows the exported file, and says when the clip was changed since', async 
   await api(page, 'PATCH', '/clips/publish-bench', { start_word: 2 })
   await page.reload()
   await open(page, 'publish-bench', 'Mijn bedrijf')
-  await expect(page.getByText('Gewijzigd sinds de export.')).toBeVisible()
+  await expect(page.getByText(/^Gewijzigd sinds de export/)).toBeVisible()
   await expect(player).toHaveAttribute('src', /\/media\/source\//)
   await expect(page.getByRole('button', { name: /^Bestand tonen: Zo werkt/ })).toBeVisible()
   await page.getByRole('button', { name: /^Clip exporteren: Zo werkt/ }).click()
-  await expect(page.getByText('Gewijzigd sinds de export.')).toBeHidden({ timeout: 30_000 })
+  await expect(page.getByText(/^Gewijzigd sinds de export/)).toBeHidden({ timeout: 30_000 })
   await expect(player).toHaveAttribute('src', /\/media\/export\//)
 })
 
@@ -850,4 +848,101 @@ test('keeps figures from YouTube Studio, and compares only when there are enough
   await page.reload()
   await expect(viewed(1)).toHaveValue('61,5')
   await expect(viewed(20)).toHaveValue('80')
+})
+
+test('shows no broken picture when the picture of a video is gone', async ({ page }) => {
+  await page.route(/\/media\/thumbnail/, (route) => route.fulfill({ status: 404 }))
+  await page.route('**/api/jobs', async (route) => {
+    const jobs = (await (await route.fetch()).json()) as object[]
+    await route.fulfill({ json: jobs.map((job) => ({ ...job, thumbnail_url: '/media/thumbnail/gone' })) })
+  })
+  const asked = page.waitForResponse(/\/media\/thumbnail/)
+  await open(page, 'publish-bench')
+  await asked
+  await expect(page.getByRole('checkbox', { name: /goede werkbank/ })).toBeVisible()
+  await expect(page.getByRole('main').locator('img')).toHaveCount(0)
+})
+
+const pasted = (page: Page) => page.evaluate(() => navigator.clipboard.readText())
+
+for (const old of [false, true]) {
+  test(`copies the texts without Postiz${old ? ', also in a window without a clipboard' : ''}`, async ({
+    page,
+    context,
+  }) => {
+    await context.grantPermissions(['clipboard-read'])
+    if (old)
+      await page.addInitScript(() => {
+        // Reading stays, to see what was copied.
+        Object.assign(navigator.clipboard, { writeText: () => Promise.reject(new Error()) })
+      })
+    await api(page, 'DELETE', KEY)
+    await page.goto('/#/publish')
+    const title = page.getByRole('button', { name: 'Titel kopiëren: Zo werkt een goede werkbank' })
+    await title.click()
+    await expect(title).toHaveText('Gekopieerd')
+    expect(await pasted(page)).toBe('Zo werkt een goede werkbank')
+    await expect(title).toHaveText('Titel kopiëren')
+
+    const row = page.getByRole('listitem').filter({ has: title })
+    await row.getByRole('button', { name: /^Tekst en hashtags kopiëren/ }).click()
+    expect(await pasted(page)).toBe('Bouw je eigen werkbank.\n\n#werkplaats')
+
+    // What is typed is what is copied, and it is still there later.
+    await row.getByText('Teksten bekijken of aanpassen').click()
+    const content = row.getByLabel('Tekst, met bronvermelding en hashtags')
+    await content.fill('Mijn eigen tekst.')
+    const saved = page.waitForResponse((response) => response.request().method() === 'PUT')
+    await row.getByRole('button', { name: /^Tekst en hashtags kopiëren/ }).click()
+    expect(await pasted(page)).toBe('Mijn eigen tekst.')
+    await saved
+    await page.reload()
+    await row.getByText('Teksten bekijken of aanpassen').click()
+    await expect(content).toHaveValue('Mijn eigen tekst.')
+    await row.getByRole('button', { name: 'Voorstel van de app terugzetten' }).click()
+    await expect(content).toHaveValue('Bouw je eigen werkbank.\n\n#werkplaats')
+
+    await page.getByLabel('Teksten voor').selectOption('TikTok')
+    await expect(title).toHaveCount(0)
+    await page
+      .getByRole('button', { name: 'Tekst en hashtags kopiëren: Zo werkt een goede werkbank' })
+      .click()
+    expect(await pasted(page)).toMatch(/^Zo werkt een goede werkbank\n\nBouw/)
+  })
+}
+
+test('remembers what the user posted, and says when the clip changed after that', async ({
+  page,
+}) => {
+  await api(page, 'DELETE', KEY)
+  await page.goto('/#/publish')
+  await page
+    .getByRole('button', { name: 'Ik heb hem geplaatst: Zo werkt een goede werkbank' })
+    .click()
+  const dialog = page.getByRole('dialog')
+  const day = dialog.getByLabel('Wanneer heb je hem geplaatst?')
+  await day.fill(dateIn(1))
+  await expect(dialog).toContainText('Kies vandaag of een eerdere dag.')
+  await day.fill(dateIn(0))
+  await dialog.getByRole('button', { name: 'Onthouden' }).click()
+
+  const online = page.getByRole('link', { name: /^Staat op YouTube sinds/ })
+  await expect(online).toBeVisible()
+  await expect(page.getByText('Je hebt de clip daarna gewijzigd.')).toHaveCount(0)
+  await api(page, 'PATCH', '/clips/publish-bench', { start_word: 2 })
+  await page.reload()
+  await expect(page.getByText('Je hebt de clip daarna gewijzigd.')).toBeVisible()
+
+  await online.click()
+  const posted = card(page, 'YouTube')
+  await expect(posted).toContainText('Door jezelf geplaatst op')
+  await expect(posted).toContainText('Zelf geüpload')
+  await expect(page.getByRole('button', { name: 'Status verversen' })).toHaveCount(0)
+  await page.getByRole('link', { name: 'Resultaten' }).click()
+  await expect(page.getByRole('row', { name: /goede werkbank/ })).toContainText('20')
+
+  await page.goBack()
+  await posted.getByRole('button', { name: /^Verwijderen/ }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Alleen uit deze lijst halen' }).click()
+  await expect(posted).toHaveCount(0)
 })

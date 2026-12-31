@@ -446,9 +446,9 @@ def fingerprint(
     return hashlib.sha256(json.dumps(look, sort_keys=True).encode()).hexdigest()
 
 
-def is_current(exported: Export, clip: Clip, edit: ClipEdit) -> bool:
+def is_current(exported: Export, clip: Clip, edit: ClipEdit, look: Look | None = None) -> bool:
     """Whether the export still shows the clip as it is now. Says nothing about the file."""
-    look = Look.now()
+    look = look or Look.now()
     return exported.fingerprint == fingerprint(
         clip,
         edit,
