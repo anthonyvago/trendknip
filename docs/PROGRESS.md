@@ -209,6 +209,14 @@ The app promises nothing about results. It builds on what YouTube itself says, a
 - An explanation of "Related video" in YouTube Studio
 - Results: figures from YouTube Studio, typed in by hand, and an honest comparison of the user's own clips as they were exported, from 20 clips on, also with and without your own voice
 
+**Several videos at once** ([chapter 5.6](../SPECIFICATION.md#56-several-videos-at-once))
+
+- Videos no longer wait for each other as a whole. Downloads from different websites, preparing, one speech recognition, and AI services on the internet or elsewhere in the home network run next to each other.
+- Every project says what it does or what it waits for, and **Do this first** puts it before the others.
+- After a refusal by YouTube, the other videos that wait for YouTube leave it alone for a while.
+- After a crash only the video that causes it is given up, also when several were running.
+- **Tested on Linux:** the limits, order, cancelling, deleting, closing, resuming, and a real crash with several videos, with imitated downloads and speech recognition. **Not tested:** several real downloads from YouTube at a time, a real Ollama on another computer, and a laptop with 8 GB.
+
 **Own content first**
 
 - The app asks what you add to a video of someone else, and reminds you of it in the editor and when posting. Your own channel can come first in Discover.

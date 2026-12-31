@@ -88,6 +88,8 @@ Do 1.13 and 1.14 last.
 | 2.22 | Under **Title**, choose another suggestion. Click **Show at the start**, if there is a text, and export the clip. | The text is above the picture for 4 seconds and does not cover a face or a caption. | `openings.spec.ts`, not whether it covers a face | | |
 | 2.23 | Make a new clip and tick **Show where apps put their buttons**. Export it, and look at it in the YouTube app as a private Short. | The captions are not behind buttons or texts of the app, and not over a face if there is room. | `test_safe_area.py`, `captions.spec.ts`, without the apps | | |
 | 2.24 | Use a video in which you clearly say "um" a few times. Under **Pauses**, tick "Remove filler words" if you see it. Play the clip and export it. | The words in the list are gone from the sound and the captions, without a cut-off word. An "um" that is not in the transcript stays. | `test_fillers.py`, `pauses.spec.ts`, with a computer voice | | |
+| 2.25 | Start four videos right after each other, with links from at least two websites if you can. Watch **Projects**. Click **Do this first** for the last one. | Several videos have a moving bar. Each video that waits says for what. One speech recognition runs at a time, and the last video is the next to get it. The computer stays usable. | `test_parallel_jobs.py`, `projects.spec.ts`, with imitated work | | |
+| 2.26 | Close the app while several videos are busy, with **Close anyway**, and open it again. | All of them go on. What was done is not done again. | `test_parallel_jobs.py` | | |
 
 ## Phase 3: discover
 

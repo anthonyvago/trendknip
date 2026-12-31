@@ -21,9 +21,45 @@ from .windows_job import ProcessGroup
 
 WORKER = Path(__file__).with_name("ytdlp_worker.py")
 
-#: Held while yt-dlp downloads and while it is replaced. This is what allows one
-#: download at a time and no update during a download.
-in_use = threading.Lock()
+
+class InUse:
+    """Several downloads may use yt-dlp together. Replacing it needs it alone."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._downloads = 0
+        self._replacing = False
+
+    def join(self) -> bool:
+        """Start using it for a download, unless it is being replaced."""
+        with self._lock:
+            if self._replacing:
+                return False
+            self._downloads += 1
+            return True
+
+    def leave(self) -> None:
+        with self._lock:
+            self._downloads -= 1
+
+    def acquire(self) -> bool:
+        """Keep everyone away. False when somebody uses it."""
+        with self._lock:
+            if self._replacing or self._downloads:
+                return False
+            self._replacing = True
+            return True
+
+    def release(self) -> None:
+        with self._lock:
+            self._replacing = False
+
+    def locked(self) -> bool:
+        with self._lock:
+            return self._replacing or self._downloads > 0
+
+
+in_use = InUse()
 
 #: Held while yt-dlp looks up a pasted link. That may happen during a download, but
 #: not while yt-dlp is replaced.
@@ -56,6 +92,7 @@ async def run_worker(
     *,
     library: Path | None = None,
     on_progress: Callable[[float], None] | None = None,
+    on_size: Callable[[int], None] | None = None,
     **request: Any,
 ) -> dict[str, Any]:
     """Run one action and return its last event.
@@ -94,6 +131,9 @@ async def run_worker(
                     if event["event"] == "progress":
                         if on_progress:
                             on_progress(event["fraction"])
+                    elif event["event"] == "started":
+                        if on_size and event["size"]:
+                            on_size(event["size"])
                     elif event["event"] == "error":
                         raise WorkerError(event["code"], event["message"], event["size"])
                     elif event["event"] == "done":

@@ -14,7 +14,7 @@ import sys
 from collections.abc import Iterator
 from pathlib import Path
 
-from .. import paths
+from .. import disk, paths
 from ..db.models import new_id
 from ..errors import describe, is_disk_full
 from ..pipeline import ffmpeg
@@ -51,7 +51,7 @@ def check_suffix(filename: str) -> str:
 
 
 def check_space(folder: Path, size: int) -> None:
-    if shutil.disk_usage(folder).free < size + RESERVE_BYTES:
+    if disk.free(folder) < size + RESERVE_BYTES:
         raise ImportFailed("disk_full", "There is not enough free disk space for this file.")
 
 

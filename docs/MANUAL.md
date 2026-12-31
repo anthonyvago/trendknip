@@ -175,7 +175,8 @@ The app now goes through all steps, from **Preparing** to **Ready**. You can do 
 
 - This works with mp4, mov, mkv, webm, m4v, mp3, wav, and m4a.
 - How long it takes depends on your computer and the length of the video. Without an NVIDIA graphics card, a long video can take a lot of time. On a Mac you can try **Use the graphics chip (experimental)** under **Settings** → **Transcription**.
-- The app processes one video at a time. The others wait in line.
+- You can start several videos. The app downloads, prepares, and finds highlights for some of them at the same time. Work that needs your whole computer, such as speech recognition, happens for one video at a time. Every project shows what it is doing, or what it is waiting for.
+- Is one video more important? Click **Do this first** in the list of projects.
 - **Cancel** stops the work. **Continue** goes on later where it stopped. If you close the app during the search, it goes on by itself when you open it again.
 
 ## Making a clip from a video in Discover

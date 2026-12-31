@@ -15,7 +15,7 @@ from fastapi.testclient import TestClient
 from helpers import make_client
 
 from trendknip import app as app_module
-from trendknip import paths
+from trendknip import disk, paths
 from trendknip.db import store
 from trendknip.db.models import Clip, Export, Framing, Job, Source, new_id
 from trendknip.jobs import batches
@@ -150,7 +150,7 @@ def test_checks_the_space_for_all_of_them(
 ) -> None:
     one = batches.expected_bytes(10)
     # Enough for three clips, so a check per clip would start.
-    monkeypatch.setattr(batches.shutil, "disk_usage", lambda _: SimpleNamespace(free=3 * one))
+    monkeypatch.setattr(disk.shutil, "disk_usage", lambda _: SimpleNamespace(free=3 * one))
     response = client.post(f"/api/jobs/{project}/export")
     assert response.status_code == 507
     detail = response.json()["detail"]
@@ -185,7 +185,7 @@ def test_the_space_counts_without_the_pauses(
     pause = Pause(start_s=2, end_s=7, word=1, long=True)
     monkeypatch.setattr("trendknip.pipeline.pauses.of_job", lambda _job: Found((pause,)))
     free = batches.expected_bytes(26)
-    monkeypatch.setattr(batches.shutil, "disk_usage", lambda _: SimpleNamespace(free=free))
+    monkeypatch.setattr(disk.shutil, "disk_usage", lambda _: SimpleNamespace(free=free))
     # Four clips of ten seconds, and one more in the work folder.
     assert client.post(f"/api/jobs/{project}/export").status_code == 507
     for clip in "abcd":

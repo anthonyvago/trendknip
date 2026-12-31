@@ -229,15 +229,6 @@ def update_job(
         )
 
 
-def next_queued_job() -> Job | None:
-    """Return the oldest queued job — the FIFO the worker pulls from."""
-    with connection() as conn:
-        row = conn.execute(
-            "SELECT * FROM jobs WHERE status = 'queued' ORDER BY created_at ASC LIMIT 1"
-        ).fetchone()
-    return Job.from_row(row) if row else None
-
-
 # --------------------------------------------------------------------------
 # Transcripts
 # --------------------------------------------------------------------------

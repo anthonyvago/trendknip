@@ -16,6 +16,7 @@ from trendknip import app as app_module
 from trendknip.db import store
 from trendknip.db.models import Clip, Job, Source, new_id
 from trendknip.jobs.exports import exports
+from trendknip.jobs.queue import _Active
 from trendknip.publish.sender import sender
 from trendknip.updates import ytdlp
 
@@ -53,7 +54,8 @@ def test_an_analysis(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> Non
     assert work(client) == ["analysis"]
     store.update_job(job.id, status="running")
     assert not busy(client)  # left behind by a crash, not really running
-    monkeypatch.setattr(activity.queue, "_running_job_id", job.id)
+    working = _Active(job, working=True)
+    monkeypatch.setitem(activity.queue._active, job.id, working)
     assert busy(client)
 
 

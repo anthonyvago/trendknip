@@ -182,19 +182,6 @@ class TestJobs:
         assert loaded is not None
         assert loaded.updated_at != "2020-01-01T00:00:00+00:00"
 
-    def test_next_queued_is_fifo(self, source: Source) -> None:
-        first = store.create_job(
-            Job(id=new_id(), source_id=source.id, created_at="2026-01-01T00:00:00+00:00")
-        )
-        store.create_job(
-            Job(id=new_id(), source_id=source.id, created_at="2026-02-01T00:00:00+00:00")
-        )
-
-        assert store.next_queued_job().id == first.id
-
-        store.update_job(first.id, status="running")
-        assert store.next_queued_job().id != first.id
-
     def test_deleting_a_source_cascades_to_jobs(self, source: Source) -> None:
         job = store.create_job(Job(id=new_id(), source_id=source.id))
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 import errno
 import time
 from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
@@ -260,11 +261,20 @@ class TestFailure:
         assert ytdlp.library() is None
 
 
+@contextmanager
+def a_download() -> Iterator[None]:
+    assert in_use.join()
+    try:
+        yield
+    finally:
+        in_use.leave()
+
+
 class TestBusy:
     @pytest.mark.parametrize("action", ["update", "rollback"])
     def test_not_during_a_download(self, client: TestClient, action: str) -> None:
         run(client, "update")
-        with in_use:
+        with a_download():
             response = client.post("/api/updates/ytdlp", json={"action": action})
 
         assert response.status_code == 409

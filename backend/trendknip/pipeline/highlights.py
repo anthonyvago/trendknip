@@ -27,6 +27,7 @@ from ..providers import (
     LLMProvider,
     ProviderError,
     TranscriptWindow,
+    limits,
 )
 from ..providers.base import MIN_AI_SCORE as MIN_SCORE
 from ..providers.base import ClipCandidates, without_tags
@@ -160,7 +161,6 @@ async def detect(
     windows = build_windows(transcript, window_s=provider.window_s, overlap_s=overlap_s)
     log.info("Detecting highlights across %d window(s) with %s.", len(windows), provider.name)
 
-    semaphore = asyncio.Semaphore(provider.concurrency)
     candidates: list[ClipCandidate] = []
     errors: list[ProviderError] = []
     fatal: list[ProviderError] = []
@@ -168,7 +168,8 @@ async def detect(
 
     async def run_window(window: TranscriptWindow) -> None:
         nonlocal completed
-        async with semaphore:
+        # Shared with other projects that use the same service.
+        async with limits.slot(provider.address, provider.concurrency):
             if fatal:
                 return
             stored = [results / f"{name}.json" for name in provider.request_ids(window, config)]

@@ -106,6 +106,30 @@ def test_a_job_that_crashes_the_app_does_not_lock_the_user_out(
         assert backend.wait_for(job_id, "done", "failed")["status"] == "done"
 
 
+def test_only_the_job_that_crashes_the_app_is_given_up(
+    trendknip_home: Path, video: Path, calls: Path, tmp_path: Path
+) -> None:
+    """Two jobs work at the first crash. Only one of them is there again at the second."""
+    bad = tmp_path / "bad"
+    options = {"TK_CALLS": str(calls), "TK_CRASH_JOBS": str(bad)}
+    with Backend(trendknip_home, FAULTY_SERVER, TK_HANG_AT="slow-audio", **options) as backend:
+        innocent = backend.analyse(backend.upload(video))
+        waiting = backend.analyse(backend.upload(video))
+        guilty = backend.analyse(backend.upload(video))
+        # Two may prepare at once, so this is about the first and the last.
+        backend.api("POST", f"/jobs/{guilty}/first")
+        backend.api("POST", f"/jobs/{waiting}/cancel")
+        bad.with_name("new").write_text(guilty)
+        bad.with_name("new").rename(bad)
+        backend.process.wait(timeout=30)
+    with Backend(trendknip_home, FAULTY_SERVER, **options) as backend:
+        backend.process.wait(timeout=30)
+    with Backend(trendknip_home, FAULTY_SERVER, **options) as backend:
+        assert backend.wait_for(innocent, "done", "failed")["status"] == "done"
+        assert backend.wait_for(guilty, "done", "failed")["error_code"] == "crashed"
+        assert backend.api("GET", f"/jobs/{waiting}")["status"] == "cancelled"
+
+
 def test_closing_the_app_is_not_a_crash(trendknip_home: Path, video: Path, calls: Path) -> None:
     options = {"TK_CALLS": str(calls), "TK_HANG_AT": "transcribe"}
     with Backend(trendknip_home, FAULTY_SERVER, **options) as backend:

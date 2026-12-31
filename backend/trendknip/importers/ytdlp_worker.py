@@ -673,6 +673,11 @@ class TooLarge(Stop):
         self.size = size
 
 
+def _free(request: dict[str, Any]) -> int:
+    """Without the room that other downloads and exports still need."""
+    return int(shutil.disk_usage(request["folder"]).free) - int(request.get("promised_bytes", 0))
+
+
 def check_size(info: dict[str, Any], request: dict[str, Any]) -> int:
     """Look at the size before any media is downloaded, and return it."""
     size = expected_bytes(info)
@@ -681,7 +686,7 @@ def check_size(info: dict[str, Any], request: dict[str, Any]) -> int:
     ):
         raise TooLarge(size)
     # Picture and sound arrive as two files and exist twice while they are merged.
-    if shutil.disk_usage(request["folder"]).free < 2 * size:
+    if _free(request) < 2 * size:
         raise Stop("disk_full", "Not enough free disk space.")
     return size
 
@@ -722,7 +727,7 @@ def download(request: dict[str, Any], emit: Callable[..., None]) -> None:
         if request["creative_commons"] and not licence_name(info.get("license")):
             raise Stop("license_changed", "The website now reports another licence.")
         progress.total = check_size(info, request)
-        emit(event="started")
+        emit(event="started", size=progress.total)
         # The same way yt-dlp continues from saved details, so the website is asked once.
         ydl.process_ie_result(ydl.sanitize_info(info, True), download=True)
     emit(event="done")

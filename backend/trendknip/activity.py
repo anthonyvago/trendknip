@@ -18,7 +18,7 @@ from .updates import ytdlp
 
 def _analysing() -> bool:
     status = queue.status()
-    return status.running_job_id is not None or status.queued > 0
+    return bool(status.running) or status.waiting > 0
 
 
 #: Kind of work, as in docs/API.md, and whether it is being done.

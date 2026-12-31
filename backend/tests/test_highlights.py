@@ -39,7 +39,7 @@ class FakeProvider(LLMProvider):
     window_s = 100
 
     def __init__(self, *results: list[ClipCandidate] | Exception) -> None:
-        super().__init__("m", api_key="k")
+        super().__init__("m", api_key="k", base_url="https://ai.example.com")
         self.results = list(results)
         self.windows: list[TranscriptWindow] = []
 

@@ -14,6 +14,7 @@ import subprocess
 import sys
 import time
 from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
 
@@ -53,6 +54,15 @@ def calls(initialised_db: int, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
     monkeypatch.setattr(ytdlp, "library", lambda: FAKE_YTDLP)
     enable_youtube_import()
     return path
+
+
+@contextmanager
+def replacing_ytdlp() -> Iterator[None]:
+    assert ytdlp_engine.in_use.acquire()
+    try:
+        yield
+    finally:
+        ytdlp_engine.in_use.release()
 
 
 def new_source(video_id: str = "good-video1") -> Source:
@@ -202,9 +212,9 @@ class TestDownload:
         assert error.value.code == "file_mismatch"
         assert media(source) == []
 
-    async def test_one_download_at_a_time(self, calls: Path) -> None:
+    async def test_waits_while_ytdlp_is_replaced(self, calls: Path) -> None:
         source = new_source()
-        with ytdlp_engine.in_use:
+        with replacing_ytdlp():
             waiting = asyncio.create_task(fetch(source))
             await asyncio.sleep(0.5)
             assert calls.read_text() == ""
@@ -222,9 +232,9 @@ class TestDownload:
 
 
 class TestPermission:
-    async def test_checks_again_after_waiting_for_another_download(self, calls: Path) -> None:
+    async def test_checks_again_after_waiting_for_an_update(self, calls: Path) -> None:
         source = new_source()
-        with ytdlp_engine.in_use:
+        with replacing_ytdlp():
             waiting = asyncio.create_task(fetch(source))
             await asyncio.sleep(0.5)
             paths.config_path().unlink()
