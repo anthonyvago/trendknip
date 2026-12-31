@@ -28,6 +28,9 @@ interface Settings {
   clips: { min_duration_s: number; max_duration_s: number; max_clips: number; extra_instructions: string }
   export: { ratio: Ratio; caption_style: string; loudness_lufs: number; prefer_hardware_encoder: boolean
             crf: number; write_srt: boolean; directory: string | null; filename_pattern: string }
+  branding: { logo: { id: string; width: number; height: number } | null   // read only, see "Your own look"
+            logo_default: boolean; logo_size: number; logo_margin: number; logo_opacity: number
+            logo_corner: 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right' }
   discover: { region: string; interval_hours: 2 | 3 | 4 | 6; hide_live: boolean; hide_shorter_than_s: number }
   imports: { youtube_enabled: boolean; youtube_consent_at: string | null; delete_sources_after_days: number | null }
   publish: { postiz_mode: 'cloud' | 'self_hosted'; postiz_url: string }
@@ -71,6 +74,8 @@ interface Clip { id: string; job_id: string; rank: number; start_s: number; end_
   status: 'candidate' | 'kept' | 'discarded' | 'exported'; provider: string
   caption_style: string; caption_position: number | null   // distance from the bottom, 0..1; null = style default
   ratio: Ratio; framing: Framing; word_edits: Record<string, string>   // word index -> corrected text
+  logo: boolean | null      // null follows settings.branding.logo_default
+  title_card: { show: 'never' | 'start' | 'always'; text: string | null }   // start: 4 seconds. null: the title of the clip
   exports: Export[] }
 type Ratio = '9:16' | '1:1' | '16:9'
 interface Framing { mode: 'auto' | 'center' | 'manual' | 'fit'; x: number; y: number }   // x, y: 0..1, manual only
@@ -129,7 +134,7 @@ How captions are drawn, in the preview and in the export (`H` is the frame heigh
 | `GET /jobs/{id}/media` → `{video_url \| null, progress \| null}` | Signed path for the player. Not every webview plays mkv, webm, HEVC, or 10-bit video, so those get a copy in H.264 of at most 720p. `video_url` is null while it is being made: ask again. Because of that copy, place the crop with fractions of `source_width` and `source_height`. `404 media_missing` |
 | `/media/source/{id}`, `/media/thumbnail/{id}` | Signed. The id of a job or a source. Supports ranges. `404 media_missing`, `409 not_ready` while a playable copy is being made |
 | `GET /clips/{id}` | |
-| `PATCH /clips/{id}` | Any of `start_word`+`end_word`, `start_s`+`end_s`, `title`, `status`, `caption_style`, `caption_position`, `ratio`, `framing`, `word_edits` (replaces all edits; an empty text leaves the word out of the captions). An empty `title` keeps the earlier one. `end_word` is the last word of the clip. Times snap to words. A clip that is trimmed back to the words the analysis chose gets its original cut again. `status` cannot be set to `exported`: an export does that, unless the clip or its status changed in the meantime. `422 bad_range`, `422 unknown_style` |
+| `PATCH /clips/{id}` | Any of `start_word`+`end_word`, `start_s`+`end_s`, `title`, `status`, `caption_style`, `caption_position`, `ratio`, `framing`, `logo`, `title_card`, `word_edits` (replaces all edits; an empty text leaves the word out of the captions). An empty `title` keeps the earlier one. `end_word` is the last word of the clip. Times snap to words. A clip that is trimmed back to the words the analysis chose gets its original cut again. `status` cannot be set to `exported`: an export does that, unless the clip or its status changed in the meantime. `422 bad_range`, `422 unknown_style` |
 | `GET /clips/{id}/words?context_s=30` → `TranscriptWord[]` | Words of the clip plus context on both sides, for trimming |
 | `GET /clips/{id}/crop-path` → `CropPath` | For the saved range, ratio, and framing. The first time takes a few seconds with `auto`. `409 media_missing` |
 | `POST /clips/{id}/export` → `202 ExportTask` | Renders the clip as it is saved now, in the background, one at a time. Asking again while the same export waits gives the same task. `409 media_missing`, `422 unknown_style` |
@@ -316,3 +321,20 @@ The interface makes the ID of a new item: `user-` and 8 to 32 of `a-z0-9`. Impor
 | `POST /reports` `{path}` → `204` | Save an error report (`.txt`) the user can read first. No keys, transcripts, or titles |
 
 Files: `404 file_missing`, `404 not_found`, `422 wrong_file_type {expected}`, `422 cannot_read`, `422 cannot_write`. Problem codes: `not_json`, `too_large`, `not_an_object`, `unknown`, `missing`, `bad_color`, `bad_number`, `bad_choice`, `bad_flag`, `bad_name`, `bad_id`.
+
+## Your own look
+
+| Route | Purpose |
+|---|---|
+| `GET /branding/logo` → `{id, width, height, url} \| null` | `url` is signed |
+| `POST /branding/logo` `{path}` → `201`, the same | Copies the picture. `404 file_missing`, `422 logo_not_png`, `logo_too_large`, `logo_damaged`, `cannot_read`. The earlier logo stays when a new one is refused |
+| `DELETE /branding/logo` → `204` | |
+
+How they are drawn, in the preview and in the export (`W` × `H` is the frame, `S` its short side):
+
+- **Free area.** When `H > W`: 0.15 `H` at the top, 0.35 `H` at the bottom, 0.06 `W` on the left, and 0.18 `W` on the right stay free. Otherwise the whole frame can be used.
+- **Captions area:** the smallest rectangle around every caption of the clip, outline included. The logo and the title stay 0.02 `S` away from it.
+- **Logo.** Its longest side is `logo_size * S`, and it stands `logo_margin * S` from the free area in its corner. Sizes and places are rounded to even pixels. When it touches the captions area it moves right above or below it: inside the free area if possible, otherwise the shortest way, at least 0.03 `S` from the edge. Without room it gets smaller, and below 0.03 `S` it is left out.
+- **Title.** A caption without animation, at 0.8 times the size of the style, between 0.03 and 0.07 `H`. It takes the first row from the top with room at that size, beside the logo if they do not touch. Otherwise it takes the first row that is free over the full width, at 1, 0.9, 0.8, 0.7, or 0.6 times that size, with at most three lines. If that never fits, words are left out at the smallest size, and `…` follows.
+- The logo is below the title, and both are below the captions.
+- The code is in `backend/trendknip/pipeline/brand_layout.py` and `frontend/src/features/editor/branding/layout.ts`. `backend/tests/data/brand_cases.json` holds both to the same answers, and `frontend/e2e/branding.spec.ts` compares pictures.
