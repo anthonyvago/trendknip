@@ -82,6 +82,7 @@ const settings = {
   "settings.theme": "Thema",
 
   "settings.return": "Terug",
+  "settings.return.project": "Terug naar het project",
   "settings.return.video": "Terug naar de video",
 
   // Trends

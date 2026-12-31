@@ -7,6 +7,7 @@ import { useSettings } from '../api/settings'
 import { CloseGuard } from '../features/close/CloseGuard'
 import { CustomiseProvider } from '../features/customise/CustomiseProvider'
 import { ThemeDraftBar } from '../features/customise/ThemeEditor'
+import { AddVideosProvider } from '../features/projects/useAddVideos'
 import { UpdateFrame } from '../features/updates/UpdateBar'
 import { UpdatesProvider } from '../features/updates/UpdatesProvider'
 import { detectLanguage, I18nProvider } from '../i18n'
@@ -32,7 +33,9 @@ function Main() {
       <UpdatesProvider>
         <UpdateFrame>
           <HashRouter>
-            <AppRoutes />
+            <AddVideosProvider>
+              <AppRoutes />
+            </AddVideosProvider>
           </HashRouter>
         </UpdateFrame>
         <ThemeDraftBar />

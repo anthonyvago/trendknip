@@ -75,7 +75,7 @@ The first start takes longer than usual. After that the app helps you in seven s
 | **Your channel** | Say in a few words what your channel is about and add the channel itself. Both can be skipped. |
 | **Choosing highlights** | Leave **Without AI** selected to start right away. |
 | **Speech model** | Click **Download**. You can continue in the meantime. If you skip this, the app downloads the model with your first video. |
-| **Done** | See what is set up and click **Go to the app**. |
+| **Done** | See what is set up and click **Add your first video** or **Go to the app**. |
 
 You can change everything later under **Settings**.
 
@@ -166,7 +166,7 @@ The app cannot ask this when you shut down the computer, or when you choose Quit
 
 ![The window in which you say why you may use a video](images/rights.png)
 
-1. Open **Projects** and click **Add video**. You can also drag a file to the window.
+1. Open **Projects** and click **Add video**. You can also drag files to the window, on any screen. Choose several files to add them one after the other: you can do something else meanwhile. Then the app asks once why you may use them, with the same answer for all videos or one per video. If a file is there already, the app asks before it adds it again.
 2. Under **Why may you use this video?** choose **It is my own video**.
 3. Do you already have a subtitle file? Add it under **Subtitle file (.srt)**. The app then does not have to write out the speech. The captions will follow the words a little less precisely.
 4. Click **Find highlights**.
@@ -176,6 +176,9 @@ The app now goes through all steps, from **Preparing** to **Ready**. You can do 
 - This works with mp4, mov, mkv, webm, m4v, mp3, wav, and m4a.
 - How long it takes depends on your computer and the length of the video. Without an NVIDIA graphics card, a long video can take a lot of time. On a Mac you can try **Use the graphics chip (experimental)** under **Settings** → **Transcription**.
 - You can start several videos. The app downloads, prepares, and finds highlights for some of them at the same time. Work that needs your whole computer, such as speech recognition, happens for one video at a time. Every project shows what it is doing, or what it is waiting for.
+- The menu shows on every screen how many videos the app is working on and how far they are. A video that waits shows its place in line.
+- Did a video stop? Click **Try again** in the list, or **What can I do?** for the settings that help. If several stopped for the same reason, **Try all again** starts them together. If the AI is the problem, **Continue without AI** also works.
+- With eight or more projects you can search, and show only what is busy, needs attention, or is ready.
 - Is one video more important? Click **Do this first** in the list of projects.
 - **Cancel** stops the work. **Continue** goes on later where it stopped. If you close the app during the search, it goes on by itself when you open it again.
 

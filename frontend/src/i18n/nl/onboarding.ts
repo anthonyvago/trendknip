@@ -4,6 +4,7 @@ const onboarding = {
   'onboarding.back': 'Terug',
   'onboarding.skip': 'Nu overslaan',
   'onboarding.accept': 'Akkoord en verder',
+  'onboarding.add_video': 'Voeg je eerste video toe',
   'onboarding.finish': 'Naar de app',
   'onboarding.language.step': 'Taal',
   'onboarding.language.title': 'Welkom bij TrendKnip',

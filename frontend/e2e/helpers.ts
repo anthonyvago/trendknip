@@ -69,7 +69,7 @@ export async function unfold(page: Page, section: string) {
 
 export async function openProject(page: Page, title: string) {
   await page.goto('/#/projects')
-  await page.getByRole('link', { name: title }).click()
+  await page.getByRole('heading', { name: title }).getByRole('link').click()
   await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible()
   await expect(page.getByRole('list').first()).toBeVisible()
 }

@@ -34,6 +34,7 @@ const errors = {
   'error.invalid_request':
     'De app kon dit niet verwerken. Controleer wat je hebt ingevuld en probeer het opnieuw.',
   'error.not_found': 'Dit bestaat niet meer. Ga terug en kies opnieuw.',
+  'error.already_added': 'Dit bestand staat al bij je projecten.',
   'error.unsupported_format':
     'Dit soort bestand werkt niet. Kies een video (mp4, mov, mkv, webm, m4v) of geluid (mp3, wav, m4a).',
   'error.unreadable_media':
@@ -196,7 +197,7 @@ const errors = {
 
   // Links
   'error.module_off':
-    'De importmodule staat uit. Zet hem aan, of kies een bestand op je computer.',
+    'Video’s van internet ophalen staat uit. Zet het aan, of kies een bestand op je computer.',
   'error.bad_link':
     'Dit is geen link naar een video op internet. Kopieer het hele adres uit de browser. Het begint met https://.',
   'error.link_not_supported':

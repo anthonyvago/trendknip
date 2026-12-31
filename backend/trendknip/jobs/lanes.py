@@ -142,6 +142,25 @@ class Lanes:
         with self._changed:
             return next((a.need.website for a in self._waiting if a.job_id == job_id), "")
 
+    def line(self, job_id: str) -> tuple[int, str | None] | None:
+        """The place of a waiting job among those that want the same, and who is busy there."""
+        with self._changed:
+            mine = next((ask for ask in self._waiting if ask.job_id == job_id), None)
+            if mine is None:
+                return None
+            names = {place.name for place in mine.need.places}
+
+            def wants_the_same(ask: _Ask) -> bool:
+                return any(place.name in names for place in ask.need.places)
+
+            turn = self._turn.get(job_id, 0)
+            before = sum(
+                self._turn.get(ask.job_id, 0) < turn and wants_the_same(ask)
+                for ask in self._waiting
+            )
+            busy = next((ask.job_id for ask in self._held if wants_the_same(ask)), None)
+            return before + 1, busy
+
     def _rest(self, name: str, seconds: float) -> None:
         until = time.monotonic() + seconds
         self._rest_until[name] = max(until, self._rest_until.get(name, 0.0))

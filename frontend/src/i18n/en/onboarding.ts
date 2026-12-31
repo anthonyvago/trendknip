@@ -6,6 +6,7 @@ const onboarding: Record<keyof typeof nl, string> = {
   'onboarding.back': 'Back',
   'onboarding.skip': 'Skip for now',
   'onboarding.accept': 'Agree and continue',
+  'onboarding.add_video': 'Add your first video',
   'onboarding.finish': 'Go to the app',
   'onboarding.language.step': 'Language',
   'onboarding.language.title': 'Welcome to TrendKnip',

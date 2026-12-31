@@ -65,7 +65,7 @@ Do 1.13 and 1.14 last.
 
 | No. | Steps | Expected | Automatic | Mac | Win |
 |---|---|---|---|---|---|
-| 2.1 | Add your test video with **Add video**. Then drag a second video to the window. | Both videos are under **Projects**. | `projects.spec.ts` | | |
+| 2.1 | Add your test video with **Add video**. Then drag two other videos to the window together, while you are in **Settings**. | A sign shows that you can let go. The files are copied one by one, with the progress in the menu, and the app asks for the right once. All videos are under **Projects**. | `projects.spec.ts` | | |
 | 2.2 | Choose **It is my own video** and click **Find highlights**, with **Without AI**. | Every step shows progress. Then the clips appear, marked "Without AI". | `analysis.spec.ts`, `test_quick.py`, `test_pipeline_e2e.py` | | |
 | 2.3 | Play three clips in the app. | The frame is 9:16. Captions follow the speech and are readable. At a change of camera the frame jumps and does not glide through it. | `test_framing.py`, `test_reframe.py`, `captions.spec.ts` | | |
 | 2.4 | Change the start and end, correct a word, and choose another style. Click **Undo**. Close the project and open it again. | Everything works and was saved. | `editor.spec.ts` | | |
@@ -183,7 +183,7 @@ See [chapter 13.4](../SPECIFICATION.md#134-quality-goals-inference). Fill in the
 | K3 | Open Discover with a filled list, without internet. Loading thumbnails does not count. | At most 1 second | No | | |
 | K4 | Look at the size of the installer. | At most 500 MB | The build stops when it is larger | | |
 | K5 | Export a clip with the hand clap. Look at it frame by frame in a video editor with a sound wave. | Picture and sound differ by at most 80 milliseconds. That is just over 2 frames at 30 per second. | `test_export_render.py` | | |
-| K6 | Force the app to quit during **Framing** and start it again. | The job goes on at framing. Transcribing is not done again. | `test_resume.py`, `test_pipeline_e2e.py` | | |
+| K6 | Force the app to quit during **Keeping people in the picture** and start it again. | The job goes on at framing. Transcribing is not done again. | `test_resume.py`, `test_pipeline_e2e.py` | | |
 
 ## What the automatic tests cover
 

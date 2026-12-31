@@ -92,6 +92,19 @@ test('saves a pasted key when moving on, and downloads the model in the backgrou
   await expect(page.getByText('Je bent akkoord gegaan op')).toBeVisible()
 })
 
+test('ends with the first video, and opens on the projects without a key', async ({ page, request }) => {
+  await setYoutubeKey(request, null)
+  await setGeneral(request, '2026-12-30T12:00:00Z', false)
+  await page.goto('/#/welcome/done')
+  const asked = page.waitForEvent('dialog')
+  await page.getByRole('button', { name: 'Voeg je eerste video toe' }).click({ noWaitAfter: true })
+  await (await asked).dismiss()
+  await expect(page).toHaveURL(/projects$/)
+  await page.goto('/')
+  await expect(page).toHaveURL(/projects$/)
+  await expect(page.getByRole('button', { name: 'Video toevoegen' }).first()).toBeVisible()
+})
+
 test('tests the key by itself, and never calls a refused key set up', async ({ page, request }) => {
   await setYoutubeKey(request, null)
   await setGeneral(request, '2026-12-30T12:00:00Z', false)

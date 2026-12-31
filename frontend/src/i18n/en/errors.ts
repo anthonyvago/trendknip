@@ -31,6 +31,7 @@ const errors: Record<keyof typeof nl, string> = {
   'error.invalid_request':
     'The app could not process this. Check what you entered and try again.',
   'error.not_found': 'This no longer exists. Go back and choose again.',
+  'error.already_added': 'This file is already in your projects.',
   'error.unsupported_format':
     'This kind of file does not work. Choose a video (mp4, mov, mkv, webm, m4v) or audio (mp3, wav, m4a).',
   'error.unreadable_media': 'This file cannot be read. It may be damaged. Try another file.',
@@ -188,7 +189,7 @@ const errors: Record<keyof typeof nl, string> = {
 
   // Links
   'error.module_off':
-    'The import module is off. Turn it on, or choose a file on your computer.',
+    'Getting videos from the internet is off. Turn it on, or choose a file on your computer.',
   'error.bad_link':
     'This is not a link to a video on the internet. Copy the whole address from the browser. It starts with https://.',
   'error.link_not_supported':

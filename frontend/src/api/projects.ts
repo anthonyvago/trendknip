@@ -46,6 +46,9 @@ export interface Job {
   paused_until: string | null
   /** The user put this job before the others. */
   is_first: boolean
+  /** While it waits: its place among those that want the same, and the job that is busy there. */
+  place: number | null
+  waits_for: string | null
   progress: number
   error_code: string | null
   error: string | null
@@ -105,13 +108,21 @@ export const useJob = (id: string) =>
       query.state.data && isActive(query.state.data) ? LIST_INTERVAL_MS : false,
   })
 
-export const importSource = (path: string) =>
-  request<Source>('POST', '/api/sources/import', { path })
+export const importSource = (path: string, options: { importId?: string; again: boolean }) =>
+  request<Source>('POST', '/api/sources/import', {
+    path,
+    import_id: options.importId,
+    again: options.again,
+  })
 
-export function uploadSource(file: File) {
+/** How far a running import is, or null when it has not started or has ended. */
+export const importProgress = async (importId: string) =>
+  (await request<{ progress: number | null }>('GET', `/api/sources/importing/${importId}`)).progress
+
+export function uploadSource(file: File, again: boolean) {
   const form = new FormData()
   form.append('file', file)
-  return request<Source>('POST', '/api/sources/upload', form)
+  return request<Source>('POST', `/api/sources/upload?again=${again}`, form)
 }
 
 export const attachSubtitles = (sourceId: string, path: string) =>
@@ -144,6 +155,8 @@ export const useDeleteSource = () =>
 
 export const usePutFirst = () =>
   useProjectMutation((id: string) => request<Job>('POST', `/api/jobs/${id}/first`))
+
+export const useRetryJob = () => useProjectMutation(retryJob)
 
 export const useCancelJob = () =>
   useProjectMutation((id: string) => request<Job>('POST', `/api/jobs/${id}/cancel`))

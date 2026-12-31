@@ -10,13 +10,14 @@ from dataclasses import replace
 from pathlib import Path
 
 from fastapi import APIRouter, Request
+from pydantic import BaseModel, Field
 
 from .. import disk, paths, recordings
 from ..db import publish_store, rights_store, store
 from ..db.models import Source, utcnow
 from ..db.publish_store import Publication
 from ..errors import is_disk_full
-from ..importers import ImportFailed, ImportRequest, run_import
+from ..importers import ImportFailed, ImportRequest, adding, run_import
 from ..importers.files import check_space, check_suffix, staging_folder
 from ..importers.subtitles import BadSubtitles, store_subtitles
 from ..jobs.exports import exports
@@ -32,6 +33,18 @@ log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/sources", tags=["sources"])
 
 IMPORT_STATUS = {"unsupported_format": 415}
+
+
+class ImportIn(PathIn):
+    #: Made up by the caller, to ask for the progress meanwhile.
+    import_id: str | None = Field(default=None, min_length=1, max_length=64)
+    #: Also when the same file is in the app already.
+    again: bool = False
+
+
+class ImportProgressOut(BaseModel):
+    #: None: not started, or finished.
+    progress: float | None
 
 
 def import_error(exc: ImportFailed) -> Exception:
@@ -56,22 +69,48 @@ async def list_sources() -> list[SourceOut]:
     return await asyncio.to_thread(read)
 
 
+@router.get("/importing/{import_id}")
+async def get_import(import_id: str) -> ImportProgressOut:
+    return ImportProgressOut(progress=adding.progress_of(import_id))
+
+
 @router.get("/{source_id}")
 async def get_source(source_id: str) -> SourceOut:
     return SourceOut.of(await _get(source_id))
 
 
 @router.post("/import", status_code=201)
-async def import_file(payload: PathIn) -> SourceOut:
+async def import_file(payload: ImportIn) -> SourceOut:
     """Copy a file the user chose in the system dialog."""
+    path = Path(payload.path)
+    if not payload.again:
+        await asyncio.to_thread(_refuse_known, path, path.name)
     try:
-        return SourceOut.of(await run_import(ImportRequest(path=Path(payload.path))))
+        with adding.reporting(payload.import_id) as progress:
+            return SourceOut.of(await run_import(ImportRequest(path=path), progress))
     except ImportFailed as exc:
         raise import_error(exc) from exc
 
 
+def _refuse_known(path: Path, filename: str) -> None:
+    """Adding a file twice is mostly a mistake, so the user is asked first."""
+    try:
+        known = store.find_same_file(filename, path.stat().st_size)
+    except (OSError, ValueError):  # the import itself says what is wrong with the file
+        return
+    if known:
+        job = store.list_jobs_for_source(known.id)[:1]
+        raise api_error(
+            409,
+            "already_added",
+            "This file has been added before.",
+            source_id=known.id,
+            job_id=job[0].id if job else None,
+        )
+
+
 @router.post("/upload", status_code=201)
-async def upload_file(request: Request) -> SourceOut:
+async def upload_file(request: Request, again: bool = False) -> SourceOut:
     """The same for a file that arrives as form data."""
     size = request.headers.get("content-length", "")
     expected = int(size) if size.isdigit() else 0
@@ -83,6 +122,8 @@ async def upload_file(request: Request) -> SourceOut:
             # The importer goes by the suffix; the rest of the name is only for show.
             name = filename.replace("\\", "/").rsplit("/", 1)[-1]
             path = received.rename(staging / f"upload{check_suffix(name)}")
+            if not again:
+                await asyncio.to_thread(_refuse_known, path, name)
             return SourceOut.of(
                 await run_import(ImportRequest(path=path, owned=True, filename=name))
             )

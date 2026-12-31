@@ -12,8 +12,7 @@ const links: Record<keyof typeof nl, string> = {
   'links.size': 'about {size}',
   'links.length_unknown': 'Length unknown.',
   'links.size_unknown': 'Size unknown. The app asks again if it becomes very large.',
-  'links.module_off':
-    'To get a video from a link, the import module must be on. It is still off. Your link is kept.',
+  'links.module_off': 'Getting videos from the internet is still off. Your link is kept.',
   'links.terms_elsewhere':
     'You can also get videos from other websites with it. The terms of that website apply then.',
   'links.terms': 'This video is on {site}. The terms of that website apply to you as well.',

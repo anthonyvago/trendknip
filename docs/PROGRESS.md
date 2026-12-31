@@ -258,6 +258,16 @@ The app promises nothing about results. It builds on what YouTube itself says, a
 - A video that is nearly done gets the computer before a new speech recognition, so the first clips are ready sooner.
 - **Left out for now:** framing next to speech recognition. That needs a measurement on a quiet computer.
 
+## Version 0.1.2: what a newcomer ran into
+
+**Adding and following videos** (`next/adding`)
+
+- Several videos at once, chosen or dropped on any screen, in one list with real progress. One question about the rights, and a warning for a file that is there already
+- Running work in the menu of every screen, and the place in line of a video that waits
+- Trying again from the list, one or all that stopped together. The settings lead back to the project
+- Search and filters from eight projects. The first start ends with the first video
+- Not tested: dragging files in the real app on macOS and Windows
+
 ## What the owner has to do
 
 **Now**

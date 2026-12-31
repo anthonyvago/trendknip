@@ -197,6 +197,9 @@ class JobQueue:
     def is_first(self, job_id: str) -> bool:
         return self._lanes.is_first(job_id)
 
+    def line(self, job_id: str) -> tuple[int, str | None] | None:
+        return self._lanes.line(job_id)
+
     def paused_until(self, job_id: str) -> str | None:
         """The next attempt, for a job whose website refused another video."""
         return refusals.paused_until(self._lanes.website_for(job_id))

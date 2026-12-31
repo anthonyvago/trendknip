@@ -103,6 +103,17 @@ NEVER_STARTED = (
 )
 
 
+def find_same_file(filename: str, size_bytes: int) -> Source | None:
+    """A project with this file: the same name and exactly the same size."""
+    with connection() as conn:
+        row = conn.execute(
+            "SELECT * FROM sources WHERE filename = ? AND size_bytes = ?"
+            " AND file_state = 'present' ORDER BY created_at DESC, rowid DESC LIMIT 1",
+            (filename, size_bytes),
+        ).fetchone()
+    return Source.from_row(row) if row else None
+
+
 def list_sources() -> list[Source]:
     """All projects of the user, newest first, without videos whose analysis was never started."""
     with connection() as conn:

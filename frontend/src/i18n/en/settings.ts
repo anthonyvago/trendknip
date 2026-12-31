@@ -84,6 +84,7 @@ const settings: Record<keyof typeof nl, string> = {
   "settings.theme": "Theme",
 
   "settings.return": "Back",
+  "settings.return.project": "Back to the project",
   "settings.return.video": "Back to the video",
 
   // Trends
