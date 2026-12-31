@@ -492,7 +492,7 @@ The default model is `small`. The app recommends a model based on the computer a
 - **What the channel is about:** a few optional words, asked at the first start and changeable in the settings. They go along as context for the choice, also to an AI service. The notice for that service says so.
 - **Prompt:** the text is in a separate file with a version number. Answers to an older version are used again when an analysis goes on after an update. The user can give extra instructions, such as "Mostly look for funny moments".
 - **Repairing answers:** the AI also quotes the first and last words. Those correct wrong word numbers. A missing or unusable text is replaced, and never loses a clip. A moment of which neither quote was said is refused.
-- **Quality:** a fixed set of 32 texts in Dutch and English measures the choices, see [docs/MOMENTS.md](docs/MOMENTS.md). Targets run in CI.
+- **Quality:** a fixed set of 68 texts in Dutch and English measures the choices, see [docs/MOMENTS.md](docs/MOMENTS.md). Targets run in CI.
 - **Transcript text is untrusted input.** Instructions in a transcript are never carried out. The app only accepts JSON that complies with the schema.
 - **Addresses:** AI requests do not follow redirects. Addresses on the internet need `https`. Addresses in the user's own network are never reached through a proxy, and a server there needs no key.
 

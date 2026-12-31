@@ -15,9 +15,13 @@ from .transcript import Transcript, Word
 
 #: Speakers without punctuation, or a model that leaves it out, would otherwise give one
 #: endless sentence.
-MAX_SENTENCE_WORDS = 40
+MAX_SENTENCE_WORDS = 25
+#: Somebody can really say a sentence this long, when it has a period.
+MAX_WITH_PERIOD = 60
 #: A pause this long ends a sentence even without punctuation.
 SENTENCE_PAUSE_S = 1.0
+#: In a stretch without punctuation, this is enough.
+SHORT_PAUSE_S = 0.35
 
 
 @dataclass(frozen=True)
@@ -32,10 +36,14 @@ class Vocabulary:
     references: frozenset[str]
     #: "It", which only leans on what came before in a short sentence.
     it: str
-    #: Greetings, and talk about the channel.
-    housekeeping: frozenset[str]
-    #: Pieces of sentences that mean the same: nothing of interest follows.
+    #: Words that greet, when they come first.
+    greetings: frozenset[str]
+    #: Talk about the channel or the video itself, wherever it is in a sentence.
+    channel_phrases: tuple[str, ...]
+    #: Say nothing at the start of a sentence, before a comma.
     empty_phrases: tuple[str, ...]
+    #: Announce a new subject, when they come first.
+    shifts: frozenset[str]
     #: Words of loss, danger, money, feeling, extremes, and surprise: something is at stake.
     strong: frozenset[str]
     #: Words that turn a sentence against what somebody expects.
@@ -63,26 +71,50 @@ DUTCH = Vocabulary(
     leaning=word_set("dus en maar want of ook daarom daardoor daarna toen dan bovendien waardoor"),
     references=word_set("hij zij ze hem hen hun die dat deze daar"),
     it="het",
-    housekeeping=word_set(
-        "welkom hallo hoi goedemorgen goedemiddag goedenavond abonneer abonneren sponsor "
-        "gesponsord kanaal aflevering kortingscode linkje reclame"
+    greetings=word_set("welkom hallo hoi goedemorgen goedemiddag goedenavond dag"),
+    channel_phrases=(
+        "abonneer",
+        "abonneren",
+        "duimpje",
+        "mijn kanaal",
+        "dit kanaal",
+        "ons kanaal",
+        "op het kanaal",
+        "nieuwe video",
+        "deze video",
+        "deze aflevering",
+        "nieuwe aflevering",
+        "gesponsord",
+        "sponsor van",
+        "kortingscode",
+        "linkje in",
+        "link in de beschrijving",
+        "link in de bio",
+        "reactie achter",
+        "vandaag gaan we",
+        "we gaan vandaag",
+        "bedankt voor het kijken",
+        "bedankt voor het luisteren",
+        "tot de volgende",
+        "fijn dat je er bent",
+        "leuk dat je er bent",
+        "fijn dat u er bent",
+        "zullen we beginnen",
+        "dank u wel",
+        "dank je wel",
     ),
     empty_phrases=(
         "zoals ik al zei",
         "zoals ik net zei",
+        "weet je",
         "weet je wel",
-        "vergeet niet te",
-        "vandaag gaan we",
-        "we gaan vandaag",
-        "bedankt voor het kijken",
-        "tot de volgende",
         "even kijken",
-        "leuk dat je er bent",
-        "dank je wel dat",
+        "hoe zeg je dat",
     ),
+    shifts=word_set("goed oké ok verder kortom enfin afijn volgende trouwens"),
     strong=word_set(
         "nooit altijd niemand iedereen geheim fout fouten fouts beste slechtste ergste grootste "
-        "engste duurste belangrijkste enige eerste laatste probleem oplossing waarheid leugen "
+        "engste duurste belangrijkste probleem oplossing waarheid leugen "
         "liegen loog mythe bewijs gevaar gevaarlijk risico gif dood doden dodelijk stierf "
         "overleden sterven ziek ziekte kanker ongeluk ambulance brand brandweer "
         "vuur politie gevangenis ruzie oorlog "
@@ -123,29 +155,51 @@ ENGLISH = Vocabulary(
     leaning=word_set("so and but because or also then therefore plus which whereas"),
     references=word_set("he she they him them that those these there"),
     it="it",
-    housekeeping=word_set(
-        "welcome hello hi hey morning subscribe sponsor sponsored channel episode discount "
-        "link advertisement"
+    greetings=word_set("welcome hello hi hey greetings"),
+    channel_phrases=(
+        "subscribe",
+        "good morning",
+        "good afternoon",
+        "good evening",
+        "leave a comment",
+        "my channel",
+        "this channel",
+        "our channel",
+        "to the channel",
+        "in this video",
+        "today's video",
+        "in this episode",
+        "today's episode",
+        "sponsored by",
+        "sponsor of",
+        "today's sponsor",
+        "discount code",
+        "link in the description",
+        "link in the bio",
+        "links in the description",
+        "link below",
+        "today we are going to",
+        "today we're going to",
+        "thanks for watching",
+        "thanks for listening",
+        "see you next",
+        "thank you for having",
+        "thanks for having",
+        "good to be here",
     ),
     empty_phrases=(
         "like i said",
         "as i said",
         "as i mentioned",
         "you know",
-        "sort of",
-        "today we are",
-        "today we're",
-        "thanks for watching",
-        "see you next",
-        "do not forget to",
-        "don't forget to",
+        "i mean",
         "let me see",
-        "thank you for having",
-        "good to be here",
+        "let's see",
     ),
+    shifts=word_set("anyway okay ok next alright right moving"),
     strong=word_set(
         "never always nobody everybody everyone secret secrets mistake mistakes wrong best worst "
-        "worse biggest greatest hardest scariest only first last problem solution truth lie lies "
+        "worse biggest greatest hardest scariest problem solution truth lie lies "
         "lied lying myth proof danger dangerous risk poison dead death die dies died dying kill "
         "killed killing sick illness cancer accident fire firemen ambulance police "
         "prison fight war afraid fear "
@@ -187,8 +241,10 @@ BOTH = Vocabulary(
     leaning=DUTCH.leaning | ENGLISH.leaning,
     references=DUTCH.references | ENGLISH.references,
     it="it",
-    housekeeping=DUTCH.housekeeping | ENGLISH.housekeeping,
+    greetings=DUTCH.greetings | ENGLISH.greetings,
+    channel_phrases=DUTCH.channel_phrases + ENGLISH.channel_phrases,
     empty_phrases=DUTCH.empty_phrases + ENGLISH.empty_phrases,
+    shifts=DUTCH.shifts | ENGLISH.shifts,
     strong=DUTCH.strong | ENGLISH.strong,
     contrast=DUTCH.contrast | ENGLISH.contrast,
     personal=DUTCH.personal | ENGLISH.personal,
@@ -239,37 +295,60 @@ class Sentence:
         return "?" in self.words[-1].text
 
     @cached_property
-    def has_filler(self) -> bool:
-        """It starts with nothing, or is about nothing: a greeting, or the channel."""
-        said = " ".join(self.plain)
-        return (
-            not self.plain
-            or self._warm_up > 0
-            or bool(self.vocabulary.housekeeping & set(self.plain))
-            or any(phrase in said for phrase in self.vocabulary.empty_phrases)
-        )
+    def says_nothing(self) -> bool:
+        """Only a greeting, talk about the channel, or sounds."""
+        known = self.vocabulary
+        rest = self.after_warming_up
+        if not rest or rest[0] in known.greetings:
+            return True
+        said = f" {' '.join(self.plain)} "
+        return any(f" {phrase}" in said for phrase in known.channel_phrases)
 
     @cached_property
-    def _warm_up(self) -> int:
-        """How many words at the start say nothing."""
+    def warm_up(self) -> int:
+        """How many words at the start say nothing, as in "Well, um, the bank called"."""
         known = self.vocabulary
+        texts = [plain(word.text) for word in self.words]
+        stops = [word.text.strip()[-1:] in {",", ".", "…", "?"} for word in self.words]
         count = 0
-        for index, word in enumerate(self.words):
-            text = plain(word.text)
-            following = plain(self.words[index + 1].text) if index + 1 < len(self.words) else ""
-            if text in known.pause_words and not (
-                count or word.text.strip().endswith((",", ".", "…")) or following in known.fillers
+        while count < len(texts):
+            following = texts[count + 1] if count + 1 < len(texts) else ""
+            phrase = next((p.split() for p in known.empty_phrases if self._has_at(count, p)), None)
+            if phrase and stops[min(count + len(phrase), len(stops)) - 1]:
+                count += len(phrase)
+            elif (
+                not texts[count]
+                or texts[count] in known.fillers
+                or (
+                    texts[count] in known.pause_words
+                    and (count or stops[count] or following in known.fillers)
+                )
             ):
+                count += 1
+            else:
                 break
-            if text and text not in known.fillers | known.pause_words:
-                break
-            count += 1
         return count
+
+    def _has_at(self, index: int, phrase: str) -> bool:
+        words = phrase.split()
+        return [plain(w.text) for w in self.words[index : index + len(words)]] == words
+
+    @cached_property
+    def after_warming_up(self) -> tuple[str, ...]:
+        return tuple(text for w in self.words[self.warm_up :] if (text := plain(w.text)))
+
+    @cached_property
+    def shifts(self) -> bool:
+        """It announces something else: "Anyway, the oven"."""
+        first = self.words[0]
+        return plain(first.text) in self.vocabulary.shifts and (
+            len(self.words) == 1 or first.text.strip()[-1:] in {",", "."} or self.warm_up > 1
+        )
 
     @cached_property
     def leans_on_before(self) -> bool:
         """Whoever starts here misses who or what this is about."""
-        rest = [text for word in self.words[self._warm_up :] if (text := plain(word.text))]
+        rest = self.after_warming_up
         if not rest:
             return False
         return rest[0] in self.vocabulary.leaning | self.vocabulary.references or (
@@ -302,11 +381,30 @@ def sentences(transcript: Transcript) -> list[Sentence]:
 def _ranges(words: list[Word]) -> Iterator[tuple[int, int]]:
     first = 0
     for index, word in enumerate(words):
-        if (
-            index == len(words) - 1
-            or word.ends_sentence
-            or words[index + 1].start - word.end >= SENTENCE_PAUSE_S
-            or index - first + 1 >= MAX_SENTENCE_WORDS
-        ):
-            yield first, index
+        is_last = index == len(words) - 1
+        if is_last or word.ends_sentence or _gap(words, index) >= SENTENCE_PAUSE_S:
+            yield from _split(words, first, index)
             first = index + 1
+
+
+def _gap(words: list[Word], index: int) -> float:
+    return words[index + 1].start - words[index].end
+
+
+def _split(words: list[Word], first: int, last: int) -> Iterator[tuple[int, int]]:
+    """Without punctuation, the pauses show where a sentence ends."""
+    count = last - first + 1
+    if count <= MAX_SENTENCE_WORDS or (words[last].ends_sentence and count <= MAX_WITH_PERIOD):
+        yield first, last
+        return
+    gaps = {index: _gap(words, index) for index in range(first + 1, last - 1)}
+    ends = [index for index, gap in gaps.items() if gap >= SHORT_PAUSE_S]
+    if not ends and count > MAX_WITH_PERIOD:
+        ends = [max(gaps, key=lambda index: gaps[index])]
+    if not ends:
+        yield first, last
+        return
+    for end in [*ends, last]:
+        # A piece can still be too long, but it has fewer pauses left.
+        yield from _split(words, first, end) if len(ends) == 1 else [(first, end)]
+        first = end + 1

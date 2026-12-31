@@ -182,7 +182,7 @@ The app promises nothing about results. It builds on what YouTube itself says, a
 - A clip ends with its point. It is never filled up to reach a length, and its ending is never cut off. The default shortest length went from 20 to 8 seconds.
 - Without AI, the app chooses by the opening, by one subject, and by where that ends. If nothing stands out, it says so and offers ways on.
 - A new question for the AI, with quotes to check its answer, three titles, a text for the start, a description, and hashtags
-- A test set of 32 texts in Dutch and English, with targets in CI. See [MOMENTS.md](MOMENTS.md) for the numbers.
+- A test set of 68 texts in Dutch and English, written and as speech recognition hears them, with targets in CI. See [MOMENTS.md](MOMENTS.md) for the numbers.
 
 **A better start, and your own choice**
 

@@ -2,49 +2,87 @@
 
 A clip needs an opening that makes people stay, one subject, and an ending that is worth it. This document describes the fixed set of texts we measure that with. The texts are in `backend/tests/moments/` and run in CI. Nobody can promise that a clip does well: this measures whether it is cut well.
 
+**Real videos will score lower than the numbers below.** We made nearly all of these texts ourselves, and by now the choices have been adjusted to all of them.
+
 ## How we measure
 
-There are 32 spoken texts, 16 in Dutch and 16 in English. They were made up for this set, so there are no real people in them. The kinds are: story, late punchline, list, interview with a question and an answer, weak start, only filler, two subjects, long pause, humour, how-to, and claim. In front of and behind every good moment, somebody just chats. Every text says where the good moment starts and ends. Some have more than one good start or end.
+There are 68 spoken texts, half in Dutch and half in English, with 65 good moments. They were made up for this set, so there are no real people in them. In front of and behind every good moment, somebody just chats. Every text says where the good moment starts and ends.
 
-| Measure | Meaning | Target `[inference]` |
+| Set | Texts | What it is |
 |---|---|---|
-| Moments found | A clip has at least a part of the good moment | 80%, and 70% in one long video |
-| Opens well | The clip starts at a marked start, to the word | 80% |
-| Ends on the point | The clip ends at a marked end, to the word | 70% |
-| One subject | Nothing of the chatter or of another moment is in it | 95% |
-| Filler refused | No clip at all from a text with only filler | All |
-| Title whole | At most 60 characters, not cut off, and not the ending | All |
+| tuning, holdout | 32 | Neatly written: stories, late punchlines, lists, interviews, how-to, humour, two subjects, and only filler |
+| review | 18 | By a reviewer who did not make the choices: longer, with dialect, restarts, and speech without punctuation |
+| noisy | 18 | Half sentences, no punctuation, periods in the wrong places, wrong words, and talk about nothing |
 
-Half of the texts are for working on the choices (**tuning**). The other half (**holdout**) shows how the app does with texts it was not adjusted to. For the choice without AI, only the totals of that half were looked at. For the imitated AI, one text of it showed a real mistake: "Zo krijg je…" was taken for a filler word. That was repaired.
+Each text is measured twice. **Written** uses the text with made-up word times. **Spoken** uses what Whisper `small` heard when a computer voice read it, with all its mistakes. A mark may then be two words off. That takes long, so the result is kept in `backend/tests/moments/spoken.json`, and `tests/speak_moments.py` makes it again.
 
-Three imitated AIs show what the app does with their answers. The perfect one points at the right words. The sloppy one is up to six words off, quotes only one of the two sentences correctly, and gives titles that are too long. The wrong one invents places and quotes. Before the improvement the app did not ask for quotes yet, so there the sloppy one only miscounts words.
+| Measure | Meaning | Target in CI, all texts together `[inference]` |
+|---|---|---|
+| Moments found | A clip has at least a part of the good moment | 90% |
+| Opens well | The clip starts at a marked start | 80% |
+| Ends on the point | The clip ends at a marked end | 80% |
+| One subject | Nothing of the chatter or of another moment is in it | 75% |
+| All three | The clip is right | 68% |
+| Filler refused | No clip at all from talk about nothing | 80% |
+| Title whole | At most 60 characters, not cut off, and not the ending | 95% |
 
-## Result
+Three imitated AIs show what the app does with their answers. The perfect one points at the right words. The sloppy one is up to six words off, quotes only one of the two sentences correctly, and gives titles that are too long. The wrong one invents places and quotes.
 
-Before and **after** the improvement for version 0.1.1.
+## An independent measurement
 
-| Set | Choice | Moments found | Opens well | Ends on the point | One subject | Filler refused | Title whole |
-|---|---|---|---|---|---|---|---|
-| tuning | Without AI | 15 of 15 → **15 of 15** | 62% → **88%** | 12% → **94%** | 6% → **100%** | 0 of 2 → **2 of 2** | 69% → **100%** |
-| tuning | Perfect AI | 14 of 15 → **15 of 15** | 100% → **100%** | 79% → **100%** | 79% → **100%** | 2 of 2 → **2 of 2** | 100% → **100%** |
-| tuning | Sloppy AI | 14 of 15 → **15 of 15** | 57% → **73%** | 43% → **73%** | 43% → **73%** | 2 of 2 → **2 of 2** | 100% → **100%** |
-| tuning | Wrong AI | 8 of 15 → **0 of 15** | 0% → **no clips** | 0% → **no clips** | 0% → **no clips** | 1 of 2 → **2 of 2** | 100% → **no clips** |
-| tuning | Without AI, long video (nl) | 7 of 7 → **7 of 7** | 43% → **86%** | 29% → **100%** | 0% → **100%** | n/a | 57% → **100%** |
-| tuning | Without AI, long video (en) | 8 of 8 → **8 of 8** | 71% → **89%** | 29% → **89%** | 14% → **100%** | n/a | 71% → **100%** |
-| holdout | Without AI | 16 of 16 → **14 of 16** | 62% → **100%** | 6% → **100%** | 6% → **100%** | 0 of 2 → **2 of 2** | 69% → **100%** |
-| holdout | Perfect AI | 15 of 16 → **16 of 16** | 100% → **100%** | 60% → **100%** | 60% → **100%** | 2 of 2 → **2 of 2** | 100% → **100%** |
-| holdout | Sloppy AI | 14 of 16 → **16 of 16** | 64% → **81%** | 43% → **88%** | 29% → **75%** | 2 of 2 → **2 of 2** | 100% → **100%** |
-| holdout | Wrong AI | 5 of 16 → **0 of 16** | 0% → **no clips** | 0% → **no clips** | 0% → **no clips** | 0 of 2 → **2 of 2** | 100% → **no clips** |
-| holdout | Without AI, long video (nl) | 8 of 8 → **6 of 8** | 57% → **100%** | 0% → **100%** | 0% → **100%** | n/a | 57% → **100%** |
-| holdout | Without AI, long video (en) | 8 of 8 → **8 of 8** | 86% → **100%** | 0% → **100%** | 0% → **100%** | n/a | 100% → **100%** |
+A reviewer keeps 24 moments that nobody who works on the choices has seen. This is what they measured with a computer voice and Whisper `small`, without AI:
 
-"Long video" is all texts of one language after each other, so the moments compete.
+| Version | Moments found | Right clips | Opens well | Ends on the point | One subject |
+|---|---|---|---|---|---|
+| 0.1.0 | 24 of 24 | 2 | 32% | 19% | 19% |
+| First version of this improvement (`abf85de`) | 19 of 24 | 11 | 43% | 53% | 63% |
+| Second version, described here | Not measured yet | | | | |
+
+The first version scored 100% on texts of our own that it was not adjusted to. The reviewer's numbers are what a new text really gives.
+
+## Our own result
+
+The first version of this improvement, and **the second**:
+
+| Texts | Choice | Moments found | Opens well | Ends on the point | One subject | All three | Filler refused | Title whole |
+|---|---|---|---|---|---|---|---|---|
+| review, written | Without AI | 17 of 18 → **18 of 18** | 47% → **76%** | 68% → **76%** | 79% → **76%** | 26% → **62%** | 1 of 2 → **2 of 2** | 100% → **100%** |
+| review, spoken | Without AI | 16 of 18 → **17 of 18** | 56% → **79%** | 81% → **79%** | 88% → **68%** | 44% → **68%** | 2 of 2 → **2 of 2** | 100% → **100%** |
+| noisy, written | Without AI | 16 of 16 → **16 of 16** | 68% → **100%** | 47% → **100%** | 53% → **86%** | 32% → **86%** | 1 of 4 → **4 of 4** | 100% → **93%** |
+| noisy, spoken | Without AI | 11 of 16 → **16 of 16** | 50% → **81%** | 57% → **81%** | 50% → **75%** | 29% → **56%** | 0 of 4 → **3 of 4** | 100% → **94%** |
+| tuning, written | Without AI | 15 of 15 → **14 of 15** | 88% → **93%** | 94% → **100%** | 100% → **93%** | 81% → **93%** | 2 of 2 → **2 of 2** | 100% → **100%** |
+| tuning, spoken | Without AI | 15 of 15 → **15 of 15** | 69% → **87%** | 94% → **100%** | 94% → **93%** | 62% → **87%** | 2 of 2 → **2 of 2** | 100% → **100%** |
+| holdout, written | Without AI | 14 of 16 → **16 of 16** | 100% → **100%** | 100% → **94%** | 100% → **100%** | 100% → **94%** | 2 of 2 → **2 of 2** | 100% → **100%** |
+| holdout, spoken | Without AI | 14 of 16 → **16 of 16** | 93% → **100%** | 93% → **88%** | 93% → **94%** | 86% → **88%** | 2 of 2 → **2 of 2** | 100% → **100%** |
+| all in one video, nl | Without AI | 9 of 31 → **10 of 31** | 90% → **100%** | 70% → **100%** | 80% → **100%** | 70% → **100%** | n/a | 100% → **100%** |
+| all in one video, en | Without AI | 10 of 34 → **10 of 34** | 90% → **100%** | 70% → **100%** | 100% → **100%** | 60% → **100%** | n/a | 100% → **100%** |
+| all, written | Without AI | 62 of 65 → **64 of 65** | 74% → **91%** | 75% → **91%** | 81% → **88%** | 56% → **82%** | 6 of 10 → **10 of 10** | 100% → **98%** |
+| all, written | Perfect AI | 65 of 65 → **65 of 65** | 97% → **98%** | 100% → **100%** | 100% → **100%** | 97% → **98%** | 10 of 10 → **10 of 10** | 100% → **100%** |
+| all, written | Sloppy AI | 65 of 65 → **65 of 65** | 78% → **82%** | 75% → **82%** | 72% → **75%** | 54% → **63%** | 10 of 10 → **10 of 10** | 100% → **100%** |
+| all, written | Wrong AI | 0 of 65 → **0 of 65** | no clips | no clips | no clips | no clips | 10 of 10 → **10 of 10** | no clips |
+| all, spoken | Without AI | 56 of 65 → **64 of 65** | 67% → **86%** | 82% → **86%** | 82% → **82%** | 55% → **74%** | 6 of 10 → **9 of 10** | 100% → **98%** |
+
+"All in one video" puts all texts of a language after each other. The app then makes at most 10 clips, so it cannot find every moment.
+
+It got worse in some places. In the spoken **review** texts, more clips hold a bit of the talk around them (one subject 88% → 68%). In the written **holdout** texts, not every clip is right anymore (100% → 94%). And now and then a title is no longer a whole phrase, or gives the ending away.
+
+## What the score means
+
+The score should say how likely it is that a clip is right. It counted too much before: wrong clips scored 74 in the middle. Now, for the spoken texts:
+
+| Score | Right clips | Wrong clips |
+|---|---|---|
+| 75 and higher | 14 | 0 |
+| 65 to 74 | 9 | 2 |
+| 50 to 64 | 26 | 15 |
+| In the middle | 64 | 55 |
 
 ## What this does not measure
 
-- **Real speech.** The texts are written, with perfect punctuation. A check with computer voices and real speech recognition gave the same kind of choices. In that check, two long stories lost their beginning, or were split into two clips.
-- **Whether people like it.** The texts and the marks come from the same maker as the choices of the app. So a real video gives lower numbers `[inference]`.
+- **Real voices.** A computer voice never mumbles, laughs, or talks through somebody else.
+- **Speakers who do not pause.** With other, less regular pauses in the same texts, about half of the clips are right in all three ways.
+- **Whether people like it.** Nobody can measure that beforehand.
 - **A real AI.** That depends on the model. The app can only check and repair its answer.
-- **Other languages.** The choice without AI knows words in Dutch and English. In other languages it mostly has questions, numbers, and pauses to go on, and finds less.
+- **Other languages.** The choice without AI knows words in Dutch and English. In other languages it mostly has questions, numbers, and pauses to go on.
 
-To measure again yourself: `cd backend && uv run python tests/moment_set.py`. With `--clips` it also shows what was chosen in the tuning half.
+To measure again yourself: `cd backend && uv run python tests/moment_set.py`. With `--clips review` it also shows what was chosen in that set.

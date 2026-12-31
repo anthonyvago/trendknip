@@ -132,7 +132,9 @@ class TestAnswerValidation:
         raw = json.dumps({"clips": [clip(hook="a b c", start_word_index=7, payoff="x x x")]})
         assert parse_answer(raw, window)[0].start_word_index == 6
 
-    @pytest.mark.parametrize(("given", "score"), [(180, 100), ("75", 75), (-3, 0), ("high", 50)])
+    @pytest.mark.parametrize(
+        ("given", "score"), [(180, 100), ("75", 75), ("82/100", 82), (-3, 0), ("high", 50)]
+    )
     def test_scores_are_repaired(self, given: object, score: int) -> None:
         raw = json.dumps({"clips": [clip(score=given)]})
         assert parse_answer(raw, WINDOW)[0].score == score
@@ -153,6 +155,26 @@ class TestAnswerValidation:
         (title,) = parse_answer(raw, WINDOW)[0].titles
         assert title.startswith("a b/wishesx")
         assert len(title) == 500
+
+    @pytest.mark.parametrize(
+        "name", ["reason", "titles", "opening_text", "description", "hashtags"]
+    )
+    @pytest.mark.parametrize(
+        ("odd", "clean"),
+        [
+            ("Half \ud83d emoji", "Half emoji"),
+            ("Hello\x00 \x1b[31mred", "Hello red"),
+            ("name\u202egnp.exe", "namegnp.exe"),
+            ("family 👨\u200d👩\u200d👧", "family 👨\u200d👩\u200d👧"),
+        ],
+    )
+    def test_characters_that_cannot_be_stored_or_shown(
+        self, name: str, odd: str, clean: str
+    ) -> None:
+        value = [odd] if name in ("titles", "hashtags") else odd
+        (found,) = parse_answer(json.dumps({"clips": [clip(**{name: value})]}), WINDOW)
+        stored = json.loads(found.model_dump_json())[name]
+        assert stored == ([clean] if isinstance(stored, list) else clean)
 
     def test_braces_inside_texts(self) -> None:
         assert extract_json_object('{"clips": [], "x": "a } \\" b"} }') == {

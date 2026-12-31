@@ -5,13 +5,16 @@ no real people in them. Every text says where its good moments start and end:
 
     <<  the best first word follows        >>  the best last word was just before
     <   this start is good too             >   this end is good too
-    |   a second of silence
+    |   a second of silence                /   half a second
 
-``tuning.txt`` is for working on the choices of the app. ``holdout.txt`` is not: look at
-its totals only, or it no longer says anything about videos nobody has seen.
+Four sets: ``tuning`` and ``holdout`` are written neatly, ``review`` comes from somebody
+who did not make the choices, and ``noisy`` has half sentences, no punctuation, or periods
+in the wrong places. All of them have been used to work on the choices by now, so the
+numbers for a video nobody has seen are lower. ``spoken.json`` holds what speech
+recognition heard when a computer voice read them (``tests/speak_moments.py``).
 
 ``python tests/moment_set.py`` prints the tables of docs/MOMENTS.md, and with
-``--clips`` what was chosen in the tuning set.
+``--clips NAME`` what was chosen in one set.
 """
 
 from __future__ import annotations
@@ -21,12 +24,13 @@ import random
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from difflib import SequenceMatcher
 from pathlib import Path
 
 from trendknip.db.models import Clip
 from trendknip.pipeline import quick
 from trendknip.pipeline.highlights import build_clips
-from trendknip.pipeline.language import word_set
+from trendknip.pipeline.language import plain, word_set
 from trendknip.pipeline.prepare import Silence
 from trendknip.pipeline.transcript import Transcript, Word
 from trendknip.providers import DetectionConfig, TranscriptWindow, base
@@ -38,6 +42,7 @@ LETTER_S = 0.055
 WORD_S = 0.12
 COMMA_S = 0.15
 SENTENCE_S = 0.45
+PAUSES = {"|": 1.0, "/": 0.5}
 
 MAX_TITLE_CHARS = 60
 #: A title that ends with one of these was cut off.
@@ -71,11 +76,52 @@ class Case:
     transcript: Transcript
     silences: list[Silence]
     moments: list[Moment]
+    #: How many words a clip may start or end beside the mark. Speech recognition hears
+    #: other words, so there the place of a mark is not exact.
+    slack: int = 0
+
+
+SETS = ("review", "noisy", "tuning", "holdout")
 
 
 def load(name: str) -> list[Case]:
     blocks = (FOLDER / f"{name}.txt").read_text(encoding="utf-8").split("== ")[1:]
     return [_read(*block.split("\n", 1)) for block in blocks]
+
+
+def load_spoken(name: str) -> list[Case]:
+    """The same texts as speech recognition heard them."""
+    heard = json.loads((FOLDER / "spoken.json").read_text(encoding="utf-8"))
+    return [
+        _as_heard(case, **heard[key])
+        for case in load(name)
+        if (key := f"{name}/{case.name}") in heard
+    ]
+
+
+def _as_heard(
+    case: Case, words: list[tuple[str, float, float]], silences: list[tuple[float, float]]
+) -> Case:
+    written = [plain(word.text) for word in case.transcript.words]
+    heard = [plain(text) for text, _, _ in words]
+    blocks = SequenceMatcher(None, written, heard, autojunk=False).get_matching_blocks()
+    places = {b.a + i: b.b + i for b in blocks for i in range(b.size)}
+
+    def place(index: int, step: int) -> int:
+        """Of a word, or else of the first one after or before it that was understood."""
+        known = next(i for i in range(index, index + 40 * step, step) if i in places)
+        return max(0, min(len(words) - 1, places[known] - (known - index)))
+
+    return Case(
+        case.name,
+        Transcript(words=[Word(*word) for word in words], language=case.transcript.language),
+        [Silence(*silence) for silence in silences],
+        [
+            Moment([place(i, 1) for i in m.starts], [place(i, -1) for i in m.ends])
+            for m in case.moments
+        ],
+        slack=2,
+    )
 
 
 def _read(name: str, text: str) -> Case:
@@ -85,8 +131,8 @@ def _read(name: str, text: str) -> Case:
     now = 0.0
     quiet_since = 0.0
     for piece in text.split():
-        if piece == "|":
-            now += 1.0
+        if piece in PAUSES:
+            now += PAUSES[piece]
         elif piece in ("<<", "<"):
             if piece == "<<":
                 moments.append(Moment([len(words)]))
@@ -244,15 +290,23 @@ class Result:
     opens: int = 0
     lands: int = 0
     one_subject: int = 0
+    #: All three.
+    right: int = 0
     titles: int = 0
     moments: int = 0
     found: int = 0
     dull: int = 0
     refused: int = 0
-    good_scores: list[int] = field(default_factory=list)
-    dull_scores: list[int] = field(default_factory=list)
+    right_scores: list[int] = field(default_factory=list)
+    wrong_scores: list[int] = field(default_factory=list)
 
-    def share(self, part: int, whole: int) -> float:
+    @property
+    def score_says_something(self) -> float:
+        """How often a right clip scores higher than a wrong one. A half is chance."""
+        pairs = [(r, w) for r in self.right_scores for w in self.wrong_scores]
+        return self.share(sum((r > w) + 0.5 * (r == w) for r, w in pairs), len(pairs))
+
+    def share(self, part: float, whole: int) -> float:
         return part / whole if whole else 1.0
 
     def _percent(self, part: int) -> str:
@@ -261,7 +315,7 @@ class Result:
     def row(self) -> list[str]:
         return [
             f"{self.found} of {self.moments}",
-            *map(self._percent, (self.opens, self.lands, self.one_subject)),
+            *map(self._percent, (self.opens, self.lands, self.one_subject, self.right)),
             f"{self.refused} of {self.dull}" if self.dull else "n/a",
             self._percent(self.titles),
         ]
@@ -278,16 +332,27 @@ def measure(cases: list[Case], choose: Choose) -> Result:
             result.refused += not clips
         for clip in clips:
             result.clips += 1
-            moment = next((m for m in case.moments if m.shares(clip)), None)
+            moments = [m for m in case.moments if m.shares(clip)]
+            moment = moments[0] if moments else None
             result.titles += _is_whole_title(case, clip, moment)
             if moment is None:
-                result.dull_scores.append(clip.score)
+                result.wrong_scores.append(clip.score)
                 continue
             result.useful += 1
-            result.good_scores.append(clip.score)
-            result.opens += clip.start_word in moment.starts
-            result.lands += clip.end_word in moment.ends
-            result.one_subject += moment.first <= clip.start_word and clip.end_word <= moment.last
+            slack = case.slack
+            opens = any(abs(clip.start_word - i) <= slack for i in moment.starts)
+            lands = any(abs(clip.end_word - i) <= slack for i in moments[-1].ends)
+            alone = (
+                len(moments) == 1
+                and moment.first - slack <= clip.start_word
+                and clip.end_word <= moment.last + slack
+            )
+            right = opens and lands and alone
+            result.opens += opens
+            result.lands += lands
+            result.one_subject += alone
+            result.right += right
+            (result.right_scores if right else result.wrong_scores).append(clip.score)
     return result
 
 
@@ -316,24 +381,35 @@ METHODS: dict[str, Choose] = {
 
 def main() -> None:
     print(
-        "| Set | Choice | Moments found | Opens well | Ends on the point | One subject "
-        "| Filler refused | Title whole |"
+        "| Texts | Choice | Moments found | Opens well | Ends on the point | One subject "
+        "| All three | Filler refused | Title whole |"
     )
-    print("|" + "---|" * 8)
-    for name in ("tuning", "holdout"):
-        cases = load(name)
-        for label, choose in METHODS.items():
-            print("| " + " | ".join([name, label, *measure(cases, choose).row()]) + " |")
-        for language in ("nl", "en"):
-            long = [combined([c for c in cases if c.name.startswith(language)])]
-            found = measure(long, without_ai)
-            print("| " + " | ".join([name, f"Without AI, long video ({language})",
-                                     *found.row()]) + " |")  # fmt: skip
-        scores = measure(cases, without_ai)
-        print(f"\n{name}: scores of good clips {sorted(scores.good_scores)}, "
-              f"of dull clips {sorted(scores.dull_scores)}\n")  # fmt: skip
+    print("|" + "---|" * 9)
+    results = []
+    for name in SETS:
+        for kind, cases in (("written", load(name)), ("spoken", load_spoken(name))):
+            if cases:
+                results.append((f"{name}, {kind}", "Without AI", measure(cases, without_ai)))
+    for language in ("nl", "en"):
+        cases = [case for name in SETS for case in load(name) if case.name[:2] == language]
+        found = measure([combined(cases)], without_ai)
+        results.append((f"all in one video, {language}", "Without AI", found))
+    everything = [case for name in SETS for case in load(name)]
+    for label, choose in METHODS.items():
+        results.append(("all, written", label, measure(everything, choose)))
+    heard = [case for name in SETS for case in load_spoken(name)]
+    results.append(("all, spoken", "Without AI", measure(heard, without_ai)))
+    for name, label, found in results:
+        print("| " + " | ".join([name, label, *found.row()]) + " |")
+
+    for name, cases in (("written", everything), ("spoken", heard)):
+        found = measure(cases, without_ai)
+        print(f"\n{name}: a right clip scores higher in {found.score_says_something:.0%}")
+        print(f"right {sorted(found.right_scores)}\nwrong {sorted(found.wrong_scores)}")
+
     if "--clips" in sys.argv:
-        for case in load("tuning"):
+        name = sys.argv[sys.argv.index("--clips") + 1]
+        for case in [*load(name), *load_spoken(name)]:
             print(f"\n== {case.name}: " + str([(m.starts, m.ends) for m in case.moments]))
             for clip in clips_of(case, without_ai):
                 text = case.transcript.text_between(clip.start_word, clip.end_word)

@@ -221,7 +221,9 @@ def build_clips(
     for candidate in dedupe([c for c in candidates if c.score >= MIN_SCORE]):
         boundary = boundaries.refine(
             transcript,
-            _without_warming_up(found, candidate),
+            candidate.start_word_index
+            if candidate.start_was_quoted
+            else _without_warming_up(found, candidate),
             candidate.end_word_index,
             silences=silences or [],
             min_duration_s=config.min_duration_s,
@@ -288,7 +290,7 @@ def _without_warming_up(found: list[Sentence], candidate: ClipCandidate) -> int:
             continue
         if sentence.last >= candidate.end_word_index:
             break
-        if not sentence.has_filler:
+        if not sentence.says_nothing:
             return max(sentence.first, candidate.start_word_index)
     return candidate.start_word_index
 

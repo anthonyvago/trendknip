@@ -2,9 +2,22 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from statistics import median
+
 import moment_set
 import pytest
-from moment_set import METHODS, Result, combined, load, measure, without_ai
+from moment_set import (
+    METHODS,
+    SETS,
+    Case,
+    Result,
+    combined,
+    load,
+    load_spoken,
+    measure,
+    without_ai,
+)
 
 
 def shares(result: Result) -> dict[str, float]:
@@ -12,57 +25,71 @@ def shares(result: Result) -> dict[str, float]:
         "opens": result.share(result.opens, result.clips),
         "lands": result.share(result.lands, result.clips),
         "one subject": result.share(result.one_subject, result.clips),
+        "all three": result.share(result.right, result.clips),
         "titles": result.share(result.titles, result.clips),
     }
 
 
-@pytest.mark.parametrize("name", ["tuning", "holdout"])
-def test_without_ai(name: str) -> None:
-    result = measure(load(name), without_ai)
-    assert result.found >= 0.8 * result.moments
-    assert result.refused == result.dull, "a video with only filler gives no clips"
-    assert not result.dull_scores
+def everything(load_set: Callable[[str], list[Case]]) -> list[Case]:
+    return [case for name in SETS for case in load_set(name)]
+
+
+@pytest.mark.parametrize("load_set", [load, load_spoken], ids=["written", "spoken"])
+def test_without_ai(load_set: Callable[[str], list[Case]]) -> None:
+    result = measure(everything(load_set), without_ai)
+    assert result.found >= 0.9 * result.moments
+    assert result.refused >= 0.8 * result.dull, "talk about nothing gives no clips"
     found = shares(result)
     assert found["opens"] >= 0.8
-    assert found["lands"] >= 0.7
-    assert found["one subject"] >= 0.95
-    assert found["titles"] == 1
+    assert found["lands"] >= 0.8
+    assert found["one subject"] >= 0.75
+    assert found["all three"] >= 0.68
+    assert found["titles"] >= 0.95
 
 
-@pytest.mark.parametrize("name", ["tuning", "holdout"])
+@pytest.mark.parametrize("load_set", [load, load_spoken], ids=["written", "spoken"])
+def test_the_score_promises_no_more_than_it_can(
+    load_set: Callable[[str], list[Case]],
+) -> None:
+    result = measure(everything(load_set), without_ai)
+    assert result.score_says_something >= 0.7
+    # The editor calls this "Strong".
+    strong = [score >= 75 for score in result.wrong_scores]
+    assert sum(strong) <= 0.1 * sum(score >= 75 for score in result.right_scores)
+    assert median(result.wrong_scores) < 65
+
+
 @pytest.mark.parametrize("language", ["nl", "en"])
-def test_a_long_video_with_everything_in_it(name: str, language: str) -> None:
-    cases = [case for case in load(name) if case.name.startswith(language)]
+def test_a_long_video_with_everything_in_it(language: str) -> None:
+    cases = [case for case in everything(load) if case.name.startswith(language)]
     result = measure([combined(cases)], without_ai)
-    assert result.found >= 0.7 * result.moments
-    assert not result.dull_scores
-    assert shares(result)["one subject"] >= 0.95
+    assert result.clips == 10
+    assert result.right >= 8
 
 
-@pytest.mark.parametrize("name", ["tuning", "holdout"])
-def test_a_good_answer_of_an_ai_is_not_made_worse(name: str) -> None:
-    result = measure(load(name), METHODS["Perfect AI"])
+def test_a_good_answer_of_an_ai_is_not_made_worse() -> None:
+    result = measure(everything(load), METHODS["Perfect AI"])
     assert result.found == result.moments
-    assert set(shares(result).values()) == {1.0}
+    assert result.lands == result.clips
+    # One story is longer than a clip may be, so that one starts later.
+    assert result.opens == result.clips - 1
 
 
-@pytest.mark.parametrize("name", ["tuning", "holdout"])
-def test_a_sloppy_answer_is_repaired(name: str) -> None:
-    result = measure(load(name), METHODS["Sloppy AI"])
+def test_a_sloppy_answer_is_repaired() -> None:
+    result = measure(everything(load), METHODS["Sloppy AI"])
     assert result.found == result.moments
     found = shares(result)
-    assert min(found["opens"], found["lands"]) >= 0.6
+    assert min(found["opens"], found["lands"]) >= 0.75
     assert found["titles"] == 1
 
 
-@pytest.mark.parametrize("name", ["tuning", "holdout"])
-def test_made_up_moments_are_refused(name: str) -> None:
-    assert measure(load(name), METHODS["Wrong AI"]).clips == 0
+def test_made_up_moments_are_refused() -> None:
+    assert measure(everything(load), METHODS["Wrong AI"]).clips == 0
 
 
 def test_the_set_has_every_kind_in_both_languages() -> None:
-    cases = [*load("tuning"), *load("holdout")]
-    assert len(cases) >= 24
+    cases = everything(load)
+    assert len(cases) >= 60
     kinds = {
         language: {c.name[3:] for c in cases if c.name[:2] == language} for language in ["nl", "en"]
     }

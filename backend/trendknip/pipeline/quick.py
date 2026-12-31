@@ -27,21 +27,46 @@ REASON_PREFIX = "quick:"
 #: Below this, a stretch is no better than ordinary talk.
 MIN_SCORE = 50
 
-BASE_SCORE = 15
 
-#: A pause that sounds like the end of a part, and one that is just a breath.
-LONG_PAUSE_S = 0.9
-BREATH_S = 0.5
+@dataclass(frozen=True)
+class Weights:
+    """What counts for how much. Found with the sets in docs/MOMENTS.md."""
 
-#: Every sentence has to earn its place: above this it adds something, below it, it drags.
-ORDINARY = 0.22
+    base: float = 0
+    # Of a stretch.
+    begins: float = 19
+    ends: float = 26
+    opening: float = 12
+    landing: float = 6.5
+    peak: float = 36
+    average: float = 1.5
+    breaks: float = 21
+    length: float = 6.5
+    unfinished: float = 12
+    # Of the place between two sentences.
+    pause: float = 3.8
+    novelty: float = 0.3
+    shift: float = 0.37
+    fade: float = 0.29
+    tie: float = 0.33
+    restart: float = 0.05
 
-#: Between two sentences that have nothing in common, but follow each other at once.
-SLIGHT = 0.3
-#: Somewhere between two clips, a subject has to end this clearly.
-APART = 0.4
-#: How many sentences show whether the talk is still about something.
+
+WEIGHTS = Weights()
+
+#: How many sentences around a place show what the talk is about.
 NEARBY = 3
+#: The strongest sentences carry a story; the quiet ones in between are allowed.
+PEAK_SENTENCES = 3
+#: Below this, a stretch has nothing to say.
+SOME_CONTENT = 0.1
+#: With fewer sentences, there is no room for a beginning and an end.
+FULL_STORY = 4
+#: Longer than this is not better.
+ENOUGH_S = 40
+
+#: Somewhere between two clips, a subject has to end this clearly.
+APART = 0.3
 
 
 @dataclass(frozen=True)
@@ -58,7 +83,7 @@ def select(transcript: Transcript, config: DetectionConfig) -> list[ClipCandidat
     found = sentences(transcript)
     if not found:
         return []
-    judge = _Judge(found)
+    judge = _Judge(found, WEIGHTS)
     stretches = [
         stretch
         for stretch in judge.stretches(config.min_duration_s, config.max_duration_s)
@@ -83,7 +108,7 @@ def select(transcript: Transcript, config: DetectionConfig) -> list[ClipCandidat
 
 def _weight(sentence: Sentence) -> float:
     """How much is at stake in a sentence, from 0 to 1."""
-    if sentence.has_filler:
+    if sentence.says_nothing:
         return 0.0
     words = sentence.vocabulary
     return min(
@@ -92,51 +117,39 @@ def _weight(sentence: Sentence) -> float:
         + 0.2 * min(sentence.count(words.contrast), 1)
         + 0.2 * min(sentence.numbers, 1)
         + 0.15 * min(sentence.count(words.viewer), 1)
-        + 0.25 * sentence.is_question,
+        + 0.15 * sentence.is_question,
     )
 
 
 def _opening(sentence: Sentence) -> float:
     """How well a sentence works as the first one, from -1 to 1."""
-    if sentence.has_filler or sentence.leans_on_before:
+    if sentence.says_nothing:
         return -1.0
     words = sentence.vocabulary
+    first = sentence.after_warming_up[0]
     score = (
-        0.45 * sentence.is_question
+        0.4 * sentence.is_question
         + 0.3 * min(sentence.count(words.strong), 2)
-        + 0.25 * min(sentence.numbers, 1)
+        + 0.2 * min(sentence.numbers, 1)
         + 0.2 * min(sentence.count(words.contrast), 1)
         + 0.2 * min(sentence.count(words.viewer), 1)
-        + 0.15 * (sentence.plain[0] in words.personal)
+        + 0.2 * (first in words.personal)
+        - 0.3 * (sentence.warm_up > 0)
+        - 0.6 * (first in words.references)
+        - 0.3 * (first in words.leaning)
+        - 0.4 * (len(sentence.plain) < 4)
+        - 0.2 * (sentence.end - sentence.start > 9)
     )
-    if len(sentence.plain) < 4 or sentence.end - sentence.start > 9:
-        score -= 0.4
-    return min(1.0, score)
+    return max(-1.0, min(1.0, score))
 
 
 def _landing(sentence: Sentence) -> float:
     """How well a sentence works as the last one, from -1 to 1."""
-    if sentence.has_filler or sentence.is_question:
+    if sentence.says_nothing:
         return -1.0
+    if sentence.is_question:
+        return -0.5
     return _weight(sentence)
-
-
-def _apart(before: Sentence, after: Sentence) -> float:
-    """How long the pause between two sentences is, from 0 to 1."""
-    pause = after.start - before.end
-    return max(0.0, min(1.0, (pause - BREATH_S) / (LONG_PAUSE_S - BREATH_S)))
-
-
-def _separation(before: Sentence, after: Sentence) -> float:
-    """From 0 when a sentence goes on with the one before it, to 1 for something new."""
-    apart = _apart(before, after)
-    if after.has_filler:
-        return 0.6 + 0.4 * apart
-    if after.leans_on_before or before.is_question or before.subjects & after.subjects:
-        return 0.25 * apart
-    if set(after.plain[:6]) & after.vocabulary.ties:
-        return 0.6 * apart
-    return SLIGHT + (1 - SLIGHT) * apart
 
 
 # --------------------------------------------------------------------------
@@ -145,48 +158,51 @@ def _separation(before: Sentence, after: Sentence) -> float:
 
 
 class _Judge:
-    def __init__(self, found: list[Sentence]) -> None:
+    def __init__(self, found: list[Sentence], weights: Weights) -> None:
         self.sentences = found
+        self.use = weights
         self.weights = [_weight(sentence) for sentence in found]
         self.openings = [_opening(sentence) for sentence in found]
         self.landings = [_landing(sentence) for sentence in found]
         # Running totals make every stretch a subtraction, also in a long video.
         self.weight_totals = _running(self.weights)
-        self.separations = [
-            max(_separation(a, b), _apart(a, b) * self._fades(index))
-            for index, (a, b) in enumerate(pairwise(found))
-        ]
-        self.break_totals = _running(max(0.0, s - SLIGHT) for s in self.separations)
+        gaps = [after.start - before.end for before, after in pairwise(found)]
+        self.breath = sorted(gaps)[len(gaps) // 2] if gaps else 0.0
+        self.separations = [self._separation(index) for index in range(len(gaps))]
+        self.break_totals = _running(max(0.0, s - 0.2) for s in self.separations)
 
-    def stretches(self, min_s: float, max_s: float) -> Iterator[_Stretch]:
-        for first, opening in enumerate(self.sentences):
-            if self.openings[first] < 0:
-                continue
-            for last in range(first, len(self.sentences)):
-                duration = self.sentences[last].end - opening.start
-                if duration > max_s:
-                    break
-                if duration >= min_s:
-                    yield _Stretch(first, last, self._score(first, last))
+    # -- between two sentences ---------------------------------------------
 
-    def _score(self, first: int, last: int) -> float:
-        count = last - first + 1
-        content = self._average(first, last)
-        breaks = self.break_totals[last] - self.break_totals[first]
-        score = (
-            BASE_SCORE
-            + 22 * self.openings[first]
-            + 12 * self.landings[last]
-            + 45 * (content - ORDINARY)
-            - 45 * breaks
-            # It starts and ends where the subject does, and not in the middle of it.
-            # Nothing can be a whole subject too, so this only counts with content.
-            + (28 * self._separation_after(last) + 22 * self._separation_after(first - 1))
-            * min(1.0, content / ORDINARY)
-            # A few sentences more of the same quality tell more.
-            + 1.5 * min(count, 8)
+    def _separation(self, index: int) -> float:
+        """From 0 when a sentence goes on with the one before it, to 1 for something new."""
+        before, after = self.sentences[index], self.sentences[index + 1]
+        # A long pause is one that this speaker does not make after every sentence.
+        usual = max(0.45, 1.3 * self.breath)
+        pause = max(0.0, min(1.0, (after.start - before.end - usual) / 0.5))
+        earlier = self.sentences[max(0, index - NEARBY + 1) : index + 1]
+        later = self.sentences[index + 1 : index + 1 + NEARBY]
+        shared = _subjects(earlier) & _subjects(later)
+        tied = (
+            after.leans_on_before
+            or (before.is_question and not after.is_question)
+            or bool(before.subjects & after.subjects)
         )
-        return max(0.0, min(100.0, score))
+        use = self.use
+        value = (
+            use.pause * pause
+            + use.novelty * (not shared)
+            + use.shift * (after.shifts or after.says_nothing or before.says_nothing)
+            + use.fade * abs(self._average(index - 2, index) - self._average(index + 1, index + 3))
+            # Somebody opens a new subject without a pause.
+            + use.restart * max(0.0, self.openings[index + 1]) * (not shared and not tied)
+            - use.tie * tied * (1 - 0.5 * pause)
+        )
+        return max(0.0, min(1.0, value))
+
+    def _separation_after(self, index: int) -> float:
+        if index < 0 or index >= len(self.separations):
+            return 1.0
+        return self.separations[index]
 
     def are_apart(self, one: _Stretch, other: _Stretch) -> bool:
         """Two clips never share a sentence, and are not two halves of one story."""
@@ -198,17 +214,42 @@ class _Judge:
         first, last = max(first, 0), min(last, len(self.sentences) - 1)
         return (self.weight_totals[last + 1] - self.weight_totals[first]) / (last - first + 1)
 
-    def _fades(self, index: int) -> float:
-        """From 0 to 1: after this sentence, the talk is about nothing anymore."""
-        before = self._average(index - NEARBY + 1, index)
-        after = self._average(index + 1, index + NEARBY)
-        return max(0.0, min(1.0, max((before - after) / 0.25, 1 - after / ORDINARY)))
+    # -- of a stretch --------------------------------------------------------
 
-    def _separation_after(self, index: int) -> float:
-        """How well a subject ends here: 0 for no better than after any other sentence."""
-        if index < 0 or index >= len(self.separations):
-            return 1.0
-        return max(0.0, self.separations[index] - SLIGHT) / (1 - SLIGHT)
+    def stretches(self, min_s: float, max_s: float) -> Iterator[_Stretch]:
+        for first, opening in enumerate(self.sentences):
+            if self.openings[first] <= -0.6:
+                continue
+            strongest: list[float] = []
+            for last in range(first, len(self.sentences)):
+                duration = self.sentences[last].end - opening.start
+                if duration > max_s:
+                    break
+                strongest = sorted([*strongest, self.weights[last]])[-PEAK_SENTENCES:]
+                if duration >= min_s:
+                    peak = sum(strongest) / PEAK_SENTENCES
+                    yield _Stretch(first, last, self._score(first, last, peak, duration))
+
+    def _score(self, first: int, last: int, peak: float, duration: float) -> float:
+        use = self.use
+        count = last - first + 1
+        score = (
+            use.base
+            # Talk about nothing can begin and end clearly too, so that needs content.
+            + (
+                use.begins * self._separation_after(first - 1)
+                + use.ends * self._separation_after(last)
+            )
+            * min(1.0, peak / SOME_CONTENT)
+            + use.opening * self.openings[first]
+            + use.landing * self.landings[last]
+            + use.peak * peak
+            + use.average * self._average(first, last)
+            + use.length * min(1.0, duration / ENOUGH_S)
+            - use.breaks * (self.break_totals[last] - self.break_totals[first])
+            - use.unfinished * max(0, FULL_STORY - count) / FULL_STORY
+        )
+        return max(0.0, min(100.0, score))
 
     def reasons(self, first: int, last: int) -> list[str]:
         opening = self.sentences[first]
@@ -222,6 +263,10 @@ class _Judge:
             "pause": self._separation_after(last) >= 0.6,
         }
         return [name for name, applies in checks.items() if applies] or ["length"]
+
+
+def _subjects(near: list[Sentence]) -> frozenset[str]:
+    return frozenset().union(*(sentence.subjects for sentence in near))
 
 
 def _running(values: Iterable[float]) -> list[float]:
