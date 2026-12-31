@@ -85,6 +85,8 @@ class ClipSettings(BaseModel):
 class ExportSettings(BaseModel):
     ratio: Literal["9:16", "1:1", "16:9"] = "9:16"
     caption_style: str = "bold_pop"
+    #: Which pauses new clips lose: none, those above a second, or all.
+    pauses: Literal["keep", "long", "all"] = "keep"
     #: Integrated loudness target in LUFS. -14 is the de-facto platform standard.
     loudness_lufs: float = Field(default=-14.0, ge=-30, le=-8)
     #: Use h264_nvenc when the hardware supports it. Falls back to libx264.

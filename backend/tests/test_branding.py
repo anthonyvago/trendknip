@@ -20,7 +20,8 @@ from media_files import frame_at, make_video
 from trendknip import app as app_module
 from trendknip import config, logo, paths
 from trendknip.config import ExportSettings
-from trendknip.db.models import Clip, ClipEdit, TitleCard
+from trendknip.db import store
+from trendknip.db.models import Clip, ClipEdit, Job, Source, TitleCard, new_id
 from trendknip.jobs.exports import branding_for, fingerprint
 from trendknip.pipeline import captions, encoders, export
 from trendknip.pipeline.brand_layout import (
@@ -35,6 +36,7 @@ from trendknip.pipeline.branding import Branding, Logo
 from trendknip.pipeline.caption_layout import Box, font_metrics, lay_out
 from trendknip.pipeline.framing import RATIOS
 from trendknip.pipeline.reframe.croppath import centre_crop
+from trendknip.pipeline.timeline import Cut, Timeline
 from trendknip.pipeline.transcript import Word
 
 CASES = json.loads((Path(__file__).parent / "data/brand_cases.json").read_text("utf-8"))
@@ -247,7 +249,14 @@ class TestPlace:
 
 @pytest.mark.slow
 class TestPicture:
-    def render(self, folder: Path, branding: Branding, ratio: str, duration_s: float = 1) -> Path:
+    def render(
+        self,
+        folder: Path,
+        branding: Branding,
+        ratio: str,
+        duration_s: float = 1,
+        timeline: Timeline | None = None,
+    ) -> Path:
         source = make_video(
             folder / "grey.mp4", size="640x360", duration_s=duration_s, video="color=0x505050"
         )
@@ -257,8 +266,7 @@ class TestPicture:
                 source=source,
                 directory=folder,
                 name="clip",
-                start_s=0,
-                end_s=duration_s,
+                timeline=timeline or Timeline(0, duration_s),
                 crop_path=centre_crop(
                     640,
                     360,
@@ -324,6 +332,13 @@ class TestPicture:
         assert (frame_at(file, 0.5) > 200).any()
         assert not (frame_at(file, 1.5) > 200).any()
 
+    def test_the_title_counts_without_the_removed_pauses(self, tmp_path: Path) -> None:
+        """A second of title, over a cut from 0.5 to 1.5 seconds of the video."""
+        timeline = Timeline(0, 3, [Cut(0.5, 1.5)])
+        file = self.render(tmp_path, Branding(None, "Titel", 1.0), "9:16", 3, timeline)
+        assert (frame_at(file, 0.9) > 200).any()
+        assert not (frame_at(file, 1.1) > 200).any()
+
 
 class TestChoices:
     CLIP = Clip(id="c", job_id="j", start_s=0, end_s=5, title="Titel van de clip")
@@ -373,6 +388,23 @@ class TestChoices:
             marks.add(self.mark(replace(edit, title_card=card), settings))
         marks.add(self.mark(replace(edit, logo=False), settings))
         assert len(marks) == 9
+
+    def test_pauses_and_branding_both_count(self, settings: config.Settings) -> None:
+        plain = ClipEdit("c", logo=False)
+        title = replace(plain, title_card=TitleCard("always"))
+        edits = (plain, title, replace(plain, pauses="all"), replace(title, pauses="all"))
+        assert len({self.mark(edit, settings) for edit in edits}) == 4
+
+    def test_both_are_saved(self, client: TestClient, tmp_path: Path) -> None:
+        source = store.create_source(Source(id=new_id(), type="upload", path="a.mp4"))
+        job = store.create_job(Job(id=new_id(), source_id=source.id, status="done"))
+        store.replace_clips(job.id, [replace(self.CLIP, id="both", job_id=job.id)])
+        card = {"show": "start", "text": "Eigen"}
+        for sent in ({"title_card": card}, {"logo": False}, {"pauses": "long"}):
+            assert client.patch("/api/clips/both", json=sent).status_code == 200
+        shown = client.get("/api/clips/both").json()
+        assert (shown["title_card"], shown["logo"], shown["pauses"]) == (card, False, "long")
+        assert client.patch("/api/clips/both", json={"logo": None}).json()["logo"] is None
 
     def test_exports_from_before_this_existed_stay_current(self) -> None:
         # Made by the version before, for exactly this clip.

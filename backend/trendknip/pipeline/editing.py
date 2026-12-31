@@ -38,7 +38,7 @@ def edit_for(clip: Clip, job: Job | None) -> ClipEdit:
     export = job.settings.get("export", {}) if job else {}
     return ClipEdit(
         clip_id=clip.id,
-        **{key: export[key] for key in ("caption_style", "ratio") if key in export},
+        **{key: export[key] for key in ("caption_style", "ratio", "pauses") if key in export},
     )
 
 
@@ -78,6 +78,12 @@ def clean_word_edits(edits: dict[int, str], transcript: Transcript) -> dict[int,
         if text != transcript.words[index].text.strip():
             cleaned[index] = text
     return cleaned
+
+
+def clean_kept_pauses(kept: list[int], transcript: Transcript) -> list[int]:
+    if any(not 0 < index < len(transcript.words) for index in kept):
+        raise BadRange("There is no pause before one of these words.")
+    return sorted(set(kept))
 
 
 def caption_words(transcript: Transcript, clip: Clip, edits: dict[int, str]) -> list[Word]:

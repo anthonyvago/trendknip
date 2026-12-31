@@ -28,6 +28,7 @@ from .migrations import (
     exports,
     links,
     original_cut,
+    pauses,
     publish,
     rights,
 )
@@ -46,6 +47,7 @@ MIGRATIONS: list[str] = [
     publish.SQL,
     original_cut.SQL,
     links.SQL,
+    pauses.SQL,
     branding.SQL,
 ]
 

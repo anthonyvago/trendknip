@@ -2,7 +2,8 @@
 comparison with the preview (frontend/e2e/branding.spec.ts).
 
 Reads JSON from stdin: the fields of ``caption_frame.py``, with ``logo`` (``file``, ``size``,
-``margin``, ``corner``, ``opacity``) and ``title``. Writes a PNG to stdout.
+``margin``, ``corner``, ``opacity``), ``title``, ``title_s``, and ``cuts``. The words are in the
+time of the source and ``time`` in that of the clip. Writes a PNG to stdout.
 """
 
 from __future__ import annotations
@@ -17,13 +18,26 @@ from pathlib import Path
 from trendknip.pipeline import captions
 from trendknip.pipeline.brand_layout import LogoLook
 from trendknip.pipeline.branding import Branding, Logo, filters
+from trendknip.pipeline.export import ExportRequest
+from trendknip.pipeline.reframe.croppath import CropPath
+from trendknip.pipeline.timeline import Cut, Timeline
 from trendknip.pipeline.transcript import Word
 
 
 def main() -> None:
     spec = json.load(sys.stdin)
     frame = spec["width"], spec["height"]
-    words = [Word(**word) for word in spec["words"]]
+    cuts = [Cut(**cut) for cut in spec["cuts"]]
+    request = ExportRequest(
+        source=Path(),
+        directory=Path(),
+        name="",
+        timeline=Timeline(0, 60, cuts),
+        crop_path=CropPath(16, 9, []),
+        words=[Word(**word) for word in spec["words"]],
+        style=captions.get_style(spec["style"]),
+    )
+    words = request.captions
     style = captions.get_style(spec["style"])
     logo = None
     if wanted := spec["logo"]:
@@ -35,7 +49,7 @@ def main() -> None:
         folder = Path(name)
         fonts = captions.stage_fonts(folder)
         brand = filters(
-            Branding(logo, spec["title"], None),
+            Branding(logo, spec["title"], spec["title_s"]),
             words,
             style,
             frame=frame,

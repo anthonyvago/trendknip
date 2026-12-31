@@ -1,6 +1,6 @@
 /**
  * Places the logo and the title by the same rules as `pipeline/brand_layout.py` in the
- * export (SPECIFICATION.md, 8.4). The rules are in docs/API.md; change the three
+ * export (SPECIFICATION.md, 8.5). The rules are in docs/API.md; change the three
  * together. `backend/tests/data/brand_cases.json` holds both to the same answers.
  */
 import type { CaptionStyle } from '../../../api/clips'

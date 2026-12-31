@@ -23,7 +23,7 @@ from ..config import ExportSettings, Settings
 from ..config import load as load_settings
 from ..db import store
 from ..db.models import Clip, ClipEdit, Export, Source, new_id
-from ..pipeline import editing, export, ffmpeg, filenames
+from ..pipeline import editing, export, ffmpeg, filenames, pauses
 from ..pipeline.branding import TITLE_START_S, Branding, Logo, LogoLook
 from ..pipeline.captions import CaptionStyle, get_style
 from ..pipeline.framing import crop_path_for, framing_used
@@ -252,8 +252,7 @@ def _render(task: ExportTask, work_dir: Path) -> Export:
             source=Path(source.path),
             directory=_directory(order.settings),
             name=_name(order),
-            start_s=clip.start_s,
-            end_s=clip.end_s,
+            timeline=pauses.timeline_of(clip, edit),
             crop_path=crop_path,
             words=editing.caption_words(transcript, clip, edit.word_edits),
             style=order.style,
@@ -340,7 +339,11 @@ def fingerprint(
         "loudness": float(loudness_lufs),
         "framing": asdict(edit.framing) if edit.framing.mode == "manual" else edit.framing.mode,
     }
-    # Only when there is one, so that exports from before this existed stay current.
+    # Left out otherwise, so exports from before this choice stay current.
+    if edit.pauses != "keep":
+        kept = [word for word in edit.kept_pauses if clip.start_word < word <= clip.end_word]
+        look["pauses"] = [pauses.VERSION, edit.pauses, kept]
+    # Only when there is one, so that exports from before there were logos stay current.
     if branding.logo:
         picture = branding.logo
         look["logo"] = {"id": picture.id, "opacity": picture.opacity, **asdict(picture.look)}

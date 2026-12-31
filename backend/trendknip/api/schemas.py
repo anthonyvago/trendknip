@@ -14,6 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from ..db import models, rights_store, store
 from ..jobs.exports import ExportTask, is_current
 from ..pipeline import editing
+from ..pipeline.pauses import timeline_of
 
 
 class PathIn(BaseModel):
@@ -119,6 +120,15 @@ class ExportTaskOut(BaseModel):
 Ratio = Literal["9:16", "1:1", "16:9"]
 
 
+class PauseOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    word: int
+    start_s: float
+    end_s: float
+    long: bool
+
+
 class FramingModel(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -156,6 +166,8 @@ class ClipOut(BaseModel):
     logo: bool | None
     title_card: TitleCardModel
     word_edits: dict[int, str]
+    pauses: models.PauseMode
+    kept_pauses: list[int]
     exports: list[ExportOut]
 
     @classmethod
@@ -168,7 +180,7 @@ class ClipOut(BaseModel):
             rank=clip.rank,
             start_s=clip.start_s,
             end_s=clip.end_s,
-            duration_s=clip.duration_s,
+            duration_s=timeline_of(clip, edit).duration_s,
             start_word=clip.start_word,
             end_word=clip.end_word,
             title=clip.title,
@@ -184,6 +196,8 @@ class ClipOut(BaseModel):
             logo=edit.logo,
             title_card=TitleCardModel.model_validate(edit.title_card),
             word_edits=edit.word_edits,
+            pauses=edit.pauses,
+            kept_pauses=edit.kept_pauses,
             exports=[
                 ExportOut.of(export, is_current=is_current(export, clip, edit))
                 for export in exports
@@ -211,6 +225,8 @@ class ClipPatchIn(BaseModel):
     logo: bool | None = None
     title_card: TitleCardModel | None = None
     word_edits: dict[int, Annotated[str, Field(max_length=200)]] | None = None
+    pauses: models.PauseMode | None = None
+    kept_pauses: list[int] | None = None
 
 
 class StorageOut(BaseModel):

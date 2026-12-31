@@ -4,6 +4,7 @@ import type { TranscriptWord } from '../../api/clips'
 import { formatDuration } from '../../app/format'
 import { useI18n } from '../../i18n'
 import type { Playback } from './playback'
+import { lengthOf, type Cut } from './clipTime'
 import { moveEdge, nearestWord, type Range } from './words'
 
 /** Room on both sides, so a clip can also be made longer. */
@@ -20,6 +21,7 @@ export function Timeline({
   start,
   end,
   duration,
+  cutsIn,
   onTrim,
 }: {
   playback: Playback
@@ -29,6 +31,8 @@ export function Timeline({
   end: number
   /** Of the whole video. */
   duration: number
+  /** The pauses that disappear from the clip with this range. */
+  cutsIn: (range: Range) => readonly Cut[]
   onTrim: (range: Range) => void
 }) {
   const { t } = useI18n()
@@ -42,6 +46,7 @@ export function Timeline({
     start: draft?.edge === 'start' ? draft.word.start : start,
     end: draft?.edge === 'end' ? draft.word.end : end,
   }
+  const cuts = cutsIn(draft ? moveEdge(range, draft.edge, draft.word.index) : range)
   const percent = (time: number) => `${Math.min(100, Math.max(0, ((time - from) / span) * 100))}%`
 
   useEffect(() => {
@@ -115,6 +120,17 @@ export function Timeline({
           className="absolute inset-y-0 border-y-2 border-accent bg-accent/15"
           style={{ left: percent(shown.start), right: `calc(100% - ${percent(shown.end)})` }}
         />
+        {cuts.map((cut) => (
+          <div
+            key={cut.start_s}
+            data-pause=""
+            className="absolute inset-y-0.5 bg-surface bg-[repeating-linear-gradient(135deg,var(--color-line)_0_2px,transparent_2px_6px)]"
+            style={{
+              left: percent(cut.start_s),
+              width: `calc(${percent(cut.end_s)} - ${percent(cut.start_s)})`,
+            }}
+          />
+        ))}
         <Speech words={words} from={from} span={span} />
         <div
           ref={playhead}
@@ -145,7 +161,7 @@ export function Timeline({
       </div>
       <p className="flex justify-between text-xs text-muted tabular-nums">
         <span>{formatDuration(shown.start)}</span>
-        <span>{t('editor.trim.length', { length: formatDuration(shown.end - shown.start) })}</span>
+        <span>{t('editor.trim.length', { length: formatDuration(lengthOf({ ...shown, cuts })) })}</span>
         <span>{formatDuration(shown.end)}</span>
       </p>
     </div>

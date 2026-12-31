@@ -15,6 +15,7 @@ import { CaptionOverlay } from './captions/CaptionOverlay'
 import { captionAt, groupWords, type Frame, type TimedWord } from './captions/layout'
 import { cropAt, dragFraming, RATIOS, roomToMove, type Crop } from './framing'
 import { usePlayback, type Playback } from './playback'
+import { toClip, type Timeline } from './clipTime'
 
 /** Behind audio without a picture, the same as in the export. */
 export const EMPTY_PICTURE = '#14161a'
@@ -39,8 +40,8 @@ export function Player({
   source,
   hasVideo,
   clip,
-  start,
   cropPath,
+  timeline,
   words,
   style,
   onFraming,
@@ -52,9 +53,9 @@ export function Player({
   source: Frame
   hasVideo: boolean
   clip: Pick<Clip, 'framing' | 'ratio' | 'caption_position' | 'logo' | 'title_card' | 'title'>
-  /** Where the clip begins in the video. */
-  start: number
   cropPath: PlacedCropPath | undefined
+  timeline: Timeline
+  /** In the time of the clip. */
   words: readonly TimedWord[]
   style: CaptionStyle | undefined
   onFraming: (framing: Framing) => void
@@ -151,7 +152,7 @@ export function Player({
           <LiveBranding
             playback={playback}
             clip={clip}
-            start={start}
+            timeline={timeline}
             words={words}
             style={style}
             frame={frame}
@@ -160,6 +161,7 @@ export function Player({
         {style && (
           <LiveCaption
             playback={playback}
+            timeline={timeline}
             words={words}
             style={style}
             position={clip.caption_position}
@@ -231,25 +233,25 @@ function useDrag(
 function LiveBranding({
   playback,
   clip,
-  start,
+  timeline,
   words,
   style,
   frame,
 }: {
   playback: Playback
   clip: Pick<Clip, 'caption_position' | 'logo' | 'title_card' | 'title'>
-  start: number
+  timeline: Timeline
   words: readonly TimedWord[]
   style: CaptionStyle
   frame: Frame
 }) {
   const branding = useBranding(clip)
   // Only drawn again when the title of the start appears or goes.
-  usePlayback(playback, ({ time }) => time - start < TITLE_START_S)
+  usePlayback(playback, (state) => toClip(timeline, state.time) < TITLE_START_S)
   return (
     <BrandingOverlay
       branding={branding}
-      time={playback.time - start}
+      time={toClip(timeline, playback.time)}
       words={words}
       style={style}
       position={clip.caption_position}
@@ -261,12 +263,14 @@ function LiveBranding({
 
 function LiveCaption({
   playback,
+  timeline,
   words,
   style,
   position,
   frame,
 }: {
   playback: Playback
+  timeline: Timeline
   words: readonly TimedWord[]
   style: CaptionStyle
   position: number | null
@@ -274,17 +278,19 @@ function LiveCaption({
 }) {
   const groups = useMemo(() => groupWords(words, style.words_per_line), [words, style])
   // Only the karaoke animation changes with every frame, the others per word.
-  usePlayback(playback, ({ time }) => {
+  usePlayback(playback, (state) => {
+    const time = toClip(timeline, state.time)
     const caption = captionAt(groups, time)
     if (!caption) return ''
     return style.animation === 'karaoke' ? time : `${caption.group[0]!.index} ${caption.active}`
   })
-  const caption = captionAt(groups, playback.time)
+  const time = toClip(timeline, playback.time)
+  const caption = captionAt(groups, time)
   if (!caption) return null
   return (
     <CaptionOverlay
       caption={caption}
-      time={playback.time}
+      time={time}
       style={style}
       position={position}
       frame={frame}

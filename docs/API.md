@@ -26,7 +26,7 @@ interface Settings {
   providers: Record<string, { model: string; base_url: string | null }>
   whisper: { model: string; language: string; use_gpu: boolean; compute_type: string }
   clips: { min_duration_s: number; max_duration_s: number; max_clips: number; extra_instructions: string }
-  export: { ratio: Ratio; caption_style: string; loudness_lufs: number; prefer_hardware_encoder: boolean
+  export: { ratio: Ratio; caption_style: string; pauses: PauseStrength; loudness_lufs: number; prefer_hardware_encoder: boolean
             crf: number; write_srt: boolean; directory: string | null; filename_pattern: string }
   branding: { logo: { id: string; width: number; height: number } | null   // read only, see "Your own look"
             logo_default: boolean; logo_size: number; logo_margin: number; logo_opacity: number
@@ -74,10 +74,13 @@ interface Clip { id: string; job_id: string; rank: number; start_s: number; end_
   status: 'candidate' | 'kept' | 'discarded' | 'exported'; provider: string
   caption_style: string; caption_position: number | null   // distance from the bottom, 0..1; null = style default
   ratio: Ratio; framing: Framing; word_edits: Record<string, string>   // word index -> corrected text
+  pauses: PauseStrength; kept_pauses: number[]   // pauses that stay, by the index of the word after each
   logo: boolean | null      // null follows settings.branding.logo_default
-  title_card: { show: 'never' | 'start' | 'always'; text: string | null }   // start: 4 seconds. null: the title of the clip
+  title_card: { show: 'never' | 'start' | 'always'; text: string | null }   // start: the first 4 seconds of the clip, without the pauses that are cut out. null: the title of the clip
   exports: Export[] }
 type Ratio = '9:16' | '1:1' | '16:9'
+type PauseStrength = 'keep' | 'long' | 'all'
+interface Pause { word: number; start_s: number; end_s: number; long: boolean }   // word: index of the word after it
 interface Framing { mode: 'auto' | 'center' | 'manual' | 'fit'; x: number; y: number }   // x, y: 0..1, manual only
 
 interface TranscriptWord { index: number; text: string; original: string; start: number; end: number }
@@ -104,6 +107,16 @@ interface CaptionStyle { id: string; name: string; builtin: boolean; font: 'Anto
   box: { color: string; opacity: number } | null
   css_font_scale: number }  // read only: CSS font-size = size * frame height * css_font_scale, matches libass
 ```
+
+`start_s`, `end_s`, the words, the crop path, and the pauses are in the time of the source. `duration_s` is the length of the exported clip, so without the pauses that are cut out.
+
+How pauses are cut out, in the preview and in the export:
+
+- `GET /jobs/{id}/pauses` has every pause in the video. `start_s` to `end_s` is what disappears: the breath around the words is already left out. `long` means that the whole silence lasts a second or more. Two pauses with the same `word` have a sound in between and are one choice.
+- A clip loses the pauses with `start_word < word <= end_word` that are `long`, or all of them with `all`, except those in `kept_pauses`.
+- **From source to clip:** the time since `start_s`, minus everything cut out before that moment. A moment inside a cut gives the place of the cut. **From clip to source:** the other way around; at a cut, the first moment after it.
+- Captions use the time of the clip everywhere, also for grouping. So a caption can run on across a pause that is gone.
+- The code is in `pipeline/timeline.py` and `pipeline/pauses.py` in the backend, and `features/editor/clipTime.ts` and `pauses.ts` in the interface. `backend/tests/data/timeline.json` tests both sides.
 
 How captions are drawn, in the preview and in the export (`H` is the frame height):
 
@@ -134,8 +147,9 @@ How captions are drawn, in the preview and in the export (`H` is the frame heigh
 | `GET /jobs/{id}/media` → `{video_url \| null, progress \| null}` | Signed path for the player. Not every webview plays mkv, webm, HEVC, or 10-bit video, so those get a copy in H.264 of at most 720p. `video_url` is null while it is being made: ask again. Because of that copy, place the crop with fractions of `source_width` and `source_height`. `404 media_missing` |
 | `/media/source/{id}`, `/media/thumbnail/{id}` | Signed. The id of a job or a source. Supports ranges. `404 media_missing`, `409 not_ready` while a playable copy is being made |
 | `GET /clips/{id}` | |
-| `PATCH /clips/{id}` | Any of `start_word`+`end_word`, `start_s`+`end_s`, `title`, `status`, `caption_style`, `caption_position`, `ratio`, `framing`, `logo`, `title_card`, `word_edits` (replaces all edits; an empty text leaves the word out of the captions). An empty `title` keeps the earlier one. `end_word` is the last word of the clip. Times snap to words. A clip that is trimmed back to the words the analysis chose gets its original cut again. `status` cannot be set to `exported`: an export does that, unless the clip or its status changed in the meantime. `422 bad_range`, `422 unknown_style` |
+| `PATCH /clips/{id}` | Any of `start_word`+`end_word`, `start_s`+`end_s`, `title`, `status`, `caption_style`, `caption_position`, `ratio`, `framing`, `logo`, `title_card`, `pauses`, `kept_pauses` (replaces the list), `word_edits` (replaces all edits; an empty text leaves the word out of the captions). An empty `title` keeps the earlier one. `end_word` is the last word of the clip. Times snap to words. A clip that is trimmed back to the words the analysis chose gets its original cut again. `status` cannot be set to `exported`: an export does that, unless the clip or its status changed in the meantime. `422 bad_range`, `422 unknown_style` |
 | `GET /clips/{id}/words?context_s=30` → `TranscriptWord[]` | Words of the clip plus context on both sides, for trimming |
+| `GET /jobs/{id}/pauses` → `Pause[]` | Every pause in the video that can be cut out |
 | `GET /clips/{id}/crop-path` → `CropPath` | For the saved range, ratio, and framing. The first time takes a few seconds with `auto`. `409 media_missing` |
 | `POST /clips/{id}/export` → `202 ExportTask` | Renders the clip as it is saved now, in the background, one at a time. Asking again while the same export waits gives the same task. `409 media_missing`, `422 unknown_style` |
 | `GET /exports/tasks`, `POST /exports/tasks/{id}/cancel` | Poll while a task is active |

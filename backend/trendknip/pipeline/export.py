@@ -12,7 +12,7 @@ import logging
 import shutil
 import tempfile
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from .. import files
@@ -22,7 +22,8 @@ from . import branding, captions, colour, encoders, ffmpeg, filenames, loudness
 from .captions import CaptionStyle
 from .encoders import Encoder
 from .framing import RATIOS
-from .reframe.croppath import CropPath, fit_expression, position_expression
+from .reframe.croppath import CropPath, fit_expression, position_expression, step_expression
+from .timeline import Timeline
 from .transcript import Word
 
 log = logging.getLogger(__name__)
@@ -47,7 +48,10 @@ FRAME_RATES = {
 
 #: Free space to insist on, per second of clip: the highest bit rate of the picture, the
 #: sound, and the uncompressed sound in the work folder.
-BYTES_PER_SECOND = encoders.MAX_BITS_PER_SECOND // 8 + 300_000
+BYTES_PER_SECOND = encoders.MAX_BITS_PER_SECOND // 8 + 1_100_000
+
+#: How much finer than the frame rate the picture is cut.
+FINER = 4
 
 #: Share of the progress bar for the sound, which goes first.
 AUDIO_SHARE = 0.05
@@ -70,9 +74,10 @@ class ExportRequest:
     directory: Path
     #: File name without extension. Made safe and unique when the file is placed.
     name: str
-    start_s: float
-    end_s: float
-    #: Without segments the clip gets a plain background.
+    #: Which part of the source, without the pauses that are cut out.
+    timeline: Timeline
+    #: Counts the time of the source from the start of the clip, cuts included. Without
+    #: segments the clip gets a plain background.
     crop_path: CropPath
     words: list[Word]
     style: CaptionStyle
@@ -82,7 +87,13 @@ class ExportRequest:
 
     @property
     def duration_s(self) -> float:
-        return self.end_s - self.start_s
+        return self.timeline.duration_s
+
+    @property
+    def captions(self) -> list[Word]:
+        """The words in the time of the clip."""
+        to_clip = self.timeline.to_clip
+        return [replace(w, start=to_clip(w.start), end=to_clip(w.end)) for w in self.words]
 
 
 # --------------------------------------------------------------------------
@@ -126,10 +137,34 @@ def build_video_graph(
 
     # Only now a constant frame rate: the crop needs the timestamps of the source. The
     # last frame is held in case the picture stops before the sound.
-    final = f"[scene]fps={frame_rate}:start_time=0,tpad=stop=-1:stop_mode=clone,setsar=1{brand}"
+    tighten = f"{_without_cuts(request.timeline, frame_rate)}," if request.timeline.cuts else ""
+    steady = f"fps={frame_rate}:start_time=0,tpad=stop=-1:stop_mode=clone,setsar=1"
+    final = f"[scene]{tighten}{steady}{brand}"
     if subtitles:
         final += f",ass=filename={subtitles}:fontsdir={fonts}"
     return ";\n".join([*parts, f"{final}[vout]"])
+
+
+def _without_cuts(timeline: Timeline, frame_rate: str) -> str:
+    """Drop the frames in the cuts and close the gaps.
+
+    After the crop, which keeps following the time of the source: at a join the window
+    is where it belongs for the next frame, without a pan.
+    """
+    kept: list[tuple[float, float]] = [(0.0, 1.0)]
+    removed: list[tuple[float, float]] = [(0.0, 0.0)]
+    total = 0.0
+    for cut in timeline.cuts:
+        total += cut.duration_s
+        end_s = cut.end_s - timeline.start_s
+        kept += [(cut.start_s - timeline.start_s, 0.0), (end_s, 1.0)]
+        removed.append((end_s, total))
+    return (
+        # More frames than needed, by repeating them. Otherwise a join is up to a frame
+        # off, or shows the last frame before the cut when the source has few frames.
+        f"fps={FINER}*{frame_rate}:start_time=0,select='{step_expression(kept)}',"
+        f"setpts='(T-{step_expression(removed, variable='T')})/TB'"
+    )
 
 
 def _crop(path: CropPath, width: int, height: int) -> str:
@@ -197,9 +232,7 @@ def export_clip(
         video = _render(request, work_dir, settings, on_progress, cancelled)
         subtitles = None
         if settings.write_srt and request.words:
-            subtitles = captions.write_srt(
-                work_dir / "clip.srt", request.words, time_offset_s=request.start_s
-            )
+            subtitles = captions.write_srt(work_dir / "clip.srt", request.captions)
         return _place(video, subtitles, request)
     except ffmpeg.FFmpegError as exc:
         raise ExportError("disk_full" if exc.disk_full else "ffmpeg_failed", str(exc)) from exc
@@ -243,8 +276,7 @@ def _render(
         request.source,
         work_dir / "sound.wav",
         audio_index=info.audio_index,
-        start_s=request.start_s,
-        duration_s=request.duration_s,
+        timeline=request.timeline,
         target_lufs=settings.loudness_lufs,
         cancelled=cancelled,
     )
@@ -253,17 +285,16 @@ def _render(
     if request.words:
         subtitles = captions.write_ass(
             work_dir / "captions.ass",
-            request.words,
+            request.captions,
             request.style,
             width=width,
             height=height,
-            time_offset_s=request.start_s,
             position=request.caption_position,
         ).name
     fonts = captions.stage_fonts(work_dir)
     brand = branding.filters(
         request.branding,
-        request.words,
+        request.captions,
         request.style,
         frame=(width, height),
         position=request.caption_position,
@@ -286,10 +317,12 @@ def _render(
     result = work_dir / "clip.mp4"
 
     def encode(encoder: Encoder) -> None:
+        timeline = request.timeline
+        start, source_length = f"{timeline.start_s:.4f}", timeline.end_s - timeline.start_s
         length = f"{request.duration_s:.4f}"
         ffmpeg.run(
             [
-                *("-ss", f"{request.start_s:.4f}", "-t", length, "-i", str(request.source)),
+                *("-ss", start, "-t", f"{source_length:.4f}", "-i", str(request.source)),
                 *("-i", str(sound)),
                 *ffmpeg.graph_args(graph, work_dir / "graph.txt"),
                 *("-map", "[vout]", "-map", "1:a", "-t", length),

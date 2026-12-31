@@ -31,7 +31,7 @@ class Safe:
 
 
 #: Where Shorts, Reels, and TikTok put their own buttons and texts over an upright video
-#: (SPECIFICATION.md, 8.4). Other shapes are not shown under buttons.
+#: (SPECIFICATION.md, 8.5). Other shapes are not shown under buttons.
 UPRIGHT = Safe(top=0.15, bottom=0.35, left=0.06, right=0.18)
 PLAIN = Safe(top=0.0, bottom=0.0, left=0.0, right=0.0)
 

@@ -22,6 +22,8 @@ export const makeClip = (id: string, fields: Partial<Clip> = {}): Clip => ({
   logo: null,
   title_card: { show: 'never', text: null },
   word_edits: {},
+  pauses: 'keep',
+  kept_pauses: [],
   exports: [],
   ...fields,
 })

@@ -150,6 +150,17 @@ Updated with every phase. The build plan is in [SPECIFICATION.md, chapter 14](..
 
 **Not tested:** a real YouTube link, most other websites, and a real release with the key of the owner.
 
+## After phase 7: removing pauses
+
+**Done**
+
+- Removing long pauses or all pauses from a clip, with exceptions, and a default for new clips (specification 8.4)
+- Preview, captions, `.srt`, framing, loudness, and length all follow the shorter clip
+
+**Tested on Linux:** picture and sound at every join in rendered files, with fixed and variable frame rates, and a real spoken video that is transcribed again after the export.
+
+**Not tested:** macOS and Windows, and how smoothly the preview jumps in their webviews. Nobody has judged yet with real recordings whether the chosen lengths sound natural.
+
 ## After version 0.1: your own look
 
 **Done**
@@ -172,6 +183,7 @@ Updated with every phase. The build plan is in [SPECIFICATION.md, chapter 14](..
 
 - [ ] Go through all of the [test plan](TESTPLAN.md) on both computers. It includes these points, which need your accounts or your judgement:
   - process a Dutch video of your own, and judge the transcript, the clips, and the framing
+  - remove the pauses from a clip of your own, and judge whether it sounds natural
   - make a YouTube key, watch for a few days whether the feed updates itself, and try the player
   - fetch a YouTube video of your own, or use **Choose file** if YouTube refuses
   - connect a Postiz account, send a draft, and then post something only you can see. Check the price of Postiz first.
