@@ -351,33 +351,57 @@ class _Position:
 
 
 def read_frames(
-    video: Path, *, start_s: float, end_s: float, fps: float, width: int, height: int
+    video: Path,
+    *,
+    start_s: float,
+    end_s: float,
+    fps: float,
+    width: int,
+    height: int,
+    also: str | None = None,
+    messages: Callable[[str], object] | None = None,
 ) -> Generator[tuple[float, np.ndarray]]:
     """Yield ``(seconds since start_s, RGB image)``, scaled to ``width`` x ``height``.
 
     Uses the same seeking, rotation, and timing as the export, so what is measured
     here lines up with what is rendered later. Also for a variable frame rate.
+
+    ``also`` are filters for a second look at every frame, without decoding it again. What
+    they report goes to ``messages`` after the last image.
     """
+    # round=up shows at each moment the frame that is on screen then.
+    images = f"fps={fps}:start_time=0:round=up,scale={width}:{height},format=rgb24"
+    if also is None:
+        outputs = ["-map", MAIN_PICTURE, "-vf", images, "-f", "rawvideo", "pipe:1"]
+    else:
+        graph = f"[{MAIN_PICTURE}]split[a][b];[a]{images}[images];[b]{also}[also]"
+        outputs = ["-filter_complex", graph, "-map", "[images]", "-f", "rawvideo", "pipe:1"]
+        outputs += ["-map", "[also]", "-f", "null", "-"]
     command = [
         ffmpeg_path(),
-        *("-hide_banner", "-nostdin", "-loglevel", "error"),
+        *("-hide_banner", "-nostdin", "-nostats", "-y"),
+        *("-loglevel", "error" if also is None else "info"),
         *("-ss", f"{start_s:.4f}", "-t", f"{end_s - start_s:.4f}", "-i", str(video)),
-        *("-map", MAIN_PICTURE),
-        # round=up shows at each moment the frame that is on screen then.
-        *("-vf", f"fps={fps}:start_time=0:round=up,scale={width}:{height},format=rgb24"),
-        *("-f", "rawvideo", "pipe:1"),
+        *outputs,
     ]
     size = width * height * 3
-    proc = subprocess.Popen(
-        command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL
-    )
-    assert proc.stdout is not None
-    try:
-        index = 0
-        while len(data := proc.stdout.read(size)) == size:
-            yield index / fps, np.frombuffer(data, dtype=np.uint8).reshape(height, width, 3)
-            index += 1
-    finally:
-        proc.kill()
-        proc.wait()
-        proc.stdout.close()
+    # A file for the messages: a pipe that nobody reads would block ffmpeg when full.
+    with tempfile.TemporaryFile() as log_file:
+        proc = subprocess.Popen(
+            command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=log_file
+        )
+        assert proc.stdout is not None
+        try:
+            index = 0
+            while len(data := proc.stdout.read(size)) == size:
+                yield index / fps, np.frombuffer(data, dtype=np.uint8).reshape(height, width, 3)
+                index += 1
+            if messages:
+                proc.wait()
+        finally:
+            proc.kill()
+            proc.wait()
+            proc.stdout.close()
+        if messages:
+            log_file.seek(0)
+            messages(log_file.read().decode("utf-8", errors="replace"))

@@ -2,7 +2,19 @@
 
 A clip needs an opening that makes people stay, one subject, and an ending that is worth it. This document describes the fixed set of texts we measure that with. The texts are in `backend/tests/moments/` and run in CI. Nobody can promise that a clip does well: this measures whether it is cut well.
 
-**Real videos will score lower than the numbers below.** We made nearly all of these texts ourselves, and by now the choices have been adjusted to all of them.
+**Real videos score much lower than the numbers for our own texts**, see [On real recordings](#on-real-recordings). We made nearly all of these texts ourselves, and by now the choices have been adjusted to all of them.
+
+## On real recordings
+
+In December 2026 we tested 12 real recordings with a free licence, 141 minutes, without AI. One judge marked the good moments before seeing the clips `[inference]`.
+
+| Measure | Our own texts | Real recordings |
+|---|---|---|
+| Right as they were | 74% | **14%** (12 of 85) |
+| Opens well | 86% | 20% (17 of 85) |
+| Ends on the point | 86% | 27% (23 of 85) |
+
+Another 12 clips were usable after moving an edge. About 17 variants of the rules did not make it better, so we stopped adjusting them. Rules cannot hear what a talk is about. A language model that chooses is the way forward, and has not been measured on these recordings yet. The recordings and what was said in them are not in the project.
 
 ## How we measure
 

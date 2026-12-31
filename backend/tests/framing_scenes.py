@@ -17,10 +17,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from unittest import mock
 
+import numpy as np
+
 from trendknip.pipeline import reframe
-from trendknip.pipeline.reframe import build_crop_path, scenes
+from trendknip.pipeline.reframe import build_crop_path, pictures, scenes
 from trendknip.pipeline.reframe.croppath import CropPath, CropSegment
 from trendknip.pipeline.reframe.faces import FaceObservation
+from trendknip.pipeline.reframe.looking import Seen
 
 DETECTOR_FPS = 5
 VIDEO_FPS = 30
@@ -43,6 +46,10 @@ class Person:
     size: float = 0.17
     #: The detector misses a face in profile, while everyone else still sees it.
     detected: Callable[[float], bool] = lambda t: True
+    #: The mouth seems to move when the head does, without a word being said.
+    restless: bool = False
+    #: Not a person but a picture of one.
+    photo: bool = False
 
 
 @dataclass
@@ -60,6 +67,10 @@ class Scene:
     max_whole: float = 0
     #: Least share of the time that the speaker is completely in the picture.
     min_inside: float = 0.98
+    #: The image at a moment, for scenes in which more than the faces counts. Such a slide
+    #: has to be shown as a whole while nobody stands in front of it.
+    image: Callable[[float], np.ndarray] | None = None
+    slides: list[tuple[float, float]] = field(default_factory=list)
 
 
 @dataclass
@@ -112,6 +123,40 @@ def outside(*spans: tuple[float, float]) -> Callable[[float], bool]:
 
 def never(t: float) -> bool:
     return False
+
+
+def slide(number: int = 0) -> np.ndarray:
+    """Lines of dark blocks on an even background, as wide as the picture."""
+    image = np.full((540, 960, 3), (246, 244, 238), dtype=np.uint8)
+    image[40:80, 60 : 500 + 100 * (number % 3)] = (30, 40, 90)
+    noise = np.random.default_rng(number)
+    for line in range(7):
+        at = 60
+        for _ in range(11):
+            width = int(noise.integers(30, 95))
+            if at + width > 900:
+                break
+            image[140 + line * 50 : 162 + line * 50, at : at + width] = (40, 40, 40)
+            at += width + 14
+    return image
+
+
+def film(number: int = 0, *, moved: float = 0.0) -> np.ndarray:
+    """Something with many colours and soft edges that is not a slide. ``moved`` in pixels."""
+    noise = np.random.default_rng(100 + number)
+    ys, xs = np.mgrid[0:540, 0:960]
+    image = np.zeros((540, 960, 3))
+    for _ in range(9):
+        x, y, size = noise.uniform(0, 960), noise.uniform(0, 540), noise.uniform(60, 260)
+        near = np.exp(-(((xs - x - moved) / size) ** 2 + ((ys - y) / size) ** 2))
+        image += near[..., None] * noise.uniform(-120, 200, 3)
+    grain = np.random.default_rng(int(moved * 100) + 1).normal(0, 3, (540, 960, 1))
+    return (image + 60 + xs[..., None] / 12 + grain).clip(0, 255).astype(np.uint8)
+
+
+def fade(before: np.ndarray, after: np.ndarray, part: float) -> np.ndarray:
+    part = min(1.0, max(0.0, part))
+    return (before * (1.0 - part) + after * part).astype(np.uint8)
 
 
 #: One shot after the other, with the speaker on the left and the right in turn.
@@ -207,6 +252,84 @@ SCENES: dict[str, Scene] = {
         [Person(swaying(0.5, 0.01, 0.05))], cuts=[6, 6.07], max_starts=0
     ),
     "nobody": Scene([], duration_s=5),
+    "a helper bends down behind the speaker": Scene(
+        [
+            Person(at(0.45)),
+            Person(during(at(0.75, 0.6), (4, 9), (14, 19)), never, size=0.2, restless=True),
+        ],
+        duration_s=30,
+    ),
+    "a hand before the face": Scene(
+        [
+            Person(at(0.25), detected=outside((4, 8.5))),
+            Person(at(0.75), never),
+        ],
+        duration_s=15,
+    ),
+    "in profile for most of the shot": Scene(
+        [Person(at(0.7), detected=between((11, 13)))], duration_s=14
+    ),
+    "somebody walks past an empty stage": Scene(
+        [Person(during(moving((3, 0.1), (4.2, 0.3)), (3, 4.2)), never)],
+        duration_s=16,
+        # Nobody has to be shown for that second.
+        min_inside=0.9,
+    ),
+    "a wide shot of a stage, nobody clearly talks": Scene(
+        [
+            Person(at(0.12), never, size=0.05),
+            Person(during(at(0.6), (2, 3.6), (6, 7)), size=0.05),
+        ],
+        duration_s=9,
+        max_whole=1,
+    ),
+    "a wide shot of a stage, one of two talks": Scene(
+        [Person(at(0.25), size=0.06), Person(at(0.75), never, size=0.06)]
+    ),
+    "a slide with a photo of somebody": Scene(
+        [Person(at(0.64), never, size=0.13, photo=True)],
+        duration_s=6,
+        image=lambda t: slide(),
+        slides=[(0, 6)],
+        max_whole=1,
+    ),
+    "a slide": Scene(
+        [], duration_s=8, image=lambda t: slide(int(t / 4)), slides=[(0, 8)], max_whole=1
+    ),
+    "a slide, then the speaker": Scene(
+        [Person(during(at(0.3), (5, 12)))],
+        duration_s=12,
+        cuts=[5],
+        image=lambda t: slide() if t < 5 else film(moved=t * 9),
+        slides=[(0, 5)],
+        max_whole=0.45,
+    ),
+    "the speaker small in a corner of a slide": Scene(
+        [Person(at(0.92, 0.12), size=0.07)],
+        duration_s=8,
+        image=lambda t: slide(int(t / 4)),
+        slides=[(0, 8)],
+        max_whole=1,
+    ),
+    "the speaker in front of a slide": Scene([Person(at(0.3))], image=lambda t: slide()),
+    "one picture fades over into another": Scene(
+        [Person(during(at(0.2), (0, 5.5))), Person(during(at(0.78), (5.5, 11)))],
+        duration_s=11,
+        # A cut halfway is all that is missing: the detector does not see it.
+        max_jumps=1,
+        image=lambda t: fade(film(1, moved=t * 6), film(2, moved=t * 6), t - 5),
+        min_inside=0.97,
+    ),
+    "the speaker fades over into a slide": Scene(
+        [Person(during(at(0.2), (0, 5.4)))],
+        duration_s=11,
+        max_jumps=1,
+        image=lambda t: fade(film(1, moved=t * 6), slide(), t - 5),
+        slides=[(5.7, 11)],
+        max_whole=0.55,
+        # The fade itself takes a second, in which either is fine.
+        min_inside=0.96,
+    ),
 }
 
 #: The picture must not jerk, whatever happens in it.
@@ -235,30 +358,32 @@ def observations(scene: Scene, seed: int = 1) -> list[FaceObservation]:
             if not person.detected(t):
                 continue
             size = right - left
-            cy = (top + bottom) / 2 + noise.gauss(0, 0.01) * size
-            scale = noise.gauss(1, 0.02)
+            rough = 0.1 if person.photo else 1.0
+            cy = (top + bottom) / 2 + noise.gauss(0, 0.01) * size * rough
+            scale = noise.gauss(1, 0.02 * rough)
             result.append(
                 FaceObservation(
                     t=t,
-                    cx=(left + right) / 2 + noise.gauss(0, 0.01) * size,
+                    cx=(left + right) / 2 + noise.gauss(0, 0.01) * size * rough,
                     cy=cy,
                     width=size * scale,
                     height=(bottom - top) * scale,
                     eye_y=cy - 0.15 * size,
                     mar=noise.uniform(0.02, 0.5)
-                    if person.speaks(t)
-                    else abs(noise.gauss(0.03, 0.01)),
+                    if person.speaks(t) or (person.restless and noise.random() < 0.9)
+                    else abs(noise.gauss(0.03, 0.01 * rough)),
                 )
             )
     return result
 
 
 def frame(scene: Scene, seed: int = 1) -> CropPath:
-    shots = scenes.split_at_cuts(scene.cuts, scene.duration_s)
-    with (
-        mock.patch.object(reframe, "sample_faces", lambda *_, **__: observations(scene, seed)),
-        mock.patch.object(reframe, "detect_shots", lambda *_, **__: shots),
-    ):
+    reader = pictures.Reader()
+    times = [index / DETECTOR_FPS for index in range(math.ceil(scene.duration_s * DETECTOR_FPS))]
+    images = [reader.read(t, scene.image(t)) for t in times] if scene.image else []
+    cuts = sorted([*scene.cuts, *pictures.soft_cuts(images, scene.cuts)])
+    seen = Seen(scenes.split_at_cuts(cuts, scene.duration_s), observations(scene, seed), images)
+    with mock.patch.object(reframe, "look", lambda *_, **__: seen):
         return build_crop_path(
             Path("none.mp4"),
             start_s=0,
@@ -299,6 +424,8 @@ def _shows(path: CropPath, scene: Scene, t: float) -> bool:
             and box[3] <= y + segment.height + 1
         )
 
+    if any(a <= t < b for a, b in scene.slides):
+        return False
     speaking = [inside(box) for person, box in everyone if person.speaks(t)]
     return all(speaking) if speaking else any(inside(b) for _, b in everyone) or not everyone
 

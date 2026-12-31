@@ -270,7 +270,7 @@ Pinned to commit `5d0eac36fa615b79dd2104083bf273a96f8d68bb`. Copy the code to ou
 - The frame jumps at a new scene and does not slide across a cut.
 - The app runs one video at a time.
 
-**Still to be verified.** The base code calls itself pre-1.0 and has not checked the quality of the framing against a fixed test set [2]. For this specification the code was read, not run. The framing was replaced in phase 2 and is measured with a fixed test set, see [docs/FRAMING.md](docs/FRAMING.md).
+**Still to be verified.** The base code calls itself pre-1.0 and has not checked the quality of the framing against a fixed test set [2]. For this specification the code was read, not run. The framing was replaced in phase 2 and is measured with a fixed test set, see [docs/FRAMING.md](docs/FRAMING.md). Since 0.1.2 automatic framing shows a slide as a whole when the frame would cut through it, and treats a fade as a cut. A clip keeps the frame of an older version until its range changes or the user chooses **Automatic** again.
 
 ### 5.4 Folder layout
 
@@ -570,6 +570,7 @@ The preview in the app and the export must match. A test therefore compares imag
 
 - The whole block, all lines and the outline included, stands 1% above the 35% at the bottom. It leaves 20% free on both sides, so it is clear of the buttons on the right and stays in the middle. More captions get a second line because of that.
 - If that covers a face, the captions go above the face when there is room below the area at the top. One place for the whole clip, chosen by where the faces are for most of it. The chin may be touched by 10% of the height of the face. This uses what automatic framing already found, so it does not work with another frame, or with a video that is upright itself. If the clip shows a title, the title gets that place and the captions stay below.
+- When automatic framing shows the whole picture small, for most of the clip, that picture counts as a face: the captions go above it. Below it is where the apps put their own texts.
 - A height that the user chooses always counts.
 - The user's own styles keep their place and width. The style editor and the editor say so when a caption is in a covered area, and the editor can move it with one click.
 - Clips and exports from before version 0.1.1 keep their place, with the same hint.

@@ -279,6 +279,14 @@ The app promises nothing about results. It builds on what YouTube itself says, a
 - **Gemma 3 4B, a small model, still ends most clips too early.** Choosing without AI did better on our texts ([figures](MOMENTS.md#a-real-small-model)).
 - **Tested on Linux** with imitated Ollama servers. **Not tested:** a real Ollama on another computer, and an https address with a certificate of its own.
 
+## Version 0.1.2: framing on real recordings
+
+- Slides and screens as a whole, fades as cuts, no jumping to a helper or to a face in a photo, and the speaker kept behind a hand. About half the processor time. Measured in [FRAMING.md](FRAMING.md#slides-fades-and-helpers-012).
+- Captions go above a picture that is shown small.
+- Existing clips keep their frame until the user chooses **Automatic** again.
+- Choosing without AI scored 14% on real recordings, see [MOMENTS.md](MOMENTS.md#on-real-recordings).
+- Not tested: macOS and Windows, other languages than Dutch for the framing, and a whole export of a real recording.
+
 ## What the owner has to do
 
 **Now**
