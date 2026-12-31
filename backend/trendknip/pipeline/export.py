@@ -16,7 +16,7 @@ from dataclasses import dataclass, replace
 from fractions import Fraction
 from pathlib import Path
 
-from .. import files
+from .. import disk, files
 from ..config import ExportSettings
 from ..errors import describe, is_disk_full
 from . import branding, captions, colour, encoders, ffmpeg, filenames, loudness
@@ -236,7 +236,15 @@ def export_clip(
     _prepare_directory(request.directory)
     _check_space(request, work_dir)
     try:
-        video = _render(request, work_dir, settings, on_progress, cancelled)
+        needed = expected_bytes(request.duration_s)
+        with disk.promise(work_dir, needed) as room:
+
+            def report(fraction: float) -> None:
+                room.left = int(needed * (1 - fraction))
+                if on_progress:
+                    on_progress(fraction)
+
+            video = _render(request, work_dir, settings, report, cancelled)
         subtitles = None
         if settings.write_srt and request.captions:
             subtitles = captions.write_srt(work_dir / "clip.srt", request.captions)
@@ -269,7 +277,7 @@ def expected_bytes(duration_s: float) -> int:
 
 def _check_space(request: ExportRequest, work_dir: Path) -> None:
     needed = expected_bytes(request.duration_s)
-    if any(shutil.disk_usage(place).free < needed for place in (work_dir, request.directory)):
+    if any(disk.free(place) < needed for place in (work_dir, request.directory)):
         raise ExportError("disk_full", "There is not enough free disk space for this clip.")
 
 

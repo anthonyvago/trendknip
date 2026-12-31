@@ -16,18 +16,21 @@ import json
 import logging
 import wave
 from collections.abc import Callable, Coroutine
+from contextlib import AbstractContextManager, nullcontext
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
-from .. import files, models, paths, rights
+from .. import addresses, files, models, paths, rights
 from ..config import ExportSettings, Settings
 from ..db import store
 from ..db.models import Clip, Framing, Job, Source
 from ..db.models import Transcript as TranscriptRow
 from ..errors import JobCancelled, JobError
-from ..importers import ImportRequest, run_import
-from ..providers import build_provider, detection_config
+from ..importers import ImportRequest, run_import, website_of
+from ..jobs import lanes
+from ..jobs.lanes import Need
+from ..providers import LLMProvider, build_provider, detection_config
 from . import Stage, captions, ffmpeg, framing, highlights, prepare, quick, transcribe
 from .prepare import Silence
 from .transcript import Transcript
@@ -63,6 +66,13 @@ class ProgressEvent:
 
 
 ProgressHandler = Callable[[ProgressEvent], None]
+
+#: Waits until a stage may use what it needs, and keeps that for the ``with`` block.
+Enter = Callable[[Stage, Need], AbstractContextManager[None]]
+
+#: How many projects may ask one AI service at once. The number of open questions has a
+#: limit of its own, for all projects together (``providers/limits.py``).
+JOBS_PER_SERVICE = 3
 
 
 def _weights(*, download: bool) -> dict[Stage, float]:
@@ -107,6 +117,7 @@ class PipelineRunner:
         *,
         on_progress: ProgressHandler | None = None,
         cancelled: Callable[[], bool] = lambda: False,
+        enter: Enter = lambda _stage, _need: nullcontext(),
     ) -> None:
         self.job = job
         self.source = source
@@ -114,6 +125,9 @@ class PipelineRunner:
         self.settings = Settings.model_validate(job.settings)
         self.on_progress = on_progress
         self.cancelled = cancelled
+        self._enter = enter
+        self._transcript: Transcript | None = None
+        self._provider: LLMProvider | None = None
         self.workspace = JobWorkspace(job.id)
         self._weights = _weights(download=source.file_state != "present")
         self._current = Stage.PREPARE
@@ -130,27 +144,36 @@ class PipelineRunner:
             # The API asks the same before it creates a job. This is the last gate.
             rights.check_rights(self.source)
             if self.source.file_state != "present":
-                self._stage(Stage.DOWNLOAD, self._download)
-            silences = self._stage(Stage.PREPARE, self._prepare)
-            transcript = self._stage(Stage.TRANSCRIBE, self._transcribe)
+                website = lanes.download_from(website_of(self.source))
+                self._stage(Stage.DOWNLOAD, lambda: website, self._download)
+            silences = self._stage(Stage.PREPARE, lambda: lanes.PREPARE, self._prepare)
+            transcript = self._stage(Stage.TRANSCRIBE, self._speech_needs, self._transcribe)
             clips = self._stage(
-                Stage.HIGHLIGHTS, lambda: self._find_highlights(transcript, silences)
+                Stage.HIGHLIGHTS,
+                self._highlights_need,
+                lambda: self._find_highlights(transcript, silences),
             )
-            self._stage(Stage.REFRAME, lambda: self._reframe(clips, transcript))
-            self._stage(Stage.CAPTIONS, self._choose_captions)
+            self._stage(
+                Stage.REFRAME,
+                lambda: lanes.COMPUTER if self.source.has_video else lanes.NOTHING,
+                lambda: self._reframe(clips, transcript),
+            )
+            self._stage(Stage.CAPTIONS, lambda: lanes.NOTHING, self._choose_captions)
         except ffmpeg.Cancelled as exc:
             raise JobCancelled("The job was cancelled.") from exc
         return clips
 
     # -- progress ----------------------------------------------------------
 
-    def _stage[T](self, stage: Stage, work: Callable[[], T]) -> T:
+    def _stage[T](self, stage: Stage, needs: Callable[[], Need], work: Callable[[], T]) -> T:
+        """Wait for a turn and do the work. ``needs`` finds out what there is to do."""
         self._stop_if_cancelled()
         self._current = stage
-        self._report(0.0)
-        result = work()
-        self._completed_weight += self._weights[stage]
-        self._emit(1.0, self._completed_weight)
+        with self._enter(stage, needs()):
+            self._report(0.0)
+            result = work()
+            self._completed_weight += self._weights[stage]
+            self._emit(1.0, self._completed_weight)
         return result
 
     def _stop_if_cancelled(self) -> None:
@@ -175,6 +198,8 @@ class PipelineRunner:
     # -- stages ------------------------------------------------------------
 
     def _download(self) -> None:
+        # The wait can have been long, so with what the user has chosen by now.
+        self._read_source()
         rights.check_download(self.source)
         download = run_import(ImportRequest(source=self.source), self._report)
         self.source = asyncio.run(self._until_cancelled(download))
@@ -217,8 +242,20 @@ class PipelineRunner:
             files.write_text(self.workspace.silences, json.dumps([asdict(s) for s in silences]))
         return silences
 
+    def _read_source(self) -> None:
+        source = store.get_source(self.source.id)
+        if source is None:
+            raise JobError("media_missing", "The source is gone.")
+        self.source = source
+
+    def _speech_needs(self) -> Need:
+        self._read_source()
+        self._transcript = self._reuse(self.workspace.transcript, _load_transcript)
+        has_text = self._transcript is not None or self.source.subtitles_path
+        return lanes.NOTHING if has_text else lanes.COMPUTER
+
     def _transcribe(self) -> Transcript:
-        transcript = self._reuse(self.workspace.transcript, _load_transcript)
+        transcript = self._transcript
         if transcript is None:
             # Clips point at words by number, so they belong to one transcript.
             store.replace_clips(self.job.id, [])
@@ -251,20 +288,31 @@ class PipelineRunner:
             cancelled=self.cancelled,
         )
 
+    def _highlights_need(self) -> Need:
+        if self.job.provider == quick.PROVIDER_NAME or store.list_clips(self.job.id):
+            return lanes.NOTHING
+        self._provider = provider = build_provider(self.job.provider, self.settings)
+        provider.check_ready()
+        if addresses.is_this_computer(provider.address):
+            # A model here wants the same processor and memory as the speech recognition.
+            return lanes.COMPUTER
+        # Someone's own server has as much trouble with two projects as this computer.
+        own = provider.concurrency == 1 or addresses.is_private(provider.address)
+        server = addresses.origin(provider.address)
+        return lanes.ask_server(server, jobs=1 if own else JOBS_PER_SERVICE)
+
     def _find_highlights(self, transcript: Transcript, silences: list[Silence]) -> list[Clip]:
         if existing := store.list_clips(self.job.id):
             return existing
 
         config = detection_config(self.settings)
 
-        if self.job.provider == quick.PROVIDER_NAME:
+        if self._provider is None:
             candidates = quick.select(transcript, config)
         else:
-            provider = build_provider(self.job.provider, self.settings)
-            provider.check_ready()
             detection = highlights.detect(
                 transcript,
-                provider,
+                self._provider,
                 config,
                 results=self.workspace.answers,
                 on_progress=self._report,

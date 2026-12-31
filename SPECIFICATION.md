@@ -302,6 +302,28 @@ Closing the window, **Quit** in the system tray, and Cmd+Q on a Mac all follow t
 
 **Quit** in the menu of the Dock, logging out, and shutting down the computer close the app without a question. Tauri cannot hold those back `[inference]`.
 
+### 5.6 Several videos at once
+
+Asked for by the owner on 31 December 2026: a video that waits should already do everything that does not need the busy part. Every video therefore goes from lane to lane. While it waits it holds nothing.
+
+| Lane | At the same time |
+|---|---|
+| Downloading | One per website, three in all. See 7.2 for the rest between downloads and after a refusal |
+| Preparing: sound and silences | Two |
+| The whole computer: speech recognition, framing, and an AI model on this computer | One |
+| An AI service on the internet | Three videos, and together at most as many open questions as one video had before (3), so the limits of the service count as before |
+| An AI server at another address in the user's own network | One video. It runs next to the speech recognition here |
+| Ready answers: subtitles instead of transcribing, "without AI", results of an earlier attempt | No limit |
+
+- **Order:** per lane, the video that was started first goes first. **Do this first** puts a waiting video before all others. What is running is not interrupted.
+- **Exports** have a queue of their own, next to all this (chapter 8).
+- **Cancelling** works in every lane, also while waiting, within about a second. Speech recognition stops at the end of the sentence it is in.
+- **Closing the app** stops all videos. Each goes on at the next start with the step it was in.
+- **After a crash** it is not known which of the running videos caused it. Those that were working become suspects, and those that only waited do not. A download is a suspect only when nothing else was working, because it runs in a program of its own. A suspect works without other videos next to it, apart from downloads. If the app then stops again, one video is left to blame, and the app does not start that one again. A video that happened to be there is never given up.
+- **Disk space:** before something large is written, the room that running downloads and exports still need counts as used.
+- **Rights and settings** of the import module are checked when the turn of a download comes, not only when the user clicks.
+- **An update of yt-dlp** waits until no video is being worked on, and downloads wait for the update. An update of the app waits until everything is ready (chapter 11).
+
 ---
 
 ## 6. Discover: the trending feed
@@ -415,13 +437,14 @@ Chosen in decision B1. The module conflicts with the terms from 3.1. The app exp
 
 - Use `yt-dlp[default]` as a Python package, with `yt-dlp-ejs`. Bundle Deno, version 2.3.0 or newer [23], with a pinned version and hash check. The component `mutagen` is left out: it is GPL and only needed for thumbnails in audio files.
 - Picture quality: at most 1080p, measured along the short side, so also for vertical videos. Merged into mp4. Only single videos, no playlists.
-- One download at a time, only after a click by the user. The feed never downloads in the background.
+- One download at a time per website and at most three together, each only after a click by the user. The feed never downloads in the background.
+- Between two downloads from the same website the app rests for 10 seconds `[inference]`.
 - Source files are by default deleted 14 days after the last use: an export, an analysis, or choosing or fetching the file again. This is adjustable. Without an export the file stays.
 - The module updates separately from the app (chapter 11).
 
 **Pasting a link** (asked for by the owner on 31 December 2026)
 
-The user can paste a link to a video on YouTube or on another website that yt-dlp supports, instead of choosing a video from the feed. This works without a YouTube API key. The module must be on, and everything above stays in force: a rights choice per video, one download at a time, the same limits, and **Choose file** after a refusal.
+The user can paste a link to a video on YouTube or on another website that yt-dlp supports, instead of choosing a video from the feed. This works without a YouTube API key. The module must be on, and everything above stays in force: a rights choice per video, one download at a time per website, the same limits, and **Choose file** after a refusal.
 
 1. The user pastes a link and clicks. Only then does the app look up the title, maker, duration, size and licence. It downloads no video yet.
 2. The user makes the rights choice. After that, the sequence above applies.
@@ -448,6 +471,7 @@ The base code reports that in 2026 YouTube blocks most anonymous downloads with 
 - By default yt-dlp itself confirms age and content warnings and the cookie question. The app leaves that out. Videos with such a warning can therefore not be fetched.
 - A new version of yt-dlp is only used once the self-test proves that these rules also work in it.
 - On a refusal the app stops after one attempt. It shows the reason and offers **Choose file**. The rights choice and the data of the video stay in place.
+- After such a refusal, other videos that wait for YouTube do not try right away. The app leaves YouTube alone for 5 minutes, and twice as long after every next refusal, up to an hour `[inference]`. The project says at what time it goes on. A download that succeeds ends this. Other websites that refuse are treated the same way, each on its own. A message about one video, such as "private", changes nothing for the others.
 - Private videos, videos for members and deleted videos each give their own message.
 
 ### 7.3 Transcription
@@ -498,7 +522,7 @@ The default model is `small`. The app recommends a model based on the computer a
 
 ### 7.5 Progress and errors
 
-Steps: prepare, transcribe, highlights, framing, captions, ready. Every step shows the progress. Cancelling and resuming is always possible. Every error message says what went wrong and what the user can do.
+Steps: prepare, transcribe, highlights, framing, captions, ready. Every step shows the progress. A video that waits says what it waits for, such as "Waiting for speech recognition". Several videos can be busy at once (5.6), and each has its own bar. Cancelling and resuming is always possible. Every error message says what went wrong and what the user can do.
 
 ---
 

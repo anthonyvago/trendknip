@@ -14,7 +14,7 @@ from helpers import add_feed_video, enable_youtube_import, make_client
 from media_files import make_video
 
 from trendknip import app as app_module
-from trendknip import paths, rights
+from trendknip import disk, paths, rights
 from trendknip.api import rights as rights_api
 from trendknip.db import connection, rights_store, store
 from trendknip.db.models import Clip, Job, Source, new_id
@@ -252,7 +252,7 @@ class TestStart:
         self, client: TestClient, duration_s: int, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         monkeypatch.setattr(
-            rights.shutil, "disk_usage", lambda _: type("Usage", (), {"free": 10**12})()
+            disk.shutil, "disk_usage", lambda _: type("Usage", (), {"free": 10**12})()
         )
         enable_youtube_import()
         add_feed_video(VIDEO, duration_s=duration_s)
@@ -270,7 +270,7 @@ class TestStart:
         enable_youtube_import()
         add_feed_video(VIDEO, duration_s=600)
         monkeypatch.setattr(
-            rights.shutil, "disk_usage", lambda _: type("Usage", (), {"free": 1000})()
+            disk.shutil, "disk_usage", lambda _: type("Usage", (), {"free": 1000})()
         )
 
         response = self.start(client, choose(client).json()["id"])

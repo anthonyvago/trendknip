@@ -5,11 +5,10 @@ The interface asks the same questions, but these checks decide.
 
 from __future__ import annotations
 
-import shutil
 from dataclasses import asdict, dataclass
 from typing import Any
 
-from . import config, paths
+from . import config, disk, paths
 from .db import feed_store, links_store, rights_store
 from .db.links_store import Link
 from .db.models import Source, new_id
@@ -268,7 +267,7 @@ def _estimate(duration_s: float, size: int | None = None, *, confirmed: bool = F
     return Estimate(
         duration_s=duration_s or None,
         estimated_bytes=size,
-        free_bytes=shutil.disk_usage(paths.ensure_layout()).free,
+        free_bytes=disk.free(paths.ensure_layout()),
         needs_confirmation=not confirmed
         and (duration_s > LARGE_DURATION_S or (size or 0) > LARGE_BYTES),
     )

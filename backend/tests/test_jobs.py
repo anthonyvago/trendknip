@@ -96,6 +96,17 @@ def wait_for(client: TestClient, job_id: str, *statuses: str) -> dict[str, Any]:
     raise AssertionError(job)
 
 
+def waits_for_speech(client: TestClient, job_id: str) -> None:
+    """A job that has done what it could, and waits for another one."""
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:
+        job = client.get(f"/api/jobs/{job_id}").json()
+        if (job["status"], job["current_stage"]) == ("queued", "transcribe"):
+            return
+        time.sleep(0.02)
+    raise AssertionError(job)
+
+
 def finish(client: TestClient, source: Source) -> dict[str, Any]:
     return wait_for(client, start(client, source), "done", "failed", "cancelled")
 
@@ -671,6 +682,7 @@ class TestCancel:
             while not is_reached():
                 time.sleep(0.01)
             second = start(client, add_source(tmp_path))
+            waits_for_speech(client, second)
             assert client.post(f"/api/jobs/{second}/cancel").json()["status"] == "cancelled"
             assert client.get(f"/api/jobs/{first}").json()["status"] == "running"
             client.post(f"/api/jobs/{first}/cancel")

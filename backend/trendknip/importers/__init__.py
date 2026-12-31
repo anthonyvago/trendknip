@@ -17,7 +17,7 @@ from ..threads import imports, run_in
 from .base import ImportFailed, ImportRequest, ProgressFn, SourceImporter
 from .linked_file import LinkedFile
 from .local_file import LocalFile
-from .youtube_ytdlp import YoutubeImport
+from .youtube_ytdlp import YoutubeImport, website_of
 
 __all__ = [
     "IMPORTERS",
@@ -26,6 +26,7 @@ __all__ = [
     "ProgressFn",
     "SourceImporter",
     "run_import",
+    "website_of",
 ]
 
 #: The first importer that can handle a request gets it.

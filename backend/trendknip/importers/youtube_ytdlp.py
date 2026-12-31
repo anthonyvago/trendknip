@@ -13,8 +13,9 @@ import os
 import shutil
 from dataclasses import replace
 from pathlib import Path
+from urllib.parse import urlsplit
 
-from .. import paths, rights
+from .. import disk, paths, rights
 from ..db import links_store, rights_store
 from ..db.models import Source
 from ..errors import JobError, is_disk_full
@@ -35,6 +36,18 @@ PARTIAL_FOLDER = ".download"
 WAIT_S = 0.2
 
 
+def website_of(source: Source) -> str:
+    """Who has to deliver this video, for one download at a time per website.
+
+    Only the last two parts of the name, so ``m.example.com`` and ``www.example.com`` are
+    one. For a few countries that takes websites together, which only makes them slower.
+    """
+    if source.video_id:
+        return "youtube"
+    host = urlsplit(source.url or "").hostname or ""
+    return ".".join(host.rstrip(".").split(".")[-2:])
+
+
 class YoutubeImport:
     id = "youtube_ytdlp"
 
@@ -48,7 +61,7 @@ class YoutubeImport:
         # Also checked when a job is created, but a job can start again after a restart.
         await asyncio.to_thread(rights.check_download, source)
 
-        while not in_use.acquire(blocking=False):
+        while not in_use.join():
             await asyncio.sleep(WAIT_S)
         try:
             # The user can have turned the module off in the meantime.
@@ -63,28 +76,47 @@ class YoutubeImport:
                 "disk_full" if full else "download_failed", type(exc).__name__
             ) from exc
         finally:
-            in_use.release()
+            in_use.leave()
 
 
 async def _download(source: Source, url: str, progress: ProgressFn) -> Source:
     folder = paths.source_media_dir(source.id)
     partial = folder / PARTIAL_FOLDER
     shutil.rmtree(partial, ignore_errors=True)
+    link = links_store.find(url)
+    expected = (link and link.estimated_bytes) or int(
+        source.duration_s * rights.NOMINAL_BYTES_PER_S
+    )
     try:
         partial.mkdir(parents=True)
-        await run_worker(
-            "download",
-            partial,
-            library=await asyncio.to_thread(versions.library),
-            on_progress=progress,
-            url=url,
-            website=source.video_id is None,
-            video_id=source.video_id,
-            large_bytes=rights.LARGE_BYTES,
-            large_duration_s=rights.LARGE_DURATION_S,
-            confirmed_large=rights_store.is_large_confirmed(source.id),
-            creative_commons=rights.depends_on_website_licence(source),
-        )
+        with disk.promise(partial, 2 * expected) as room:
+            size = expected
+
+            def known(real: int) -> None:
+                nonlocal size
+                size = real
+                room.left = 2 * size
+
+            def report(fraction: float) -> None:
+                # Picture and sound exist twice while they are merged.
+                room.left = int(size * (2 - fraction))
+                progress(fraction)
+
+            await run_worker(
+                "download",
+                partial,
+                library=await asyncio.to_thread(versions.library),
+                on_progress=report,
+                on_size=known,
+                promised_bytes=disk.promised(partial, besides=room),
+                url=url,
+                website=source.video_id is None,
+                video_id=source.video_id,
+                large_bytes=rights.LARGE_BYTES,
+                large_duration_s=rights.LARGE_DURATION_S,
+                confirmed_large=rights_store.is_large_confirmed(source.id),
+                creative_commons=rights.depends_on_website_licence(source),
+            )
         return _accept(source, partial, folder)
     except WorkerError as exc:
         # Not its text, which can name the video or its maker.

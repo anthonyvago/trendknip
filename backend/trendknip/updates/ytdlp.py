@@ -243,7 +243,7 @@ def _run(action: Action) -> None:
 
 def _claim() -> bool:
     """Make sure nothing uses yt-dlp until this action ends."""
-    if not in_use.acquire(blocking=False):
+    if not in_use.acquire():
         return False
     if not looking_up.acquire(blocking=False):
         in_use.release()
