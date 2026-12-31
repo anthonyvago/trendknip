@@ -564,20 +564,21 @@ interface Character { id: string; name: string   // name: what the user calls it
   face: 'plain' | 'smile' | 'glasses' | 'freckles'
   jacket: Colour; trousers: Colour; shoes: Colour; bag: Colour | null
   size: number }                           // 0.8..1.15
-interface Inspiration { id: string; kind: 'youtube' | 'page' | 'video' | 'picture' | 'text'; title: string; url: string | null
+interface Inspiration { id: string; kind: 'link' | 'video' | 'picture' | 'text'; name: string; url: string | null
   status: 'reading' | 'ready' | 'failed'; error_code: string | null
-  picture_urls: string[]                   // signed: small copies of what was looked at
-  seen: 'yes' | 'no_ai' | 'failed' }       // whether an AI that can see looked at it as well
+  limited: boolean                         // only the title and the pictures of a link were used, not the video itself
+  seen_by_ai: boolean                      // an AI that can see looked at it as well
+  thumbnails: string[] }                   // signed: small copies of what was looked at
 ```
 
 | Route | Purpose |
 |---|---|
-| `POST /inspirations` `{url}`, `{path}`, or `{text}` → `201 Inspiration` | Starts reading an example. Poll while the status is `reading` |
-| `POST /inspirations/upload` (multipart `file`) → `201 Inspiration` | The same for a dropped or pasted file |
-| `GET /inspirations/{id}`, `DELETE /inspirations/{id}` | One that no creation uses is removed after a day |
-| `GET /inspirations/sight` → `{provider, model, server, ready, notice}` | Whether the chosen AI can see, and whether the user still has to agree that pictures go to its server |
-| `POST /looks/from` `{inspirations: string[]}` → `{look: Look, characters: Character[]}` | One look from several examples. Nothing is saved |
-| `GET, POST /looks`, `PUT, DELETE /looks/{id}` | "My looks" |
-| `GET, POST /characters`, `PUT, DELETE /characters/{id}` | "My characters" |
+| `POST /create/inspiration` `{url}`, `{path}`, or `{text}` → `201 Inspiration` | Starts reading an example. Several at once are several calls. Poll while the status is `reading`. `409 ai_notice_required` `{provider, server, about: 'pictures'}`: pictures would go to a server for which the user agreed to text only; send `{pictures_to_ai: false}` to go on without that. An AI that cannot see is not asked at all |
+| `POST /create/inspiration/upload?pictures_to_ai=` (multipart `file`) → `201 Inspiration` | The same for a dropped or pasted file |
+| `GET /create/inspiration/{id}`, `DELETE /create/inspiration/{id}` | One that no creation uses is removed after a day |
+| `POST /create/look` `{inspirations: string[]}` → `{look: Look, characters: Character[]}` | One look from several examples. Nothing is saved |
+| `POST /create/figure` `Character` → PNG with a clear background | For the live figure in the editor, drawn by the code that draws the videos |
+| `GET, POST /create/looks`, `PUT, DELETE /create/looks/{id}` | "My looks" |
+| `GET, POST /create/characters`, `PUT, DELETE /create/characters/{id}` | "My characters" |
 
 `POST /create` takes the look, characters, and inspirations in `options`. They are copied, so changing "my look" later changes no video.

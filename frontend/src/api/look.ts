@@ -58,14 +58,16 @@ export interface Look {
 /** Something the user gave as an example. */
 export interface Inspiration {
   id: string
-  kind: 'youtube' | 'page' | 'video' | 'picture' | 'text'
-  /** Of the video or page, or the name of the file. */
-  title: string
+  kind: 'link' | 'video' | 'picture' | 'text'
+  /** The title of a video or page, or the name of the file. */
+  name: string
   url: string | null
   status: 'reading' | 'ready' | 'failed'
   error_code: string | null
-  /** Signed. Small copies, for the user to see what was looked at. */
-  picture_urls: string[]
-  /** Whether an AI that can see looked at it as well. */
-  seen: 'yes' | 'no_ai' | 'failed'
+  /** Only the title and the pictures of a link were used, not the video itself. */
+  limited: boolean
+  /** An AI that can see looked at it as well. */
+  seen_by_ai: boolean
+  /** Signed. Small copies of what was looked at. */
+  thumbnails: string[]
 }
