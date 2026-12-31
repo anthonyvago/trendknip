@@ -32,7 +32,7 @@ from ..create.model import (
 )
 from ..create.pictures.registry import sources
 from ..create.shows import Shows
-from ..create.understand import understand
+from ..create.understand import language_of, understand
 from ..create.unsuitable import is_unsuitable
 from ..create.voices import registry as voices
 from ..create.voices.base import VoiceError
@@ -327,6 +327,9 @@ def _start(payload: CreateIn) -> Creation:
         given = [plan.story]
     if given:
         plan.count = len(given)
+        if "language" not in plan.said and plan.language == understand(prompt).language:
+            # Nobody chose one, and the stories can be in another language than the prompt.
+            plan.language = language_of(" ".join(given)) or plan.language
     else:
         _check_writer(settings)
     options = payload.options or _defaults(settings, plan)

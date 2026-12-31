@@ -7,10 +7,16 @@ from typing import Any
 
 import pytest
 
-from trendknip.create import stories
+from trendknip.create import steps, stories
 from trendknip.create.look import Character
 from trendknip.create.model import Creation, Options, Plan, Video
-from trendknip.providers.base import BadAnswer, LLMProvider, ModelChoice
+from trendknip.providers.base import (
+    BadAnswer,
+    LLMProvider,
+    ModelChoice,
+    extract_json_object,
+)
+from trendknip.providers.ollama_provider import OllamaProvider
 
 TEXTS = [
     "A green door stood in the lobby, and nobody else could see it.",
@@ -172,6 +178,22 @@ class TestReading:
             "Whoa the door opened."
         )
 
+    @pytest.mark.parametrize(
+        ("written", "said"),
+        [
+            ("It stopped forever.”,.", "It stopped forever."),
+            ("Then she said: “Go home.”", "Then she said: “Go home.”"),
+            ('Tom asked: "Why?".', 'Tom asked: "Why?"'),
+            ("So he waited...", "So he waited..."),
+        ],
+    )
+    def test_a_loose_end(self, written: str, said: str) -> None:
+        assert stories.read(answer(scenes=scenes_of([written]))).text == said
+
+    def test_a_second_answer_inside_a_text(self) -> None:
+        raw = json.dumps(answer(description="@")).replace("@", "A door sings.”}\n```json\n{\n  ")
+        assert stories.read(extract_json_object(raw)).description == "A door sings."
+
     def test_hashtags_in_one_text(self) -> None:
         assert stories.read(answer(hashtags="Roblox, Mystery")).hashtags == ["Roblox", "Mystery"]
 
@@ -218,7 +240,7 @@ class TestQuestion:
             assert part in question
 
     def test_the_pace_of_the_look_decides_how_many_scenes(self) -> None:
-        for shot_s, scenes in ((None, 7), (3.0, 10), (7.5, 4), (1.0, 12)):
+        for shot_s, scenes in ((None, 9), (3.0, 10), (7.5, 4), (1.0, 12)):
             assert f"Write {scenes} scenes" in stories.question_for(order(shot_s=shot_s))
 
     def test_one_video_is_not_one_of_many(self) -> None:
@@ -228,3 +250,60 @@ class TestQuestion:
         kinds = [stories.kind_for("seed", position) for position in range(1, 11)]
         assert len(set(kinds)) == 10
         assert kinds != [stories.kind_for("other", position) for position in range(1, 11)]
+
+
+class TestSmallModel:
+    def given(self, scenes: int = 7) -> dict[str, Any]:
+        parts = dict(zip(steps.parts_for(scenes), TEXTS, strict=False))
+        plan = {"hero": "Lina, careful", "place": "a tall tower", "secret": "She waited for her"}
+        after = {"title": "The door", "description": "A door.", "hashtags": ["stories"]}
+        return {**plan, **parts, **after}
+
+    async def test_fills_in_one_part_at_a_time(self) -> None:
+        asked: list[Any] = []
+
+        class Small(OllamaProvider):
+            async def _complete(
+                _self, system: str, user: str, schema: Any = None, images: Any = ()
+            ) -> str:
+                asked.append((user, schema))
+                return json.dumps(self.given())
+
+        story = await stories.write(Small("m"), order(plan=Plan(subject="x", seconds=25)))
+
+        assert [scene.text for scene in story.scenes] == TEXTS
+        assert {scene.wish for scene in story.scenes} == {"a tall tower"}
+        assert (story.hero, story.ending) == ("Lina, careful", "She waited for her")
+        question, schema = asked[0]
+        assert '"opening"' in question
+        fields = list(schema["properties"])
+        assert fields.index("secret") < fields.index("opening") < fields.index("ending")
+
+    async def test_describes_the_pictures_only_for_who_needs_words(self) -> None:
+        answers = [self.given(), {str(n): f"picture {n}" for n in range(1, 8)}]
+
+        class Small(OllamaProvider):
+            async def _complete(self, *_: Any, **__: Any) -> str:
+                return json.dumps(answers.pop(0))
+
+        wanted = order(plan=Plan(subject="x", seconds=25), describes=True)
+        story = await stories.write(Small("m"), wanted)
+
+        assert [scene.wish for scene in story.scenes][::6] == ["picture 1", "picture 7"]
+
+        creation = Creation(prompt="x", plan=Plan(subject="x"))
+        assert not stories.order_for(creation, 1).describes
+        creation.options.pictures = ["pexels", "drawn"]
+        assert stories.order_for(creation, 1).describes
+
+    def test_the_schema_does_not_allow_a_story_that_is_too_short(self) -> None:
+        for seconds in (15, 20, 35, 60):
+            wanted = order(plan=Plan(subject="x", seconds=seconds))
+            fields = steps.schema_for(wanted.scenes, wanted.words)["properties"]
+            least = sum(fields[name]["minLength"] for name in steps.parts_for(wanted.scenes))
+            assert least / 5.5 >= 0.6 * wanted.words
+
+    def test_facts_are_asked_as_a_whole(self) -> None:
+        assert stories._FACTS.search("5 facts about the sea")
+        assert stories._FACTS.search("Leg uit waarom de lucht blauw is")
+        assert not stories._FACTS.search("a Roblox story about a factory")

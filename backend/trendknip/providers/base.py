@@ -574,7 +574,8 @@ def extract_json_object(raw: str) -> Any:
     if start == -1:
         raise BadAnswer("there is no JSON object in it")
     try:
-        return json.JSONDecoder().raw_decode(text, start)[0]
+        # Small models put real line ends inside a text.
+        return json.JSONDecoder(strict=False).raw_decode(text, start)[0]
     except json.JSONDecodeError as exc:
         raise BadAnswer(f"invalid JSON: {exc.msg} at character {exc.pos}") from None
     except (ValueError, RecursionError):  # endless digits, or endless brackets
