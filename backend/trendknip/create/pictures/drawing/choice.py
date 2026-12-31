@@ -34,6 +34,8 @@ _PLACES: dict[Place, str] = {
     "sea": "sea zee ocean oceaan boat boot ship schip waves golven sail zeil",
     "space": "space ruimte moon maan planet planeet rocket raket spaceship ruimteschip astronaut"
     " galaxy stars sterren alien ufo",
+    "cave": "cave caves grot grotten cavern mine mijn underground ondergronds",
+    "library": "library libraries bibliotheek bookshelves bookshelf boekenkast boekenkasten",
     "window": "raindrops window raam rain regen",
     "map": "map kaart route atlas compass kompas",
 }
@@ -57,6 +59,14 @@ _KINDS: dict[Kind, str] = {
     "wall": "wall walls muur muren",
     "gap": "gap hole gat kuil kloof pit abyss afgrond",
     "fire": "fire campfire vuur kampvuur flames vlammen",
+    "crystal": "crystal crystals kristal kristallen gem gems diamond diamonds diamant edelsteen"
+    " edelstenen gemstone",
+    "creature": "creature creatures wezen wezentje monster monsters monstertje alien aliens ghost"
+    " spook geest dragon draak draakje dog hond hondje puppy cat kat poes kitten bird vogel rabbit"
+    " konijn owl uil mouse muis animal dier dieren fairy elf goblin",
+    "robot": "robot robots android machine",
+    "shelf": "shelf shelves bookshelf bookshelves boekenkast boekenkasten plank planken",
+    "bear": "bear beer teddy teddybear teddybeer knuffel knuffelbeer toy toys speelgoed doll pop",
 }
 #: From what says most to what says least.
 _ACTIONS: dict[Action, str] = {
@@ -67,7 +77,7 @@ _ACTIONS: dict[Action, str] = {
     " gesprongen",
     "opens": "open opens opened opening unlock unlocks unlocked opent opende openen geopend",
     "picks_up": "pick picks picked grab grabs grabbed lifts lifted pakt pakte raapt raapte",
-    "points": "point points pointed pointing wijst wees",
+    "points": "point points pointed pointing touch touches touched touching wijst wees raakt raakte",
     "cheers": "cheer cheers cheered celebrate celebrates celebrated won wins winner juicht juichte"
     " juichen gewonnen wint",
     "runs": "run runs ran running rush rushes rushed race races raced racing sprint sprints"
@@ -207,6 +217,7 @@ def _sets(words: dict[str, str]) -> dict[str, frozenset[str]]:
 _PLACE_WORDS = _sets({str(k): v for k, v in _PLACES.items()})
 _KIND_WORDS = _sets({str(k): v for k, v in _KINDS.items()})
 _ACTION_WORDS = _sets({str(k): v for k, v in _ACTIONS.items()})
+_FEELING_WORDS = _sets(_FEELINGS)
 _COLOUR_WORDS = _sets({str(k): v for k, v in _COLOURS.items()})
 
 
@@ -251,6 +262,50 @@ def _action(words: Sequence[str]) -> Action | None:
     return None
 
 
+#: "Found a strange feather", "vond een oude veer": what follows is special, whatever it is.
+_SPECIAL = re.compile(
+    r"\b(?:found|finds|find|noticed|spotted|held|holds|holding|grabbed|grabs|touched|dropped|saw|sees"
+    r"|picked up|picks up|discovered|vond|vindt|zag|ziet|pakte|pakt|ontdekte|hield)"
+    r"\s+(?:a|an|the|een|de|het|one|this|that)\s+((?:[^\W\d_]+\s+){0,3}[^\W\d_]+)",
+    re.IGNORECASE,
+)
+#: A new part of the sentence starts here.
+_ENDS = frozenset(
+    [
+        "that",
+        "which",
+        "who",
+        "with",
+        "on",
+        "in",
+        "at",
+        "under",
+        "behind",
+        "and",
+        "or",
+        "but",
+        "to",
+        "of",
+        "from",
+        "near",
+        "next",
+        "beside",
+        "inside",
+        "die",
+        "dat",
+        "met",
+        "op",
+        "onder",
+        "achter",
+        "en",
+        "of",
+        "maar",
+        "naar",
+        "van",
+        "bij",
+        "naast",
+    ]
+)
 _AFTER_THROUGH = frozenset(
     ["de", "het", "een", "mijn", "zijn", "haar", "hun", "ons", "onze", "die", "dat", "deze", "dit"]
 )
@@ -278,10 +333,15 @@ def _gone(text: str) -> set[Kind]:
 
 def _things(text: str) -> list[Thing]:
     words = _words(text)
+    place = _place(words)
     found: dict[Kind, Thing] = {}
     for i, word in enumerate(words):
         for kind in _KINDS:
             if word in _KIND_WORDS[kind] and kind not in found:
+                if kind == "wall" and i and any(words[i - 1] in w for w in _PLACE_WORDS.values()):
+                    continue  # the walls of the cave are there already
+                if kind == "shelf" and place == "library":
+                    continue
                 if word == "door" and words[i + 1 : i + 2] and words[i + 1] in _AFTER_THROUGH:
                     continue  # Dutch for "through"
                 near = words[max(0, i - 3) : i]
@@ -294,7 +354,24 @@ def _things(text: str) -> list[Thing]:
                     else None
                 )
                 found[kind] = Thing(kind=kind, colour=colour, word=said[1] if said else "")
+    if not found and (special := _something_special(text)):
+        return [special]
     return list(found.values())[:2]
+
+
+def _something_special(text: str) -> Thing | None:
+    """A thing without a drawing gets a block that glows, in the colour of the words."""
+    match = _SPECIAL.search(text)
+    if not match:
+        return None
+    words = _words(match[1])
+    end = next((i for i, w in enumerate(words) if w in _ENDS), len(words))
+    words = words[:end]
+    known = (_ONE, _TWO, _GROUP, _NO_DRAWING, *_PLACES.values())
+    if not words or any(_has([words[-1]], text) for text in known):
+        return None
+    colour = next((c for w in words for c in _COLOURS if w in _COLOUR_WORDS[c]), None)
+    return Thing(kind="block", colour=colour)
 
 
 def _who(words: Sequence[str]) -> Who | None:
@@ -342,9 +419,17 @@ def shows_of(wish: Wish) -> Shows:
         place = _place(seen) or _place(said) or _told_place(wish)
         who = _who(seen) or _who(said) or "one"
         time, shot = _time(seen) or _time(said) or _told_time(wish), None
-    # A thing that is spoken about has to be there. It comes first when the rest is a guess.
+    # A thing that is spoken about has to be there, in the colour that is said.
+    colours = {thing.kind: thing.colour for thing in said_things if thing.colour}
+    things = [t.model_copy(update={"colour": colours.get(t.kind, t.colour)}) for t in things]
     missing = [thing for thing in said_things if thing.kind not in {t.kind for t in things}]
-    things = [*things, *missing] if given or things else missing
+    if not given:
+        # The wish can be the same for a whole story, so what is said goes first.
+        told = {thing.kind for thing in said_things}
+        things = [t for t in things if t.kind in told] + [t for t in things if t.kind not in told]
+        things = [*missing, *things]
+    else:
+        things = [*things, *missing]
     if given and missing and said_action in ("opens", "picks_up", "stops", "points"):
         things = [*missing, *things]
     gone = _gone(wish.spoken)
@@ -363,14 +448,25 @@ def shows_of(wish: Wish) -> Shows:
         action = "stands"
     if action == "talks" and who == "one" and not things:
         who = "two"
+    things = [_as_before(wish, thing) for thing in things[:2]]
     return Shows(
         place=place,
-        things=things[:2],
+        things=things,
         who=who,
         action=action,
         time=time,
         shot=shot or _next_shot(wish, action),
     )
+
+
+def _as_before(wish: Wish, thing: Thing) -> Thing:
+    """The green door of the first scene is still green in the third."""
+    if thing.colour is None:
+        for text, shows in reversed(wish.story[: wish.scene]):
+            for earlier in (*(shows.things if shows else ()), *_things(text)):
+                if earlier.kind == thing.kind and earlier.colour:
+                    return thing.model_copy(update={"colour": earlier.colour})
+    return thing
 
 
 def _is_told_earlier(wish: Wish, place: Place) -> bool:
@@ -409,12 +505,10 @@ def _was_empty(wish: Wish) -> bool:
     return any(s.who == "nobody" if s else _who(_words(text)) == "nobody" for text, s in earlier)
 
 
-#: Things and animals of many stories that the app has no drawing of.
+#: Too large for a block that stands for them, so the face has to tell it.
 _NO_DRAWING = (
-    "rocket raket dragon draak monster monsters ghost spook geest robot dog hond cat kat bird vogel"
-    " snake slang horse paard animal dier spider spin shark haai dinosaur alien bear beer wolf car"
-    " auto truck plane vliegtuig helicopter train trein bike fiets sword zwaard cake taart pizza"
-    " book boek mirror spiegel statue standbeeld shadow schaduw egg ei bomb bom balloon ballon"
+    "rocket raket truck vrachtwagen plane vliegtuig helicopter train trein dinosaur dinosaurus"
+    " whale walvis shark haai giant reus storm tornado explosion ontploffing"
 )
 _SWITCHED = {
     "off": r"\b(?:went out|goes out|turned off|switched off|went dark|ging\w* uit|gaat uit|doofde\w*)\b",
@@ -424,11 +518,9 @@ _SWITCHED = {
 
 def feeling_of(wish: Wish) -> str:
     """What the faces show. Only from what is said, not from the mood of the video."""
+    if feeling := _feeling_in(wish.spoken):
+        return feeling
     said = _words(wish.spoken)
-    scores = {mood: sum(w in text.split() for w in said) for mood, text in _FEELINGS.items()}
-    best = max(scores, key=lambda mood: scores[mood])
-    if scores[best]:
-        return best
     # "He did not say a word": nothing to laugh about.
     return "plain" if _NOT.intersection(said) else ""
 
@@ -445,19 +537,24 @@ def _next_shot(wish: Wish, action: Action) -> Shot:
 
 
 def mood_of(wish: Wish) -> str:
-    """The feeling of the words. A video without any has a mood of its own."""
-    seen, said = _words(wish.text), _words(wish.spoken)
-    scores = {}
-    for mood, text in _FEELINGS.items():
-        stems = frozenset(text.split())
-        scores[mood] = 2 * len(stems.intersection(seen)) + len(stems.intersection(said))
-    best = max(scores, key=lambda mood: scores[mood])
-    if scores[best]:
-        return best
+    """The feeling of the words of this scene. Without any, that of the whole video."""
+    return _feeling_in(f"{wish.text} {wish.spoken}") or video_mood(wish)
+
+
+def video_mood(wish: Wish) -> str:
+    """One for all scenes, because it decides the colours and the place stays the same."""
     if wish.look:
         return wish.look.mood
+    told = " ".join(text for text, _ in wish.story) or f"{wish.text} {wish.spoken}"
     moods = list(_FEELINGS)
-    return moods[number_of("mood", wish.seed) % len(moods)]
+    return _feeling_in(told) or moods[number_of("mood", wish.seed) % len(moods)]
+
+
+def _feeling_in(text: str) -> str | None:
+    words = _words(text)
+    scores = {mood: sum(w in _FEELING_WORDS[mood] for w in words) for mood in _FEELINGS}
+    best = max(scores, key=lambda mood: scores[mood])
+    return best if scores[best] else None
 
 
 # --------------------------------------------------------------------------
@@ -504,6 +601,7 @@ def details_of(wish: Wish, shows: Shows) -> Details:
     seen = _words(f"{wish.text} {wish.spoken}")
     weather = wish.look.weather if wish.look else "clear"
     amazed = not shows.things and shows.place != "space" and _has(_words(wish.spoken), _NO_DRAWING)
+    special = any(thing.kind in ("block", "creature") for thing in shows.things)
     return Details(
         people={"nobody": 1, "one": 1, "two": 2, "group": 3}[shows.who],
         thing=shows.things[0].kind if shows.things else None,
@@ -512,7 +610,7 @@ def details_of(wish: Wish, shows: Shows) -> Details:
         snow=_has(seen, _SNOW) or weather == "snow",
         sad=mood_of(wish) == "sad" or shows.action == "sits_sad",
         shows=shows.model_dump(),
-        feeling="surprised" if amazed else feeling_of(wish),
+        feeling="surprised" if amazed or special else feeling_of(wish),
         amazed=amazed,
         switch=next((s for s, p in _SWITCHED.items() if re.search(p, wish.spoken.lower())), ""),
     )

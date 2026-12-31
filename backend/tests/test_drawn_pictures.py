@@ -18,7 +18,13 @@ from trendknip.create.look import Camera, Character, Face, Head, Look, Palette
 from trendknip.create.model import Picture
 from trendknip.create.pictures import drawn
 from trendknip.create.pictures.base import Fetch, PictureError, Wish
-from trendknip.create.pictures.drawing.choice import NAMES, details_of, mood_of, shows_of
+from trendknip.create.pictures.drawing.choice import (
+    NAMES,
+    details_of,
+    mood_of,
+    shows_of,
+    video_mood,
+)
 from trendknip.create.pictures.drawing.details import Details
 from trendknip.create.pictures.drawing.figures import Cast
 from trendknip.create.pictures.drawing.painter import Page, make_setting
@@ -173,7 +179,7 @@ def test_a_lamp_goes_out_within_the_scene() -> None:
     [
         ("She was so scared.", "tense"),
         ("The two brothers did not say a word.", "plain"),
-        ("A dragon was waiting behind the house.", "surprised"),
+        ("A train was waiting behind the house.", "surprised"),
         ("Leo walked home.", ""),
         ("Everybody laughed and cheered.", "happy"),
     ],
@@ -182,6 +188,50 @@ def test_faces(spoken: str, feeling: str) -> None:
     wish = replace(WISH, text="", spoken=spoken)
 
     assert details_of(wish, shows_of(wish)).feeling == feeling
+
+
+def test_a_story_without_the_fixed_words() -> None:
+    """As a small model writes it: only the place, the same for every scene."""
+    lines = (
+        "Leo found a purple crystal glowing with light.",
+        "The cave walls shifted around him.",
+        "Leo touched the crystal.",
+        "A small, winged creature emerged from the crystal.",
+    )
+    story = tuple((line, None) for line in lines)
+    wishes = [
+        replace(WISH, text="Rainbow Crystal Cave", spoken=line, scene=i, story=story)
+        for i, line in enumerate(lines)
+    ]
+
+    shown = [shows_of(wish) for wish in wishes]
+
+    assert {shows.place for shows in shown} == {"cave"}
+    crystals = [thing for shows in shown for thing in shows.things if thing.kind == "crystal"]
+    assert {thing.colour for thing in crystals} == {"purple"}
+    assert "wall" not in {thing.kind for thing in shown[1].things}
+    assert shown[2].action == "points"
+    assert shown[3].things[0].kind == "creature"
+    assert len({video_mood(wish) for wish in wishes}) == 1, "another colour in the same place"
+
+
+@pytest.mark.parametrize(
+    ("spoken", "colour"),
+    [
+        ("Mia found a golden feather between the books.", "gold"),
+        ("Ze vond een oude blauwe veer op straat.", "blue"),
+        ("She saw a boy.", "nothing"),
+        ("He saw the forest.", "nothing"),
+        ("Leo walked home.", "nothing"),
+    ],
+)
+def test_a_thing_without_a_drawing_glows(spoken: str, colour: str) -> None:
+    things = shows_of(replace(WISH, text="", spoken=spoken)).things
+
+    if colour == "nothing":
+        assert things == []
+    else:
+        assert [(thing.kind, thing.colour) for thing in things] == [("block", colour)]
 
 
 def test_never_empty_at_first_and_once_at_most() -> None:

@@ -12,8 +12,8 @@ import skia
 
 from ..base import Setting
 from ..figures import WHITE, Cast, birds, cloud, person, tree
-from ..look import HEIGHT, WIDTH, Rgb, at_time, colour, glow, mix, rgb, sky, smooth
-from ..world import Boxes, Camera, Light, draw, shadow, shine_at, turn
+from ..look import HEIGHT, WIDTH, Look, Rgb, at_time, colour, glow, mix, rgb, sky, smooth
+from ..world import Boxes, Camera, Light, Solid, draw, shadow, shine_at, turn
 from .course import Course
 from .indoors import Corridor, Room
 from .outside import Forest, Meeting, Street, Tower, rain, snow
@@ -33,11 +33,23 @@ SIZES: dict[str, tuple[float, float]] = {
     "coins": (0.75, 0), "trophy": (0.78, 0.25), "phone": (0.72, 0.35), "letter": (0.8, 0.35),
     "gift": (0.72, 0), "heart": (0.82, 0.25), "button": (0.85, 0), "light": (1.0, 0),
     "flag": (1.0, 0), "portal": (1.05, 0), "clock": (0.95, 0.1), "crown": (0.75, 0.55),
-    "wall": (1.0, 0), "gap": (1.0, 0), "fire": (0.95, 0),
+    "wall": (1.0, 0), "gap": (1.0, 0), "fire": (0.95, 0), "crystal": (0.95, 0),
+    "creature": (0.85, 0), "robot": (0.85, 0), "shelf": (0.95, 0), "bear": (0.8, 0), "block": (0.8, 0.25),
 }  # fmt: skip
 #: Small enough to be picked up.
-LOOSE = ("key", "coins", "trophy", "phone", "letter", "gift", "heart", "crown", "clock")
-SHINING = ("key", "trophy", "portal", "light", "fire", "crown", "heart", "coins")
+LOOSE = ("key", "coins", "trophy", "phone", "letter", "gift", "heart", "crown", "clock", "bear")
+SHINING = (
+    "key",
+    "trophy",
+    "portal",
+    "light",
+    "fire",
+    "crown",
+    "heart",
+    "coins",
+    "crystal",
+    "block",
+)
 #: A scene longer than this gets a second view.
 CUT_FROM_S = 3.2
 #: From here to there somebody runs past.
@@ -177,6 +189,120 @@ class Moon(Meadow):
     kind = "space"
 
 
+class Inside(Setting):
+    """What a cave and a library have in common: walls around, and light from somewhere."""
+
+    name = "cave"
+    description = "a closed place"
+
+    def draw(self, canvas: Any, t: float) -> None:
+        self.backdrop(canvas, self.camera((0, 1.7, -4.6), (0, 1.1, 0), 0.92), t, Boxes())
+
+    #: Where there is light: place, size, and colour.
+    lights: list[tuple[Any, float, Rgb]]
+    static: Solid
+
+    def backdrop(self, canvas: Any, camera: Camera, t: float, b: Boxes) -> None:
+        look = self.dimmed()
+        canvas.clear(colour(look.haze))
+        draw(canvas, camera, self.static + b.frozen(), look, Light((-0.3, 0.6, -0.8), 7, 24))
+        for n, (place, size, value) in enumerate(self.lights):
+            shine_at(canvas, camera, place, size, value, 0.34 + 0.07 * np.sin(t * 1.7 + n))
+
+    def dimmed(self) -> Look:
+        return self.look
+
+
+class Cave(Inside):
+    def prepare(self) -> None:
+        rng, look = self.rng, self.look
+        self.stone = mix(rgb("6a6480"), look.ground, 0.3)
+        b = Boxes()
+        self.lights = []
+        for i in range(-7, 8):
+            for k in range(-6, 13):
+                value = self.stone * (0.75 + 0.2 * rng.random())
+                b.add((i, -0.1, k), (1, 0.2, 1), value, flat=True)
+        # Rock on both sides, higher and closer together further away.
+        for side in (-1, 1):
+            for k in range(-4, 13):
+                for up in range(7):
+                    x = side * (3.5 - 0.12 * k - 0.28 * max(0, up - 3) ** 1.5 + 0.5 * rng.random())
+                    size = 1.35 + 0.5 * rng.random()
+                    b.add(
+                        (x + side * 0.5, up * 0.95 + 0.3, k),
+                        (size, 1.05, 1.15),
+                        self.stone * (0.55 + 0.4 * rng.random()),
+                    )
+        for i in range(-3, 4):
+            for up in range(7):
+                b.add(
+                    (i, up * 0.95 + 0.4, 12.5 + rng.random()),
+                    (1.1, 1.0, 1),
+                    self.stone * (0.4 + 0.2 * rng.random()),
+                )
+        for _ in range(16):
+            x, z, long = rng.uniform(-2.6, 2.6), rng.uniform(1, 11), 0.5 + rng.random()
+            b.add((x, 6.2 - long / 2, z), (0.34, long + 1.4, 0.34), self.stone * 0.7)
+        for n in range(9):
+            side, z = (-1 if n % 2 else 1), rng.uniform(0.8, 10)
+            x, value = side * rng.uniform(2.3, 3.0), look.accents[n % len(look.accents)]
+            for i in range(3):
+                high = 0.35 + 0.5 * rng.random()
+                b.add(
+                    (x + 0.22 * (i - 1), high / 2, z),
+                    (0.18, high, 0.18),
+                    value,
+                    rotation=turn(0.6, 0, 0.25 * (1 - i)),
+                    shine=0.75,
+                )
+            self.lights.append(((x, 0.5, z), 1.7, value))
+        self.static = b.frozen()
+
+    def dimmed(self) -> Look:
+        look = self.look
+        cool = mix(look.ambient, rgb("8f8cc4"), 0.5)
+        return replace(look, haze=self.stone * 0.22, ambient=cool, sun=look.sun * 0.35)
+
+
+class Library(Inside):
+    def prepare(self) -> None:
+        rng, look = self.rng, self.look
+        b = Boxes()
+        wood = rgb("8a5a35")
+        for i in range(-5, 6):
+            b.add((i * 0.9, -0.05, 1.5), (0.88, 0.1, 15), wood * (0.95 + 0.14 * (i % 2)), flat=True)
+        b.add(
+            (0, 0.0, 0.6),
+            (3.6, 0.03, 4.4),
+            mix(look.accents[0], rgb("4a2030"), 0.35),
+            flat=True,
+            lift=0.4,
+        )
+        rows = [(x, 5.4, 0.0) for x in (-3.0, -1.0, 1.0, 3.0)]
+        rows += [
+            (side * 3.7, z, side * np.pi / 2) for side in (-1, 1) for z in (-1.2, 0.8, 2.8, 4.8)
+        ]
+        for x, z, yaw in rows:
+            for up in range(2):
+                shelf = Boxes()
+                THINGS["shelf"](shelf, look.accents[int(rng.integers(len(look.accents)))], 0)
+                b.add_group(shelf, (x, up * 2.32, z), yaw, 1.02)
+        self.lights = []
+        for x, z in ((-1.7, 2.6), (1.7, 2.6), (0.0, 4.4)):
+            b.add((x, 3.9, z), (0.05, 1.8, 0.05), rgb("3b2a20"))
+            b.add((x, 2.95, z), (0.42, 0.3, 0.42), rgb("ffe2a0"), shine=1)
+            self.lights.append(((x, 2.9, z), 2.2, rgb("ffcf7a")))
+        self.static = b.frozen()
+
+    def dimmed(self) -> Look:
+        look = self.look
+        warm = mix(look.ambient, rgb("d9b894"), 0.6)
+        return replace(
+            look, haze=rgb("2a1c1a"), ambient=warm, sun=mix(look.sun, rgb("ffd59a"), 0.5) * 0.55
+        )
+
+
 class Platform(Course):
     """A wide block of the course, with the rest of it going on behind."""
 
@@ -222,6 +348,8 @@ PLACES: dict[str, tuple[type[Setting], tuple[float, float, float], float]] = {
     "beach": (Beach, (0, 0, 0), 2.3),
     "sea": (Beach, (0, 0, 0), 2.3),
     "space": (Moon, (0, 0, 0), 2.3),
+    "cave": (Cave, (0, 0, 0), 2.0),
+    "library": (Library, (0, 0, 0), 2.1),
     "plain": (Plain, (0, FLOOR, 0), 1.7),
 }  # fmt: skip
 
@@ -545,10 +673,11 @@ class Stage(Setting):
                 group.dim()
             spin = (
                 t * 0.9
-                if thing.kind in LOOSE and thing.kind not in ("letter", "phone", "clock", "coins")
+                if thing.kind in LOOSE
+                and thing.kind not in ("letter", "phone", "clock", "coins", "bear")
                 else 0.12 * np.sin(t * 0.8)
             )
-            if thing.kind in ("wall", "gap", "flag", "light", "door"):
+            if thing.kind in ("wall", "gap", "flag", "light", "door", "shelf"):
                 spin = 0.0
             b.add_group(group, origin + (x, y, z), spin, thing.size)
             if thing.kind in SHINING and not dark:
@@ -613,7 +742,7 @@ class Stage(Setting):
             shadow(canvas, camera, origin + (x, 0.015, z), size, 0.32)
         light = Light((-0.45, 0.6, -0.8), 12, 48)
         look = self.look
-        if isinstance(self.place, Room | Corridor | Street):
+        if isinstance(self.place, Room | Corridor | Street | Inside):
             # The lamps are above and in front.
             look = replace(look, ambient=mix(look.ambient, rgb("c9c4e0"), 0.35), sun=look.sun * 0.6)
         if not self._over_hole:
