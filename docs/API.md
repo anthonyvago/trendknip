@@ -181,16 +181,18 @@ Export task error codes: `disk_full`, `ffmpeg_failed`, `folder_unavailable`, `vo
 
 Job error codes: `rights_required`, `bad_subtitles`, `no_speech`, `no_clips`, `model_missing`, `model_download_failed`, `ai_no_key`, `ai_bad_key`, `ai_rate_limited`, `ai_unreachable`, `ai_model_missing`, `ai_model_unusable` (does not fit or work on this computer), `ai_refused`, `ai_bad_answer`, `media_missing`, `disk_full`, `ffmpeg_failed`, `crashed` (the app stopped twice during this job), `internal`.
 
-`Clip.reason` of a clip that was chosen without AI (`provider: 'quick'`) is a list of codes instead of a sentence, for example `quick:question,number,pace`. There is always at least one:
+`Clip.reason` of a clip that was chosen without AI (`provider: 'quick'`) is a list of codes instead of a sentence, for example `quick:question,number,ending`. There is always at least one:
 
 | Code | The clip |
 |---|---|
-| `question` | asks a question, often as its opening |
-| `number` | names numbers |
-| `signal` | has words that often announce something strong, such as "waarom" or "never" |
-| `pace` | is spoken faster than the rest of the video |
-| `pause` | has a silence before and after it, so it is a rounded-off part |
-| `length` | has none of the above, but is a complete block of a good length |
+| `question` | opens with a question |
+| `number` | opens with a number |
+| `signal` | opens with a word that shows something is at stake, such as "never" or "kwijt" |
+| `contrast` | opens with something against what a viewer expects |
+| `ending` | ends with a strong sentence |
+| `pause` | ends where the subject ends |
+| `length` | has none of the above |
+| `pace` | is spoken faster than the rest of the video (only clips of older versions) |
 
 ## Discover (phase 3)
 

@@ -46,7 +46,7 @@ const errors: Record<keyof typeof nl, string> = {
   'error.no_speech':
     'No speech was found in this video. Check the sound, or choose a larger speech model in Settings.',
   'error.no_clips':
-    'No suitable part was found. Try a shorter minimum length or another method in Settings.',
+    'No strong moment was found, so there are no dull clips either. Try a video with a story, a question, or clear advice. In Settings you can choose an AI service or a shorter minimum length.',
   'error.model_missing':
     'This speech model no longer exists. Choose another model in Settings.',
   'error.model_download_failed':

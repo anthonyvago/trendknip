@@ -78,7 +78,8 @@ class WhisperSettings(BaseModel):
 
 
 class ClipSettings(BaseModel):
-    min_duration_s: float = 20.0
+    #: Short enough for one sentence that lands. A clip is never made longer than its point.
+    min_duration_s: float = 8.0
     max_duration_s: float = 90.0
     max_clips: int = Field(default=10, ge=1, le=50)
     #: Extra wishes for the AI, such as "mostly funny moments".

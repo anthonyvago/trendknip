@@ -36,7 +36,7 @@ export function repeatsCaptions(text: string, words: readonly TimedWord[]): bool
 export type Rating = 'strong' | 'good' | 'fair' | 'weak_start' | 'own'
 
 const STRONG = 75
-const GOOD = 50
+const GOOD = 60
 
 /** A weak start counts for more than the number: that is where viewers leave. */
 export function ratingOf({ score, provider, opening }: Clip): Rating {

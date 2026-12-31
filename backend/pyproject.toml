@@ -87,6 +87,7 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S"]
+"tests/moment_set.py" = ["S", "T20"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
