@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from typing import Any
 
 import anthropic
 
@@ -28,7 +29,9 @@ class AnthropicProvider(LLMProvider):
             http_client=anthropic.DefaultAsyncHttpxClient(**self._http_options()),
         )
 
-    async def _complete(self, system: str, user: str) -> str:
+    async def _complete(
+        self, system: str, user: str, schema: dict[str, Any] | None = None
+    ) -> str:
         try:
             async with self._client() as client:
                 message = await client.messages.create(
@@ -36,7 +39,7 @@ class AnthropicProvider(LLMProvider):
                     max_tokens=MAX_TOKENS,
                     system=system,
                     messages=[{"role": "user", "content": user}],
-                    output_config={"format": {"type": "json_schema", "schema": ANSWER_SCHEMA}},
+                    output_config={"format": {"type": "json_schema", "schema": schema or ANSWER_SCHEMA}},
                 )
         except anthropic.APIError as exc:
             raise _translate(exc) from exc

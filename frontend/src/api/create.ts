@@ -9,6 +9,9 @@ export interface Plan {
   seconds: number
   language: CreateLanguage
   different: boolean
+  tone: '' | 'funny' | 'scary' | 'exciting' | 'sad' | 'calm'
+  /** A text in the prompt that is used as it is. */
+  story: string | null
   /** What the prompt itself named. The rest is a default. */
   said: ('count' | 'seconds' | 'language')[]
 }
@@ -28,6 +31,8 @@ export interface Picture {
   credit: string
   /** By the user, so it stays when the story changes. */
   chosen: boolean
+  /** Made by an AI. */
+  synthetic: boolean
   thumbnail_url: string | null
 }
 
@@ -65,6 +70,10 @@ export interface CreationVideo {
   /** For its turn, because other work is busy. */
   waits: boolean
   error_code: string | null
+  /** The file of the project and the part of this video. */
+  preview: { url: string; start_s: number; end_s: number } | null
+  /** What to answer when YouTube asks about altered or synthetic content. */
+  disclose: boolean
   /** Changed since it was made. */
   outdated: boolean
   story: Story | null
@@ -118,5 +127,7 @@ export interface CreateChoices {
     needs_key: boolean
     costs: boolean
     online: boolean
+    /** An AI makes them. */
+    synthetic: boolean
   }[]
 }

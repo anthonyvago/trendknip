@@ -37,6 +37,8 @@ class SourceState:
     costs: bool = False
     #: Whether something of the story leaves the computer.
     online: bool = False
+    #: Whether an AI makes the pictures, so they can look real and are not.
+    synthetic: bool = False
 
 
 @dataclass(frozen=True)
@@ -90,7 +92,11 @@ class PictureSource(Protocol):
 
     def fetch(self, picture: Picture, wish: Wish, to: Fetch) -> Path:
         """Get or make the file. It has at least 1080 x 1920 pixels in the part that is
-        used where the source can, and lasts at least ``wish.duration_s`` for a video.
+        used where the source can. A video lasts at least ``wish.duration_s`` from
+        ``picture.from_s``.
+
+        The answer can be outside ``to.folder``: the original of the user, or a shared
+        copy. The core only reads such a file, and asks for it again when it has gone.
 
         Raises :class:`PictureError`, or ``ffmpeg.Cancelled``.
         """
