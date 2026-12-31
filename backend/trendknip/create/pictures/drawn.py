@@ -51,7 +51,10 @@ class Drawn:
         A story that stays in one place gives the same setting again. The next variant then
         looks different, and what people do there comes from the words.
         """
-        name = setting_of(shows_of(wish))
+        shows = shows_of(wish)
+        name = setting_of(shows)
+        if details_of(wish, shows).amazed:
+            name = f"stage:{shows.place}"  # with a face that can be seen
         taken = {picture.ref for picture in used if picture.source == self.id}
         variant = 0
         while f"{name}#{variant}" in taken:

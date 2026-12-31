@@ -18,8 +18,9 @@ from trendknip.create.look import Camera, Character, Face, Head, Look, Palette
 from trendknip.create.model import Picture
 from trendknip.create.pictures import drawn
 from trendknip.create.pictures.base import Fetch, PictureError, Wish
-from trendknip.create.pictures.drawing.choice import NAMES, mood_of, shows_of
+from trendknip.create.pictures.drawing.choice import NAMES, details_of, mood_of, shows_of
 from trendknip.create.pictures.drawing.details import Details
+from trendknip.create.pictures.drawing.figures import Cast
 from trendknip.create.pictures.drawing.painter import Page, make_setting
 from trendknip.create.pictures.drawing.portrait import portrait
 from trendknip.create.pictures.drawing.settings import SETTINGS
@@ -136,6 +137,51 @@ def test_a_story_of_the_user_stays_in_its_place() -> None:
     assert {shows.place for shows in shown} == {"forest"}
     assert shown[4].time == "night"
     assert len({shows.shot for shows in shown}) > 1
+
+
+@pytest.mark.parametrize(
+    ("spoken", "gone", "there"),
+    [
+        ("The door was gone.", {"door"}, set()),
+        ("There was no key in the chest.", {"key"}, {"chest"}),
+        ("De sleutel was verdwenen. Er lag een brief.", {"key"}, {"letter"}),
+        ("Never touch the clock!", set(), {"clock"}),
+        ("The crown was not there.", {"crown"}, set()),
+    ],
+)
+def test_what_is_gone_is_not_drawn(spoken: str, gone: set[str], there: set[str]) -> None:
+    given = Shows.model_validate({"place": "town", "things": [{"kind": k} for k in gone]})
+
+    kinds = {t.kind for t in shows_of(replace(WISH, spoken=spoken, text="", shows=given)).things}
+
+    assert not kinds & gone
+    assert there <= kinds
+
+
+def test_a_lamp_goes_out_within_the_scene() -> None:
+    wish = replace(WISH, text="", spoken="Suddenly the lamp went out.", duration_s=4)
+    details = details_of(wish, shows_of(wish))
+
+    before, after = (picture("stage", t, details=details) for t in (0.6, 2.0))
+
+    assert details.switch == "off"
+    assert after[..., :3].mean() < before[..., :3].mean() * 0.8
+
+
+@pytest.mark.parametrize(
+    ("spoken", "feeling"),
+    [
+        ("She was so scared.", "tense"),
+        ("The two brothers did not say a word.", "plain"),
+        ("A dragon was waiting behind the house.", "surprised"),
+        ("Leo walked home.", ""),
+        ("Everybody laughed and cheered.", "happy"),
+    ],
+)
+def test_faces(spoken: str, feeling: str) -> None:
+    wish = replace(WISH, text="", spoken=spoken)
+
+    assert details_of(wish, shows_of(wish)).feeling == feeling
 
 
 def test_never_empty_at_first_and_once_at_most() -> None:
@@ -296,3 +342,15 @@ def test_the_server_does_not_load_the_drawing_library() -> None:
     done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
 
     assert done.stdout.strip() == "False"
+
+
+def test_new_people_wear_the_colours_of_the_look() -> None:
+    red = np.array((1.0, 0.0, 0.0))
+    cast = Cast(np.random.default_rng(3), colours=[red])
+
+    first, second = cast.next(), cast.next()
+
+    for who in (first, second):
+        assert who.jacket[0] == max(who.jacket)
+        assert who.jacket[1] == who.jacket[2]
+    assert not np.array_equal(first.jacket, second.jacket)

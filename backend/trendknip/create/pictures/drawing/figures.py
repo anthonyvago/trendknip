@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 import numpy as np
@@ -31,12 +31,20 @@ class Outfit:
     head: str
     face: str = "plain"
     size: float = 1.0
+    #: What the story makes them feel: a mood, "surprised", "plain", or nothing special.
+    feeling: str = ""
 
 
 class Cast:
     """Who plays in a video: the characters of the user first, then new people."""
 
-    def __init__(self, rng: np.random.Generator, characters: Sequence[dict[str, Any]] = ()) -> None:
+    def __init__(
+        self,
+        rng: np.random.Generator,
+        characters: Sequence[dict[str, Any]] = (),
+        feeling: str = "",
+    ) -> None:
+        self._feeling = feeling
         self._rng = rng
         self._chosen = [_dressed(character) for character in characters]
         self._before: Outfit | None = None
@@ -44,7 +52,7 @@ class Cast:
     def next(self) -> Outfit:
         who = self._chosen.pop(0) if self._chosen else outfit(self._rng, self._before)
         self._before = who
-        return who
+        return replace(who, feeling=self._feeling)
 
 
 def _dressed(character: dict[str, Any]) -> Outfit:
@@ -115,6 +123,9 @@ def person(who: Outfit, pose: str, t: float, *, mouth: bool = False) -> Boxes:
         spread = 0.25
     elif pose == "look":
         lean, arms = 0.2 + 0.05 * np.sin(t * 1.8), [0.15, -0.35]
+    elif pose == "amazed":
+        lean, spread = -0.08, 0.35 + 0.05 * np.sin(t * 7)
+        arms, bob = [-0.35, -0.35], 0.02 * abs(np.sin(t * 7))
     elif pose == "reach":
         lean, arms = 0.16, [0.1, -1.45 + 0.08 * np.sin(t * 6)]
     elif pose == "point":
@@ -179,6 +190,7 @@ def person(who: Outfit, pose: str, t: float, *, mouth: bool = False) -> Boxes:
         "hold": -0.3,
         "stop": 0.1,
         "point": 0,
+        "amazed": -0.32,
         "talk": 0.13 * np.sin(t * 5.2),
         "stand": 0.09 * max(0.0, np.sin(t * 2.6)),
     }
@@ -220,20 +232,47 @@ _Part = tuple[Any, Any, Rgb, float, float]
 FACE_LIGHT = 0.45
 
 
+#: Mouth: corners up or down, and how far it is open. Brows: how high the inner and the
+#: outer end are.
+_LOOKS: dict[str, tuple[int, float, tuple[float, float]]] = {
+    "plain": (0, 0.0, (0.0, 0.0)),
+    "calm": (0, 0.0, (0.0, 0.0)),
+    "happy": (1, 0.0, (0.015, 0.01)),
+    "exciting": (1, 0.05, (0.03, 0.03)),
+    "tense": (-1, 0.045, (0.045, -0.005)),
+    "sad": (-1, 0.0, (0.045, -0.015)),
+    "mysterious": (0, 0.0, (0.0, 0.03)),
+    "surprised": (0, 0.09, (0.05, 0.05)),
+}
+
+
 def _face(who: Outfit, y: float, talking: float, *, sad: bool) -> list[_Part]:
+    feeling = "sad" if sad else who.feeling or ("happy" if who.face == "smile" else "plain")
+    corners, opened, (inner, outer) = _LOOKS.get(feeling, _LOOKS["plain"])
     dark = float(who.skin @ np.array((0.3, 0.59, 0.11))) < 0.42
     lips = rgb("e08a80") if dark else rgb("9c3f3f")
     parts: list[_Part] = [
-        ((0, y - 0.15, 0.275), (0.13, 0.03 + 0.06 * talking, 0.02), lips, 0.16, 0.4)
+        (
+            (0, y - 0.15, 0.275),
+            (0.13 - 0.5 * opened, 0.03 + max(opened, 0.06 * talking), 0.02),
+            lips,
+            0.16,
+            0.4,
+        )
     ]
-    if sad:
+    if corners:
+        height = y - 0.15 + 0.02 * corners
         parts += [
-            ((s * 0.08, y - 0.17, 0.275), (0.035, 0.04, 0.02), lips, 0.16, 0.4) for s in (-1, 1)
+            ((s * 0.08, height, 0.275), (0.035, 0.04, 0.02), lips, 0.16, 0.4) for s in (-1, 1)
         ]
-    elif who.face == "smile":
-        parts += [
-            ((s * 0.08, y - 0.13, 0.275), (0.035, 0.04, 0.02), lips, 0.16, 0.4) for s in (-1, 1)
-        ]
+    if feeling not in ("plain", "calm"):
+        # Two steps make a slant. On dark skin they are lighter than the hair can be.
+        brow = mix(who.skin, WHITE, 0.45) if dark else who.hair * 0.8
+        for s in (-1, 1):
+            for x, up in ((0.09, inner), (0.16, outer)):
+                parts.append(
+                    ((s * x, y + 0.105 + up, 0.275), (0.075, 0.026, 0.02), brow, 0.17, 0.3)
+                )
     if who.face == "glasses":
         frame = rgb("30303c")
         for s in (-1, 1):

@@ -79,6 +79,13 @@ class Boxes:
         self._lift.append(lift)
         self._flat.append(flat)
 
+    def dim(self) -> None:
+        """Whatever shines goes out."""
+        self._colours = [
+            c * 0.3 if s > 0.3 else c for c, s in zip(self._colours, self._glow, strict=True)
+        ]
+        self._glow = [0.0] * len(self._glow)
+
     def add_group(
         self, group: Boxes, position: Any, yaw: float = 0, scale: float = 1, pitch: float = 0
     ) -> None:

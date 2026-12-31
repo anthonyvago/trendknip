@@ -184,7 +184,7 @@ _FEELINGS: dict[str, str] = {
     "sad": "sad verdriet verdrietig cry cried huilde lost verloor alone alleen lonely eenzaam"
     " missed goodbye afscheid sorry",
     "mysterious": "secret geheim mystery mysterie strange vreemd vreemde hidden verborgen unknown"
-    " onbekend nobody niemand disappeared verdween odd raar weird code ancient oude why",
+    " onbekend whispered whisper fluisterde nobody niemand disappeared verdween odd raar weird code ancient oude why",
     "exciting": "win won race fast fastest snel jump jumped finally eindelijk biggest grootste epic"
     " record battle suddenly plotseling running ran",
     "happy": "happy blij laughed lachte friend vriend smiled party feest love hug knuffel fun leuk"
@@ -253,6 +253,26 @@ def _action(words: Sequence[str]) -> Action | None:
 _AFTER_THROUGH = frozenset(
     ["de", "het", "een", "mijn", "zijn", "haar", "hun", "ons", "onze", "die", "dat", "deze", "dit"]
 )
+
+
+#: After these a thing is not there, or not there any more.
+_GONE = "gone missing disappeared vanished weg verdwenen verdween kwijt"
+_ABSENT = re.compile(r"\b(?:not there|no longer there|wasn't there|niet meer|er niet)\b")
+
+
+def _gone(text: str) -> set[Kind]:
+    """What the text says is not there. That must not be in the picture."""
+    kinds: set[Kind] = set()
+    for sentence in re.split(r"[.!?;]", text.lower().replace("\u2019", "'")):
+        words = _words(sentence)
+        gone = _has(words, _GONE) or _ABSENT.search(sentence)
+        for kind in _KINDS:
+            place = next((i for i, w in enumerate(words) if w in _KIND_WORDS[kind]), None)
+            if place is None:
+                continue
+            if gone or _has(words[max(0, place - 2) : place], "no geen without zonder"):
+                kinds.add(kind)
+    return kinds
 
 
 def _things(text: str) -> list[Thing]:
@@ -326,6 +346,10 @@ def shows_of(wish: Wish) -> Shows:
     things = [*things, *missing] if given or things else missing
     if given and missing and said_action in ("opens", "picks_up", "stops", "points"):
         things = [*missing, *things]
+    gone = _gone(wish.spoken)
+    things = [thing for thing in things if thing.kind not in gone]
+    if gone and action == "stands":
+        action = "turns"  # looks around for it
     if action in ("opens", "picks_up"):
         # The key is picked up, and the chest is opened.
         fits = _TO_OPEN if action == "opens" else _TO_PICK_UP
@@ -382,6 +406,30 @@ def _was_empty(wish: Wish) -> bool:
     """One scene without people is enough for a video."""
     earlier = wish.story[: wish.scene]
     return any(s.who == "nobody" if s else _who(_words(text)) == "nobody" for text, s in earlier)
+
+
+#: Things and animals of many stories that the app has no drawing of.
+_NO_DRAWING = (
+    "rocket raket dragon draak monster monsters ghost spook geest robot dog hond cat kat bird vogel"
+    " snake slang horse paard animal dier spider spin shark haai dinosaur alien bear beer wolf car"
+    " auto truck plane vliegtuig helicopter train trein bike fiets sword zwaard cake taart pizza"
+    " book boek mirror spiegel statue standbeeld shadow schaduw egg ei bomb bom balloon ballon"
+)
+_SWITCHED = {
+    "off": r"\b(?:went out|goes out|turned off|switched off|went dark|ging\w* uit|gaat uit|doofde\w*)\b",
+    "on": r"\b(?:lit up|lights up|turned on|switched on|went on|came on|ging\w* aan|gaat aan|licht\w* op)\b",
+}
+
+
+def feeling_of(wish: Wish) -> str:
+    """What the faces show. Only from what is said, not from the mood of the video."""
+    said = _words(wish.spoken)
+    scores = {mood: sum(w in text.split() for w in said) for mood, text in _FEELINGS.items()}
+    best = max(scores, key=lambda mood: scores[mood])
+    if scores[best]:
+        return best
+    # "He did not say a word": nothing to laugh about.
+    return "plain" if _NOT.intersection(said) else ""
 
 
 def _next_shot(wish: Wish, action: Action) -> Shot:
@@ -454,6 +502,7 @@ def setting_of(shows: Shows) -> str:
 def details_of(wish: Wish, shows: Shows) -> Details:
     seen = _words(f"{wish.text} {wish.spoken}")
     weather = wish.look.weather if wish.look else "clear"
+    amazed = not shows.things and shows.place != "space" and _has(_words(wish.spoken), _NO_DRAWING)
     return Details(
         people={"nobody": 1, "one": 1, "two": 2, "group": 3}[shows.who],
         thing=shows.things[0].kind if shows.things else None,
@@ -462,4 +511,7 @@ def details_of(wish: Wish, shows: Shows) -> Details:
         snow=_has(seen, _SNOW) or weather == "snow",
         sad=mood_of(wish) == "sad" or shows.action == "sits_sad",
         shows=shows.model_dump(),
+        feeling="surprised" if amazed else feeling_of(wish),
+        amazed=amazed,
+        switch=next((s for s, p in _SWITCHED.items() if re.search(p, wish.spoken.lower())), ""),
     )

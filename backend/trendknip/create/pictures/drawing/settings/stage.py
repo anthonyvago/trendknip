@@ -29,10 +29,10 @@ COLOURS = {
 
 #: How large a thing is next to a person, and how high it floats.
 SIZES: dict[str, tuple[float, float]] = {
-    "door": (0.98, 0), "sign": (0.95, 0), "chest": (0.72, 0), "key": (0.62, 0.45),
-    "coins": (0.75, 0), "trophy": (0.62, 0.35), "phone": (0.55, 0.5), "letter": (0.62, 0.45),
-    "gift": (0.72, 0), "heart": (0.7, 0.35), "button": (0.85, 0), "light": (1.0, 0),
-    "flag": (1.0, 0), "portal": (1.05, 0), "clock": (0.95, 0.1), "crown": (0.6, 0.6),
+    "door": (0.98, 0), "sign": (0.95, 0), "chest": (0.72, 0), "key": (0.85, 0.35),
+    "coins": (0.75, 0), "trophy": (0.78, 0.25), "phone": (0.72, 0.35), "letter": (0.8, 0.35),
+    "gift": (0.72, 0), "heart": (0.82, 0.25), "button": (0.85, 0), "light": (1.0, 0),
+    "flag": (1.0, 0), "portal": (1.05, 0), "clock": (0.95, 0.1), "crown": (0.75, 0.55),
     "wall": (1.0, 0), "gap": (1.0, 0), "fire": (0.95, 0),
 }  # fmt: skip
 #: Small enough to be picked up.
@@ -277,6 +277,8 @@ class Stage(Setting):
             value = rgb(named) if named else self.look.accents[(n + 1) % len(self.look.accents)]
             if n == 0:
                 x, z = -self.side * 0.62 * min(1.0, self.room / 1.6), 0.25
+                if kind in LOOSE:
+                    x, z = x * 0.7, -0.35
                 if kind == "gap" or not self._count_people(given):
                     x = 0.0
             else:
@@ -364,6 +366,11 @@ class Stage(Setting):
             return replace(there, pose="sit_sad", facing=_facing(-side * 0.35, -1))
         if action == "talks":
             return self._talking(n, t)
+        if self.details.amazed and action in ("stands", "looks", "stops", "turns"):
+            up = t > 0.35
+            return replace(
+                there, pose="amazed" if up else "stand", facing=_facing(-side * 0.45, -1)
+            )
         if action == "stands":
             return replace(there, facing=_facing(-side * 0.5, -1))
         if action == "looks":
@@ -440,6 +447,10 @@ class Stage(Setting):
 
     def _shots(self, asked: str | None) -> list[str]:
         first = asked or "wide"
+        if self.details.amazed:
+            return ["close"]
+        if first == "behind" and self.things and self.things[0].kind in LOOSE:
+            first = "wide"  # the figure would hide what it looks at
         if self.duration_s < CUT_FROM_S:
             return [first]
         other = {"wide": "close", "close": "wide", "behind": "close", "low": "close"}[first]
@@ -529,6 +540,9 @@ class Stage(Setting):
             moment = t if clock is None else max(0.0, opened) + clock if opened > 0 else 0.0
             group = Boxes()
             THINGS[thing.kind](group, thing.value, moment)
+            dark = n == 0 and not self._is_on(t)
+            if dark:
+                group.dim()
             spin = (
                 t * 0.9
                 if thing.kind in LOOSE and thing.kind not in ("letter", "phone", "clock", "coins")
@@ -537,7 +551,7 @@ class Stage(Setting):
             if thing.kind in ("wall", "gap", "flag", "light", "door"):
                 spin = 0.0
             b.add_group(group, origin + (x, y, z), spin, thing.size)
-            if thing.kind in SHINING:
+            if thing.kind in SHINING and not dark:
                 lit.append((origin + (x, y + 0.6 * thing.size, z), thing.value))
         feet = []
         for n, who in enumerate(self.people):
@@ -569,9 +583,19 @@ class Stage(Setting):
                 mix(value, rgb("ffe9b0"), 0.4),
                 0.3 + 0.08 * np.sin(t * 4),
             )
+        if self.things and not self._is_on(t):
+            canvas.drawColor(skia.Color(6, 8, 26, 95))
         self._words(canvas, camera, t)
         if self.action == "cheers":
             self._party(canvas, t)
+
+    def _is_on(self, t: float) -> bool:
+        """A lamp that goes out flickers first, and so does one that goes on."""
+        switch = self.details.switch
+        if not switch:
+            return True
+        flickers = 0.9 < t < 1.3 and int(t * 17) % 2 == 0
+        return (t > 1.1 or flickers) if switch == "on" else (t < 1.1 or flickers)
 
     def _ground(
         self,

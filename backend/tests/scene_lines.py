@@ -191,7 +191,7 @@ LINES = (
         "one|nobody",
         "stands|looks|walks",
     ),
-    Line("He turned around. The door was gone.", "", None, ("door",), "one", "turns"),
+    Line("He turned around. The door was gone.", "", None, (), "one", "turns"),
     Line(
         "Ze pakte de sleutel en opende de kist.",
         "",

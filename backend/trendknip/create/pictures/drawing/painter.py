@@ -38,7 +38,11 @@ def make_setting(request: dict[str, Any]) -> Setting:
         view = (HEIGHTS[chosen["camera"]["height"]], DISTANCES[chosen["camera"]["distance"]])
     if name != "stage":
         look = at_time(look, (request["details"].get("shows") or {}).get("time"))
-    cast = Cast(np.random.default_rng(number_of("cast", seed)), request.get("cast", ()))
+    cast = Cast(
+        np.random.default_rng(number_of("cast", seed)),
+        request.get("cast", ()),
+        request["details"].get("feeling", ""),
+    )
     rng = np.random.default_rng(number_of("scene", seed, request["scene"], request["variant"]))
     kind = SETTINGS[name]
     length = request["duration_s"] * pace_of(request)
