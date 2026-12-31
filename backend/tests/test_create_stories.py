@@ -191,8 +191,9 @@ class TestReading:
         assert stories.read(answer(scenes=scenes_of([written]))).text == said
 
     def test_a_second_answer_inside_a_text(self) -> None:
-        raw = json.dumps(answer(description="@")).replace("@", "A door sings.”}\n```json\n{\n  ")
-        assert stories.read(extract_json_object(raw)).description == "A door sings."
+        for rest in ("”}\n```json\n{\n  ", "”, “title”: “A door”,"):
+            raw = json.dumps(answer(description="@")).replace("@", f"A door sings.{rest}")
+            assert stories.read(extract_json_object(raw)).description == "A door sings."
 
     def test_hashtags_in_one_text(self) -> None:
         assert stories.read(answer(hashtags="Roblox, Mystery")).hashtags == ["Roblox", "Mystery"]
@@ -302,6 +303,10 @@ class TestSmallModel:
             fields = steps.schema_for(wanted.scenes, wanted.words)["properties"]
             least = sum(fields[name]["minLength"] for name in steps.parts_for(wanted.scenes))
             assert least / 5.5 >= 0.6 * wanted.words
+
+    def test_every_video_gets_other_things_to_choose_from(self) -> None:
+        questions = {steps.question_for(6, 52, "en", seed=f"a {n}") for n in range(5)}
+        assert len(questions) == 5
 
     def test_facts_are_asked_as_a_whole(self) -> None:
         assert stories._FACTS.search("5 facts about the sea")

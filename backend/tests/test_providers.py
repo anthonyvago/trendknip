@@ -748,4 +748,6 @@ def test_the_official_addresses() -> None:
         "ollama": "http://localhost:11434",
         "youtube_api_key": "https://youtube.googleapis.com/youtube/v3",
         "postiz_api_key": "https://api.postiz.com/public/v1",
+        "pexels_api_key": "https://api.pexels.com",
+        "pixabay_api_key": "https://pixabay.com",
     }

@@ -9,6 +9,7 @@ follows from the sentences.
 
 from __future__ import annotations
 
+import random
 from typing import Any
 
 from ..providers.base import BadAnswer
@@ -37,6 +38,18 @@ _PLAN = {
     "place": "where it happens, in English, in at most five words",
     "secret": "what nobody knows yet and only comes out at the end",
 }
+#: What the app draws well, so the picture shows what is said. Every video gets a few of
+#: them to choose from, which also keeps the stories apart.
+_PLACES = (
+    *("an obstacle course", "a tall tower", "a small town", "a bedroom", "a school corridor"),
+    *("a city street", "a forest", "a green hill", "a beach", "a planet in space"),
+)
+_THINGS = (
+    *("a door", "a sign", "a chest", "a key", "coins", "a trophy", "a phone", "a letter"),
+    *("a gift", "a button", "a lamp", "a portal", "a clock", "a crown", "a wall", "a fire"),
+)
+_OFFERED = 3
+
 _AFTER = {
     "title": "at most 50 characters. It makes curious and does not give away the secret",
     "description": "one sentence about the video",
@@ -69,7 +82,12 @@ def parts_for(scenes: int) -> list[str]:
     return [name for name in _PARTS if name in chosen]
 
 
-def question_for(scenes: int, words: int, language: str) -> str:
+def _some(words: tuple[str, ...], seed: str) -> str:
+    chosen = random.Random(seed).sample(words, _OFFERED)  # noqa: S311 - variety, not a secret
+    return ", ".join(chosen)
+
+
+def question_for(scenes: int, words: int, language: str, *, seed: str) -> str:
     """What comes after the request."""
     parts = parts_for(scenes)
     each = round(words / len(parts))
@@ -79,7 +97,8 @@ def question_for(scenes: int, words: int, language: str) -> str:
         f"Fill in these fields:\n{listed}\n\n"
         f'Read one after another, "{parts[0]}" to "ending" are the story that the voice says. '
         f"So every part goes on where the one before stopped, and has about {each} words. "
-        "Name the things that are to be seen.\n\n"
+        f"Unless the request says where, it happens in one of these: {_some(_PLACES, seed)}. "
+        f"One or two of these things matter in it, and you name them: {_some(_THINGS, seed)}.\n\n"
         "This example is about something else and shorter. Use nothing of it, only see how "
         f"every sentence makes something happen:\n{_EXAMPLE[language]}"
     )

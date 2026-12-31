@@ -117,6 +117,8 @@ class Order:
     stretch: float = 1.0
     #: A source of pictures that goes by the free words was chosen.
     describes: bool = False
+    #: Of this video, for what the app picks.
+    seed: str = ""
 
     @property
     def words(self) -> int:
@@ -140,6 +142,7 @@ def order_for(creation: Creation, position: int, *, wish: str = "", stretch: flo
         tone=(options.look.tone if options.look else None) or creation.plan.tone,
         names=[character.name for character in options.characters if character.name],
         shot_s=options.look.shot_s if options.look else None,
+        seed=f"{creation.id} {position}",
         describes=bool(set(options.pictures) - {DRAWN, "own"}),
         stretch=stretch,
     )
@@ -201,7 +204,9 @@ def question_for(order: Order, *, by_steps: bool = False) -> str:
         parts.append("Write only one of the videos.")
     parts.append(f"If the request leaves the story to you, make it this kind: {order.kind}.")
     if by_steps:
-        parts.append(steps.question_for(order.scenes, order.words, order.plan.language))
+        parts.append(
+            steps.question_for(order.scenes, order.words, order.plan.language, seed=order.seed)
+        )
     else:
         parts.append(f"Write {order.scenes} scenes, together about {order.words} words.")
     if order.tone:
@@ -240,7 +245,7 @@ _AFTER_THE_END = re.compile(
     re.IGNORECASE,
 )
 #: Where a model goes on with a second answer inside a text.
-_AFTER_ANSWER = re.compile(r"[{}`]")
+_AFTER_ANSWER = re.compile(r"[{}`]|”\s*,\s*“\w+”\s*:")
 _LOOSE_END = re.compile(r"([.!?…](?:[\"”](?=[\s.,;:])|(?=[\s,;:])))[\s.,;:\"”]+$")
 _ENDS = ".!?…\"'”’"
 
