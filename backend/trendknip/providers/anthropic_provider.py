@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import base64
 import logging
+from collections.abc import Sequence
 from typing import Any
 
 import anthropic
@@ -29,14 +31,35 @@ class AnthropicProvider(LLMProvider):
             http_client=anthropic.DefaultAsyncHttpxClient(**self._http_options()),
         )
 
-    async def _complete(self, system: str, user: str, schema: dict[str, Any] | None = None) -> str:
+    async def _complete(
+        self,
+        system: str,
+        user: str,
+        schema: dict[str, Any] | None = None,
+        images: Sequence[bytes] = (),
+    ) -> str:
+        pictures: list[anthropic.types.ImageBlockParam] = [
+            {
+                "type": "image",
+                "source": {
+                    "type": "base64",
+                    "media_type": "image/jpeg",
+                    "data": base64.b64encode(image).decode(),
+                },
+            }
+            for image in images
+        ]
         try:
             async with self._client() as client:
                 message = await client.messages.create(
                     model=self.model,
                     max_tokens=MAX_TOKENS,
                     system=system,
-                    messages=[{"role": "user", "content": user}],
+                    messages=[
+                        {"role": "user", "content": [*pictures, {"type": "text", "text": user}]}
+                    ]
+                    if pictures
+                    else [{"role": "user", "content": user}],
                     output_config={
                         "format": {"type": "json_schema", "schema": schema or ANSWER_SCHEMA}
                     },

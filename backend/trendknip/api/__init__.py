@@ -15,6 +15,7 @@ from . import (
     footage,
     jobs,
     links,
+    look,
     media,
     models,
     publish,
@@ -42,6 +43,7 @@ api_router.include_router(ai.router)
 api_router.include_router(models.router)
 api_router.include_router(rights.router)
 api_router.include_router(links.router)
+api_router.include_router(look.router)
 api_router.include_router(updates.router)
 api_router.include_router(discover.router)
 api_router.include_router(publish.router)

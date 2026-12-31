@@ -28,6 +28,9 @@ Head = Literal["none", "short", "long", "curly", "ponytail", "cap", "beanie", "h
 Face = Literal["plain", "smile", "glasses", "freckles"]
 
 MAX_CHARACTERS = 4
+MAX_PLACES = 4
+MAX_ACCENTS = 6
+MAX_WORDS = 300
 
 
 class Part(BaseModel):
@@ -61,7 +64,7 @@ class Palette(Part):
     #: The sun, lamps, and windows.
     light: Colour
     #: For clothes, roofs, blocks, and signs, the most important first.
-    accents: list[Colour] = Field(min_length=1, max_length=6)
+    accents: list[Colour] = Field(min_length=1, max_length=MAX_ACCENTS)
 
 
 class Camera(Part):
@@ -79,7 +82,7 @@ class Look(Part):
     weather: Weather = "clear"
     mood: Mood = "calm"
     #: The most fitting first. Empty: whatever the story asks for.
-    places: list[Place] = Field(default=[], max_length=4)
+    places: list[Place] = Field(default=[], max_length=MAX_PLACES)
     camera: Camera = Field(default_factory=Camera)
     #: How long a picture stays, in seconds. None: as the story needs it.
     shot_s: float | None = Field(default=None, ge=1, le=15)
@@ -88,4 +91,4 @@ class Look(Part):
     #: For the AI that writes the stories.
     tone: Tone | None = None
     #: The look in one English sentence, for an AI that makes pictures.
-    words: str = Field(default="", max_length=300)
+    words: str = Field(default="", max_length=MAX_WORDS)

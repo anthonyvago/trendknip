@@ -123,6 +123,8 @@ class GeneralSettings(BaseModel):
     #: Servers for which the user saw that transcript text goes there, as
     #: :func:`trendknip.addresses.origin` writes them.
     ai_notice_accepted: list[str] = Field(default_factory=list)
+    #: The same for pictures: who agreed to text did not agree to those.
+    ai_pictures_accepted: list[str] = Field(default_factory=list)
     run_in_background: bool = False
 
 
