@@ -474,6 +474,7 @@ Steps: prepare, transcribe, highlights, framing, captions, ready. Every step sho
 - Trimming at word level through the transcript, or with handles on the timeline
 - Frame: automatic, fixed centre, moving it manually, or fitted with a blurred background
 - Captions: correct text per word, choose style and position
+- Pauses: leave them, remove the long ones, or remove all, see 8.4
 - Undo and redo, with automatic saving
 
 ### 8.2 Caption styles
@@ -496,6 +497,28 @@ The preview in the app and the export must match. A test therefore compares imag
 | Folder | Your own choice, with the button "Show in Finder" or "Show in Explorer" |
 
 1:1 and 16:9 are also possible.
+
+### 8.4 Removing pauses
+
+A clip plays tighter without its long silences. This is off by default. The user chooses it per clip, and in the settings for new clips. Existing clips do not change.
+
+| Choice | Removes `[inference]` |
+|---|---|
+| Leave them | Nothing |
+| Remove long | Silences of 1 second or longer |
+| Remove all | Silences of 0.5 seconds or longer |
+
+- **What counts as a pause:** a place between two words of the clip where the analysis also found silence. Both must agree, so laughter and music stay. If the recording is so soft that most of the speech itself counts as silence, the app removes nothing.
+- **What stays:** 0.18 seconds after the last word and 0.12 seconds before the next, like a normal breath.
+- **Exceptions:** the user sees how many seconds disappear, can listen to every pause, and can keep a single one.
+- **Range:** the start and end of the clip stay where they are. Trimming keeps working on words.
+- **Picture:** jumps at the join. The frame is at once where it belongs, without a pan.
+- **Sound:** both sides overlap for 20 milliseconds, so there is no click. The loudness is measured after the pauses are gone.
+- **Captions and `.srt`:** follow the shorter clip. Captions may run on across a removed pause.
+- **Preview:** skips the same pauses while playing. A short hitch at the jump is normal there; the exported clip has none.
+- **Accuracy:** picture and sound differ at most 40 milliseconds from their place, at every join. Nothing adds up over a clip.
+
+One mapping from the time of the source to the time of the clip is used for everything. It exists once in the backend and once in the interface, and both are tested with the same examples.
 
 ---
 
@@ -805,6 +828,9 @@ CREATE TABLE links (                     -- pasted links that were looked up, se
   license TEXT,                          -- 'CC BY' and the like, only when it allows clips
   checked_at TEXT NOT NULL
 );
+
+ALTER TABLE clip_edits ADD COLUMN pauses TEXT NOT NULL DEFAULT 'keep';          -- 'keep', 'long' or 'all', see 8.4
+ALTER TABLE clip_edits ADD COLUMN kept_pauses_json TEXT NOT NULL DEFAULT '[]';  -- exceptions, by the word after the pause
 
 CREATE TABLE quota_usage (
   day_pacific TEXT NOT NULL,

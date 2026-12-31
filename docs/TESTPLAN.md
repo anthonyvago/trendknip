@@ -76,6 +76,7 @@ Do 1.13 and 1.14 last.
 | 2.10 | Use a file with spaces, accents, and an emoji in its name. Export to a folder with a space in its name. | That works. | `test_filenames.py` | | |
 | 2.11 | With NVIDIA only: compare an analysis with and without **Use the graphics card**. | Both work. With the graphics card it is faster. | No, only the fallback: `test_transcribe.py` | n/a | |
 | 2.12 | Export with **Export faster with the graphics card** on and off. | Both files play. | `test_export_render.py`, without a real graphics card | | |
+| 2.13 | Under **Pauses**, choose **Remove all** for a clip in which someone thinks for a moment. Clear one box. Play the clip and export it. | The clip gets shorter by the number of seconds shown. The pause without a tick stays. The export sounds natural, without clicks, and the captions are right. | `pauses.spec.ts`, `test_export_render.py`, `test_pipeline_e2e.py` | | |
 
 ## Phase 3: discover
 

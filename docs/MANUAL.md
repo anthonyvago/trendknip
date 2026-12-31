@@ -235,6 +235,18 @@ Choose one of these buttons under **Frame**:
 
 The app is sometimes wrong about who is speaking. Use **Choose** then. Above these buttons you choose between vertical (9:16), square (1:1), and wide (16:9).
 
+### Taking out silences
+
+Choose one of these buttons under **Pauses**:
+
+- **Leave them**: the clip sounds like the video.
+- **Remove long**: silences of a second or longer disappear.
+- **Remove all**: silences from half a second disappear too.
+
+A short breath always stays. The app says how much shorter the clip gets, and marks the places in the bar below the video. Clear a box to keep that pause. The arrow next to it plays the place, so you can hear whether it sounds right.
+
+Laughter and music stay. The preview can hitch for a moment at a pause; the exported clip does not. To do this for all new clips, go to **Settings** → **Exporting**.
+
 ### Undoing a mistake
 
 Click the curved arrows at the top to undo something or to do it again. The app saves everything by itself.
