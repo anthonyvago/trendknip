@@ -48,8 +48,9 @@ def adopt(publication: Publication, post: RemotePost) -> None:
         )
         values["error"] = (post.error or "")[:500]
         values["failed_at"] = _stored(post.publishDate)
-    if publication.scheduled_at is not None:
-        # The user can move a post in Postiz.
+    planned_in_postiz = publication.mode == "draft" and post.state != "DRAFT"
+    if publication.scheduled_at is not None or planned_in_postiz:
+        # The user can move a post in Postiz, and plan a draft there.
         values["scheduled_at"] = _stored(post.publishDate)
     publish_store.update(publication.id, **values)
 

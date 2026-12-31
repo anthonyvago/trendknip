@@ -42,7 +42,9 @@ export function Step({
     <Card className="grid grid-cols-1 gap-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h2 className="font-display text-lg font-semibold">{title}</h2>
+          <h2 tabIndex={-1} className="font-display text-lg font-semibold">
+            {title}
+          </h2>
           {help && <p className="text-sm text-muted">{help}</p>}
         </div>
         {action}

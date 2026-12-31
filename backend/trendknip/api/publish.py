@@ -58,6 +58,7 @@ _STATUS = {
     "not_found": 404,
     "bad_address": 422,
     "https_required": 422,
+    "invalid_request": 422,
     "unreachable": 502,
     "postiz_error": 502,
 }
@@ -102,6 +103,8 @@ class PublicationOut(BaseModel):
     mode: str
     content: str
     title: str
+    settings: dict[str, Any]
+    own_contribution: str
     scheduled_at: str | None
     status: str
     progress: float | None

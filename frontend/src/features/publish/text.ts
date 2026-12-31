@@ -32,3 +32,16 @@ export function mergeText({ content, hashtags }: PostText, attribution = ''): st
   const tags = parseHashtags(hashtags).filter((tag) => !containsHashtag(body, tag))
   return [body, body.includes(credit) ? '' : credit, tags.join(' ')].filter(Boolean).join('\n\n')
 }
+
+/** The parts of a text that was posted, so it can be edited. The opposite of `mergeText`. */
+export function splitText(posted: string, attribution = ''): Omit<PostText, 'title'> {
+  const paragraphs = posted.split('\n\n')
+  const last = paragraphs.at(-1) ?? ''
+  const hashtags = /^#\S+( #\S+)*$/.test(last) ? last : ''
+  const body = (hashtags ? paragraphs.slice(0, -1) : paragraphs).join('\n\n')
+  const credit = attribution.trim()
+  return {
+    content: credit && body.endsWith(credit) ? body.slice(0, -credit.length).trimEnd() : body,
+    hashtags,
+  }
+}

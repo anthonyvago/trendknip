@@ -10,8 +10,8 @@ import { useI18n } from '../../i18n'
 import { useReloadAfterExport } from '../editor/useEditor'
 import { usePublishErrorText } from './parts'
 
-/** Save the clip as a file, or find the file that is already there. */
-function ClipFile({ clip, note }: { clip: ApprovedClip; note: string }) {
+/** Save the clip as a file, or find the file that is already there. For the grid of a row. */
+function ClipFile({ clip, sending }: { clip: ApprovedClip; sending: boolean }) {
   const { t } = useI18n()
   const errorText = usePublishErrorText()
   const start = useExportClip()
@@ -21,30 +21,49 @@ function ClipFile({ clip, note }: { clip: ApprovedClip; note: string }) {
   const busy = start.isPending || (last !== undefined && isRendering(last))
   const error = start.error ?? (last?.status === 'failed' ? last.error_code : null)
   const file = clip.exports.find(({ exists }) => exists)
+  const canExport = clip.source?.file_state === 'present'
 
-  if (file)
-    return (
-      <Button
-        variant="quiet"
-        aria-label={t('publish.export.show.label', { title: clip.title })}
-        onClick={() => void reveal(file.path)}
-      >
-        {t('publish.export.show')}
-      </Button>
-    )
+  const show = file && (
+    <Button
+      variant="quiet"
+      aria-label={t('publish.export.show.label', { title: clip.title })}
+      onClick={() => void reveal(file.path)}
+    >
+      {t('publish.export.show')}
+    </Button>
+  )
+  if (file?.is_current) return show
+
+  const note = file ? 'publish.export.changed' : sending ? null : 'publish.export.none'
   return (
-    <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
-      <span role="status" className={`text-xs ${error ? 'text-bad' : 'text-muted'}`}>
-        {error ? errorText(error) : note}
-      </span>
-      <Button
-        aria-label={t('publish.export.action.label', { title: clip.title })}
-        busy={busy}
-        onClick={() => start.mutate(clip.id)}
-      >
-        {t(busy ? 'publish.export.busy' : 'publish.export.action')}
-      </Button>
-    </div>
+    <>
+      <div className="flex flex-wrap items-center gap-2">
+        {show}
+        {canExport ? (
+          <Button
+            aria-label={t('publish.export.action.label', { title: clip.title })}
+            busy={busy}
+            onClick={() => start.mutate(clip.id)}
+          >
+            {t(busy ? 'publish.export.busy' : 'publish.export.action')}
+          </Button>
+        ) : (
+          <Link to={`/projects/${clip.job_id}`} className="btn btn-secondary">
+            {t('rights.file.choose')}
+          </Link>
+        )}
+      </div>
+      <p role="status" className={`col-span-full text-xs ${error ? 'text-bad' : 'text-muted'}`}>
+        {error ? (
+          errorText(error)
+        ) : (
+          <>
+            {note && t(note)}{' '}
+            {canExport ? sending && t('publish.export.automatic') : t('publish.export.no_video')}
+          </>
+        )}
+      </p>
+    </>
   )
 }
 
@@ -54,11 +73,14 @@ export function ClipRow({
   checked,
   onToggle,
   problem,
+  sending = onToggle !== undefined,
 }: {
   clip: ApprovedClip
   checked?: boolean
   onToggle?: () => void
   problem?: string
+  /** Whether the clip is about to be published, and then exported by itself. */
+  sending?: boolean
 }) {
   const { t } = useI18n()
   const details = (
@@ -69,7 +91,7 @@ export function ClipRow({
         )}
       </span>
       <span className="min-w-0">
-        <span className="line-clamp-2 text-sm font-medium">{clip.title}</span>
+        <span className="line-clamp-2 text-sm font-medium break-words">{clip.title}</span>
         <span className="block truncate text-xs text-muted">
           {formatDuration(clip.duration_s)} · {t('publish.clips.from', { source: clip.source?.title ?? '' })}
         </span>
@@ -77,10 +99,10 @@ export function ClipRow({
     </>
   )
   return (
-    <li className="grid gap-1 py-2.5">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+    <li className="grid grid-cols-1 gap-1 py-2.5">
+      <div className="grid grid-cols-1 items-center justify-items-start gap-x-4 gap-y-2 min-[1100px]:grid-cols-[minmax(0,1fr)_auto]">
         {onToggle ? (
-          <label className="flex min-w-60 flex-1 cursor-pointer items-center gap-3">
+          <label className="flex w-full min-w-0 cursor-pointer items-center gap-3">
             <input
               type="checkbox"
               className="size-4 shrink-0 accent-accent"
@@ -91,14 +113,9 @@ export function ClipRow({
             {details}
           </label>
         ) : (
-          <div className="flex min-w-60 flex-1 items-center gap-3">{details}</div>
+          <div className="flex w-full min-w-0 items-center gap-3">{details}</div>
         )}
-        <div className="ml-auto">
-          <ClipFile
-            clip={clip}
-            note={t(onToggle ? 'publish.export.automatic' : 'publish.export.none')}
-          />
-        </div>
+        <ClipFile clip={clip} sending={sending} />
       </div>
       {problem && (
         <p className="text-xs text-bad">

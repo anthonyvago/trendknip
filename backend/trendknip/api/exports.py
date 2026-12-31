@@ -33,7 +33,7 @@ async def export_clip(clip_id: str) -> ExportTaskOut:
 @router.get("/exports/tasks")
 async def list_tasks() -> list[ExportTaskOut]:
     """Every task since the app started, oldest first."""
-    return [ExportTaskOut.of(task) for task in exports.tasks()]
+    return await asyncio.to_thread(lambda: [ExportTaskOut.of(t) for t in exports.tasks()])
 
 
 @router.post("/exports/tasks/{task_id}/cancel")

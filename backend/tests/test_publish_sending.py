@@ -654,7 +654,143 @@ class TestRemove:
         assert fake_postiz.posts == []
 
 
+def replace(old: Publication, *accept: str, **changes: Any) -> Publication:
+    """Send a changed version of a publication, on LinkedIn."""
+    mode = changes.pop("mode", "draft")
+    payload = {
+        "mode": mode,
+        "confirmed": mode == "now",
+        "replaces": old.id,
+        "accept": accept,
+        "items": [{"clip_id": old.clip_id, **LINKEDIN, "content": "Beter"}],
+        **changes,
+    }
+    [new] = service.publish(PublishRequest(**payload))
+    sender.wait()
+    return service.get(new.id)
+
+
+class TestReplace:
+    def test_a_refused_post_with_another_text(self, fake_postiz: FakePostiz) -> None:
+        fake_postiz.answer("POST /posts", 400, {"message": "Too rude"}, phase="received")
+        clip = make_clip()
+        [old] = send(clip, LINKEDIN)
+
+        new = replace(old)
+
+        assert (new.status, new.content) == ("draft", "Beter")
+        assert [fake_postiz.text_of(post) for post in fake_postiz.posts] == ["Beter"]
+        assert [p.id for p in publish_store.list_all()] == [new.id]
+        assert fake_postiz.count("POST /upload") == 1
+
+    def test_a_planned_post_moves(self, fake_postiz: FakePostiz) -> None:
+        [old] = send(make_clip(), LINKEDIN, mode="schedule", scheduled_at=later(days=2))
+
+        new = replace(old, mode="schedule", scheduled_at=later(days=3))
+
+        [post] = fake_postiz.posts
+        assert post["id"] == new.remote_post_id != old.remote_post_id
+        assert new.scheduled_at is not None and old.scheduled_at is not None
+        assert new.scheduled_at > old.scheduled_at
+
+    def test_the_text_can_stay_the_same(self, fake_postiz: FakePostiz) -> None:
+        [old] = send(make_clip(), {**LINKEDIN, "content": "Beter"})
+
+        assert replace(old).status == "draft"
+        assert len(fake_postiz.posts) == 1
+
+    def test_problems_come_before_anything_is_deleted(self, fake_postiz: FakePostiz) -> None:
+        [old] = send(make_clip(), LINKEDIN)
+
+        with pytest.raises(service.ValidationFailed) as failed:
+            replace(old, items=[{"clip_id": old.clip_id, **LINKEDIN, "content": "a" * 3001}])
+
+        assert [p.code for p in failed.value.problems] == ["text_too_long"]
+        assert service.get(old.id).status == "draft"
+        assert len(fake_postiz.posts) == 1
+
+    def test_nothing_new_when_the_old_one_cannot_be_deleted(self, fake_postiz: FakePostiz) -> None:
+        [old] = send(make_clip(), LINKEDIN)
+        fake_postiz.cut("DELETE /posts", "received")
+
+        assert refused(replace, old) == "unreachable"
+        assert [fake_postiz.text_of(post) for post in fake_postiz.posts] == [old.content]
+
+    def test_a_deletion_with_a_lost_answer_counts(self, fake_postiz: FakePostiz) -> None:
+        [old] = send(make_clip(), LINKEDIN)
+        fake_postiz.cut("DELETE /posts", "handled")
+
+        assert replace(old).status == "draft"
+        assert [fake_postiz.text_of(post) for post in fake_postiz.posts] == ["Beter"]
+
+    def test_an_unknown_outcome_is_found_and_replaced(self, fake_postiz: FakePostiz) -> None:
+        fake_postiz.cut("POST /posts", "handled")
+        fake_postiz.cut("GET /posts", "received")
+        [old] = send(make_clip(), LINKEDIN)
+        assert old.error_code == "unknown_outcome"
+
+        replace(old)
+
+        assert [fake_postiz.text_of(post) for post in fake_postiz.posts] == ["Beter"]
+
+    def test_what_stays_unknown_needs_the_user(self, fake_postiz: FakePostiz) -> None:
+        fake_postiz.cut("POST /posts", "received")
+        [old] = send(make_clip(), LINKEDIN)
+
+        assert refused(replace, old) == "unknown_outcome"
+        assert fake_postiz.posts == []
+        assert replace(old, "unknown_outcome").status == "draft"
+        assert len(fake_postiz.posts) == 1
+
+    def test_deleted_in_postiz_needs_the_user(self, fake_postiz: FakePostiz) -> None:
+        [old] = send(make_clip(), LINKEDIN)
+        fake_postiz.posts.clear()
+
+        assert refused(replace, old) == "remote_missing"
+        assert replace(old, "remote_missing").status == "draft"
+
+    def test_never_what_is_online(self, fake_postiz: FakePostiz) -> None:
+        [old] = send(make_clip(), LINKEDIN, mode="schedule")
+        fake_postiz.posts[0]["state"] = "PUBLISHED"
+
+        assert refused(replace, old) == "already_published"
+        assert len(fake_postiz.posts) == 1
+
+    @pytest.mark.parametrize("mode", ["now", "schedule"])
+    def test_never_what_is_going_online(self, fake_postiz: FakePostiz, mode: str) -> None:
+        plan = {"scheduled_at": later(seconds=90)} if mode == "schedule" else {}
+        [old] = send(make_clip(), LINKEDIN, mode=mode, **plan)
+
+        assert refused(replace, old) == "being_published"
+        assert service.get(old.id).status == "scheduled"
+        assert len(fake_postiz.posts) == 1
+
+    def test_keeps_the_clip_and_the_channel(self) -> None:
+        [old] = send(make_clip(), LINKEDIN)
+        other = [{"clip_id": old.clip_id, **INSTAGRAM, "content": "Beter"}]
+
+        assert refused(replace, old, items=other) == "invalid_request"
+
+    def test_a_changed_clip_is_uploaded_again(self, fake_postiz: FakePostiz) -> None:
+        clip = make_clip()
+        [old] = send(clip, LINKEDIN)
+        store.update_clip(clip.id, start_s=10, end_s=20, user_trimmed=True)
+
+        assert replace(old).status == "draft"
+        assert fake_postiz.count("POST /upload") == 2
+
+
 class TestRefresh:
+    def test_a_draft_that_was_planned_in_postiz(self, fake_postiz: FakePostiz) -> None:
+        [draft] = send(make_clip(), LINKEDIN)
+        planned = later(days=5)
+        fake_postiz.posts[0] |= {"state": "QUEUE", "publishDate": planned}
+
+        service.ask_postiz()
+
+        found = service.get(draft.id)
+        assert (found.status, found.scheduled_at) == ("scheduled", planned)
+
     def test_takes_over_what_happened_in_postiz(self, fake_postiz: FakePostiz) -> None:
         [sent] = send(make_clip(), mode="schedule")
         moved = later(days=3)

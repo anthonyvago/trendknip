@@ -26,9 +26,11 @@ import {
   type Post,
   type UpdateDraft,
 } from './draft'
+import { EditStep } from './EditStep'
 import { CheckedField, PublishError, Step, TextArea } from './parts'
 import { ConfirmNow, PlanPanel } from './PlanPanel'
 import { localProblems, mergeProblems, useProblemText } from './problems'
+import { isRisk, RiskDialog } from './risks'
 import { ClipTexts } from './TextStep'
 
 function toRequest(draft: Draft, posts: Post[]): PublishRequest {
@@ -99,11 +101,16 @@ export function Compose({
   draft,
   update,
   onStarted,
+  takeFocus = false,
+  replaces,
 }: {
   approved: ApprovedClip[]
   draft: Draft
   update: UpdateDraft
   onStarted: (publications: Publication[]) => void
+  takeFocus?: boolean
+  /** The post this is a changed version of. Its clip and channel stay. */
+  replaces?: { publication: Publication; onCancel: () => void }
 }) {
   const { t } = useI18n()
   const queries = useQueryClient()
@@ -119,7 +126,9 @@ export function Compose({
   const clips = approved.filter(({ id }) => draft.clipIds.includes(id))
   // In the order of choosing: the first channel sets the tone of the shared text.
   const channels = draft.channelIds.flatMap(
-    (id) => channelList.data?.find((channel) => channel.id === id && canPostTo(channel)) ?? [],
+    (id) =>
+      channelList.data?.find((channel) => channel.id === id && (replaces || canPostTo(channel))) ??
+      [],
   )
   const provider = channels[0]?.provider
 
@@ -137,7 +146,10 @@ export function Compose({
     Object.fromEntries(clips.map((clip, index) => [clip.id, suggestions[index]?.data])),
   )
 
-  const request = toRequest(draft, posts)
+  const request = {
+    ...toRequest(draft, posts),
+    ...(replaces && { replaces: replaces.publication.id }),
+  }
   const validation = useQuery({
     ...validationQuery(useSettled(request)),
     enabled: attempted && posts.length > 0 && !suggesting,
@@ -159,10 +171,18 @@ export function Compose({
     setShowFirstProblem(false)
   }, [showFirstProblem, problems.length])
 
-  const send = async () => {
+  useEffect(() => {
+    if (takeFocus) form.current?.querySelector<HTMLElement>('h2')?.focus()
+  }, [takeFocus])
+
+  /** `accept` holds the risks of replacing a post that the user agreed to. */
+  const send = async (accept: string[] = []) => {
     setConfirming(false)
-    const confirmed = draft.mode === 'now'
-    const result = await publish.mutateAsync({ ...request, ...(confirmed && { confirmed }) })
+    const result = await publish.mutateAsync({
+      ...request,
+      ...(draft.mode === 'now' && { confirmed: true }),
+      ...(replaces && { accept }),
+    })
     if ('publications' in result) {
       update(() => ({ ...EMPTY_DRAFT, channelIds: draft.channelIds }))
       onStarted(result.publications)
@@ -192,12 +212,19 @@ export function Compose({
   }
 
   const fromOthers = clips.filter(isFromOthers)
+  const atRisk = replaces && isRisk(publish.error)
 
   return (
     <div ref={form} className="grid grid-cols-[minmax(0,1fr)_19rem] items-start gap-5 max-[56rem]:grid-cols-1">
       <div className="grid grid-cols-1 gap-5">
-        <ClipStep approved={approved} draft={draft} update={update} problems={problems} />
-        <ChannelStep draft={draft} update={update} problems={problems} />
+        {replaces ? (
+          <EditStep clips={clips} {...replaces} problems={problems} />
+        ) : (
+          <>
+            <ClipStep approved={approved} draft={draft} update={update} problems={problems} />
+            <ChannelStep draft={draft} update={update} problems={problems} />
+          </>
+        )}
         {posts.length === 0 ? (
           <Step title={t('publish.texts.title')}>
             <p className="text-sm text-muted">{t('publish.texts.wait')}</p>
@@ -215,6 +242,7 @@ export function Compose({
                 suggestionFailed={suggestions[index]?.isError ?? false}
                 onSuggestAgain={() => void suggestions[index]?.refetch()}
                 draft={draft}
+                single={posts.length === 1}
                 update={update}
                 problems={problems.filter(({ clipId }) => clipId === clip.id)}
               />
@@ -245,10 +273,21 @@ export function Compose({
           attempted={attempted}
           busy={checking || publish.isPending || suggesting}
           onSubmit={() => void submit()}
+          note={replaces && t('publish.edit.note')}
         >
-          <PublishError error={checkError ?? publish.error} />
+          {!atRisk && <PublishError error={checkError ?? publish.error} />}
         </PlanPanel>
       </aside>
+      {atRisk && (
+        <RiskDialog
+          error={publish.error}
+          channel={replaces.publication.channel_name}
+          onCancel={publish.reset}
+          onAccept={(code) =>
+            void send([...(publish.variables?.accept ?? []), code]).catch(() => undefined)
+          }
+        />
+      )}
       {confirming && (
         <ConfirmNow
           draft={draft}
