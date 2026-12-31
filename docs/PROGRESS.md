@@ -156,7 +156,7 @@ Branch `claude/all-features`. It brings together the branches for removing pause
 
 **Done**
 
-- **Pauses:** removing long pauses or all pauses from a clip, with exceptions, and a default for new clips. Preview, captions, `.srt`, framing, loudness, and length all follow the shorter clip.
+- **Pauses:** removing long pauses or all pauses from a clip, with exceptions, and a default for new clips. Preview, captions, `.srt`, framing, loudness, and length all follow the shorter clip. What counts as a pause is measured against the speech and the background noise of the recording, so soft laughter and music stay. Tested with generated sounds only, not with real laughter or music.
 - **Logo:** an own PNG in every clip, with size, corner, opacity, and distance to the edge. It stays out of the areas where Shorts, Reels, and TikTok put their buttons, and can be switched per clip.
 - **Title:** at the top of the picture, for the first 4 seconds or the whole clip, in the look of the captions. Neither the logo nor the title ever covers a caption.
 - **Several clips at once:** approving or rejecting a selection as one step to undo, and exporting all approved clips with one progress bar, one cancel button, and a summary. Only clips that changed are exported again.

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import subprocess
+import wave
+from collections.abc import Sequence
 from pathlib import Path
 
 import numpy as np
@@ -37,6 +39,26 @@ def make_video(
 def make_audio(path: Path, *, duration_s: float = 5) -> Path:
     run_ffmpeg("-f", "lavfi", "-i", "sine=frequency=440", "-t", str(duration_s), str(path))
     return path
+
+
+def write_wav(path: Path, sound: np.ndarray, *, rate: int = 16_000) -> None:
+    """Mono sound between -1 and 1, in the form that the analysis stores it."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with wave.open(str(path), "wb") as file:
+        file.setnchannels(1)
+        file.setsampwidth(2)
+        file.setframerate(rate)
+        file.writeframes((np.clip(sound, -1, 1) * 32767).astype("<i2").tobytes())
+
+
+def write_voice(path: Path, spoken: Sequence[tuple[float, float]], *, rate: int = 16_000) -> None:
+    """A tone during every word, and silence in between."""
+    times = np.arange(round((spoken[-1][1] + 1) * rate)) / rate
+    sound = np.zeros(times.size)
+    for start, end in spoken:
+        inside = (times >= start) & (times < end)
+        sound[inside] = 0.5 * np.sin(2 * np.pi * 200 * times[inside])
+    write_wav(path, sound, rate=rate)
 
 
 def frame_at(video: Path, seconds: float) -> np.ndarray:

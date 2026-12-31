@@ -533,8 +533,16 @@ A clip plays tighter without its long silences. This is off by default. The user
 | Remove long | Silences of 1 second or longer |
 | Remove all | Silences of 0.5 seconds or longer |
 
-- **What counts as a pause:** a place between two words of the clip where the analysis also found silence. Both must agree, so laughter and music stay. If the recording is so soft that most of the speech itself counts as silence, the app removes nothing.
-- **What stays:** 0.18 seconds after the last word and 0.12 seconds before the next, like a normal breath.
+- **What counts as a pause:** a place between two words of the clip where nothing else is heard. The app compares the sound there with the recording itself, so it works the same for loud and soft recordings. A pause meets all of these conditions `[inference]`:
+  - at least 20 dB below the speech;
+  - at most 6 dB above the background noise of the recording, such as hiss or a fan;
+  - steady: the volume goes up and down by less than 6 dB;
+  - no tones, except the hum of the mains (50 or 60 Hz and multiples);
+  - a silence shorter than 1 second runs from word to word, with at most 0.4 seconds to each. A rest between two bursts of laughter is not a pause;
+  - at most 2 minutes between the two words.
+- **When in doubt, it stays:** laughter and music that can be heard above the background noise stay. Two limits remain. A sound that is about as soft as the background noise can disappear with the pause. And in a recording with loud hum, above roughly 25 dB below the speech, pauses can stay.
+- **When it is measured:** the first time a clip needs it, from the sound that the analysis keeps. So it works for older projects without a new transcription. Without that sound the app removes nothing.
+- **What stays of a pause:** 0.18 seconds after the last word and 0.12 seconds before the next, like a normal breath.
 - **Exceptions:** the user sees how many seconds disappear, can listen to every pause, and can keep a single one.
 - **Range:** the start and end of the clip stay where they are. Trimming keeps working on words.
 - **Picture:** jumps at the join. The frame is at once where it belongs, without a pan.

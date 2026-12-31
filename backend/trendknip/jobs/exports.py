@@ -392,10 +392,10 @@ def fingerprint(
         "loudness": float(loudness_lufs),
         "framing": asdict(edit.framing) if edit.framing.mode == "manual" else edit.framing.mode,
     }
-    # Left out otherwise, so exports from before this choice stay current.
-    if edit.pauses != "keep":
-        kept = [word for word in edit.kept_pauses if clip.start_word < word <= clip.end_word]
-        look["pauses"] = [pauses.VERSION, edit.pauses, kept]
+    # The cuts and not the choice: a choice that cuts nothing changes nothing. Left out
+    # when there are none, so exports from before there were pauses stay current.
+    if removed := pauses.removed_from(clip, edit):
+        look["pauses"] = [[pause.start_s, pause.end_s] for pause in removed]
     # Only when there is one, so that exports from before there were logos stay current.
     if branding.logo:
         picture = branding.logo
