@@ -62,7 +62,7 @@ WEBSITE_PAGES = {
     "silent": {"requested_formats": [{"protocol": "https", "acodec": "none"}]},
     "sound-only": {"requested_formats": [{"protocol": "https", "filesize": 60_000_000}]},
     "license-changed": {"license": "by"},
-    "long-title": {"title": "Interview" + "x" * 291},
+    "long-title": {"title": "Interview" + "x" * 291, "license": "CC-BY 4.0"},
 }
 SLOW_S = 20
 

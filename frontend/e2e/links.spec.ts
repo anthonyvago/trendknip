@@ -182,7 +182,7 @@ test('a visit to the settings does not lose the link or the choice', async ({ pa
 })
 
 for (const [name, licence] of [
-  ['free', 'CC BY'],
+  ['long-title', 'CC BY'],
   ['share-alike', 'CC BY-SA'],
   ['public-domain', 'CC0'],
 ] as const) {
