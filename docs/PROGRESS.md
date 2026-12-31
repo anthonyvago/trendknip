@@ -130,6 +130,8 @@ Updated with every phase. The build plan is in [SPECIFICATION.md, chapter 14](..
 - Overview of decisions and of what must happen before a public release
 - Licence texts of all bundled packages in the installer
 - An older version says what to do when a newer one has changed the data
+- Updates from the releases of this repository. A release is made as a draft, and publishing it offers it to the installed apps.
+- A test in which the installed app updates itself, for Linux in CI and for macOS and Windows by hand
 - A test that checks whether every bold text in the manual and the test plan is literally in the app
 
 **Not done yet**
@@ -142,7 +144,7 @@ Updated with every phase. The build plan is in [SPECIFICATION.md, chapter 14](..
 
 **Now**
 
-- [ ] Have the installers built: **Actions**, **Desktop installers**, **Run workflow**. Run `windows` first and then `macos`: Windows is cheaper and has the most that is still unknown. This costs credit, see [BUILDING.md](BUILDING.md#costs).
+- [ ] Have the installers built: **Actions**, **Desktop installers**, **Run workflow**. This is free, see [BUILDING.md](BUILDING.md#having-installers-built).
 
 **Testing on a Mac and a Windows PC**
 
@@ -156,7 +158,8 @@ Updated with every phase. The build plan is in [SPECIFICATION.md, chapter 14](..
 
 **Before the first release**
 
-- [ ] Make the key pair for updates and choose a public place for releases, see [BUILDING.md](BUILDING.md#set-up-once)
+- [ ] Run the workflow with `update test` for both systems. Both have to be green.
+- [ ] Make the key for updates and give it to GitHub, see [BUILDING.md](BUILDING.md#the-key-for-updates)
 - [ ] Test an update from within the app, from one version to the next
 
 **Only if others get the app**

@@ -1,28 +1,27 @@
 name: Desktop installers
 
-# macOS and Windows runners cost money in this private repository (SPECIFICATION.md,
-# 4.4). So this only runs by hand or for a version tag, never for a pull request.
+# Only runs by hand, because a run takes long (SPECIFICATION.md, 4.4). Not for a version
+# tag: publishing a release makes that tag, and would build everything once more.
 # How to use it: docs/BUILDING.md.
 on:
   workflow_dispatch:
     inputs:
+      task:
+        description: What to do
+        type: choice
+        options: [installers, draft release, update test]
+        default: installers
       platforms:
-        description: Build for
+        description: For which system (a draft release needs both)
         type: choice
         options: [both, macos, windows]
         default: both
-      draft_release:
-        description: Create a draft release (needs both platforms)
-        type: boolean
-        default: false
-  push:
-    tags: ["v*"]
 
 permissions: {}
 
 concurrency:
-  # Per platform, so starting macOS does not stop a Windows build that costs money.
-  group: desktop-${{ github.ref }}-${{ inputs.platforms || 'both' }}
+  # Per task and platform, so starting one does not stop another.
+  group: desktop-${{ github.ref }}-${{ inputs.task }}-${{ inputs.platforms }}
   cancel-in-progress: true
 
 defaults:
@@ -50,15 +49,22 @@ jobs:
           persist-credentials: false
       - id: check
         env:
-          PLATFORMS: ${{ inputs.platforms || 'both' }}
-          RELEASE: ${{ github.event_name == 'push' || inputs.draft_release }}
+          PLATFORMS: ${{ inputs.platforms }}
+          RELEASE: ${{ inputs.task == 'draft release' }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          expected=()
-          if [ "$GITHUB_REF_TYPE" = tag ]; then expected=("$GITHUB_REF_NAME"); fi
-          version="$(python3 scripts/set_version.py --check "${expected[@]}")"
-          if [ "$RELEASE" = true ] && [ "$PLATFORMS" != both ]; then
-            echo "::error::A draft release needs both platforms."
-            exit 1
+          version="$(python3 scripts/set_version.py --check)"
+          if [ "$RELEASE" = true ]; then
+            if [ "$PLATFORMS" != both ]; then
+              echo "::error::A draft release needs both platforms."
+              exit 1
+            fi
+            # This token does not see drafts, so what it finds has been published.
+            if gh release view "v$version" >/dev/null 2>&1; then
+              echo "::error::Version $version is already published. Raise the version number first."
+              exit 1
+            fi
           fi
           case "$PLATFORMS" in
             both) platforms='["macos", "windows"]' ;;
@@ -70,6 +76,13 @@ jobs:
             echo "platforms=$platforms"
             echo "release=$RELEASE"
           } >> "$GITHUB_OUTPUT"
+      - name: Check the keys for updates
+        if: inputs.task == 'draft release'
+        env:
+          TRENDKNIP_UPDATE_PUBKEY: ${{ vars.TRENDKNIP_UPDATE_PUBKEY }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: python3 scripts/check_update_key.py
       - run: python3 -m unittest discover -s scripts/tests
 
   build:
@@ -78,9 +91,9 @@ jobs:
       fail-fast: false
       matrix:
         platform: ${{ fromJSON(needs.check.outputs.platforms) }}
-    name: build (${{ matrix.platform }})
+    name: ${{ inputs.task == 'update test' && 'update test' || 'build' }} (${{ matrix.platform }})
     runs-on: ${{ matrix.platform == 'macos' && 'macos-15' || 'windows-latest' }}
-    timeout-minutes: 90
+    timeout-minutes: 120
     permissions:
       contents: read
     env:
@@ -107,21 +120,30 @@ jobs:
         if: needs.check.outputs.release != 'true'
         with:
           workspaces: src-tauri
+          prefix-key: ${{ inputs.task }}
       # Safe for every run: prepare_runtime.py checks the hash of each cached file.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: build/downloads
           key: downloads-${{ matrix.platform }}-${{ hashFiles('scripts/pins.env') }}
 
+      # Builds the app twice, with a key made on the spot. Gets no secrets, and its
+      # results are not kept.
+      - name: Let the installed app update itself
+        if: inputs.task == 'update test'
+        run: scripts/test_update.sh
+
       - name: Build
+        if: inputs.task != 'update test'
         env:
-          TRENDKNIP_UPDATE_URL: ${{ vars.TRENDKNIP_UPDATE_URL }}
+          TRENDKNIP_UPDATE_URL: ${{ vars.TRENDKNIP_UPDATE_URL || format('https://github.com/{0}/releases/download/{{channel}}/latest.json', github.repository) }}
           TRENDKNIP_UPDATE_PUBKEY: ${{ vars.TRENDKNIP_UPDATE_PUBKEY }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: scripts/build_"$PLATFORM".sh
 
       - name: Install, start, quit, crash, replace, and uninstall
+        if: inputs.task != 'update test'
         timeout-minutes: 25
         run: |
           case "$PLATFORM" in
@@ -132,7 +154,7 @@ jobs:
 
       # Also when the installation test fails, so the installer can be examined.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: success() || failure()
+        if: (success() || failure()) && inputs.task != 'update test'
         with:
           name: TrendKnip-${{ matrix.platform }}
           path: build/artifacts/

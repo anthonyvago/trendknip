@@ -199,7 +199,9 @@ You build a macOS app on a Mac and a Windows installer on Windows. A cloud sessi
 | macOS installer | `macos-15` |
 | Windows installer | `windows-latest` |
 
-Standard runners are free for public repos. In a private repo, macOS costs $0.062 and Windows $0.010 per minute after the credit [20]. In a private repo, therefore only build installers manually or on a version tag.
+Standard runners are free for public repos, and this repo has been public since 31 December 2026 (B2). If it ever becomes private again, macOS costs $0.062 and Windows $0.010 per minute after the credit [20].
+
+Installers are only built when someone starts the workflow. There are three choices: installers to try out, a draft release, and a test in which the installed app updates itself. A version tag starts nothing, because publishing a release makes that tag.
 
 ---
 
@@ -703,7 +705,10 @@ There are three kinds of updates, together on one screen.
 **Requirements**
 
 - Every app update has a valid Tauri signature. The private key is only in GitHub Secrets, with a backup in a safe place. Without that key, existing installations can no longer get updates `[inference]`.
-- The updater must be able to fetch the files without logging in. With a private repo, a separate public repo for releases is therefore needed, or another public location `[inference]`.
+- A release build stops before it begins if the key is missing or the private and public key do not belong together. The first version could otherwise never update itself.
+- The updater fetches the files without logging in, over https, from the releases of this public repo. The app reads `latest.json` in the release `stable` or `beta`, depending on the channel. That file points to the files of a version, in the release `v<version>`.
+- A release starts as a draft. Once the owner publishes it, a workflow checks the files and signatures and puts `latest.json` in the channels. A normal release goes to `stable` and `beta`, a pre-release only to `beta`. A channel never goes back to a lower version.
+- Before the first release, a test on a real Mac and Windows computer shows that the installed app refuses a damaged update, installs the right one, starts the new version, and keeps the data. The test uses its own key, and an address and remote control that may not be in any other build. The build checks that.
 - Before a database change the app makes a backup. It contains no data from YouTube, because a backup stays longer than 30 days. "Delete all YouTube data" also cleans up existing backups.
 - An older version cannot read a database that a newer version has changed. It then does not start, says that the newer version has to be installed again, and shows where the backup from before the change is. It does not put the backup back by itself, because newer work would be lost.
 - For yt-dlp the design follows the pattern of `zhouxiaoka/autoclip`: folders per version, a trial import in a separate process and then one change of the reference [4].
@@ -928,7 +933,7 @@ The working agreements for the session are in [CLAUDE.md](CLAUDE.md). A cloud se
 | No. | Decision | Date | Consideration |
 |---|---|---|---|
 | **B1** | A trending video gets into the app through import with yt-dlp, after a rights choice per video. Choosing your own file always remains possible. | 30 December 2026 | The easiest to use. Known and accepted: this conflicts with the terms from 3.1, also with Creative Commons, and can cost API access `[inference]`. Reconsider this before a public release. |
-| **B2** | The repo is private. This is a provisional choice. | 30 December 2026 | Private can become public later. For app updates, a public repo for releases is needed before phase 7, or this repo becomes public. Until then, test the updater with a local server. |
+| **B2** | The repo is public. Until then it was private. | 31 December 2026 | Building installers is free, and apps can fetch updates from the releases of this repo. It cannot really be undone: others may have a copy. |
 | **B5** | The name is TrendKnip. | 30 December 2026 | Searching by name gave no GitHub repos. Domains and trademarks have not been checked. |
 
 ### 15.2 Open
