@@ -486,6 +486,8 @@ class TestExport:
         # Takes minutes, so it is certainly still running when it is cancelled.
         slow = encoders.Encoder("libx264", ("-preset", "placebo", "-crf", "{q}"))
         monkeypatch.setattr(encoders, "SOFTWARE", slow)
+        # The graphics chip of a Mac would be done at once.
+        monkeypatch.setattr(encoders, "hardware_encoder", lambda: None)
         processes = []
         popen = ffmpeg.subprocess.Popen
 
