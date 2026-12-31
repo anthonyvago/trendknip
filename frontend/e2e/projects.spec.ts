@@ -272,6 +272,49 @@ test('several projects each say what they do or wait for', async ({ page, reques
   }
 })
 
+test('a file goes before a download that waits after a refusal', async ({ page, request }) => {
+  await callApi(request, 'POST', '/test/projects', { count: 1 })
+  const all = await callApi<{ id: string; source: object & { id: string; title: string } }[]>(
+    request,
+    'GET',
+    '/jobs',
+  )
+  const job = all.find(({ source }) => source.title === 'Archief 0')!
+  const later = new Date(Date.now() + 5 * 60_000)
+  let state: object = { status: 'queued', current_stage: 'download', progress: 0, clip_count: 0 }
+  const answer = () => ({
+    ...{ ...job, paused_until: later.toISOString(), is_first: false, ...state },
+    source: { ...job.source, video_id: 'abcdefghijk', type: 'youtube', file_state: 'pending' },
+  })
+  const calls: string[] = []
+  await page.route(`**/api/jobs/${job.id}`, (route) => route.fulfill({ json: answer() }))
+  await page.route(`**/api/jobs/${job.id}/events`, (route) => route.abort())
+  await page.route(`**/api/jobs/${job.id}/cancel`, (route) => {
+    calls.push('cancel')
+    state = { ...state, status: 'cancelled' }
+    return route.fulfill({ json: answer() })
+  })
+  await page.route(`**/api/sources/${job.source.id}/file`, (route) => {
+    calls.push('file')
+    return route.fulfill({ json: job.source })
+  })
+  await page.route(`**/api/jobs/${job.id}/retry`, (route) => {
+    calls.push('retry')
+    return route.fulfill({ json: answer() })
+  })
+  try {
+    await page.goto(`/#/projects/${job.id}`)
+    const time = later.toLocaleTimeString('nl', { timeStyle: 'short' })
+    await expect(page.getByText('YouTube weigerde net een video')).toContainText(time)
+    chooseFile(page, 'Eerste gesprek.mp4')
+    await page.getByRole('button', { name: 'Bestand kiezen' }).click()
+    await expect.poll(() => calls).toEqual(['cancel', 'file', 'retry'])
+  } finally {
+    await page.unrouteAll({ behavior: 'ignoreErrors' })
+    await callApi(request, 'DELETE', '/test/projects')
+  }
+})
+
 test('shows every project, and comes back to the same place', async ({ page, request }) => {
   await callApi(request, 'POST', '/test/projects', { count: 500 })
   try {

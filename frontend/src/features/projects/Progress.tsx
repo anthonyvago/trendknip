@@ -40,10 +40,16 @@ export function Progress({ job }: { job: Job }) {
   const navigate = useNavigate()
   const cancel = useCancelJob()
   // The same job goes on, unless a large download is confirmed: that is a new one.
-  const flow = useStartAnalysis((next) => {
-    cancel.reset()
-    void navigate(`/projects/${next.id}`)
-  }, job.id)
+  const flow = useStartAnalysis(
+    (next) => {
+      cancel.reset()
+      void navigate(`/projects/${next.id}`)
+    },
+    job.id,
+    false,
+    // A download that waits after a refusal gives way to the file.
+    async () => isActive(job) && (await cancel.mutateAsync(job.id)),
+  )
   // Cancelling makes place for continuing, and the other way around.
   const focus = useFocusAfterChange<HTMLDivElement>('.btn')
   const progress = useJobProgress(job)
@@ -99,15 +105,26 @@ export function Progress({ job }: { job: Job }) {
       </div>
       <ErrorNote error={cancel.error} />
       {isActive(job) && (
-        // Stopping can take a moment: the job runs on until it notices.
-        <Button
-          className="justify-self-start"
-          busy={cancel.isPending || cancel.isSuccess}
-          onClick={() => cancel.mutate(job.id)}
-        >
-          {t('projects.cancel')}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          {waiting && job.paused_until && source && (
+            <Button
+              variant="primary"
+              busy={flow.choose.isPending}
+              onClick={() => flow.choose.mutate(source)}
+            >
+              {t('rights.file.choose')}
+            </Button>
+          )}
+          {/* Stopping can take a moment: the job runs on until it notices. */}
+          <Button
+            busy={cancel.isPending || cancel.isSuccess}
+            onClick={() => cancel.mutate(job.id)}
+          >
+            {t('projects.cancel')}
+          </Button>
+        </div>
       )}
+      {(waiting || job.status === 'cancelled') && <ErrorNote error={flow.choose.error} />}
       <PendingDialogs flow={flow} />
     </div>
   )

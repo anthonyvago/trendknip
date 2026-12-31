@@ -25,6 +25,7 @@ from ..files import remove_folder
 from ..updates import ytdlp as versions
 from .base import ImportFailed, ImportRequest, ProgressFn
 from .files import ACCEPTED_SUFFIXES, check_media
+from .refusals import YOUTUBE
 from .ytdlp_engine import WorkerError, in_use, run_worker
 from .ytdlp_worker import OUTPUT_NAME
 
@@ -43,7 +44,7 @@ def website_of(source: Source) -> str:
     one. For a few countries that takes websites together, which only makes them slower.
     """
     if source.video_id:
-        return "youtube"
+        return YOUTUBE
     host = urlsplit(source.url or "").hostname or ""
     return ".".join(host.rstrip(".").split(".")[-2:])
 

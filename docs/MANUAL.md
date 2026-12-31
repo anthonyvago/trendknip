@@ -211,7 +211,7 @@ Do you want to use it anyway?
 
 After that, **Find highlights** fetches the video first. If the video is longer than 3 hours or larger than 5 GB, the app first asks whether you want that.
 
-YouTube often refuses a download. The app tries once and does not work around anything. Click **Choose file** then. Your choice and the details of the video are kept.
+YouTube often refuses a download. The app tries once and does not work around anything. Click **Choose file** then. Your choice and the details of the video are kept. The app then leaves YouTube alone for 5 minutes, and longer if it refuses again. Other videos wait until the time you see. You can choose a file for those too.
 
 ## Making a clip from a link
 

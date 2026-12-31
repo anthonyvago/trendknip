@@ -96,6 +96,8 @@ const errors: Record<keyof typeof nl, string> = {
   'error.file_present': 'This video already has a file.',
   'error.file_mismatch':
     'This file has a different length than the video your clips come from. Choose the original file.',
+  'error.youtube_paused':
+    'YouTube just refused a video. The app therefore does not ask for another one until {time}. Choose a file on your computer, or try again after that.',
   'error.youtube_refused': 'YouTube does not release this video. Choose a file on your computer.',
   'error.video_private': 'This is a private video. Choose a file on your computer.',
   'error.video_members_only':

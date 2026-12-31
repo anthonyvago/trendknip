@@ -471,7 +471,7 @@ The base code reports that in 2026 YouTube blocks most anonymous downloads with 
 - By default yt-dlp itself confirms age and content warnings and the cookie question. The app leaves that out. Videos with such a warning can therefore not be fetched.
 - A new version of yt-dlp is only used once the self-test proves that these rules also work in it.
 - On a refusal the app stops after one attempt. It shows the reason and offers **Choose file**. The rights choice and the data of the video stay in place.
-- After such a refusal, other videos that wait for YouTube do not try right away. The app leaves YouTube alone for 5 minutes, and twice as long after every next refusal, up to an hour `[inference]`. The project says at what time it goes on. A download that succeeds ends this. Other websites that refuse are treated the same way, each on its own. A message about one video, such as "private", changes nothing for the others.
+- After such a refusal, other videos that wait for YouTube do not try right away. The app leaves YouTube alone for 5 minutes, and twice as long after every next refusal, up to an hour `[inference]`. The project says at what time it goes on. A download that succeeds ends this. The app remembers the rest when it closes, and a clock that is set back does not make it longer. After a day without a refusal it starts at 5 minutes again. Looking up a pasted YouTube link waits for the same moment, says at what time that is, and offers **Choose file**. A project that waits offers that too. Other websites that refuse are treated the same way, each on its own. A message about one video, such as "private", changes nothing for the others.
 - Private videos, videos for members and deleted videos each give their own message.
 
 ### 7.3 Transcription

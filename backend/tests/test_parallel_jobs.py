@@ -24,7 +24,7 @@ from trendknip.addresses import origin
 from trendknip.db import connection, store
 from trendknip.db.models import Job, Source, new_id
 from trendknip.errors import JobCancelled
-from trendknip.importers import ImportFailed, youtube_ytdlp
+from trendknip.importers import ImportFailed, refusals, youtube_ytdlp
 from trendknip.importers.ytdlp_engine import in_use
 from trendknip.jobs import lanes
 from trendknip.jobs.queue import queue
@@ -335,7 +335,7 @@ class TestRefusal:
     def test_the_next_download_waits_and_other_websites_do_not(
         self, client: TestClient, work: Work, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        monkeypatch.setattr(lanes, "REFUSAL_PAUSE_S", 1.5)
+        monkeypatch.setattr(refusals, "PAUSE_S", 1.5)
         work.hold["download"].clear()
         refused, next_one = new_video(), new_video()
         work.errors[refused.id] = "youtube_refused"  # type: ignore[attr-defined]

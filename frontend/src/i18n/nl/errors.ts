@@ -100,6 +100,8 @@ const errors = {
   'error.file_present': 'Er is al een bestand bij deze video.',
   'error.file_mismatch':
     'Dit bestand heeft een andere lengte dan de video waar je clips uit komen. Kies het oorspronkelijke bestand.',
+  'error.youtube_paused':
+    'YouTube weigerde net een video. Daarom vraagt de app er pas om {time} weer een op. Kies een bestand op je computer, of probeer het daarna opnieuw.',
   'error.youtube_refused':
     'YouTube geeft deze video niet vrij om op te halen. Kies een bestand op je computer.',
   'error.video_private': 'Dit is een privévideo. Kies een bestand op je computer.',

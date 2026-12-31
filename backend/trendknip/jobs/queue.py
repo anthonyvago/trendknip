@@ -31,7 +31,7 @@ from .. import db
 from ..db import store
 from ..db.models import Job, JobStatus, utcnow
 from ..errors import JobCancelled, JobError, is_disk_full
-from ..importers import ImportFailed
+from ..importers import ImportFailed, refusals
 from ..pipeline import Stage, ffmpeg
 from ..pipeline.runner import PipelineRunner, ProgressEvent
 from .events import Event, broker
@@ -186,9 +186,9 @@ class JobQueue:
     def is_first(self, job_id: str) -> bool:
         return self._lanes.is_first(job_id)
 
-    def paused_for(self, job_id: str) -> float:
-        """Seconds until the next attempt, for a job whose website refused another one."""
-        return self._lanes.rests_for(job_id)
+    def paused_until(self, job_id: str) -> str | None:
+        """The next attempt, for a job whose website refused another video."""
+        return refusals.paused_until(self._lanes.website_for(job_id))
 
     def status(self) -> QueueStatus:
         return QueueStatus(
@@ -363,10 +363,10 @@ class JobQueue:
             except ImportFailed as exc:
                 if exc.code in REFUSALS:
                     # Before the place is free, so the next download does not slip through.
-                    lanes.refused(need)
+                    refusals.refused(need.website)
                 raise
             if need.download:
-                lanes.accepted(need)
+                refusals.accepted(need.website)
 
 
 def _progress(job_id: str, event: ProgressEvent) -> Event:

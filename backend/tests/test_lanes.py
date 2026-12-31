@@ -10,6 +10,7 @@ import pytest
 
 from trendknip import disk
 from trendknip.errors import JobCancelled
+from trendknip.importers import refusals
 from trendknip.importers.ytdlp_engine import InUse
 from trendknip.jobs import lanes as lanes_module
 from trendknip.jobs.lanes import COMPUTER, NOTHING, PREPARE, Lanes, Need, ask_server, download_from
@@ -138,35 +139,24 @@ def test_a_suspect_works_alone_and_is_not_starved(lanes: Lanes) -> None:
 
 
 def test_a_website_that_refuses_is_left_alone(
-    lanes: Lanes, monkeypatch: pytest.MonkeyPatch
+    lanes: Lanes, initialised_db: int, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(lanes_module, "REFUSAL_PAUSE_S", 0.5)
-    monkeypatch.setattr(lanes_module, "MAX_REFUSAL_PAUSE_S", 0.8)
-    youtube = download_from("youtube")
-    lanes.join("a")
-    with lanes.enter("a", youtube):
-        lanes.refused(youtube)
+    monkeypatch.setattr(refusals, "PAUSE_S", 0.5)
+    refusals.refused("youtube")
     begin = time.monotonic()
-    waiting = Worker(lanes, "b", youtube)
+    waiting = Worker(lanes, "b", download_from("youtube"))
     other = Worker(lanes, "c", download_from("example.org"))
     assert other.inside.is_set()
-    assert 0 < lanes.rests_for("b") <= 0.5
-    assert lanes.rests_for("c") == 0
+    assert (lanes.website_for("b"), lanes.website_for("c")) == ("youtube", "")
     assert waiting.inside.wait(5)
     assert time.monotonic() - begin > 0.4
-
-    # Again: longer, but not without end. After a success it starts over.
-    lanes.refused(youtube)
-    assert lanes._rest_until["website youtube"] - time.monotonic() == pytest.approx(0.8, abs=0.1)
-    lanes.accepted(youtube)
-    assert not lanes._refusals
     waiting.stop()
     other.stop()
 
 
-def test_a_suspect_that_waits_for_a_rest_holds_up_nobody(lanes: Lanes) -> None:
+def test_a_suspect_that_waits_for_a_rest_holds_up_nobody(lanes: Lanes, initialised_db: int) -> None:
     youtube = download_from("youtube")
-    lanes.refused(youtube)
+    refusals.refused("youtube")
     suspect = Worker(lanes, "a", youtube, alone=True)
     other = Worker(lanes, "b", download_from("example.org"))
     assert other.inside.is_set()
@@ -182,7 +172,6 @@ def test_a_short_rest_between_downloads(lanes: Lanes, monkeypatch: pytest.Monkey
     Worker(lanes, "a", youtube).stop()
     begin = time.monotonic()
     second = Worker(lanes, "b", youtube)
-    assert lanes.rests_for("b") == 0  # nothing to tell the user
     assert second.inside.wait(5)
     assert time.monotonic() - begin > 0.2
     second.stop()

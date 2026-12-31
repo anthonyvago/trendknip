@@ -40,6 +40,8 @@ export function useStartAnalysis(
   jobId?: string,
   /** The screen says which file is meant (`FileStep`), so the user opens the file window. */
   explainsFile = false,
+  /** Makes the project free for a file, such as stopping a download that still waits. */
+  beforeFile?: () => Promise<unknown>,
 ) {
   const refresh = useRefreshProjects()
   const chooseFile = useChooseFile()
@@ -65,7 +67,7 @@ export function useStartAnalysis(
 
   const choose = useMutation({
     mutationFn: async (source: Source) => {
-      const complete = await chooseFile(source)
+      const complete = await chooseFile(source, beforeFile)
       if (!complete) return
       await refresh()
       await start(complete)

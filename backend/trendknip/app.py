@@ -24,6 +24,7 @@ from .cleanup import remove_leftovers
 from .db import feed_store
 from .discover import planning
 from .discover.service import feed_service
+from .importers import refusals
 from .importers.youtube_ytdlp import remove_partial_downloads
 from .jobs.events import broker
 from .jobs.exports import exports
@@ -57,6 +58,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     db.init()
     # Before the first answer, so data that expired while the app was closed is never shown.
     feed_store.cleanup(planning.now_utc())
+    refusals.load()
     broker.bind_loop(asyncio.get_running_loop())
     exports.start()
     previews.start()

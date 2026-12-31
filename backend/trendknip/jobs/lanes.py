@@ -16,6 +16,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 
 from ..errors import JobCancelled
+from ..importers import refusals
 
 #: How often a waiting job looks whether it was cancelled, or whether a pause is over.
 POLL_S = 0.2
@@ -36,8 +37,13 @@ class Need:
     places: tuple[Place, ...] = ()
     #: Rest for the last of the places before the next job gets it.
     pause_s: float = 0.0
-    #: Downloads run in a process of their own, so they cannot bring down the app.
-    download: bool = False
+    #: For a download: who delivers the video.
+    website: str = ""
+
+    @property
+    def download(self) -> bool:
+        """Downloads run in a process of their own, so they cannot bring down the app."""
+        return bool(self.website)
 
 
 #: Work that wants the whole computer: speech recognition, framing, a language model here.
@@ -51,15 +57,11 @@ MAX_DOWNLOADS = 3
 #: that asks for the next video the moment it has one.
 DOWNLOAD_PAUSE_S = 10.0
 
-#: After a website refused a download, and how long that becomes when it refuses again.
-REFUSAL_PAUSE_S = 5 * 60.0
-MAX_REFUSAL_PAUSE_S = 60 * 60.0
-
 
 def download_from(website: str) -> Need:
     """One download at a time per website."""
     places = (Place("downloads", MAX_DOWNLOADS), Place(f"website {website}"))
-    return Need(places, pause_s=DOWNLOAD_PAUSE_S, download=True)
+    return Need(places, pause_s=DOWNLOAD_PAUSE_S, website=website)
 
 
 def ask_server(address: str, *, jobs: int) -> Need:
@@ -86,7 +88,6 @@ class Lanes:
     _waiting: list[_Ask] = field(default_factory=list)
     _held: list[_Ask] = field(default_factory=list)
     _rest_until: dict[str, float] = field(default_factory=dict)
-    _refusals: Counter[str] = field(default_factory=Counter)
     _turn: dict[str, int] = field(default_factory=dict)
     _numbers: Iterator[int] = field(default_factory=lambda: itertools.count(1))
 
@@ -108,31 +109,10 @@ class Lanes:
             self._grant()
             return True
 
-    def refused(self, need: Need) -> None:
-        """Leave a website alone for a while. Longer each time it refuses again."""
-        name = need.places[-1].name
+    def website_for(self, job_id: str) -> str:
+        """The website a job waits for, or nothing."""
         with self._changed:
-            pause = min(MAX_REFUSAL_PAUSE_S, REFUSAL_PAUSE_S * 2 ** self._refusals[name])
-            self._refusals[name] += 1
-            self._rest(name, pause)
-
-    def accepted(self, need: Need) -> None:
-        with self._changed:
-            self._refusals.pop(need.places[-1].name, None)
-
-    def rests_for(self, job_id: str) -> float:
-        """Seconds until a place this job waits for is available again, 0 when it is not
-        resting after a refusal."""
-        with self._changed:
-            names = {
-                place.name
-                for ask in self._waiting
-                if ask.job_id == job_id
-                for place in ask.need.places
-                if self._refusals[place.name]
-            }
-            until = max((self._rest_until.get(name, 0.0) for name in names), default=0.0)
-        return max(0.0, until - time.monotonic())
+            return next((a.need.website for a in self._waiting if a.job_id == job_id), "")
 
     def _rest(self, name: str, seconds: float) -> None:
         until = time.monotonic() + seconds
@@ -194,7 +174,9 @@ class Lanes:
         passed_over: list[_Ask] = []
         changed = False
         for ask in sorted(self._waiting, key=lambda ask: self._turn.get(ask.job_id, 0)):
-            if any(self._rest_until.get(place.name, 0) > now for place in ask.need.places):
+            if (ask.need.website and refusals.seconds_left(ask.need.website) > 0) or any(
+                self._rest_until.get(place.name, 0) > now for place in ask.need.places
+            ):
                 # Not even a job that has to be alone may hold up the others for that long.
                 continue
             free = all(used[place.name] < place.count for place in ask.need.places)

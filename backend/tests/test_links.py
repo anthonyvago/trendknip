@@ -309,6 +309,28 @@ class TestCheck:
         assert time.monotonic() - begin < 8
         assert not ytdlp_engine.looking_up.locked()
 
+    def test_leaves_youtube_alone_after_a_refusal(
+        self, client: TestClient, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        asked: list[str] = []
+
+        async def refuse(_action: str, _folder: Path, *, url: str, **_: object) -> None:
+            asked.append(url)
+            raise ytdlp_engine.WorkerError("youtube_refused", "not a bot")
+
+        with monkeypatch.context() as patch:
+            patch.setattr(links, "run_worker", refuse)
+            assert code(check(client, WATCH)) == "youtube_refused"
+            paused = check(client, WATCH)
+            assert (paused.status_code, code(paused)) == (409, "youtube_paused")
+            assert paused.json()["detail"]["paused_until"]
+        assert asked == [WATCH]
+        # Another website has nothing to do with it, and what the feed knows needs no question.
+        assert check(client, f"{SITE}/interview").status_code == 200
+        add_feed_video(VIDEO)
+        assert check(client, WATCH).status_code == 200
+        assert not ytdlp_engine.looking_up.locked()
+
     def test_one_at_a_time_and_not_during_an_update(
         self, client: TestClient, monkeypatch: pytest.MonkeyPatch
     ) -> None:

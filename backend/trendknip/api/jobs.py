@@ -5,7 +5,6 @@ from __future__ import annotations
 import asyncio
 import json
 from collections.abc import AsyncIterator
-from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from fastapi import APIRouter, Request
@@ -59,13 +58,6 @@ class JobOut(BaseModel):
     source: SourceOut | None
 
 
-def _paused_until(job: Job) -> str | None:
-    pause = queue.paused_for(job.id) if job.status == "queued" else 0
-    if not pause:
-        return None
-    return (datetime.now(UTC) + timedelta(seconds=pause)).isoformat(timespec="seconds")
-
-
 def _job_out(
     job: Job, source: SourceOut | None, clips: store.ClipCounts, security: Security
 ) -> JobOut:
@@ -74,7 +66,7 @@ def _job_out(
         source_id=job.source_id,
         status=job.status,
         current_stage=job.current_stage,
-        paused_until=_paused_until(job),
+        paused_until=queue.paused_until(job.id),
         is_first=queue.is_first(job.id),
         progress=job.progress,
         error_code=job.error_code,

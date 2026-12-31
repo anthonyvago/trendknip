@@ -274,3 +274,17 @@ for (const width of [960, 480]) {
     expect(tooWide).toEqual([])
   })
 }
+
+test('says until when YouTube is left alone, and offers a file', async ({ page }) => {
+  const later = new Date(Date.now() + 5 * 60_000)
+  await page.route('**/api/links/check', (route) =>
+    route.fulfill({
+      status: 409,
+      json: { detail: { code: 'youtube_paused', message: '', paused_until: later.toISOString() } },
+    }),
+  )
+  await lookUp(page, 'https://youtu.be/abc-DEF_123')
+  const time = later.toLocaleTimeString('nl', { timeStyle: 'short' })
+  await expect(dialog(page).getByRole('alert')).toContainText(`pas om ${time} weer`)
+  await expect(dialog(page).getByRole('button', { name: 'Bestand kiezen' })).toBeVisible()
+})

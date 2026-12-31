@@ -11,13 +11,14 @@ from pydantic import BaseModel, Field
 from .. import links, rights
 from ..db import rights_store, store
 from ..db.links_store import Link
+from ..importers import refusals
 from .errors import api_error
 from .rights import ChoiceIn, refused
 from .schemas import SourceOut
 
 router = APIRouter(prefix="/api/links", tags=["links"])
 
-STATUS = {"module_off": 409, "busy": 409, "link_busy": 409, "disk_full": 507}
+STATUS = {"module_off": 409, "busy": 409, "link_busy": 409, "youtube_paused": 409, "disk_full": 507}
 STATUS |= {"offline": 503, "site_unreachable": 503}
 
 #: How often a lookup sees whether the user cancelled it.
@@ -76,7 +77,12 @@ async def check_link(payload: LinkIn, request: Request) -> Any:
                 return Response(status_code=499)  # nobody reads this
         link = lookup.result()
     except links.LinkError as exc:
-        raise api_error(STATUS.get(exc.code, 422), exc.code, str(exc)) from exc
+        extra = (
+            {"paused_until": refusals.paused_until(refusals.YOUTUBE)}
+            if exc.code == "youtube_paused"
+            else {}
+        )
+        raise api_error(STATUS.get(exc.code, 422), exc.code, str(exc), **extra) from exc
     finally:
         lookup.cancel()
         await asyncio.wait({lookup})

@@ -33,6 +33,7 @@ from .migrations import (
     pace,
     pauses,
     publish,
+    refusals,
     results,
     rights,
     traits,
@@ -61,6 +62,7 @@ MIGRATIONS: list[str] = [
     voice.SQL,
     pace.SQL,
     traits.SQL,
+    refusals.SQL,
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
