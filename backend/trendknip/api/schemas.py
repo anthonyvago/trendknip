@@ -53,7 +53,9 @@ class SourceOut(BaseModel):
     @classmethod
     def with_rights(cls, source: models.Source, rights: rights_store.Rights | None) -> SourceOut:
         # See rights.source_for_link: the database does not tell other websites apart.
-        kind = "link" if source.type == "youtube" and not source.video_id else source.type
+        kind: str = "link" if source.type == "youtube" and not source.video_id else source.type
+        if rights and rights.basis == "made":
+            kind = "made"
         return cls.model_validate({**vars(source), "type": kind, "rights": rights})
 
 

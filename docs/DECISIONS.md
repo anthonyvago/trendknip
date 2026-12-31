@@ -23,6 +23,76 @@ For your own use you can go on with these decisions. **Before a public release y
 | An own app on a small base, instead of using or forking AutoClip Desktop | 30 December 2026 | Clear and fully adaptable. See [chapter 1.1](../SPECIFICATION.md#11-existing-alternatives). |
 | The code is under the MIT licence | 30 December 2026 | This was the proposal in the README. The code taken from others is MIT too. |
 | Figures from YouTube Studio are typed in by hand | 31 December 2026 | The useful percentages need a login with Google, and the rules of YouTube forbid new figures made from API data. See [chapter 9.7](../SPECIFICATION.md#97-learning-from-results). |
+| A look is not made from a YouTube video of somebody else | 31 December 2026 | See [below](#examples-from-youtube). |
+
+### Examples from YouTube
+
+The owner asked for a field in which a YouTube video of another maker serves as inspiration, and for the app to look it up. **This differs from that wish:** the app does not use the video, its title, or its pictures for a look. Read at the source on 31 December 2026:
+
+| Source | Exact words |
+|---|---|
+| [Developer Policies](https://developers.google.com/youtube/terms/developer-policies), last updated 6 November 2026, III.E.4.h | "Your API Clients must not (i) replace API Data with similar, independently calculated data, or (ii) access or use API Data to create new or derived data or metrics." |
+| The same, III.E.6 | "You and your API Clients must not, and must not encourage, enable, or require others to, directly or indirectly, scrape YouTube Applications or Google Applications, or obtain scraped YouTube data or content." |
+| The same, III.E.1 | Forbidden is to "download, import, backup, cache, or store copies of YouTube audiovisual content without YouTube's prior written approval" |
+| [Guide to the policies](https://developers.google.com/youtube/terms/developer-policies-guide), last updated 14 September 2026 | "In general, video metadata such as thumbnail and title must be visible to the viewer and unmodified. The video thumbnail must not be altered." |
+| [Terms of YouTube](https://www.youtube.com/static?template=terms) | Not allowed is to "access the Service using any automated means (such as robots, botnets or scrapers) except (a) in the case of public search engines, in accordance with YouTube's robots.txt file; or (b) with YouTube's prior written permission" |
+
+What follows from it `[inference]`: colours measured from a thumbnail, or what an AI says about it, are "new or derived data" made from API data. Reading the public page instead is an automated means. So the app does neither.
+
+What the app does: it keeps only the address, shows the official player, and asks the user for a screenshot or an own recording. A video that the user fetched with a choice of rights (B1) can be used completely. If YouTube gives written permission, this can change.
+
+## Pictures for videos from a prompt
+
+Looked up on 31 December 2026. Terms and prices change, so look again before a release. What is marked `[inference]` is our own reading, not legal advice.
+
+| Source | What the terms say | What the app does |
+|---|---|---|
+| **Pexels** | [API](https://www.pexels.com/api/documentation/): show a link to Pexels, credit the makers when possible, 200 requests an hour and 20,000 a month, and do not copy what Pexels itself does. [Terms](https://www.pexels.com/terms-of-service/): commercial use is allowed; no selling of the videos as they are, no bulk copying, nothing with trademarks or logos, and nothing immoral or illegal, above all with a recognisable person | The user's own free key. One search per scene, and only for a video the user asked for. The maker and link are in the description, and the settings link to Pexels. No screen to browse the collection |
+| **Pixabay** | [API](https://pixabay.com/api/docs/): 100 requests a minute, keep answers for 24 hours, no systematic mass downloads, meant for real requests of people, show where videos come from. [Terms](https://pixabay.com/service/terms/): much the same as Pexels | The same. Answers are kept for a day. `safesearch` is on |
+| **Is making ten videos at once "bulk"?** | Neither names a number | Ten videos of eight scenes is 80 searches and downloads, all used in a video. We think that is ordinary use `[inference]`. An app that makes videos by itself all day would not be |
+| **People in stock videos** | Pexels: nothing immoral or illegal with a recognisable person. We did not find this in what we read of Pixabay | A made-up story can do that to a stranger. The app cannot see it, so the user has to look `[inference]` |
+| **Games such as Roblox** | [Name and logo rules](https://en.help.roblox.com/hc/articles/115001708126): the logo is for chosen partners only. We could not open that page and only read parts of it in search results `[unverified]`. We found no rule about recorded gameplay on YouTube | No logos, pictures, sounds, or figures of a game. Generic figures of blocks, or the user's own recording. Brand names are taken out of searches |
+| **YouTube: made with AI** | [A mark](https://support.google.com/youtube/answer/14328491) is needed for realistic things that did not happen, not for animation, what is clearly unreal, or a script by an AI | Drawings and real footage need none. AI pictures do as soon as they look real |
+| **YouTube: mass-produced** | [No money](https://support.google.com/youtube/answer/1311392) for videos that look made with a template, slideshows with little story, or AI videos that give the impression of mass production | Every video gets its own story, places, colours, and people. The app says it once in plain words. Whether YouTube sees it that way is up to YouTube |
+
+### AI pictures
+
+Prices of 31 December 2026, in US dollars, for one upright picture. The app always says "about".
+
+| Service | Model | Price | Rules |
+|---|---|---|---|
+| **OpenAI** | `gpt-image-2.5-flare`, medium, 864 x 1536 | [$0.0103](https://developers.openai.com/api/docs/guides/image-generation) for 1024 x 1536. The app counts $0.011, because the question costs a little as well | The account [may have to be verified](https://developers.openai.com/api/docs/guides/image-generation) first. Pictures hold [Content Credentials and a SynthID mark](https://help.openai.com/en/articles/8912793-c2pa-in-chatgpt-images). [Marks of AI may not be removed on purpose](https://openai.com/policies/service-terms/); we read that in the part about voices |
+| **Google** | `gemini-3.1-flash-lite-image`, 1K | [$0.0336](https://aistudio.google.com/docs/pricing). There is no free use | [All pictures hold a SynthID mark](https://aistudio.google.com/docs/image-generation). [Google claims no ownership; you have to be 18, and the app may not be meant for people under 18](https://aistudio.google.com/docs/terms) |
+
+Content Credentials are in the file of the picture, and making a video of it leaves them out. So the app says it in other ways: the description names the AI, and the mark at posting is on. Whether SynthID is still readable in the video was not tested.
+
+### Left out
+
+| | Why |
+|---|---|
+| **AI pictures made on this computer** | A desktop processor from 2022 (Core i7-12700) [makes 512 x 512 in about 2 seconds](https://github.com/rupeshs/fastsdcpu) with SD Turbo and similar models. That is less than a quarter of the pixels we need, and some of these models are not for commercial use according to the same page. For newer models with a free licence we found no times without a graphics card. Not good enough for now `[inference]` |
+| **AI video** | OpenAI [ended its video API](https://help.openai.com/en/articles/20001152-what-to-know-about-the-sora-discontinuation) on 24 September 2026. Google asks [about $0.07 a second](https://aistudio.google.com/docs/pricing) at 720p, so about $2.50 for a video of 35 seconds. Perhaps later |
+
+### The voice for videos from a prompt
+
+**No voice of our own is chosen yet.** The app uses the voices of macOS and Windows, or the recording of the user. A voice that the app downloads has a place in the code (`create/voices/`, `models.VOICE_MODELS`), so adding one is small. Comparing them by ear still has to be done; nothing below about how natural a voice sounds was measured by us.
+
+What a voice of our own has to be: natural in English and good in Dutch, a licence for commercial videos, no GPL part in the installer, fast on the processor of a laptop, and not the voice of a recognisable person.
+
+| Candidate, 31 December 2026 | Dutch | Licence | Size | What speaks for and against it |
+|---|---|---|---|---|
+| [Kitten TTS 2 Mini](https://huggingface.co/KittenML/kitten-tts-2-mini) | Five voices | Apache-2.0 | 83 MB plus 2.6 MB per language | Runs in ONNX Runtime, which the app has. Dutch goes through espeak-ng, which is GPL, and the package itself needs PyTorch |
+| [Pokka 1.1](https://huggingface.co/bgub/pokka) | One voice | Apache-2.0, parts and voices CC BY 4.0 or CC0 | 497 MB; the small one of 162 MB has no Dutch | No GPL part. Ready for Windows x64 and macOS arm64. Very new, by one maker |
+| [Supertonic 3](https://huggingface.co/supertone-oss-archive/supertonic-3) | Ten voices for all languages | OpenRAIL-M, with rules that go on to our users | 398 MB | Runs in ONNX Runtime and needs no phonemes. The maker has stopped; there will be no updates |
+| [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) | No | Apache-2.0 | about 90 to 330 MB | English only for us |
+| [Piper](https://huggingface.co/rhasspy/piper-voices) | Several voices | Per voice | about 60 MB per voice | Needs espeak-ng (GPL) |
+
+What the systems offer:
+
+| System | Voices for another program | Better ones |
+|---|---|---|
+| Windows 11 | English: David, Mark, Zira, George, Hazel, Susan. Dutch: Frank ([Microsoft](https://support.microsoft.com/en-us/windows/appendix-a-supported-languages-and-voices-4486e345-7730-53da-fcfe-55cc64300f01)). A language needs its speech package under "Time & language", "Speech" | The natural ones (Jenny, Aria, Guy) are for Narrator; [others report](https://github.com/gexgd0419/NaturalVoiceSAPIAdapter) that programs cannot use them. There is no natural Dutch one in Microsoft's list. If Windows gives them to programs one day, the app puts them first |
+| macOS 14 and later | Everything that `say -v ?` lists, in English and Dutch | Under "Accessibility", "Read & Speak" the user can [download others](https://support.apple.com/guide/mac-help/change-the-voice-your-mac-uses-to-speak-text-mchlp2290/mac). Those with "Premium" or "Enhanced" in their name go first `[unverified]` |
 
 ## To settle before a public release
 

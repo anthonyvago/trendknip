@@ -9,6 +9,7 @@ from typing import Any
 from fastapi import APIRouter
 
 from .. import own_clips, recordings
+from ..create import project
 from ..db import store
 from ..db.models import Clip, Framing, Job, TitleCard, Voice, VoicePart
 from ..pipeline import captions, editing, pauses
@@ -248,6 +249,8 @@ def _new_range(clip: Clip, patch: ClipPatchIn) -> dict[str, Any]:
 
     if (first, last) == (clip.start_word, clip.end_word):
         return {}
+    if not (_is_reachable(clip, first) and _is_reachable(clip, last)):
+        raise editing.BadRange("That is in another video.")
     job = store.get_job(clip.job_id)
     source = store.get_source(job.source_id) if job else None
     duration_s = source.duration_s if source else transcript.duration
@@ -282,8 +285,15 @@ def _words(clip_id: str, context_s: float) -> list[TranscriptWordOut]:
         _word_out(index, word, edits)
         for index, word in enumerate(_transcript(clip).words)
         if clip.start_word <= index <= clip.end_word
-        or (context_s and word.end > start_s and word.start < end_s)
+        or (context_s and word.end > start_s and word.start < end_s and _is_reachable(clip, index))
     ]
+
+
+def _is_reachable(clip: Clip, index: int) -> bool:
+    """Next to a video that the app made stands another story, which no trim may reach."""
+    if clip.provider != project.PROVIDER:
+        return True
+    return (clip.found_start_word or 0) <= index <= (clip.found_end_word or 0)
 
 
 def _crop_path(clip_id: str) -> dict[str, Any]:

@@ -24,6 +24,9 @@ const settings = {
   "settings.section.ai": "Highlights kiezen",
   "settings.section.ai.intro":
     "Kies wie de beste momenten uit een video haalt. Je kunt dit altijd wijzigen.",
+  "settings.section.create": "Video’s uit een opdracht",
+  "settings.section.create.intro":
+    "Dit geldt voor nieuwe video’s. Bij elke opdracht kun je het nog wijzigen.",
   "settings.section.transcription": "Transcriptie",
   "settings.section.transcription.intro":
     "De app zet spraak om in tekst op je eigen computer. Die tekst wordt gebruikt voor highlights en ondertitels.",

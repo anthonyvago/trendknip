@@ -89,7 +89,7 @@ export function RightsForm({ source, video, onConfirmed, children, suggestedCred
   const { t } = useI18n()
   const name = useId()
   const { choice, note, contribution, change } = useRightsDraft(video?.draftId ?? source!.id, {
-    choice: source?.rights?.basis ?? null,
+    choice: source?.rights && source.rights.basis !== 'made' ? source.rights.basis : null,
     note: source?.rights?.note ?? '',
     contribution: source?.rights?.contribution ?? null,
   })

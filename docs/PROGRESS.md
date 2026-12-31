@@ -295,6 +295,31 @@ The app promises nothing about results. It builds on what YouTube itself says, a
 - **Settings** recommends the model "Extra large, faster" on a computer with 16 GB and 8 processor threads
 - **Not tested:** an NVIDIA card, Windows, and the graphics chip of a Mac. The trial of that chip is done once more, because the processor became faster.
 
+## Videos from a prompt: from prompt to clips
+
+- The app understands the prompt by rules, in English and Dutch, writes the stories with the AI of the user, checks that they differ, reads them out, finds a picture per scene, and puts it together as a normal project. Without an AI the user types or pastes the stories
+- The voice is that of macOS or Windows, or the user's own. A voice that the app downloads has a place in the code and is not chosen yet. See [the voice](DECISIONS.md#the-voice-for-videos-from-a-prompt)
+- Paid pictures need a yes, and a yes counts for the number that the question named
+- Tested on Linux with a robot voice, which is not in the app. Not tested: the voices of macOS and Windows, real cloud services, and how a viewer likes the result
+
+## Videos from a prompt: the screen
+
+- One field, how the app understood it, and the videos while they are made. Inspiration, looks, and characters. Settings for the voice and the pictures
+- Tested on Linux, with imitated answers and with the real routes up to a finished video in the editor (own story, own voice). Not yet with a real AI and a computer voice, nor on macOS and Windows
+
+## Videos from a prompt: the pictures
+
+- Drawn by the app: 16 places, 25 things, and people who do what the text says, in the colours of the mood or the look
+- The user's own footage, free videos of Pexels and Pixabay, and AI pictures of OpenAI or Google with the user's own key
+- Tested on Linux. The websites and AI services only as imitations, because we have no keys. Not tested: drawing on macOS and Windows, and whether a real story fits its pictures often enough
+- AI video and AI pictures made on the computer itself are left out, see [the decision](DECISIONS.md#pictures-for-videos-from-a-prompt)
+
+## Videos from a prompt: inspiration
+
+- Examples become a look: colours, light, pace, and place of the captions are measured on the computer. An AI that can see adds places, mood, and figures
+- Of a YouTube video of somebody else the app reads nothing, because the rules forbid it. See [the decision](DECISIONS.md#examples-from-youtube)
+- Tested on Linux with free films and recordings, and with imitated AI services and websites. Not tested: real cloud services, real websites, macOS, and Windows
+
 ## What the owner has to do
 
 **Now**

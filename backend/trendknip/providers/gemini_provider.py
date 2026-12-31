@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
+from typing import Any
 
 import httpx
 import httpx2
@@ -46,16 +47,23 @@ class GeminiProvider(LLMProvider):
             async with client.aio as calls:
                 yield calls
 
-    async def _complete(self, system: str, user: str) -> str:
+    async def _complete(
+        self,
+        system: str,
+        user: str,
+        schema: dict[str, Any] | None = None,
+        images: Sequence[bytes] = (),
+    ) -> str:
+        pictures = [types.Part.from_bytes(data=i, mime_type="image/jpeg") for i in images]
         try:
             async with self._client(TIMEOUT_MS) as client:
                 response = await client.models.generate_content(
                     model=self.model,
-                    contents=user,
+                    contents=[*pictures, user] if pictures else user,
                     config=types.GenerateContentConfig(
                         system_instruction=system,
                         response_mime_type="application/json",
-                        response_json_schema=ANSWER_SCHEMA,
+                        response_json_schema=schema or ANSWER_SCHEMA,
                     ),
                 )
         except (errors.APIError, *_NETWORK_ERRORS) as exc:

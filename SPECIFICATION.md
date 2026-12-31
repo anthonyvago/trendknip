@@ -760,6 +760,67 @@ Since 1 October 2026 YouTube gives less distribution to channels that mainly upl
 
 **Storage:** in the work folder of the project, so recordings go away together with the project. One that no clip uses is removed at the next start, once it is a day old. Until then undo can bring it back.
 
+### 8.8 Videos from a prompt
+
+The user types what they want, such as "5 short videos based on Roblox stories, all different". The app writes the stories, reads them out, puts pictures behind them, and makes a normal project of it with one clip per video. Everything in this document about clips then counts for them: editing, captions, title, export, publishing, and results. The app promises no views.
+
+**Understanding the prompt.** The prompt decides everything it mentions. How many, how long, which language, and which tone is read by rules in Dutch and English, so it also works without an AI and is the same every time. The rest of the sentence is the subject. What the prompt does not mention gets a default: **one** video, about 35 seconds, in the language of the prompt. A number in the subject is not a number of videos: "5 tips for sleeping" is one video. "Come up with a story yourself" is not a question that is still open, but a story that the user does give is followed, and a text after "use this story:" is used word for word. A word such as "viral" is about the style, and never comes back in a video. `backend/tests/data/prompts.json` holds the examples that this is measured with. The app shows what it understood, and the user can change all of it: 1 to 10 videos, 15 to 90 seconds, the language, the voice, and the pictures. What the prompt does not say gets the form that is known to hold viewers (`docs/MOMENTS.md`): it opens on the strange thing, has one subject, builds up, and stops at the point.
+
+**The stories.** Written by the AI service the user chose for highlights; it gets the prompt and never anything else of the user. One question per video. That question names a kind of story that the app picks, another one each time, and the main character, place, and ending of the videos that are there already. The app checks every answer: whole sentences, long enough for the wanted length, an opening sentence that is short, no lesson or call at the end, suitable for children, and not like the others in its characters, its place, or its words. Otherwise it asks again, at most twice, and says what was wrong. Without any AI the user types or pastes the stories.
+
+A model on the computer of the user is often too small to write a whole answer well, and it cannot think of a plot. So the app has plots of its own (`backend/trendknip/prompts/plots_v1.txt`), written for it: a promise in the first line, a want, an obstacle, a clue that is planted early, a turn, and a last line that answers the first. Every video gets another one, which fits the subject, the tone, and the length, and was not used in the last twenty prompts. The app also picks the names. The model retells the plot in the world of the prompt, one field per part, and the schema says how long each part is at least. When the user says what happens, that is the plot. Rules then check that the clue comes back, that the story plays in the world of the prompt, that no thing appears without a use, and the punctuation and the language. These rules can be wrong, so after three attempts the app takes the last story that only they refused. A larger model gets one plot as an example of how a good story is built, and makes its own. What is drawn follows from the sentences, and a second short question describes the pictures only when stock videos or AI pictures were chosen.
+
+Tips, facts, and history can be wrong when an AI writes them. The app then says that the user has to check them before posting.
+
+**The voice.** Made on this computer, or by the user (8.7). It is a replaceable part, with rules for what may be one: free, allowed for commercial use, not the voice of a recognisable person, Dutch and English. The voice that the operating system has is the fallback. The choice is in `docs/DECISIONS.md`.
+
+**The pictures.** Per scene the text says what is to be seen, and a source of pictures delivers it. For drawing, the writer chooses from fixed lists: the place, who is there, what they do, with which things, the time of day, and the view. So the picture shows what is said: the first picture belongs to the first sentence, the place stays the same unless the story moves, and a view without anybody comes at most once and never first. Free words go along for sources that understand them. The sources are replaceable parts too: drawn by the app, the user's own footage, free stock pictures, and AI pictures or video. Drawn by the app always works, without a key and without internet. Footage of the user is only read, never copied, moved, or changed; when it is gone later, the finished video stays. A source that costs money is only used after the user has seen what it costs and agreed. That covers the number of pictures that the question named, and nothing more: every request takes one off before it is sent, also when it fails. So making something again, another picture, one more video, or a retry asks again, and so does the app after a restart. Without a yes the app takes a free source.
+
+*Drawn by the app.* A scene is put together from the words above: a place, at most two things, people, and what they do. The colours follow the mood or the look the user chose, and the people are the same in the whole video. Rules in Dutch and English read the same from the text when no AI filled it in, and check it otherwise: what is said wins, a thing that is gone is not drawn, a lamp that goes out goes out, and the faces follow the words. What the app has no drawing of shows as a surprised face. The important things stay above the captions. Drawing happens in processes of their own with a low priority, on at most four cores, and one core stays free. The library for it is [Skia](https://skia.org).
+
+*Your own footage.* The files stay where they are. Every scene gets another part, without its sound; parts that were in no video yet go first.
+
+*Free stock videos.* Pexels and Pixabay, each with the user's own free key. At most five words about the picture go there. Answers are kept for a day and files for 30 days without use, at most 3 GB. The maker and the link go into the description. The app only fetches from the servers of these websites, follows no redirect, and checks every file like one of the user. The terms are in `docs/DECISIONS.md`.
+
+*AI pictures.* One upright picture per scene by OpenAI or Google, with the user's own key, moving slowly. Only the description of the picture goes there, with the colours and the main character of the look: not what is said, and not the prompt. The app shows an estimate first. It never asks twice for the same picture, and keeps one that was paid for until it has not been used for 180 days. When the service refuses a picture, the next source delivers the scene. These videos get the mark for made or changed content at posting. The app has no AI video: see `docs/DECISIONS.md`.
+
+ A story about a brand gets no logos, characters, or music of that brand.
+
+**Putting it together.** 1080 × 1920, 30 pictures per second. A scene lasts as long as its sentence, plus a short breath. The finished video is at most 15% shorter or longer than was asked, measured on the voice; the app speaks a little faster or slower for that, and otherwise has the story written again. Still pictures move slowly. There is no text in the picture: captions stay adjustable in the editor. The text is known, so the captions never contain a word that was heard wrong; only its times are measured. The voice is at −14 LUFS.
+
+**The project.** All videos of one prompt are one project. Its file grows: every finished video is added at the end, also when it is made again. What was already there keeps its place, so the changes the user made to other clips stay right. The clip then points at the new part. Trimming stays within the part of the clip. The project's basis is "made with TrendKnip": nobody has to claim a right, and it says that the app made it.
+
+**Several at once and stopping.** Each video goes through story, voice, pictures, and video, and says which of those it is at. One that fails does not stop the others. Everything can be cancelled, per creation. What is finished stays. After closing the app, the work goes on where it was.
+
+**Changing.** Texts, picture wishes, and chosen pictures can be changed per scene, and a story can be written again. Only what depends on it is made again.
+
+**Honest and safe**
+
+- What is made up is not presented as true: no "true story" in the text, title, or description.
+- Nothing sexual, no violence that is shown, no real private persons, nothing dangerous to copy. The app checks this with rules, and the question to the AI says it. Neither is perfect, so the user reads the story before posting; the screen says that once.
+- YouTube wants a mark at realistic pictures or sound that were made or changed. It names animation, what is clearly unreal, a script by an AI, and a clone of the own voice as cases without a mark [46]. It does not name a computer voice that is nobody's. So the app answers yes for a video with a picture that an AI made, because that can look real, and no for one with only drawn pictures or real footage. The user can change the answer. Its rules for earning money leave out videos that are mass-produced or nearly the same [47]. The app explains both in plain words with a link, and prepares the choice at posting.
+
+### 8.9 Inspiration, looks, and characters
+
+Under the prompt the user can give examples: links, videos, pictures, and texts. The app makes a **look** of them: colours, light, kinds of places, camera, pace, place of the captions, and tone. If an AI that can see finds people in the example, it also proposes figures with clothes in the same colours. The user sees all of it as a card and can change every part, save it under **My looks**, and use it again.
+
+- **It is a look, not a copy.** A look has only words from fixed lists, colours, numbers, and one sentence. No picture, sound, name, logo, or text of the example gets into a video.
+- **Characters** are figures the user puts together: skin, hair or something on the head, face, clothes, backpack, and colours. Saved under **My characters**, one keeps its appearance in every video. The shapes are fixed and generic, so a known character cannot be copied.
+
+**Without an AI**, everything happens on the computer. The app measures up to 24 moments of a video, or the picture itself: the colours that a person would name, with their place (sky, horizon, ground, light, and what stands out), brightness, contrast, detail, the time between cuts, and where captions stand. Black bars, title cards, the empty page around a screenshot, and buttons or watermarks that stand still are left out. A text gives places, weather, light, mood, and tone, by lists of Dutch and English words.
+
+**With an AI that can see**, it gets one small picture with four moments next to each other, and a fixed question whose answer has to come from the same lists. It decides on places, light, weather, mood, tone, camera, and figures; the colours and the pace stay measured. The sentence it writes is kept without quotes and words with a capital. For Ollama the app asks the model first whether it can see. Sending pictures needs its own agreement, apart from the one for text (13.3). If there is no usable answer, the measured look is used.
+
+**Links**
+
+| Link | What the app does |
+|---|---|
+| A video that the user has in the app, with a choice of rights | Measures the file |
+| Another YouTube video | Reads and sends nothing. It keeps the address, shows the official player, and asks for a screenshot or an own recording. The rules of YouTube forbid more, see [the decisions](docs/DECISIONS.md) |
+| Another website | One request for the page and one for the picture that the page offers for previews (Open Graph), only over `https`, without cookies or scripts, through the guarded connections of 7.2 |
+
+**Attachments**: mp4, mov, mkv, webm, m4v, png, jpg, webp, bmp, gif, txt, md, and srt. A file is opened where it is, never as a playlist, up to 50 million pixels and 200 kB of text. What stays is at most four pictures of 320 pixels, made anew, and the words and colours. An example goes with the last creation that uses it, or after a day when none does.
+
 ---
 
 ## 9. Publishing through Postiz
@@ -926,6 +987,7 @@ A clip does not count for a trait that says nothing about it:
 | First start | Language, privacy and terms, YouTube key, your channel (own channel and what it is about), AI method, download model. Every step can be skipped, except the agreement. |
 | Discover | Feed, filters, managing topics, status of the synchronisation |
 | Video detail | Player, data, rights choice, source, "Find highlights" |
+| Create | Videos from a prompt: one field, how the app understood it, inspiration, and the videos while they are made. One video gets the screen to itself (8.8) |
 | Projects | All videos with progress and results |
 | Edit | Ranked list, player, transcript, style |
 | Publish | Clips, texts per channel, calendar |
@@ -1187,6 +1249,48 @@ A recording is a sound file with a JSON file of its words, in the folder `voice`
 
 The user's themes and caption styles are JSON files in the data folder, so that they are easy to share.
 
+```sql
+-- Videos from a prompt, see 8.8
+CREATE TABLE creations (
+  id TEXT PRIMARY KEY,
+  prompt TEXT NOT NULL,
+  plan_json TEXT NOT NULL,            -- what the app understood, with the changes of the user
+  options_json TEXT NOT NULL,         -- voice, pictures, background sound
+  status TEXT NOT NULL CHECK (status IN ('working','asks','done','cancelled')),
+  cost_json TEXT,                     -- what is asked while the status is 'asks'
+  allowed_json TEXT NOT NULL DEFAULT '{}',  -- per source, how many paid pictures may still be fetched
+  job_id TEXT REFERENCES jobs(id) ON DELETE SET NULL,   -- the project, from the first finished video on
+  created_at TEXT NOT NULL
+);
+CREATE TABLE creation_videos (
+  id TEXT PRIMARY KEY,
+  creation_id TEXT NOT NULL REFERENCES creations(id) ON DELETE CASCADE,
+  position INTEGER NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('waiting','working','needs_voice','done','failed','cancelled')),
+  step TEXT NOT NULL DEFAULT '',      -- '', 'story', 'voice', 'pictures' or 'video'
+  step_done INTEGER NOT NULL DEFAULT 0, step_of INTEGER NOT NULL DEFAULT 0,
+  error_code TEXT,
+  outdated INTEGER NOT NULL DEFAULT 0,  -- changed since it was made
+  story_json TEXT,                    -- texts, scenes with their pictures and times
+  wish TEXT NOT NULL DEFAULT '',      -- what the next story has to do differently
+  clip_id TEXT REFERENCES clips(id) ON DELETE SET NULL
+);
+
+CREATE TABLE looks (id TEXT PRIMARY KEY, look_json TEXT NOT NULL, created_at TEXT NOT NULL);
+CREATE TABLE characters (id TEXT PRIMARY KEY, character_json TEXT NOT NULL, created_at TEXT NOT NULL);
+CREATE TABLE inspirations (
+  id TEXT PRIMARY KEY,
+  kind TEXT NOT NULL,             -- link | video | picture | text
+  name TEXT NOT NULL, url TEXT,
+  status TEXT NOT NULL,           -- reading | ready | failed
+  error_code TEXT, limited INTEGER NOT NULL, seen_by_ai INTEGER NOT NULL,
+  finding_json TEXT,              -- only words, colours, and numbers
+  created_at TEXT NOT NULL
+);
+```
+
+`source_rights.basis` also takes `made`. Sound and pictures of a creation are files in the folder `creations` of the data folder, and the small pictures of examples in `inspiration`.
+
 ### 12.2 Internal API
 
 All routes are under `/api` and require the session token.
@@ -1246,6 +1350,7 @@ A website in the user's browser can try to reach the local server. Therefore:
 - No telemetry, also not from bundled libraries. ONNX Runtime reports its use to Microsoft unless `ORT_DISABLE_TELEMETRY` is set. The app sets it before every start. A test checks that transcribing and framing make no connection at all.
 - "Create error report" saves a file that the user can view and send themselves.
 - Before the first use of an AI service the app states that transcript text goes there, and names the server. Consent counts for that server only: another address asks again, also in the user's own network. Only a server on the computer itself needs no notice. Above every button that starts an analysis it says which method is used, whether text leaves the computer, and whether that costs money. The app does not estimate the amount.
+- Pictures of an example (8.9) go to an AI service only after a consent of their own, which names the server and says that pictures go there.
 - "Delete all YouTube data" also removes channel names from projects. Deleted data also leaves the write-ahead log and the backups. A backup that cannot be cleaned is deleted.
 - "Delete all YouTube data" deletes the feed, the cache, saved and hidden videos and followed channels. The user's own topics and projects stay. After that, the feed only fills again at the next synchronisation.
 - Recordings of the user's own voice stay on the computer, see 8.7. They only leave it as part of an exported clip.
@@ -1396,3 +1501,5 @@ Consulted on 30 December 2026, unless stated otherwise. A few pages came from an
 43. YouTube Help: [add a related video to a Short](https://support.google.com/youtube/answer/14075157?hl=en), consulted on 31 December 2026
 44. YouTube: [prioritizing original content on Shorts](https://support.google.com/youtube/blog/470890423/prioritizing-original-content-on-shorts), 1 October 2026
 45. WebKit: [which pages count as secure](https://github.com/WebKit/WebKit/blob/main/Source/WebCore/page/SecurityOrigin.cpp), Tauri: [`on_permission_request`](https://docs.rs/tauri/2.13.1/tauri/webview/struct.WebviewWindowBuilder.html#method.on_permission_request), consulted on 31 December 2026
+46. YouTube Help: [disclosing altered or synthetic content](https://support.google.com/youtube/answer/14328491?hl=en), consulted on 31 December 2026
+47. YouTube Help: [channel monetization policies, inauthentic content](https://support.google.com/youtube/answer/1311392?hl=en), consulted on 31 December 2026

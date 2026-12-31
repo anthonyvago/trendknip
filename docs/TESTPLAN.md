@@ -162,6 +162,19 @@ Delete the test posts afterwards.
 | 6.9 | Open **Settings** → **Updates** with **Fetch videos with yt-dlp** on. Update yt-dlp and click **Previous version**. | Both succeed and the app shows the right version. | `test_ytdlp_updates.py`, `customise.spec.ts` | | |
 | 6.10 | Go to **Settings** → **Logo** and choose your own logo. Turn on a title for one clip and export it in 9:16. Post it where only you can see it, on TikTok, Reels, and Shorts. | Logo and title are where the preview shows them. The buttons of the apps do not cover them. | `branding.spec.ts`, `test_branding.py`, without the apps | | |
 
+## Videos from a prompt
+
+You need an AI for the stories, such as Ollama.
+
+| No. | Steps | Expected | Automatic | Mac | Win |
+|---|---|---|---|---|---|
+| V1 | Under **Settings**, **Videos from a prompt**, look at the list of voices and listen to one in English and one in Dutch. | You hear them. Write down which voices there are and how natural they sound. | `test_create_voices.py` asks the voice of the system for one sentence, only on Mac and Windows | | |
+| V2 | On a Mac, download a voice with "Premium" or "Enhanced" in its name under "Accessibility", "Read & Speak". Open the list again. | The voice is at the top. | No | | n/a |
+| V3 | Create: "I want a Roblox video, a viral one, come up with a story yourself, make the video approximately 20 seconds". | One video of 17 to 23 seconds. The captions are exactly what is said, on time. The pictures belong to the story. | `test_create_api.py`, with imitated stories and a robot voice | | |
+| V4 | Create: "generate me 5 short videos to post on YouTube Shorts based on Roblox stories. All 5 must be different stories." Meanwhile, close the app and open it again. | It goes on where it was. Five different stories in one project. | `test_create_api.py` | | |
+| V5 | Choose your own voice, record the story, and make the video. | The scenes change with what you say. | `test_create_api.py`, with generated sound | | |
+| V6 | Change one sentence and make the video again. In another clip of this project you had chosen another caption style. | Only this sentence is made again. The other clip stays as it was. | `test_create_api.py` | | |
+
 ## Phase 7: documents and privacy
 
 | No. | Steps | Expected | Automatic | Mac | Win |

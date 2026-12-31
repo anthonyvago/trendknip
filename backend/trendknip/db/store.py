@@ -8,6 +8,7 @@ wrap them in ``asyncio.to_thread``.
 from __future__ import annotations
 
 import json
+import sqlite3
 from dataclasses import asdict, dataclass
 from typing import Any
 
@@ -323,47 +324,97 @@ def replace_clips(job_id: str, clips: list[Clip]) -> list[Clip]:
     """
     with connection() as conn:
         conn.execute("DELETE FROM clips WHERE job_id = ?", (job_id,))
-        conn.executemany(
-            """
-            INSERT INTO clips (id, job_id, rank, start_s, end_s, start_word, end_word,
-                               title, hook, score, reason, status, user_trimmed, created_at,
-                               provider, found_start_s, found_end_s, found_start_word,
-                               found_end_word, titles_json, opening_text, description,
-                               hashtags_json, payoff_word, clear_captions)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            [
-                (
-                    c.id,
-                    c.job_id,
-                    c.rank,
-                    c.start_s,
-                    c.end_s,
-                    c.start_word,
-                    c.end_word,
-                    c.title,
-                    c.hook,
-                    c.score,
-                    c.reason,
-                    c.status,
-                    int(c.user_trimmed),
-                    c.created_at,
-                    c.provider,
-                    c.start_s,
-                    c.end_s,
-                    c.start_word,
-                    c.end_word,
-                    json.dumps(c.titles, ensure_ascii=False),
-                    c.opening_text,
-                    c.description,
-                    json.dumps(c.hashtags, ensure_ascii=False),
-                    c.payoff_word,
-                    c.clear_captions,
-                )
-                for c in clips
-            ],
-        )
+        _insert_clips(conn, clips)
     return clips
+
+
+def put_clip(clip: Clip) -> Clip:
+    """Add a clip with everything it has, or give one that is there another part of the video.
+
+    What the user chose for it stays, except what points at words of the earlier part.
+    """
+    with connection() as conn:
+        if conn.execute("SELECT 1 FROM clips WHERE id = ?", (clip.id,)).fetchone() is None:
+            _insert_clips(conn, [clip])
+            return clip
+        conn.execute(
+            """
+            UPDATE clips SET start_s = :start_s, end_s = :end_s, start_word = :start_word,
+                end_word = :end_word, found_start_s = :start_s, found_end_s = :end_s,
+                found_start_word = :start_word, found_end_word = :end_word,
+                payoff_word = :payoff_word, user_trimmed = 0
+            WHERE id = :id
+            """,
+            vars(clip),
+        )
+        conn.execute(
+            """
+            UPDATE clip_edits SET edited_words_json = '{}', kept_pauses_json = '[]',
+                kept_fillers_json = '[]'
+            WHERE clip_id = ?
+            """,
+            (clip.id,),
+        )
+    return clip
+
+
+def describe_clip(clip_id: str, *, title: str, description: str, hashtags: list[str]) -> None:
+    """The texts for viewers, of a clip that the app wrote itself."""
+    with connection() as conn:
+        conn.execute(
+            "UPDATE clips SET title = ?, titles_json = ?, description = ?, hashtags_json = ?"
+            " WHERE id = ?",
+            (
+                title,
+                json.dumps([title], ensure_ascii=False),
+                description,
+                json.dumps(hashtags, ensure_ascii=False),
+                clip_id,
+            ),
+        )
+
+
+def _insert_clips(conn: sqlite3.Connection, clips: list[Clip]) -> None:
+    conn.executemany(
+        """
+        INSERT INTO clips (id, job_id, rank, start_s, end_s, start_word, end_word,
+                           title, hook, score, reason, status, user_trimmed, created_at,
+                           provider, found_start_s, found_end_s, found_start_word,
+                           found_end_word, titles_json, opening_text, description,
+                           hashtags_json, payoff_word, clear_captions)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        [
+            (
+                c.id,
+                c.job_id,
+                c.rank,
+                c.start_s,
+                c.end_s,
+                c.start_word,
+                c.end_word,
+                c.title,
+                c.hook,
+                c.score,
+                c.reason,
+                c.status,
+                int(c.user_trimmed),
+                c.created_at,
+                c.provider,
+                c.start_s,
+                c.end_s,
+                c.start_word,
+                c.end_word,
+                json.dumps(c.titles, ensure_ascii=False),
+                c.opening_text,
+                c.description,
+                json.dumps(c.hashtags, ensure_ascii=False),
+                c.payoff_word,
+                c.clear_captions,
+            )
+            for c in clips
+        ],
+    )
 
 
 def add_clip(clip: Clip) -> Clip:

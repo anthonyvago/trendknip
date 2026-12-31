@@ -25,7 +25,7 @@ import re
 import unicodedata
 from abc import ABC, abstractmethod
 from bisect import bisect_right
-from collections.abc import Awaitable
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -245,8 +245,15 @@ class LLMProvider(ABC):
     # -- to implement ------------------------------------------------------
 
     @abstractmethod
-    async def _complete(self, system: str, user: str) -> str:
-        """Send one prompt and return the raw answer.
+    async def _complete(
+        self,
+        system: str,
+        user: str,
+        schema: dict[str, Any] | None = None,
+        images: Sequence[bytes] = (),
+    ) -> str:
+        """Send one prompt and return the raw answer. ``schema`` is by default the one for
+        highlights. ``images`` are JPEG files that go along with it.
 
         Raises :class:`BadAnswer` when the answer is incomplete, and
         :class:`ProviderError` for everything a second try would not fix.
@@ -329,6 +336,50 @@ class LLMProvider(ABC):
             )
         try:
             return parse_answer(await self._guarded(self._complete(system, user)), window)
+        except BadAnswer as second:
+            raise ProviderError(
+                "ai_bad_answer", f"{self.name} gave an unusable answer twice: {second}"
+            ) from second
+
+    async def can_see(self) -> bool:
+        """Whether the chosen model understands pictures. Must not cost tokens.
+
+        True when the service does not say: then the question itself shows it.
+        """
+        return True
+
+    async def ask[T](
+        self,
+        system: str,
+        user: str,
+        schema: dict[str, Any],
+        read: Callable[[Any], T],
+        images: Sequence[bytes] = (),
+    ) -> T:
+        """Ask something else than highlights.
+
+        ``read`` makes something of the JSON object, and raises :class:`BadAnswer` when it
+        cannot. Then there is one more attempt.
+        """
+        self.check_ready()
+        try:
+            return read(
+                extract_json_object(
+                    await self._guarded(self._complete(system, user, schema, images))
+                )
+            )
+        except BadAnswer as first:
+            log.warning("%s gave an unusable answer (%s); asking again.", self.name, str(first))
+            user += (
+                f"\n\nYour previous answer could not be used: {first}\n"
+                "Answer again with only the corrected JSON object."
+            )
+        try:
+            return read(
+                extract_json_object(
+                    await self._guarded(self._complete(system, user, schema, images))
+                )
+            )
         except BadAnswer as second:
             raise ProviderError(
                 "ai_bad_answer", f"{self.name} gave an unusable answer twice: {second}"
@@ -523,7 +574,8 @@ def extract_json_object(raw: str) -> Any:
     if start == -1:
         raise BadAnswer("there is no JSON object in it")
     try:
-        return json.JSONDecoder().raw_decode(text, start)[0]
+        # Small models put real line ends inside a text.
+        return json.JSONDecoder(strict=False).raw_decode(text, start)[0]
     except json.JSONDecodeError as exc:
         raise BadAnswer(f"invalid JSON: {exc.msg} at character {exc.pos}") from None
     except (ValueError, RecursionError):  # endless digits, or endless brackets

@@ -196,6 +196,7 @@ const editor = {
   'editor.rating.fair': 'Matig',
   'editor.rating.weak_start': 'Zwak begin',
   'editor.rating.own': 'Zelf gekozen',
+  'editor.rating.made': 'Uit je opdracht',
   'editor.opening': 'De eerste 3 seconden',
   'editor.opening.weak': 'Zwak',
   'editor.opening.fine': 'In orde',

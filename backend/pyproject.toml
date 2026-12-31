@@ -23,6 +23,8 @@ dependencies = [
   "pydantic>=2.9",
   "keyring>=25.4",
   "httpx>=0.27",
+  # The Python of a Mac app knows no certificates by itself.
+  "certifi>=2024.8",
   # Windows has no time zone data of its own.
   "tzdata>=2025.2",
   "faster-whisper>=1.1",
@@ -31,6 +33,8 @@ dependencies = [
   "onnxruntime>=1.23",
   "numpy>=1.26",
   "pysubs2>=1.7",
+  # Draws the pictures of videos made from a prompt.
+  "skia-python>=144.0",
   # Widths of letters, for the lines of captions.
   "fonttools>=4.50",
   "anthropic>=0.40",
@@ -88,6 +92,10 @@ ignore = [
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S"]
 "tests/moment_set.py" = ["S", "T20"]
+# Tables of places and sizes, which are easier to compare on one line.
+"trendknip/create/pictures/drawing/**" = ["E501"]
+# Its output is how it tells how far it is.
+"trendknip/create/pictures/drawing/painter.py" = ["T201"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

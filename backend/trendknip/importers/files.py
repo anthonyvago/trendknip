@@ -31,11 +31,17 @@ CHUNK_BYTES = 8 * 1024 * 1024
 #: Space to leave free, because the analysis needs some too.
 
 
+def new_staging_folder() -> Path:
+    """For who removes it later. After a crash, the clean-up at the start does."""
+    folder = paths.media_dir() / f"{STAGING_PREFIX}{new_id()}"
+    folder.mkdir(parents=True)
+    return folder
+
+
 @contextlib.contextmanager
 def staging_folder() -> Iterator[Path]:
     """A folder on the same drive as the media folder, removed afterwards."""
-    folder = paths.media_dir() / f"{STAGING_PREFIX}{new_id()}"
-    folder.mkdir(parents=True)
+    folder = new_staging_folder()
     try:
         yield folder
     finally:

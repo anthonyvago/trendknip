@@ -6,7 +6,14 @@ import { checkYoutubeKey, refreshDiscover } from './discover'
 export type PauseStrength = 'keep' | 'long' | 'all'
 export type Ratio = '9:16' | '1:1' | '16:9'
 export type ProviderName = 'quick' | 'anthropic' | 'openai' | 'gemini' | 'ollama'
-export type SecretName = 'anthropic' | 'openai' | 'gemini' | 'youtube_api_key' | 'postiz_api_key'
+export type SecretName =
+  | 'anthropic'
+  | 'openai'
+  | 'gemini'
+  | 'youtube_api_key'
+  | 'postiz_api_key'
+  | 'pexels_api_key'
+  | 'pixabay_api_key'
 
 /** See docs/API.md. */
 export interface Settings {
@@ -15,6 +22,8 @@ export interface Settings {
     terms_accepted_at: string | null
     onboarding_done: boolean
     ai_notice_accepted: string[]
+    /** The same for pictures, which is another question. */
+    ai_pictures_accepted: string[]
     run_in_background: boolean
   }
   active_provider: ProviderName
@@ -49,6 +58,16 @@ export interface Settings {
     logo_margin: number
     logo_corner: 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right'
     logo_opacity: number
+  }
+  /** Defaults for videos from a prompt. A voice of null is the first one of that language. */
+  create: {
+    voices: { en: string | null; nl: string | null }
+    speed: number
+    own_voice: boolean
+    pictures: string[]
+    /** Null: the cheapest one with a key. */
+    image_service: 'openai' | 'gemini' | null
+    sound: 'none' | 'soft'
   }
   discover: {
     region: string

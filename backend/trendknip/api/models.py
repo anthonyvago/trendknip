@@ -28,7 +28,7 @@ class DownloadOut(BaseModel):
 
 class ModelOut(BaseModel):
     id: str
-    kind: Literal["speech", "face"]
+    kind: Literal["speech", "face", "voice"]
     size_bytes: int
     installed: bool
     recommended: bool

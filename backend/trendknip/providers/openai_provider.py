@@ -8,9 +8,13 @@ local LM Studio server.
 
 from __future__ import annotations
 
+import base64
 import logging
+from collections.abc import Sequence
+from typing import Any
 
 import openai
+from openai.types.chat import ChatCompletionContentPartParam
 from openai.types.chat.completion_create_params import ResponseFormat
 
 from ..addresses import is_private
@@ -30,16 +34,19 @@ logging.getLogger("openai").setLevel(logging.WARNING)
 
 LIST_TIMEOUT_S = 10.0
 
-#: Not every compatible server knows every format, so weaker ones follow. The
-#: answer is validated either way.
-_FORMATS: tuple[ResponseFormat | openai.Omit, ...] = (
-    {
-        "type": "json_schema",
-        "json_schema": {"name": "clips", "strict": True, "schema": ANSWER_SCHEMA},
-    },
-    {"type": "json_object"},
-    openai.omit,
-)
+
+def _formats(schema: dict[str, Any]) -> tuple[ResponseFormat | openai.Omit, ...]:
+    """Not every compatible server knows every format, so weaker ones follow. The answer
+    is validated either way."""
+    return (
+        {
+            "type": "json_schema",
+            "json_schema": {"name": "answer", "strict": True, "schema": schema},
+        },
+        {"type": "json_object"},
+        openai.omit,
+    )
+
 
 #: The model list says nothing about what a model can do, so other kinds of
 #: models are recognised by these words in their ID.
@@ -73,10 +80,21 @@ class OpenAIProvider(LLMProvider):
             http_client=openai.DefaultAsyncHttpxClient(**self._http_options()),
         )
 
-    async def _complete(self, system: str, user: str) -> str:
+    async def _complete(
+        self,
+        system: str,
+        user: str,
+        schema: dict[str, Any] | None = None,
+        images: Sequence[bytes] = (),
+    ) -> str:
+        content: str | list[ChatCompletionContentPartParam] = user
+        if images:
+            addresses = [f"data:image/jpeg;base64,{base64.b64encode(i).decode()}" for i in images]
+            content = [{"type": "text", "text": user}]
+            content += [{"type": "image_url", "image_url": {"url": url}} for url in addresses]
         try:
             async with self._client() as client:
-                completion = await self._create(client, system, user)
+                completion = await self._create(client, system, content, schema or ANSWER_SCHEMA)
         except openai.APIError as exc:
             raise _translate(exc) from exc
 
@@ -90,9 +108,14 @@ class OpenAIProvider(LLMProvider):
         return choice.message.content or ""
 
     async def _create(
-        self, client: openai.AsyncOpenAI, system: str, user: str
+        self,
+        client: openai.AsyncOpenAI,
+        system: str,
+        user: str | list[ChatCompletionContentPartParam],
+        schema: dict[str, Any],
     ) -> openai.types.chat.ChatCompletion:
-        for index, response_format in enumerate(_FORMATS):
+        formats = _formats(schema)
+        for index, response_format in enumerate(formats):
             try:
                 return await client.chat.completions.create(
                     model=self.model,
@@ -103,7 +126,7 @@ class OpenAIProvider(LLMProvider):
                     response_format=response_format,
                 )
             except (openai.BadRequestError, openai.UnprocessableEntityError):
-                if index == len(_FORMATS) - 1:
+                if index == len(formats) - 1:
                     raise
                 log.debug("The endpoint rejected a response format; trying a simpler one.")
         raise AssertionError("unreachable")

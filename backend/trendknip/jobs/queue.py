@@ -159,6 +159,11 @@ class JobQueue:
         if self._wakeup is not None:
             self._wakeup.set()
 
+    @property
+    def lanes(self) -> Lanes:
+        """For other work that wants the same places, such as videos from a prompt."""
+        return self._lanes
+
     # -- control -----------------------------------------------------------
 
     def cancel(self, job_id: str) -> bool:

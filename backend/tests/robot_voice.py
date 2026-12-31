@@ -1,0 +1,37 @@
+"""A voice for tests: espeak-ng, or else that of the system. Never part of the app."""
+
+from __future__ import annotations
+
+import subprocess
+from collections.abc import Callable
+from pathlib import Path
+
+import pytest
+
+from trendknip.create.model import Language
+from trendknip.create.voices import registry
+from trendknip.create.voices.base import Voice
+
+
+class Robot:
+    id = "robot"
+    languages: tuple[Language, ...] = ("en", "nl")
+
+    def __init__(self) -> None:
+        self.said: list[str] = []
+
+    def voices(self) -> list[Voice]:
+        return [Voice(f"robot:{language}", "Robot", language) for language in self.languages]
+
+    def say(self, text: str, voice: Voice, target: Path, cancelled: Callable[[], bool]) -> None:
+        self.said.append(text)
+        name = {"en": "en-us", "nl": "nl"}[voice.language]
+        subprocess.run(
+            ["espeak-ng", "-v", name, "-s", "165", "-w", str(target), "--", text], check=True
+        )
+
+
+def use(monkeypatch: pytest.MonkeyPatch) -> Robot:
+    robot = Robot()
+    monkeypatch.setattr(registry, "ENGINES", [robot])
+    return robot

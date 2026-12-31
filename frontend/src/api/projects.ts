@@ -4,7 +4,8 @@ import { ApiError, follow, request, type StreamEvent } from './client'
 
 /** See docs/API.md. */
 export interface Rights {
-  basis: 'own' | 'permission' | 'creative_commons'
+  /** `made`: by TrendKnip, which nobody chooses. */
+  basis: 'own' | 'permission' | 'creative_commons' | 'made'
   note: string
   attribution: string
   confirmed_at: string
@@ -15,7 +16,7 @@ export type Contribution = 'voice' | 'intro' | 'own_material'
 
 export interface Source {
   id: string
-  type: 'upload' | 'youtube' | 'link'
+  type: 'upload' | 'youtube' | 'link' | 'made'
   title: string
   url: string | null
   video_id: string | null
