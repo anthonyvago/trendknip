@@ -23,6 +23,7 @@ import { Credit } from './Credit'
 import { nextStep } from './nextStep'
 import { Thumbnail } from './Thumbnail'
 import { useJobProgress } from './useJobProgress'
+import { useWaitText } from './useWaitText'
 
 const STAGES: Stage[] = ['prepare', 'transcribe', 'highlights', 'reframe', 'captions']
 
@@ -46,6 +47,9 @@ export function Progress({ job }: { job: Job }) {
   // Cancelling makes place for continuing, and the other way around.
   const focus = useFocusAfterChange<HTMLDivElement>('.btn')
   const progress = useJobProgress(job)
+  const waitText = useWaitText()
+  const waiting = isActive(job) && progress.waiting
+  const intro = isActive(job) ? (waiting ? 'queued' : 'running') : job.status
   const { source } = job
   const stages: Stage[] = source && source.type !== 'upload' ? ['download', ...STAGES] : STAGES
   const current = progress.stage ? stages.indexOf(progress.stage) : 0
@@ -58,7 +62,7 @@ export function Progress({ job }: { job: Job }) {
       <PageHeader
         title={source?.title ?? ''}
         intro={
-          job.status === 'done' || job.error_code === 'no_clips' ? undefined : t(INTRO[job.status])
+          intro === 'done' || job.error_code === 'no_clips' ? undefined : t(INTRO[intro])
         }
       />
       {!isActive(job) && source && <Problem job={job} source={source} flow={flow} />}
@@ -78,12 +82,16 @@ export function Progress({ job }: { job: Job }) {
               key={stage}
               label={t(`projects.stage.${stage}`)}
               note={
-                index === current && progress.detail === 'model_download'
-                  ? t('projects.stage.model')
-                  : undefined
+                index !== current
+                  ? undefined
+                  : waiting
+                    ? waitText(progress.stage, job)
+                    : progress.detail === 'model_download'
+                      ? t('projects.stage.model')
+                      : undefined
               }
               state={index < current ? 'done' : index === current ? 'current' : 'waiting'}
-              running={job.status === 'running'}
+              running={isActive(job) && !waiting}
               progress={progress.stage_progress ?? null}
             />
           ))}
@@ -203,9 +211,9 @@ function StageRow({
         {label}
         {state === 'done' && <span className="sr-only">, {t('projects.stage.done')}</span>}
       </span>
-      {state === 'current' && running && (
+      {state === 'current' && (running || note) && (
         <div className="col-start-2 grid gap-1.5 py-1.5">
-          <ProgressBar value={progress} label={label} />
+          {running && <ProgressBar value={progress} label={label} />}
           {note && <p className="text-xs text-muted">{note}</p>}
         </div>
       )}

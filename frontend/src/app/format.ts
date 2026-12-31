@@ -19,5 +19,8 @@ export function formatBytes(bytes: number, language: Language): string {
 export const formatNumber = (value: number, language: Language) =>
   value.toLocaleString(language, { notation: value >= 10_000 ? 'compact' : 'standard' })
 
+export const formatTime = (iso: string, language: Language) =>
+  new Date(iso).toLocaleTimeString(language, { timeStyle: 'short' })
+
 export const formatDateTime = (iso: string, language: Language) =>
   new Date(iso).toLocaleString(language, { dateStyle: 'medium', timeStyle: 'short' })

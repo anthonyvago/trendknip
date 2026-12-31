@@ -40,7 +40,12 @@ export interface Job {
   id: string
   source_id: string
   status: JobStatus
+  /** While the job is queued: the step it waits for. */
   current_stage: Stage | ''
+  /** The website refused another video. The next attempt is at this time. */
+  paused_until: string | null
+  /** The user put this job before the others. */
+  is_first: boolean
   progress: number
   error_code: string | null
   error: string | null
@@ -73,8 +78,11 @@ export const VIDEO_EXTENSIONS = ['mp4', 'mov', 'mkv', 'webm', 'm4v', 'mp3', 'wav
 const SOURCES = ['sources']
 const JOBS = ['jobs']
 
-/** Queued jobs send no events until they start, so the list also polls. */
-const LIST_INTERVAL_MS = 3000
+/**
+ * The list polls. A stream of events per running job would use up the connections a
+ * browser allows to one address, and then nothing else gets through.
+ */
+const LIST_INTERVAL_MS = 1500
 
 export const useSources = () =>
   useQuery({ queryKey: SOURCES, queryFn: () => request<Source[]>('GET', '/api/sources') })
@@ -90,7 +98,8 @@ export const useJob = (id: string) =>
   useQuery({
     queryKey: [...JOBS, id],
     queryFn: () => request<Job>('GET', `/api/jobs/${id}`),
-    refetchInterval: (query) => (query.state.data?.status === 'queued' ? LIST_INTERVAL_MS : false),
+    refetchInterval: (query) =>
+      query.state.data && isActive(query.state.data) ? LIST_INTERVAL_MS : false,
   })
 
 export const importSource = (path: string) =>
@@ -129,6 +138,9 @@ function useProjectMutation<Input, Output>(run: (input: Input) => Promise<Output
 
 export const useDeleteSource = () =>
   useProjectMutation((id: string) => request<void>('DELETE', `/api/sources/${id}`))
+
+export const usePutFirst = () =>
+  useProjectMutation((id: string) => request<Job>('POST', `/api/jobs/${id}/first`))
 
 export const useCancelJob = () =>
   useProjectMutation((id: string) => request<Job>('POST', `/api/jobs/${id}/cancel`))
