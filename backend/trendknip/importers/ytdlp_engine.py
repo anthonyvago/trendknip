@@ -33,9 +33,15 @@ looking_up = threading.Lock()
 class WorkerError(RuntimeError):
     """yt-dlp stopped with a reason. ``code`` is explained in docs/API.md."""
 
-    def __init__(self, code: str, message: str) -> None:
+    def __init__(self, code: str, message: str, size: int = 0) -> None:
         super().__init__(message)
         self.code = code
+        #: With ``confirm_large``: what is known about the real size.
+        self.size = size
+
+
+#: How long a website may take to tell about a video, before any media is fetched.
+DETAILS_TIMEOUT_S = 90
 
 
 def _command() -> list[str]:
@@ -54,7 +60,8 @@ async def run_worker(
 ) -> dict[str, Any]:
     """Run one action and return its last event.
 
-    Raises :class:`WorkerError` when it fails. Cancelling the task stops the
+    Raises :class:`WorkerError` when it fails, and ``TimeoutError`` when there is no
+    answer about the video in time. Cancelling the task stops the
     process and everything it started.
     """
     request |= {
@@ -80,15 +87,17 @@ async def run_worker(
     with ProcessGroup(process.pid):
         try:
             process.stdin.write(json.dumps(request).encode() + b"\n")
-            async for line in process.stdout:
-                event = json.loads(line)
-                if event["event"] == "progress":
-                    if on_progress:
-                        on_progress(event["fraction"])
-                elif event["event"] == "error":
-                    raise WorkerError(event["code"], event["message"])
-                else:
-                    return event
+            async with asyncio.timeout(DETAILS_TIMEOUT_S) as limit:
+                async for line in process.stdout:
+                    limit.reschedule(None)
+                    event = json.loads(line)
+                    if event["event"] == "progress":
+                        if on_progress:
+                            on_progress(event["fraction"])
+                    elif event["event"] == "error":
+                        raise WorkerError(event["code"], event["message"], event["size"])
+                    elif event["event"] == "done":
+                        return event
             raise WorkerError("download_failed", "yt-dlp stopped without an answer.")
         finally:
             await _end(process)

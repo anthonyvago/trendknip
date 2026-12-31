@@ -189,6 +189,9 @@ Did you find a video yourself, on YouTube or on another website? You do not need
 - Does the app ask you to read something first? Fetching videos is off by default. Read the explanation and click **I understand, turn it on**. Your link is kept. If you would rather not, click **Choose file**.
 - Use the link of one video. A link of a playlist or a channel does not work. Open one video and copy that link.
 - For another website the terms of that website apply. Not every website works, and videos behind a login or a payment never do.
+- Not every website says how long or how large a video is. If it turns out larger than 5 GB, the app stops and asks you first.
+- Is the video Creative Commons? The app shows the licence and fills in the credit. With CC BY-SA you have to share your clip under the same licence.
+- Wrong link? **Cancel** stops the search, and you can paste another one right away.
 - Does the website refuse? The app tries once and does not work around anything. Click **Choose file** and choose the video on your computer.
 
 ## Consent of people in the video

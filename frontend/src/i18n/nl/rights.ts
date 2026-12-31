@@ -15,6 +15,9 @@ const rights = {
   'rights.note.example': 'Bijvoorbeeld: mail van 12 december',
   'rights.note.help': 'Nodig om verder te gaan. Dit komt niet in je post.',
   'rights.attribution': 'Deze bronvermelding komt straks bij je clips:',
+  'rights.attribution.change': 'Je kunt dit later wijzigen in je project.',
+  'rights.share_alike':
+    'Deel je de clip, dan moet dat onder dezelfde licentie: CC BY-SA.',
   'rights.attribution.limits':
     'De licentie gaat over hergebruik van de video, niet over downloaden van {site}.',
   'rights.blocked':
@@ -32,6 +35,7 @@ const rights = {
     'Dit kost geld: {service} rekent het af op je eigen account. Een langere video kost meer.',
   'rights.method.change': 'Andere manier kiezen',
   'rights.ai_settings': 'Naar de AI-instellingen',
+  'rights.choose_again': 'Recht opnieuw kiezen',
   'rights.live': 'Deze uitzending is nog niet afgelopen. Daarna kun je er clips van maken.',
   'rights.project': 'Je hebt al een project van deze video.',
   'rights.project.open': 'Project openen',
@@ -42,8 +46,9 @@ const rights = {
     'Hierna kies je zelf het bestand van deze video. De app haalt niets op van YouTube, want de importmodule staat uit.',
   'rights.import_settings': 'Over de importmodule',
   'rights.large': 'Grote video ophalen',
-  'rights.large.text':
-    'Deze video duurt {duration} en is ongeveer {size} groot. Je hebt {free} vrij. Ophalen en verwerken kan lang duren.',
+  'rights.large.duration': 'Deze video duurt {duration}.',
+  'rights.large.size': 'Het bestand is ongeveer {size} of groter.',
+  'rights.large.text': 'Je hebt {free} vrij. Ophalen en verwerken kan lang duren.',
   'rights.large.confirm': 'Toch ophalen',
   'rights.large.cancel': 'Annuleren',
   'rights.large.view': 'Grootte bekijken',
