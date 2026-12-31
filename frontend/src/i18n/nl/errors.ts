@@ -266,7 +266,7 @@ const errors = {
   'error.ai_image_unverified': 'OpenAI wil je account controleren voordat het plaatjes maakt. Dat doe je op hun website.',
   'error.picture_refused': 'De dienst wil dit plaatje niet maken. Pas de beschrijving aan.',
   'error.voice_none':
-    'Deze computer heeft geen stem voor deze taal. Voeg er een toe in de instellingen van je systeem, of lees het verhaal zelf voor.',
+    'Deze computer heeft geen stem voor deze taal. Voeg er op Windows een toe bij Instellingen, Tijd en taal, Spraak. Op een Mac: Systeeminstellingen, Toegankelijkheid. Of kies je eigen stem en lees het verhaal zelf voor.',
   'error.story_too_long':
     'Deze tekst is te lang voor één video. Maak hem korter, of verdeel hem over meer video’s.',
   'error.story_missing':

@@ -13,7 +13,7 @@ import re
 from typing import Any
 
 from ..providers.base import BadAnswer
-from .plots import GAME_WORDS, PARTS, Cast, Plot, parts_for
+from .plots import GAME_WORDS, PARTS, Cast, Plot
 
 #: What belongs in each part when the user says what happens.
 _ASKED = {
@@ -34,10 +34,9 @@ _CHARACTERS_PER_WORD = 5.5
 
 
 def question_for(
-    scenes: int, words: int, *, plot: Plot | None, cast: Cast, language: str, game: bool
+    parts: list[str], words: int, *, plot: Plot | None, cast: Cast, language: str, game: bool
 ) -> str:
     """What comes after the request."""
-    parts = parts_for(scenes)
     each = round(words / len(parts))
     lines = plot.lines if plot else _ASKED
     told = "\n".join(f'"{name}": {cast.fill(lines[name])}' for name in parts)
@@ -66,8 +65,7 @@ def question_for(
     return f"{task}\n{told}\n\n" + "\n".join(f"- {rule}" for rule in rules)
 
 
-def schema_for(scenes: int, words: int) -> dict[str, Any]:
-    parts = parts_for(scenes)
+def schema_for(parts: list[str], words: int) -> dict[str, Any]:
     usual = words / len(parts) * _CHARACTERS_PER_WORD
     # In at most five words, in English, for the pictures.
     fields: dict[str, Any] = {"place": {"type": "string", "maxLength": 50}}
@@ -118,13 +116,13 @@ _NEW_THING = re.compile(
 _BROKEN = re.compile(r"[,;:.][\"”]?[,;:]|[\"”“][,.;:]{2}|\s[,.;:!?]|(?<!\.)\.\.(?!\.)|[<>{}|\\]")
 
 
-def faults(texts: list[str], plot: Plot | None, *, game: bool, english: bool) -> str | None:
+def faults(texts: list[str], plot: Plot | None, *, game: bool) -> str | None:
     """Why it does not hold together, in words for the AI. Rules, so they can be wrong: the
     app takes the last story anyway when only this is left."""
     whole, end = " ".join(texts).lower(), " ".join(texts[-2:]).lower()
     if any(_BROKEN.search(text) for text in texts):
         return "the punctuation is broken"
-    if plot and not plot.is_true and english:
+    if plot and not plot.is_true:
         if not _same(plot.clue, " ".join(texts[:-2])):
             return f"the {plot.clue} is missing before the end"
         if not _same(plot.clue, end):
@@ -151,7 +149,7 @@ def _stem(word: str) -> str:
 
 
 def _same(word: str, text: str) -> bool:
-    return re.search(rf"\b{re.escape(_stem(word))}", text, re.IGNORECASE) is not None
+    return re.search(re.escape(_stem(word)), text, re.IGNORECASE) is not None
 
 
 #: For sources that go by free words, such as stock videos and AI pictures.

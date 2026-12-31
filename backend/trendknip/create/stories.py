@@ -11,7 +11,7 @@ from __future__ import annotations
 import random
 import re
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from ..db.models import new_id
@@ -114,10 +114,19 @@ class Order:
     #: For a small model. None when the user says what happens.
     plot: plots.Plot | None = None
     cast: plots.Cast = plots.Cast("Mila", "Finn")
+    #: The plot is what the prompt asks for, so the app can tell it as it is.
+    is_told: bool = False
 
     @property
     def words(self) -> int:
         return round(self.plan.seconds * WORDS_PER_S * self.stretch)
+
+    @property
+    def parts(self) -> list[str]:
+        """Of the story, for a small model."""
+        if self.plot and not self.plot.is_true:
+            return plots.parts_near(self.plot, self.words)
+        return plots.parts_for(self.scenes)
 
     @property
     def is_game(self) -> bool:
@@ -146,10 +155,11 @@ def order_for(
     names = [character.name for character in options.characters if character.name]
     seed = new_id()
     tone = (options.look.tone if options.look else None) or plan.tone
-    plot = plots.named(before.plot) if before else None
+    plot = plots.named(before.plot, plan.language) if before else None
+    words = round(plan.seconds * WORDS_PER_S * stretch)
     if plot is None:
         taken = [*used, *(story.plot for story in others)]
-        plot = plots.pick(plan, creation.prompt, seed, tone=tone, used=taken)
+        plot = plots.pick(plan, creation.prompt, seed, tone=tone, used=taken, words=words)
     kept = [before.hero] if before and before.hero and not names else []
     return Order(
         prompt=creation.prompt,
@@ -163,7 +173,10 @@ def order_for(
         describes=bool(set(options.pictures) - {DRAWN, "own"}),
         stretch=stretch,
         plot=plot,
-        cast=plots.cast_for(seed, kept or names, {_name(story.hero) for story in others}),
+        cast=plots.cast_for(
+            seed, kept or names, {_name(story.hero) for story in others}, plan.language
+        ),
+        is_told=not wish and plot in plots.tellable(plan, creation.prompt),
     )
 
 
@@ -174,15 +187,64 @@ def kind_for(seed: str, position: int) -> str:
     return kinds[(position - 1) % len(kinds)]
 
 
-async def write(provider: LLMProvider, order: Order) -> Story:
-    """Ask for one story, at most three times.
+#: From this many billion parameters a model on the user's computer retells a plot. A smaller
+#: one makes it worse than it was, see docs/DECISIONS.md.
+RETELLS_FROM = 10.0
+
+
+def writes_itself(provider: LLMProvider | None, order: Order) -> bool:
+    """Whether the app tells the plot, without asking an AI."""
+    if not order.is_told:
+        return False
+    if provider is None:
+        return True
+    return is_small(provider.name, provider.model)
+
+
+def is_small(provider: str, model: str) -> bool:
+    """By the size in the name, such as ``gemma3:4b``. Without a size it counts as small."""
+    size = re.search(r"(\d+(?:\.\d+)?)b\b", model.lower())
+    return provider == "ollama" and (size is None or float(size[1]) < RETELLS_FROM)
+
+
+def tell(order: Order) -> Story:
+    """The plot as it was written, with other names and details each time."""
+    plot = order.plot
+    assert plot
+    english = plots.named(plot.id)
+    assert english
+    parts = plots.parts_near(plot, order.words)
+    lines = order.cast.tell([plot.lines[part] for part in parts])
+    seen = replace(order.cast, language="en").tell([english.lines[part] for part in parts])
+    story_word = "verhaal" if order.plan.language == "nl" else "story"
+    about = re.findall(r"\w+", order.plan.subject)[:1] if order.is_game else []
+    return Story(
+        title=plot.title,
+        description=lines[0],
+        hashtags=clean_hashtags([*about, story_word]),
+        hero=order.cast.hero,
+        place="",
+        ending=lines[-1],
+        plot=plot.id,
+        scenes=[
+            Scene(text=line, wish=_line(wish, 200)) for line, wish in zip(lines, seen, strict=True)
+        ],
+    )
+
+
+async def write(provider: LLMProvider | None, order: Order) -> Story:
+    """Tell a plot, or ask for one story, at most three times.
 
     Raises :class:`Refused` when none of them can be used, or the error of the provider.
     """
+    if provider is None or writes_itself(provider, order):
+        if not order.is_told:
+            raise Refused("writer_missing", "there is no AI to write this")
+        return tell(order)
     by_steps = provider.name == "ollama"
     system = load_prompt(STEPS_PROMPT_VERSION if by_steps else PROMPT_VERSION)
     question = question_for(order, by_steps=by_steps)
-    schema = steps.schema_for(order.scenes, order.words) if by_steps else SCHEMA
+    schema = steps.schema_for(order.parts, order.words) if by_steps else SCHEMA
 
     def understood(answer: Any) -> Story:
         return read(steps.as_answer(answer, order.cast) if by_steps else answer)
@@ -208,6 +270,8 @@ async def write(provider: LLMProvider, order: Order) -> Story:
         break
     else:
         # These rules can be wrong, and a story that is less good is better than none.
+        if order.is_told:
+            return tell(order)
         if usable is None:
             assert refused
             raise refused
@@ -227,7 +291,7 @@ def _fault(story: Story, order: Order) -> str | None:
         about, told = _telling(subject), _telling(f"{story.title} {story.text}")
         if about and not {word[:5] for word in about} & {word[:5] for word in told}:
             return "it has nothing of the subject of the request in it"
-    return steps.faults(texts, order.plot, game=order.is_game, english=language == "en")
+    return steps.faults(texts, order.plot, game=order.is_game)
 
 
 async def _describe(provider: LLMProvider, story: Story) -> None:
@@ -249,7 +313,7 @@ def question_for(order: Order, *, by_steps: bool = False) -> str:
     if by_steps:
         parts.append(
             steps.question_for(
-                order.scenes,
+                order.parts,
                 order.words,
                 plot=order.plot,
                 cast=order.cast,

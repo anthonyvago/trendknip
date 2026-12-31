@@ -26,7 +26,7 @@ from ..jobs import lanes
 from ..jobs.lanes import Need
 from ..jobs.queue import queue
 from ..pipeline import ffmpeg
-from ..providers import LLMProvider, build_provider
+from ..providers import LLMProvider, ProviderError, build_provider
 from . import assemble, project, sound, speech, stories
 from .model import (
     DRAWN,
@@ -293,7 +293,6 @@ class Maker:
         self, creation: Creation, video: Video, stretch: float = 1.0, wish: str = ""
     ) -> None:
         self._step(video, "story")
-        provider, need = _writer()
         earlier = [
             other.story.plot
             for made in reversed(creation_store.list_all(RECENT))
@@ -308,11 +307,15 @@ class Maker:
             before=video.story,
             used=earlier,
         )
-        with self._enter(creation, video, need):
-            story = _until(
-                stories.write(provider, order),
-                lambda: self._is_stopped(creation.id, video.id),
-            )
+        provider, need = _writer(optional=order.is_told)
+        if provider is None or stories.writes_itself(provider, order):
+            story = stories.tell(order)
+        else:
+            with self._enter(creation, video, need):
+                story = _until(
+                    stories.write(provider, order),
+                    lambda: self._is_stopped(creation.id, video.id),
+                )
         creation_store.update_video(video.id, story=story, status="waiting", wish="")
         video.story = story
 
@@ -668,10 +671,20 @@ def _allowed(creation: Creation) -> list[PictureSource]:
 _STILLS = {".jpg", ".jpeg", ".png", ".webp"}
 
 
-def _writer() -> tuple[LLMProvider, Need]:
+def _writer(*, optional: bool) -> tuple[LLMProvider | None, Need]:
+    """The AI that writes. None when there is none and the app can tell the story itself."""
     settings = config.load()
+    if settings.active_provider == "quick":
+        if optional:
+            return None, lanes.MODEL_HERE
+        raise stories.Refused("writer_missing", "there is no AI to write this")
     provider = build_provider(settings.active_provider, settings)
-    provider.check_ready()
+    try:
+        provider.check_ready()
+    except ProviderError:
+        if optional:
+            return None, lanes.MODEL_HERE
+        raise
     if addresses.is_this_computer(provider.address):
         return provider, lanes.MODEL_HERE
     own = provider.concurrency == 1 or addresses.is_private(provider.address)

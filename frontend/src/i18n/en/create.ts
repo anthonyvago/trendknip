@@ -69,7 +69,9 @@ const create: Record<keyof typeof nl, string> = {
   'create.source.online': 'uses the internet',
   'create.source.first': 'Try sooner',
   'create.source.first_name': 'Try {name} sooner',
-  'create.writer.none': 'To write a story, the app needs an AI. You have not chosen one yet.',
+  'create.story.longest':
+    'The app tells its own story here, of about {seconds} seconds at most. For a longer one, choose a larger AI or write the story yourself.',
+  'create.writer.none': 'To write a story about this subject, the app needs an AI. You have not chosen one yet.',
   'create.writer.choose': 'Choose an AI',
   'create.writer.again': 'Try again',
   'create.own_stories': 'Write or paste the story yourself',
@@ -140,6 +142,8 @@ const create: Record<keyof typeof nl, string> = {
     'An AI wrote these facts and can be wrong. Check every one of them before you post.',
   'create.posting.altered.yes':
     'When you post, YouTube asks whether realistic pictures or sound were made or changed. There are AI pictures in here, so choose yes.',
+  'create.posting.shared':
+    'The app has stories of its own that others can get too. Change something in the story, and it becomes yours.',
   'create.posting.many':
     'Do not post a row of videos that are nearly the same. YouTube excludes such channels from earning money. Your own voice or footage makes a difference.',
   'create.posting.altered.link': 'About made or changed content',

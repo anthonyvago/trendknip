@@ -297,7 +297,7 @@ The app promises nothing about results. It builds on what YouTube itself says, a
 
 ## Videos from a prompt: from prompt to clips
 
-- The app understands the prompt by rules, in English and Dutch, writes the stories with the AI of the user, checks that they differ, reads them out, finds a picture per scene, and puts it together as a normal project. Without an AI the user types or pastes the stories
+- The app understands the prompt by rules, in English and Dutch, tells one of its own 37 stories or lets the AI of the user write one, reads it out, finds a picture per scene, and puts it together as a normal project. The user can also type or paste the stories
 - The voice is that of macOS or Windows, or the user's own. A voice that the app downloads has a place in the code and is not chosen yet. See [the voice](DECISIONS.md#the-voice-for-videos-from-a-prompt)
 - Paid pictures need a yes, and a yes counts for the number that the question named
 - Tested on Linux with a robot voice, which is not in the app. Not tested: the voices of macOS and Windows, real cloud services, and how a viewer likes the result

@@ -98,7 +98,10 @@ export function PromptForm({
   const written = stories?.map((story) => story.trim()).filter(Boolean) ?? []
   const writer = choices.data?.writer
   // A story in the prompt itself needs no AI either.
-  const needsWriter = !stories && plan?.story == null
+  // The app has stories of its own for a general prompt.
+  const needsWriter =
+    !stories && plan?.story == null && (plan?.count ?? 1) > (understood?.stories ?? 0)
+  const longest = !needsWriter && plan?.story == null ? (understood?.longest_s ?? null) : null
   const ready = stories
     ? written.length > 0
     : text !== '' && (!needsWriter || writer?.ready !== false)
@@ -244,6 +247,9 @@ export function PromptForm({
           }
           onOptions={changeOptions}
         />
+      )}
+      {!stories && plan && longest !== null && plan.seconds > longest && (
+        <p className="text-sm text-muted">{t('create.story.longest', { seconds: longest })}</p>
       )}
       {needsWriter && writer && <Missing writer={writer} onOwnStories={() => setStories([''])} />}
       <ErrorNote error={choices.error}>
