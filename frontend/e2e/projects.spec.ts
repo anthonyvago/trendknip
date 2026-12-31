@@ -188,7 +188,7 @@ test('asks for the rights of a project that has none, also through the API', asy
 
 test('keeps clips without their video, and works again with the file', async ({ page }) => {
   await page.goto('/#/projects')
-  await expect(row(page, 'Gesprek met de boswachter')).toContainText('Videobestand opgeruimd')
+  await expect(row(page, 'Gesprek met de boswachter')).toContainText('Video verwijderd om ruimte te besparen')
   await openProject(page, 'Gesprek met de boswachter')
   const missing = page.getByRole('region', { name: 'Het videobestand is opgeruimd' })
   await expect(missing).toBeVisible()
@@ -246,7 +246,7 @@ test('several projects each say what they do or wait for', async ({ page, reques
     page.getByRole('listitem').filter({ has: page.getByRole('link', { name: title, exact: true }) })
   try {
     await page.goto('/#/projects')
-    await expect(project('Archief 1')).toContainText('Transcriberen')
+    await expect(project('Archief 1')).toContainText('Spraak omzetten in tekst')
     await expect(project('Archief 2')).toContainText('Downloaden')
     await expect(project('Archief 3')).toContainText('Wacht op de spraakherkenning')
     const time = later.toLocaleTimeString('nl', { timeStyle: 'short' })

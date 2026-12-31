@@ -189,7 +189,7 @@ const errors = {
 
   // Links
   'error.module_off':
-    'De importmodule staat uit. Zet hem aan, of kies een bestand op je computer.',
+    'Video’s van internet ophalen staat uit. Zet het aan, of kies een bestand op je computer.',
   'error.bad_link':
     'Dit is geen link naar een video op internet. Kopieer het hele adres uit de browser. Het begint met https://.',
   'error.link_not_supported':

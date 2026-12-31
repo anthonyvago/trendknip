@@ -181,7 +181,7 @@ const errors: Record<keyof typeof nl, string> = {
 
   // Links
   'error.module_off':
-    'The import module is off. Turn it on, or choose a file on your computer.',
+    'Getting videos from the internet is off. Turn it on, or choose a file on your computer.',
   'error.bad_link':
     'This is not a link to a video on the internet. Copy the whole address from the browser. It starts with https://.',
   'error.link_not_supported':

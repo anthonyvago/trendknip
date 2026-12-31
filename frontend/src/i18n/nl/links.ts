@@ -11,8 +11,7 @@ const links = {
   'links.length_unknown': 'Lengte onbekend.',
   'links.size_unknown':
     'Grootte onbekend. De app vraagt het je opnieuw als de video heel groot wordt.',
-  'links.module_off':
-    'Om een video van een link op te halen, moet de importmodule aan. Die staat nog uit. Je link is bewaard.',
+  'links.module_off': 'Video’s van internet ophalen staat nog uit. Je link is bewaard.',
   'links.terms_elsewhere':
     'Je kunt hiermee ook video’s van andere websites ophalen. Dan gelden de voorwaarden van die website.',
   'links.terms': 'Deze video staat op {site}. De voorwaarden van die website gelden ook voor jou.',
