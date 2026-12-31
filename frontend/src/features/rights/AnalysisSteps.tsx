@@ -24,7 +24,7 @@ export function AnalysisSteps({
   /** See RightsForm. */
   suggestedCredit?: string
 } & ({ source: Source; video?: undefined } | { video: NewVideo; source?: Source })) {
-  const flow = useStartAnalysis(onStarted)
+  const flow = useStartAnalysis(onStarted, undefined, true)
   const { pending, setPending, start, choose, resume } = flow
   const [returned, setReturned] = useState(false)
 

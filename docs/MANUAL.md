@@ -183,7 +183,7 @@ The app now goes through all steps, from **Preparing** to **Ready**. You can do 
 1. Click the video. You see the YouTube player, the figures, and the licence.
 2. Under **Why may you use this video?** choose what is true for you.
 3. Click **Find highlights**.
-4. Does the app ask **Which file do you need?** It means the original file of your own video, or the file the maker gave you. You do not have to download the video from YouTube. Click **Choose file**. Made the wrong choice before? Click **Choose the right again**.
+4. When fetching videos is off, the app shows **Which file do you need?** It means the original file of your own video, or the file the maker gave you. You do not have to download the video from YouTube. Click **Choose file** to open the window with your files. Made the wrong choice before? Click **Choose the right again**.
 
 ### Which choice fits you?
 

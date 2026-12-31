@@ -58,7 +58,7 @@ const rights: Record<keyof typeof nl, string> = {
   'rights.estimate':
     'The app first gets the video: {duration}, about {size}. You have {free} free.',
   'rights.import_off':
-    'Next, you choose the file yourself: your own original, or what the maker gave you. The app gets nothing itself, because the import module is off.',
+    'Next, the app explains which file you need, and you choose it yourself. The app gets nothing itself, because the import module is off.',
   'rights.import_settings': 'About the import module',
   'rights.large': 'Get a large video',
   'rights.large.duration': 'This video lasts {duration}.',

@@ -35,7 +35,12 @@ function missing(error: unknown, start: Start): Pending | null {
  * way: the video file, a confirmation for a large download, or the notice about the
  * AI service. `PendingDialogs` shows the last two.
  */
-export function useStartAnalysis(onStarted: (job: Job) => void, jobId?: string) {
+export function useStartAnalysis(
+  onStarted: (job: Job) => void,
+  jobId?: string,
+  /** The screen says which file is meant (`FileStep`), so the user opens the file window. */
+  explainsFile = false,
+) {
   const refresh = useRefreshProjects()
   const chooseFile = useChooseFile()
   const [pending, setPending] = useState<Pending | null>(null)
@@ -49,7 +54,8 @@ export function useStartAnalysis(onStarted: (job: Job) => void, jobId?: string) 
       const next = missing(error, { source, confirmLarge })
       if (!next) throw error
       setPending(next)
-      if (next.step === 'file') choose.mutate(source)
+      // Without an address the video was a file from the start, so there is nothing to explain.
+      if (next.step === 'file' && !(explainsFile && source.url)) choose.mutate(source)
       return
     }
     setPending(null)

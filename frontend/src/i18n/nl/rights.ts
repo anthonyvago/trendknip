@@ -58,7 +58,7 @@ const rights = {
   'rights.estimate':
     'De app haalt eerst de video op: {duration}, ongeveer {size}. Je hebt {free} vrij.',
   'rights.import_off':
-    'Hierna kies je zelf het bestand: je eigen origineel, of wat je van de maker kreeg. De app haalt niets op, want de importmodule staat uit.',
+    'Hierna legt de app uit welk bestand je nodig hebt, en kies je het zelf. De app haalt niets op, want de importmodule staat uit.',
   'rights.import_settings': 'Over de importmodule',
   'rights.large': 'Grote video ophalen',
   'rights.large.duration': 'Deze video duurt {duration}.',

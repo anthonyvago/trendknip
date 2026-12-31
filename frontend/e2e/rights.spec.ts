@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import { expect, test, type APIRequestContext, type Dialog, type Page } from '@playwright/test'
 
 import { projectSources, saveSettings, setKey } from './backend'
 import { chooseFile } from './helpers'
@@ -128,20 +128,28 @@ test('with the module off the app asks for the file, and keeps the choice', asyn
   await openVideo(page, 'Zo reken je een eerlijk uurtarief uit')
   await expect(page.getByRole('link', { name: 'Over de importmodule' })).toBeVisible()
 
-  // The user closes the dialog first, then tries again.
-  page.once('dialog', (dialog) => void dialog.dismiss())
+  // The explanation comes first. Only the button opens the file window.
+  let windows = 0
+  const count = (dialog: Dialog) => {
+    windows++
+    void dialog.dismiss()
+  }
+  page.on('dialog', count)
   await page.getByLabel('Het is mijn eigen video').check()
   await start(page).click()
   await expect(page.getByText(/Het originele bestand van je eigen video/)).toBeVisible()
   await expect(page.getByText('De app haalt zelf geen video’s op, want dat staat uit.')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Bestand kiezen' })).toBeFocused()
+  expect(windows).toBe(0)
+  await page.getByRole('button', { name: 'Bestand kiezen' }).click()
+  await expect.poll(() => windows).toBe(1)
+  await expect(page.getByRole('button', { name: 'Bestand kiezen' })).toBeEnabled()
 
   // Another right after all: the text about the file follows it.
   await page.getByRole('button', { name: 'Recht opnieuw kiezen' }).click()
   await expect(page.getByLabel('Het is mijn eigen video')).toBeFocused()
   await page.getByLabel('Ik heb toestemming').check()
   await page.getByLabel('Waar blijkt de toestemming uit?').fill('Mail van 6 mei')
-  page.once('dialog', (dialog) => void dialog.dismiss())
   await start(page).click()
   await expect(page.getByText(/Het bestand dat je van de maker kreeg/)).toBeVisible()
 
@@ -149,11 +157,12 @@ test('with the module off the app asks for the file, and keeps the choice', asyn
   await page.getByRole('link', { name: 'Over de importmodule' }).click()
   await page.getByRole('link', { name: 'Terug naar de video' }).click()
   await expect(page.getByLabel('Ik heb toestemming')).toBeChecked()
-  page.once('dialog', (dialog) => void dialog.dismiss())
   await start(page).click()
   await expect(page.getByText(/Je keuze en de gegevens van de video zijn bewaard/)).toBeVisible()
   await expect(page.getByRole('button', { name: 'Bestand kiezen' })).toBeEnabled()
+  expect(windows).toBe(1)
 
+  page.off('dialog', count)
   chooseFile(page, 'Eerste gesprek.mp4')
   await page.getByRole('button', { name: 'Bestand kiezen' }).click()
   await expectClips(page)
