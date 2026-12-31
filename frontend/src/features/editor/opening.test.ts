@@ -47,7 +47,7 @@ it('knows when a text on the screen only repeats the captions', () => {
 it('puts a weak start above the number', () => {
   const opening = { text: '', warnings: ['filler' as const], better_start_word: null }
   expect(ratingOf(makeClip('a', { score: 90 }))).toBe('strong')
-  expect(ratingOf(makeClip('a', { score: 60 }))).toBe('good')
+  expect(ratingOf(makeClip('a', { score: 65 }))).toBe('good')
   expect(ratingOf(makeClip('a', { score: 40 }))).toBe('fair')
   expect(ratingOf(makeClip('a', { score: 90, opening }))).toBe('weak_start')
   const voice = { parts: [part('before', 0, 2)], script: null }
