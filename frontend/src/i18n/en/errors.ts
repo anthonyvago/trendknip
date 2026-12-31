@@ -190,6 +190,12 @@ const errors: Record<keyof typeof nl, string> = {
     'This was looked up too long ago. Choose “Use another link” and look up the video again.',
   'error.site_refused':
     'This website does not release the video. Choose a file on your computer.',
+  'error.logo_not_png':
+    'This is not a PNG file. Save your logo as PNG and choose it again.',
+  'error.logo_too_large':
+    'This file is too large. Choose a PNG of at most 10 MB and 25 million pixels.',
+  'error.logo_damaged':
+    'This PNG is damaged or incomplete. Save your logo again and try once more.',
 }
 
 export default errors

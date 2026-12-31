@@ -13,6 +13,7 @@ import { mediaUrl } from '../../api/client'
 import type { Job } from '../../api/projects'
 import { Button, EmptyState, ErrorNote, ProgressBar } from '../../components/ui'
 import { useI18n } from '../../i18n'
+import { BrandingSettings } from './branding/BrandingSettings'
 import { CaptionSettings } from './CaptionSettings'
 import { Analyses } from '../projects/Analyses'
 import { Credit } from '../projects/Credit'
@@ -272,6 +273,7 @@ function ClipEditor({
               source={source}
               hasVideo={hasVideo}
               clip={clip}
+              start={start}
               cropPath={cropPath.data}
               words={spoken}
               style={styles.data?.find(({ id }) => id === clip.caption_style)}
@@ -310,6 +312,11 @@ function ClipEditor({
             position={clip.caption_position}
             onStyle={(caption_style) => edit({ caption_style })}
             onPosition={(caption_position) => edit({ caption_position }, true)}
+          />
+          <BrandingSettings
+            clip={clip}
+            onLogo={(logo) => edit({ logo })}
+            onTitle={(title_card, continuous) => edit({ title_card }, continuous)}
           />
           {hasVideo && (
             <FramingSettings

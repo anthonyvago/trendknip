@@ -30,6 +30,8 @@ const settings: Record<keyof typeof nl, string> = {
   'settings.section.captions': 'Captions',
   'settings.section.captions.intro':
     'Choose the style for new clips, or make your own. You can still change it for each clip.',
+  'settings.section.logo': 'Logo',
+  'settings.section.logo.intro': 'Put your own logo in every clip.',
   'settings.section.export': 'Exporting',
   'settings.section.export.intro': 'Decide how your clips are saved.',
   'settings.section.postiz': 'Postiz',

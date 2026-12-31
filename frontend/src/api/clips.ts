@@ -39,8 +39,17 @@ export interface Clip {
   caption_position: number | null
   ratio: Ratio
   framing: Framing
+  /** Null follows the settings. */
+  logo: boolean | null
+  title_card: TitleCard
   word_edits: Record<string, string>
   exports: Export[]
+}
+
+export interface TitleCard {
+  show: 'never' | 'start' | 'always'
+  /** Null shows the title of the clip. */
+  text: string | null
 }
 
 export interface TranscriptWord {
@@ -128,6 +137,8 @@ export type ClipEdits = Pick<
   | 'caption_position'
   | 'ratio'
   | 'framing'
+  | 'logo'
+  | 'title_card'
   | 'word_edits'
 >
 

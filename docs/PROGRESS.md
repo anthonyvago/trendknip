@@ -150,6 +150,18 @@ Updated with every phase. The build plan is in [SPECIFICATION.md, chapter 14](..
 
 **Not tested:** a real YouTube link, most other websites, and a real release with the key of the owner.
 
+## After version 0.1: your own look
+
+**Done**
+
+- An own logo (PNG) in every clip, with size, corner, opacity, and distance to the edge. It stays out of the areas where Shorts, Reels, and TikTok put their buttons, and can be switched per clip.
+- A title at the top of the picture, for the first 4 seconds or the whole clip, in the look of the captions
+- The preview and the export follow the same rules, in 9:16, 1:1, and 16:9. Neither ever covers a caption.
+
+**Tested on Linux:** pictures of the preview against the export, damaged and hostile files, long titles, and a logo from Settings to a finished clip.
+
+**Not tested:** macOS and Windows, and how a clip looks inside the apps of TikTok, Instagram, and YouTube.
+
 ## What the owner has to do
 
 **Now**

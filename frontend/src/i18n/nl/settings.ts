@@ -29,6 +29,8 @@ const settings = {
   'settings.section.captions': 'Ondertitels',
   'settings.section.captions.intro':
     'Kies de stijl voor nieuwe clips, of maak je eigen stijl. Per clip kun je die altijd nog veranderen.',
+  'settings.section.logo': 'Logo',
+  'settings.section.logo.intro': 'Zet je eigen logo in elke clip.',
   'settings.section.export': 'Exporteren',
   'settings.section.export.intro': 'Bepaal hoe je clips worden opgeslagen.',
   'settings.section.postiz': 'Postiz',

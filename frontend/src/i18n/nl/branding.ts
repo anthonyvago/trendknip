@@ -1,0 +1,40 @@
+const branding = {
+  'branding.editor': 'Logo en titel',
+  'branding.editor.add': 'Logo toevoegen',
+  'branding.editor.change': 'Logo aanpassen',
+  'branding.editor.logo': 'Logo in deze clip',
+  'branding.title.show': 'Titel in beeld',
+  'branding.title.never': 'Geen titel',
+  'branding.title.start': 'Eerste 4 tellen',
+  'branding.title.always': 'Hele clip',
+  'branding.title.text': 'Tekst van de titel in beeld',
+  'branding.file': 'Je logo',
+  'branding.file.intro':
+    'Kies een PNG, het liefst met een doorzichtige achtergrond. De app maakt een eigen kopie. Je logo verlaat je computer alleen als onderdeel van een clip.',
+  'branding.file.type': 'PNG-afbeelding',
+  'branding.file.current': 'Je huidige logo',
+  'branding.file.choose': 'Logo kiezen',
+  'branding.file.replace': 'Ander logo kiezen',
+  'branding.file.remove': 'Logo weghalen',
+  'branding.look': 'Plek en grootte',
+  'branding.shape': 'Voorbeeld in',
+  'branding.size': 'Grootte van het logo',
+  'branding.margin': 'Afstand tot de rand',
+  'branding.opacity': 'Dekking',
+  'branding.corner': 'Hoek',
+  'branding.corner.top-left': 'Linksboven',
+  'branding.corner.top-right': 'Rechtsboven',
+  'branding.corner.bottom-left': 'Linksonder',
+  'branding.corner.bottom-right': 'Rechtsonder',
+  'branding.preview': 'Voorbeeld van je logo in een clip',
+  'branding.preview.covered':
+    'In de gearceerde randen zetten TikTok, Reels en Shorts hun knoppen. Je logo blijft daarbuiten, en ook buiten de ondertitels.',
+  'branding.preview.free': 'Je logo komt nooit over de ondertitels.',
+  'branding.sample': 'Zo staat je logo erbij',
+  'branding.default': 'Nieuwe en bestaande clips',
+  'branding.default.label': 'Logo in elke clip',
+  'branding.default.help':
+    'Bij elke clip kun je het logo apart aan- of uitzetten. Clips die je al had geëxporteerd, krijgen het pas als je ze opnieuw exporteert.',
+}
+
+export default branding

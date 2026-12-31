@@ -17,6 +17,7 @@ TrendKnip cuts short vertical clips with captions out of long videos. This manua
 - [Better highlights with AI](#better-highlights-with-ai)
 - [Changing how the app looks](#changing-how-the-app-looks)
 - [Making your own caption styles](#making-your-own-caption-styles)
+- [Putting your logo in every clip](#putting-your-logo-in-every-clip)
 - [Updating TrendKnip](#updating-trendknip)
 - [Freeing up space](#freeing-up-space)
 - [When something does not work](#when-something-does-not-work)
@@ -227,6 +228,12 @@ If you leave the box empty, the word disappears from the captions. The sound doe
 
 Choose a style under **Captions** and move the **Height** up or down. **Default** resets the height.
 
+### Showing a logo or a title
+
+Under **Logo and title** you turn **Logo in this clip** on or off. Without a logo you see **Add a logo** there.
+
+For a title at the top of the picture, choose **First 4 seconds** or **Whole clip**. The title of the clip is shown, unless you type another text. The title and the logo never cover the captions.
+
 ### Framing someone better
 
 Choose one of these buttons under **Frame**:
@@ -376,6 +383,14 @@ There are four styles: **Big and bright**, **Karaoke**, **Calm at the bottom**, 
 4. Click **Save style**.
 
 The style you choose here is for new clips. You can always choose another one per clip. You share styles just like themes, with **Export** and **Import style**.
+
+## Putting your logo in every clip
+
+1. Go to **Settings** → **Logo**.
+2. Click **Choose a logo** and choose a PNG file, preferably with a transparent background.
+3. Choose the size, the corner, the opacity, and the distance to the edge. The example shows the edges where TikTok, Reels, and Shorts put their buttons. Your logo stays out of them.
+
+Turn off **Logo in every clip** if you only want the logo in some clips. Clips you already exported do not change. Export them again to add the logo.
 
 ## Updating TrendKnip
 

@@ -135,6 +135,7 @@ Delete the test posts afterwards.
 | 6.7 | Go through Discover, Projects, and Settings with only the keyboard. | Everything can be reached. You always see where you are. | `discover.spec.ts`, `publish.spec.ts`, partly | | |
 | 6.8 | Turn on "Reduce motion" (Mac) or turn off "Animation effects" (Windows) in your system. | The app moves less. | `discover.spec.ts`, with an imitated setting | | |
 | 6.9 | Open **Settings** → **Updates** with **Fetch videos with yt-dlp** on. Update yt-dlp and click **Previous version**. | Both succeed and the app shows the right version. | `test_ytdlp_updates.py`, `customise.spec.ts` | | |
+| 6.10 | Go to **Settings** → **Logo** and choose your own logo. Turn on a title for one clip and export it in 9:16. Post it where only you can see it, on TikTok, Reels, and Shorts. | Logo and title are where the preview shows them. The buttons of the apps do not cover them. | `branding.spec.ts`, `test_branding.py`, without the apps | | |
 
 ## Phase 7: documents and privacy
 

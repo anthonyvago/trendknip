@@ -9,6 +9,8 @@ import {
 
 import type { CaptionStyle, Clip, Framing, PlacedCropPath } from '../../api/clips'
 import { useI18n } from '../../i18n'
+import { BrandingOverlay, useBranding } from './branding/BrandingOverlay'
+import { TITLE_START_S } from './branding/layout'
 import { CaptionOverlay } from './captions/CaptionOverlay'
 import { captionAt, groupWords, type Frame, type TimedWord } from './captions/layout'
 import { cropAt, dragFraming, RATIOS, roomToMove, type Crop } from './framing'
@@ -37,6 +39,7 @@ export function Player({
   source,
   hasVideo,
   clip,
+  start,
   cropPath,
   words,
   style,
@@ -48,7 +51,9 @@ export function Player({
   onBroken: () => void
   source: Frame
   hasVideo: boolean
-  clip: Pick<Clip, 'framing' | 'ratio' | 'caption_position'>
+  clip: Pick<Clip, 'framing' | 'ratio' | 'caption_position' | 'logo' | 'title_card' | 'title'>
+  /** Where the clip begins in the video. */
+  start: number
   cropPath: PlacedCropPath | undefined
   words: readonly TimedWord[]
   style: CaptionStyle | undefined
@@ -143,6 +148,16 @@ export function Player({
           onError={onBroken}
         />
         {style && (
+          <LiveBranding
+            playback={playback}
+            clip={clip}
+            start={start}
+            words={words}
+            style={style}
+            frame={frame}
+          />
+        )}
+        {style && (
           <LiveCaption
             playback={playback}
             words={words}
@@ -211,6 +226,37 @@ function useDrag(
       if (!moved.current) onClick()
     },
   }
+}
+
+function LiveBranding({
+  playback,
+  clip,
+  start,
+  words,
+  style,
+  frame,
+}: {
+  playback: Playback
+  clip: Pick<Clip, 'caption_position' | 'logo' | 'title_card' | 'title'>
+  start: number
+  words: readonly TimedWord[]
+  style: CaptionStyle
+  frame: Frame
+}) {
+  const branding = useBranding(clip)
+  // Only drawn again when the title of the start appears or goes.
+  usePlayback(playback, ({ time }) => time - start < TITLE_START_S)
+  return (
+    <BrandingOverlay
+      branding={branding}
+      time={playback.time - start}
+      words={words}
+      style={style}
+      position={clip.caption_position}
+      frame={frame}
+      className="pointer-events-none absolute inset-0 size-full"
+    />
+  )
 }
 
 function LiveCaption({

@@ -35,6 +35,15 @@ export interface Settings {
     directory: string | null
     filename_pattern: string
   }
+  branding: {
+    /** Read only: only a new file changes it. */
+    logo: { id: string; width: number; height: number } | null
+    logo_default: boolean
+    logo_size: number
+    logo_margin: number
+    logo_corner: 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right'
+    logo_opacity: number
+  }
   discover: {
     region: string
     interval_hours: 2 | 3 | 4 | 6
