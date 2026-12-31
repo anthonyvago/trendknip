@@ -117,7 +117,7 @@ class TestSignedLinks:
     def test_a_link_stays_the_same_for_a_while(self, monkeypatch: pytest.MonkeyPatch) -> None:
         security = Security(TOKEN)
         links = set()
-        for now in range(1_800_000_000, 1_800_000_000 + 2 * SIGNATURE_BLOCK_S, 60):
+        for now in range(1_800_000_100, 1_800_000_100 + 2 * SIGNATURE_BLOCK_S, 60):
             monkeypatch.setattr("time.time", lambda now=now: now + 0.4)
             link = security.sign("/media/thumbnail/abc")
             links.add(link)

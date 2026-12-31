@@ -27,17 +27,20 @@ class Encoder:
     #: Arguments with ``{q}`` where the quality value goes. Lower is better.
     options: tuple[str, ...]
     pixel_format: str = "yuv420p"
+    #: Added to the quality value, for an encoder that needs another one for the same look.
+    shift: int = 0
 
     def args(self, crf: int) -> list[str]:
         # VideoToolbox counts the other way: 100 is best. Around 65 matches CRF 18.
-        quality = max(1, 100 - 2 * crf) if self.name == "h264_videotoolbox" else crf
+        quality = max(1, 100 - 2 * crf) if self.name == "h264_videotoolbox" else crf + self.shift
         options = [option.format(q=quality) for option in self.options]
         return ["-c:v", self.name, *options, "-profile:v", "high", "-pix_fmt", self.pixel_format]
 
 
-#: At the same CRF this preset looks the same as "medium" in measurements (SSIM within
-#: 0.002) for about half of the processor time. The platforms encode it again anyway.
-SOFTWARE = Encoder("libx264", ("-preset", "veryfast", "-crf", "{q}", *_LIMIT))
+#: With one step more, this preset looks the same as "veryfast" on real videos (SSIM within
+#: 0.001) for 40% less processor time. The files are larger, which hardly matters: the
+#: platforms encode them again. The numbers are in SPECIFICATION.md, 8.3.
+SOFTWARE = Encoder("libx264", ("-preset", "superfast", "-crf", "{q}", *_LIMIT), shift=1)
 
 _NVENC = Encoder("h264_nvenc", ("-preset", "p5", "-rc", "vbr", "-cq", "{q}", "-b:v", "0", *_LIMIT))
 _QSV = Encoder("h264_qsv", ("-preset", "slow", "-global_quality", "{q}"), "nv12")
