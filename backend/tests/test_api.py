@@ -11,10 +11,10 @@ from collections.abc import Iterator
 
 import pytest
 from fastapi.testclient import TestClient
+from helpers import make_client
 
 from trendknip import app as app_module
 from trendknip import config
-from trendknip.app import create_app
 from trendknip.db import store
 from trendknip.db.models import Clip, Job, Source, new_id
 
@@ -25,7 +25,7 @@ def client(trendknip_home, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClie
     # are about the HTTP contract, and a worker racing to pick jobs up would
     # make every status assertion flaky. The worker has its own tests.
     monkeypatch.setenv(app_module.ENV_NO_WORKER, "1")
-    with TestClient(create_app()) as test_client:
+    with make_client() as test_client:
         yield test_client
 
 

@@ -49,6 +49,43 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+### zhouxiaoka/autoclip (MIT)
+
+- Source: https://github.com/zhouxiaoka/autoclip
+- Commit: `3cb261f`
+
+| Original | Here |
+|---|---|
+| `src-tauri/src/windows_job.rs` | `src-tauri/src/process_tree.rs` (Windows part) |
+| `src-tauri/windows/installer-hooks.nsh` | `src-tauri/windows/hooks.nsh` |
+
+The approach for the portable Python build and the order of the macOS packaging steps also
+come from this project. No other code was copied.
+
+```
+MIT License
+
+Copyright (c) 2024 AutoClip Team
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
 ## 2. Bundled fonts (SIL Open Font License 1.1)
 
 | Font | Files | License text |
@@ -57,9 +94,16 @@ SOFTWARE.
 | Inter | `Inter-Variable.ttf` | `backend/trendknip/assets/fonts/Inter-OFL.txt` |
 | Archivo | `Archivo-Variable.ttf` | `frontend/src/fonts/Archivo-OFL.txt` |
 
-## 3. Main dependencies
+## 3. Bundled programs
 
-Exact versions are in `backend/uv.lock` and `frontend/package-lock.json`.
+FFmpeg and ffprobe run as separate programs. The builds contain libx264 and are licensed
+under GPL-3.0. See `scripts/licenses/`. The installer also carries the licence text of
+every Python package in `resources/licenses/python-packages.txt`.
+
+## 4. Main dependencies
+
+Exact versions are in `backend/uv.lock` `frontend/package-lock.json`, and
+`src-tauri/Cargo.lock`.
 
 | Component | License | Use |
 |---|---|---|
@@ -68,4 +112,6 @@ Exact versions are in `backend/uv.lock` and `frontend/package-lock.json`.
 | MediaPipe | Apache-2.0 | Face landmarks |
 | PySceneDetect | BSD-3-Clause | Scene detection |
 | pysubs2 | MIT | Subtitles |
-| React, Vite, Tailwind CSS | MIT | Interface |
+| React, Vite, Tailwind CSS, TanStack Query | MIT | Interface |
+| Tauri and plugins | MIT or Apache-2.0 | Desktop shell |
+| python-build-standalone | MPL-2.0 (build), PSF-2.0 (Python) | Bundled Python |
