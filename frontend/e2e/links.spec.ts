@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 
-import { projectSources, saveSettings, setYoutubeKey } from './backend'
+import { callApi, projectSources, saveSettings, setYoutubeKey } from './backend'
 import { chooseFile } from './helpers'
 
 /*
@@ -133,7 +133,7 @@ test('turns the module on in the same dialog and keeps the link', async ({ page,
   await expect(dialog(page)).toContainText('Example Studio')
 })
 
-test('after a refusal of the lookup an own file does the same', async ({ page }) => {
+test('after a refusal of the lookup an own file does the same', async ({ page, request }) => {
   await lookUp(page, `${SITE}/watch/refused`)
   await expect(page.getByRole('alert')).toContainText('Deze website geeft de video niet vrij')
   chooseFile(page, 'Eerste gesprek.mp4')
@@ -141,6 +141,10 @@ test('after a refusal of the lookup an own file does the same', async ({ page })
   await dialog(page).getByLabel('Het is mijn eigen video').check()
   await start(page).click()
   await expectClips(page)
+  // Other tests expect only one project with this name.
+  const [newest] = await projectSources(request)
+  expect(newest!.title).toBe('Eerste gesprek')
+  await callApi(request, 'DELETE', `/sources/${newest!.id}`)
 })
 
 test('after a refusal of the download, a file continues the same project', async ({ page }) => {
@@ -169,4 +173,13 @@ test('a visit to the settings does not lose the link or the choice', async ({ pa
   )
   // Looking up alone does not make a project.
   expect(await projectSources(request)).toHaveLength(before)
+})
+
+test('shows the credit of a Creative Commons video as it is stored', async ({ page }) => {
+  await lookUp(page, `${SITE}/watch/free`)
+  await dialog(page).getByLabel('De video is Creative Commons').check()
+  const shown = await dialog(page).getByText(/^".*" \| .*CC/).innerText()
+  await start(page).click()
+  await expect(page.getByRole('region', { name: 'Bronvermelding' })).toContainText(shown)
+  await expectClips(page)
 })
