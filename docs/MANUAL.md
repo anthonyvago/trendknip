@@ -26,7 +26,7 @@ TrendKnip cuts short vertical clips with captions out of long videos. This manua
 | | Mac | Windows |
 |---|---|---|
 | Computer | A Mac with an Apple chip (M1 or newer) | A PC with an Intel or AMD processor, 64-bit |
-| System | macOS 15 or newer | Windows 11, or Windows 10 version 22H2 |
+| System | macOS 14 or newer | Windows 11, or Windows 10 version 22H2 |
 | Does not work on | A Mac with an Intel processor | Windows on ARM |
 
 Not sure about your Mac? Click the Apple logo in the top left corner and then "About This Mac". The chip should say "Apple".

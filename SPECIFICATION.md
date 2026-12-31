@@ -851,7 +851,8 @@ A website in the user's browser can try to reach the local server. Therefore:
 
 ### 13.3 Privacy
 
-- No telemetry. "Create error report" saves a file that the user can view and send themselves.
+- No telemetry, also not from bundled libraries. ONNX Runtime reports its use to Microsoft unless `ORT_DISABLE_TELEMETRY` is set. The app sets it before every start. A test checks that transcribing and framing make no connection at all.
+- "Create error report" saves a file that the user can view and send themselves.
 - Before the first use of an AI service the app states that transcript text goes to that service. Above every button that starts an analysis it says which method is used, whether text leaves the computer, and whether that costs money. The app does not estimate the amount.
 - "Delete all YouTube data" deletes the feed, the cache, saved and hidden videos and followed channels. The user's own topics and projects stay. After that, the feed only fills again at the next synchronisation.
 - For videos of recognisable people the app reminds the user that consent may be needed.
@@ -964,7 +965,7 @@ Consulted on 30 December 2026, unless stated otherwise. A few pages came from an
 9. TechCrunch: [Meta and unoriginal content](https://techcrunch.com/2025/07/14/following-youtube-meta-announces-crackdown-on-unoriginal-facebook-content)
 10. [gitroomhq/postiz-app](https://github.com/gitroomhq/postiz-app), licence and source code, commit `ac644b1`
 11. [yt-dlp README](https://github.com/yt-dlp/yt-dlp)
-12. PyPI: [onnxruntime](https://pypi.org/project/onnxruntime/) en [numpy](https://pypi.org/project/numpy/)
+12. PyPI: [onnxruntime](https://pypi.org/project/onnxruntime/) and [numpy](https://pypi.org/project/numpy/)
 13. Tauri: [Windows Installer](https://v2.tauri.app/distribute/windows-installer/)
 14. BleepingComputer: [Windows 10 ESU until October 2027](https://www.bleepingcomputer.com/news/microsoft/microsoft-quietly-extends-free-windows-10-esu-support-to-october-2027/amp/)
 15. Tauri issue [#15134](https://github.com/tauri-apps/tauri/issues/15134)

@@ -8,7 +8,7 @@ Version of 30 December 2026. [Nederlandse versie](PRIVACY.nl.md)
 
 - TrendKnip runs on your own computer. There is no TrendKnip account and no TrendKnip server.
 - TrendKnip does not track what you do and never sends an error report by itself.
-- Two components from other makers do send technical usage data to Google and Microsoft. This holds no picture, sound, or text of your videos. See [Components from other makers](#components-from-other-makers).
+- The components from other makers in the app send no usage data either. See [Components from other makers](#components-from-other-makers).
 - Your videos stay on your computer until you send a clip through Postiz.
 - If you choose an AI service, the text of what is said goes to that service. Picture and sound do not.
 - The app looks for faces to keep people in the frame. It does not recognise who someone is.
@@ -70,12 +70,7 @@ The makers of TrendKnip receive none of this data.
 
 ### Components from other makers
 
-| Component | When | What |
-|---|---|---|
-| **MediaPipe** by Google finds the position of faces | When the app chooses a frame | Google receives data about the use and speed of this component, such as how many times it has run and the kind of system. Google states that pictures stay on your computer. MediaPipe has no switch to turn this off. |
-| **ONNX Runtime** by Microsoft finds silences before speech becomes text | When the app turns speech into text | By default this component is set to send usage data to Microsoft, with a random identifier of your computer. |
-
-Picture, sound, transcripts, and titles are not included.
+The components in the app send no usage data. One of them, ONNX Runtime by Microsoft, does so by default, so TrendKnip turns that off every time it starts. The app looks for faces on your own computer, only to choose the frame. It does not recognise who someone is.
 
 ## Data from YouTube
 
