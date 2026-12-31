@@ -56,9 +56,9 @@ const create = {
   'create.source.own.help':
     'Voor een game werken je eigen opnames het best. Beeld en logo’s van de maker gebruikt de app niet.',
   'create.source.pexels': 'Pexels',
-  'create.source.pexels.help': 'Gratis foto’s en video’s van anderen.',
+  'create.source.pexels.help': 'Gratis video’s van anderen.',
   'create.source.pixabay': 'Pixabay',
-  'create.source.pixabay.help': 'Gratis foto’s en video’s van anderen.',
+  'create.source.pixabay.help': 'Gratis video’s van anderen.',
   'create.source.ai_image': 'Plaatjes van een AI',
   'create.source.ai_image.help': 'Een plaatje per zin, dat langzaam beweegt.',
   'create.source.ai_video': 'Video van een AI',

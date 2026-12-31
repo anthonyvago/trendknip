@@ -12,6 +12,7 @@ import branding from './branding'
 import customise from './customise'
 import voice from './voice'
 import create from './create'
+import pictures from './pictures'
 import errors from './errors'
 
 const nl = {
@@ -28,6 +29,7 @@ const nl = {
   ...customise,
   ...voice,
   ...create,
+  ...pictures,
   ...errors,
 }
 

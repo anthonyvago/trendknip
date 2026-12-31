@@ -6,7 +6,14 @@ import { checkYoutubeKey, refreshDiscover } from './discover'
 export type PauseStrength = 'keep' | 'long' | 'all'
 export type Ratio = '9:16' | '1:1' | '16:9'
 export type ProviderName = 'quick' | 'anthropic' | 'openai' | 'gemini' | 'ollama'
-export type SecretName = 'anthropic' | 'openai' | 'gemini' | 'youtube_api_key' | 'postiz_api_key'
+export type SecretName =
+  | 'anthropic'
+  | 'openai'
+  | 'gemini'
+  | 'youtube_api_key'
+  | 'postiz_api_key'
+  | 'pexels_api_key'
+  | 'pixabay_api_key'
 
 /** See docs/API.md. */
 export interface Settings {

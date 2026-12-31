@@ -256,6 +256,13 @@ const errors = {
     'De stem staat nog niet op je computer. Probeer het opnieuw, dan downloadt de app hem.',
   'error.voice_failed':
     'Het voorlezen is mislukt. Probeer het opnieuw, of kies een andere stem.',
+  'error.footage_missing': 'Je hebt nog geen video’s toegevoegd, of ze zijn er niet meer.',
+  'error.footage_too_short': 'Deze video is korter dan 3 seconden. Kies een langere.',
+  'error.too_much_footage': 'De lijst is vol. Haal er eerst een video af.',
+  'error.no_picture': 'Dit bestand heeft alleen geluid. Kies een video.',
+  'error.stock_no_key': 'Hiervoor is een gratis sleutel nodig.',
+  'error.stock_key_invalid': 'De website accepteert deze sleutel niet. Kijk of je hem helemaal hebt gekopieerd.',
+  'error.stock_limit': 'Je hebt met deze sleutel voorlopig geen zoekopdrachten over. Probeer het over een uur opnieuw.',
   'error.picture_failed':
     'Het beeld is niet gelukt. Probeer het opnieuw, of kies een andere bron.',
   'error.picture_missing':

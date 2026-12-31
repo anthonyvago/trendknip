@@ -246,6 +246,13 @@ const errors: Record<keyof typeof nl, string> = {
     'The voice is not on your computer yet. Try again, and the app downloads it.',
   'error.voice_failed':
     'Reading out the story did not work. Try again, or choose another voice.',
+  'error.footage_missing': 'You have not added any videos yet, or they are no longer there.',
+  'error.footage_too_short': 'This video is shorter than 3 seconds. Choose a longer one.',
+  'error.too_much_footage': 'The list is full. Remove a video first.',
+  'error.no_picture': 'This file only has sound. Choose a video.',
+  'error.stock_no_key': 'This needs a free key.',
+  'error.stock_key_invalid': 'The website does not accept this key. See whether you copied all of it.',
+  'error.stock_limit': 'You have no searches left with this key for now. Try again in an hour.',
   'error.picture_failed':
     'The pictures did not work. Try again, or choose another source.',
   'error.picture_missing':

@@ -24,6 +24,27 @@ For your own use you can go on with these decisions. **Before a public release y
 | The code is under the MIT licence | 30 December 2026 | This was the proposal in the README. The code taken from others is MIT too. |
 | Figures from YouTube Studio are typed in by hand | 31 December 2026 | The useful percentages need a login with Google, and the rules of YouTube forbid new figures made from API data. See [chapter 9.7](../SPECIFICATION.md#97-learning-from-results). |
 
+## Pictures for videos from a prompt
+
+Looked up on 31 December 2026. Terms and prices change, so look again before a release. What is marked `[inference]` is our own reading, not legal advice.
+
+| Source | What the terms say | What the app does |
+|---|---|---|
+| **Pexels** | [API](https://www.pexels.com/api/documentation/): show a link to Pexels, credit the makers when possible, 200 requests an hour and 20,000 a month, and do not copy what Pexels itself does. [Terms](https://www.pexels.com/terms-of-service/): commercial use is allowed; no selling of the videos as they are, no bulk copying, nothing with trademarks or logos, and nothing immoral or illegal, above all with a recognisable person | The user's own free key. One search per scene, and only for a video the user asked for. The maker and link are in the description, and the settings link to Pexels. No screen to browse the collection |
+| **Pixabay** | [API](https://pixabay.com/api/docs/): 100 requests a minute, keep answers for 24 hours, no systematic mass downloads, meant for real requests of people, show where videos come from. [Terms](https://pixabay.com/service/terms/): much the same as Pexels | The same. Answers are kept for a day. `safesearch` is on |
+| **Is making ten videos at once "bulk"?** | Neither names a number | Ten videos of eight scenes is 80 searches and downloads, all used in a video. We think that is ordinary use `[inference]`. An app that makes videos by itself all day would not be |
+| **People in stock videos** | Pexels: nothing immoral or illegal with a recognisable person. We did not find this in what we read of Pixabay | A made-up story can do that to a stranger. The app cannot see it, so the user has to look `[inference]` |
+| **Games such as Roblox** | [Name and logo rules](https://en.help.roblox.com/hc/articles/115001708126): the logo is for chosen partners only. We could not open that page and only read parts of it in search results `[unverified]`. We found no rule about recorded gameplay on YouTube | No logos, pictures, sounds, or figures of a game. Generic figures of blocks, or the user's own recording. Brand names are taken out of searches |
+| **YouTube: made with AI** | [A mark](https://support.google.com/youtube/answer/14328491) is needed for realistic things that did not happen, not for animation, what is clearly unreal, or a script by an AI | Drawings and real footage need none. AI pictures do as soon as they look real |
+| **YouTube: mass-produced** | [No money](https://support.google.com/youtube/answer/1311392) for videos that look made with a template, slideshows with little story, or AI videos that give the impression of mass production | Every video gets its own story, places, colours, and people. The app says it once in plain words. Whether YouTube sees it that way is up to YouTube |
+
+### Left out
+
+| | Why |
+|---|---|
+| **AI pictures made on this computer** | A desktop processor from 2022 (Core i7-12700) [makes 512 x 512 in about 2 seconds](https://github.com/rupeshs/fastsdcpu) with SD Turbo and similar models. That is less than a quarter of the pixels we need, and some of these models are not for commercial use according to the same page. For newer models with a free licence we found no times without a graphics card. Not good enough for now `[inference]` |
+| **AI video** | OpenAI [ended its video API](https://help.openai.com/en/articles/20001152-what-to-know-about-the-sora-discontinuation) on 24 September 2026. Google asks [about $0.07 a second](https://aistudio.google.com/docs/pricing) at 720p, so about $2.50 for a video of 35 seconds. Perhaps later |
+
 ## To settle before a public release
 
 Public means: as soon as someone outside your own household or company can download the app `[inference]`.

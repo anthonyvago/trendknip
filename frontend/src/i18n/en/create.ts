@@ -57,9 +57,9 @@ const create: Record<keyof typeof nl, string> = {
   'create.source.own.help':
     'For a game, your own recordings work best. The app does not use pictures or logos of its maker.',
   'create.source.pexels': 'Pexels',
-  'create.source.pexels.help': 'Free photos and videos by others.',
+  'create.source.pexels.help': 'Free videos by others.',
   'create.source.pixabay': 'Pixabay',
-  'create.source.pixabay.help': 'Free photos and videos by others.',
+  'create.source.pixabay.help': 'Free videos by others.',
   'create.source.ai_image': 'AI pictures',
   'create.source.ai_image.help': 'One picture per sentence, moving slowly.',
   'create.source.ai_video': 'AI video',

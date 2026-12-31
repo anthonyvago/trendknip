@@ -99,6 +99,7 @@ export function makeStory(index: number): Story {
       wish: 'a tall blocky tower in the mist',
       start_s: null,
       end_s: null,
+    shows: null,
       picture: {
         source: 'drawn',
         ref: `${index}-${scene}`,

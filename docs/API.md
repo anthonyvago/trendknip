@@ -544,6 +544,10 @@ interface CreateChoices {
 | `POST /create/{id}/videos/{video}/rewrite` `{wish?}` | Another story. `wish`: what has to be different |
 | `POST /create/{id}/videos/{video}/make` | Makes it (again) with what it has now. Also after `failed` |
 | `POST /create/{id}/videos/{video}/voice` `{path}`, `.../voice/upload` (multipart `file`) | The user's own voice for a video, see "Your own voice". The errors are the same |
+| `GET /create/footage` → `{id, filename, duration_s, size_bytes, missing}[]` | The user's own footage, for the source `own`. `missing`: the file is not where it was |
+| `POST /create/footage` `{path}` → `201` | Uses a file where it is, without copying it. `404 file_missing`, `422 unsupported_format`, `unreadable_media`, `no_picture`, `footage_too_short` (under 3 seconds), `too_much_footage` (200 files) |
+| `POST /create/footage/upload` (multipart `file`) → `201` | The same for a browser, which has no paths. The app keeps this copy. Also `507 disk_full` |
+| `DELETE /create/footage/{id}` | Forgets it. The file of the user stays |
 | `POST /create/{id}/videos/{video}/scenes/{scene}/picture` `{source, ref, from_s?}` or `{source}` or `{}` | Chooses a picture, asks a source for another one, or lets the app pick again. `404 picture_missing`, `409 picture_source_missing` |
 
 Error codes of a video: `story_too_alike`, `story_unusable`, `story_unsuitable` (after three attempts), the `ai_` codes of a job, `voice_model_missing`, `model_download_failed`, `voice_failed`, `picture_failed`, `picture_missing`, `ffmpeg_failed`, `disk_full`, `internal`.
@@ -557,6 +561,16 @@ The clips have the status `kept`, so `POST /jobs/{id}/export` exports all of the
 The project of a creation is a normal source and job. `Source.type` and `Rights.basis` are `made`, and the job has `provider: 'made'` and `status: 'done'`. `GET /clips/{id}/words` gives no words outside the video of the clip, and trimming goes no further than that. A video that is made again is added to the end of the file: the clip keeps its id and style, and loses corrections of words, kept pauses, and its trim.
 
 A source can deliver a file that is not of the app: the original of the user, or a shared copy. The app only reads it. When it has moved or was changed later, the finished video stays as it is. Only making that scene again needs it: then the scene gets another picture, or, when the user had chosen it, the video fails with `picture_missing`.
+
+**The sources**
+
+| `id` | What it is | `error_code` when it is not ready |
+|---|---|---|
+| `drawn` | Drawn by the app. Always works | |
+| `own` | Another part of the user's own footage for every scene. Parts that were in no video yet go first, and no part comes twice in one creation | `footage_missing` |
+| `pexels`, `pixabay` | Free videos, with the user's own key (`pexels_api_key`, `pixabay_api_key` in the settings). At most five words of `Scene.wish` go there, without brands | `stock_no_key`, `keyring_unavailable` |
+
+They can also stop with `stock_key_invalid` and `stock_limit` (no searches left for now), `offline`, `picture_missing`, `picture_failed`, and `disk_full`.
 
 **Sources of pictures** are classes in `backend/trendknip/create/pictures/`, see `base.py` there: `id`, `state()`, `estimate(wishes)`, `find(wish, used)`, `fetch(picture, folder)`. The core asks the sources of `options.pictures` in order, then `drawn`. It places what it gets in 1080 × 1920 with slow movement for a still, and never puts text in it.
 
