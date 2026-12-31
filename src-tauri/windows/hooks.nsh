@@ -42,6 +42,8 @@
   !insertmacro TRENDKNIP_DELETE_KEY "openai@TrendKnip"
   !insertmacro TRENDKNIP_DELETE_KEY "gemini@TrendKnip"
   !insertmacro TRENDKNIP_DELETE_KEY "youtube_api_key@TrendKnip"
+  !insertmacro TRENDKNIP_DELETE_KEY "pexels_api_key@TrendKnip"
+  !insertmacro TRENDKNIP_DELETE_KEY "pixabay_api_key@TrendKnip"
   !insertmacro TRENDKNIP_DELETE_KEY "postiz_api_key@TrendKnip"
 !macroend
 
