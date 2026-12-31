@@ -38,6 +38,8 @@ def without_switches(home: Path) -> dict[str, str]:
 
 @pytest.fixture
 def strace() -> str:
+    if sys.platform != "linux":  # Git for Windows brings another program of that name.
+        pytest.skip("strace only exists on Linux.")
     program = shutil.which("strace")
     if program is None:
         assert "CI" not in os.environ, "This check must run in CI, so install strace there."

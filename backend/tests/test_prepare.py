@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sys
 import wave
 from pathlib import Path
 
@@ -22,7 +23,9 @@ def sound(tmp_path: Path) -> Path:
 
 
 def test_audio_and_silences(sound: Path, tmp_path: Path) -> None:
-    folder = tmp_path / "work's map, with: signs"
+    folder = tmp_path / (
+        "work's map, with signs" if sys.platform == "win32" else "work's map, with: signs"
+    )
     seen: list[float] = []
     audio = prepare.extract_audio(
         sound, folder / "audio.wav", duration_s=4, on_progress=seen.append
