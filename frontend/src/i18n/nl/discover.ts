@@ -9,9 +9,24 @@ const discover = {
   'discover.count.one': '1 video',
 
   'discover.view': 'Lijst',
-  'discover.view.default': 'Overzicht',
+  'discover.view.mine': 'Mijn video’s',
+  'discover.view.default': 'Ideeën',
   'discover.view.saved': 'Bewaard',
   'discover.view.hidden': 'Verborgen',
+
+  'discover.original':
+    'YouTube geeft sinds 1 oktober 2026 minder bereik aan kanalen die vooral video’s van anderen herplaatsen. Je eigen video’s, of je eigen stem erbij, werken beter.',
+  'discover.original.link': 'Uitleg van YouTube',
+  'discover.own_channel': 'Je eigen kanaal',
+  'discover.own_channel.add': 'Mijn video’s tonen',
+  'discover.mark_own': 'Is van mij',
+  'discover.mark_own.on': 'Van mij ✓',
+  'discover.mark_own_name': '{name} is mijn eigen kanaal',
+  'discover.clips': '{count} clips gemaakt',
+  'discover.clips.one': '1 clip gemaakt',
+  'discover.clips.none': 'Nog geen clips',
+  'discover.make_clips': 'Clips maken',
+  'discover.make_clips_name': 'Clips maken van {title}',
 
   'discover.sync': 'Nu bijwerken',
   'discover.syncing': 'Bijwerken…',
@@ -72,13 +87,22 @@ const discover = {
   'discover.unfollowed': 'Je volgt {channel} niet meer.',
   'discover.hidden': 'Deze video is verborgen.',
   'discover.channel_hidden': 'Je ziet geen video’s meer van {channel}.',
-  'discover.restored': 'Deze video staat weer in je overzicht.',
+  'discover.restored': 'Deze video staat weer in je lijst.',
   'discover.undo': 'Ongedaan maken',
 
-  'discover.empty.key': 'Zie wat er nu populair is op YouTube',
+  'discover.empty.key': 'Zoek ideeën op YouTube',
   'discover.empty.key.text':
     'Daarvoor heb je een gratis YouTube-sleutel nodig. We leggen stap voor stap uit hoe je die maakt. Clips maken van je eigen video’s kan ook zonder.',
   'discover.own_file': 'Eigen video gebruiken',
+  'discover.empty.mine': 'Begin met je eigen video’s',
+  'discover.empty.mine.text':
+    'Voeg je kanaal toe. Je ziet dan je lange video’s, met bovenaan die waar je nog geen clips van hebt.',
+  'discover.empty.mine.other': 'Of begin zonder kanaal:',
+  'discover.empty.mine.no_key':
+    'Kies een bestand op je computer of plak een link. Met een gratis YouTube-sleutel zie je hier ook alle lange video’s van je kanaal.',
+  'discover.empty.mine.none': 'Geen lange video’s gevonden',
+  'discover.empty.mine.none.text':
+    'Korte video’s en livestreams laat de app weg. Dat wijzig je bij Instellingen, Trends.',
   'discover.empty.saved': 'Nog niets bewaard',
   'discover.empty.saved.text':
     'Zie je een video waar je later mee verder wilt? Klik op het boekenleggertje onder de miniatuur.',

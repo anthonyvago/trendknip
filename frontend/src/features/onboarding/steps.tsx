@@ -1,5 +1,8 @@
 import { formatDateTime } from '../../app/format'
 import { useI18n, type MessageKey } from '../../i18n'
+import { OwnChannelForm } from '../discover/OwnChannel'
+import { useOwnChannels } from '../discover/sources'
+import { ChannelTopic } from '../settings/ChannelTopic'
 import { Choices, Note } from '../settings/fields'
 import { PrivacySummary } from '../settings/PrivacySummary'
 import { useSave } from '../settings/save'
@@ -67,6 +70,32 @@ export function Youtube() {
   )
 }
 
+export function Channel() {
+  const { t } = useI18n()
+  const { settings } = useSave()
+  const channels = useOwnChannels()
+  return (
+    <>
+      <ChannelTopic />
+      <section className="grid gap-3 border-t border-line pt-6">
+        <h2 className="font-display text-base font-semibold">{t('onboarding.channel.videos')}</h2>
+        {channels.length > 0 && (
+          <p className="text-sm text-good">
+            {t('onboarding.channel.added', {
+              name: channels.map(({ label }) => label).join(', '),
+            })}
+          </p>
+        )}
+        {settings.keys_present.youtube_api_key ? (
+          !channels.length && <OwnChannelForm />
+        ) : (
+          <p className="text-sm text-muted">{t('onboarding.channel.no_key')}</p>
+        )}
+      </section>
+    </>
+  )
+}
+
 export function Done({ setup }: { setup: SetupState }) {
   const { t } = useI18n()
   const { settings } = useSave()
@@ -76,6 +105,11 @@ export function Done({ setup }: { setup: SetupState }) {
       ready: setup.youtube === 'ok',
       wrong: setup.youtube === 'refused',
       text: `onboarding.done.youtube_${setup.youtube ?? 'none'}`,
+    },
+    {
+      label: 'onboarding.channel.step',
+      ready: setup.channel,
+      text: setup.channel ? 'onboarding.done.channel_ok' : 'onboarding.done.youtube_none',
     },
     {
       label: 'onboarding.ai.step',

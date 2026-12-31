@@ -18,9 +18,17 @@ const onboarding: Record<keyof typeof nl, string> = {
   'onboarding.terms.agree': 'I have read this and agree, including to the YouTube terms.',
   'onboarding.terms.accepted': 'You agreed on {date}.',
   'onboarding.youtube.step': 'YouTube key',
-  'onboarding.youtube.title': 'See what is popular on YouTube',
+  'onboarding.youtube.title': 'Your own videos and ideas from YouTube',
   'onboarding.youtube.intro':
-    'For that, the app needs a YouTube key. You make it for free at Google, the owner of YouTube, in about ten minutes. If you only work with your own files, skip this.',
+    'To show your channel and ideas from others, the app needs a YouTube key. You make it for free at Google, the owner of YouTube, in about ten minutes. If you only work with files or links, skip this.',
+  'onboarding.channel.step': 'Your channel',
+  'onboarding.channel.title': 'Tell something about your channel',
+  'onboarding.channel.intro':
+    'Your own videos are the best start for clips. You can skip everything on this page.',
+  'onboarding.channel.videos': 'Your long videos',
+  'onboarding.channel.added': 'Added: {name}. You find your videos in Discover.',
+  'onboarding.channel.no_key':
+    'Without a YouTube key you choose a file on your computer or paste a link later. That works just as well.',
   'onboarding.ai.step': 'Choosing highlights',
   'onboarding.ai.title': 'Who picks the best moments?',
   'onboarding.ai.intro':
@@ -33,6 +41,7 @@ const onboarding: Record<keyof typeof nl, string> = {
   'onboarding.done.title': 'You are ready to start',
   'onboarding.done.intro':
     'This is what you set up. You can find anything still missing in Settings.',
+  'onboarding.done.channel_ok': 'Filled in',
   'onboarding.done.youtube_ok': 'Set',
   'onboarding.done.youtube_testing': 'Being tested…',
   'onboarding.done.youtube_refused':

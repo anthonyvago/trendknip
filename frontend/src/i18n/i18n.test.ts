@@ -21,6 +21,11 @@ describe('translations', () => {
     for (const text of [...Object.values(nl), ...Object.values(en)]) expect(text).not.toMatch(others)
   })
 
+  it('never promises that a clip will do well', () => {
+    const promises = /\bvira(al|l)\b|gegarandeerd|guaranteed/i
+    for (const text of [...Object.values(nl), ...Object.values(en)]) expect(text).not.toMatch(promises)
+  })
+
   it('follows the system language and falls back to English', () => {
     expect(detectLanguage(['nl-BE'])).toBe('nl')
     expect(detectLanguage(['de-DE'])).toBe('en')

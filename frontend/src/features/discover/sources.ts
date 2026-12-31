@@ -1,4 +1,4 @@
-import type { FeedSource } from '../../api/discover'
+import { useFeedSources, type FeedSource, type FeedVideo } from '../../api/discover'
 import type { useI18n } from '../../i18n'
 import { regionName, type Option } from './places'
 
@@ -16,3 +16,9 @@ export function sourceName(
   const parts = [region && regionName(region, language), category].filter(Boolean)
   return parts.length ? `${t('discover.popular')}: ${parts.join(', ')}` : t('discover.popular')
 }
+
+/** Channels of the user, also a paused one. */
+export const useOwnChannels = () => (useFeedSources().data ?? []).filter(({ own }) => own)
+
+export const useIsOwnVideo = ({ channel_id }: FeedVideo) =>
+  useOwnChannels().some(({ params }) => params.channel_id === channel_id)

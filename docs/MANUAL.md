@@ -65,13 +65,14 @@ You can turn it off, but then your whole PC is less protected. Not every PC lets
 
 ## Starting the app for the first time
 
-The first start takes longer than usual. After that the app helps you in six steps.
+The first start takes longer than usual. After that the app helps you in seven steps.
 
 | Step | What you do |
 |---|---|
 | **Language** | Choose Nederlands or English and click **Next**. |
 | **Privacy and terms** | Read the text, tick the box, and click **Agree and continue**. You cannot skip this step. |
 | **YouTube key** | Only needed for Discover. Make the key [as described below](#making-a-youtube-key) or click **Skip for now**. |
+| **Your channel** | Say in a few words what your channel is about and add the channel itself. Both can be skipped. |
 | **Choosing highlights** | Leave **Without AI** selected to start right away. |
 | **Speech model** | Click **Download**. You can continue in the meantime. If you skip this, the app downloads the model with your first video. |
 | **Done** | See what is set up and click **Go to the app**. |
@@ -80,7 +81,7 @@ You can change everything later under **Settings**.
 
 ## Making a YouTube key
 
-With a YouTube key the app shows what is popular on YouTube. You make it for free at Google, the owner of YouTube. If you only work with your own videos, you do not need this. It takes about ten minutes.
+With a YouTube key the app shows the long videos of your own channel, and ideas from others. You make it for free at Google, the owner of YouTube. If you only work with your own videos, you do not need this. It takes about ten minutes.
 
 1. Go to **Settings** → **Trends** and click **How do I get a key?**
 2. Click **Open Google Cloud** and sign in with your Google account. Give the project a name, such as TrendKnip, and click "Create". You do not need a billing account.
@@ -102,7 +103,23 @@ Share your key with nobody, not even when you ask for help. If you did share it,
 
 ![The Discover screen with video cards, topics, and filters](images/discover.png)
 
-Open **Discover**. The list **Popular** is already there. YouTube mostly fills it with music, films, and games. For other videos, add topics or channels yourself.
+Open **Discover**. It has four lists: **My videos**, **Ideas**, **Saved**, and **Hidden**.
+
+### Your own videos
+
+1. Click **My videos**.
+2. Paste the link of your channel under **Your own channel**, or type the name that starts with @.
+3. Click **Show my videos**.
+
+You see your long videos. The ones without clips are at the top, the newest first. Click **Make clips** below a video, choose **It is my own video**, and click **Find highlights**.
+
+Without a YouTube key, click **Use your own video** or **Paste a link**. Do you already follow your own channel? Click **+ Topic**, choose **Channels**, and click **Is mine**.
+
+### Ideas from others
+
+Under **Ideas** you find videos of others to react to. Since 1 October 2026, YouTube [gives less reach](https://support.google.com/youtube/blog/470890423/prioritizing-original-content-on-shorts) to channels that mainly repost videos of others. Your own commentary, storytelling, or editing counts as original. A template or a technical change does not.
+
+The list **Popular** is already there. YouTube mostly fills it with music, films, and games. For other videos, add topics or channels yourself.
 
 ### Following a topic
 
@@ -114,7 +131,7 @@ You see the most viewed videos of the last seven days about that topic.
 
 ### Following a channel
 
-Click the three dots below a video and then **Follow channel**. Or click **+ Topic**, choose **Channels**, and paste the link of the channel. This also works well for your own channel.
+Click the three dots below a video and then **Follow channel**. Or click **+ Topic**, choose **Channels**, and paste the link of the channel.
 
 ### Making the list smaller
 
@@ -176,6 +193,8 @@ The app now goes through all steps, from **Preparing** to **Ready**. You can do 
 | **I have permission** | The maker agrees | What shows that, such as an email with a date |
 | **The video is Creative Commons** | YouTube reports that licence | Nothing. The app fills in the credit. |
 | **No right, or I do not know** | In all other cases | The app makes no clips. Ask the maker for permission first. |
+
+For a video of someone else the app also asks **What do you add yourself?** Choose your voice, your introduction, your own footage or opinion, or **Nothing yet**. You may leave it open. You see your answer again in the editor and when you post.
 
 You are responsible for this choice. The app stores it with the date. If you have permission, also fill in the **Credit** in your project if you agreed on that with the maker.
 
@@ -397,7 +416,7 @@ Ollama also offers models that run on its own servers. TrendKnip does not use th
 
 ### Telling the AI what to look for
 
-Go to **Settings** → **Clips** and enter something under **What should the AI look for?** For example: mostly funny moments. Here you also choose how long clips may be and how many you get per video.
+Go to **Settings** → **Clips**. Fill in **What is your channel about?** in a few words, and enter something under **What should the AI look for?** For example: mostly funny moments. Here you also choose how long clips may be and how many you get per video.
 
 ## Changing how the app looks
 

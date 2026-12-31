@@ -16,9 +16,17 @@ const onboarding = {
   'onboarding.terms.agree': 'Ik heb dit gelezen en ga akkoord, ook met de voorwaarden van YouTube.',
   'onboarding.terms.accepted': 'Je bent akkoord gegaan op {date}.',
   'onboarding.youtube.step': 'YouTube-sleutel',
-  'onboarding.youtube.title': 'Zie wat er populair is op YouTube',
+  'onboarding.youtube.title': 'Je eigen video’s en ideeën van YouTube',
   'onboarding.youtube.intro':
-    'Daarvoor heeft de app een YouTube-sleutel nodig. Die maak je gratis bij Google, de eigenaar van YouTube, in ongeveer tien minuten. Werk je alleen met eigen bestanden, sla dit dan over.',
+    'Om je kanaal en ideeën van anderen te laten zien, heeft de app een YouTube-sleutel nodig. Die maak je gratis bij Google, de eigenaar van YouTube, in ongeveer tien minuten. Werk je alleen met bestanden of links, sla dit dan over.',
+  'onboarding.channel.step': 'Je kanaal',
+  'onboarding.channel.title': 'Vertel iets over je kanaal',
+  'onboarding.channel.intro':
+    'Je eigen video’s zijn het beste begin voor clips. Alles op deze pagina mag je overslaan.',
+  'onboarding.channel.videos': 'Je lange video’s',
+  'onboarding.channel.added': 'Toegevoegd: {name}. Je vindt je video’s bij Ontdekken.',
+  'onboarding.channel.no_key':
+    'Zonder YouTube-sleutel kies je straks een bestand op je computer of plak je een link. Dat werkt net zo goed.',
   'onboarding.ai.step': 'Highlights kiezen',
   'onboarding.ai.title': 'Wie kiest de beste momenten?',
   'onboarding.ai.intro':
@@ -31,6 +39,7 @@ const onboarding = {
   'onboarding.done.title': 'Je kunt beginnen',
   'onboarding.done.intro':
     'Dit heb je ingesteld. Wat nog ontbreekt, vind je terug bij Instellingen.',
+  'onboarding.done.channel_ok': 'Ingevuld',
   'onboarding.done.youtube_ok': 'Ingesteld',
   'onboarding.done.youtube_testing': 'Wordt getest…',
   'onboarding.done.youtube_refused':

@@ -27,6 +27,19 @@ export const addTopic = (request: APIRequestContext, query: string) =>
 export const deleteSource = (request: APIRequestContext, id: string) =>
   request.delete(`${url}/discover/sources/${id}`, { headers })
 
+export const addOwnChannel = (request: APIRequestContext, name: string) =>
+  callApi<{ id: string }>(request, 'POST', '/discover/sources', {
+    kind: 'channel',
+    params: { channel_id: name },
+    own: true,
+  })
+
+/** With an own channel, Discover opens with other videos than the tests expect. */
+export async function deleteOwnChannels(request: APIRequestContext) {
+  const sources = await callApi<{ id: string; own: boolean }[]>(request, 'GET', '/discover/sources')
+  for (const { id, own } of sources) if (own) await deleteSource(request, id)
+}
+
 export const searchesUsed = async (request: APIRequestContext): Promise<number> =>
   (await (await request.get(`${url}/discover/quota`, { headers })).json()).search.used
 

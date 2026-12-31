@@ -10,10 +10,10 @@ import { SecretField } from './SecretField'
 
 function Step({ title, text, children }: { title: string; text: string; children?: ReactNode }) {
   return (
-    <li className="grid gap-2 border-l-2 border-line pb-1 pl-4 text-sm">
+    <li className="grid grid-cols-1 gap-2 border-l-2 border-line pb-1 pl-4 text-sm">
       <h3 className="font-semibold">{title}</h3>
       <p className="text-muted">{text}</p>
-      {children && <div className="grid justify-items-start gap-3">{children}</div>}
+      {children && <div className="grid grid-cols-1 justify-items-start gap-3">{children}</div>}
     </li>
   )
 }
@@ -24,7 +24,7 @@ const FORM = ['name', 'api', 'application', 'ignore', 'create'] as const
 export function YoutubeKeyGuide() {
   const { t } = useI18n()
   return (
-    <ol className="grid gap-5">
+    <ol className="grid grid-cols-1 gap-5">
       <Step title={t('settings.youtube.step1')} text={t('settings.youtube.step1.text')}>
         <LinkButton href={LINKS.googleNewProject}>{t('settings.youtube.step1.open')}</LinkButton>
       </Step>

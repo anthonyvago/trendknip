@@ -89,7 +89,7 @@ const settings: Record<keyof typeof nl, string> = {
   // Trends
   "settings.youtube.key": "YouTube key",
   "settings.youtube.why":
-    "With it, the app fetches popular videos. You make the key for free at Google, the owner of YouTube. Without a key you can still work with your own files.",
+    "With it, the app fetches your own long videos and ideas from others. You make the key for free at Google, the owner of YouTube. Without a key you can still work with your own files.",
   "settings.youtube.how": "How do I get a key?",
   "settings.youtube.step1": "1. Create a project",
   "settings.youtube.step1.text":
@@ -211,7 +211,7 @@ const settings: Record<keyof typeof nl, string> = {
   "settings.ai.service.gemini": "Google",
   "settings.ai.notice.title": "The text of your video leaves your computer",
   "settings.ai.notice.text":
-    "With every analysis, the app sends what is said in the video, as text, to {service}. Picture and sound stay on your computer.",
+    "With every analysis, the app sends what is said in the video, as text, to {service}. What your channel is about and your wishes for clips go along too, if you filled them in. Picture and sound stay on your computer.",
   "settings.ai.notice.people":
     "If people in the video say something personal or confidential, ask first whether this is allowed.",
   "settings.ai.notice.cost":
@@ -363,6 +363,10 @@ const settings: Record<keyof typeof nl, string> = {
   "settings.clips.count.help":
     "This is the maximum. A short video gives fewer.",
   "settings.clips.wishes": "Your wishes",
+  "settings.clips.topic": "What is your channel about?",
+  "settings.clips.topic.help":
+    "A few words, not required. An AI looks at this when it chooses moments. If you choose an AI service, this text goes along.",
+  "settings.clips.topic.example": "For example: gardening for beginners",
   "settings.clips.wishes.label": "What should the AI look for?",
   "settings.clips.wishes.help": "This only works if you have chosen an AI.",
   "settings.clips.wishes.example": "Mostly look for funny moments",
@@ -495,7 +499,7 @@ const settings: Record<keyof typeof nl, string> = {
     "With your key, the app requests information about videos through the YouTube API Services. That way Google sees which countries and topics you ask for. By using TrendKnip you also agree to the YouTube Terms of Service. The Google privacy policy explains how Google handles your data.",
   "settings.privacy.ai": "An AI service only gets text",
   "settings.privacy.ai.text":
-    "If you choose an AI service, the text of what is said goes to that service. The app tells you beforehand. You can also work without such a service.",
+    "If you choose an AI service, the text of what is said goes to that service, with what you filled in about your channel and your wishes. The app tells you beforehand. You can also work without such a service.",
   "settings.privacy.people": "People on screen have rights too",
   "settings.privacy.people.text":
     "The app finds where faces are and turns speech into text. Both happen on your own computer, and the app does not recognise who someone is. If people are recognisable, you may still need their consent, especially in the EU and in the US state of Illinois. Ask for it beforehand.",

@@ -364,7 +364,11 @@ def _worst(errors: list[str]) -> str | None:
 
 
 @router.get("/api/discover/status")
-def get_status(filters: Filters, since: AwareDatetime | None = None) -> dict[str, Any]:
+def get_status(
+    filters: Filters,
+    since: AwareDatetime | None = None,
+    view: Literal["default", "mine"] = "default",
+) -> dict[str, Any]:
     now = planning.now_utc()
     has_key = config.get_secret(SECRET) is not None
     # Asked before the result is read. The other way round, a sync that ends in between
@@ -380,7 +384,7 @@ def get_status(filters: Filters, since: AwareDatetime | None = None) -> dict[str
         ),
         "last_error": _worst([e for s in sources if (e := feed_service.current_error(s))]),
         "next_sync_at": next_sync.isoformat() if next_sync else None,
-        "new_count": (feed_store.count_new(_query(filters, now), since, now) if since else 0),
+        "new_count": (feed_store.count_new(_query(filters, now, view), since, now) if since else 0),
     }
 
 

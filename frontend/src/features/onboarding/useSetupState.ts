@@ -1,6 +1,7 @@
 import { useYoutubeKeyTest } from '../../api/discover'
 import { isDownloading, useModels } from '../../api/models'
 import { useI18n, type Language } from '../../i18n'
+import { useOwnChannels } from '../discover/sources'
 import { useSave } from '../settings/save'
 import { useAiState } from '../settings/useAiState'
 
@@ -9,6 +10,8 @@ export interface SetupState {
   youtube: 'ok' | 'refused' | 'untested' | 'testing' | null
   /** False when the chosen AI still misses a key, a model, or a connection. */
   ai: boolean
+  /** The user told something about their channel. */
+  channel: boolean
   speech: 'installed' | 'downloading' | null
 }
 
@@ -34,6 +37,7 @@ export function useSetupState(): SetupState {
     language,
     youtube: settings.keys_present.youtube_api_key ? keyState(test) : null,
     ai: !ai.checking && ai.problem === null,
+    channel: useOwnChannels().length > 0 || settings.clips.channel_topic !== '',
     speech: model?.installed ? 'installed' : model && isDownloading(model) ? 'downloading' : null,
   }
 }

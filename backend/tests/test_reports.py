@@ -27,11 +27,12 @@ TITLE = "Interview met Pietje Puk"
 FILENAME = "vakantie oma 2026.mov"
 TRANSCRIPT = "gisteren heb ik de sleutel onder de mat gelegd"
 WISHES = "liefst momenten over mijn scheiding"
+TOPIC = "leven met een burn-out"
 
 PRIVATE = [
     *SECRETS.values(),
     *(TITLE, "Pietje", FILENAME, "vakantie", "oma"),
-    *("sleutel onder de mat", "scheiding"),
+    *("sleutel onder de mat", "scheiding", "burn-out"),
     *("jan.jansen", "Jansen", "privé", "postiz.jansen.example"),
     *("dQw4w9WgXcQ", "Verwijderde titel", "example.com", "Pietersen"),
 ]
@@ -52,6 +53,7 @@ def private_data(client: TestClient) -> None:
         config.set_secret(name, value)
     settings = config.load()
     settings.clips.extra_instructions = WISHES
+    settings.clips.channel_topic = TOPIC
     settings.export.directory = "/Users/jan.jansen/privé/clips"
     settings.export.filename_pattern = "Jansen_{title}"
     settings.publish.postiz_url = "https://postiz.jansen.example"
@@ -84,6 +86,7 @@ MESSAGES = [
     "ExtractorError: claim by Piet Pietersen",
     "Starting job 34cd (Verwijderde titel).",
     "Could not parse 'Verwijderde titel'",
+    f"Asked about a channel on {TOPIC}",
     f"Sampled 12 observations from {FILENAME}.",
     "Could not open /Users/jan.jansen/privé/clips: denied",
     r"Could not open C:\Users\Jan Jansen\Videos: denied",

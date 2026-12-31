@@ -5,11 +5,11 @@ import { Button } from '../components/ui'
 import { AiMethod } from '../features/settings/AiMethod'
 import { SaveProvider, useSave } from '../features/settings/save'
 import { SpeechModels } from '../features/settings/SpeechModels'
-import { Done, Language, Terms, Youtube } from '../features/onboarding/steps'
+import { Channel, Done, Language, Terms, Youtube } from '../features/onboarding/steps'
 import { useSetupState } from '../features/onboarding/useSetupState'
 import { useI18n } from '../i18n'
 
-const STEPS = ['language', 'terms', 'youtube', 'ai', 'speech', 'done'] as const
+const STEPS = ['language', 'terms', 'youtube', 'channel', 'ai', 'speech', 'done'] as const
 type Step = (typeof STEPS)[number]
 
 /** First start. The router shows nothing else until this is done. */
@@ -54,7 +54,7 @@ function Wizard() {
     } else onward()
   }
 
-  const skippable = (step === 'youtube' && !setup.youtube) || (step === 'speech' && !setup.speech)
+  const skippable = (step === 'youtube' && !setup.youtube) || (step === 'speech' && !setup.speech) || (step === 'channel' && !setup.channel)
   const nextLabel =
     step === 'done'
       ? t('onboarding.finish')
@@ -92,7 +92,7 @@ function Wizard() {
       </aside>
       <div className="grid min-h-0 grid-rows-[minmax(0,1fr)_auto]">
         <main key={step} className="overflow-y-auto">
-          <div className="mx-auto grid max-w-2xl gap-6 px-8 py-10">
+          <div className="mx-auto grid max-w-2xl grid-cols-1 gap-6 px-8 py-10">
             <header>
               <h1
                 ref={heading}
@@ -112,6 +112,7 @@ function Wizard() {
               />
             )}
             {step === 'youtube' && <Youtube />}
+            {step === 'channel' && <Channel />}
             {step === 'ai' && <AiMethod />}
             {step === 'speech' && <SpeechModels />}
             {step === 'done' && <Done setup={setup} />}

@@ -259,6 +259,7 @@ function SourceRow({ source }: { source: FeedSource }) {
   const name = sourceName(source, i18n, categories)
   const details = [
     params.query?.toLowerCase() !== name.toLowerCase() && params.query,
+    source.own && t('discover.own_channel'),
     kind === 'topic' && params.region && regionName(params.region, language),
   ].filter(Boolean)
 
@@ -319,6 +320,18 @@ function SourceRow({ source }: { source: FeedSource }) {
         >
           {t(enabled ? 'discover.pause' : 'discover.resume')}
         </Button>
+        {kind === 'channel' && (
+          <Button
+            variant="quiet"
+            className="px-2"
+            aria-pressed={source.own}
+            aria-label={t('discover.mark_own_name', { name })}
+            busy={update.isPending}
+            onClick={() => change({ own: !source.own })}
+          >
+            {t(source.own ? 'discover.mark_own.on' : 'discover.mark_own')}
+          </Button>
+        )}
         {kind !== 'channel' && (
           <Button
             variant="quiet"

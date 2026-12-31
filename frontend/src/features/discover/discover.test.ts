@@ -39,7 +39,7 @@ describe('sourceName', () => {
     id: '1',
     kind: 'popular',
     label,
-    enabled: true,
+    enabled: true, own: false,
     params,
     last_synced_at: null,
     last_error: null,

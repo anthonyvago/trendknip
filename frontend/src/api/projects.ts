@@ -8,7 +8,10 @@ export interface Rights {
   note: string
   attribution: string
   confirmed_at: string
+  /** What the user adds to a video of someone else. Null: did not say. Empty: nothing yet. */
+  contribution: Contribution[] | null
 }
+export type Contribution = 'voice' | 'intro' | 'own_material'
 
 export interface Source {
   id: string

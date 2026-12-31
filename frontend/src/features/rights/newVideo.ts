@@ -3,6 +3,9 @@ import { createLinkSource, type LinkVideo } from '../../api/links'
 import type { Source } from '../../api/projects'
 import { createVideoSource, type RightsChoice } from '../../api/rights'
 
+/** For the address of a video: the user already asked for clips, so go to the question. */
+export const MAKE_CLIPS = { makeClips: true }
+
 /** A video on the internet that becomes a source once the user has made the choice of rights. */
 export interface NewVideo {
   /** Keeps what the user filled in for this video. */
@@ -12,10 +15,13 @@ export interface NewVideo {
   credit: string | null
   /** Clips have to be shared under the same licence. */
   shareAlike: boolean
+  /** The channel the user marked as their own, when the video is from there. */
+  ownChannel?: string
   createSource: (choice: RightsChoice) => Promise<Source>
 }
 
-export const fromFeed = (video: VideoDetails): NewVideo => ({
+export const fromFeed = (video: VideoDetails, own: boolean): NewVideo => ({
+  ownChannel: own ? video.channel_title : undefined,
   draftId: video.video_id,
   site: 'YouTube',
   credit: video.credit,

@@ -11,7 +11,9 @@ import {
   type Publication,
   type PublishRequest,
 } from '../../api/publish'
+import { Button } from '../../components/ui'
 import { useI18n } from '../../i18n'
+import { contributionText } from '../rights/contribution'
 import { ChannelSettings } from './ChannelSettings'
 import { ChannelStep } from './ChannelStep'
 import { ClipStep } from './ClipStep'
@@ -67,9 +69,13 @@ function OwnContribution({
   update: UpdateDraft
   problems: Problem[]
 }) {
-  const { t } = useI18n()
+  const i18n = useI18n()
+  const { t } = i18n
   const problemText = useProblemText()
   const problem = problems.find(({ field }) => field === 'own_contribution')
+  const planned = [
+    ...new Set(clips.map(({ source }) => contributionText(source?.rights, i18n)).filter(Boolean)),
+  ].join('; ')
   return (
     <Step title={t('publish.others.title')}>
       <div className="grid max-w-prose gap-1 text-sm">
@@ -92,6 +98,14 @@ function OwnContribution({
           />
         )}
       </CheckedField>
+      {planned && !draft.contribution && (
+        <div className="flex flex-wrap items-center gap-3 text-sm text-muted">
+          <p>{t('publish.others.planned', { adds: planned })}</p>
+          <Button onClick={() => update(() => ({ contribution: planned }))}>
+            {t('publish.others.planned.use')}
+          </Button>
+        </div>
+      )}
     </Step>
   )
 }

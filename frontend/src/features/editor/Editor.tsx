@@ -27,6 +27,7 @@ import type { EditorStore } from './editorStore'
 import { cropAt, manualFrom } from './framing'
 import { FramingSettings } from './FramingSettings'
 import { Icon } from './icons'
+import { contributionText } from '../rights/contribution'
 import { removedPauses } from './pauses'
 import { PauseSettings } from './PauseSettings'
 import { Playback } from './playback'
@@ -46,7 +47,9 @@ const NO_WORDS: never[] = []
 const NO_PAUSES: never[] = []
 
 export function Editor({ job }: { job: Job }) {
-  const { t } = useI18n()
+  const i18n = useI18n()
+  const { t } = i18n
+  const adds = contributionText(job.source?.rights, i18n)
   const { store, state, clips, loaded } = useEditor(job.id)
   const [params, setParams] = useSearchParams()
   const [playback] = useState(() => new Playback())
@@ -61,7 +64,8 @@ export function Editor({ job }: { job: Job }) {
 
   return (
     <div className="grid h-full grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)]">
-      <header className="flex h-12 items-center gap-1 border-b border-line px-4 text-sm">
+      <div className="border-b border-line">
+      <header className="flex h-12 items-center gap-1 px-4 text-sm">
         <Link to="/projects" className="shrink-0 text-muted hover:text-text">
           ← {t('nav.projects')}
         </Link>
@@ -94,6 +98,12 @@ export function Editor({ job }: { job: Job }) {
           ?
         </Button>
       </header>
+      {adds !== null && (
+        <p className="px-4 pb-2 text-xs text-muted">
+          {adds ? t('rights.contribution.reminder', { adds }) : t('rights.contribution.reminder.none')}
+        </p>
+      )}
+      </div>
       {clip ? (
         <ClipEditor
           job={job}
