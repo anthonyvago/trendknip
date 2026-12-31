@@ -1,0 +1,122 @@
+/** Videos from a prompt. See "Videos from a prompt" in docs/API.md. */
+import type { Model } from './models'
+
+export type CreateLanguage = 'en' | 'nl'
+
+export interface Plan {
+  subject: string
+  count: number
+  seconds: number
+  language: CreateLanguage
+  different: boolean
+  /** What the prompt itself named. The rest is a default. */
+  said: ('count' | 'seconds' | 'language')[]
+}
+
+export interface CreationOptions {
+  voice: { kind: 'computer'; id: string; speed: number } | { kind: 'own' }
+  /** Sources that may be used, the most wanted first. */
+  pictures: string[]
+  sound: 'none' | 'soft'
+}
+
+export interface Picture {
+  source: string
+  ref: string
+  kind: 'image' | 'video'
+  from_s: number
+  credit: string
+  /** By the user, so it stays when the story changes. */
+  chosen: boolean
+  thumbnail_url: string | null
+}
+
+export interface Scene {
+  id: string
+  /** What is said. */
+  text: string
+  /** What the picture should show, in English. */
+  wish: string
+  picture: Picture | null
+  start_s: number | null
+  end_s: number | null
+}
+
+export interface Story {
+  title: string
+  description: string
+  hashtags: string[]
+  hero: string
+  place: string
+  /** Gives the point away. */
+  ending: string
+  scenes: Scene[]
+}
+
+export interface CreationVideo {
+  id: string
+  /** From 1. */
+  position: number
+  status: 'waiting' | 'working' | 'needs_voice' | 'done' | 'failed' | 'cancelled'
+  step: '' | 'story' | 'voice' | 'pictures' | 'video'
+  step_done: number
+  /** 0 when it is not known. */
+  step_of: number
+  /** For its turn, because other work is busy. */
+  waits: boolean
+  error_code: string | null
+  /** Changed since it was made. */
+  outdated: boolean
+  story: Story | null
+  clip_id: string | null
+}
+
+export interface Cost {
+  currency: string
+  amount: number
+  exact: boolean
+  items: { source: string; count: number; amount: number }[]
+}
+
+export interface Creation {
+  id: string
+  prompt: string
+  plan: Plan
+  options: CreationOptions
+  /** `asks` waits for the answer about the costs. */
+  status: 'working' | 'asks' | 'done' | 'cancelled'
+  cost: Cost | null
+  /** The project, from the first finished video on. */
+  job_id: string | null
+  created_at: string
+  videos: CreationVideo[]
+}
+
+export interface CreateChoices {
+  writer: {
+    provider: string
+    model: string
+    server: string | null
+    ready: boolean
+    error_code: string | null
+    /** The user was not told yet that text goes to this server. */
+    notice: boolean
+  }
+  voices: {
+    id: string
+    name: string
+    language: CreateLanguage
+    gender: 'f' | 'm' | ''
+    sample_url: string | null
+  }[]
+  /** To download first. */
+  voice_model: Model | null
+  pictures: {
+    id: string
+    ready: boolean
+    error_code: string | null
+    needs_key: boolean
+    costs: boolean
+    online: boolean
+  }[]
+}

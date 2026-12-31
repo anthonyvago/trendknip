@@ -20,7 +20,7 @@ export function Credit({ source, className = '' }: { source: Source; className?:
     wasEditing.current = editing
   }, [editing])
 
-  if (!rights || rights.basis === 'own') return null
+  if (!rights || rights.basis === 'own' || rights.basis === 'made') return null
   return (
     <section aria-label={t('projects.credit')} className={`text-xs text-muted ${className}`}>
       <h2 className="font-medium text-text">{t('projects.credit')}</h2>

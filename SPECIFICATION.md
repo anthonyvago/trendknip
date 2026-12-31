@@ -740,6 +740,32 @@ Since 1 October 2026 YouTube gives less distribution to channels that mainly upl
 
 **Storage:** in the work folder of the project, so recordings go away together with the project. One that no clip uses is removed at the next start, once it is a day old. Until then undo can bring it back.
 
+### 8.8 Videos from a prompt
+
+The user types what they want, such as "5 short videos based on Roblox stories, all different". The app writes the stories, reads them out, puts pictures behind them, and makes a normal project of it with one clip per video. Everything in this document about clips then counts for them: editing, captions, title, export, publishing, and results. The app promises no views.
+
+**Understanding the prompt.** How many, how long, which language, and whether they have to differ is read by rules in Dutch and English, so it also works without an AI and is the same every time. The rest of the sentence is the subject. The app shows what it understood, and the user can change all of it: 1 to 10 videos, 15 to 90 seconds (35 without a wish), the language, the voice, and the pictures. What the prompt does not say gets the form that is known to hold viewers (`docs/MOMENTS.md`): it opens on the strange thing, has one subject, builds up, and stops at the point.
+
+**The stories.** Written by the AI service the user chose for highlights; it gets the prompt and never anything else of the user. One question per video. That question names a kind of story that the app picks, another one each time, and the main character, place, and ending of the videos that are there already. The app checks every answer: whole sentences, long enough for the wanted length, an opening sentence that is short, no lesson or call at the end, suitable for children, and not like the others in its characters, its place, or its words. Otherwise it asks again, at most twice, and says what was wrong. Without any AI the user types or pastes the stories.
+
+**The voice.** Made on this computer, or by the user (8.7). It is a replaceable part, with rules for what may be one: free, allowed for commercial use, not the voice of a recognisable person, Dutch and English. The voice that the operating system has is the fallback. The choice is in `docs/DECISIONS.md`.
+
+**The pictures.** Per scene the text says what is to be seen, and a source of pictures delivers it. The sources are replaceable parts too: drawn by the app, the user's own footage, free stock pictures, and AI pictures or video. Drawn by the app always works, without a key and without internet. A source that costs money is only used after the user has seen what it costs. A story about a brand gets no logos, characters, or music of that brand.
+
+**Putting it together.** 1080 × 1920, 30 pictures per second. A scene lasts as long as its sentence, plus a short breath. Still pictures move slowly. There is no text in the picture: captions stay adjustable in the editor. The text is known, so the captions never contain a word that was heard wrong; only its times are measured. The voice is at −14 LUFS.
+
+**The project.** All videos of one prompt are one project. Its file grows: every finished video is added at the end, also when it is made again. What was already there keeps its place, so the changes the user made to other clips stay right. The clip then points at the new part. Trimming stays within the part of the clip. The project's basis is "made with TrendKnip": nobody has to claim a right, and it says that the app made it.
+
+**Several at once and stopping.** Each video goes through story, voice, pictures, and video, and says which of those it is at. One that fails does not stop the others. Everything can be cancelled, per creation. What is finished stays. After closing the app, the work goes on where it was.
+
+**Changing.** Texts, picture wishes, and chosen pictures can be changed per scene, and a story can be written again. Only what depends on it is made again.
+
+**Honest and safe**
+
+- What is made up is not presented as true: no "true story" in the text, title, or description.
+- Nothing sexual, no violence that is shown, no real private persons, nothing dangerous to copy. The app checks this with rules, and the question to the AI says it. Neither is perfect, so the user reads the story before posting; the screen says that once.
+- YouTube wants a mark at realistic pictures or sound that were made or changed, and not at animation or what is clearly unreal [46]. Its rules for earning money leave out videos that are mass-produced or nearly the same [47]. The app explains both in plain words with a link, and prepares the choice at posting.
+
 ---
 
 ## 9. Publishing through Postiz
@@ -1167,6 +1193,35 @@ A recording is a sound file with a JSON file of its words, in the folder `voice`
 
 The user's themes and caption styles are JSON files in the data folder, so that they are easy to share.
 
+```sql
+-- Videos from a prompt, see 8.8
+CREATE TABLE creations (
+  id TEXT PRIMARY KEY,
+  prompt TEXT NOT NULL,
+  plan_json TEXT NOT NULL,            -- what the app understood, with the changes of the user
+  options_json TEXT NOT NULL,         -- voice, pictures, background sound
+  status TEXT NOT NULL CHECK (status IN ('working','asks','done','cancelled')),
+  cost_json TEXT,                     -- what is asked while the status is 'asks'
+  cost_accepted INTEGER NOT NULL DEFAULT 0,
+  job_id TEXT REFERENCES jobs(id) ON DELETE SET NULL,   -- the project, from the first finished video on
+  created_at TEXT NOT NULL
+);
+CREATE TABLE creation_videos (
+  id TEXT PRIMARY KEY,
+  creation_id TEXT NOT NULL REFERENCES creations(id) ON DELETE CASCADE,
+  position INTEGER NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('waiting','working','needs_voice','done','failed','cancelled')),
+  step TEXT NOT NULL DEFAULT '',      -- '', 'story', 'voice', 'pictures' or 'video'
+  step_done INTEGER NOT NULL DEFAULT 0, step_of INTEGER NOT NULL DEFAULT 0,
+  error_code TEXT,
+  outdated INTEGER NOT NULL DEFAULT 0,  -- changed since it was made
+  story_json TEXT,                    -- texts, scenes with their pictures and times
+  clip_id TEXT REFERENCES clips(id) ON DELETE SET NULL
+);
+```
+
+`source_rights.basis` also takes `made`. Sound and pictures of a creation are files in the folder `creations` of the data folder.
+
 ### 12.2 Internal API
 
 All routes are under `/api` and require the session token.
@@ -1376,3 +1431,5 @@ Consulted on 30 December 2026, unless stated otherwise. A few pages came from an
 43. YouTube Help: [add a related video to a Short](https://support.google.com/youtube/answer/14075157?hl=en), consulted on 31 December 2026
 44. YouTube: [prioritizing original content on Shorts](https://support.google.com/youtube/blog/470890423/prioritizing-original-content-on-shorts), 1 October 2026
 45. WebKit: [which pages count as secure](https://github.com/WebKit/WebKit/blob/main/Source/WebCore/page/SecurityOrigin.cpp), Tauri: [`on_permission_request`](https://docs.rs/tauri/2.13.1/tauri/webview/struct.WebviewWindowBuilder.html#method.on_permission_request), consulted on 31 December 2026
+46. YouTube Help: [disclosing altered or synthetic content](https://support.google.com/youtube/answer/14328491?hl=en), consulted on 31 December 2026
+47. YouTube Help: [channel monetization policies, inauthentic content](https://support.google.com/youtube/answer/1311392?hl=en), consulted on 31 December 2026

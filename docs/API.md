@@ -59,7 +59,7 @@ type SecretName = 'anthropic' | 'openai' | 'gemini' | 'youtube_api_key' | 'posti
 ## Sources, jobs, and clips (phase 2)
 
 ```ts
-interface Source { id: string; type: 'upload' | 'youtube' | 'link'; title: string; url: string | null; video_id: string | null
+interface Source { id: string; type: 'upload' | 'youtube' | 'link' | 'made'; title: string; url: string | null; video_id: string | null
   filename: string | null; channel: string | null; duration_s: number; width: number | null; height: number | null
   fps: number | null; has_audio: boolean; has_video: boolean
   file_state: 'present' | 'pending' | 'removed'      // pending: not downloaded or chosen yet
@@ -257,7 +257,7 @@ change of the region or of the YouTube key, the interface calls `POST /discover/
 ## From trend to clip (phase 4)
 
 ```ts
-interface Rights { basis: 'own' | 'permission' | 'creative_commons'; note: string; attribution: string; confirmed_at: string
+interface Rights { basis: 'own' | 'permission' | 'creative_commons' | 'made'; note: string; attribution: string; confirmed_at: string
   // What the user adds to a video of someone else. null: did not say, []: nothing yet
   contribution: ('voice' | 'intro' | 'own_material')[] | null }
 interface ImportEstimate { duration_s: number | null; estimated_bytes: number | null   // null: the website does not say
@@ -464,3 +464,76 @@ How they are heard, in the preview and in the export, in the time of the finishe
 - Words of the clip whose middle is within a recording have no caption. A word that reaches into one ends there, or starts after it.
 - The export brings the clip to the chosen loudness first, mixes the voice in at the same loudness, and then measures and corrects the whole.
 - The code is in `backend/trendknip/pipeline/voice.py` and `frontend/src/features/editor/voice/layout.ts`. `backend/tests/data/voice.json` holds both to the same answers.
+
+## Videos from a prompt
+
+```ts
+interface Plan { subject: string            // the prompt without what is said below
+  count: number                            // 1..10
+  seconds: number                          // 15..90, per video
+  language: 'en' | 'nl'
+  different: boolean                       // every video a story of its own. Always true for more than one
+  said: ('count' | 'seconds' | 'language')[] }   // which of these the prompt named; the rest is a default
+
+interface CreationOptions {
+  voice: { kind: 'computer'; id: string; speed: number }   // id: of CreateChoices.voices. speed: 0.8..1.3
+       | { kind: 'own' }                   // the user records or chooses a file per video
+  pictures: string[]                       // sources that may be used, the most wanted first. 'drawn' is always the last resort
+  sound: 'none' | 'soft' }                 // soft: quiet sound under the voice, made by the app
+
+type CreationStatus = 'working' | 'asks' | 'done' | 'cancelled'      // asks: waits for the answer about the costs
+interface Creation { id: string; prompt: string; plan: Plan; options: CreationOptions; status: CreationStatus
+  cost: Cost | null                        // with 'asks'
+  job_id: string | null                    // the project, from the first finished video on
+  created_at: string; videos: CreationVideo[] }
+interface Cost { currency: string; amount: number; exact: boolean; items: { source: string; count: number; amount: number }[] }
+
+interface CreationVideo { id: string; position: number            // from 1
+  status: 'waiting' | 'working' | 'needs_voice' | 'done' | 'failed' | 'cancelled'
+  step: '' | 'story' | 'voice' | 'pictures' | 'video'
+  step_done: number; step_of: number       // for the words: scene 3 of 8. step_of 0: not known
+  waits: boolean                           // for its turn, because other work is busy
+  error_code: string | null
+  outdated: boolean                        // changed since it was made. POST .../make makes it again
+  story: Story | null; clip_id: string | null }
+
+interface Story { title: string; description: string; hashtags: string[]
+  hero: string; place: string; ending: string    // what the app compares the videos by; ending is a spoiler
+  scenes: Scene[] }
+interface Scene { id: string; text: string        // what is said, 1..300 characters
+  wish: string                             // what the picture should show, in English, 0..300
+  picture: Picture | null; start_s: number | null; end_s: number | null }   // in the finished video
+interface Picture { source: string; ref: string   // ref: what the source itself knows it by
+  kind: 'image' | 'video'; from_s: number  // video: where the used part starts
+  credit: string                           // maker and link, when the terms of the source ask for it
+  chosen: boolean                          // by the user, so it is not replaced when the story changes
+  thumbnail_url: string | null }           // signed
+
+interface CreateChoices {
+  writer: { provider: string; model: string; server: string | null; ready: boolean; error_code: string | null; notice: boolean }
+  voices: { id: string; name: string; language: 'en' | 'nl'; gender: 'f' | 'm' | ''; sample_url: string | null }[]
+  voice_model: Model | null                // to download first, see GET /models. null: nothing is needed
+  pictures: { id: string; ready: boolean; error_code: string | null; needs_key: boolean; costs: boolean; online: boolean }[] }
+```
+
+| Route | Purpose |
+|---|---|
+| `GET /create/choices` → `CreateChoices` | What can be used on this computer |
+| `POST /create/understand` `{prompt}` → `Plan` | By rules, without an AI and at once. For showing it while the user types |
+| `POST /create` `{prompt, plan?, options?, stories?: string[], confirm_download?}` → `201 Creation` | Starts. `plan` can hold a part: what is left out is read from the prompt. `stories`: texts of the user, one per video, used as they are; then no AI is needed and `count` follows. `422 prompt_empty`, `422 prompt_unsuitable`, `409 ai_notice_required` `{provider, server}`, `409 ai_no_key`, `409 ai_model_missing`, `409 writer_missing` (no AI is chosen, and there are no `stories`), `507 disk_full` |
+| `GET /create` → `Creation[]`, `GET /create/{id}` | Newest first. Poll once a second while the status is `working` |
+| `POST /create/{id}/cost` `{accepted}` | Answers `asks`. With false the sources that cost money are left out |
+| `POST /create/{id}/cancel`, `POST /create/{id}/resume` | What is finished stays |
+| `DELETE /create/{id}` | Also its files. The project stays |
+| `POST /create/{id}/videos` → `Creation` | One more video on the same prompt |
+| `PATCH /create/{id}/videos/{video}` `{title?, description?, hashtags?, scenes?}` | `scenes` replaces the list: `{id?, text, wish}[]`, 1 to 20. A scene that keeps its id and text keeps its voice, and with the same `wish` its picture. The title, description, and hashtags also go to the clip, unless the user changed them there. `409 busy` while this video is being made |
+| `POST /create/{id}/videos/{video}/rewrite` `{wish?}` | Another story. `wish`: what has to be different |
+| `POST /create/{id}/videos/{video}/make` | Makes it (again) with what it has now. Also after `failed` |
+| `POST /create/{id}/videos/{video}/voice` `{path}`, `.../voice/upload` (multipart `file`) | The user's own voice for a video, see "Your own voice". The errors are the same |
+| `POST /create/{id}/videos/{video}/scenes/{scene}/picture` `{source, ref, from_s?}` or `{source}` or `{}` | Chooses a picture, asks a source for another one, or lets the app pick again. `404 picture_missing`, `409 picture_source_missing` |
+
+Error codes of a video: `story_too_alike`, `story_unusable`, `story_unsuitable` (after three attempts), the `ai_` codes of a job, `voice_model_missing`, `model_download_failed`, `voice_failed`, `picture_failed`, `ffmpeg_failed`, `disk_full`, `internal`.
+
+The project of a creation is a normal source and job. `Source.type` and `Rights.basis` are `made`, and the job has `provider: 'made'` and `status: 'done'`. `GET /clips/{id}/words` gives no words outside the video of the clip, and trimming goes no further than that. A video that is made again is added to the end of the file: the clip keeps its id and style, and loses corrections of words, kept pauses, and its trim.
+
+**Sources of pictures** are classes in `backend/trendknip/create/pictures/`, see `base.py` there: `id`, `state()`, `estimate(wishes)`, `find(wish, used)`, `fetch(picture, folder)`. The core asks the sources of `options.pictures` in order, then `drawn`. It places what it gets in 1080 × 1920 with slow movement for a still, and never puts text in it.
