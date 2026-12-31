@@ -40,11 +40,12 @@ something picture image video shot scene shows showing close up view background 
 style character player
 """
 #: Brands: no official pictures of a game or its characters end up in a video.
-_BRANDS = """
+_BRAND_NAMES = """
 roblox minecraft fortnite nintendo mario pokemon disney marvel lego playstation xbox netflix
 youtube tiktok
 """
-_LEFT_OUT = frozenset((_EMPTY + _BRANDS).split())
+BRANDS = frozenset(_BRAND_NAMES.split())
+_LEFT_OUT = frozenset(_EMPTY.split()) | BRANDS
 
 
 @dataclass(frozen=True)

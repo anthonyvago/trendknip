@@ -253,6 +253,9 @@ const errors: Record<keyof typeof nl, string> = {
   'error.stock_no_key': 'This needs a free key.',
   'error.stock_key_invalid': 'The website does not accept this key. See whether you copied all of it.',
   'error.stock_limit': 'You have no searches left with this key for now. Try again in an hour.',
+  'error.ai_image_no_key': 'This needs a key of OpenAI or Google, for which you pay per picture.',
+  'error.ai_image_unverified': 'OpenAI wants to verify your account before it makes pictures. You do that on its website.',
+  'error.picture_refused': 'The service does not want to make this picture. Change the description.',
   'error.picture_failed':
     'The pictures did not work. Try again, or choose another source.',
   'error.picture_missing':

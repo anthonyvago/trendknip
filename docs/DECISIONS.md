@@ -38,6 +38,17 @@ Looked up on 31 December 2026. Terms and prices change, so look again before a r
 | **YouTube: made with AI** | [A mark](https://support.google.com/youtube/answer/14328491) is needed for realistic things that did not happen, not for animation, what is clearly unreal, or a script by an AI | Drawings and real footage need none. AI pictures do as soon as they look real |
 | **YouTube: mass-produced** | [No money](https://support.google.com/youtube/answer/1311392) for videos that look made with a template, slideshows with little story, or AI videos that give the impression of mass production | Every video gets its own story, places, colours, and people. The app says it once in plain words. Whether YouTube sees it that way is up to YouTube |
 
+### AI pictures
+
+Prices of 31 December 2026, in US dollars, for one upright picture. The app always says "about".
+
+| Service | Model | Price | Rules |
+|---|---|---|---|
+| **OpenAI** | `gpt-image-2.5-flare`, medium, 864 x 1536 | [$0.0103](https://developers.openai.com/api/docs/guides/image-generation) for 1024 x 1536. The app counts $0.011, because the question costs a little as well | The account [may have to be verified](https://developers.openai.com/api/docs/guides/image-generation) first. Pictures hold [Content Credentials and a SynthID mark](https://help.openai.com/en/articles/8912793-c2pa-in-chatgpt-images). [Marks of AI may not be removed on purpose](https://openai.com/policies/service-terms/); we read that in the part about voices |
+| **Google** | `gemini-3.1-flash-lite-image`, 1K | [$0.0336](https://aistudio.google.com/docs/pricing). There is no free use | [All pictures hold a SynthID mark](https://aistudio.google.com/docs/image-generation). [Google claims no ownership; you have to be 18, and the app may not be meant for people under 18](https://aistudio.google.com/docs/terms) |
+
+Content Credentials are in the file of the picture, and making a video of it leaves them out. So the app says it in other ways: the description names the AI, and the mark at posting is on. Whether SynthID is still readable in the video was not tested.
+
 ### Left out
 
 | | Why |

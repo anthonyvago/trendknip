@@ -46,3 +46,26 @@ test('a website with free videos needs a key', async ({ page, request }) => {
   await source.getByRole('checkbox').uncheck()
   await setKey(request, 'pexels_api_key', null)
 })
+
+test('AI pictures use the key of OpenAI or Google, and let the user choose between them', async ({
+  page,
+  request,
+}) => {
+  await setKey(request, 'openai', 'an-imitated-key')
+  await page.goto('/#/settings/create')
+  const source = page.getByRole('listitem').filter({ hasText: 'Plaatjes van een AI' }).first()
+  await expect(source).toContainText('Kost geld')
+  await expect(source.getByRole('checkbox')).toBeEnabled()
+  await expect(source.getByLabel('Wie de plaatjes maakt')).toBeHidden()
+
+  await source.getByLabel('Sleutel voor Google').fill('another-imitated-key')
+  await source.getByRole('button', { name: 'Bewaren' }).click()
+  await source.getByLabel('Wie de plaatjes maakt').selectOption('Google')
+  await expect(source.getByRole('checkbox')).not.toBeChecked()
+  await page.reload()
+  await expect(source.getByLabel('Wie de plaatjes maakt')).toHaveValue('gemini')
+
+  await source.getByLabel('Wie de plaatjes maakt').selectOption('De goedkoopste met een sleutel')
+  await setKey(request, 'openai', null)
+  await setKey(request, 'gemini', null)
+})

@@ -263,6 +263,9 @@ const errors = {
   'error.stock_no_key': 'Hiervoor is een gratis sleutel nodig.',
   'error.stock_key_invalid': 'De website accepteert deze sleutel niet. Kijk of je hem helemaal hebt gekopieerd.',
   'error.stock_limit': 'Je hebt met deze sleutel voorlopig geen zoekopdrachten over. Probeer het over een uur opnieuw.',
+  'error.ai_image_no_key': 'Hiervoor is een sleutel van OpenAI of Google nodig, waarbij je per plaatje betaalt.',
+  'error.ai_image_unverified': 'OpenAI wil je account controleren voordat het plaatjes maakt. Dat doe je op hun website.',
+  'error.picture_refused': 'De dienst wil dit plaatje niet maken. Pas de beschrijving aan.',
   'error.picture_failed':
     'Het beeld is niet gelukt. Probeer het opnieuw, of kies een andere bron.',
   'error.picture_missing':

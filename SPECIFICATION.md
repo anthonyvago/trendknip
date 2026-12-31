@@ -758,6 +758,8 @@ The user types what they want, such as "5 short videos based on Roblox stories, 
 
 *Free stock videos.* Pexels and Pixabay, each with the user's own free key. At most five words about the picture go there. Answers are kept for a day and files for 30 days without use, at most 3 GB. The maker and the link go into the description. The app only fetches from the servers of these websites, follows no redirect, and checks every file like one of the user. The terms are in `docs/DECISIONS.md`.
 
+*AI pictures.* One upright picture per scene by OpenAI or Google, with the user's own key, moving slowly. Only the description of the picture goes there, with the colours and the main character of the look: not what is said, and not the prompt. The app shows an estimate first. It never asks twice for the same picture, and keeps one that was paid for until it has not been used for 180 days. When the service refuses a picture, the next source delivers the scene. These videos get the mark for made or changed content at posting. The app has no AI video: see `docs/DECISIONS.md`.
+
  A story about a brand gets no logos, characters, or music of that brand.
 
 **Putting it together.** 1080 × 1920, 30 pictures per second. A scene lasts as long as its sentence, plus a short breath. The finished video is at most 15% shorter or longer than was asked, measured on the voice; the app speaks a little faster or slower for that, and otherwise has the story written again. Still pictures move slowly. There is no text in the picture: captions stay adjustable in the editor. The text is known, so the captions never contain a word that was heard wrong; only its times are measured. The voice is at −14 LUFS.

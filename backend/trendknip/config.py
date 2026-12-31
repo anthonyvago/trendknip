@@ -190,6 +190,8 @@ class CreateSettings(BaseModel):
     own_voice: bool = False
     #: Sources of pictures, the most wanted first.
     pictures: list[str] = Field(default_factory=lambda: ["drawn"], max_length=10)
+    #: Who makes AI pictures. None is the cheapest one there is a key for.
+    image_service: Literal["openai", "gemini"] | None = None
     sound: Literal["none", "soft"] = "none"
 
 

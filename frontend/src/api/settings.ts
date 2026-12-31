@@ -63,6 +63,8 @@ export interface Settings {
     speed: number
     own_voice: boolean
     pictures: string[]
+    /** Null: the cheapest one with a key. */
+    image_service: 'openai' | 'gemini' | null
     sound: 'none' | 'soft'
   }
   discover: {

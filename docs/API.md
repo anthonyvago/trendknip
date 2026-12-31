@@ -552,7 +552,7 @@ interface CreateChoices {
 
 Error codes of a video: `story_too_alike`, `story_unusable`, `story_unsuitable` (after three attempts), the `ai_` codes of a job, `voice_model_missing`, `model_download_failed`, `voice_failed`, `picture_failed`, `picture_missing`, `ffmpeg_failed`, `disk_full`, `internal`.
 
-`settings.create` = `{ voices: { en: string | null; nl: string | null }, speed: number, own_voice: boolean, pictures: string[], sound: 'none' | 'soft' }`: what a new creation uses when the user chooses nothing else. A voice that is null is the first one of that language.
+`settings.create` = `{ voices: { en: string | null; nl: string | null }, speed: number, own_voice: boolean, pictures: string[], image_service: 'openai' | 'gemini' | null, sound: 'none' | 'soft' }`: what a new creation uses when the user chooses nothing else. A voice that is null is the first one of that language.
 
 The length: `seconds` is that of the finished video. It is measured on the voice. More than 15% off is put right by speaking a little faster or slower, and otherwise by writing the story again.
 
@@ -569,8 +569,9 @@ A source can deliver a file that is not of the app: the original of the user, or
 | `drawn` | Drawn by the app. Always works | |
 | `own` | Another part of the user's own footage for every scene. Parts that were in no video yet go first, and no part comes twice in one creation | `footage_missing` |
 | `pexels`, `pixabay` | Free videos, with the user's own key (`pexels_api_key`, `pixabay_api_key` in the settings). At most five words of `Scene.wish` go there, without brands | `stock_no_key`, `keyring_unavailable` |
+| `ai_image` | One picture per scene by OpenAI or Google, with the key for that service (`openai`, `gemini`). Costs money. `settings.create.image_service` chooses; null is the cheapest one with a key. Not used when another address is filled in for that service | `ai_image_no_key`, `keyring_unavailable` |
 
-They can also stop with `stock_key_invalid` and `stock_limit` (no searches left for now), `offline`, `picture_missing`, `picture_failed`, and `disk_full`.
+They can also stop with `stock_key_invalid` and `stock_limit` (no searches left for now), `offline`, `picture_missing`, `picture_failed`, and `disk_full`. AI pictures also with `ai_bad_key`, `ai_rate_limited`, `ai_model_missing`, `ai_unreachable`, `ai_bad_answer`, `ai_image_unverified` (OpenAI wants to check the account first), and `picture_refused`.
 
 **Sources of pictures** are classes in `backend/trendknip/create/pictures/`, see `base.py` there: `id`, `state()`, `estimate(wishes)`, `find(wish, used)`, `fetch(picture, folder)`. The core asks the sources of `options.pictures` in order, then `drawn`. It places what it gets in 1080 × 1920 with slow movement for a still, and never puts text in it.
 
