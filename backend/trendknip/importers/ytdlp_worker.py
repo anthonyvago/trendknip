@@ -922,6 +922,7 @@ MAX_PAGE_BYTES = 3_000_000
 MAX_PICTURE_BYTES = 15_000_000
 PREVIEW_TIMEOUT_S = 20
 PREVIEW_PICTURE = "preview"
+PREVIEW_SCHEMES = {"https"}
 
 #: The first one that is there counts.
 _TITLES = ("og:title", "twitter:title")
@@ -967,7 +968,7 @@ class _CarefulRedirects(urllib.request.HTTPRedirectHandler):
 def _check_page(url: str) -> None:
     if is_youtube(url):
         raise Stop("link_not_supported", "This address leads to YouTube.")
-    if urlsplit(url).scheme != "https" and not os.environ.get("TEST_PLAIN_HTTP"):
+    if urlsplit(url).scheme not in PREVIEW_SCHEMES:
         raise Stop("link_not_supported", "Only https addresses.")
 
 

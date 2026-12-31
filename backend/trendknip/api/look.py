@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-import contextlib
+import shutil
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -19,7 +19,7 @@ from ..db import look_store
 from ..db.look_store import Inspiration
 from ..db.models import new_id
 from ..errors import JobError, is_disk_full
-from ..importers.files import check_space, staging_folder
+from ..importers.files import check_space, new_staging_folder
 from ..providers import ProviderError, build_provider, needs_notice
 from ..security import Security
 from .errors import api_error, disk_full
@@ -100,9 +100,10 @@ async def upload_example(request: Request, pictures_to_ai: bool | None = None) -
     to_ai = await _may_show(pictures_to_ai)
     size = request.headers.get("content-length", "")
     expected = int(size) if size.isdigit() else 0
-    # Kept until it is read, which is after this answer.
-    with contextlib.ExitStack() as undo:
-        folder = undo.enter_context(staging_folder())
+    # Not removed at the end of this answer: reading comes after it, and then cleans up.
+    folder = await asyncio.to_thread(new_staging_folder)
+    started = None
+    try:
         try:
             check_space(folder, expected)
             received = folder / "upload"
@@ -117,8 +118,10 @@ async def upload_example(request: Request, pictures_to_ai: bool | None = None) -
         file = received.rename(folder / f"example{Path(name).suffix.lower()[:10]}")
         example = reader.Example(file=file, name=name or None, owned=True)
         started = await _start(example, to_ai, request)
-        undo.pop_all()
-    return started
+        return started
+    finally:
+        if started is None:
+            await asyncio.to_thread(shutil.rmtree, folder, ignore_errors=True)
 
 
 async def _start(example: reader.Example, to_ai: bool, request: Request) -> InspirationOut:
