@@ -23,6 +23,7 @@ import { Credit } from './Credit'
 import { nextStep } from './nextStep'
 import { Thumbnail } from './Thumbnail'
 import { useJobProgress } from './useJobProgress'
+import { useStepText } from './useStepText'
 import { useWaitText } from './useWaitText'
 
 const STAGES: Stage[] = ['prepare', 'transcribe', 'highlights', 'reframe', 'captions']
@@ -54,6 +55,7 @@ export function Progress({ job }: { job: Job }) {
   const focus = useFocusAfterChange<HTMLDivElement>('.btn')
   const progress = useJobProgress(job)
   const waitText = useWaitText()
+  const stepText = useStepText()
   const waiting = isActive(job) && progress.waiting
   const intro = isActive(job) ? (waiting ? 'queued' : 'running') : job.status
   const { source } = job
@@ -87,14 +89,12 @@ export function Progress({ job }: { job: Job }) {
             <StageRow
               key={stage}
               label={t(`projects.stage.${stage}`)}
-              note={
+              notes={
                 index !== current
-                  ? undefined
+                  ? []
                   : waiting
-                    ? waitText(progress.stage, job)
-                    : progress.detail === 'model_download'
-                      ? t('projects.stage.model')
-                      : undefined
+                    ? [waitText(progress.stage, job)]
+                    : stepText(progress)
               }
               state={index < current ? 'done' : index === current ? 'current' : 'waiting'}
               running={isActive(job) && !waiting}
@@ -202,13 +202,13 @@ function Problem({ job, source, flow }: { job: Job; source: Source; flow: Analys
 
 function StageRow({
   label,
-  note,
+  notes,
   state,
   running,
   progress,
 }: {
   label: string
-  note: string | undefined
+  notes: string[]
   state: 'done' | 'current' | 'waiting'
   running: boolean
   progress: number | null
@@ -228,10 +228,14 @@ function StageRow({
         {label}
         {state === 'done' && <span className="sr-only">, {t('projects.stage.done')}</span>}
       </span>
-      {state === 'current' && (running || note) && (
+      {state === 'current' && (running || notes.length > 0) && (
         <div className="col-start-2 grid gap-1.5 py-1.5">
           {running && <ProgressBar value={progress} label={label} />}
-          {note && <p className="text-xs text-muted">{note}</p>}
+          {notes.map((note, index) => (
+            <p key={index} className="text-xs text-muted">
+              {note}
+            </p>
+          ))}
         </div>
       )}
     </li>
