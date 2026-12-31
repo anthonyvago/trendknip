@@ -285,6 +285,20 @@ const errors = {
     'Dit beeld is er niet meer. Kies een ander.',
   'error.picture_source_missing':
     'Deze bron van beeld kan nu niet worden gebruikt. Kijk bij Instellingen, Video’s uit een opdracht.',
+  'error.unsupported_example':
+    'Dit soort bestand werkt niet als voorbeeld. Kies een video, een plaatje of een tekst.',
+  'error.unreadable_picture':
+    'Dit plaatje kan niet worden gelezen. Kies een ander.',
+  'error.picture_too_large':
+    'Dit plaatje is te groot. Kies er een van hoogstens 40 MB en 50 miljoen beeldpunten.',
+  'error.no_picture':
+    'Hier zit alleen geluid in. Kies een video met beeld.',
+  'error.unreadable_text':
+    'Deze tekst kan niet worden gelezen. Bewaar hem als gewone tekst en probeer het opnieuw.',
+  'error.link_no_preview':
+    'Deze pagina laat niets zien wat de app kan gebruiken. Maak een schermafbeelding en plak die hier.',
+  'error.too_many_saved':
+    'Er is geen plaats meer. Je kunt er hoogstens 200 bewaren.',
 }
 
 export default errors

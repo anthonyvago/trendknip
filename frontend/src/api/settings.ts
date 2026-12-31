@@ -22,6 +22,8 @@ export interface Settings {
     terms_accepted_at: string | null
     onboarding_done: boolean
     ai_notice_accepted: string[]
+    /** The same for pictures, which is another question. */
+    ai_pictures_accepted: string[]
     run_in_background: boolean
   }
   active_provider: ProviderName

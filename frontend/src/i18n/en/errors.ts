@@ -275,6 +275,20 @@ const errors: Record<keyof typeof nl, string> = {
     'This picture is no longer there. Choose another one.',
   'error.picture_source_missing':
     'This source of pictures cannot be used now. Look in Settings, Videos from a prompt.',
+  'error.unsupported_example':
+    'This kind of file does not work as an example. Choose a video, a picture, or a text.',
+  'error.unreadable_picture':
+    'This picture cannot be read. Choose another one.',
+  'error.picture_too_large':
+    'This picture is too large. Choose one of at most 40 MB and 50 million pixels.',
+  'error.no_picture':
+    'There is only sound in here. Choose a video with a picture.',
+  'error.unreadable_text':
+    'This text cannot be read. Save it as plain text and try again.',
+  'error.link_no_preview':
+    'This page shows nothing the app can use. Make a screenshot and paste it here.',
+  'error.too_many_saved':
+    'There is no room left. You can save at most 200.',
 }
 
 export default errors

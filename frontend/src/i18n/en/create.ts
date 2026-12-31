@@ -177,9 +177,12 @@ const create: Record<keyof typeof nl, string> = {
   'create.inspiration.choose': 'Choose files',
   'create.inspiration.files': 'Video, pictures, and text',
   'create.inspiration.drop': 'Let go to use as an example',
-  'create.inspiration.reading': 'The app is looking at this…',
+  'create.inspiration.reading':
+    'The app is looking at this. With an AI on your own computer this can take a few minutes.',
   'create.inspiration.limited':
-    'Only the title and the pictures were used, not the video itself. With a screenshot the app sees more.',
+    'Only the preview picture of this page was used. With a screenshot the app sees more.',
+  'create.inspiration.youtube':
+    'YouTube does not allow the app to look at this video. Play it below, make a screenshot, and paste it here. A recording of your own works too.',
   'create.inspiration.remove_name': 'Remove {name}',
   'create.inspiration.ai.title': 'May an AI see your examples?',
   'create.inspiration.ai.text':

@@ -171,11 +171,19 @@ test('makes a look from an example, which the user can change and use again', as
   await page.getByText('Inspiratie').click()
   await page.getByPlaceholder(/^Plak een link/).fill('youtu.be/abcdefghijk')
   await page.keyboard.press('Enter')
-  await expect(page.getByText('De app bekijkt dit…')).toBeVisible()
+  await expect(page.getByText(/^De app bekijkt dit/)).toBeVisible()
   expect(sent('POST /create/inspiration')).toEqual([{ url: 'https://youtu.be/abcdefghijk' }])
   expect(sent('POST /create')).toEqual([])
-  fake.inspirations[0]!.status = 'ready'
-  await expect(page.getByText(/niet de video zelf. Met een schermafbeelding/)).toBeVisible()
+  // Of a video by somebody else there is only the player, so no look is made of it.
+  Object.assign(fake.inspirations[0]!, { status: 'ready', embed_url: '/media/fake/player.html' })
+  await expect(page.getByText(/^YouTube staat niet toe dat de app deze video bekijkt/)).toBeVisible()
+  await expect(page.getByTitle(/^YouTube-speler/)).toBeVisible()
+  expect(sent('POST /create/look')).toEqual([])
+  page.once('dialog', (dialog) => void dialog.accept('/a/schermafbeelding.png'))
+  await page.getByRole('button', { name: 'Bestanden kiezen' }).click()
+  await expect.poll(() => fake.inspirations.length).toBe(2)
+  Object.assign(fake.inspirations[1]!, { status: 'ready', thumbnails: ['/media/fake/1.svg'] })
+  await expect.poll(() => sent('POST /create/look')).toEqual([{ inspirations: ['inspiration-2'] }])
 
   const card = page.getByRole('region', { name: 'Stijl' })
   await expect(card).toContainText('avond · vol actie · hindernisbaan · dorp of stad')
@@ -197,7 +205,7 @@ test('makes a look from an example, which the user can change and use again', as
       options: {
         look: { ...look, light: 'night' },
         characters: [{ ...character, head: 'hood' }],
-        inspirations: ['inspiration-1'],
+        inspirations: ['inspiration-1', 'inspiration-2'],
       },
     },
   ])
