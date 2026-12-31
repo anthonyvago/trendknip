@@ -14,6 +14,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib/build_common.sh"
 [ "$(uname -s)/$(uname -m)" = "Darwin/arm64" ] || fail "This script only runs on a Mac with Apple Silicon."
 
 ENTITLEMENTS="$ROOT/src-tauri/entitlements.plist"
+# The app itself also gets the microphone, unlike Python and the other programs in it.
+APP_ENTITLEMENTS="$ROOT/src-tauri/entitlements.app.plist"
 IDENTITY="${APPLE_SIGNING_IDENTITY:--}"
 
 use_notary=no
@@ -48,7 +50,7 @@ sign_app() {
   [ -s "$list" ] || fail "No programs found in the app; is the runtime missing?"
   while IFS= read -r -d '' path; do sign --entitlements "$ENTITLEMENTS" "$path"; done <"$list"
 
-  sign --entitlements "$ENTITLEMENTS" "$1"
+  sign --entitlements "$APP_ENTITLEMENTS" "$1"
   codesign --verify --deep --strict "$1"
 }
 
@@ -92,6 +94,9 @@ mkdir -p "$app/Contents/Resources/resources"
 # cp also turns hard links into separate files. In the update archive those would
 # become links, which the updater cannot unpack.
 cp -R "$ROOT"/src-tauri/resources/{python,backend,ffmpeg,licenses} "$app/Contents/Resources/resources/"
+
+# What macOS says when it asks for the microphone, in the languages of the app.
+cp -R "$ROOT"/src-tauri/macos/{en,nl}.lproj "$app/Contents/Resources/"
 
 step "Signing the app ($([ "$IDENTITY" = "-" ] && echo ad-hoc || echo Developer ID))"
 sign_app "$app"

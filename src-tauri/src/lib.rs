@@ -11,7 +11,7 @@ mod update_test;
 mod updates;
 
 use backend::{Backend, Status};
-use tauri::webview::NewWindowResponse;
+use tauri::webview::{NewWindowResponse, PermissionKind, PermissionResponse};
 use tauri::{AppHandle, Manager, RunEvent, State, Url, WebviewWindowBuilder};
 
 #[tauri::command]
@@ -79,6 +79,20 @@ fn may_navigate(url: &Url, dev_server: Option<&Url>) -> bool {
     is_interface(url, dev_server) || (!cfg!(windows) && is_player_frame(url))
 }
 
+/// What a page may use of the computer. The user can record their own voice for a clip, and
+/// macOS and Windows still ask the user themselves or follow the privacy settings there.
+/// The player of YouTube cannot: its frames are not given the microphone.
+fn permission(kind: PermissionKind) -> PermissionResponse {
+    match kind {
+        PermissionKind::Microphone => PermissionResponse::Allow,
+        PermissionKind::Camera
+        | PermissionKind::DisplayCapture
+        | PermissionKind::Geolocation
+        | PermissionKind::Notifications => PermissionResponse::Deny,
+        _ => PermissionResponse::Default,
+    }
+}
+
 /// The window from tauri.conf.json. Nothing can replace the interface in it. Links in the
 /// YouTube player ask for a new window; those open in the browser of the user, and
 /// nothing else does.
@@ -87,6 +101,7 @@ fn create_main_window(app: &AppHandle) -> tauri::Result<()> {
     let dev_server = config.build.dev_url.clone().filter(|_| tauri::is_dev());
     WebviewWindowBuilder::from_config(app, &config.app.windows[0])?
         .on_navigation(move |url| may_navigate(url, dev_server.as_ref()))
+        .on_permission_request(|_webview, kind| permission(kind))
         .on_new_window(|url, _features| {
             if is_youtube(&url) {
                 if let Err(error) = tauri_plugin_opener::open_url(&url, None::<&str>) {
@@ -217,6 +232,22 @@ mod tests {
             "ms-settings:x",
         ] {
             assert_eq!(opened(address), None, "{address}");
+        }
+    }
+
+    #[test]
+    fn a_page_only_gets_the_microphone() {
+        assert_eq!(
+            permission(PermissionKind::Microphone),
+            PermissionResponse::Allow
+        );
+        for kind in [
+            PermissionKind::Camera,
+            PermissionKind::DisplayCapture,
+            PermissionKind::Geolocation,
+            PermissionKind::Notifications,
+        ] {
+            assert_eq!(permission(kind), PermissionResponse::Deny, "{kind:?}");
         }
     }
 

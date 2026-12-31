@@ -31,6 +31,7 @@ from .migrations import (
     pauses,
     publish,
     rights,
+    voice,
 )
 
 log = logging.getLogger(__name__)
@@ -49,6 +50,7 @@ MIGRATIONS: list[str] = [
     links.SQL,
     pauses.SQL,
     branding.SQL,
+    voice.SQL,
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)

@@ -8,6 +8,7 @@ import {
 
 import { request } from './client'
 import type { PauseStrength, Ratio } from './settings'
+import type { Voice } from './voice'
 
 export type { Ratio } from './settings'
 
@@ -43,6 +44,9 @@ export interface Clip {
   /** Null follows the settings. */
   logo: boolean | null
   title_card: TitleCard
+  voice: Voice
+  /** A suggestion for the first words. Not every clip has one. */
+  opening_text?: string
   word_edits: Record<string, string>
   /** Which pauses are cut out of the clip. */
   pauses: PauseStrength
@@ -155,6 +159,7 @@ export type ClipEdits = Pick<
   | 'framing'
   | 'logo'
   | 'title_card'
+  | 'voice'
   | 'word_edits'
   | 'pauses'
   | 'kept_pauses'

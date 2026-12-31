@@ -152,6 +152,24 @@ class TitleCardModel(BaseModel):
     text: str | None = Field(default=None, max_length=300)
 
 
+class VoicePartModel(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    recording: str = Field(max_length=32)
+    place: models.VoicePlace
+    #: Always that of the recording, whatever a client sends.
+    duration_s: float = 0
+    at_s: float = Field(default=0, ge=0)
+    word_edits: dict[int, Annotated[str, Field(max_length=200)]] = {}
+
+
+class VoiceModel(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    parts: list[VoicePartModel] = Field(max_length=20)
+    script: str | None = Field(default=None, max_length=2000)
+
+
 class ClipOut(BaseModel):
     id: str
     job_id: str
@@ -173,6 +191,7 @@ class ClipOut(BaseModel):
     framing: FramingModel
     logo: bool | None
     title_card: TitleCardModel
+    voice: VoiceModel
     word_edits: dict[int, str]
     pauses: models.PauseMode
     kept_pauses: list[int]
@@ -203,6 +222,7 @@ class ClipOut(BaseModel):
             framing=FramingModel.model_validate(edit.framing),
             logo=edit.logo,
             title_card=TitleCardModel.model_validate(edit.title_card),
+            voice=VoiceModel.model_validate(edit.voice),
             word_edits=edit.word_edits,
             pauses=edit.pauses,
             kept_pauses=edit.kept_pauses,
@@ -232,6 +252,7 @@ class ClipPatchIn(BaseModel):
     framing: FramingModel | None = None
     logo: bool | None = None
     title_card: TitleCardModel | None = None
+    voice: VoiceModel | None = None
     word_edits: dict[int, Annotated[str, Field(max_length=200)]] | None = None
     pauses: models.PauseMode | None = None
     kept_pauses: list[int] | None = None

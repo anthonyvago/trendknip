@@ -231,7 +231,7 @@ Drag the handles at the ends of the clip, below the video. Or click a word in th
 
 ### Opening and folding the choices
 
-On the right, below the transcript, are **Captions**, **Pauses**, **Logo and title**, and **Frame**. Click a name to open or fold it. When it is folded you see what you chose. The app remembers which ones you opened.
+On the right, below the transcript, are **Captions**, **Your own voice**, **Pauses**, **Logo and title**, and **Frame**. Click a name to open or fold it. When it is folded you see what you chose. The app remembers which ones you opened.
 
 ### Correcting a mistake in the captions
 
@@ -263,6 +263,29 @@ The preview can hitch for a moment at a pause; the exported clip does not. To do
 Under **Logo and title** you turn **Logo in this clip** on or off. Without a logo you see **Add a logo** there.
 
 For a title at the top of the picture, choose **First 4 seconds** or **Whole clip**. The title of the clip is shown, unless you type another text. The title and the logo never cover the captions.
+
+### Saying something yourself
+
+Your own voice makes a clip more than a copy of someone else's video. Under **Your own voice** you choose where you speak:
+
+- **Before the clip**: an introduction. The first picture of the clip stands still while you speak.
+- **Over the clip**: a comment. It starts where the preview stands, so first go to the right place. The sound of the clip goes down while you speak.
+
+1. Type what you want to say under **Text to read out**. You can also leave this empty.
+2. Click **Record**. The first time, a Mac asks whether TrendKnip can use the microphone. Allow it.
+3. Read your text. You see that the microphone is on, and how loud you speak.
+4. Click **Stop and keep**. The app writes down what you said, for the captions. This can take a moment.
+
+Then click **Listen** to hear it in the clip. Not happy? Click **Record again**. Click a word below the recording to correct it. You move a comment by dragging its block below the video, or with **Move to here**.
+
+No microphone, or do you have a recording already? Click **Choose an audio file**. A recording can be at most 2 minutes.
+
+Only record yourself, or someone who agreed to it. Some places, such as Illinois and the EU, have strict rules for this.
+
+The app does not hear the microphone?
+
+- On a Mac: open "System Settings", "Privacy & Security", "Microphone", and turn on TrendKnip.
+- On Windows: open "Settings", "Privacy & security", "Microphone", and turn on "Let desktop apps access your microphone".
 
 ### Framing someone better
 

@@ -41,6 +41,9 @@ LICENSE_FILES = (
     "rust-crates.txt",
     "rust-standard-library.html",
 )
+#: Why macOS lets the app record the user's voice.
+MICROPHONE_REASON = "NSMicrophoneUsageDescription"
+MICROPHONE_RIGHT = "com.apple.security.device.audio-input"
 
 
 class SmokeFailure(Exception):
@@ -193,6 +196,18 @@ class MacOS(Platform):
     def verify(self) -> None:
         super().verify()
         run("codesign", "--verify", "--deep", "--strict", self.folder)
+        # Without both, macOS closes the app or refuses when the user wants to record.
+        contents = self.folder / "Contents"
+        reason = plistlib.loads((contents / "Info.plist").read_bytes()).get(MICROPHONE_REASON)
+        check(reason, f"The app has no {MICROPHONE_REASON}.")
+        for language in ("en", "nl"):
+            translated = contents / f"Resources/{language}.lproj/InfoPlist.strings"
+            check(
+                MICROPHONE_REASON in translated.read_text(encoding="utf-8"),
+                f"{translated} does not say why the app needs the microphone.",
+            )
+        rights = run("codesign", "--display", "--entitlements", "-", "--xml", self.folder)
+        check(MICROPHONE_RIGHT in rights, f"The app is signed without {MICROPHONE_RIGHT}.")
 
 
 class Windows(Platform):

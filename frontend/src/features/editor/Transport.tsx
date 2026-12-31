@@ -4,7 +4,7 @@ import { formatDuration } from '../../app/format'
 import { useI18n } from '../../i18n'
 import { Icon } from './icons'
 import { usePlayback, type Playback } from './playback'
-import { lengthOf, toClip, type Timeline } from './clipTime'
+import { lengthOf, type Timeline } from './clipTime'
 
 const VOLUME_KEY = 'trendknip.volume'
 
@@ -13,18 +13,10 @@ function storedVolume(): number {
   return stored >= 0 && stored <= 1 ? stored : 1
 }
 
-export function Transport({
-  playback,
-  timeline,
-}: {
-  playback: Playback
-  timeline: Timeline
-}) {
+export function Transport({ playback, timeline }: { playback: Playback; timeline: Timeline }) {
   const { t } = useI18n()
   const playing = usePlayback(playback, (state) => state.playing)
-  const elapsed = usePlayback(playback, ({ time }) =>
-    formatDuration(Math.floor(toClip(timeline, time))),
-  )
+  const elapsed = usePlayback(playback, ({ clipTime }) => formatDuration(Math.floor(clipTime)))
   const [volume, setVolume] = useState(storedVolume)
   const [muted, setMuted] = useState(false)
   const silent = muted || volume === 0

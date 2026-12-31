@@ -198,6 +198,19 @@ const errors: Record<keyof typeof nl, string> = {
     'This file is too large. Choose a PNG of at most 10 MB and 25 million pixels.',
   'error.logo_damaged':
     'This PNG is damaged or incomplete. Save your logo again and try once more.',
+  'error.microphone_denied':
+    'TrendKnip may not use the microphone. Allow it in the privacy settings of your computer, under Microphone. You can also choose an audio file.',
+  'error.microphone_missing': 'The app finds no microphone. Connect one, or choose an audio file.',
+  'error.microphone_busy':
+    'The microphone does not work. Another program may be using it. Close that and try again, or choose an audio file.',
+  'error.microphone_failed': 'Recording does not work on this computer. Choose an audio file.',
+  'error.voice_too_long': 'This is too long. A recording or audio file can be at most 2 minutes.',
+  'error.voice_silent':
+    'There is nothing to hear in this sound. Check that you use the right microphone.',
+  'error.voice_missing':
+    'A recording of your voice is gone. Remove it from the clip or record it again.',
+  'error.voice_words_failed': 'Writing down what you said did not work.',
+  'error.voice_stopped': 'This stopped because the app closed. Record it again.',
 }
 
 export default errors

@@ -292,7 +292,7 @@ trendknip/
 Closing the window, **Quit** in the system tray, and Cmd+Q on a Mac all follow the same rule:
 
 - Nothing is running: the app closes at once.
-- An analysis, export, model download, update of yt-dlp, or post is running: the app says what is running and what happens to it, and offers **Keep working in the background**, **Close anyway** and **Cancel**. An analysis resumes by itself at the next start. An export stops, and the user has to start it again.
+- An analysis, export, model download, update of yt-dlp, or post is running, or a recording of the user is being written down: the app says what is running and what happens to it, and offers **Keep working in the background**, **Close anyway** and **Cancel**. An analysis resumes by itself at the next start. An export stops, and the user has to start it again.
 - **Keep working in the background** hides the window and shows the icon in the system tray. The app closes by itself once the work is done, unless the user opened the window again. If the backend stops for good before that, the window comes back with the error.
 - With "Stay active in the background" on, closing the window only hides it, without a question. Quitting from the tray does ask.
 - The shell gives the interface 5 seconds to react. If the interface or the backend does not answer, the app closes anyway, so nobody gets stuck.
@@ -503,6 +503,7 @@ Steps: prepare, transcribe, highlights, framing, captions, ready. Every step sho
 - Captions: correct text per word, choose style and position
 - Pauses: leave them, remove the long ones, or remove all, see 8.4
 - Logo and title: on or off per clip, see 8.5
+- The user's own voice: an introduction before the clip and comments over it, see 8.6
 - Undo and redo, with automatic saving
 - The sections for captions, pauses, logo and title, and frame fold. A folded section shows what is chosen, and the app remembers which ones the user opened. At first captions and frame are open, and in a low window all are folded, so everything stays in view.
 
@@ -587,6 +588,34 @@ One mapping from the time of the source to the time of the clip is used for ever
 - Neither ever covers a caption of the clip. They move above or below the captions, and a logo gets smaller or is left out if there is no room.
 
 The preview in the app and the export follow one set of rules, described in `docs/API.md`. Tests compare pictures of both in all three shapes. A change to the logo or the title makes an earlier export outdated. Theme and style files do not contain them.
+
+### 8.6 Your own voice
+
+Since 1 October 2026 YouTube gives less distribution to channels that mainly upload videos of others again without significant changes. Own commentary counts as a contribution; templates and technical edits do not [41]. The app therefore lets the user speak in a clip, and promises no result.
+
+| Kind | Where | Sound of the clip |
+|---|---|---|
+| Introduction, at most one | Before the clip. The first picture of the clip stands still meanwhile, so the clip gets longer | Starts after it |
+| Comment, up to twenty | Over the clip, from a moment of the video | 18 dB softer while it lasts, going down and up in 0.25 seconds `[inference]` |
+
+- **Recording:** the user reads a text of their own from the screen. It starts with the opening the analysis suggested, if there is one. For a comment, the clip plays along without sound. Listening, recording again, moving, and removing are possible afterwards, and all of them can be undone.
+- **An audio file** always works too, also without a microphone or without permission.
+- **What is kept:** the app makes its own copy, brings it to −14 LUFS, and cuts the silence off both ends. At most 2 minutes per recording. A recording in which nothing can be heard is refused.
+- **Captions:** the same speech recognition as for the video writes down what is said, on this computer. Words can be corrected. During a comment only the comment has captions, and a caption never holds words of both. If the recognition fails, the voice stays, without captions, and the user can try again.
+- **Places:** a comment is tied to its moment of the video, so removed pauses and trimming move it along. It starts earlier when the clip would end before the comment does. Comments follow each other when they would overlap. A comment whose moment is no longer in the clip is not heard, and comes back when it is.
+- **One length for everything:** captions, `.srt`, the title of the first 4 seconds, the logo, the check of the disk, and the length on the screen all count the introduction. The loudness is measured over the whole.
+- **The preview** follows the same rules, tested with the same examples. It plays the clip as loud as the video is, where the export first brings it to the chosen loudness. So the voice can be louder or softer next to the clip than in the export.
+- **Earlier exports** stay up to date, until something of the voice in the clip changes.
+
+**Microphone**
+
+- The page records, with `getUserMedia` and `MediaRecorder` of the webview. This needs no extra library, and the systems guard it: `tauri://localhost` (macOS) and `http://tauri.localhost` (Windows) count as safe pages [42]. The shell gives the page the microphone and refuses the camera, the screen, and the location. The YouTube player does not get the microphone.
+- macOS asks the user once, with the reason in Dutch or English. That needs `NSMicrophoneUsageDescription`, and with the hardened runtime also the entitlement `com.apple.security.device.audio-input`. Only the app itself gets that one, not Python and the other programs in it. Without a Developer ID macOS can ask again after every update, because it does not recognise the app `[inference]`.
+- Windows does not ask. There the user can block all desktop apps in the privacy settings. The app then says where.
+- The microphone is on from **Record** until **Stop and keep** or **Cancel**. Meanwhile there is a frame with a warning colour, a text, the time, and a level meter. Choosing another clip, folding the section, or leaving the screen turns it off and forgets the sound.
+- One sentence at the button says to record only yourself or someone who agreed, and that the recording stays on this computer.
+
+**Storage:** in the work folder of the project, so recordings go away together with the project. One that no clip uses is removed at the next start, once it is a day old. Until then undo can bring it back.
 
 ---
 
@@ -936,6 +965,14 @@ ALTER TABLE clip_edits ADD COLUMN title_card_json TEXT NOT NULL  -- {"show": "ne
 
 The logo is a file in the folder `logo` of the data folder.
 
+```sql
+-- clip_edits, see 8.6
+ALTER TABLE clip_edits ADD COLUMN voice_json TEXT NOT NULL  -- {"parts": [{"recording", "place": "before"|"over",
+  DEFAULT '{"parts": [], "script": null}';                  --   "duration_s", "at_s", "word_edits"}], "script"}
+```
+
+A recording is a sound file with a JSON file of its words, in the folder `voice` of the analysis in the work folder.
+
 The user's themes and caption styles are JSON files in the data folder, so that they are easy to share.
 
 ### 12.2 Internal API
@@ -999,6 +1036,7 @@ A website in the user's browser can try to reach the local server. Therefore:
 - Before the first use of an AI service the app states that transcript text goes there, and names the server. Consent counts for that server only: another address asks again, also in the user's own network. Only a server on the computer itself needs no notice. Above every button that starts an analysis it says which method is used, whether text leaves the computer, and whether that costs money. The app does not estimate the amount.
 - "Delete all YouTube data" also removes channel names from projects. Deleted data also leaves the write-ahead log and the backups. A backup that cannot be cleaned is deleted.
 - "Delete all YouTube data" deletes the feed, the cache, saved and hidden videos and followed channels. The user's own topics and projects stay. After that, the feed only fills again at the next synchronisation.
+- Recordings of the user's own voice stay on the computer, see 8.6. They only leave it as part of an exported clip.
 - For videos of recognisable people the app reminds the user that consent may be needed.
 
 ### 13.4 Quality goals `[inference]`
@@ -1141,3 +1179,5 @@ Consulted on 30 December 2026, unless stated otherwise. A few pages came from an
 38. Microsoft Support: [Smart App Control, frequently asked questions](https://support.microsoft.com/en-us/windows/smart-app-control-frequently-asked-questions-285ea03d-fa88-4d56-882e-6698afdb7003)
 39. Microsoft: [permissions for the local network in WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/release-notes/sdk/1-0-4392-prerelease) and the [announcement](https://github.com/MicrosoftEdge/WebView2Announcements/issues/126)
 40. Google: [Universal Video Ad Safe Zones](https://services.google.com/fh/files/helpcenter/ytadsafezones.pdf), consulted on 31 December 2026
+41. YouTube: [prioritizing original content on Shorts](https://support.google.com/youtube/blog/470890423/prioritizing-original-content-on-shorts), 1 October 2026
+42. WebKit: [which pages count as secure](https://github.com/WebKit/WebKit/blob/main/Source/WebCore/page/SecurityOrigin.cpp), Tauri: [`on_permission_request`](https://docs.rs/tauri/2.13.1/tauri/webview/struct.WebviewWindowBuilder.html#method.on_permission_request), consulted on 31 December 2026

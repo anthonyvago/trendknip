@@ -18,6 +18,9 @@ imports = ThreadPoolExecutor(max_workers=2, thread_name_prefix="import")
 #: Automatic framing, which does one clip at a time anyway.
 framing = ThreadPoolExecutor(max_workers=1, thread_name_prefix="framing")
 
+#: Keeping recordings of the user's voice, one at a time: the speech model takes memory.
+voices = ThreadPoolExecutor(max_workers=1, thread_name_prefix="voice")
+
 
 async def run_in[**P, T](
     pool: ThreadPoolExecutor, work: Callable[P, T], *args: P.args, **kwargs: P.kwargs

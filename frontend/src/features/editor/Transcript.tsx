@@ -246,7 +246,8 @@ function edgesInside({ words, range }: ParagraphProps): string {
   return `${clamp(range.start_word)} ${clamp(range.end_word)}`
 }
 
-function WordInput({
+/** One word that is being corrected. `step` is where Tab wants to go. */
+export function WordInput({
   text,
   onFinish,
 }: {

@@ -1,0 +1,55 @@
+{
+  "place": [
+    {
+      "name": "an introduction and a comment",
+      "timeline": { "start_s": 10, "end_s": 30, "cuts": [] },
+      "parts": [["over", 15, 2], ["before", 0, 4]],
+      "duration_s": 24,
+      "placed": [[1, 0, 4], [0, 9, 11]]
+    },
+    {
+      "name": "a removed pause moves a comment",
+      "timeline": { "start_s": 10, "end_s": 30, "cuts": [[12, 14]] },
+      "parts": [["over", 15, 2], ["over", 13, 1]],
+      "duration_s": 18,
+      "placed": [[1, 2, 3], [0, 3, 5]]
+    },
+    {
+      "name": "comments never talk through each other",
+      "timeline": { "start_s": 0, "end_s": 20, "cuts": [] },
+      "parts": [["over", 6, 3], ["over", 5, 3]],
+      "duration_s": 20,
+      "placed": [[1, 5, 8], [0, 8, 11]]
+    },
+    {
+      "name": "a comment near the end starts earlier",
+      "timeline": { "start_s": 0, "end_s": 20, "cuts": [] },
+      "parts": [["over", 19, 5]],
+      "duration_s": 20,
+      "placed": [[0, 15, 20]]
+    },
+    {
+      "name": "longer than the clip: cut at the end, never into the introduction",
+      "timeline": { "start_s": 0, "end_s": 6, "cuts": [] },
+      "parts": [["before", 0, 3], ["over", 1, 10], ["over", 2, 1]],
+      "duration_s": 9,
+      "placed": [[0, 0, 3], [1, 3, 9]]
+    },
+    {
+      "name": "outside the clip",
+      "timeline": { "start_s": 10, "end_s": 20, "cuts": [] },
+      "parts": [["over", 9.9, 2], ["over", 20, 2]],
+      "duration_s": 10,
+      "placed": []
+    }
+  ],
+  "gain": {
+    "comments": [[4, 6], [6.2, 8]],
+    "at": [[0, 1], [3.75, 1], [3.875, 0.563], [4, 0.126], [5, 0.126], [6.1, 0.4756], [7, 0.126], [8.125, 0.563], [8.25, 1], [9, 1]]
+  },
+  "captions": {
+    "words": [["one", 3, 3.4], ["two", 3.5, 4.2], ["three", 4.3, 4.6], ["four", 5.7, 6.5], ["five", 6.6, 7]],
+    "voice": { "start_s": 4, "end_s": 6, "words": [["mine", 0.1, 0.5], ["too", 1.7, 2.4], ["late", 2.1, 2.5]] },
+    "result": [["one", 3, 3.4], ["two", 3.5, 4], ["mine", 4.1, 4.5], ["too", 5.7, 6], ["four", 6, 6.5], ["five", 6.6, 7]]
+  }
+}

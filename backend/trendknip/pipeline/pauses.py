@@ -18,7 +18,7 @@ from threading import Lock
 
 from .. import files
 from ..db.models import Clip, ClipEdit
-from . import quiet
+from . import quiet, voice
 from .editing import transcript_file
 from .timeline import Cut, Timeline
 from .transcript import Transcript, Word
@@ -125,4 +125,5 @@ def removed_from(clip: Clip, edit: ClipEdit) -> list[Pause]:
 
 
 def timeline_of(clip: Clip, edit: ClipEdit) -> Timeline:
-    return Timeline(clip.start_s, clip.end_s, removed_from(clip, edit))
+    intro_s = voice.intro_length(edit.voice.parts)
+    return Timeline(clip.start_s, clip.end_s, removed_from(clip, edit), intro_s)

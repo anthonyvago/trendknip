@@ -218,6 +218,44 @@ class TitleCard:
     text: str | None = None
 
 
+VoicePlace = Literal["before", "over"]
+
+
+@dataclass(frozen=True)
+class VoicePart:
+    """A recording of the user's own voice in a clip."""
+
+    #: Id of the recording, see ``trendknip.recordings``.
+    recording: str
+    #: An introduction comes before the clip, a comment over it.
+    place: VoicePlace
+    #: Length of the recording.
+    duration_s: float
+    #: For a comment: where it starts, in the time of the source.
+    at_s: float = 0.0
+    #: Corrected text per word of the recording. An empty text leaves the word out.
+    word_edits: dict[int, str] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class Voice:
+    parts: list[VoicePart] = field(default_factory=list)
+    #: What the user wants to read out. None shows the opening the analysis suggested.
+    script: str | None = None
+
+    @classmethod
+    def from_json(cls, text: str) -> Voice:
+        data = json.loads(text)
+        return cls(
+            [
+                VoicePart(**{**part, "word_edits": {int(i): t for i, t in edits.items()}})
+                for part in data["parts"]
+                for edits in [part["word_edits"]]
+            ],
+            data["script"],
+        )
+
+
 @dataclass
 class ClipEdit:
     clip_id: str
@@ -236,6 +274,7 @@ class ClipEdit:
     #: None follows the settings.
     logo: bool | None = None
     title_card: TitleCard = field(default_factory=TitleCard)
+    voice: Voice = field(default_factory=Voice)
     updated_at: str = field(default_factory=utcnow)
 
     @classmethod
@@ -252,6 +291,7 @@ class ClipEdit:
             kept_pauses=json.loads(row["kept_pauses_json"]),
             logo=None if row["logo"] is None else bool(row["logo"]),
             title_card=TitleCard(**json.loads(row["title_card_json"])),
+            voice=Voice.from_json(row["voice_json"]),
             updated_at=row["updated_at"],
         )
 
