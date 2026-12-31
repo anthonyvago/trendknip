@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -10,6 +11,7 @@ import pytest
 from helpers import add_feed_video, make_client
 
 from trendknip import app, config, paths, retention, rights
+from trendknip import app as app_module
 from trendknip.db import connection, feed_store, rights_store, store
 from trendknip.db.models import Clip, Export, Job, Source, new_id
 
@@ -252,3 +254,11 @@ def test_forgets_a_choice_whose_analysis_never_started() -> None:
     assert store.get_source(old.id) is None
     assert store.get_source(recent.id) is not None
     assert store.get_source(analysed.id) is not None
+
+
+def test_runs_every_day_too(monkeypatch: pytest.MonkeyPatch) -> None:
+    ran = threading.Event()
+    monkeypatch.setattr(app_module, "CLEAN_UP_EVERY_S", 0.05)
+    with make_client():
+        monkeypatch.setattr(app_module, "clean_up", ran.set)
+        assert ran.wait(5)

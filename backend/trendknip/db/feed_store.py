@@ -292,14 +292,15 @@ def cleanup(now: datetime) -> None:
         before = conn.total_changes
         conn.execute(f"DELETE FROM feed_videos AS v WHERE NOT {fresh}", limits)  # noqa: S608
         conn.execute(
-            f"UPDATE feed_hidden_channels AS v SET channel_title = NULL WHERE NOT {fresh}",  # noqa: S608
+            f"UPDATE feed_hidden_channels AS v SET channel_title = NULL"  # noqa: S608
+            f" WHERE channel_title IS NOT NULL AND NOT {fresh}",  # noqa: S608
             limits,
         )
         # A channel name comes from YouTube. The ID stays: it is the user's choice.
         conn.execute(
             """
             UPDATE feed_sources SET label = json_extract(params_json, '$.channel_id')
-            WHERE kind = 'channel'
+            WHERE kind = 'channel' AND label <> json_extract(params_json, '$.channel_id')
               AND coalesce(last_synced_at, created_at) NOT BETWEEN :expired AND :impossible
             """,
             limits,

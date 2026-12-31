@@ -17,7 +17,7 @@ from ..db import rights_store, store
 from ..db.models import Job, new_id
 from ..jobs.events import FINAL_EVENTS, broker
 from ..jobs.queue import queue
-from ..pipeline.reuse import copy_transcript
+from ..pipeline.reuse import copy_transcript, forget_transcript, same_speech_settings
 from ..providers import ProviderError, build_provider, needs_notice
 from ..security import Security
 from .clips import list_clips_for_job
@@ -207,7 +207,11 @@ async def retry_job(job_id: str, request: Request) -> JobOut:
 
     def requeue() -> None:
         settings = None if job.clip_count else _settings_to_start()
+        new = settings.model_dump(mode="json") if settings else None
         with job_start(job.source_id):
+            before = store.get_job(job_id)
+            if new and before and not same_speech_settings(before.settings, new):
+                forget_transcript(job_id)
             store.update_job(
                 job_id,
                 status="queued",
@@ -216,7 +220,7 @@ async def retry_job(job_id: str, request: Request) -> JobOut:
                 finished_at=None,
                 crashes=0,
                 provider=settings.active_provider if settings else None,
-                settings=settings.model_dump(mode="json") if settings else None,
+                settings=new,
             )
 
     await asyncio.to_thread(requeue)

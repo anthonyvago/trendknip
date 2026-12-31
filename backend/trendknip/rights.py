@@ -59,6 +59,9 @@ def choose(
     None leaves a text as it was, as long as the basis stays the same.
     """
     video = feed_store.get_video(source.video_id) if source.video_id else None
+    if video and video.license != CREATIVE_COMMONS and source.file_state == "present":
+        # The licence at the moment of the download counts, also when it changed since.
+        video = None
     rights = _checked(basis, note, attribution, video, rights_store.get(source.id))
     rights_store.save(source.id, rights)
     return rights

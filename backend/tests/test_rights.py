@@ -206,6 +206,23 @@ class TestStart:
         choose(client, "permission", note="Mail")
         assert self.start(client, source_id).status_code == 201
 
+    def test_with_the_file_there_a_changed_licence_keeps_the_choice(
+        self, client: TestClient
+    ) -> None:
+        add_feed_video(VIDEO, license="creativeCommon")
+        source = choose(client, "creative_commons").json()
+        stored = store.get_source(source["id"])
+        store.update_source(replace(stored, file_state="present"))
+        with connection() as conn:
+            conn.execute("UPDATE feed_videos SET license = 'youtube'")
+
+        again = client.put(
+            f"/api/sources/{source['id']}/rights", json={"basis": "creative_commons"}
+        )
+
+        assert again.status_code == 200
+        assert again.json()["rights"]["attribution"] == source["rights"]["attribution"]
+
     def test_the_licence_counts_when_the_feed_forgot_the_video(self, client: TestClient) -> None:
         enable_youtube_import()
         add_feed_video(VIDEO, license="creativeCommon")
@@ -216,7 +233,12 @@ class TestStart:
         assert self.start(client, source_id).status_code == 201
 
     @pytest.mark.parametrize("duration_s", [3 * 3600 + 1, 10_500])
-    def test_large_video_needs_confirmation_once(self, client: TestClient, duration_s: int) -> None:
+    def test_large_video_needs_confirmation_once(
+        self, client: TestClient, duration_s: int, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(
+            rights.shutil, "disk_usage", lambda _: type("Usage", (), {"free": 10**12})()
+        )
         enable_youtube_import()
         add_feed_video(VIDEO, duration_s=duration_s)
         source_id = choose(client).json()["id"]

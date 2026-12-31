@@ -455,6 +455,32 @@ class TestRetry:
         assert job["error"] is None
         assert job["provider"] == "quick"
 
+    def test_a_retry_listens_again_in_another_language(
+        self, client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        ollama = {"model": "some:7b", "base_url": "http://127.0.0.1:9"}
+        client.put(
+            "/api/settings", json={"active_provider": "ollama", "providers": {"ollama": ollama}}
+        )
+        failed = finish(client, add_source(tmp_path))
+        assert failed["error_code"] == "ai_unreachable"
+        client.put(
+            "/api/settings", json={"active_provider": "quick", "whisper": {"language": "en"}}
+        )
+        monkeypatch.setattr(transcribe, "transcribe", raising(JobError("no_speech", "again")))
+        client.post(f"/api/jobs/{failed['id']}/retry")
+        job = wait_for(client, failed["id"], "done", "failed")
+        assert job["error_code"] == "no_speech"
+
+    def test_a_damaged_transcript_is_not_taken_over(
+        self, client: TestClient, tmp_path: Path
+    ) -> None:
+        source = add_source(tmp_path)
+        first = finish(client, source)
+        file = paths.job_work_dir(first["id"]) / "transcript.json"
+        file.write_bytes(bytes(file.stat().st_size))
+        assert finish(client, source)["status"] == "done"
+
     def test_with_clips_the_settings_stay(self, idle_client: TestClient, tmp_path: Path) -> None:
         source = add_source(tmp_path)
         settings = Settings(active_provider="ollama").model_dump(mode="json")

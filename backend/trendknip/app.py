@@ -38,6 +38,19 @@ log = logging.getLogger(__name__)
 ENV_NO_WORKER = "TRENDKNIP_NO_WORKER"
 
 
+#: In the background the app can run for weeks.
+CLEAN_UP_EVERY_S = 24 * 3600
+
+
+async def _clean_up_daily() -> None:
+    while True:
+        await asyncio.sleep(CLEAN_UP_EVERY_S)
+        try:
+            await asyncio.to_thread(clean_up)
+        except Exception:
+            log.exception("The daily clean-up failed.")
+
+
 @contextlib.asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     paths.ensure_layout()
@@ -61,10 +74,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         if app.state.start_jobs:
             await queue.start()
 
+    daily = asyncio.create_task(_clean_up_daily())
     log.info("TrendKnip backend %s ready.", __version__)
     try:
         yield
     finally:
+        daily.cancel()
         await feed_service.stop()
         await asyncio.to_thread(exports.stop)
         await asyncio.to_thread(previews.stop)

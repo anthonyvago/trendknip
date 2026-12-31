@@ -46,6 +46,10 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 const pick = (clip: Clip, fields: Edits): Edits =>
   Object.fromEntries(Object.keys(fields).map((key) => [key, clip[key as keyof ClipEdits]]))
 
+/** Only an export gives a clip the status `exported`. Undo goes back to what the user chose. */
+const choosable = (edits: Edits): Edits =>
+  edits.status === 'exported' ? { ...edits, status: 'kept' } : edits
+
 /** A clip with every change, saved or not. */
 export function withEdits(state: EditState, clip: Clip): Clip {
   const { [clip.id]: sending } = state.sending
@@ -84,7 +88,7 @@ export function edit(
     same(Object.keys(last.after), Object.keys(after))
   const step: Step = {
     clipId,
-    before: extendsLast ? last.before : before,
+    before: extendsLast ? last.before : choosable(before),
     after,
     at: now,
     continuous,

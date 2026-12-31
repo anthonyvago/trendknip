@@ -17,7 +17,6 @@ from pathlib import Path
 from .. import paths
 from ..db.models import new_id
 from ..errors import describe, is_disk_full
-from ..jobs.previews import PREVIEW_NAME, THUMBNAIL_NAME
 from ..pipeline import ffmpeg
 from .base import ImportFailed, ProgressFn
 
@@ -149,7 +148,6 @@ def _clone(original: Path, target: Path) -> bool:
 
 def _install(staged: Path, folder: Path) -> Path:
     folder.mkdir(parents=True, exist_ok=True)
-    # Whatever belonged to an earlier file of this source.
-    for old in (*folder.glob("source.*"), folder / PREVIEW_NAME, folder / THUMBNAIL_NAME):
+    for old in folder.glob("source.*"):
         old.unlink(missing_ok=True)
     return staged.replace(folder / staged.name)
