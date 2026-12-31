@@ -70,8 +70,11 @@ class WhisperSettings(BaseModel):
     compute_type: str = ""
     #: ISO 639-1 code, or empty for auto-detection.
     language: str = ""
-    #: Use an NVIDIA card, or the graphics chip of a Mac where that proves to be better.
+    #: Use an NVIDIA card when there is one.
     use_gpu: bool = True
+    #: Let the graphics chip of a Mac do it where a trial shows that is better. Off, because
+    #: that part of CTranslate2 is experimental and stops with an error now and then.
+    use_apple_gpu: bool = False
 
 
 class ClipSettings(BaseModel):
@@ -85,6 +88,8 @@ class ClipSettings(BaseModel):
 class ExportSettings(BaseModel):
     ratio: Literal["9:16", "1:1", "16:9"] = "9:16"
     caption_style: str = "bold_pop"
+    #: Which pauses new clips lose: none, those above a second, or all.
+    pauses: Literal["keep", "long", "all"] = "keep"
     #: Integrated loudness target in LUFS. -14 is the de-facto platform standard.
     loudness_lufs: float = Field(default=-14.0, ge=-30, le=-8)
     #: Use h264_nvenc when the hardware supports it. Falls back to libx264.
@@ -108,6 +113,25 @@ class GeneralSettings(BaseModel):
     #: :func:`trendknip.addresses.origin` writes them.
     ai_notice_accepted: list[str] = Field(default_factory=list)
     run_in_background: bool = False
+
+
+class LogoFile(BaseModel):
+    """The copy that ``trendknip.logo`` keeps. Only that module changes it."""
+
+    id: str = Field(pattern=r"^[0-9a-f]{32}$")
+    width: int = Field(ge=1)
+    height: int = Field(ge=1)
+
+
+class BrandingSettings(BaseModel):
+    logo: LogoFile | None = None
+    #: For clips where the user did not choose.
+    logo_default: bool = True
+    #: Longest side, and distance to the free area, as fractions of the short side of the clip.
+    logo_size: float = Field(default=0.18, ge=0.05, le=0.5)
+    logo_margin: float = Field(default=0.02, ge=0, le=0.15)
+    logo_corner: Literal["top-left", "top-right", "bottom-left", "bottom-right"] = "top-left"
+    logo_opacity: float = Field(default=0.9, ge=0.1, le=1)
 
 
 class DiscoverSettings(BaseModel):
@@ -161,6 +185,7 @@ class Settings(BaseModel):
     whisper: WhisperSettings = Field(default_factory=WhisperSettings)
     clips: ClipSettings = Field(default_factory=ClipSettings)
     export: ExportSettings = Field(default_factory=ExportSettings)
+    branding: BrandingSettings = Field(default_factory=BrandingSettings)
     discover: DiscoverSettings = Field(default_factory=DiscoverSettings)
     imports: ImportSettings = Field(default_factory=ImportSettings)
     publish: PublishSettings = Field(default_factory=PublishSettings)

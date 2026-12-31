@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { request } from './client'
 import { checkYoutubeKey, refreshDiscover } from './discover'
 
+export type PauseStrength = 'keep' | 'long' | 'all'
 export type Ratio = '9:16' | '1:1' | '16:9'
 export type ProviderName = 'quick' | 'anthropic' | 'openai' | 'gemini' | 'ollama'
 export type SecretName = 'anthropic' | 'openai' | 'gemini' | 'youtube_api_key' | 'postiz_api_key'
@@ -18,7 +19,7 @@ export interface Settings {
   }
   active_provider: ProviderName
   providers: Record<string, { model: string; base_url: string | null }>
-  whisper: { model: string; language: string; use_gpu: boolean; compute_type: string }
+  whisper: { model: string; language: string; use_gpu: boolean; use_apple_gpu: boolean; compute_type: string }
   clips: {
     min_duration_s: number
     max_duration_s: number
@@ -28,12 +29,22 @@ export interface Settings {
   export: {
     ratio: Ratio
     caption_style: string
+    pauses: PauseStrength
     loudness_lufs: number
     prefer_hardware_encoder: boolean
     crf: number
     write_srt: boolean
     directory: string | null
     filename_pattern: string
+  }
+  branding: {
+    /** Read only: only a new file changes it. */
+    logo: { id: string; width: number; height: number } | null
+    logo_default: boolean
+    logo_size: number
+    logo_margin: number
+    logo_corner: 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right'
+    logo_opacity: number
   }
   discover: {
     region: string

@@ -6,6 +6,7 @@ import { useStyleName } from '../customise/useStyleName'
 import { CaptionOverlay } from './captions/CaptionOverlay'
 import { Choice } from './Choice'
 import { EMPTY_PICTURE } from './Player'
+import { Section } from './Section'
 
 /** Shows the lower part of a narrow frame, so the letters are large enough to judge. */
 const SAMPLE_FRAME = { width: 400, height: 1920 }
@@ -51,13 +52,16 @@ export function CaptionSettings({
 }) {
   const { t } = useI18n()
   const styleName = useStyleName()
-  const shown = position ?? styles.find((style) => style.id === styleId)?.position ?? 0
+  const current = styles.find((style) => style.id === styleId)
+  const shown = position ?? current?.position ?? 0
 
   return (
-    <section className="grid gap-3 border-t border-line px-4 py-3" aria-labelledby="captions-title">
-      <h2 id="captions-title" className="text-sm font-semibold">
-        {t('editor.captions')}
-      </h2>
+    <Section
+      name="captions"
+      title={t('editor.captions')}
+      summary={current ? styleName(current) : ''}
+      startsOpen
+    >
       <Choice
         label={t('editor.captions.style')}
         className="grid-cols-2 xl:grid-cols-4"
@@ -92,6 +96,6 @@ export function CaptionSettings({
           {t('editor.captions.reset')}
         </button>
       </div>
-    </section>
+    </Section>
   )
 }

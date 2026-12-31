@@ -7,7 +7,7 @@ import {
 } from '@tanstack/react-query'
 
 import { request } from './client'
-import type { Ratio } from './settings'
+import type { PauseStrength, Ratio } from './settings'
 
 export type { Ratio } from './settings'
 
@@ -26,6 +26,7 @@ export interface Clip {
   rank: number
   start_s: number
   end_s: number
+  /** Of the exported clip, so without the pauses that are cut out. */
   duration_s: number
   start_word: number
   end_word: number
@@ -39,8 +40,21 @@ export interface Clip {
   caption_position: number | null
   ratio: Ratio
   framing: Framing
+  /** Null follows the settings. */
+  logo: boolean | null
+  title_card: TitleCard
   word_edits: Record<string, string>
+  /** Which pauses are cut out of the clip. */
+  pauses: PauseStrength
+  /** Pauses that stay after all, by the index of the word after each. */
+  kept_pauses: number[]
   exports: Export[]
+}
+
+export interface TitleCard {
+  show: 'never' | 'start' | 'always'
+  /** Null shows the title of the clip. */
+  text: string | null
 }
 
 export interface TranscriptWord {
@@ -49,6 +63,15 @@ export interface TranscriptWord {
   original: string
   start: number
   end: number
+}
+
+/** A part of the video that can be cut out. The breath around it is already left out. */
+export interface Pause {
+  /** Index of the word after it. */
+  word: number
+  start_s: number
+  end_s: number
+  long: boolean
 }
 
 export interface CropSegment {
@@ -90,6 +113,8 @@ export interface ExportTask {
   job_id: string
   /** Part of sending a post, not started by the user. */
   for_post: boolean
+  /** The same for exports that were started together. */
+  batch: string | null
   status: 'queued' | 'running' | 'done' | 'failed' | 'cancelled'
   progress: number
   error_code: string | null
@@ -128,7 +153,11 @@ export type ClipEdits = Pick<
   | 'caption_position'
   | 'ratio'
   | 'framing'
+  | 'logo'
+  | 'title_card'
   | 'word_edits'
+  | 'pauses'
+  | 'kept_pauses'
 >
 
 /** Seconds of transcript around a clip, so it can be made longer. */
@@ -191,6 +220,14 @@ export const useClipWords = ({ id, start_word, end_word }: SavedRange) =>
     placeholderData: (previous, query) => (query?.queryKey[1] === id ? previous : undefined),
   })
 
+/** Every pause in the video, whatever the clip, so trimming needs no new list. */
+export const usePauses = (jobId: string) =>
+  useQuery({
+    queryKey: ['pauses', jobId],
+    queryFn: () => request<Pause[]>('GET', `/api/jobs/${jobId}/pauses`),
+    staleTime: Infinity,
+  })
+
 export interface PlacedCropPath {
   path: CropPath
   /** The path counts from the start of the clip at the time it was made. */
@@ -235,6 +272,53 @@ export function useExportClip() {
   return useMutation({
     mutationFn: (clipId: string) => request<ExportTask>('POST', `/api/clips/${clipId}/export`),
     onSuccess: () => queries.invalidateQueries({ queryKey: TASKS }),
+  })
+}
+
+/** Every approved clip of a project that has no matching file yet. */
+export function useExportApproved() {
+  const queries = useQueryClient()
+  return useMutation({
+    mutationFn: (jobId: string) =>
+      request<{ tasks: ExportTask[]; skipped: number }>('POST', `/api/jobs/${jobId}/export`),
+    onSuccess: () => queries.invalidateQueries({ queryKey: TASKS }),
+  })
+}
+
+export function useCancelBatch() {
+  const queries = useQueryClient()
+  return useMutation({
+    mutationFn: (batch: string) => request<unknown>('POST', `/api/exports/batches/${batch}/cancel`),
+    onSuccess: () => queries.invalidateQueries({ queryKey: TASKS }),
+  })
+}
+
+export const isApproved = ({ status }: Clip) => status === 'kept' || status === 'exported'
+
+/** Only the latest export counts, as everywhere in the editor. */
+export const hasCurrentFile = ({ exports: [latest] }: Clip) =>
+  Boolean(latest?.exists && latest.is_current)
+
+/** Exports that were started together, the oldest first. */
+export function batchesOf(tasks: readonly ExportTask[]) {
+  const groups = new Map<string, ExportTask[]>()
+  for (const task of tasks) {
+    if (task.batch) groups.set(task.batch, [...(groups.get(task.batch) ?? []), task])
+  }
+  return [...groups].map(([id, own]) => {
+    const ended = own.filter((task) => !isRendering(task))
+    const progress = own.reduce((sum, task) => sum + (isRendering(task) ? task.progress : 1), 0)
+    return {
+      id,
+      projectId: own[0]!.job_id,
+      tasks: own,
+      active: ended.length < own.length,
+      done: own.filter(({ status }) => status === 'done'),
+      failed: own.filter(({ status }) => status === 'failed'),
+      /** Which one is being worked on, counted from 1. */
+      number: Math.min(ended.length + 1, own.length),
+      progress: progress / own.length,
+    }
   })
 }
 

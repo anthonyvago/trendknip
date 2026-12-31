@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import errno
+import math
 import os
+from fractions import Fraction
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -24,6 +26,7 @@ from trendknip.config import ExportSettings
 from trendknip.pipeline import captions, encoders, export, ffmpeg, prepare
 from trendknip.pipeline.framing import RATIOS
 from trendknip.pipeline.reframe.croppath import CropKeyframe, CropPath, CropSegment, centre_crop
+from trendknip.pipeline.timeline import Cut, Timeline
 from trendknip.pipeline.transcript import Word
 
 pytestmark = pytest.mark.slow
@@ -88,12 +91,14 @@ def shot(start_s: float, end_s: float, x: float, *, fit: bool = False) -> CropSe
 
 def render(source: Path, folder: Path, **changes) -> Path:
     settings = changes.pop("settings", SOFTWARE)
+    timeline = Timeline(
+        changes.pop("start_s", 2.0), changes.pop("end_s", 5.0), changes.pop("cuts", ())
+    )
     options = {
         "source": source,
         "directory": folder,
         "name": "clip",
-        "start_s": 2.0,
-        "end_s": 5.0,
+        "timeline": timeline,
         "crop_path": centred((640, 360), 3.0, changes.get("ratio", "9:16")),
         "words": [],
         "style": captions.get_style("bold_pop"),
@@ -602,6 +607,151 @@ class TestSync:
         self.check(
             render(late, tmp_path, start_s=3.31, end_s=8.31, crop_path=centred((640, 360), 5.0))
         )
+
+
+class TestWithoutPauses:
+    """A marked moment right before and right after every cut, seen and heard."""
+
+    START, END = 1.013, 13.0
+    CUTS = (Cut(2.107, 3.219), Cut(5.02, 5.41), Cut(6.5, 9.731), Cut(11.203, 11.9))
+    #: In the source: some inside a cut, which must be gone.
+    MARKS = (1.7, 1.98, 2.6, 3.27, 4.9, 5.46, 6.3, 8.0, 9.8, 11.05, 11.5, 11.95)
+
+    @property
+    def timeline(self) -> Timeline:
+        return Timeline(self.START, self.END, self.CUTS)
+
+    def make(self, folder: Path, rate: str = "60") -> Path:
+        lit = "+".join(f"between(t,{mark},{mark + 0.09})" for mark in self.MARKS)
+        path = folder / "marked.mkv"
+        run_ffmpeg(
+            *("-f", "lavfi", "-i", f"color=black:s=640x360:r={rate}:d=14"),
+            *("-f", "lavfi", "-i", "sine=frequency=1000:d=14:samples_per_frame=48"),
+            *("-vf", f"drawbox=color=white:t=fill:enable='{lit}'", "-pix_fmt", "yuv420p"),
+            *("-af", f"volume='{lit}':eval=frame", "-g", "200", "-c:a", "pcm_s16le", str(path)),
+        )
+        return path
+
+    def check(self, result: Path, rate: str = "60") -> None:
+        assert ffmpeg.probe(result).duration_s == pytest.approx(self.timeline.duration_s, abs=0.05)
+        pictures, beeps = TestSync().measure(result)
+        kept = [m for m in self.MARKS if not any(c.start_s <= m < c.end_s for c in self.CUTS)]
+        assert len(pictures) == len(beeps) == len(kept)
+        fps = float(Fraction(rate))
+        for mark, picture, beep in zip(kept, pictures, beeps, strict=True):
+            # The source itself can only show a mark from its next frame on.
+            late = math.ceil(mark * fps - 1e-6) / fps - mark
+            assert abs(beep - self.timeline.to_clip(mark)) <= 0.010
+            assert abs(picture - self.timeline.to_clip(mark + late)) <= 0.030
+            assert abs(picture - beep - late) <= 0.040
+
+    def render(self, video: Path, folder: Path, **changes) -> Path:
+        options = {
+            "start_s": self.START,
+            "end_s": self.END,
+            "cuts": self.CUTS,
+            "crop_path": centred((640, 360), self.END - self.START),
+            **changes,
+        }
+        return render(video, folder, **options)
+
+    @pytest.mark.parametrize("rate", ["60", "30", "24000/1001"])
+    def test_picture_and_sound_at_every_cut(self, tmp_path: Path, rate: str) -> None:
+        self.check(self.render(self.make(tmp_path, rate), tmp_path), rate)
+
+    def test_a_variable_frame_rate(self, tmp_path: Path) -> None:
+        # Only the frames where something changes, plus one in seven.
+        video = tmp_path / "in.mkv"
+        changes = "+".join(f"between(t,{m - 0.01},{m + 0.11})" for m in self.MARKS)
+        run_ffmpeg(
+            *("-i", str(self.make(tmp_path)), "-vf", f"select='{changes}+not(mod(n,7))'"),
+            *("-fps_mode", "vfr", "-c:a", "copy", str(video)),
+        )
+
+        self.check(self.render(video, tmp_path))
+
+    def test_the_frame_after_a_cut_is_not_an_old_one(self, tmp_path: Path) -> None:
+        """One picture every two seconds: red, then blue. Blue starts inside the cut."""
+        video = tmp_path / "slides.mkv"
+        run_ffmpeg(
+            *("-f", "lavfi", "-i", "color=red:s=640x360:r=0.5:d=4,setsar=1"),
+            *("-f", "lavfi", "-i", "color=blue:s=640x360:r=0.5:d=4,setsar=1"),
+            *("-f", "lavfi", "-i", "sine=duration=8"),
+            *("-filter_complex", "[0][1]concat=n=2,format=yuv420p[v]", "-map", "[v]"),
+            *("-map", "2:a", "-c:v", "libx264", str(video)),
+        )
+
+        result = render(
+            video,
+            tmp_path,
+            start_s=1,
+            end_s=7,
+            cuts=(Cut(3, 5),),
+            crop_path=centred((640, 360), 6.0),
+        )
+
+        assert [int(frame_at(result, t)[960, 540].argmax()) for t in (1.9, 2.05, 3.5)] == [0, 2, 2]
+
+    def test_the_crop_jumps_with_the_picture(self, halves: Path, tmp_path: Path) -> None:
+        """The window pans during the cut: before it all red, right after it all blue."""
+        keyframes = [CropKeyframe(t, x, 0) for t, x in ((0, 0), (1, 0), (2, 400), (3, 400))]
+        path = CropPath(640, 360, [CropSegment(0, 3, 202, 360, keyframes)])
+
+        result = render(
+            halves, tmp_path, start_s=0, end_s=3, cuts=(Cut(0.95, 2.05),), crop_path=path
+        )
+
+        for t in np.arange(0.02, 1.88, 1 / 30):
+            row = frame_at(result, float(t))[960, 30:1050].argmax(axis=1)
+            assert len(set(row)) == 1, f"a pan is visible at {t}"
+            if abs(t - 0.95) > 1 / 30:
+                assert row[0] == (0 if t < 0.95 else 2)
+
+    def test_captions_follow(self, grey: Path, tmp_path: Path) -> None:
+        settings = SOFTWARE.model_copy(update={"write_srt": True})
+        result = render(
+            grey,
+            tmp_path,
+            start_s=0,
+            end_s=4,
+            cuts=(Cut(0.7, 2.4),),
+            words=[Word("Een", 0.2, 0.5), Word("twee.", 2.5, 2.9), Word("Drie", 3.4, 3.8)],
+            crop_path=centred((640, 360), 4.0),
+            settings=settings,
+        )
+
+        shown = [bool(TestCaptions().rows(result, t).size) for t in (0.1, 0.3, 0.75, 1.1, 1.4, 1.8)]
+        assert shown == [False, True, True, True, False, True]
+        assert "00:00:00,200 --> 00:00:01,200\nEen twee." in result.with_suffix(".srt").read_text()
+
+    def test_loudness_is_that_of_what_remains(self, tmp_path: Path) -> None:
+        video = make_video(
+            tmp_path / "in.mp4",
+            size="320x180",
+            duration_s=10,
+            sound="anoisesrc=a=0.2,volume='if(between(t,3,7),0,1)':eval=frame",
+        )
+
+        result = render(
+            video,
+            tmp_path,
+            start_s=0,
+            end_s=10,
+            cuts=(Cut(3.2, 6.9),),
+            crop_path=centred((320, 180), 10.0),
+        )
+
+        assert loudness_of(result) == pytest.approx(-14, abs=1.0)
+        assert ffmpeg.probe(result).duration_s == pytest.approx(6.3, abs=0.05)
+
+    def test_sound_without_a_picture(self, tmp_path: Path) -> None:
+        podcast = make_audio(tmp_path / "podcast.mp3")
+
+        result = render(
+            podcast, tmp_path, start_s=0, end_s=5, cuts=(Cut(1, 3),), crop_path=CropPath(0, 0)
+        )
+
+        assert ffmpeg.probe(result).duration_s == pytest.approx(3, abs=0.05)
 
 
 class TestFailures:

@@ -187,7 +187,7 @@ def try_out(audio: Path, model: Path, language: str) -> str:
         )
     except Exception as error:
         return f"failed: {error}"
-    return f"{trial}. {'Passed' if trial and trial.passed else 'Not passed'}."
+    return f"{trial}. Outcome: {trial.outcome if trial else 'too little speech'}."
 
 
 def _chip() -> str:

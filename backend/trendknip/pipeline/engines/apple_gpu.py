@@ -1,8 +1,9 @@
 """faster-whisper on the graphics chip of a Mac with Apple Silicon.
 
-This part of CTranslate2 is new and still called experimental by its makers, and how much
-it helps differs per computer. So it has to prove itself first: the first long recording
-starts with a trial, in which the processor and the chip both transcribe the same minute.
+Only for who turns it on (``use_apple_gpu``). This part of CTranslate2 is new and still
+called experimental by its makers, and how much it helps differs per computer and model. So
+it has to prove itself first: the first long recording starts with a trial, in which the
+processor and the chip both transcribe the same minute.
 The chip is only used when it is clearly faster and hears the same words at the same times.
 The answer is remembered per model, version, and computer.
 """
@@ -23,10 +24,10 @@ import time
 import wave
 import zlib
 from collections.abc import Callable, Iterator
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from importlib.metadata import version
 from pathlib import Path
-from typing import IO, Any
+from typing import IO, Any, Literal, get_args
 
 import numpy as np
 
@@ -42,6 +43,10 @@ log = logging.getLogger(__name__)
 WORKER = Path(__file__).with_name("apple_gpu_worker.py")
 POLL_S = 0.2
 RATE = 16_000
+
+#: Passes the trial, but stops with an error later in a recording (CTranslate2 4.9.5,
+#: measured with scripts/measure_speech.py).
+BROKEN = {"large-v3-turbo"}
 
 #: A trial takes time as well, so not for a recording that is done quickly anyway.
 MIN_RECORDING_S = 300
@@ -82,7 +87,7 @@ class AppleGpuEngine:
                 raise
             except Exception as exc:
                 log.warning("The graphics chip failed (%s); using the processor.", describe(exc))
-                _remember(model.name, False)
+                _remember(model.name, Answer("failed"))
         return FasterWhisperEngine().transcribe(
             audio, model, settings, on_progress=on_progress, cancelled=cancelled
         )
@@ -94,9 +99,9 @@ class AppleGpuEngine:
         settings: WhisperSettings,
         cancelled: Callable[[], bool],
     ) -> bool:
-        known = _remembered(model.name)
+        known = answer(model.name)
         if known is not None:
-            return known
+            return known.outcome == "chip"
         samples = faster_whisper.load_audio(audio)
         if len(samples) < MIN_RECORDING_S * RATE:
             return False
@@ -106,18 +111,27 @@ class AppleGpuEngine:
             raise
         except Exception as exc:
             log.warning("The trial of the graphics chip failed: %s", describe(exc))
-            _remember(model.name, False)
+            _remember(model.name, Answer("failed"))
             return False
         if trial is None:
             return False
         log.info("Trial of the graphics chip: %s", trial)
-        _remember(model.name, trial.passed)
-        return trial.passed
+        _remember(model.name, Answer(trial.outcome, trial.gain))
+        return trial.outcome == "chip"
 
 
 # --------------------------------------------------------------------------
 # The trial
 # --------------------------------------------------------------------------
+
+#: Use the chip, or why not: hardly faster, other words or times, or an error.
+Outcome = Literal["chip", "slower", "different", "failed"]
+
+
+@dataclass(frozen=True)
+class Answer:
+    outcome: Outcome
+    gain: float | None = None
 
 
 @dataclass(frozen=True)
@@ -128,13 +142,15 @@ class Trial:
     p95_s: float
 
     @property
-    def passed(self) -> bool:
-        return (
-            self.gain >= MIN_GAIN
-            and self.same_words >= MIN_SAME_WORDS
+    def outcome(self) -> Outcome:
+        if self.gain < MIN_GAIN:
+            return "slower"
+        same = (
+            self.same_words >= MIN_SAME_WORDS
             and self.median_s <= MAX_MEDIAN_S
             and self.p95_s <= MAX_P95_S
         )
+        return "chip" if same else "different"
 
     def __str__(self) -> str:
         return (
@@ -241,7 +257,7 @@ def _key(model: str) -> str:
     return f"{model}, {libraries}, macOS {platform.mac_ver()[0]}, {system.gpu().name}"
 
 
-def _read() -> dict[str, bool]:
+def _read() -> dict[str, Any]:
     try:
         known = json.loads(_file().read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -249,17 +265,23 @@ def _read() -> dict[str, bool]:
     return known if isinstance(known, dict) else {}
 
 
-def _remembered(model: str) -> bool | None:
-    answer = _read().get(_key(model))
-    return answer if isinstance(answer, bool) else None
+def answer(model: str) -> Answer | None:
+    """How the chip does with a model on this computer. None before the trial."""
+    if model in BROKEN:
+        return Answer("failed")
+    try:
+        found = Answer(**_read()[_key(model)])
+    except (KeyError, TypeError):
+        return None
+    return found if found.outcome in get_args(Outcome) else None
 
 
-def _remember(model: str, better: bool) -> None:
+def _remember(model: str, found: Answer) -> None:
     # Only for this version of macOS and the libraries: an older answer is of no use.
     about = _key("")
     known = {key: value for key, value in _read().items() if key.endswith(about)}
     try:
-        files.write_text(_file(), json.dumps({**known, _key(model): better}, indent=2))
+        files.write_text(_file(), json.dumps({**known, _key(model): asdict(found)}, indent=2))
     except OSError as exc:
         log.warning("Could not store the trial: %s", describe(exc))
 

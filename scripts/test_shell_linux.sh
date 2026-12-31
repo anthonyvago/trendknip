@@ -4,6 +4,7 @@
 #
 #   (cd backend && uv sync --frozen) && (cd src-tauri && cargo build)
 #   scripts/test_shell_linux.sh [program]
+#   scripts/test_shell_linux.sh --close program   # asking before the app closes
 #
 # Needs: xvfb openbox wmctrl dbus. Linux itself is not a supported platform.
 set -euo pipefail
@@ -11,6 +12,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 if [ "${1:-}" = --update ]; then # from test_update.sh
   test=("$ROOT/scripts/update_test.py" "${@:2}")
+elif [ "${1:-}" = --close ]; then # with a program from test_update.sh
+  test=("$ROOT/scripts/tests/close_linux.py" "$2")
 else
   PROGRAM="${1:-$ROOT/src-tauri/target/debug/trendknip}"
   [ -x "$PROGRAM" ] || { echo "ERROR: $PROGRAM does not exist; run cargo build." >&2; exit 1; }

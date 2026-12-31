@@ -170,7 +170,7 @@ class TestExpressions:
     def test_a_still_shot_is_a_constant(self) -> None:
         path = crop_path(crop_segment(0, 5, (0, 657, 0)))
 
-        assert croppath.position_expression(path, "x") == "657.00"
+        assert croppath.position_expression(path, "x") == "657.0000"
 
     def test_follows_the_keyframes(self) -> None:
         path = crop_path(crop_segment(0, 4, (0, 100, 0), (2, 300, 0), (4, 200, 0)))

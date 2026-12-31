@@ -12,6 +12,7 @@ import shutil
 import time
 from collections.abc import Iterator
 from dataclasses import dataclass
+from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Any
 
@@ -179,6 +180,68 @@ def test_a_clip_can_be_edited_and_exported(result: Result, tmp_path: Path) -> No
     assert (info.width, info.height) == (1080, 1920)
     start, end = result.transcript.time_range(first, last)
     assert end - start - 0.01 <= info.duration_s <= end - start + 1
+
+
+def test_pauses_disappear_and_no_word_does(cached_models: Path, tmp_path: Path) -> None:
+    """A speaker who thinks for a while between sentences."""
+    sentences = [
+        "Why do most people stop learning after school?",
+        "Nobody tells you the real reason.",
+        "It takes twenty minutes a day, and ninety percent of people never start.",
+        "I tried it for thirty days, and the result was surprising.",
+    ]
+    parts = []
+    for number, (sentence, pause) in enumerate(zip(sentences, (1.6, 2.5, 0.9, 0.5), strict=True)):
+        part = tmp_path / f"{number}.wav"
+        say(sentence, part)
+        parts += ["-i", str(part)]
+        parts += ["-f", "lavfi", "-t", str(pause), "-i", "anullsrc=r=22050:cl=mono"]
+    joined = "".join(f"[{number}:a]" for number in range(8))
+    video = tmp_path / "video.mp4"
+    ffmpeg.run(
+        [
+            *parts,
+            *("-f", "lavfi", "-i", "testsrc=s=640x360:r=25"),
+            *("-filter_complex", f"{joined}concat=n=8:v=0:a=1[a]"),
+            *("-map", "8:v", "-map", "[a]", "-shortest", "-pix_fmt", "yuv420p", str(video)),
+        ]
+    )
+
+    home = tmp_path / "home"
+    shutil.copytree(cached_models, home / "models")
+    settings = {
+        "whisper": {"model": "tiny"},
+        "clips": {"min_duration_s": 10, "max_duration_s": 40, "max_clips": 1},
+        "export": {"pauses": "all", "directory": str(tmp_path / "out")},
+    }
+    with Backend(home) as backend:
+        backend.api("PUT", "/settings", json=settings)
+        job_id = backend.analyse(backend.upload(video))
+        assert backend.wait_for(job_id, "done", "failed")["status"] == "done"
+        (clip,) = backend.api("GET", f"/jobs/{job_id}/clips")
+        pauses = backend.api("GET", f"/jobs/{job_id}/pauses")
+        task = backend.api("POST", f"/clips/{clip['id']}/export")
+        while task["status"] in ("queued", "running"):
+            time.sleep(0.2)
+            (task,) = backend.api("GET", "/exports/tasks")
+        exported = Path(task["export"]["path"])
+        # Listen to the result.
+        again = backend.analyse(backend.upload(exported))
+        assert backend.wait_for(again, "done", "failed")
+
+    assert sum(pause["long"] for pause in pauses) >= 2
+    removed = sum(pause["end_s"] - pause["start_s"] for pause in pauses)
+    assert removed > 3
+    assert clip["duration_s"] == pytest.approx(clip["end_s"] - clip["start_s"] - removed)
+    assert ffmpeg.probe(exported).duration_s == pytest.approx(clip["duration_s"], abs=0.05)
+
+    before, after = (home / "work" / job / "transcript.json" for job in (job_id, again))
+    said, heard = ([w.text.lower() for w in Transcript.load(f).words] for f in (before, after))
+    # The small model does not hear every word the same way twice.
+    assert abs(len(said) - len(heard)) <= 2
+    assert SequenceMatcher(None, said, heard).ratio() > 0.85
+    silences = json.loads(after.with_name("silences.json").read_text(encoding="utf-8"))
+    assert all(silence["end"] - silence["start"] < 0.5 for silence in silences)
 
 
 def test_the_log_has_no_speech_or_titles(result: Result) -> None:

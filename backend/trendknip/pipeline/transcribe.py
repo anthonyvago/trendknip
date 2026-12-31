@@ -64,7 +64,7 @@ def transcribe(
 
 def _engine(settings: WhisperSettings) -> TranscriptionEngine:
     # A compute type is a choice for the processor or an NVIDIA card.
-    if system.gpu().accel == "mps" and settings.use_gpu and not settings.compute_type:
+    if system.gpu().accel == "mps" and settings.use_apple_gpu and not settings.compute_type:
         return AppleGpuEngine()
     return FasterWhisperEngine()
 

@@ -44,14 +44,19 @@ export class EditorStore {
     this.saveLater(SAVE_DELAY_MS)
   }
 
+  setStatus = (clipIds: readonly string[], status: 'kept' | 'discarded') => {
+    this.set(edits.setStatus(this.state, clipIds, status, this.now()))
+    this.saveLater(SAVE_DELAY_MS)
+  }
+
   undo = () => this.travel(edits.undo(this.state))
   redo = () => this.travel(edits.redo(this.state))
 
-  private travel(result: ReturnType<typeof edits.undo>): string | null {
+  private travel(result: ReturnType<typeof edits.undo>): string[] | null {
     if (!result) return null
     this.set(result.state)
     this.saveLater(SAVE_DELAY_MS)
-    return result.clipId
+    return result.clipIds
   }
 
   private saveLater(delay: number) {

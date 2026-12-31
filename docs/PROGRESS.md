@@ -150,6 +150,29 @@ Updated with every phase. The build plan is in [SPECIFICATION.md, chapter 14](..
 
 **Not tested:** a real YouTube link, most other websites, and a real release with the key of the owner.
 
+## After version 0.1: better clips, and more at once
+
+Branch `claude/all-features`. It brings together the branches for removing pauses, the logo and title, and several clips at once.
+
+**Done**
+
+- **Pauses:** removing long pauses or all pauses from a clip, with exceptions, and a default for new clips. Preview, captions, `.srt`, framing, loudness, and length all follow the shorter clip.
+- **Logo:** an own PNG in every clip, with size, corner, opacity, and distance to the edge. It stays out of the areas where Shorts, Reels, and TikTok put their buttons, and can be switched per clip.
+- **Title:** at the top of the picture, for the first 4 seconds or the whole clip, in the look of the captions. Neither the logo nor the title ever covers a caption.
+- **Several clips at once:** approving or rejecting a selection as one step to undo, and exporting all approved clips with one progress bar, one cancel button, and a summary. Only clips that changed are exported again.
+- **Editor:** the choices on the right fold, so they fit in a small window.
+- **Closing:** a question before the app closes while something is running, with going on in the background
+
+**Tested on Linux:** picture and sound at every join in rendered files, a spoken video that is transcribed again after the export, pictures of the preview against the export, damaged and hostile logo files, and all of it together in one project (`batch.spec.ts`).
+
+**Not tested:** the new parts by hand on macOS and Windows, such as how smoothly the preview jumps over a pause, Cmd+Q, and quitting from the icon. Nobody has judged with real recordings whether the chosen lengths of pauses sound natural, or looked at a clip inside the apps of TikTok, Instagram, and YouTube. See 2.13 to 2.18 and 6.10 in the [test plan](TESTPLAN.md).
+
+## After version 0.1: speech on the graphics chip of a Mac
+
+**Done:** an experimental option, off by default, that first tries out on your own Mac whether the graphics chip is faster and as good. Numbers are in [chapter 7.3](../SPECIFICATION.md#73-transcription).
+
+**Not tested:** a real Mac. GitHub only has a virtual graphics chip, on which the chip was slower.
+
 ## What the owner has to do
 
 **Now**
@@ -160,6 +183,8 @@ Updated with every phase. The build plan is in [SPECIFICATION.md, chapter 14](..
 
 - [ ] Go through all of the [test plan](TESTPLAN.md) on both computers. It includes these points, which need your accounts or your judgement:
   - process a Dutch video of your own, and judge the transcript, the clips, and the framing
+  - remove the pauses from a clip of your own, and judge whether it sounds natural
+  - set your logo, export all approved clips of a project, and look at one on your phone
   - make a YouTube key, watch for a few days whether the feed updates itself, and try the player
   - fetch a YouTube video of your own, or use **Choose file** if YouTube refuses
   - connect a Postiz account, send a draft, and then post something only you can see. Check the price of Postiz first.

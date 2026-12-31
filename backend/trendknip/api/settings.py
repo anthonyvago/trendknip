@@ -99,6 +99,8 @@ def _changed(current: config.Settings, payload: dict[str, Any]) -> config.Settin
     except ValidationError as exc:
         fields = [".".join(str(part) for part in error["loc"]) for error in exc.errors()]
         raise api_error(422, "invalid_settings", "Invalid settings.", fields=fields) from exc
+    # Only a new file changes the logo, see trendknip/logo.py.
+    settings.branding.logo = current.branding.logo
     _check_addresses(current, settings)
     if settings.clips.min_duration_s >= settings.clips.max_duration_s:
         raise api_error(

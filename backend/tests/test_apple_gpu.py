@@ -124,10 +124,15 @@ class TestChoice:
         assert mac.transcribe() == ["trial", "processor"]
         assert mac.transcribe() == ["processor"]
 
+    def test_a_model_that_is_known_to_fail_is_left_out(self, mac: Mac) -> None:
+        assert mac.transcribe("large-v3-turbo") == ["processor"]
+
     def test_a_damaged_file_with_answers_is_ignored(self, mac: Mac, trendknip_home: Path) -> None:
         mac.transcribe()
-        (trendknip_home / "speech_trials.json").write_text("[")
-        assert mac.transcribe() == ["trial", "chip"]
+        file = trendknip_home / "speech_trials.json"
+        for damaged in ("[", "[]", file.read_text().replace("outcome", "other")):
+            file.write_text(damaged)
+            assert mac.transcribe() == ["trial", "chip"]
 
 
 class TestFailure:
@@ -161,34 +166,34 @@ class TestJudge:
     def test_the_same_and_faster(self) -> None:
         trial = judge(heard(WORDS), heard([w.upper() + "," for w in WORDS]), gain=2)
         assert trial == Trial(gain=2, same_words=1.0, median_s=0.0, p95_s=0.0)
-        assert trial.passed
+        assert trial.outcome == "chip"
 
     @pytest.mark.parametrize(
-        ("chip", "gain"),
+        ("chip", "gain", "outcome"),
         [
-            (heard(WORDS), 1.1),
-            (heard(WORDS, late=0.2), 2),
-            (heard(WORDS[:90]), 2),
-            (heard(WORDS + ["more"] * 30), 2),
-            (heard([]), 2),
+            (heard(WORDS), 1.1, "slower"),
+            (heard(WORDS, late=0.2), 2, "different"),
+            (heard(WORDS[:90]), 2, "different"),
+            (heard(WORDS + ["more"] * 30), 2, "different"),
+            (heard([]), 2, "different"),
         ],
         ids=["hardly faster", "late", "missing words", "extra words", "nothing"],
     )
-    def test_not_better(self, chip: Transcript, gain: float) -> None:
-        assert not judge(heard(WORDS), chip, gain=gain).passed
+    def test_not_better(self, chip: Transcript, gain: float, outcome: str) -> None:
+        assert judge(heard(WORDS), chip, gain=gain).outcome == outcome
 
 
 @pytest.mark.parametrize(
     ("accel", "settings", "expected"),
     [
-        ("mps", {}, AppleGpuEngine),
-        ("mps", {"use_gpu": False}, FasterWhisperEngine),
-        ("mps", {"compute_type": "float32"}, FasterWhisperEngine),
-        ("cuda", {}, FasterWhisperEngine),
-        ("cpu", {}, FasterWhisperEngine),
+        ("mps", {"use_apple_gpu": True}, AppleGpuEngine),
+        ("mps", {}, FasterWhisperEngine),
+        ("mps", {"use_apple_gpu": True, "compute_type": "float32"}, FasterWhisperEngine),
+        ("cuda", {"use_apple_gpu": True}, FasterWhisperEngine),
+        ("cpu", {"use_apple_gpu": True}, FasterWhisperEngine),
     ],
 )
-def test_only_a_mac_uses_it(
+def test_only_a_mac_uses_it_and_only_when_asked(
     accel: Any, settings: dict[str, Any], expected: type, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(system, "gpu", lambda: GPUInfo(accel=accel))

@@ -17,6 +17,7 @@ TrendKnip cuts short vertical clips with captions out of long videos. This manua
 - [Better highlights with AI](#better-highlights-with-ai)
 - [Changing how the app looks](#changing-how-the-app-looks)
 - [Making your own caption styles](#making-your-own-caption-styles)
+- [Putting your logo in every clip](#putting-your-logo-in-every-clip)
 - [Updating TrendKnip](#updating-trendknip)
 - [Freeing up space](#freeing-up-space)
 - [When something does not work](#when-something-does-not-work)
@@ -128,6 +129,16 @@ YouTube allows 100 searches a day. With an update every 3 hours, 10 topics fit. 
 
 Turn on **Stay active in the background** under **Settings** → **Trends**. If you then close the window, TrendKnip keeps running. You see an icon at the top in the menu bar (Mac) or at the bottom right in the system tray (Windows). Click it, on Windows with the right mouse button, and choose **Open TrendKnip** or **Quit TrendKnip**.
 
+### Closing the app while it is working
+
+If you close TrendKnip during an analysis, an export, a download, or while a post is being sent, the app asks what you want:
+
+- **Keep working in the background**: the window disappears and the icon stays. The app closes by itself when everything is done.
+- **Close anyway**: an analysis goes on by itself when you open the app again. An export stops, and you have to start it again yourself.
+- **Cancel**: nothing changes.
+
+The app cannot ask this when you shut down the computer, or when you choose Quit from the icon in the Dock on a Mac.
+
 ## Making a clip from your own video
 
 ![The window in which you say why you may use a video](images/rights.png)
@@ -140,7 +151,7 @@ Turn on **Stay active in the background** under **Settings** → **Trends**. If 
 The app now goes through all steps, from **Preparing** to **Ready**. You can do something else in the meantime. The clips appear by themselves.
 
 - This works with mp4, mov, mkv, webm, m4v, mp3, wav, and m4a.
-- How long it takes depends on your computer and the length of the video. Without an NVIDIA graphics card, a long video can take a lot of time.
+- How long it takes depends on your computer and the length of the video. Without an NVIDIA graphics card, a long video can take a lot of time. On a Mac you can try **Use the graphics chip (experimental)** under **Settings** → **Transcription**.
 - The app processes one video at a time. The others wait in line.
 - **Cancel** stops the work. **Continue** goes on later where it stopped. If you close the app during the search, it goes on by itself when you open it again.
 
@@ -212,9 +223,15 @@ Open your project. The clips are on the left, the best first. The number is a sc
 
 Click **Approve** if you want to use a clip, or **Reject** if you do not. You can only export after approving.
 
+To decide about several clips at once, tick the boxes in the list, or hold Shift and click the last one. Then click **Approve** or **Reject** above the list. **Undo** takes back all of them together.
+
 ### Changing the start and end
 
 Drag the handles at the ends of the clip, below the video. Or click a word in the **Transcript** and choose **Start here** or **End here**.
+
+### Opening and folding the choices
+
+On the right, below the transcript, are **Captions**, **Pauses**, **Logo and title**, and **Frame**. Click a name to open or fold it. When it is folded you see what you chose. The app remembers which ones you opened.
 
 ### Correcting a mistake in the captions
 
@@ -226,6 +243,24 @@ If you leave the box empty, the word disappears from the captions. The sound doe
 ### Changing how the captions look
 
 Choose a style under **Captions** and move the **Height** up or down. **Default** resets the height.
+
+### Taking out silences
+
+Choose one of these buttons under **Pauses**:
+
+- **Leave them**: the clip sounds like the video.
+- **Remove long**: silences of a second or longer disappear.
+- **Remove all**: silences from half a second disappear too.
+
+A short breath always stays. The app says how much shorter the clip gets, and marks the places in the bar below the video. Clear a box to keep that pause. The arrow next to it plays the place, so you can hear whether it sounds right.
+
+Laughter and music stay. The preview can hitch for a moment at a pause; the exported clip does not. To do this for all new clips, go to **Settings** → **Exporting**.
+
+### Showing a logo or a title
+
+Under **Logo and title** you turn **Logo in this clip** on or off. Without a logo you see **Add a logo** there.
+
+For a title at the top of the picture, choose **First 4 seconds** or **Whole clip**. The title of the clip is shown, unless you type another text. The title and the logo never cover the captions.
 
 ### Framing someone better
 
@@ -249,10 +284,13 @@ Click the curved arrows at the top to undo something or to do it again. The app 
 | Space | **Play or pause** |
 | ← and → | One second back or forward |
 | ↑ and ↓ | Previous or next clip |
+| Shift ↑ and Shift ↓ | Select several clips |
+| Ctrl A, on a Mac ⌘ A | **Select all clips** |
+| Esc | **Clear the selection** |
 | I | **Start the clip here** |
 | O | **End the clip here** |
-| A | **Approve** |
-| X | **Reject** |
+| A | **Approve**, all selected clips if there are any |
+| X | **Reject**, all selected clips if there are any |
 | Ctrl Z, on a Mac ⌘ Z | **Undo** |
 | Shift Ctrl Z, on a Mac Shift ⌘ Z | **Redo** |
 | ? | Show all shortcuts |
@@ -266,6 +304,10 @@ Click the curved arrows at the top to undo something or to do it again. The app 
 Under **Export options** you choose another folder. Turn on **Also make a subtitle file** there if you need the captions separately too. More choices, such as the file name and the sound level, are under **Settings** → **Exporting**.
 
 If you change the clip later, click **Export again**. The old file stays.
+
+### All approved clips at once
+
+Click the button "Export all approved clips" below the list. The number shows how many clips it will export. Clips that you exported before and did not change are skipped. A change is also another logo, title, or choice for pauses. If one clip fails, the others go on. **Cancel all** stops everything that is not ready yet.
 
 ## Posting a clip through Postiz
 
@@ -376,6 +418,14 @@ There are four styles: **Big and bright**, **Karaoke**, **Calm at the bottom**, 
 4. Click **Save style**.
 
 The style you choose here is for new clips. You can always choose another one per clip. You share styles just like themes, with **Export** and **Import style**.
+
+## Putting your logo in every clip
+
+1. Go to **Settings** → **Logo**.
+2. Click **Choose a logo** and choose a PNG file, preferably with a transparent background.
+3. Choose the size, the corner, the opacity, and the distance to the edge. The example shows the edges where TikTok, Reels, and Shorts put their buttons. Your logo stays out of them.
+
+Turn off **Logo in every clip** if you only want the logo in some clips. Clips you already exported do not change. To add the logo to all of them, open the project and click "Export all approved clips".
 
 ## Updating TrendKnip
 

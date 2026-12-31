@@ -4,6 +4,7 @@ import { formatDuration } from '../../app/format'
 import { useI18n } from '../../i18n'
 import { Icon } from './icons'
 import { usePlayback, type Playback } from './playback'
+import { lengthOf, toClip, type Timeline } from './clipTime'
 
 const VOLUME_KEY = 'trendknip.volume'
 
@@ -14,16 +15,16 @@ function storedVolume(): number {
 
 export function Transport({
   playback,
-  start,
-  end,
+  timeline,
 }: {
   playback: Playback
-  start: number
-  end: number
+  timeline: Timeline
 }) {
   const { t } = useI18n()
   const playing = usePlayback(playback, (state) => state.playing)
-  const elapsed = usePlayback(playback, ({ time }) => formatDuration(Math.floor(time - start)))
+  const elapsed = usePlayback(playback, ({ time }) =>
+    formatDuration(Math.floor(toClip(timeline, time))),
+  )
   const [volume, setVolume] = useState(storedVolume)
   const [muted, setMuted] = useState(false)
   const silent = muted || volume === 0
@@ -44,7 +45,7 @@ export function Transport({
         <Icon name={playing ? 'pause' : 'play'} />
       </button>
       <span className="whitespace-nowrap tabular-nums">
-        {elapsed} <span className="text-muted">/ {formatDuration(end - start)}</span>
+        {elapsed} <span className="text-muted">/ {formatDuration(lengthOf(timeline))}</span>
       </span>
       <div className="ml-auto flex min-w-0 items-center gap-1">
         <button

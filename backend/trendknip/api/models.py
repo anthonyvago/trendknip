@@ -11,6 +11,7 @@ from pydantic import BaseModel
 
 from .. import config, models, system
 from ..db import store
+from ..pipeline.engines import apple_gpu
 from .errors import api_error
 
 router = APIRouter(prefix="/api", tags=["models"])
@@ -28,6 +29,8 @@ class ModelOut(BaseModel):
     installed: bool
     recommended: bool
     download: DownloadOut | None
+    #: How the trial of a Mac's graphics chip ended, see pipeline/engines/apple_gpu.py.
+    chip: apple_gpu.Answer | None
 
 
 class SystemOut(BaseModel):
@@ -66,6 +69,9 @@ def _model_out(spec: models.ModelSpec, recommended: str) -> ModelOut:
             error_code=download.error.code if download.error else None,
         )
         if download
+        else None,
+        chip=apple_gpu.answer(spec.id)
+        if spec.kind == "speech" and system.gpu().accel == "mps"
         else None,
     )
 

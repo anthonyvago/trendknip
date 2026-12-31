@@ -12,6 +12,7 @@ import { Clips } from '../features/settings/sections/Clips'
 import { Discover } from '../features/settings/sections/Discover'
 import { Export } from '../features/settings/sections/Export'
 import { Imports } from '../features/settings/sections/Imports'
+import { Logo } from '../features/settings/sections/Logo'
 import { Postiz } from '../features/settings/sections/Postiz'
 import { Storage } from '../features/settings/sections/Storage'
 import { Transcription } from '../features/settings/sections/Transcription'
@@ -29,6 +30,7 @@ const SECTIONS = {
   transcription: Transcription,
   clips: Clips,
   captions: StyleSettings,
+  logo: Logo,
   export: Export,
   postiz: Postiz,
 } satisfies Record<string, ComponentType>
@@ -37,7 +39,7 @@ type SectionId = keyof typeof SECTIONS
 const GROUPS = [
   { id: 'app', sections: ['appearance', 'storage', 'updates', 'about'] },
   { id: 'videos', sections: ['discover', 'imports'] },
-  { id: 'making', sections: ['ai', 'transcription', 'clips', 'captions', 'export'] },
+  { id: 'making', sections: ['ai', 'transcription', 'clips', 'captions', 'logo', 'export'] },
   { id: 'publishing', sections: ['postiz'] },
 ] as const satisfies { id: string; sections: SectionId[] }[]
 

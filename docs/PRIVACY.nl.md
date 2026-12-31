@@ -26,6 +26,7 @@ De app vraagt geen toegang tot je Google- of YouTube-account. Hij gebruikt allee
 | Kopieën van je video's | Clips maken | Tot je het project verwijdert. Heb je een clip geëxporteerd, dan verwijdert de app de kopie eerder: als je de video 14 dagen niet hebt gebruikt. De video kiezen of ophalen, een analyse en een export tellen als gebruik. Je kunt dit wijzigen bij **Instellingen**, **Importeren**. |
 | Transcript, clips, titels en posities van het kader | Bewerken | Tot je het project verwijdert |
 | Geëxporteerde clips | Voor jou | Tot je ze zelf verwijdert |
+| Een kopie van je logo | In je clips zetten | Tot je het weghaalt of vervangt |
 | Je keuze per video: welk recht je hebt, je notitie en de bronvermelding | Terugzien waarom je de video mocht gebruiken | Tot je het project verwijdert |
 | Berichten voor Postiz: tekst, kanaal, tijdstip, status en wat je zelf toevoegt aan materiaal van anderen | Kalender, en dubbele berichten voorkomen | Tot je het bericht verwijdert |
 | Gegevens van YouTube over video's en kanalen | Ontdekken | Hooguit 30 dagen zonder vernieuwing, zie [hieronder](#gegevens-van-youtube) |

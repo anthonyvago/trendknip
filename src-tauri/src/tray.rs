@@ -7,10 +7,10 @@ use serde::Deserialize;
 use tauri::image::Image;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Manager, State, Window, WindowEvent, Wry};
+use tauri::{AppHandle, Manager, State, Wry};
 
 use crate::backend::{Backend, Status};
-use crate::show_main_window;
+use crate::{close, show_main_window};
 
 const TRAY: &str = "main";
 const OPEN: &str = "open";
@@ -21,7 +21,30 @@ const FAILED: &str = "failed";
 /// it. Only set while there is a tray icon, because without one nobody could open or
 /// quit the hidden app.
 #[derive(Default)]
-pub struct BackgroundMode(Mutex<Option<Labels>>);
+pub struct BackgroundMode(Mutex<Mode>);
+
+#[derive(Default)]
+struct Mode {
+    /// Present when the icon is.
+    labels: Option<Labels>,
+    /// The user wants to stay active in the background, always.
+    always: bool,
+    /// The user closed the app, and it only finishes some work.
+    until_shown: bool,
+}
+
+pub fn is_on(app: &AppHandle) -> bool {
+    app.state::<BackgroundMode>()
+        .0
+        .lock()
+        .unwrap()
+        .labels
+        .is_some()
+}
+
+pub fn is_on_until_shown(app: &AppHandle) -> bool {
+    app.state::<BackgroundMode>().0.lock().unwrap().until_shown
+}
 
 /// Texts of the menu, in the language of the interface.
 #[derive(Clone, Deserialize)]
@@ -41,14 +64,56 @@ pub fn set_background_mode(
 ) -> Result<(), String> {
     if enabled {
         let icon = show_icon(&app).map_err(|e| e.to_string());
-        *mode.0.lock().unwrap() = icon.is_ok().then_some(labels);
+        *mode.0.lock().unwrap() = Mode {
+            labels: icon.is_ok().then_some(labels),
+            always: true,
+            until_shown: false,
+        };
         update(&app);
         icon
     } else {
-        *mode.0.lock().unwrap() = None;
-        app.remove_tray_by_id(TRAY);
+        turn_off(&app);
         Ok(())
     }
+}
+
+fn turn_off(app: &AppHandle) {
+    *app.state::<BackgroundMode>().0.lock().unwrap() = Mode::default();
+    app.remove_tray_by_id(TRAY);
+}
+
+/// Background mode for the work that is running now. Fails when there is no tray.
+pub fn turn_on_until_shown(app: &AppHandle, labels: Labels) -> Result<(), String> {
+    if !is_on(app) {
+        show_icon(app).map_err(|e| e.to_string())?;
+    }
+    {
+        let mode = app.state::<BackgroundMode>();
+        let mut mode = mode.0.lock().unwrap();
+        mode.labels = Some(labels);
+        mode.until_shown = true;
+    }
+    update(app);
+    Ok(())
+}
+
+/// The window is back, so closing it asks again. Later, because this can be called by the
+/// icon that goes away.
+pub fn window_shown(app: &AppHandle) {
+    let handle = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        let always = {
+            let mode = handle.state::<BackgroundMode>();
+            let mut mode = mode.0.lock().unwrap();
+            if !std::mem::take(&mut mode.until_shown) {
+                return;
+            }
+            mode.always
+        };
+        if !always {
+            turn_off(&handle);
+        }
+    });
 }
 
 fn show_icon(app: &AppHandle) -> tauri::Result<()> {
@@ -61,7 +126,7 @@ fn show_icon(app: &AppHandle) -> tauri::Result<()> {
         .on_menu_event(|app, event| match event.id().as_ref() {
             // The window has the message and the button to try again.
             OPEN | FAILED => show_main_window(app),
-            QUIT => app.exit(0),
+            QUIT => close::quit(app),
             _ => {}
         })
         .on_tray_icon_event(|tray, event| {
@@ -92,7 +157,13 @@ pub fn update(app: &AppHandle) {
 }
 
 fn redraw(app: &AppHandle) -> tauri::Result<()> {
-    let labels = app.state::<BackgroundMode>().0.lock().unwrap().clone();
+    let labels = app
+        .state::<BackgroundMode>()
+        .0
+        .lock()
+        .unwrap()
+        .labels
+        .clone();
     let (Some(tray), Some(labels)) = (app.tray_by_id(TRAY), labels) else {
         return Ok(());
     };
@@ -148,15 +219,6 @@ fn menu(app: &AppHandle, labels: &Labels, message: Option<&str>) -> tauri::Resul
         None::<&str>,
     )?)?;
     Ok(menu)
-}
-
-pub fn on_window_event(window: &Window, event: &WindowEvent) {
-    if let WindowEvent::CloseRequested { api, .. } = event {
-        if window.state::<BackgroundMode>().0.lock().unwrap().is_some() {
-            api.prevent_close();
-            let _ = window.hide();
-        }
-    }
 }
 
 #[cfg(test)]

@@ -4,6 +4,10 @@ export type Shortcut =
   | 'forward'
   | 'previousClip'
   | 'nextClip'
+  | 'selectUp'
+  | 'selectDown'
+  | 'selectAll'
+  | 'clearSelection'
   | 'setStart'
   | 'setEnd'
   | 'approve'
@@ -19,6 +23,10 @@ export const SHORTCUT_KEYS: Record<Shortcut, string> = {
   forward: '→',
   previousClip: '↑',
   nextClip: '↓',
+  selectUp: 'Shift ↑',
+  selectDown: 'Shift ↓',
+  selectAll: 'Ctrl A',
+  clearSelection: 'Esc',
   setStart: 'I',
   setEnd: 'O',
   approve: 'A',
@@ -37,8 +45,14 @@ const PLAIN: Record<string, Shortcut> = {
   i: 'setStart',
   o: 'setEnd',
   a: 'approve',
+  Escape: 'clearSelection',
   x: 'reject',
   '?': 'help',
+}
+
+const WITH_SHIFT: Record<string, Shortcut> = {
+  ArrowUp: 'selectUp',
+  ArrowDown: 'selectDown',
 }
 
 const TEXT_INPUTS = ['text', 'search', 'url', 'email', 'password', 'number', 'tel']
@@ -51,7 +65,7 @@ function isTyping(target: Element): boolean {
 /** Whether the focused control uses this key itself. */
 function belongsToControl(target: Element, key: string): boolean {
   if (key.startsWith('Arrow')) {
-    return target.closest('input, [role="slider"], [data-uses-arrows]') !== null
+    return target.closest('input:not([type="checkbox"]), [role="slider"], [data-uses-arrows]') !== null
   }
   // After a click a button keeps the focus, but the user is not aiming at it anymore.
   return key === ' ' && target.matches('button, a, input, summary') && target.matches(':focus-visible')
@@ -66,8 +80,9 @@ export function shortcutFor(event: KeyboardEvent): Shortcut | null {
   if (event.ctrlKey || event.metaKey) {
     if (event.altKey) return null
     if (key === 'z') return event.shiftKey ? 'redo' : 'undo'
+    if (key === 'a') return event.shiftKey ? null : 'selectAll'
     return key === 'y' && event.ctrlKey ? 'redo' : null
   }
   if (event.altKey || belongsToControl(target, key)) return null
-  return PLAIN[key] ?? null
+  return (event.shiftKey && WITH_SHIFT[key]) || (PLAIN[key] ?? null)
 }

@@ -531,3 +531,35 @@ test('an error report is saved where the user wants it', async ({ page }, info) 
   await page.getByRole('button', { name: 'Licenties bekijken' }).click()
   await expect(page.getByRole('dialog')).toContainText('SIL Open Font License')
 })
+
+test('the graphics chip of a Mac is a choice, and the settings say what the trial found', async ({
+  page,
+}) => {
+  await page.route('**/api/system', async (route) => {
+    const response = await route.fetch()
+    await route.fulfill({ response, json: { ...(await response.json()), accel: 'mps' } })
+  })
+  let chip: object | null = null
+  await page.route('**/api/models', async (route) => {
+    const response = await route.fetch()
+    const models = (await response.json()) as object[]
+    await route.fulfill({ response, json: models.map((model) => ({ ...model, chip })) })
+  })
+  const option = page.getByRole('switch', { name: 'Grafische chip gebruiken (experimenteel)' })
+
+  await open(page, 'transcription')
+  await expect(option).not.toBeChecked()
+  await option.click()
+  await expect(page.getByText('De app probeert dit bij je volgende video')).toBeVisible()
+
+  chip = { outcome: 'chip', gain: 2.14 }
+  await page.reload()
+  await expect(page.getByText('is de chip van deze Mac 2,1 keer zo snel')).toBeVisible()
+
+  chip = { outcome: 'slower', gain: 0.8 }
+  await page.reload()
+  await expect(page.getByText('blijft de app de processor gebruiken')).toBeVisible()
+  await option.click()
+  await expect(option).not.toBeChecked()
+  await expect(page.getByText('blijft de app de processor gebruiken')).toBeHidden()
+})

@@ -90,6 +90,8 @@ const projects: Record<keyof typeof nl, string> = {
   'projects.finished.analysis_failed': 'Searching {title} has stopped.',
   'projects.finished.export': '{title} has been exported.',
   'projects.finished.export_failed': 'Exporting {title} failed.',
+  'projects.finished.batch': '{done} of {count} clips exported.',
+  'projects.finished.batch.one': '{done} of {count} clip exported.',
   'projects.finished.open': 'View',
   'projects.finished.dismiss': 'Dismiss',
   'projects.finished.badge': '{count} things finished',

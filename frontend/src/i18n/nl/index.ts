@@ -8,6 +8,7 @@ import discover from './discover'
 import rights from './rights'
 import links from './links'
 import publish from './publish'
+import branding from './branding'
 import customise from './customise'
 import errors from './errors'
 
@@ -21,6 +22,7 @@ const nl = {
   ...rights,
   ...links,
   ...publish,
+  ...branding,
   ...customise,
   ...errors,
 }
