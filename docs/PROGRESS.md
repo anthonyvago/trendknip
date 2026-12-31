@@ -230,6 +230,15 @@ The app promises nothing about results. It builds on what YouTube itself says, a
 1. **Choosing without AI leans on a pause around a story.** With a pause of 1.1 seconds it got 19 of 24 written moments right, and without a pause 1 of 24. See [MOMENTS.md](MOMENTS.md#an-independent-measurement).
 2. Other patterns that often go wrong without AI: conversations in questions and answers, long stories that are cut at a quiet turning point, calm stories, jokes whose set-up sounds ordinary, and speech without punctuation.
 
+## Version 0.1.2: the editor and the order of the work
+
+- After approving or rejecting, the next new clip opens, with "Undo" at hand. The app says when all clips are checked and offers the export.
+- A corrected word can be corrected everywhere in the clips of a project, as one step to undo.
+- A long list can show only the new, approved, or exported clips, and is one stop for the keyboard.
+- One click plays the new ending after **End after the point**. Loading says what is loading. No summary is cut off in a narrow window.
+- A video that is nearly done gets the computer before a new speech recognition, so the first clips are ready sooner.
+- **Left out for now:** framing next to speech recognition. That needs a measurement on a quiet computer.
+
 ## What the owner has to do
 
 **Now**
