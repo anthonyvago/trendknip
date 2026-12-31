@@ -53,6 +53,9 @@ FFT_STEP = 800
 #: Words to measure the volume of the speech with, spread over the recording.
 SAMPLED_WORDS = 300
 
+#: Of a WAV file, before the sound.
+HEADER_BYTES = 44
+
 Span = tuple[float, float]
 
 
@@ -65,6 +68,13 @@ class Recording:
         if self._file.getnchannels() != 1 or self._file.getsampwidth() != 2:
             self._file.close()
             raise wave.Error("Not a mono file of 16 bits.")
+        # A file that was cut off still promises all of its sound.
+        there = max(0, path.stat().st_size - HEADER_BYTES) // 2
+        self._frames = min(self._file.getnframes(), there)
+
+    @property
+    def duration_s(self) -> float:
+        return self._frames / self.rate
 
     def __enter__(self) -> Recording:
         return self
@@ -74,9 +84,10 @@ class Recording:
 
     def read(self, span: Span) -> np.ndarray:
         """The sound between two moments, without rumble."""
-        first = min(max(0, round(span[0] * self.rate)), self._file.getnframes())
+        first = min(max(0, round(span[0] * self.rate)), self._frames)
         self._file.setpos(first)
-        raw = self._file.readframes(max(0, round(span[1] * self.rate) - first))
+        last = min(round(span[1] * self.rate), self._frames)
+        raw = self._file.readframes(max(0, last - first))
         sound = np.frombuffer(raw, dtype="<i2").astype(np.float32) / 32768
         if not sound.size:
             return sound
