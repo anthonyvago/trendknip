@@ -50,6 +50,20 @@ const editor = {
   'editor.captions.height': '{percent} procent vanaf de onderkant',
   'editor.captions.reset': 'Standaard',
 
+  'editor.pauses': 'Pauzes',
+  'editor.pauses.strength': 'Welke pauzes verdwijnen',
+  'editor.pauses.keep': 'Laten staan',
+  'editor.pauses.long': 'Lange weg',
+  'editor.pauses.all': 'Alle weg',
+  'editor.pauses.none': 'In deze clip zitten geen stiltes die weg kunnen.',
+  'editor.pauses.none.long': 'In deze clip zitten geen pauzes van een seconde of langer.',
+  'editor.pauses.possible': 'Zonder pauzes wordt de clip {seconds} seconden korter.',
+  'editor.pauses.removed': '{count} pauzes weg, {seconds} seconden korter.',
+  'editor.pauses.removed.one': '{count} pauze weg, {seconds} seconden korter.',
+  'editor.pauses.list': 'Pauzes die weg kunnen. Haal het vinkje weg om er een te houden.',
+  'editor.pauses.after': '{seconds} s na “{word}”',
+  'editor.pauses.listen': 'Beluister de pauze na “{word}”',
+
   'editor.framing': 'Kader',
   'editor.framing.mode': 'Uitsnede',
   'editor.framing.auto': 'Automatisch',
@@ -126,6 +140,7 @@ const editor = {
   'editor.shortcut.selectDown': 'Selectie naar beneden uitbreiden',
   'editor.shortcut.selectAll': 'Alle clips selecteren',
   'editor.shortcut.clearSelection': 'Selectie wissen',
+  'editor.pauses.shorter': '{seconds} seconden korter',
 }
 
 export default editor

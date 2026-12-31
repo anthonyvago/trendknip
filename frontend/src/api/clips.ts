@@ -7,7 +7,7 @@ import {
 } from '@tanstack/react-query'
 
 import { request } from './client'
-import type { Ratio } from './settings'
+import type { PauseStrength, Ratio } from './settings'
 
 export type { Ratio } from './settings'
 
@@ -26,6 +26,7 @@ export interface Clip {
   rank: number
   start_s: number
   end_s: number
+  /** Of the exported clip, so without the pauses that are cut out. */
   duration_s: number
   start_word: number
   end_word: number
@@ -39,8 +40,21 @@ export interface Clip {
   caption_position: number | null
   ratio: Ratio
   framing: Framing
+  /** Null follows the settings. */
+  logo: boolean | null
+  title_card: TitleCard
   word_edits: Record<string, string>
+  /** Which pauses are cut out of the clip. */
+  pauses: PauseStrength
+  /** Pauses that stay after all, by the index of the word after each. */
+  kept_pauses: number[]
   exports: Export[]
+}
+
+export interface TitleCard {
+  show: 'never' | 'start' | 'always'
+  /** Null shows the title of the clip. */
+  text: string | null
 }
 
 export interface TranscriptWord {
@@ -49,6 +63,15 @@ export interface TranscriptWord {
   original: string
   start: number
   end: number
+}
+
+/** A part of the video that can be cut out. The breath around it is already left out. */
+export interface Pause {
+  /** Index of the word after it. */
+  word: number
+  start_s: number
+  end_s: number
+  long: boolean
 }
 
 export interface CropSegment {
@@ -130,7 +153,11 @@ export type ClipEdits = Pick<
   | 'caption_position'
   | 'ratio'
   | 'framing'
+  | 'logo'
+  | 'title_card'
   | 'word_edits'
+  | 'pauses'
+  | 'kept_pauses'
 >
 
 /** Seconds of transcript around a clip, so it can be made longer. */
@@ -191,6 +218,14 @@ export const useClipWords = ({ id, start_word, end_word }: SavedRange) =>
       request<TranscriptWord[]>('GET', `/api/clips/${id}/words?context_s=${CONTEXT_S}`),
     staleTime: Infinity,
     placeholderData: (previous, query) => (query?.queryKey[1] === id ? previous : undefined),
+  })
+
+/** Every pause in the video, whatever the clip, so trimming needs no new list. */
+export const usePauses = (jobId: string) =>
+  useQuery({
+    queryKey: ['pauses', jobId],
+    queryFn: () => request<Pause[]>('GET', `/api/jobs/${jobId}/pauses`),
+    staleTime: Infinity,
   })
 
 export interface PlacedCropPath {
@@ -260,8 +295,9 @@ export function useCancelBatch() {
 
 export const isApproved = ({ status }: Clip) => status === 'kept' || status === 'exported'
 
-export const hasCurrentFile = (clip: Clip) =>
-  clip.exports.some((file) => file.exists && file.is_current)
+/** Only the latest export counts, as everywhere in the editor. */
+export const hasCurrentFile = ({ exports: [latest] }: Clip) =>
+  Boolean(latest?.exists && latest.is_current)
 
 /** Exports that were started together, the oldest first. */
 export function batchesOf(tasks: readonly ExportTask[]) {

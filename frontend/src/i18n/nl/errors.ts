@@ -200,6 +200,12 @@ const errors = {
     'Dit is te lang geleden opgezocht. Kies “Andere link gebruiken” en zoek de video opnieuw op.',
   'error.site_refused':
     'Deze website geeft de video niet vrij. Kies een bestand op je computer.',
+  'error.logo_not_png':
+    'Dit is geen PNG-bestand. Sla je logo op als PNG en kies het opnieuw.',
+  'error.logo_too_large':
+    'Dit bestand is te groot. Kies een PNG van hooguit 10 MB en 25 miljoen beeldpunten.',
+  'error.logo_damaged':
+    'Deze PNG is beschadigd of niet compleet. Sla je logo opnieuw op en probeer het nog eens.',
 }
 
 export default errors

@@ -39,7 +39,7 @@ export function ClipList({
   }, [selectedId])
 
   return (
-    <div className="grid min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)]">
+    <div className="grid min-h-44 flex-1 grid-rows-[auto_minmax(0,1fr)]">
       <header className="border-b border-line px-4 py-3">
         <h2 className="flex items-center justify-between gap-2 text-sm font-semibold">
           {t('projects.clips', { count: clips.length })}
@@ -50,15 +50,36 @@ export function ClipList({
           )}
         </h2>
         {/* Always there, so a screen reader hears how many clips are selected. */}
-        <p role="status" className="text-xs text-muted">
-          {selection.ids.size > 0 && t('editor.selected', { count: selection.ids.size })}
-        </p>
-        {selection.ids.size > 0 && (
-          <div className="mt-2 flex flex-wrap gap-1.5 text-xs">
-            <Button onClick={() => onDecide('kept')}>{t('editor.selected.approve')}</Button>
-            <Button onClick={() => onDecide('discarded')}>{t('editor.selected.reject')}</Button>
-            <Button variant="quiet" onClick={selection.clear}>
+        <div className="flex flex-wrap justify-between gap-x-2 text-xs text-muted">
+          <p role="status">
+            {selection.ids.size > 0 && t('editor.selected', { count: selection.ids.size })}
+          </p>
+          {selection.ids.size > 0 && (
+            <button
+              type="button"
+              aria-label={t('editor.shortcut.clearSelection')}
+              className="cursor-pointer underline underline-offset-2 hover:text-text"
+              onClick={selection.clear}
+            >
               {t('editor.selected.clear')}
+            </button>
+          )}
+        </div>
+        {selection.ids.size > 0 && (
+          <div className="mt-1.5 flex flex-wrap gap-1.5">
+            <Button
+              className="px-2! py-1! text-xs!"
+              aria-label={t('editor.selected.approve')}
+              onClick={() => onDecide('kept')}
+            >
+              {t('editor.approve')}
+            </Button>
+            <Button
+              className="px-2! py-1! text-xs!"
+              aria-label={t('editor.selected.reject')}
+              onClick={() => onDecide('discarded')}
+            >
+              {t('editor.reject')}
             </Button>
           </div>
         )}

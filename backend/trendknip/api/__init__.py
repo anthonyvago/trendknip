@@ -6,6 +6,7 @@ from fastapi import APIRouter
 
 from . import (
     ai,
+    branding,
     clips,
     customise,
     discover,
@@ -42,3 +43,4 @@ api_router.include_router(discover.router)
 api_router.include_router(publish.router)
 api_router.include_router(customise.router)
 api_router.include_router(reports.router)
+api_router.include_router(branding.router)

@@ -9,14 +9,19 @@ from typing import Any
 from fastapi import APIRouter
 
 from ..db import store
-from ..db.models import Clip, Framing
-from ..pipeline import captions, editing
+from ..db.models import Clip, Framing, TitleCard
+from ..pipeline import captions, editing, pauses
 from ..pipeline.framing import crop_path_for
 from ..pipeline.runner import JobWorkspace
 from ..pipeline.transcript import Transcript
 from ..threads import framing, run_in
 from .errors import api_error
-from .schemas import ClipOut, ClipPatchIn, TranscriptWordOut
+from .schemas import ClipOut, ClipPatchIn, PauseOut, TranscriptWordOut
+
+EDIT_FIELDS = {
+    *("caption_style", "caption_position", "ratio", "framing", "word_edits"),
+    *("pauses", "kept_pauses", "logo", "title_card"),
+}
 
 router = APIRouter(prefix="/api", tags=["clips"])
 
@@ -49,6 +54,15 @@ async def patch_clip(clip_id: str, payload: ClipPatchIn) -> ClipOut:
 async def clip_words(clip_id: str, context_s: float = 0) -> list[TranscriptWordOut]:
     """The words of a clip, with those around it for making it longer."""
     return await asyncio.to_thread(_words, clip_id, max(0.0, context_s))
+
+
+@router.get("/jobs/{job_id}/pauses")
+async def job_pauses(job_id: str) -> list[PauseOut]:
+    """Every pause that can be cut out, in the whole video, so trimming needs no new list."""
+    if await asyncio.to_thread(store.get_job, job_id) is None:
+        raise api_error(404, "not_found", "There is no such job.")
+    found = await asyncio.to_thread(pauses.of_job, job_id)
+    return [PauseOut.model_validate(pause) for pause in found]
 
 
 @router.get("/clips/{clip_id}/crop-path")
@@ -104,11 +118,21 @@ def _patch(clip_id: str, patch: ClipPatchIn) -> ClipOut:
             edit = replace(edit, ratio=patch.ratio)
         if patch.framing is not None:
             edit = replace(edit, framing=Framing(**patch.framing.model_dump()))
+        if "logo" in given:
+            edit = replace(edit, logo=patch.logo)
+        if patch.title_card is not None:
+            text = captions.clean_text(patch.title_card.text or "") or None
+            edit = replace(edit, title_card=TitleCard(patch.title_card.show, text))
         if patch.word_edits is not None:
             word_edits = editing.clean_word_edits(patch.word_edits, _transcript(clip))
             edit = replace(edit, word_edits=word_edits)
+        if patch.pauses is not None:
+            edit = replace(edit, pauses=patch.pauses)
+        if patch.kept_pauses is not None:
+            kept = editing.clean_kept_pauses(patch.kept_pauses, _transcript(clip))
+            edit = replace(edit, kept_pauses=kept)
 
-        if given & {"caption_style", "caption_position", "ratio", "framing", "word_edits"}:
+        if given & EDIT_FIELDS:
             store.upsert_clip_edit(edit)
         # A clip without a title would be a blank line everywhere, so an empty one changes nothing.
         title = captions.clean_text(patch.title or "") or None

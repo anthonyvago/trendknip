@@ -66,7 +66,7 @@ def test_an_export(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr("trendknip.jobs.exports._render", render)
     monkeypatch.setattr(
-        "trendknip.jobs.exports._order_for", lambda clip: SimpleNamespace(clip=clip)
+        "trendknip.jobs.exports._order_for", lambda clip, _look: SimpleNamespace(clip=clip)
     )
     task = exports.submit(Clip(id="c", job_id="j", start_s=0, end_s=1))
     assert busy(client)

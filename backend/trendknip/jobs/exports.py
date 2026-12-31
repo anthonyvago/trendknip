@@ -16,14 +16,15 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field, replace
 from datetime import date
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
-from .. import paths
-from ..config import ExportSettings
+from .. import logo, paths
+from ..config import ExportSettings, Settings
 from ..config import load as load_settings
 from ..db import store
 from ..db.models import Clip, ClipEdit, Export, Source, new_id
-from ..pipeline import editing, export, ffmpeg, filenames
+from ..pipeline import editing, export, ffmpeg, filenames, pauses
+from ..pipeline.branding import TITLE_START_S, Branding, Logo, LogoLook
 from ..pipeline.captions import CaptionStyle, get_style
 from ..pipeline.framing import crop_path_for, framing_used
 from ..pipeline.transcript import Transcript
@@ -53,6 +54,23 @@ class Order:
     source: Source
     style: CaptionStyle
     settings: ExportSettings
+    branding: Branding = Branding()
+
+
+@dataclass(frozen=True)
+class Look:
+    """The settings and the logo at one moment, so clips ordered together look the same."""
+
+    settings: Settings
+    logo: Logo | None
+
+    @classmethod
+    def of(cls, settings: Settings) -> Look:
+        return cls(settings, _logo(settings))
+
+    @classmethod
+    def now(cls) -> Look:
+        return cls.of(load_settings())
 
 
 @dataclass
@@ -98,12 +116,19 @@ class ExportQueue:
 
     # -- control -----------------------------------------------------------
 
-    def submit(self, clip: Clip, *, for_post: bool = False, batch: str | None = None) -> ExportTask:
+    def submit(
+        self,
+        clip: Clip,
+        *,
+        for_post: bool = False,
+        batch: str | None = None,
+        look: Look | None = None,
+    ) -> ExportTask:
         """Queue an export of the clip as it is saved now.
 
         Asking twice for the same thing gives the task that is already waiting.
         """
-        order = _order_for(clip)
+        order = _order_for(clip, look or Look.now())
         with self._lock:
             for task in self._tasks.values():
                 if task.status in ACTIVE and task.order == order:
@@ -178,7 +203,7 @@ def _work_root() -> Path:
     return paths.work_dir() / "exports"
 
 
-def _order_for(clip: Clip) -> Order:
+def _order_for(clip: Clip, look: Look) -> Order:
     job = store.get_job(clip.job_id)
     source = store.get_source(job.source_id) if job else None
     if job is None or source is None or not Path(source.path).is_file():
@@ -186,7 +211,49 @@ def _order_for(clip: Clip) -> Order:
     if not editing.transcript_file(clip.job_id).is_file():
         raise MediaMissing("The transcript of this clip is gone.")
     edit = editing.edit_for(clip, job)
-    return Order(clip, edit, source, get_style(edit.caption_style), load_settings().export)
+    return Order(
+        clip,
+        edit,
+        source,
+        get_style(edit.caption_style),
+        look.settings.export,
+        branding_for(clip, edit, look),
+    )
+
+
+def branding_for(clip: Clip, edit: ClipEdit, look: Look) -> Branding:
+    """The logo and the title that belong in an export of this clip."""
+    card = edit.title_card
+    return Branding(
+        logo=look.logo if _wants_logo(edit, look.settings) else None,
+        title="" if card.show == "never" else card.text or clip.title,
+        title_s=TITLE_START_S if card.show == "start" else None,
+    )
+
+
+def _wants_logo(edit: ClipEdit, settings: Settings) -> bool:
+    return settings.branding.logo_default if edit.logo is None else edit.logo
+
+
+def _logo(settings: Settings) -> Logo | None:
+    look = settings.branding
+    if look.logo is None:
+        return None
+    png = logo.read(look.logo.id)
+    if png is None:
+        return None
+    return Logo(
+        id=look.logo.id,
+        look=LogoLook(
+            width=look.logo.width,
+            height=look.logo.height,
+            size=look.logo_size,
+            margin=look.logo_margin,
+            corner=look.logo_corner,
+        ),
+        opacity=look.logo_opacity,
+        png=png,
+    )
 
 
 def _render(task: ExportTask, work_dir: Path) -> Export:
@@ -214,13 +281,13 @@ def _render(task: ExportTask, work_dir: Path) -> Export:
             source=Path(source.path),
             directory=_directory(order.settings),
             name=_name(order),
-            start_s=clip.start_s,
-            end_s=clip.end_s,
+            timeline=pauses.timeline_of(clip, edit),
             crop_path=crop_path,
             words=editing.caption_words(transcript, clip, edit.word_edits),
             style=order.style,
             ratio=edit.ratio,
             caption_position=edit.caption_position,
+            branding=order.branding,
         ),
         work_dir=work_dir,
         settings=order.settings,
@@ -239,6 +306,7 @@ def _render(task: ExportTask, work_dir: Path) -> Export:
             replace(edit, framing=framing_used(edit.framing, crop_path)),
             order.style,
             order.settings.loudness_lufs,
+            order.branding,
         ),
     )
     store.create_export(record)
@@ -254,8 +322,9 @@ def _mark_exported(order: Order) -> None:
             return
         edit = editing.edit_for(clip, store.get_job(clip.job_id))
         loudness = order.settings.loudness_lufs
-        now = fingerprint(clip, edit, get_style(edit.caption_style), loudness)
-        if now == fingerprint(order.clip, order.edit, order.style, loudness):
+        branding = branding_for(clip, edit, Look.now())
+        now = fingerprint(clip, edit, get_style(edit.caption_style), loudness, branding)
+        if now == fingerprint(order.clip, order.edit, order.style, loudness, order.branding):
             store.update_clip(clip.id, status="exported")
 
 
@@ -276,13 +345,19 @@ def _name(order: Order) -> str:
     )
 
 
-def fingerprint(clip: Clip, edit: ClipEdit, style: CaptionStyle, loudness_lufs: float) -> str:
+def fingerprint(
+    clip: Clip,
+    edit: ClipEdit,
+    style: CaptionStyle,
+    loudness_lufs: float,
+    branding: Branding = Branding(),
+) -> str:
     """Identifies everything that is visible or audible in an export.
 
     Includes the fields of the style, because the user can change their own styles.
     Corrections outside the range of the clip make no difference.
     """
-    look = {
+    look: dict[str, Any] = {
         "range": [clip.start_s, clip.end_s, clip.start_word, clip.end_word],
         "words": sorted(
             item for item in edit.word_edits.items() if clip.start_word <= item[0] <= clip.end_word
@@ -293,13 +368,28 @@ def fingerprint(clip: Clip, edit: ClipEdit, style: CaptionStyle, loudness_lufs: 
         "loudness": float(loudness_lufs),
         "framing": asdict(edit.framing) if edit.framing.mode == "manual" else edit.framing.mode,
     }
+    # Left out otherwise, so exports from before this choice stay current.
+    if edit.pauses != "keep":
+        kept = [word for word in edit.kept_pauses if clip.start_word < word <= clip.end_word]
+        look["pauses"] = [pauses.VERSION, edit.pauses, kept]
+    # Only when there is one, so that exports from before there were logos stay current.
+    if branding.logo:
+        picture = branding.logo
+        look["logo"] = {"id": picture.id, "opacity": picture.opacity, **asdict(picture.look)}
+    if branding.title:
+        look["title"] = [branding.title, branding.title_s]
     return hashlib.sha256(json.dumps(look, sort_keys=True).encode()).hexdigest()
 
 
 def is_current(exported: Export, clip: Clip, edit: ClipEdit) -> bool:
     """Whether the export still shows the clip as it is now. Says nothing about the file."""
+    look = Look.now()
     return exported.fingerprint == fingerprint(
-        clip, edit, get_style(edit.caption_style), load_settings().export.loudness_lufs
+        clip,
+        edit,
+        get_style(edit.caption_style),
+        look.settings.export.loudness_lufs,
+        branding_for(clip, edit, look),
     )
 
 

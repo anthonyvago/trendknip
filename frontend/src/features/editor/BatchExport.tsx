@@ -17,6 +17,9 @@ import { Button, ErrorNote, ProgressBar, useErrorText } from '../../components/u
 import { useI18n } from '../../i18n'
 import { revealLabel } from './platform'
 
+/** This column is narrow, and the list of clips needs the room. */
+const COMPACT = 'px-2! py-1! text-xs!'
+
 /** Summaries the user closed. The backend keeps the tasks for a while. */
 const closed = new Set<string>()
 
@@ -80,7 +83,7 @@ export function BatchExport({
               {t('editor.batch.running', { number: batch.number, count: batch.tasks.length })}
             </p>
             <ProgressBar value={batch.progress} label={t('editor.batch')} />
-            <Button busy={cancel.isPending} onClick={() => cancel.mutate(batch.id)}>
+            <Button className={COMPACT} busy={cancel.isPending} onClick={() => cancel.mutate(batch.id)}>
               {t('editor.batch.cancel')}
             </Button>
           </>
@@ -106,10 +109,11 @@ export function BatchExport({
         {batch && !batch.active && (
           <div className="flex flex-wrap gap-2">
             {file && (
-              <Button onClick={() => void reveal(file.path)}>{t(revealLabel)}</Button>
+              <Button className={COMPACT} onClick={() => void reveal(file.path)}>{t(revealLabel)}</Button>
             )}
             <Button
               variant="quiet"
+              className={COMPACT}
               onClick={() => {
                 closed.add(batch.id)
                 setClosed(closed.size)
@@ -120,7 +124,12 @@ export function BatchExport({
           </div>
         )}
         {!batch?.active && waiting > 0 && (
-          <Button disabled={!canExport} busy={start.isPending} onClick={() => void run()}>
+          <Button
+            className={COMPACT}
+            disabled={!canExport}
+            busy={start.isPending}
+            onClick={() => void run()}
+          >
             {t('editor.batch.start', { count: waiting })}
           </Button>
         )}

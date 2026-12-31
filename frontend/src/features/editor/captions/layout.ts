@@ -220,6 +220,8 @@ function breakLines(
 
 export interface CaptionLayout {
   lines: CaptionLine[]
+  /** In pixels, without the growing of the spoken word. */
+  lineHeight: number
   box: Box
   /** Set when the caption has no effects per word, because its script runs to the left. */
   direction: 'ltr' | 'rtl' | null
@@ -303,6 +305,7 @@ export function layoutCaption(
 
   return {
     lines: lines.map(place),
+    lineHeight,
     box: {
       x: (frame.width - widest) / 2 - padding,
       y: bottom - block - padding,

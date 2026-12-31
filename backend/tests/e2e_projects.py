@@ -8,6 +8,7 @@ video file. A file with ``no-speech`` in its name fails the first time.
 
 from __future__ import annotations
 
+import json
 import shutil
 import subprocess
 import time
@@ -21,7 +22,7 @@ from fastapi import APIRouter
 from trendknip import config, db, models, paths
 from trendknip.api import api_router
 from trendknip.db import rights_store, store
-from trendknip.db.models import Clip, ClipEdit, Framing, Job, Source, new_id
+from trendknip.db.models import Clip, Job, Source, new_id
 from trendknip.db.rights_store import Rights
 from trendknip.errors import JobCancelled, JobError
 from trendknip.pipeline import export, framing, transcribe
@@ -33,6 +34,9 @@ from trendknip.pipeline.reframe.croppath import (
 )
 from trendknip.pipeline.runner import JobWorkspace, PipelineRunner
 from trendknip.pipeline.transcript import Transcript, Word
+
+#: A project that the tests make themselves.
+BATCH = "Vier clips"
 
 WIDTH, HEIGHT, DURATION_S, SCENE_S = 480, 270, 85, 12
 #: Where the people stand, as a fraction of the width.
@@ -179,6 +183,10 @@ def _add_clips(job: Job, sentences: list[tuple[int, int]], reason: str) -> None:
     transcript = _transcript()
     transcript.save(JobWorkspace(job.id).transcript)
     words = transcript.words
+    # As the analysis finds them in a quiet recording: after every sentence.
+    gaps = [(a.end, b.start) for a, b in zip(words, words[1:], strict=False)]
+    silences = [{"start": a, "end": b} for a, b in gaps if b - a > 0.2]
+    JobWorkspace(job.id).silences.write_text(json.dumps(silences), encoding="utf-8")
     starts = [0, *(i + 1 for i in transcript.sentence_end_indices())]
     clips = []
     for rank, (first, last) in enumerate(sentences, start=1):
@@ -245,29 +253,19 @@ def add_archive(payload: dict[str, int]) -> None:
 
 @router.post("/batch", status_code=204)
 def add_batch() -> None:
-    """Four new clips. Exporting the third one fails, see ``_failing_export``."""
+    """Four short clips, each with a pause. The third fails, see ``_failing_export``."""
     video = paths.root() / "e2e" / "video.mp4"
-    source = Source("archive-batch", "upload", str(video), "Vier clips", file_state="present")
-    store.create_source(source)
-    store.create_job(Job("archive-batch", source.id, status="done"))
-    _transcript().save(JobWorkspace("archive-batch").transcript)
-    starts = [1.0, 2.0, 3.0, 4.0]
-    store.replace_clips(
-        "archive-batch",
-        [
-            Clip(f"batch{rank}", "archive-batch", start, start + 2, rank=rank, title=f"Deel {rank}")
-            for rank, start in enumerate(starts, 1)
-        ],
-    )
-    for rank in range(1, len(starts) + 1):
-        edit = ClipEdit(f"batch{rank}", framing=Framing("center"))
-        store.upsert_clip_edit(edit)
+    job = _add_project(BATCH, 28, video, "anthropic", status="done", progress=1.0)
+    _add_clips(job, [(4, 6), (5, 7), (6, 8), (7, 9)], "")
+    for clip in store.list_clips(job.id):
+        store.update_clip(clip.id, title=f"Deel {clip.rank}")
 
 
 @router.delete("", status_code=204)
 def remove_archive() -> None:
     for source in store.list_sources():
-        if source.id.startswith("archive"):
+        if source.id.startswith("archive") or source.title == BATCH:
+            shutil.rmtree(paths.source_media_dir(source.id), ignore_errors=True)
             store.delete_source(source.id)
 
 

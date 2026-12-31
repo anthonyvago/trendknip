@@ -42,7 +42,11 @@ describe('words', () => {
 
   it('leaves emptied words out of the captions', () => {
     const clip = makeClip('a', { start_word: 1, end_word: 3, word_edits: { 2: '', 3: 'proef.' } })
-    expect(captionWords(words, clip).map((word) => word.text)).toEqual(['is', 'proef.'])
+    const timeline = { start: 1, end: 4, cuts: [{ start_s: 1.9, end_s: 2.9 }] }
+    // In the time of the clip, so without the cut before the last word.
+    const shown = captionWords(words, clip, timeline)
+    expect(shown.map((word) => word.text)).toEqual(['is', 'proef.'])
+    expect(shown.map((word) => word.start)).toEqual([0, 1])
   })
 
   it('uses the saved times until the range changes', () => {

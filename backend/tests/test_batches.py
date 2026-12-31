@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import itertools
 import threading
 import time
 from collections.abc import Iterator
@@ -20,8 +21,11 @@ from trendknip.db.models import Clip, Export, Framing, Job, Source, new_id
 from trendknip.jobs import batches
 from trendknip.jobs import exports as export_jobs
 from trendknip.pipeline import editing, ffmpeg
+from trendknip.pipeline.brand_layout import LogoLook
+from trendknip.pipeline.branding import Logo
 from trendknip.pipeline.captions import get_style
 from trendknip.pipeline.export import ExportError
+from trendknip.pipeline.pauses import Pause
 from trendknip.pipeline.transcript import Transcript, Word
 
 
@@ -45,7 +49,11 @@ class Renderer:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(b"video")
         mark = export_jobs.fingerprint(
-            clip, edit, get_style(edit.caption_style), task.order.settings.loudness_lufs
+            clip,
+            edit,
+            get_style(edit.caption_style),
+            task.order.settings.loudness_lufs,
+            task.order.branding,
         )
         return store.create_export(Export(new_id(), clip.id, str(path), fingerprint=mark))
 
@@ -74,7 +82,7 @@ def project(client: TestClient, tmp_path: Path) -> str:
     video.write_bytes(b"video")
     source = store.create_source(Source(id=new_id(), type="upload", path=str(video)))
     job = store.create_job(Job(id="job", source_id=source.id, status="done"))
-    Transcript(words=[Word("woord", 0, 1)]).save(editing.transcript_file(job.id))
+    Transcript(words=[Word("een", 0, 1), Word("twee", 8, 10)]).save(editing.transcript_file(job.id))
     kinds = {"a": "kept", "b": "kept", "c": "kept", "d": "kept", "e": "candidate", "f": "discarded"}
     store.replace_clips(
         job.id,
@@ -169,3 +177,55 @@ def test_a_long_batch_keeps_counting(
     assert client.post("/api/clips/e/export").status_code == 202
     tasks = client.get("/api/exports/tasks").json()
     assert len([task for task in tasks if task["batch"] == batch]) == 4
+
+
+def test_the_space_counts_without_the_pauses(
+    client: TestClient, project: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pause = Pause(start_s=2, end_s=7, word=1, long=True)
+    monkeypatch.setattr("trendknip.pipeline.pauses.of_job", lambda _job: [pause])
+    free = batches.expected_bytes(26)
+    monkeypatch.setattr(batches.shutil, "disk_usage", lambda _: SimpleNamespace(free=free))
+    # Four clips of ten seconds, and one more in the work folder.
+    assert client.post(f"/api/jobs/{project}/export").status_code == 507
+    for clip in "abcd":
+        change = {"start_word": 0, "end_word": 1, "pauses": "all"}
+        assert client.patch(f"/api/clips/{clip}", json=change).status_code == 200
+    # Now each takes about five seconds.
+    assert client.post(f"/api/jobs/{project}/export").status_code == 202
+
+
+def test_pauses_logo_and_title_make_an_export_outdated(
+    client: TestClient, project: str, render: Renderer, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    logo = Logo("1" * 32, LogoLook(10, 10, 0.2, 0.02, "top-left"), 1.0, b"png")
+    monkeypatch.setattr(export_jobs, "_logo", lambda _settings: logo)
+    start(client, project)
+    finish(client)
+    changes: dict[str, dict[str, Any]] = {
+        "a": {"pauses": "all"},
+        "c": {"logo": False},
+        "d": {"title_card": {"show": "start", "text": "Kijk"}},
+    }
+    for clip, change in changes.items():
+        render.rendered.clear()
+        assert client.patch(f"/api/clips/{clip}", json=change).status_code == 200
+        start(client, project)
+        finish(client)
+        assert render.rendered == sorted({"b", clip})  # "b" always fails
+
+
+def test_a_whole_batch_gets_the_logo_of_one_moment(
+    client: TestClient, project: str, render: Renderer, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Choosing another logo while the clips are being queued must not split the batch."""
+    look = LogoLook(10, 10, 0.2, 0.02, "top-left")
+    names = itertools.count(1)
+    monkeypatch.setattr(
+        export_jobs, "_logo", lambda _settings: Logo(f"{next(names):032}", look, 1.0, b"png")
+    )
+    render.hold.clear()
+    start(client, project)
+    logos = [task.order.branding.logo for task in export_jobs.exports.tasks()]
+    assert len(logos) == 4
+    assert len({logo.id for logo in logos if logo}) == 1

@@ -76,10 +76,12 @@ Do 1.13 and 1.14 last.
 | 2.10 | Use a file with spaces, accents, and an emoji in its name. Export to a folder with a space in its name. | That works. | `test_filenames.py` | | |
 | 2.11 | With NVIDIA only: compare an analysis with and without **Use the graphics card**. | Both work. With the graphics card it is faster. | No, only the fallback: `test_transcribe.py` | n/a | |
 | 2.12 | Export with **Export faster with the graphics card** on and off. | Both files play. | `test_export_render.py`, without a real graphics card | | |
-| 2.13 | Tick a few clips in the list and click **Approve selection**. Then click "Export all approved clips". | The clips are exported one after another, with one progress bar. At the end you can open the folder. | `batch.spec.ts`, `test_batches.py` | | |
-| 2.14 | Start an export and close the window. Choose **Cancel**, then close it again and choose **Close anyway**. | The app asks both times. After the second time nothing of TrendKnip is running anymore. | `close_linux.py` | | |
-| 2.15 | Start an export and close the window. Choose **Keep working in the background**. | The window disappears and the icon stays. The app closes by itself within two minutes after the export is ready. | `close_linux.py` | | |
-| 2.16 | Start an export. Quit with Cmd+Q on a Mac, and with **Stay active in the background** on, from the icon with **Quit TrendKnip**. | The app asks what you want, in its window. | No, only the choice itself: `close.rs` | | |
+| 2.13 | Under **Pauses**, choose **Remove all** for a clip in which someone thinks for a moment. Clear one box. Play the clip and export it. | The clip gets shorter by the number of seconds shown. The pause without a tick stays. The export sounds natural, without clicks, and the captions are right. | `pauses.spec.ts`, `test_export_render.py`, `test_pipeline_e2e.py` | | |
+| 2.14 | Tick a few clips in the list and click **Approve** above the list. Then click "Export all approved clips". | The clips are exported one after another, with one progress bar. At the end you can open the folder. | `batch.spec.ts`, `test_batches.py` | | |
+| 2.15 | Start an export and close the window. Choose **Cancel**, then close it again and choose **Close anyway**. | The app asks both times. After the second time nothing of TrendKnip is running anymore. | `close_linux.py` | | |
+| 2.16 | Start an export and close the window. Choose **Keep working in the background**. | The window disappears and the icon stays. The app closes by itself within two minutes after the export is ready. | `close_linux.py` | | |
+| 2.17 | Start an export. Quit with Cmd+Q on a Mac, and with **Stay active in the background** on, from the icon with **Quit TrendKnip**. | The app asks what you want, in its window. | No, only the choice itself: `close.rs` | | |
+| 2.18 | Export all approved clips. Change the pauses, the logo, or the title of one clip, and click "Export all approved clips" again. | Only the changed clip is exported again. | `batch.spec.ts`, `test_batches.py` | | |
 
 ## Phase 3: discover
 
@@ -139,6 +141,7 @@ Delete the test posts afterwards.
 | 6.7 | Go through Discover, Projects, and Settings with only the keyboard. | Everything can be reached. You always see where you are. | `discover.spec.ts`, `publish.spec.ts`, partly | | |
 | 6.8 | Turn on "Reduce motion" (Mac) or turn off "Animation effects" (Windows) in your system. | The app moves less. | `discover.spec.ts`, with an imitated setting | | |
 | 6.9 | Open **Settings** → **Updates** with **Fetch videos with yt-dlp** on. Update yt-dlp and click **Previous version**. | Both succeed and the app shows the right version. | `test_ytdlp_updates.py`, `customise.spec.ts` | | |
+| 6.10 | Go to **Settings** → **Logo** and choose your own logo. Turn on a title for one clip and export it in 9:16. Post it where only you can see it, on TikTok, Reels, and Shorts. | Logo and title are where the preview shows them. The buttons of the apps do not cover them. | `branding.spec.ts`, `test_branding.py`, without the apps | | |
 
 ## Phase 7: documents and privacy
 

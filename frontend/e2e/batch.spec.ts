@@ -1,7 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
 
+import type { Clip } from '../src/api/clips'
 import { callApi } from './backend'
-import { openProject } from './helpers'
+import { drawLogo, openProject, unfold } from './helpers'
 
 const EXPORT_MS = 120_000
 
@@ -13,7 +14,10 @@ test.beforeEach(async ({ request }) => {
   await callApi(request, 'DELETE', '/test/projects')
   await callApi(request, 'POST', '/test/projects/batch')
 })
-test.afterEach(({ request }) => callApi(request, 'DELETE', '/test/projects'))
+test.afterEach(async ({ request }) => {
+  await callApi(request, 'DELETE', '/test/projects')
+  await callApi(request, 'DELETE', '/branding/logo')
+})
 
 test('approves and rejects several clips at once, as one step to undo', async ({ page }) => {
   await openProject(page, 'Vier clips')
@@ -93,4 +97,62 @@ test('cancels everything, and gives one message elsewhere in the app', async ({ 
     timeout: EXPORT_MS,
   })
   await expect(menu.getByText('1 ding klaar')).toBeAttached()
+})
+
+test('pauses, logo, and title go along in a batch, and only a changed clip runs again', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(3 * EXPORT_MS)
+  await page.goto('/#/projects')
+  const { file } = await drawLogo(page, 'batch', 300, 150)
+  await callApi(request, 'POST', '/branding/logo', { path: file })
+  await openProject(page, 'Vier clips')
+  const preview = page.getByRole('region', { name: 'Voorbeeld van de clip' })
+  const section = (name: string) => page.getByRole('region', { name })
+
+  await list(page).getByRole('button', { name: 'Deel 1' }).click()
+  await unfold(page, 'Pauzes')
+  await section('Pauzes').getByText('Alle weg').click()
+  await unfold(page, 'Logo en titel')
+  await expect(section('Logo en titel').getByRole('switch')).toBeChecked()
+  await section('Logo en titel').getByText('Hele clip').click()
+  await section('Logo en titel').getByRole('textbox').fill('Kijk mee')
+  await expect(preview.locator('[data-logo]')).toBeVisible()
+  await expect(preview.getByText('KIJK', { exact: true }).first()).toBeVisible()
+
+  for (const name of ['Deel 1', 'Deel 2', 'Deel 4']) {
+    await page.getByRole('checkbox', { name: `${name} selecteren` }).check()
+  }
+  await page.getByRole('button', { name: 'Selectie goedkeuren' }).click()
+  await batch(page).getByRole('button', { name: 'Alle goedgekeurde clips exporteren (3)' }).click()
+  await expect(batch(page).getByText('3 van 3 clips geëxporteerd.')).toBeVisible({
+    timeout: EXPORT_MS,
+  })
+  await expect(statuses(page, 'Geëxporteerd')).toHaveCount(3)
+  await expect(batch(page).getByRole('button', { name: /^Alle goedgekeurde/ })).toHaveCount(0)
+
+  await list(page).getByRole('button', { name: 'Deel 2' }).click()
+  await section('Pauzes').getByText('Alle weg').click()
+  await expect(statuses(page, 'Aangepast na export')).toHaveCount(1)
+  await batch(page).getByRole('button', { name: 'Alle goedgekeurde clips exporteren (1)' }).click()
+  await expect(batch(page).getByText('1 van 1 clip geëxporteerd.')).toBeVisible({
+    timeout: EXPORT_MS,
+  })
+  await expect(batch(page).getByText('2 clips waren al geëxporteerd')).toBeVisible()
+  await expect(statuses(page, 'Geëxporteerd')).toHaveCount(3)
+
+  // What was exported, and what was saved.
+  const [job] = (await callApi<{ id: string; source: { title: string } }[]>(request, 'GET', '/jobs'))
+    .filter(({ source }) => source.title === 'Vier clips')
+  const clips = await callApi<Clip[]>(request, 'GET', `/jobs/${job!.id}/clips`)
+  expect(clips.map((clip) => clip.exports.length)).toEqual([1, 2, 0, 1])
+  expect(clips.map((clip) => clip.pauses)).toEqual(['all', 'all', 'keep', 'keep'])
+  expect(clips[0]!.title_card).toEqual({ show: 'always', text: 'Kijk mee' })
+  expect(clips[0]!.duration_s).toBeLessThan(clips[0]!.end_s - clips[0]!.start_s)
+
+  // Another logo setting changes every clip that has it.
+  await callApi(request, 'DELETE', '/branding/logo')
+  await page.reload()
+  await expect(statuses(page, 'Aangepast na export')).toHaveCount(3)
 })
