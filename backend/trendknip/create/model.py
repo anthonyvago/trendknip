@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 
 from ..db.models import new_id, utcnow
 from .look import MAX_CHARACTERS, Character, Look, Part
+from .shows import Shows
 
 Language = Literal["en", "nl"]
 CreationStatus = Literal["working", "asks", "done", "cancelled"]
@@ -89,6 +90,8 @@ class Scene(Part):
     text: str = Field(min_length=1, max_length=MAX_SCENE_TEXT)
     #: What the picture should show, in English.
     wish: str = Field(default="", max_length=300)
+    #: What the app draws. None: it has to follow from the text.
+    shows: Shows | None = None
     picture: Picture | None = None
     #: In the finished video.
     start_s: float | None = None
@@ -103,6 +106,8 @@ class Story(Part):
     hero: str = ""
     place: str = ""
     ending: str = ""
+    #: Written or changed by the user, so the app does not write it again by itself.
+    own: bool = False
     scenes: list[Scene] = Field(min_length=1, max_length=MAX_SCENES)
 
     @property
@@ -137,6 +142,8 @@ class Video(BaseModel):
     outdated: bool = False
     story: Story | None = None
     clip_id: str | None = None
+    #: What the next story has to do differently, in the words of the user.
+    wish: str = ""
 
 
 class Creation(BaseModel):

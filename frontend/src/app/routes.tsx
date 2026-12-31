@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 
 import { useSettings } from '../api/settings'
 import { isVideoWanted } from '../features/projects/useAddVideos'
+import { Create } from '../pages/Create'
 import { Discover } from '../pages/Discover'
 import { Onboarding } from '../pages/Onboarding'
 import { Project } from '../pages/Project'
@@ -34,6 +35,7 @@ export function AppRoutes() {
       <Route element={<Layout />}>
         <Route path="/discover" element={<Discover />} />
         <Route path="/discover/:videoId" element={<VideoDetail />} />
+        <Route path="/create" element={<Create />} />
         <Route path="/projects" element={<Projects />} />
         <Route path="/projects/:jobId" element={<Project />} />
         <Route path="/publish" element={<Publish />} />

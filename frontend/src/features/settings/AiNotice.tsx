@@ -24,10 +24,13 @@ export function noticeFor(error: unknown): AiService | null {
  */
 export function AiNotice({
   provider,
+  about = 'video',
   onAccepted,
   onCancel,
 }: {
   provider: AiService
+  /** What the user wanted to send. One answer counts for both kinds of text. */
+  about?: 'video' | 'prompt'
   onAccepted: () => void
   onCancel: () => void
 }) {
@@ -49,7 +52,7 @@ export function AiNotice({
 
   return (
     <Dialog
-      title={t('settings.ai.notice.title')}
+      title={t(about === 'video' ? 'settings.ai.notice.title' : 'create.notice.title')}
       onClose={onCancel}
       footer={
         <>
@@ -60,7 +63,7 @@ export function AiNotice({
         </>
       }
     >
-      <p>{t('settings.ai.notice.text', { service })}</p>
+      <p>{t(about === 'video' ? 'settings.ai.notice.text' : 'create.notice.text', { service })}</p>
       <p>{t('settings.ai.notice.people')}</p>
       {paid && <p className="text-muted">{t('settings.ai.notice.cost')}</p>}
       <ErrorNote error={update.error} />

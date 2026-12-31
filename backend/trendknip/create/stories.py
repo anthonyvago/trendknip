@@ -17,6 +17,7 @@ from typing import Any
 from ..pipeline.captions import clean_text
 from ..pipeline.texts import clean_hashtags, whole_phrase
 from ..providers.base import LANGUAGES, BadAnswer, LLMProvider, load_prompt, without_tags
+from . import shows
 from .model import MAX_SCENE_TEXT, MAX_SCENES, Creation, Plan, Scene, Story
 from .understand import language_of
 from .unsuitable import claims_truth, is_unsuitable
@@ -56,8 +57,8 @@ KINDS = (
 _STRING = {"type": "string"}
 _SCENE = {
     "type": "object",
-    "properties": {"text": _STRING, "picture": _STRING},
-    "required": ["text", "picture"],
+    "properties": {"text": _STRING, "shows": shows.SCHEMA, "picture": _STRING},
+    "required": ["text", "shows", "picture"],
     "additionalProperties": False,
 }
 #: In this order, so the model has decided on the ending before it writes the scenes.
@@ -205,8 +206,8 @@ def read(answer: Any) -> Story:
     for item in given:
         text = spoken(item.get("text")) if isinstance(item, dict) else ""
         if text:
-            wish = _line(item.get("picture"), 300)
-            scenes += [Scene(text=part, wish=wish) for part in _parts(text)]
+            wish, seen = _line(item.get("picture"), 300), shows.read(item.get("shows"))
+            scenes += [Scene(text=part, wish=wish, shows=seen) for part in _parts(text)]
     while len(scenes) > MIN_SCENES and _AFTER_THE_END.search(scenes[-1].text):
         scenes.pop()
     if not scenes:
@@ -286,6 +287,7 @@ def from_text(text: str) -> Story:
     first = sentences_of(scenes[0])[0]
     return Story(
         title=whole_phrase(first, MAX_TITLE) or first[:MAX_TITLE],
+        own=True,
         scenes=[Scene(text=scene) for scene in scenes],
     )
 
@@ -349,13 +351,13 @@ def alike(story: Story, other: Story, *, names: Sequence[str] = ()) -> str | Non
         return "a main character with that name"
     if _plain(story.title) == _plain(other.title):
         return "that title"
-    if _share(_telling(story.ending), _telling(other.ending)) > 0.6:
+    if _share(_telling(story.ending), _telling(other.ending), least=3) > 0.6:
         return "that ending"
     if _share(_telling(story.text), _telling(other.text)) > MAX_ALIKE:
         return "nearly the same story"
     return None
 
 
-def _share(a: set[str], b: set[str]) -> float:
+def _share(a: set[str], b: set[str], *, least: int = 4) -> float:
     smallest = min(len(a), len(b))
-    return len(a & b) / smallest if smallest >= 4 else 0.0
+    return len(a & b) / smallest if smallest >= least else 0.0

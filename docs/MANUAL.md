@@ -10,6 +10,7 @@ TrendKnip cuts short vertical clips with captions out of long videos. This manua
 - [Making a clip from your own video](#making-a-clip-from-your-own-video)
 - [Making a clip from a video in Discover](#making-a-clip-from-a-video-in-discover)
 - [Making a clip from a link](#making-a-clip-from-a-link)
+- [Making a video from a prompt](#making-a-video-from-a-prompt)
 - [Consent of people in the video](#consent-of-people-in-the-video)
 - [Choosing and editing clips](#choosing-and-editing-clips)
 - [Saving a clip as a file](#saving-a-clip-as-a-file)
@@ -233,6 +234,20 @@ Did you find a video yourself, on YouTube or on another website? You do not need
 - Is the video Creative Commons? The app shows the licence and fills in the credit. With CC BY-SA you have to share your clip under the same licence.
 - Wrong link? **Cancel** stops the search, and you can paste another one right away.
 - Does the website refuse? The app tries once and does not work around anything. Click **Choose file** and choose the video on your computer.
+
+## Making a video from a prompt
+
+1. Click **Create** and type what you want, such as "a video of 20 seconds about an old lighthouse". Say how many, how long, and in which language, or leave it out. Without a number you get one video.
+2. Below the field you see how the app understood it. Click a part to change it: the number, length, language, voice, or pictures.
+3. Click **Make video**, or press Ctrl+Enter (Windows) or Cmd+Enter (Mac).
+
+You see the story, the voice, the pictures, and the video appear. You can do something else meanwhile. With **Change story** you change sentences and pictures, or ask for **A different story**. **Open in the editor** gives you captions, titles, and everything else you can do with a clip.
+
+- To write a story, the app needs an AI: see [Better highlights with AI](#better-highlights-with-ai). Without one, click **Write or paste the story yourself**.
+- Under **Inspiration** you give an example: a link, a file, or a pasted screenshot. The app takes colours, mood, and style from it, not the pictures or characters of someone else. You can change the look, make characters, and save both to use again.
+- If something costs money, the app asks first. It spends nothing without your answer.
+- Read the story before you post it. Under **Good to know before you post** you see what YouTube asks about videos like this.
+- Under **Settings** → **Videos from a prompt** you choose the voice and where pictures come from.
 
 ## Consent of people in the video
 

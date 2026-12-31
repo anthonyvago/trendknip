@@ -10,7 +10,8 @@ Then "scenes". Every scene is one or two short spoken sentences.
 - Every next scene makes the problem bigger, or answers one question and raises another. Say what people do and say, not how they feel.
 - The last scene shows the ending. Then stop. No lesson, no question to the viewer, no "to be continued".
 - Use simple words. No emoji and no stage directions.
-- "picture": what the viewer sees in this scene, in English, in at most 15 words. No text in the picture, no brands, and no real people.
+- "shows": what the viewer sees, and that has to be what the text of the scene says: "who" does which "action", in which "place", with which "things" (none, one, or two). "one" is the main character. Nearly every scene shows somebody. Stay in the same "place" as long as the story does. Only these words can be drawn, so tell a story that happens with such places and things.
+- "picture": the same in at most 12 English words. No text in the picture, no brands, and no real people.
 
 "title": at most 60 characters. It makes curious and does not give away the ending.
 "description": one or two sentences about the video. "hashtags": two or three fitting words without #.

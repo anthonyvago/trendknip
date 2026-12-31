@@ -39,7 +39,10 @@ KEYED_PROVIDERS: tuple[str, ...] = ("anthropic", "openai", "gemini")
 AI_PROVIDERS: tuple[str, ...] = (*KEYED_PROVIDERS, "ollama")
 
 #: Every secret the app may store. Anything else is refused.
-SECRET_NAMES: tuple[str, ...] = (*KEYED_PROVIDERS, "youtube_api_key", "postiz_api_key")
+SECRET_NAMES: tuple[str, ...] = (
+    *KEYED_PROVIDERS,
+    *("youtube_api_key", "postiz_api_key", "pexels_api_key", "pixabay_api_key"),
+)
 
 
 #: Where each service is, unless the user fills in another address.
@@ -50,6 +53,8 @@ DEFAULT_ADDRESSES: dict[str, str] = {
     "ollama": "http://localhost:11434",
     "youtube_api_key": "https://youtube.googleapis.com/youtube/v3",
     "postiz_api_key": "https://api.postiz.com/public/v1",
+    "pexels_api_key": "https://api.pexels.com",
+    "pixabay_api_key": "https://pixabay.com",
 }
 
 
@@ -170,6 +175,24 @@ class AppearanceSettings(BaseModel):
     dark_theme: str = "montage"
 
 
+class CreateVoices(BaseModel):
+    en: str | None = None
+    nl: str | None = None
+
+
+class CreateSettings(BaseModel):
+    """What a new video from a prompt uses when the user chooses nothing else."""
+
+    #: Ids of voices per language. None is the first one there is.
+    voices: CreateVoices = Field(default_factory=CreateVoices)
+    speed: float = Field(default=1.0, ge=0.8, le=1.3)
+    #: The user reads the stories out.
+    own_voice: bool = False
+    #: Sources of pictures, the most wanted first.
+    pictures: list[str] = Field(default_factory=lambda: ["drawn"], max_length=10)
+    sound: Literal["none", "soft"] = "none"
+
+
 class UpdateSettings(BaseModel):
     auto_check: bool = True
     auto_download: bool = False
@@ -205,6 +228,7 @@ class Settings(BaseModel):
     publish: PublishSettings = Field(default_factory=PublishSettings)
     appearance: AppearanceSettings = Field(default_factory=AppearanceSettings)
     updates: UpdateSettings = Field(default_factory=UpdateSettings)
+    create: CreateSettings = Field(default_factory=CreateSettings)
 
     model_config = {"extra": "ignore"}
 

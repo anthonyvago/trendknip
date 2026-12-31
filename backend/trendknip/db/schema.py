@@ -30,6 +30,7 @@ from .migrations import (
     creations,
     discover,
     exports,
+    footage,
     links,
     looks,
     original_cut,
@@ -72,6 +73,7 @@ MIGRATIONS: list[str] = [
     by_hand.SQL,
     space.SQL,
     creations.SQL,
+    footage.SQL,
     looks.SQL,
 ]
 

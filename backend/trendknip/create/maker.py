@@ -1,0 +1,602 @@
+"""Makes the videos of a prompt, in the background.
+
+A creation has two threads: one writes the stories, one makes videos of those that are
+written. So a story can be read and changed while the first video is being made. The state is
+in the database, so closing the app loses at most the step that was going on.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import logging
+import sqlite3
+import threading
+from collections.abc import Callable, Coroutine
+from contextlib import AbstractContextManager
+from functools import partial
+from pathlib import Path
+from typing import Any
+
+from .. import addresses, config, files
+from ..db import creation_store, reset_connections
+from ..db.models import new_id
+from ..errors import JobCancelled, JobError, is_disk_full
+from ..jobs import lanes
+from ..jobs.lanes import Need
+from ..jobs.queue import queue
+from ..pipeline import ffmpeg
+from ..providers import LLMProvider, build_provider
+from . import assemble, project, sound, speech, stories
+from .model import (
+    DRAWN,
+    ComputerVoice,
+    Cost,
+    Creation,
+    OwnVoice,
+    Picture,
+    Scene,
+    Video,
+)
+from .pictures.base import Fetch, PictureError, PictureSource, Wish
+from .pictures.registry import sources
+from .voices import registry as voices
+from .voices.base import VoiceError
+
+log = logging.getLogger(__name__)
+
+POLL_S = 0.3
+#: How many videos may ask one AI service at once, next to the projects.
+ASK_AT_ONCE = 3
+
+
+class Stopped(RuntimeError):
+    """The user stopped this video or creation, or the app closes."""
+
+
+class _Paused(RuntimeError):
+    """The costs have to be accepted first."""
+
+
+class Maker:
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._threads: dict[str, list[threading.Thread]] = {}
+        self._closing = threading.Event()
+        #: Creations and videos that the user stopped while a thread worked on them.
+        self._stopped: set[str] = set()
+        #: Videos that wait for their turn in a lane.
+        self._waiting: set[str] = set()
+
+    # -- lifecycle ---------------------------------------------------------
+
+    def start(self) -> None:
+        self._closing.clear()
+        for creation in creation_store.list_all():
+            for video in creation.videos:
+                if video.status == "working":
+                    creation_store.update_video(video.id, status="waiting")
+            if creation.status == "working":
+                self.run(creation.id)
+
+    def stop(self) -> None:
+        self._closing.set()
+        with self._lock:
+            threads = [thread for group in self._threads.values() for thread in group]
+        for thread in threads:
+            thread.join(timeout=5)
+
+    def is_working(self) -> bool:
+        with self._lock:
+            return any(thread.is_alive() for group in self._threads.values() for thread in group)
+
+    # -- control -----------------------------------------------------------
+
+    def run(self, creation_id: str) -> None:
+        """Start or go on with everything of a creation that is not finished."""
+        with self._lock:
+            self._stopped.discard(creation_id)
+            alive = [t for t in self._threads.get(creation_id, []) if t.is_alive()]
+            names = {thread.name for thread in alive}
+            creation_store.update(creation_id, status="working")
+            for name, work in (("stories", self._write_all), ("videos", self._make_all)):
+                if f"create-{name}" not in names:
+                    thread = threading.Thread(
+                        target=self._guarded,
+                        args=(work, creation_id),
+                        name=f"create-{name}",
+                        daemon=True,
+                    )
+                    alive.append(thread)
+                    thread.start()
+            self._threads[creation_id] = alive
+
+    def allow(self, video_id: str) -> None:
+        self._stopped.discard(video_id)
+
+    def cancel(self, creation: Creation) -> None:
+        self._stopped.add(creation.id)
+        for video in creation.videos:
+            if video.status in ("waiting", "working", "needs_voice"):
+                creation_store.update_video(video.id, status="cancelled")
+        creation_store.update(creation.id, status="cancelled", cost=None)
+
+    def cancel_video(self, video: Video) -> None:
+        self._stopped.add(video.id)
+        if video.status in ("waiting", "working", "needs_voice"):
+            creation_store.update_video(video.id, status="cancelled")
+
+    def waits(self, video_id: str) -> bool:
+        return video_id in self._waiting
+
+    def is_busy_with(self, video_id: str) -> bool:
+        video = creation_store.get_video(video_id)
+        return video is not None and video.status == "working"
+
+    def forget(self, creation: Creation) -> None:
+        """The user deletes it. Its files go once nothing writes them any more."""
+        self.cancel(creation)
+        with self._lock:
+            threads = self._threads.pop(creation.id, [])
+        for thread in threads:
+            thread.join(timeout=30)
+        creation_store.delete(creation.id)
+        files.remove_folder(project.folder_of(creation.id))
+
+    # -- threads -----------------------------------------------------------
+
+    def _guarded(self, work: Callable[[str], None], creation_id: str) -> None:
+        lane = f"create {creation_id} {threading.current_thread().name}"
+        queue.lanes.join(lane)
+        try:
+            work(creation_id)
+        except Exception:
+            # One video never gets here: that is caught where it is made.
+            log.exception("A creation stopped.")
+        finally:
+            queue.lanes.leave(lane)
+            reset_connections()
+
+    def _is_stopped(self, creation_id: str, video_id: str = "") -> bool:
+        return self._closing.is_set() or creation_id in self._stopped or video_id in self._stopped
+
+    def _write_all(self, creation_id: str) -> None:
+        while not self._is_stopped(creation_id):
+            creation = creation_store.get(creation_id)
+            if creation is None or creation.status in ("cancelled", "done"):
+                return
+            video = next(
+                (v for v in creation.videos if v.status == "waiting" and v.story is None), None
+            )
+            if video is None:
+                return
+            self._attempt(creation, video, partial(self._write, creation, video))
+
+    def _make_all(self, creation_id: str) -> None:
+        while not self._is_stopped(creation_id):
+            creation = creation_store.get(creation_id)
+            if creation is None or creation.status == "cancelled":
+                return
+            waiting = [v for v in creation.videos if v.status == "waiting"]
+            ready = next((v for v in waiting if v.story is not None), None)
+            if ready is None or creation.status == "asks":
+                if not waiting and not any(v.status == "working" for v in creation.videos):
+                    self._finish(creation_id)
+                    return
+                self._closing.wait(POLL_S)
+                continue
+            try:
+                self._attempt(creation, ready, partial(self._make, creation, ready))
+            except _Paused:
+                creation_store.update_video(ready.id, status="waiting", step="pictures")
+
+    def _finish(self, creation_id: str) -> None:
+        with self._lock:
+            creation = creation_store.get(creation_id)
+            # Another video can have been asked for just now.
+            if creation and creation.status == "working":
+                if any(v.status in ("waiting", "working") for v in creation.videos):
+                    return
+                creation_store.update(creation_id, status="done")
+
+    def _attempt(self, creation: Creation, video: Video, work: Callable[[], None]) -> None:
+        """One step for one video. What goes wrong is for that video alone."""
+        code = None
+        creation_store.update_video(video.id, status="working", error_code=None)
+        try:
+            work()
+            return
+        except _Paused:
+            raise
+        except (Stopped, JobCancelled, ffmpeg.Cancelled):
+            # After closing the app it goes on; the user can also have stopped it.
+            stopped = creation.id in self._stopped or video.id in self._stopped
+            if creation_store.get_video(video.id):
+                creation_store.update_video(video.id, status="cancelled" if stopped else "waiting")
+            return
+        except Exception as exc:
+            code = _code_of(exc)
+            log.warning("Video %s failed (%s, %s).", video.id, code, type(exc).__name__)
+            if code == "internal":
+                log.debug("Where it went wrong", exc_info=True)
+        creation_store.update_video(video.id, status="failed", error_code=code)
+
+    def _say_step(self, video: Video, of: int, number: int) -> None:
+        self._step(video, "voice", number, of)
+
+    def _step(self, video: Video, step: str, done: int = 0, of: int = 0) -> None:
+        creation_store.update_video(video.id, step=step, step_done=done, step_of=of)
+
+    def _enter(self, creation: Creation, video: Video, need: Need) -> AbstractContextManager[None]:
+        lane = f"create {creation.id} {threading.current_thread().name}"
+        return _Turn(self, lane, video.id, need, lambda: self._is_stopped(creation.id, video.id))
+
+    # -- the story ---------------------------------------------------------
+
+    def _write(
+        self, creation: Creation, video: Video, stretch: float = 1.0, wish: str = ""
+    ) -> None:
+        self._step(video, "story")
+        provider, need = _writer()
+        order = stories.order_for(
+            creation, video.position, wish=wish or video.wish, stretch=stretch
+        )
+        with self._enter(creation, video, need):
+            story = _until(
+                stories.write(provider, order),
+                lambda: self._is_stopped(creation.id, video.id),
+            )
+        creation_store.update_video(video.id, story=story, status="waiting", wish="")
+        video.story = story
+
+    # -- the video ---------------------------------------------------------
+
+    def _make(self, creation: Creation, video: Video) -> None:
+        assert video.story
+        folder = project.folder_of(creation.id) / video.id
+        folder.mkdir(parents=True, exist_ok=True)
+        files.remove_temporary(folder)
+
+        spoken = self._speak(creation, video, folder)
+        if spoken is None:
+            creation_store.update_video(video.id, status="needs_voice")
+            return
+        story = video.story
+        for scene, start, end in zip(story.scenes, spoken.edges, spoken.edges[1:], strict=False):
+            scene.start_s, scene.end_s = start / speech.RATE, end / speech.RATE
+        self._find_pictures(creation, video, spoken, folder)
+        creation_store.update_video(video.id, story=story)
+
+        def stopped() -> bool:
+            return self._is_stopped(creation.id, video.id)
+
+        pieces: list[Path] = []
+        total = len(story.scenes) + 1
+        with self._enter(creation, video, lanes.PREPARE):
+            for number, (scene, frames) in enumerate(zip(story.scenes, spoken.frames, strict=True)):
+                self._step(video, "video", number, total)
+                assert scene.picture
+                pieces.append(
+                    assemble.make_piece(
+                        scene.picture, frames, folder, number=number, cancelled=stopped
+                    )
+                )
+            self._step(video, "video", total - 1, total)
+            picture = assemble.join(pieces, folder / "picture.mp4", cancelled=stopped)
+            clip_id = project.add(creation.id, video, story, picture, spoken, cancelled=stopped)
+        creation_store.update_video(
+            video.id,
+            status="done",
+            step="",
+            step_done=0,
+            step_of=0,
+            clip_id=clip_id,
+            outdated=False,
+        )
+        for piece in folder.glob("piece-*.mp4"):
+            if piece not in pieces:
+                piece.unlink(missing_ok=True)
+
+    def _speak(self, creation: Creation, video: Video, folder: Path) -> speech.Spoken | None:
+        """The sound of the video, or None when the user still has to record it."""
+        assert video.story
+        options = creation.options
+        soft = sound.under(creation.id, video.position) if options.sound == "soft" else None
+
+        def stopped() -> bool:
+            return self._is_stopped(creation.id, video.id)
+
+        if isinstance(options.voice, OwnVoice):
+            recording = folder / "own.wav"
+            if not recording.is_file():
+                return None
+            self._step(video, "voice")
+            with self._enter(creation, video, lanes.SPEECH):
+                return speech.from_recording(
+                    recording, video.story.scenes, folder, under=soft, cancelled=stopped
+                )
+        assert isinstance(options.voice, ComputerVoice)
+        found = voices.find(options.voice.id, creation.plan.language)
+        if found is None:
+            raise VoiceError("There is no voice for this language.")
+        for attempt in (1, 2):
+            scenes = video.story.scenes
+            sounds = speech.say_scenes(
+                *found,
+                scenes,
+                folder,
+                on_scene=partial(self._say_step, video, len(scenes)),
+                cancelled=stopped,
+            )
+            seconds = creation.plan.seconds
+            own = video.story.own
+            pace = options.voice.speed if own else speech.pace_for(sounds, seconds)
+            if own or speech.is_near(speech.length_at(sounds, pace), seconds):
+                break
+            if attempt == 1:
+                # The story has too many or too few words for this voice.
+                stretch = seconds / speech.natural_length(sounds)
+                log.info("A story is written again for its length (%.2f).", stretch)
+                self._write(creation, video, stretch=max(0.5, min(2.0, stretch)))
+                creation_store.update_video(video.id, status="working")
+        spoken = speech.join(sounds, pace, folder, under=soft, cancelled=stopped)
+        with self._enter(creation, video, lanes.SPEECH):
+            return speech.with_words(spoken, video.story.scenes, cancelled=stopped)
+
+    # -- pictures ----------------------------------------------------------
+
+    def _find_pictures(
+        self, creation: Creation, video: Video, spoken: speech.Spoken, folder: Path
+    ) -> None:
+        assert video.story
+        scenes = video.story.scenes
+        wishes = wishes_for(creation, video)
+        used = [
+            scene.picture
+            for other in creation.videos
+            if other.story and other.id != video.id
+            for scene in other.story.scenes
+            if scene.picture
+        ]
+        allowed = _allowed(creation)
+        self._ask_about_costs(creation, allowed)
+        for number, (scene, wish) in enumerate(zip(scenes, wishes, strict=True)):
+            self._step(video, "pictures", number, len(scenes))
+            if self._is_stopped(creation.id, video.id):
+                raise Stopped
+            if scene.picture and scene.picture.file and Path(scene.picture.file).is_file():
+                used.append(scene.picture)
+                if spoken.frames[number] / speech.FPS <= wish.duration_s:
+                    continue
+            to = Fetch(
+                folder,
+                f"picture-{scene.id}",
+                cancelled=lambda: self._is_stopped(creation.id, video.id),
+            )
+            if scene.picture and scene.picture.chosen:
+                scene.picture = self._fetch_chosen(scene.picture, wish, to)
+            else:
+                scene.picture = _first_picture(allowed, wish, used, to)
+            used.append(scene.picture)
+            creation_store.update_video(video.id, story=video.story)
+
+    def _fetch_chosen(self, picture: Picture, wish: Wish, to: Fetch) -> Picture:
+        """Get what the user chose. Without ``ref`` only the source was chosen."""
+        source = sources().get(picture.source)
+        if source is None or not source.state().ready:
+            raise PictureError("picture_missing", "The source of the picture is gone.")
+        found = picture if picture.ref else source.find(wish, [])
+        if found is None:
+            raise PictureError("picture_missing", "The source has nothing that fits.")
+        return _fetched(source, found, wish, to).model_copy(update={"chosen": True})
+
+    def choose_picture(
+        self,
+        creation: Creation,
+        video: Video,
+        scene: Scene,
+        source_id: str | None,
+        ref: str | None,
+        from_s: float,
+    ) -> None:
+        """Give one scene another picture. The video itself has to be made again after it."""
+        assert video.story
+        number = video.story.scenes.index(scene)
+        wish = wishes_for(creation, video)[number]
+        source = sources()[source_id] if source_id else None
+        if source and source.state().costs:
+            # Fetched when the video is made, which first asks about the costs.
+            scene.picture = Picture(source=source.id, ref=ref or "", kind="image", chosen=True)
+            creation_store.update_video(video.id, story=video.story, status="waiting", step="")
+            creation_store.update(creation.id, cost_accepted=False)
+            self.allow(video.id)
+            self.run(creation.id)
+            return
+        folder = project.folder_of(creation.id) / video.id
+        folder.mkdir(parents=True, exist_ok=True)
+        to = Fetch(folder, f"picture-{scene.id}-{new_id()[:4]}")
+        used = [s.picture for s in video.story.scenes if s.picture]
+        if source and ref:
+            given = Picture(source=source.id, ref=ref, kind="video", from_s=from_s, chosen=True)
+            scene.picture = _fetched(source, given, wish, to)
+        else:
+            allowed = [source] if source else _allowed(creation)
+            picture = _first_picture(allowed, wish, used, to)
+            scene.picture = picture.model_copy(update={"chosen": source is not None})
+        creation_store.update_video(
+            video.id, story=video.story, outdated=video.outdated or video.status == "done"
+        )
+
+    def thumbnail(self, creation_id: str, video_id: str, picture: Picture) -> Path:
+        file = Path(picture.file)
+        made_from = f"{file} {file.stat().st_mtime_ns} {picture.from_s}"
+        name = hashlib.sha256(made_from.encode()).hexdigest()[:24]
+        target = project.folder_of(creation_id) / video_id / f"small-{name}.jpg"
+        if not target.is_file():
+            start = ["-ss", f"{picture.from_s + 0.5:.2f}"] if picture.kind == "video" else []
+            size = "scale=270:480:force_original_aspect_ratio=increase,crop=270:480"
+            with files.atomic_path(target) as temporary:
+                ffmpeg.run([*start, "-i", str(file), "-frames:v", "1", "-vf", size, str(temporary)])
+        return target
+
+    def _ask_about_costs(self, creation: Creation, allowed: list[PictureSource]) -> None:
+        paid = [source for source in allowed if source.state().costs]
+        if not paid or creation.cost_accepted:
+            return
+        cost = estimate(creation, paid)
+        if cost is None:
+            return
+        creation_store.update(creation.id, status="asks", cost=cost)
+        raise _Paused
+
+
+class _Turn:
+    """Holds a place in a lane, and says so while it waits for one."""
+
+    def __init__(
+        self, maker: Maker, lane: str, video_id: str, need: Need, stopped: Callable[[], bool]
+    ) -> None:
+        self._waiting, self._video_id = maker._waiting, video_id
+        self._entered = queue.lanes.enter(
+            lane, need, cancelled=stopped, on_wait=lambda: self._waiting.add(video_id)
+        )
+
+    def __enter__(self) -> None:
+        try:
+            self._entered.__enter__()
+        finally:
+            self._waiting.discard(self._video_id)
+
+    def __exit__(self, *error: Any) -> bool | None:
+        return self._entered.__exit__(*error)
+
+
+# --------------------------------------------------------------------------
+# Helpers
+# --------------------------------------------------------------------------
+
+
+def wishes_for(creation: Creation, video: Video) -> list[Wish]:
+    scenes = video.story.scenes if video.story else []
+    seed = int(hashlib.sha256(video.id.encode()).hexdigest()[:8], 16)
+    return [
+        Wish(
+            text=scene.wish,
+            subject=creation.plan.subject,
+            # A little more than it needs, so a small change of the voice needs no new one.
+            duration_s=((scene.end_s or 0) - (scene.start_s or 0) or 5.0) + 0.5,
+            spoken=scene.text,
+            shows=scene.shows,
+            story=tuple((other.text, other.shows) for other in scenes),
+            video=video.position - 1,
+            scene=number,
+            seed=seed,
+            look=creation.options.look,
+            cast=tuple(creation.options.characters),
+        )
+        for number, scene in enumerate(scenes)
+    ]
+
+
+def estimate(creation: Creation, paid: list[PictureSource]) -> Cost | None:
+    """What the scenes without a picture cost. A video without a story counts as the others."""
+    todo = [v for v in creation.videos if v.status in ("waiting", "working")]
+    written = [
+        [
+            wish
+            for wish, scene in zip(wishes_for(creation, v), v.story.scenes, strict=True)
+            if not (scene.picture and scene.picture.file)
+        ]
+        for v in todo
+        if v.story
+    ]
+    wishes = [wish for group in written for wish in group]
+    if written:
+        wishes += written[0] * (len(todo) - len(written))
+    costs = [cost for source in paid if (cost := source.estimate(wishes))]
+    if not costs:
+        return None
+    # Only one source delivers a scene, so the most expensive one is the limit.
+    return max(costs, key=lambda cost: cost.amount)
+
+
+def _allowed(creation: Creation) -> list[PictureSource]:
+    every = sources()
+    names = [*(name for name in creation.options.pictures if name != DRAWN), DRAWN]
+    return [every[name] for name in names if name in every and every[name].state().ready]
+
+
+def _first_picture(
+    allowed: list[PictureSource], wish: Wish, used: list[Picture], to: Fetch
+) -> Picture:
+    failure: PictureError | None = None
+    for source in list(allowed):
+        try:
+            picture = source.find(wish, used)
+            if picture is None:
+                continue
+            return _fetched(source, picture, wish, to)
+        except PictureError as exc:
+            log.warning("No picture from %s (%s).", source.id, exc.code)
+            failure = exc
+            if exc.final:
+                allowed.remove(source)
+    raise failure or PictureError("picture_failed", "No source has a picture.")
+
+
+_STILLS = {".jpg", ".jpeg", ".png", ".webp"}
+
+
+def _fetched(source: PictureSource, picture: Picture, wish: Wish, to: Fetch) -> Picture:
+    file = source.fetch(picture, wish, to)
+    return picture.model_copy(
+        update={
+            "file": str(file),
+            "kind": "image" if file.suffix.lower() in _STILLS else "video",
+            "synthetic": source.state().synthetic,
+        }
+    )
+
+
+def _writer() -> tuple[LLMProvider, Need]:
+    settings = config.load()
+    provider = build_provider(settings.active_provider, settings)
+    provider.check_ready()
+    if addresses.is_this_computer(provider.address):
+        return provider, lanes.MODEL_HERE
+    own = provider.concurrency == 1 or addresses.is_private(provider.address)
+    server = addresses.origin(provider.address)
+    return provider, lanes.ask_server(server, jobs=1 if own else ASK_AT_ONCE)
+
+
+def _until[T](work: Coroutine[Any, Any, T], stopped: Callable[[], bool]) -> T:
+    """Wait for an answer, but not when the user stops."""
+
+    async def wait() -> T:
+        task = asyncio.ensure_future(work)
+        while True:
+            done, _ = await asyncio.wait({task}, timeout=POLL_S)
+            if done:
+                return task.result()
+            if stopped():
+                task.cancel()
+                await asyncio.gather(task, return_exceptions=True)
+                raise Stopped
+
+    return asyncio.run(wait())
+
+
+def _code_of(exc: Exception) -> str:
+    if isinstance(exc, stories.Refused | PictureError | JobError):
+        return exc.code
+    if isinstance(exc, VoiceError):
+        return "voice_failed"
+    if isinstance(exc, ffmpeg.FFmpegError):
+        return "disk_full" if exc.disk_full else "ffmpeg_failed"
+    if isinstance(exc, OSError | sqlite3.Error) and is_disk_full(exc):
+        return "disk_full"
+    return "internal"
+
+
+#: Process-wide.
+maker = Maker()

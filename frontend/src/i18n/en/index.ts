@@ -11,6 +11,7 @@ import publish from './publish'
 import branding from './branding'
 import customise from './customise'
 import voice from './voice'
+import create from './create'
 import errors from './errors'
 
 const en = {
@@ -26,6 +27,7 @@ const en = {
   ...branding,
   ...customise,
   ...voice,
+  ...create,
   ...errors,
 }
 

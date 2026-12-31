@@ -126,12 +126,12 @@ def test_the_file(tmp_path: Path) -> None:
 
 def test_red_stays_red(tmp_path: Path) -> None:
     """The memory of the painter and ffmpeg could disagree about the order of the colours."""
-    heart = Wish("a heart", "", 0.2, "", video=0, scene=0, seed=7)
+    heart = Wish("a heart", "", 1.0, "", video=0, scene=0, seed=7)
     file = Drawn().fetch(
         Picture(source="drawn", ref="thing#0", kind="video"), heart, Fetch(tmp_path, "scene")
     )
 
-    _, frame = next(ffmpeg.read_frames(file, start_s=0, end_s=0.1, fps=30, width=108, height=192))
+    _, frame = next(ffmpeg.read_frames(file, start_s=0.95, end_s=1, fps=30, width=108, height=192))
     red, green, blue = frame[60:110, 35:75].reshape(-1, 3).astype(int).T
     assert ((red > 130) & (green < 90) & (blue < 120)).mean() > 0.1
 

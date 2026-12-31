@@ -130,7 +130,7 @@ def add(job_id: str, file: Path) -> Recording:
     """
     with _counted(), workspace() as folder:
         sound = folder / "voice.wav"
-        recording = Recording(new_id(), _make_sound(file, sound))
+        recording = Recording(new_id(), make_sound(file, sound))
         _put(job_id, sound, f"{recording.id}.wav")
         return _write_down(job_id, recording)
 
@@ -223,7 +223,7 @@ def _transcribe(sound: Path) -> list[Word]:
         ).words
 
 
-def _make_sound(file: Path, destination: Path) -> float:
+def make_sound(file: Path, destination: Path) -> float:
     """Give the length of the sound."""
     if file.stat().st_size > MAX_BYTES:
         raise BadRecording("voice_too_long", "The file is too large.")

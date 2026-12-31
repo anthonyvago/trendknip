@@ -9,6 +9,7 @@ import { useI18n, type MessageKey } from '../i18n'
 
 const ITEMS: { to: string; label: MessageKey }[] = [
   { to: '/discover', label: 'nav.discover' },
+  { to: '/create', label: 'nav.create' },
   { to: '/projects', label: 'nav.projects' },
   { to: '/publish', label: 'publish.nav' },
   { to: '/settings', label: 'nav.settings' },

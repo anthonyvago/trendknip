@@ -510,7 +510,11 @@ interface Story { title: string; description: string; hashtags: string[]
   scenes: Scene[] }
 interface Scene { id: string; text: string        // what is said, 1..300 characters
   wish: string                             // what the picture should show, in English, 0..300
+  shows: Shows | null                      // what the app draws. null: it follows from the text
   picture: Picture | null; start_s: number | null; end_s: number | null }   // in the finished video
+interface Shows { place: string; things: { kind: string; colour: string | null; word: string }[]   // at most two; word: on a sign
+  who: 'nobody' | 'one' | 'two' | 'group'; action: string   // one: the main character
+  time: 'day' | 'evening' | 'night' | null; shot: 'wide' | 'close' | 'behind' | 'low' | null }   // the lists are in create/shows.py
 interface Picture { source: string; ref: string   // ref: what the source itself knows it by
   kind: 'image' | 'video'; from_s: number  // video: where the used part starts
   credit: string                           // maker and link, when the terms of the source ask for it
@@ -536,7 +540,7 @@ interface CreateChoices {
 | `POST /create/{id}/videos/{video}/cancel` → `Creation` | Stops one video, the others go on. `.../make` starts it again |
 | `DELETE /create/{id}` | Also its files. The project stays |
 | `POST /create/{id}/videos` → `Creation` | One more video on the same prompt |
-| `PATCH /create/{id}/videos/{video}` `{title?, description?, hashtags?, scenes?}` | `scenes` replaces the list: `{id?, text, wish}[]`, 1 to 20. A scene that keeps its id and text keeps its voice, and with the same `wish` its picture. The title, description, and hashtags also go to the clip, unless the user changed them there. `409 busy` while this video is being made |
+| `PATCH /create/{id}/videos/{video}` `{title?, description?, hashtags?, scenes?}` | `scenes` replaces the list: `{id?, text, wish, shows?}[]`, 1 to 20. A new text without a new `wish` or `shows` clears both, so the picture follows the text. A scene that keeps its id and text keeps its voice, and with the same `wish` its picture. The title, description, and hashtags also go to the clip, unless the user changed them there. `409 busy` while this video is being made |
 | `POST /create/{id}/videos/{video}/rewrite` `{wish?}` | Another story. `wish`: what has to be different |
 | `POST /create/{id}/videos/{video}/make` | Makes it (again) with what it has now. Also after `failed` |
 | `POST /create/{id}/videos/{video}/voice` `{path}`, `.../voice/upload` (multipart `file`) | The user's own voice for a video, see "Your own voice". The errors are the same |
