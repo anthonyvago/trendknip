@@ -170,6 +170,20 @@ const errors: Record<keyof typeof nl, string> = {
     'Saving here does not work. Choose another folder or free up space.',
   'error.faces_unavailable':
     'The app cannot look for faces right now, so the frame is in the centre. Check your internet connection and open the clip again, or choose a frame yourself.',
+
+  // Links
+  'error.module_off':
+    'The import module is off. Turn it on, or choose a file on your computer.',
+  'error.bad_link':
+    'This is not a link to a video on the internet. Copy the whole address from the browser. It starts with https://.',
+  'error.link_not_supported':
+    'The app cannot find a video on this page. Check the link, or choose a file on your computer.',
+  'error.link_is_playlist':
+    'This link belongs to a list or channel. Open one video and copy that link.',
+  'error.link_expired':
+    'This was looked up too long ago. Choose “Use another link” and look up the video again.',
+  'error.site_refused':
+    'This website does not release the video. Choose a file on your computer.',
 }
 
 export default errors

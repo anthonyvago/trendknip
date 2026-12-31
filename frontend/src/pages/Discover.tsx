@@ -19,6 +19,8 @@ import { NoticeBar } from '../features/discover/NoticeBar'
 import { Segmented } from '../features/discover/Segmented'
 import { useFeedSession, useRememberedScroll, useShowChanges } from '../features/discover/session'
 import { useVideoActions } from '../features/discover/useVideoActions'
+import { LinkDialog } from '../features/links/LinkDialog'
+import { useLinkDialog } from '../features/links/useLinkDialog'
 import { ADD_VIDEO } from '../features/projects/useAddVideos'
 import { useI18n } from '../i18n'
 
@@ -32,6 +34,7 @@ function EmptyFeed({
   onClear,
   onSync,
   onManage,
+  onLink,
 }: {
   view: FeedView
   filtered: boolean
@@ -39,6 +42,7 @@ function EmptyFeed({
   onClear: () => void
   onSync: () => void
   onManage: () => void
+  onLink: () => void
 }) {
   const { t } = useI18n()
   const navigate = useNavigate()
@@ -57,6 +61,7 @@ function EmptyFeed({
           {t('discover.key_settings')}
         </Button>
         <Button onClick={() => navigate('/projects', { state: ADD_VIDEO })}>{t('discover.own_file')}</Button>
+        <Button onClick={onLink}>{t('links.paste')}</Button>
       </EmptyState>
     )
   }
@@ -88,6 +93,7 @@ export function Discover() {
   const sync = useSync()
   const actions = useVideoActions()
   const [managing, setManaging] = useState(false)
+  const linkDialog = useLinkDialog()
   useRememberedScroll(screen)
   useShowChanges(status, showNew)
 
@@ -142,6 +148,7 @@ export function Discover() {
           onChange={(view) => setFilters({ view })}
         />
         <div className="ml-auto flex items-center gap-3">
+          <Button onClick={() => linkDialog.open()}>{t('links.paste')}</Button>
           <SyncStatus status={status} sync={sync} />
         </div>
       </header>
@@ -203,10 +210,18 @@ export function Discover() {
             onClear={thenFocusScreen(() => replaceFilters({ view: filters.view }))}
             onSync={thenFocusScreen(() => sync.mutate())}
             onManage={() => setManaging(true)}
+            onLink={() => linkDialog.open()}
           />
         </div>
       )}
 
+      {linkDialog.link !== null && (
+        <LinkDialog
+          link={linkDialog.link}
+          onLinkChange={linkDialog.open}
+          onClose={linkDialog.close}
+        />
+      )}
       {managing && <ManageSources onClose={() => setManaging(false)} />}
       <NoticeBar notice={actions.notice} onClose={actions.dismissNotice} />
     </div>

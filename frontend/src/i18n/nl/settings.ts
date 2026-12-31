@@ -141,9 +141,9 @@ const settings = {
   'settings.youtube_data.confirm': 'Gegevens wissen',
 
   // Import
-  'settings.imports.youtube': 'Video’s van YouTube ophalen',
+  'settings.imports.youtube': 'Video’s van internet ophalen',
   'settings.imports.youtube.intro':
-    'Hiermee haalt de app een video uit Ontdekken zelf op. Staat dit uit, dan kies je steeds een bestand op je computer.',
+    'Hiermee haalt de app een video uit Ontdekken of van een link zelf op. Staat dit uit, dan kies je steeds een bestand op je computer.',
   'settings.imports.youtube.toggle': 'Video’s ophalen met yt-dlp',
   'settings.imports.youtube.help':
     'Dit is niet goedgekeurd door YouTube en staat daarom standaard uit.',

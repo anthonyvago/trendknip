@@ -142,9 +142,9 @@ const settings: Record<keyof typeof nl, string> = {
   'settings.youtube_data.confirm': 'Delete data',
 
   // Import
-  'settings.imports.youtube': 'Fetching videos from YouTube',
+  'settings.imports.youtube': 'Fetching videos from the internet',
   'settings.imports.youtube.intro':
-    'With this, the app fetches a video from Discover by itself. When it is off, you choose a file on your computer each time.',
+    'With this, the app fetches a video from Discover or from a link by itself. When it is off, you choose a file on your computer each time.',
   'settings.imports.youtube.toggle': 'Fetch videos with yt-dlp',
   'settings.imports.youtube.help': 'This is not approved by YouTube, so it is off by default.',
   'settings.imports.consent.title': 'Read this before you turn it on',

@@ -1,13 +1,13 @@
 import { useMutation } from '@tanstack/react-query'
 import { useId, type FormEvent, type ReactNode } from 'react'
 
-import type { FeedVideo } from '../../api/discover'
 import type { Source } from '../../api/projects'
-import { createVideoSource, saveRights, type Basis } from '../../api/rights'
+import { saveRights, type Basis } from '../../api/rights'
 import { Button, Field, TextInput } from '../../components/ui'
 import { useFocusAfterRemoval } from '../../components/useFocusAfterRemoval'
 import { useI18n } from '../../i18n'
 import { useRightsDraft, type Choice } from './drafts'
+import type { NewVideo } from './newVideo'
 import { StartError } from './StartError'
 
 const CHOICES: Choice[] = ['own', 'permission', 'creative_commons', 'none']
@@ -19,8 +19,7 @@ type Props = {
   children?: ReactNode
 } & (
   | { source: Source; video?: undefined }
-  /** A video from the feed. It becomes a source once the user has made the choice. */
-  | { video: FeedVideo; source?: Source }
+  | { video: NewVideo; source?: Source }
 )
 
 function Option({
@@ -76,20 +75,21 @@ function Option({
 export function RightsForm({ source, video, onConfirmed, children }: Props) {
   const { t } = useI18n()
   const name = useId()
-  const { choice, note, change } = useRightsDraft(video?.video_id ?? source!.id, {
+  const { choice, note, change } = useRightsDraft(video?.draftId ?? source!.id, {
     choice: source?.rights?.basis ?? null,
     note: source?.rights?.note ?? '',
   })
   const { target: button, onFocus } = useFocusAfterRemoval<HTMLButtonElement>()
 
-  // Only YouTube can tell that a video has this licence, so not for a local file.
+  // Only the website can tell that a video has this licence, so not for a local file.
   const choices = CHOICES.filter(
-    (option) => option !== 'creative_commons' || video !== undefined || source.video_id !== null,
+    (option) => option !== 'creative_commons' || video !== undefined || source.url !== null,
   )
+  const site = video?.site ?? 'YouTube'
   const mayUseCreativeCommons =
-    video?.license === 'creativeCommon' || source?.rights?.basis === 'creative_commons'
+    video?.creativeCommons || source?.rights?.basis === 'creative_commons'
   const attribution = video
-    ? `"${video.title}" | ${video.channel_title} | ${video.url} | CC BY`
+    ? [`"${video.title}"`, video.maker, video.url, 'CC BY'].filter(Boolean).join(' | ')
     : source.rights?.attribution
   const ready =
     choice !== null && choice !== 'none' && (choice !== 'permission' || note.trim() !== '')
@@ -99,7 +99,7 @@ export function RightsForm({ source, video, onConfirmed, children }: Props) {
       const answer = basis === 'permission' ? { basis, note: note.trim() } : { basis }
       await onConfirmed(
         video
-          ? await createVideoSource(video.video_id, answer)
+          ? await video.createSource(answer)
           : await saveRights(source.id, answer),
       )
     },
@@ -122,7 +122,11 @@ export function RightsForm({ source, video, onConfirmed, children }: Props) {
               name={name}
               selected={choice === option}
               disabled={unavailable}
-              help={t(unavailable ? 'rights.creative_commons.unavailable' : `rights.${option}.help`)}
+              help={
+                unavailable
+                  ? t('rights.creative_commons.unavailable', { site })
+                  : t(`rights.${option}.help`)
+              }
               onSelect={() => change({ choice: option })}
             />
           )
@@ -146,7 +150,7 @@ export function RightsForm({ source, video, onConfirmed, children }: Props) {
         <div className="grid gap-1 text-xs text-muted">
           <p>{t('rights.attribution')}</p>
           <p className="rounded-tk bg-bg px-2.5 py-2 break-words text-text">{attribution}</p>
-          <p>{t('rights.attribution.limits')}</p>
+          <p>{t('rights.attribution.limits', { site })}</p>
         </div>
       )}
       {choice === 'none' ? (

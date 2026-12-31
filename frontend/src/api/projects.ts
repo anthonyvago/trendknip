@@ -12,7 +12,7 @@ export interface Rights {
 
 export interface Source {
   id: string
-  type: 'upload' | 'youtube'
+  type: 'upload' | 'youtube' | 'link'
   title: string
   url: string | null
   video_id: string | null

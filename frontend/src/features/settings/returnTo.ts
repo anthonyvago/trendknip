@@ -2,8 +2,8 @@ import { useLocation } from 'react-router-dom'
 
 /** Navigation state for a link to the settings, so they can offer a way back. */
 export function useReturnState() {
-  const { pathname } = useLocation()
-  return { returnTo: pathname }
+  const { pathname, search } = useLocation()
+  return { returnTo: pathname + search }
 }
 
 /** The screen that sent the user to the settings, if any. */

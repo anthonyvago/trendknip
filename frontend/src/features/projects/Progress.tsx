@@ -45,7 +45,7 @@ export function Progress({ job }: { job: Job }) {
   const focus = useFocusAfterChange<HTMLDivElement>('.btn')
   const progress = useJobProgress(job)
   const { source } = job
-  const stages: Stage[] = source?.type === 'youtube' ? ['download', ...STAGES] : STAGES
+  const stages: Stage[] = source && source.type !== 'upload' ? ['download', ...STAGES] : STAGES
   const current = progress.stage ? stages.indexOf(progress.stage) : 0
 
   return (
