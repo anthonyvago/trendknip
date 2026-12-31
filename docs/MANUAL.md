@@ -254,10 +254,7 @@ Most people decide in a few seconds whether they keep watching. Under **The firs
 - Does the clip stop too early? Click **End after the point**.
 - Click **First 3 seconds** or **Last 3 seconds** to hear only that part.
 - Is there a **Text for the screen:**? Click **Show at the start** to put it above the picture for 4 seconds. Leave it out if the captions say the same.
-
-### Choosing a title
-
-Under **Title** you choose one of the suggestions, or type your own title above the video. The app warns you if a title seems cut off, gives away the ending, or is long.
+- Did you record an introduction? A viewer then hears that first. The app does not judge your own words, so listen for yourself.
 
 ### Choosing a part yourself
 
@@ -270,7 +267,7 @@ Do you know a better part than the app found?
 
 The new clip is at the end of the list. You can change it like any other clip.
 
-If the app says **No strong moment found**, you can do the same there.
+If the app says **No strong moment found**, you can do the same there. Did you set a long shortest length? Then the app also offers to choose again from 8 seconds.
 
 ### Approving or rejecting
 
@@ -285,45 +282,6 @@ Drag the handles at the ends of the clip, below the video. Or click a word in th
 ### Opening and folding the choices
 
 On the right, below the transcript, are **The first 3 seconds**, **Your own voice**, **Pauses**, **Captions**, **Logo and text on screen**, **Frame**, and **Title**. Click a name to open or fold it. When it is folded you see what you chose. The app remembers which ones you opened.
-
-### Correcting a mistake in the captions
-
-1. Double-click the word in the **Transcript**.
-2. Type the right word and press Enter.
-
-If you leave the box empty, the word disappears from the captions. The sound does not change.
-
-### Changing how the captions look
-
-Choose a style under **Captions** and move the **Height** up or down. **Default** resets the height.
-
-Shorts, Reels, and TikTok put their own buttons and text over your video. The captions of a new clip stand above that, and above the face if they would cover it. Tick **Show where apps put their buttons** to see those places in the preview; they are never in the exported clip. If a caption is in the wrong place, click **Move them above it**. A style of your own stays where you put it.
-
-### Taking out silences
-
-The app takes silences of a second or longer out of new clips by itself. To change that, choose one of these buttons under **Pauses**:
-
-- **Leave them**: the clip sounds like the video.
-- **Remove long**: silences of a second or longer disappear.
-- **Remove all**: silences from half a second disappear too.
-
-A short breath always stays. The app says how much shorter the clip gets, and marks the places in the bar below the video. Clear a box to keep that pause. The arrow next to it plays the place, so you can hear whether it sounds right.
-
-Laughter and music between the words stay, also in a soft recording. When the app is not sure that it hears a pause, it leaves it in. Only a sound that is about as soft as the background noise can disappear, so listen to the places if there is a lot of noise. With loud hum in the recording, some pauses may stay.
-
-The preview can hitch for a moment at a pause; the exported clip does not. To do this for all new clips, go to **Settings** → **Exporting**.
-
-### Taking out filler words
-
-If the app finds words such as "um", or a double "I, I", you see "Remove filler words" under **Pauses**. Tick it, and clear a box in the list to keep a word. The arrow plays the place.
-
-The app only offers words that have silence around them, and that are in the transcript. The speech model often leaves "um" out. Then the app does not find it, and you still hear it.
-
-### Showing a logo or a title
-
-Under **Logo and text on screen** you turn **Logo in this clip** on or off. Without a logo you see **Add a logo** there.
-
-For a title at the top of the picture, choose **First 4 seconds** or **Whole clip**. The title of the clip is shown, unless you type another text. The title and the logo never cover the captions.
 
 ### Saying something yourself
 
@@ -348,6 +306,45 @@ The app does not hear the microphone?
 - On a Mac: open "System Settings", "Privacy & Security", "Microphone", and turn on TrendKnip.
 - On Windows: open "Settings", "Privacy & security", "Microphone", and turn on "Let desktop apps access your microphone".
 
+### Taking out silences
+
+The app takes silences of a second or longer out of new clips by itself. To change that, choose one of these buttons under **Pauses**:
+
+- **Leave them**: the clip sounds like the video.
+- **Remove long**: silences of a second or longer disappear.
+- **Remove all**: silences from half a second disappear too.
+
+A short breath always stays. The app says how much shorter the clip gets, and marks the places in the bar below the video. Clear a box to keep that pause. The arrow next to it plays the place, so you can hear whether it sounds right.
+
+Laughter and music between the words stay, also in a soft recording. When the app is not sure that it hears a pause, it leaves it in. Only a sound that is about as soft as the background noise can disappear, so listen to the places if there is a lot of noise. With loud hum in the recording, some pauses may stay.
+
+The preview can hitch for a moment at a pause; the exported clip does not. To choose something else for all new clips, go to **Settings** → **Exporting**.
+
+### Taking out filler words
+
+If the app finds words such as "um", or a double "I, I", you see "Remove filler words" under **Pauses**. Tick it, and clear a box in the list to keep a word. The arrow plays the place.
+
+The app only offers words that have silence around them, and that are in the transcript. The speech model often leaves "um" out. Then the app does not find it, and you still hear it.
+
+### Correcting a mistake in the captions
+
+1. Double-click the word in the **Transcript**.
+2. Type the right word and press Enter.
+
+If you leave the box empty, the word disappears from the captions. The sound does not change.
+
+### Changing how the captions look
+
+Choose a style under **Captions** and move the **Height** up or down. **Default** resets the height.
+
+Shorts, Reels, and TikTok put their own buttons and text over your video. The captions of a new clip stand above that, and above the face if they would cover it. Tick **Show where apps put their buttons** to see those places in the preview; they are never in the exported clip. If a caption is in the wrong place, click **Move them above it**. A style of your own stays where you put it.
+
+### Showing a logo or a text
+
+Under **Logo and text on screen** you turn **Logo in this clip** on or off. Without a logo you see **Add a logo** there.
+
+For a text at the top of the picture, choose **First 4 seconds** or **Whole clip**. You see the title of the clip, unless you type something else. The text and the logo never cover the captions.
+
 ### Framing someone better
 
 Choose one of these buttons under **Frame**:
@@ -358,6 +355,10 @@ Choose one of these buttons under **Frame**:
 - **Whole picture**: everything fits in the clip, with a blurred background.
 
 The app is sometimes wrong about who is speaking. Use **Choose** then. Above these buttons you choose between vertical (9:16), square (1:1), and wide (16:9).
+
+### Choosing a title
+
+Under **Title** you choose one of the suggestions, or type your own title above the video. The app warns you if a title seems cut off, gives away the ending, or is long.
 
 ### Undoing a mistake
 
@@ -393,7 +394,7 @@ If you change the clip later, click **Export again**. The old file stays.
 
 ### All approved clips at once
 
-Click the button "Export all approved clips" below the list. The number shows how many clips it will export. Clips that you exported before and did not change are skipped. A change is also another logo, title, or choice for pauses. If one clip fails, the others go on. **Cancel all** stops everything that is not ready yet.
+Click the button "Export all approved clips" below the list. The number shows how many clips it will export. Clips that you exported before and did not change are skipped. A change is also another logo, text on screen, choice for pauses, or recording of your voice. If one clip fails, the others go on. **Cancel all** stops everything that is not ready yet.
 
 ## Posting a clip through Postiz
 

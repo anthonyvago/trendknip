@@ -510,11 +510,12 @@ Steps: prepare, transcribe, highlights, framing, captions, ready. Every step sho
 - Frame: automatic, fixed centre, moving it manually, or fitted with a blurred background
 - Captions: correct text per word, choose style and position
 - Pauses: leave them, remove the long ones, or remove all, and remove filler words, see 8.4
-- Logo and title: on or off per clip, see 8.5
+- Logo and text on screen: on or off per clip, see 8.5
 - The first 3 seconds, choosing a title, and choosing a part yourself: see 8.6
 - The user's own voice: an introduction before the clip and comments over it, see 8.7
 - Undo and redo, with automatic saving
-- The sections for the first 3 seconds, title, captions, pauses, logo and title, and frame fold. A folded section shows what is chosen, and the app remembers which ones the user opened. At first only the first 3 seconds are open, and in a low window all are folded, so everything stays in view.
+- The choices are in sections that fold, in this order: what a viewer hears (the first 3 seconds, the user's own voice, pauses), what they see (captions, logo and text on screen, frame), and the title that goes with it. A folded section shows what is chosen, and the app remembers which ones the user opened. At first only the first 3 seconds are open, and in a low window all are folded, so everything stays in view.
+- One hint at a time, so a first clip does not start with a pile of notes. First that apps cover the captions of this clip, then once that the app removes pauses by itself, and then what the user wanted to add to a video of someone else. That last one leads to the section for the voice, and goes away once the clip has the user's voice.
 
 ### 8.2 Caption styles
 
@@ -627,7 +628,9 @@ The app never promises that a clip does well. It shows what a viewer notices fir
 - The editor shows the words that are heard in the first 3 seconds, and one plain sentence when something is weak: a run-up, silence, a start in the middle of a story, or a slow start.
 - "Start at the next strong sentence" moves the start to the sentence the backend suggests. It says how the clip then begins, and it can be undone.
 - When the clip stops before the sentence that makes the point, the app says so and offers to end after it.
-- The first and the last 3 seconds can be played on their own.
+- The first and the last 3 seconds of the finished clip can be played on their own.
+- With an introduction in the user's own voice, a viewer hears that first. The block then shows those words and how long it takes, and says that the app does not judge it. A weak start of the video is no longer called the start of the clip, and "weak start" does not count for the rating. The better sentence is still offered, for what comes after the introduction.
+- When a comment of the user lies over the sentence with the point, the app says that a viewer can hardly hear it.
 
 **Rating**
 
@@ -646,7 +649,7 @@ The app never promises that a clip does well. It shows what a viewer notices fir
 
 **Text at the start**
 
-The suggested text for the screen can be shown during the first 4 seconds with one click, with the title of 8.5. It is off by default, also for new clips: in test pictures a text that repeats the speech stood above captions with the same words and looked like a mistake. The app says so when most of its words are said in those seconds.
+The suggested text for the screen can be shown during the first 4 seconds with one click, with the title of 8.5. It is off by default, also for new clips: in test pictures a text that repeats the speech stood above captions with the same words and looked like a mistake. The app says so when most of its words are said in those seconds. With an introduction the 4 seconds start with the introduction. The captions then stay below, so the text has its own place.
 
 **A part of your own**
 
@@ -656,7 +659,7 @@ The suggested text for the screen can be shown during the first 4 seconds with o
 
 **Nothing found**
 
-When the search finds no part, the app says that no strong moment was found and offers three ways on: choose a part yourself, try another method, or change the length of clips. After choosing a part the project counts as finished.
+When the search finds no part, the app says that no strong moment was found and offers three ways on: choose a part yourself, try another method, or change the length of clips. After choosing a part the project counts as finished. When the user set a shortest length above 8 seconds, the app says that shorter moments were left out, and offers one click to set it to 8 and choose again.
 
 ### 8.7 Your own voice
 

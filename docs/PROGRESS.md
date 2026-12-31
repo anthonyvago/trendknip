@@ -173,68 +173,49 @@ Branch `claude/all-features`. It brings together the branches for removing pause
 
 **Not tested:** a real Mac. GitHub only has a virtual graphics chip, on which the chip was slower.
 
-## Version 0.1.1: better moments
+## Version 0.1.1: clips that hold viewers
 
-**Done**
+The app promises nothing about results. It builds on what YouTube itself says, and on what the user can judge.
+
+**Better moments**
 
 - A clip ends with its point. It is never filled up to reach a length, and its ending is never cut off. The default shortest length went from 20 to 8 seconds.
-- Without AI, the app chooses by the opening, by one subject, and by where that ends. If nothing stands out, it says so instead of offering dull clips.
-- A new question for the AI, with quotes to check its answer, three titles, a text for the start, a description, and hashtags. Unusable texts are replaced.
+- Without AI, the app chooses by the opening, by one subject, and by where that ends. If nothing stands out, it says so and offers ways on.
+- A new question for the AI, with quotes to check its answer, three titles, a text for the start, a description, and hashtags
 - A test set of 32 texts in Dutch and English, with targets in CI. See [MOMENTS.md](MOMENTS.md) for the numbers.
 
-**Not tested:** a real AI service, and videos of real people. The texts of the test set were written for it.
+**A better start, and your own choice**
 
-## Version 0.1.1: a better start, title, and choice
-
-Branch `claude/better-openings`.
-
-**Done**
-
-- **The first 3 seconds:** what a viewer hears, what is weak about it, and one click to a better start or to an end after the point
+- **The first 3 seconds:** what a viewer hears, what is weak about it, and one click to a better start or to an end after the point. It also counts with an introduction in your own voice.
 - **Title:** choosing from suggestions, with a warning about titles that are cut off, long, or give away the ending
 - **Text at the start:** a suggestion per clip, off by default
 - **Rating:** a plain word next to the score, where a weak start counts for more than the number
 - **A part of your own:** marking a start and an end in the whole transcript, also when the app found nothing
 
-**Not tested:** macOS and Windows, and real recordings. Nobody can say beforehand whether a clip will do well; the limits of the ratings are estimates.
+**Your own voice**
 
-## Version 0.1.1: better posts, and learning from results
+- An introduction before the clip and comments over it, recorded in the app or from an audio file, with a text to read out. The clip gets softer during a comment. What you say is written down on the computer and gets captions that can be corrected.
+- Length, captions, `.srt`, loudness, pauses, text on screen, logo, undo, saving, earlier exports, and exporting several clips all count with it.
+- The microphone is on only while recording, with a clear sign. The shell gives the page nothing but the microphone.
 
-**Done**
+**Captions and pace**
 
-- Texts for a post come from the clip: title, description, and at most 3 hashtags. The other suggested titles are one click away. No `#Shorts`, because the documentation of YouTube does not ask for it.
-- Spreading several clips over days, with changeable dates, an order, and optionally "Part 1 of 3"
+- In 9:16 the captions stand above the area where apps put their buttons and texts, and above a face if there is room. Existing clips keep their place.
+- New clips lose silences of a second or longer. "Um" and doubled words can be cut out where there is silence around them, off by default.
+
+**Posting and learning**
+
+- Texts for a post come from the clip. Several clips can be spread over days, optionally as "Part 1 of 3".
 - An explanation of "Related video" in YouTube Studio
-- Results: figures from YouTube Studio, typed in by hand, and an honest comparison of the user's own clips from 10 clips on
+- Results: figures from YouTube Studio, typed in by hand, and an honest comparison of the user's own clips from 10 clips on, also with and without your own voice
 
-**Not tested:** a real Postiz account, and whether the explanation matches the current screens of YouTube Studio. macOS and Windows were not tested either.
+**Own content first**
 
-## Version 0.1.1: your own voice
+- The app asks what you add to a video of someone else, and reminds you of it in the editor and when posting. Your own channel can come first in Discover.
 
-Branch `claude/voice-over`.
+**Tested on Linux:** the sound and picture of rendered files, with voice, text, captions, and a face in one picture; recordings in the formats that the windows of macOS and Windows make; and all screens in Chromium, with an imitated microphone.
 
-**Done**
-
-- **Your own voice in a clip:** an introduction before the clip and comments over it, recorded in the app or from an audio file, with a text to read out. The clip gets softer during a comment. What you say is written down on the computer and gets captions that can be corrected.
-- Length, captions, `.srt`, loudness, pauses, title, logo, undo, saving, earlier exports, and exporting several clips all count with it. Preview and export follow one set of rules.
-- **Microphone:** on only while recording, with a clear sign. The shell gives the page nothing but the microphone.
-
-**Tested on Linux:** the sound and picture of rendered files, recordings in the formats that the windows of macOS and Windows make, and the screens with an imitated microphone in Chromium.
-
-**Not tested:** a real microphone anywhere, and the question of macOS. See E5 to E9 in the [test plan](TESTPLAN.md).
-
-## Version 0.1.1: captions and pace
-
-Branch `claude/better-captions`.
-
-**Done**
-
-- **Captions:** in 9:16 the basic styles stand above the area where apps put their buttons and texts, and above a face if there is room. The editor and the style editor say when a caption is covered, and the preview can show the areas. Existing clips keep their place.
-- **Pace:** new clips lose silences of a second or longer. The editor explains that once.
-- **Filler words:** "um" and doubled words can be cut out where there is silence around them. Off by default.
-- **Left out:** a colour for the strongest word. It made it harder to see which word is spoken.
-
-**Not tested:** real people who hesitate, only a computer voice. And whether the covered areas are still right in the current apps of YouTube, TikTok, and Instagram.
+**Not tested:** macOS and Windows, a real microphone, a real AI service, a real Postiz account, videos of real people, and whether the covered areas and the explanation of YouTube Studio match the current apps. Nobody can say beforehand whether a clip will do well; the limits of the ratings are estimates. See 2.20 and further, and E5 to E9, in the [test plan](TESTPLAN.md).
 
 ## What the owner has to do
 

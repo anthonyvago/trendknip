@@ -5,8 +5,8 @@ export default function check({ workers }: FullConfig) {
   if (workers > 1) {
     throw new Error(
       'All interface tests use the same backend, so only one can run at a time. To go faster, ' +
-        'run two parts next to each other: TK_PORT_OFFSET=1 with --shard=1/2, and ' +
-        'TK_PORT_OFFSET=2 with --shard=2/2.',
+        'run two parts in two checkouts: --shard=1/2 and --shard=2/2, each with its own ' +
+        'TK_PORT_OFFSET.',
     )
   }
 }

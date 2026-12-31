@@ -64,7 +64,7 @@ test('an invalid number is explained and not saved', async ({ page }) => {
   await shortest.press('Enter')
   await expect(page.getByText('Vul een heel getal in van 5 tot en met 89.')).toBeVisible()
   await page.reload()
-  await expect(shortest).toHaveValue('20')
+  await expect(shortest).toHaveValue('8')
 
   await shortest.fill('25')
   await shortest.press('Enter')
