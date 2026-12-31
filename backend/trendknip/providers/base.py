@@ -25,7 +25,7 @@ import re
 import unicodedata
 from abc import ABC, abstractmethod
 from bisect import bisect_right
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -245,9 +245,15 @@ class LLMProvider(ABC):
     # -- to implement ------------------------------------------------------
 
     @abstractmethod
-    async def _complete(self, system: str, user: str, schema: dict[str, Any] | None = None) -> str:
+    async def _complete(
+        self,
+        system: str,
+        user: str,
+        schema: dict[str, Any] | None = None,
+        images: Sequence[bytes] = (),
+    ) -> str:
         """Send one prompt and return the raw answer. ``schema`` is by default the one for
-        highlights.
+        highlights. ``images`` are JPEG files that go along with it.
 
         Raises :class:`BadAnswer` when the answer is incomplete, and
         :class:`ProviderError` for everything a second try would not fix.
@@ -335,8 +341,20 @@ class LLMProvider(ABC):
                 "ai_bad_answer", f"{self.name} gave an unusable answer twice: {second}"
             ) from second
 
+    async def can_see(self) -> bool:
+        """Whether the chosen model understands pictures. Must not cost tokens.
+
+        True when the service does not say: then the question itself shows it.
+        """
+        return True
+
     async def ask[T](
-        self, system: str, user: str, schema: dict[str, Any], read: Callable[[Any], T]
+        self,
+        system: str,
+        user: str,
+        schema: dict[str, Any],
+        read: Callable[[Any], T],
+        images: Sequence[bytes] = (),
     ) -> T:
         """Ask something else than highlights.
 
@@ -346,7 +364,9 @@ class LLMProvider(ABC):
         self.check_ready()
         try:
             return read(
-                extract_json_object(await self._guarded(self._complete(system, user, schema)))
+                extract_json_object(
+                    await self._guarded(self._complete(system, user, schema, images))
+                )
             )
         except BadAnswer as first:
             log.warning("%s gave an unusable answer (%s); asking again.", self.name, str(first))
@@ -356,7 +376,9 @@ class LLMProvider(ABC):
             )
         try:
             return read(
-                extract_json_object(await self._guarded(self._complete(system, user, schema)))
+                extract_json_object(
+                    await self._guarded(self._complete(system, user, schema, images))
+                )
             )
         except BadAnswer as second:
             raise ProviderError(
