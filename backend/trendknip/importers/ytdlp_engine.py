@@ -17,6 +17,7 @@ from typing import Any
 from deno import find_deno_bin
 
 from ..pipeline import ffmpeg
+from .windows_job import ProcessGroup
 
 WORKER = Path(__file__).with_name("ytdlp_worker.py")
 
@@ -75,20 +76,22 @@ async def run_worker(
         start_new_session=True,
     )
     assert process.stdin and process.stdout
-    try:
-        process.stdin.write(json.dumps(request).encode() + b"\n")
-        async for line in process.stdout:
-            event = json.loads(line)
-            if event["event"] == "progress":
-                if on_progress:
-                    on_progress(event["fraction"])
-            elif event["event"] == "error":
-                raise WorkerError(event["code"], event["message"])
-            else:
-                return event
-        raise WorkerError("download_failed", "yt-dlp stopped without an answer.")
-    finally:
-        await _end(process)
+    # Before the request, so before it can start a program of its own.
+    with ProcessGroup(process.pid):
+        try:
+            process.stdin.write(json.dumps(request).encode() + b"\n")
+            async for line in process.stdout:
+                event = json.loads(line)
+                if event["event"] == "progress":
+                    if on_progress:
+                        on_progress(event["fraction"])
+                elif event["event"] == "error":
+                    raise WorkerError(event["code"], event["message"])
+                else:
+                    return event
+            raise WorkerError("download_failed", "yt-dlp stopped without an answer.")
+        finally:
+            await _end(process)
 
 
 async def _end(process: asyncio.subprocess.Process) -> None:
