@@ -29,6 +29,10 @@ defaults:
   run:
     shell: bash
 
+env:
+  # Python on Windows would otherwise read and print in an old encoding.
+  PYTHONUTF8: "1"
+
 jobs:
   # Cheap checks first, before the expensive runners start.
   check:

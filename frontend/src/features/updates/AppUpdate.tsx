@@ -1,6 +1,6 @@
 import { Button, ProgressBar } from '../../components/ui'
 import { hasMessage, useI18n } from '../../i18n'
-import { canCheck } from './appUpdate'
+import { canCheck } from './updateFlow'
 import { useAppUpdates } from './UpdatesProvider'
 
 /** Check, download, and install an app update. Never installs during a running job. */
