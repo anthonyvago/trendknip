@@ -33,7 +33,7 @@ TrendKnip cuts short vertical clips with captions out of long videos. This manua
 
 Not sure about your Mac? Click the Apple logo in the top left corner and then "About This Mac". The chip should say "Apple".
 
-You also need free space. The recommended speech model is about 0.5 GB. The app keeps a copy of every video you use.
+You also need free space. The speech model is about 0.5 GB, and a larger one 1.6 GB. The app keeps a copy of every video you use.
 
 ## Installing on a Mac
 

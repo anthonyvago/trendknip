@@ -1,6 +1,7 @@
 """Runs the speech recognition in a process of its own.
 
-A batch takes a while and cannot be interrupted, but a process can be ended. A crash of a
+Half a minute of speech takes a while on a slow computer and cannot be interrupted, but a
+process can be ended. A crash of a
 driver, or too little memory, then does not end the app either.
 """
 
@@ -24,10 +25,10 @@ from ..transcript import Segment, Transcript, Word
 WORKER = Path(__file__).with_name("worker.py")
 POLL_S = 0.2
 
-#: Seconds of work per second of speech, until the first batch has shown it.
+#: Seconds of work per second of speech, until the first piece has shown it.
 FIRST_GUESS = 0.5
-#: Between two batches the bar goes on by the clock, but never quite to the next one.
-MOST_OF_BATCH = 0.95
+#: Between two pieces the bar goes on by the clock, but never quite to the next one.
+MOST_OF_PIECE = 0.95
 REPORT_EVERY_S = 1.0
 
 
@@ -37,8 +38,6 @@ class Order:
     model: Path
     device: str
     compute_type: str
-    #: How many pieces to do at once.
-    batch: int = 1
 
 
 @dataclass
@@ -51,13 +50,6 @@ class Hearing:
 
 class Stopped(RuntimeError):
     """The process ended without an answer."""
-
-    def __init__(self, code: int, last_line: str) -> None:
-        super().__init__(f"code {code}. {last_line}".strip())
-        # A system that runs out of memory ends the process without a word.
-        without_a_word = code < 0 and not last_line
-        told = ("memory", "bad_alloc", "bad allocation")
-        self.out_of_memory = without_a_word or any(word in last_line.lower() for word in told)
 
 
 def run(
@@ -75,7 +67,7 @@ def run(
     # -I ignores the user's Python settings, -B adds nothing to the signed app.
     command = [sys.executable, "-I", "-B", "-X", "utf8", str(WORKER)]
     command += [str(order.audio), str(order.model), order.device, order.compute_type]
-    command += [str(order.batch), hearing.transcript.language, str(hearing.until_s)]
+    command += [hearing.transcript.language, str(hearing.until_s)]
     # A file for errors: a pipe that nobody reads would block the process when full.
     with tempfile.TemporaryFile() as errors:
         process = subprocess.Popen(
@@ -101,7 +93,7 @@ def run(
             process.wait()
         errors.seek(0)
         lines = errors.read().decode("utf-8", errors="replace").strip().splitlines()
-    raise Stopped(code, lines[-1] if lines else "")
+    raise Stopped(f"The process stopped with code {code}. {' '.join(lines[-1:])}".strip())
 
 
 def _add(
@@ -119,7 +111,7 @@ def _add(
 
 
 class _Progress:
-    """Moves on during a batch, which can take half a minute on a slow computer."""
+    """Moves on during a piece, which can take half a minute on a slow computer."""
 
     def __init__(self, report: Callable[[float], None]) -> None:
         self._report = report
@@ -144,7 +136,7 @@ class _Progress:
         if self._started is None or now - self._reported < REPORT_EVERY_S:
             return
         expected = max(self._speech_s * self._pace, POLL_S)
-        share = min((now - self._started) / expected, 1.0) * MOST_OF_BATCH
+        share = min((now - self._started) / expected, 1.0) * MOST_OF_PIECE
         self._show(self._from + (self._to - self._from) * share)
 
     def _show(self, fraction: float) -> None:

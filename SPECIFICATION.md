@@ -502,7 +502,20 @@ Measured with `scripts/measure_speech.py` on a GitHub computer, with 10 minutes 
 
 whisper.cpp was not taken over: it was slower here, needs its own model files, and adds a package.
 
-The default model is `small`. The app recommends a model based on the computer and shows the download size in advance. Supplying an `.srt` file is also allowed. That skips the transcription, with less precise word times.
+**In pieces.** The app cuts a recording into pieces of at most 30 seconds with speech, at a breath or a silence, and hears them one by one. Each piece is a stretch of the recording as it is, so a word cannot end up on the wrong side of a long silence. Each also stands by itself, because Whisper otherwise keeps the style of the piece before: a text without periods stays without. A piece that repeats itself, or that the model is not sure of, is heard again in Whisper's slower way. This happens in a process of its own. Cancelling therefore works within a second or two, and when an NVIDIA card fails, the processor goes on from there.
+
+Measured on two real recordings with `small`, on the processor:
+
+| | Before | In pieces |
+|---|---|---|
+| Processor time, Dutch, 6 minutes | 141 s | 101 s |
+| Memory | 1.1 GB | 0.8 to 0.9 GB |
+| Sentence ends in an English podcast of 21 minutes | 14 | 196 |
+| Words before a gap in that podcast that were placed in silence | 15 of 32 gaps | 0 of 36 gaps |
+
+Hearing 4 or 8 pieces at once saved another 10%, but took 1.7 to 2.0 GB and made the first words come later. So the app does not do that. Transcripts that exist already do not change.
+
+The default model is `small`. The app recommends a model based on the computer and shows the download size in advance. Without an NVIDIA card it recommends `large-v3-turbo` from 16 GB of memory and 8 processor threads. In two Dutch recordings `small` differed from it in 8 and 16% of the words, and most differences that were read were mistakes of `small`. It takes about 2.5 times as long and 2.3 GB. The choice of the user never changes by itself. Supplying an `.srt` file is also allowed. That skips the transcription, with less precise word times.
 
 ### 7.4 Highlights
 

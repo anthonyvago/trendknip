@@ -3,7 +3,7 @@
 Only for who turns it on (``use_apple_gpu``). This part of CTranslate2 is new and still
 called experimental by its makers, and how much it helps differs per computer and model. So
 it has to prove itself first: the first long recording starts with a trial, in which the
-processor and the chip both transcribe the same two minutes.
+processor and the chip both transcribe the same minute.
 The chip is only used when it is clearly faster and hears the same words at the same times.
 The answer is remembered per model, version, and computer.
 """
@@ -31,7 +31,7 @@ from ... import files, paths, system
 from ...config import WhisperSettings
 from ...errors import JobCancelled, describe
 from ..transcript import Transcript
-from . import faster_whisper, memory, process
+from . import faster_whisper, process
 from .faster_whisper import FasterWhisperEngine
 
 log = logging.getLogger(__name__)
@@ -44,8 +44,7 @@ BROKEN = {"large-v3-turbo"}
 
 #: A trial takes time as well, so not for a recording that is done quickly anyway.
 MIN_RECORDING_S = 300
-#: Enough for the processor to do several pieces at once, as it does in a whole recording.
-TRIAL_S = 120
+TRIAL_S = 60
 #: Where to look for speech for the trial.
 SEARCH_S = 600
 
@@ -158,7 +157,7 @@ class Trial:
 def compare(
     samples: np.ndarray, model: Path, settings: WhisperSettings, cancelled: Callable[[], bool]
 ) -> Trial | None:
-    """Transcribe two minutes with speech on both. None when there is too little speech."""
+    """Transcribe a minute with speech on both. None when there is too little speech."""
     start = _first_speech(samples[: SEARCH_S * RATE])
     if start is None:
         return None
@@ -172,13 +171,7 @@ def compare(
         clock = _Clock()
         processor = faster_whisper.cpu()
         ours = process.run(
-            process.Order(
-                audio,
-                model,
-                processor.device,
-                processor.compute_type,
-                memory.batch_for(model.name, processor),
-            ),
+            process.Order(audio, model, processor.device, processor.compute_type),
             process.Hearing(Transcript(language=settings.language, model=model.name)),
             lambda _: None,
             cancelled,
@@ -252,8 +245,8 @@ def _file() -> Path:
 
 def _key(model: str) -> str:
     libraries = " ".join(f"{name} {version(name)}" for name in ("ctranslate2", "faster-whisper"))
-    # "batches": trials from before the processor did several pieces at once say nothing now.
-    return f"{model}, batches, {libraries}, macOS {platform.mac_ver()[0]}, {system.gpu().name}"
+    # "pieces": the processor became faster, so trials from before that say nothing now.
+    return f"{model}, pieces, {libraries}, macOS {platform.mac_ver()[0]}, {system.gpu().name}"
 
 
 def _read() -> dict[str, Any]:
@@ -299,7 +292,7 @@ def run(
     *,
     on_ready: Callable[[], None] = lambda: None,
 ) -> Transcript:
-    """Transcribe on the chip, one piece at a time: batches were not measured on a Mac."""
+    """Transcribe on the chip, without a second attempt."""
     order = process.Order(audio, model, "mps", "float16")
     hearing = process.Hearing(Transcript(language=language, model=model.name))
     return process.run(order, hearing, on_progress, cancelled, on_ready=on_ready)

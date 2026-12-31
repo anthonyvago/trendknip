@@ -17,7 +17,7 @@ RATE = 16_000
 #: What Whisper hears at once.
 LONGEST_S = 30.0
 #: A silence that ends a piece. A shorter one costs less than another piece would.
-SILENCE_S = 2.0
+SILENCE_S = 3.0
 
 #: Start and end in seconds.
 Span = tuple[float, float]
@@ -28,8 +28,8 @@ def find(samples: np.ndarray) -> list[Span]:
     from faster_whisper.vad import VadOptions, get_speech_timestamps
 
     options: dict[str, Any] = {
-        "min_silence_duration_ms": 500,
-        # Longer speech is cut at a breath.
+        # A breath is enough to cut at, so that the pieces can be filled well.
+        "min_silence_duration_ms": 160,
         "max_speech_duration_s": LONGEST_S,
     }
     parts = get_speech_timestamps(samples, VadOptions(**options))

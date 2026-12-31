@@ -6,8 +6,7 @@ import logging
 import os
 import sys
 import wave
-from collections.abc import Callable, Iterator, Sequence
-from dataclasses import dataclass, field
+from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -21,7 +20,7 @@ from ...errors import JobCancelled, describe
 from ...privacy import load_onnxruntime
 from ...system import GPUInfo
 from ..transcript import Segment, Transcript, Word
-from . import memory, process, windows
+from . import process, windows
 from .windows import RATE, Span
 
 log = logging.getLogger(__name__)
@@ -82,17 +81,8 @@ class FasterWhisperEngine:
 
         def run_on(device: GPUInfo) -> Transcript:
             name, compute_type = resolve_compute(settings, device)
-            batch = memory.batch_for(model.name, device)
-            while True:
-                order = process.Order(audio, model, name, compute_type, batch)
-                try:
-                    return process.run(order, hearing, on_progress, cancelled)
-                except process.Stopped as exc:
-                    if batch == 1 or not (exc.out_of_memory or name == "cpu"):
-                        raise
-                    # What was heard so far stays, so this only costs the last batch.
-                    batch //= 2
-                    log.warning("Transcription stopped (%s); batches of %d.", exc, batch)
+            order = process.Order(audio, model, name, compute_type)
+            return process.run(order, hearing, on_progress, cancelled)
 
         if gpu.device == "cpu":
             return run_on(gpu)
@@ -102,7 +92,7 @@ class FasterWhisperEngine:
             raise
         except Exception as exc:
             # A missing CUDA library or too little memory only shows up while
-            # running. Slower is better than nothing.
+            # running. Slower is better than nothing, and what was heard so far stays.
             log.warning("Transcription on the GPU failed (%s); using the processor.", describe(exc))
             return run_on(cpu())
 
@@ -110,14 +100,6 @@ class FasterWhisperEngine:
 # --------------------------------------------------------------------------
 # Inside the process
 # --------------------------------------------------------------------------
-
-
-@dataclass
-class Heard:
-    """What was said in a batch of pieces."""
-
-    words: list[Word] = field(default_factory=list)
-    segments: list[Segment] = field(default_factory=list)
 
 
 class Listener:
@@ -134,7 +116,7 @@ class Listener:
             cpu_threads=min(MAX_CPU_THREADS, os.cpu_count() or 4),
             local_files_only=True,
         )
-        self._batches = BatchedInferencePipeline(self._whisper)
+        self._pieces = BatchedInferencePipeline(self._whisper)
         self._samples = load_audio(audio)
         self.duration_s = len(self._samples) / RATE
         self.pieces = windows.find(self._samples)
@@ -147,28 +129,21 @@ class Listener:
         found: str = self._whisper.detect_language(np.concatenate(speech))[0]
         return found
 
-    def hear(self, pieces: Sequence[Span], language: str) -> Heard:
-        segments, _ = self._batches.transcribe(
+    def hear(self, piece: Span, language: str) -> Transcript:
+        # Meant for several pieces at once, but that saved 10% and took another gigabyte.
+        # Every piece stands by itself here. In the usual way it takes over the style of
+        # the one before, so a text that loses its periods never gets them back.
+        found, _ = self._pieces.transcribe(
             self._samples,
             language=language,
             word_timestamps=True,
-            clip_timestamps=[{"start": start, "end": end} for start, end in pieces],
-            batch_size=len(pieces),
+            clip_timestamps=[{"start": piece[0], "end": piece[1]}],
+            batch_size=1,
         )
-        found: dict[int, list[Any]] = {index: [] for index in range(len(pieces))}
-        # The library names a piece by the frame at which it starts.
-        rate = self._whisper.frames_per_second
-        starts = [int(int(start * RATE) / RATE * rate) for start, _ in pieces]
-        for segment in segments:
-            found[starts.index(segment.seek)].append(segment)
-
-        heard = Heard()
-        for index, piece in enumerate(pieces):
-            if any(_is_doubtful(segment) for segment in found[index]):
-                self._add(heard, piece, self._again(piece, language), offset=piece[0])
-            else:
-                self._add(heard, piece, found[index])
-        return heard
+        segments = list(found)
+        if any(_is_doubtful(segment) for segment in segments):
+            return _transcript(self._again(piece, language), piece, offset=piece[0])
+        return _transcript(segments, piece)
 
     def _again(self, piece: Span, language: str) -> Iterator[Any]:
         """Slower, with the ways that Whisper has to get out of a loop or a wild guess."""
@@ -183,31 +158,33 @@ class Listener:
     def _cut(self, piece: Span) -> np.ndarray:
         return self._samples[int(piece[0] * RATE) : int(piece[1] * RATE)]
 
-    @staticmethod
-    def _add(heard: Heard, piece: Span, segments: Any, *, offset: float = 0.0) -> None:
-        for segment in segments:
-            words = [
-                Word(
-                    text,
-                    round(min(float(word.start) + offset, piece[1]), 2),
-                    round(min(float(word.end) + offset, piece[1]), 2),
-                )
-                for word in segment.words or []
-                if (text := word.word.strip())
-            ]
-            if not words:
-                continue
-            first = len(heard.words)
-            heard.words += words
-            heard.segments.append(
-                Segment(
-                    text=segment.text.strip(),
-                    start=words[0].start,
-                    end=words[-1].end,
-                    first_word=first,
-                    last_word=len(heard.words) - 1,
-                )
+
+def _transcript(segments: Iterable[Any], piece: Span, *, offset: float = 0.0) -> Transcript:
+    heard = Transcript()
+    for segment in segments:
+        words = [
+            Word(
+                text,
+                round(min(float(word.start) + offset, piece[1]), 2),
+                round(min(float(word.end) + offset, piece[1]), 2),
             )
+            for word in segment.words or []
+            if (text := word.word.strip())
+        ]
+        if not words:
+            continue
+        first = len(heard.words)
+        heard.words += words
+        heard.segments.append(
+            Segment(
+                text=segment.text.strip(),
+                start=words[0].start,
+                end=words[-1].end,
+                first_word=first,
+                last_word=len(heard.words) - 1,
+            )
+        )
+    return heard
 
 
 def _is_doubtful(segment: Any) -> bool:
