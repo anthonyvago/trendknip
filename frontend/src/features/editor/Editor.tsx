@@ -256,7 +256,7 @@ function ClipEditor({
 
   return (
     <div className="grid min-h-0 grid-cols-[12rem_minmax(0,1fr)_17.5rem] max-[44rem]:block max-[44rem]:overflow-y-auto xl:grid-cols-[15rem_minmax(0,1fr)_23rem]">
-      <div className="flex min-h-0 flex-col border-r border-line max-[44rem]:max-h-60 max-[44rem]:border-r-0 max-[44rem]:border-b">
+      <div className="flex min-h-0 flex-col overflow-y-auto border-r border-line max-[44rem]:border-r-0 max-[44rem]:border-b">
         <ClipList
           clips={listed}
           selectedId={clip.id}

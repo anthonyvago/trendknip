@@ -229,3 +229,9 @@ def test_a_whole_batch_gets_the_logo_of_one_moment(
     logos = [task.order.branding.logo for task in export_jobs.exports.tasks()]
     assert len(logos) == 4
     assert len({logo.id for logo in logos if logo}) == 1
+
+
+def test_the_latest_of_two_exports_in_one_second(client: TestClient, project: str) -> None:
+    for name in ("first", "second"):
+        store.create_export(Export(name, "a", f"/{name}.mp4", created_at="2026-01-01T00:00:00"))
+    assert [export.id for export in store.list_exports("a")] == ["second", "first"]

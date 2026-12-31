@@ -70,6 +70,14 @@ test('exports all approved clips, goes on after a failure, and skips what is rea
   await expect(batch(page).getByRole('button', { name: 'Toon in map' })).toBeVisible()
   await expect(statuses(page, 'Geëxporteerd')).toHaveCount(3)
 
+  // In a narrow window the parts stand below each other, without covering one another.
+  await page.setViewportSize({ width: 480, height: 640 })
+  const again = page.getByRole('button', { name: 'Opnieuw highlights zoeken' })
+  const player = page.getByRole('region', { name: 'Voorbeeld van de clip' })
+  const [above, below] = [(await again.boundingBox())!, (await player.boundingBox())!]
+  expect(above.y + above.height).toBeLessThan(below.y)
+  await page.setViewportSize({ width: 1280, height: 720 })
+
   // Only the failed one is left.
   await batch(page).getByRole('button', { name: 'Alle goedgekeurde clips exporteren (1)' }).click()
   await expect(batch(page).getByText('0 van 1 clip geëxporteerd.')).toBeVisible({

@@ -39,7 +39,7 @@ export function ClipList({
   }, [selectedId])
 
   return (
-    <div className="grid min-h-44 flex-1 grid-rows-[auto_minmax(0,1fr)]">
+    <div className="grid min-h-44 flex-1 max-[44rem]:max-h-60 grid-rows-[auto_minmax(0,1fr)]">
       <header className="border-b border-line px-4 py-3">
         <h2 className="flex items-center justify-between gap-2 text-sm font-semibold">
           {t('projects.clips', { count: clips.length })}
