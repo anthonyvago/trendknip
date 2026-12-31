@@ -15,6 +15,7 @@ import pytest
 from fake_postiz import FakePostiz
 
 from trendknip import config, db, models, paths, system
+from trendknip.importers import refusals
 from trendknip.publish.sender import sender
 
 #: The smallest real models, kept between runs.
@@ -28,6 +29,7 @@ def trendknip_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[
     monkeypatch.setenv(paths.ENV_HOME, str(home))
     db.reset_connections()
     system.report.cache_clear()
+    refusals._rests.clear()
     yield home
     db.reset_connections()
 

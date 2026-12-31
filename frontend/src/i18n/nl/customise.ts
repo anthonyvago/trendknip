@@ -119,6 +119,8 @@ const customise = {
   'customise.style.bold.oneWeight': 'Anton is altijd even dik.',
   'customise.style.words_per_line': 'Woorden tegelijk',
   'customise.style.position': 'Afstand tot de onderkant',
+  'customise.style.covered':
+    'In een staande video staat de tekst zo achter de knoppen en tekst van de apps. Vanaf 36% niet meer.',
   'customise.style.colors': 'Kleur en rand',
   'customise.style.primary': 'Tekst',
   'customise.style.accent': 'Kleur van dat woord',
@@ -145,10 +147,6 @@ const customise = {
   'customise.updates.channel.stable': 'Stabiel',
   'customise.updates.channel.beta': 'Bèta, eerder nieuwe functies en meer fouten',
   'customise.updates.app': 'TrendKnip',
-  'customise.updates.ready': 'Versie {version} staat klaar om te installeren.',
-  'customise.updates.unknownWork':
-    'We konden niet nagaan of er nog een taak loopt. Herstart de app en probeer het opnieuw.',
-  'customise.updates.badge': 'Update',
   'customise.updates.ytdlp': 'Downloadprogramma voor YouTube (yt-dlp)',
   'customise.updates.ytdlp.off':
     'Het importeren van YouTube-video’s staat uit, dus dit onderdeel wordt niet gebruikt.',

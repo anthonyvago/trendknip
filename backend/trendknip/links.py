@@ -9,10 +9,11 @@ from dataclasses import dataclass
 from urllib.parse import parse_qs, urlsplit, urlunsplit
 
 from . import paths, rights
-from .db import feed_store, links_store
+from .db import feed_store, links_store, rights_store
 from .db.links_store import Link
 from .db.models import new_id
 from .errors import JobError
+from .importers import refusals
 from .importers.ytdlp_engine import WorkerError, looking_up, run_worker
 from .importers.ytdlp_worker import is_public
 from .pipeline.captions import clean_text
@@ -119,9 +120,19 @@ async def check(text: str) -> Link:
         if known.live_state != "none":
             raise LinkError("video_is_live", "The video is live or still has to start.")
         link = Link(address.url, address.video_id)
+    elif running := await asyncio.to_thread(_of_running_project, address):
+        return running
     else:
         link = await _ask(address)
     return await asyncio.to_thread(links_store.save, link)
+
+
+def _of_running_project(address: Address) -> Link | None:
+    """What is already known, so the website is not asked again for the same video."""
+    source = rights_store.find_by_url(address.url)
+    if source is None or not rights_store.has_active_job(source.id):
+        return None
+    return links_store.find(address.url)
 
 
 async def _claim() -> None:
@@ -134,10 +145,19 @@ async def _claim() -> None:
     raise LinkError("link_busy", "Another link is being looked up.")
 
 
+def _check_rest(address: Address) -> None:
+    """The same question as a download, so YouTube is left alone in the same way."""
+    if address.video_id and refusals.seconds_left(refusals.YOUTUBE):
+        raise LinkError("youtube_paused", "YouTube refused a video a short time ago.")
+
+
 async def _ask(address: Address) -> Link:
+    _check_rest(address)
     await _claim()
     folder = paths.job_work_dir(new_id())  # after a crash, the clean-up of jobs finds it
     try:
+        # Again: the lookup before this one can have been refused.
+        _check_rest(address)
         folder.mkdir(parents=True)
         answer = await run_worker(
             "look_up",
@@ -148,6 +168,8 @@ async def _ask(address: Address) -> Link:
             video_id=address.video_id,
         )
     except WorkerError as exc:
+        if exc.code == "youtube_refused":
+            await asyncio.to_thread(refusals.refused, refusals.YOUTUBE)
         raise LinkError(exc.code, "yt-dlp could not look up this link.") from None
     except TimeoutError:
         raise LinkError("download_failed", "The website took too long.") from None

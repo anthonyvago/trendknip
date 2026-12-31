@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 
 import { Icon } from './icons'
 
@@ -14,6 +14,14 @@ function remembered(): Record<string, unknown> {
   }
 }
 
+const remember = (name: string, open: boolean) =>
+  localStorage.setItem(KEY, JSON.stringify({ ...remembered(), [name]: open }))
+
+const waiting = new Map<string, () => void>()
+
+/** Open a section from another part of the screen, and go there. */
+export const openSection = (name: string) => waiting.get(name)?.()
+
 /** A part of the right-hand column that folds. The user's choice counts for every clip. */
 export function Section({
   name,
@@ -28,7 +36,7 @@ export function Section({
   /** What is chosen now. Shown while folded. */
   summary: string
   /** Something the user has to know, also while folded. */
-  notice?: string
+  notice?: ReactNode
   startsOpen?: boolean
   children: ReactNode
 }) {
@@ -38,13 +46,25 @@ export function Section({
     return typeof choice === 'boolean' ? choice : startsOpen && window.innerHeight >= TALL_PX
   })
   const toggle = () => {
-    localStorage.setItem(KEY, JSON.stringify({ ...remembered(), [name]: !open }))
+    remember(name, !open)
     setOpen(!open)
   }
+  const heading = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    waiting.set(name, () => {
+      remember(name, true)
+      setOpen(true)
+      heading.current?.focus({ preventScroll: true })
+      // Once the content is there.
+      requestAnimationFrame(() => heading.current?.scrollIntoView({ block: 'start' }))
+    })
+    return () => void waiting.delete(name)
+  }, [name])
   return (
     <section className="shrink-0 border-t border-line" aria-labelledby={`${id}-title`}>
       <h2>
         <button
+          ref={heading}
           type="button"
           aria-expanded={open}
           aria-controls={`${id}-content`}
@@ -61,9 +81,9 @@ export function Section({
         </button>
       </h2>
       {notice && (
-        <p role="status" className="px-4 pb-3 text-xs text-bad">
+        <div role="status" className="px-4 pb-3 text-xs">
           {notice}
-        </p>
+        </div>
       )}
       <div id={`${id}-content`} className={open ? 'grid gap-3 px-4 pb-3' : 'hidden'}>
         {open && children}

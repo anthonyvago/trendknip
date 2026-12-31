@@ -11,6 +11,7 @@ import {
 } from 'react'
 
 import { ApiError } from '../api/client'
+import { formatTime } from '../app/format'
 import { hasMessage, useI18n } from '../i18n'
 
 type Variant = 'primary' | 'secondary' | 'quiet' | 'danger'
@@ -114,11 +115,13 @@ export function EmptyState({
 
 /** Message key for an error from the backend. Unknown codes get a general message. */
 export function useErrorText() {
-  const { t } = useI18n()
+  const { t, language } = useI18n()
   return (error: unknown): string => {
+    const until = error instanceof ApiError ? error.data.paused_until : null
+    const time = typeof until === 'string' ? formatTime(until, language) : ''
     const code = error instanceof ApiError ? error.code : typeof error === 'string' ? error : ''
     const key = `error.${code}`
-    return t(hasMessage(key) ? key : 'error.unknown')
+    return t(hasMessage(key) ? key : 'error.unknown', { time })
   }
 }
 
@@ -225,11 +228,13 @@ export function Dialog({
   onClose,
   children,
   footer,
+  wide = false,
 }: {
   title: string
   onClose: () => void
   children: ReactNode
   footer?: ReactNode
+  wide?: boolean
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
@@ -256,7 +261,9 @@ export function Dialog({
         event.preventDefault()
         onClose()
       }}
-      className="m-auto w-full max-w-lg rounded-tk border border-line bg-surface p-6 text-text backdrop:bg-bg/80"
+      className={`m-auto w-full rounded-tk border border-line bg-surface p-6 text-text backdrop:bg-bg/80 ${
+        wide ? 'max-w-4xl' : 'max-w-lg'
+      }`}
     >
       <h2 id={titleId} className="font-display text-lg font-semibold">
         {title}

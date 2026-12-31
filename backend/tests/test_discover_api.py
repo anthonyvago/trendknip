@@ -22,7 +22,8 @@ from helpers import make_client
 
 from trendknip import app as app_module
 from trendknip import config
-from trendknip.db import feed_store
+from trendknip.db import feed_store, store
+from trendknip.db.models import Clip, Job, new_id
 from trendknip.discover import planning, youtube
 from trendknip.discover.service import feed_service
 
@@ -184,6 +185,7 @@ class TestSources:
                 "kind": "popular",
                 "label": "",
                 "enabled": True,
+                "own": False,
                 "params": {"region": "BE"},
                 "last_synced_at": None,
                 "last_error": None,
@@ -245,6 +247,41 @@ class TestSources:
         for wrong in ("@unknown", "https://example.com/@eigenkanaal", ""):
             response = self.add(client, "channel", channel_id=wrong)
             assert (response.status_code, code(response)) == (404, "channel_not_found")
+
+    def test_the_users_own_channel(self, client: TestClient, fake: FakeYouTube) -> None:
+        params = {"channel_id": "@eigenkanaal"}
+        body = {"kind": "channel", "params": params, "own": True}
+        own = client.post(f"{DISCOVER}/sources", json=body).json()
+        assert (own["own"], own["params"]) == (True, {"channel_id": OWN_CHANNEL})
+        sync(client)
+
+        newest = ["Aflevering 1", "Aflevering 2", "Aflevering 3"]
+        assert titles(client, view="mine")[:3] == newest
+        # Own videos are not ideas from others, unless the user asks for them.
+        assert "Aflevering 1" not in titles(client)
+        assert titles(client, source=own["id"])[0] == "Aflevering 1"
+
+        # A video with clips moves behind the ones without.
+        first = client.get(f"{DISCOVER}/feed", params={"view": "mine"}).json()["items"][0]
+        choice = client.post(f"{DISCOVER}/videos/{first['video_id']}/source", json={"basis": "own"})
+        job = store.create_job(Job(id=new_id(), source_id=choice.json()["id"], status="done"))
+        store.replace_clips(job.id, [Clip(id=new_id(), job_id=job.id, start_s=0, end_s=9)])
+        page = client.get(f"{DISCOVER}/feed", params={"view": "mine", "limit": 2}).json()
+        assert [item["title"] for item in page["items"]] == newest[1:]
+        rest = titles(client, view="mine", cursor=page["next_cursor"], limit=50)
+        assert rest[-1] == "Aflevering 1"
+        assert client.get(f"{DISCOVER}/videos/{first['video_id']}").json()["clip_count"] == 1
+
+        # Changing whose channel it is costs no search and no new list.
+        fake.calls.clear()
+        other = client.patch(f"{DISCOVER}/sources/{own['id']}", json={"own": False}).json()
+        assert other["own"] is False
+        assert titles(client, view="mine") == []
+        assert "Aflevering 2" in titles(client)
+        # Following a channel that is there already can make it the user's own.
+        assert client.post(f"{DISCOVER}/sources", json=body).json()["id"] == own["id"]
+        assert titles(client, view="mine")[0] == "Aflevering 2"
+        assert fake.calls["playlistItems"] == 0
 
     def test_following_a_channel_without_a_key(self, client: TestClient) -> None:
         config.delete_secret("youtube_api_key")

@@ -12,20 +12,25 @@ export interface Timeline {
   start: number
   end: number
   cuts: readonly Cut[]
+  /** What comes before the start in the clip: the user's own introduction. */
+  intro?: number
 }
 
-/** When the clip shows this moment. A moment in a cut gives the place of the cut. */
-export function toClip({ start, cuts }: Timeline, time: number): number {
+/**
+ * When the clip shows this moment. A moment in a cut gives the place of the cut. Goes on
+ * in a straight line before the start, also through the introduction.
+ */
+export function toClip({ start, cuts, intro = 0 }: Timeline, time: number): number {
   const removed = cuts.reduce(
     (sum, cut) => sum + Math.min(Math.max(time - cut.start_s, 0), cut.end_s - cut.start_s),
     0,
   )
-  return time - start - removed
+  return intro + time - start - removed
 }
 
 /** Which moment the clip shows. At a cut that is the first moment after it. */
-export function toSource({ start, cuts }: Timeline, time: number): number {
-  let moment = start + time
+export function toSource({ start, cuts, intro = 0 }: Timeline, time: number): number {
+  let moment = start + time - intro
   for (const cut of cuts) {
     if (moment < cut.start_s) break
     moment += cut.end_s - cut.start_s

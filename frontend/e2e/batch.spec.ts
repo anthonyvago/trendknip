@@ -133,10 +133,10 @@ test('pauses, logo, and title go along in a batch, and only a changed clip runs 
   await list(page).getByRole('button', { name: 'Deel 1' }).click()
   await unfold(page, 'Pauzes')
   await section('Pauzes').getByText('Alle weg').click()
-  await unfold(page, 'Logo en titel')
-  await expect(section('Logo en titel').getByRole('switch')).toBeChecked()
-  await section('Logo en titel').getByText('Hele clip').click()
-  await section('Logo en titel').getByRole('textbox').fill('Kijk mee')
+  await unfold(page, 'Logo en tekst in beeld')
+  await expect(section('Logo en tekst in beeld').getByRole('switch')).toBeChecked()
+  await section('Logo en tekst in beeld').getByText('Hele clip').click()
+  await section('Logo en tekst in beeld').getByRole('textbox').fill('Kijk mee')
   await expect(preview.locator('[data-logo]')).toBeVisible()
   await expect(preview.getByText('KIJK', { exact: true }).first()).toBeVisible()
 
@@ -166,7 +166,7 @@ test('pauses, logo, and title go along in a batch, and only a changed clip runs 
     .filter(({ source }) => source.title === 'Vier clips')
   const clips = await callApi<Clip[]>(request, 'GET', `/jobs/${job!.id}/clips`)
   expect(clips.map((clip) => clip.exports.length)).toEqual([1, 2, 0, 1])
-  expect(clips.map((clip) => clip.pauses)).toEqual(['all', 'all', 'keep', 'keep'])
+  expect(clips.map((clip) => clip.pauses)).toEqual(['all', 'all', 'long', 'long'])
   expect(clips[0]!.title_card).toEqual({ show: 'always', text: 'Kijk mee' })
   expect(clips[0]!.duration_s).toBeLessThan(clips[0]!.end_s - clips[0]!.start_s)
 

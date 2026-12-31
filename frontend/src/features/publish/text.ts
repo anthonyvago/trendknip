@@ -20,6 +20,13 @@ export function parseHashtags(text: string): string[] {
     .map((word) => `#${word}`)
 }
 
+/** Adds "Part 1 of 3" to the first line, which is what people see. */
+export function addPart(text: string, part: string): string {
+  if (!part) return text
+  const [first = '', ...rest] = text.split('\n')
+  return [first ? `${first} (${part})` : part, ...rest].join('\n')
+}
+
 const containsHashtag = (text: string, tag: string) =>
   parseHashtags((text.match(/#[^\s#]+/g) ?? []).join(' ')).some(
     (used) => used.toLowerCase() === tag.toLowerCase(),

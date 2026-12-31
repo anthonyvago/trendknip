@@ -17,6 +17,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 from helpers import make_client
+from spoken import strong_words
 
 from trendknip import addresses, config, models, paths, rights
 from trendknip import app as app_module
@@ -29,7 +30,7 @@ from trendknip.jobs import events
 from trendknip.jobs import queue as queue_module
 from trendknip.jobs.events import Event, EventBroker
 from trendknip.pipeline import ffmpeg, framing, prepare, transcribe
-from trendknip.pipeline.transcript import Transcript, Word
+from trendknip.pipeline.transcript import Transcript
 from trendknip.providers import ClipCandidate
 from trendknip.providers.anthropic_provider import AnthropicProvider
 from trendknip.providers.ollama_provider import OllamaProvider
@@ -38,11 +39,7 @@ SECRET_WORDS = "geheime woorden"
 
 
 def spoken() -> Transcript:
-    words = [
-        Word(f"woord{'.' if index % 6 == 5 else ''}", index * 0.5, index * 0.5 + 0.4)
-        for index in range(120)
-    ]
-    return Transcript(words=words, language="nl", model="small")
+    return Transcript(words=strong_words(120), language="nl", model="small")
 
 
 @pytest.fixture
@@ -95,6 +92,17 @@ def wait_for(client: TestClient, job_id: str, *statuses: str) -> dict[str, Any]:
         job = client.get(f"/api/jobs/{job_id}").json()
         if job["status"] in statuses:
             return job
+        time.sleep(0.02)
+    raise AssertionError(job)
+
+
+def waits_for_speech(client: TestClient, job_id: str) -> None:
+    """A job that has done what it could, and waits for another one."""
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:
+        job = client.get(f"/api/jobs/{job_id}").json()
+        if (job["status"], job["current_stage"]) == ("queued", "transcribe"):
+            return
         time.sleep(0.02)
     raise AssertionError(job)
 
@@ -674,6 +682,7 @@ class TestCancel:
             while not is_reached():
                 time.sleep(0.01)
             second = start(client, add_source(tmp_path))
+            waits_for_speech(client, second)
             assert client.post(f"/api/jobs/{second}/cancel").json()["status"] == "cancelled"
             assert client.get(f"/api/jobs/{first}").json()["status"] == "running"
             client.post(f"/api/jobs/{first}/cancel")
@@ -703,7 +712,7 @@ class TestCancel:
             ]
 
         monkeypatch.setattr(OllamaProvider, "detect_highlights", answer)
-        long = [Word(f"w{'.' * (i % 6 == 5)}", i * 0.5, i * 0.5 + 0.4) for i in range(1500)]
+        long = strong_words(1500)
         monkeypatch.setattr(transcribe, "transcribe", lambda *_, **__: Transcript(words=long))
         client.put(
             "/api/settings",

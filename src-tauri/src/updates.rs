@@ -4,15 +4,19 @@
 //! such as a local one, reports that updates are not set up. The plugin verifies
 //! the signature of every download before anything is installed.
 
+use std::io::ErrorKind;
 use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, State};
-use tauri_plugin_updater::{Update, UpdaterExt};
+use tauri_plugin_updater::{Error as UpdaterError, Update, UpdaterExt};
 
 use crate::backend::Backend;
 
 const PROGRESS_EVENT: &str = "update-progress";
+/// A download comes in thousands of parts, and nobody can read that many numbers.
+const PROGRESS_INTERVAL: Duration = Duration::from_millis(200);
 
 /// `{channel}` in the address is replaced by `stable` or `beta`.
 const URL_TEMPLATE: Option<&str> = option_env!("TRENDKNIP_UPDATE_URL");
@@ -52,6 +56,18 @@ struct Progress {
 #[derive(Default)]
 pub struct Pending(Mutex<Option<(Update, Option<Vec<u8>>)>>);
 
+/// Stops the download that is running, if there is one.
+#[derive(Default)]
+pub struct Download(Mutex<Option<Box<dyn Fn() + Send>>>);
+
+impl Download {
+    fn stop(&self) {
+        if let Some(stop) = self.0.lock().unwrap().take() {
+            stop();
+        }
+    }
+}
+
 /// Error codes the interface translates.
 type Code = String;
 
@@ -65,6 +81,21 @@ fn endpoint(channel: Channel) -> Result<(tauri::Url, String), Code> {
 
 fn non_empty(value: Option<&'static str>) -> Option<&'static str> {
     value.map(str::trim).filter(|v| !v.is_empty())
+}
+
+/// What went wrong, as far as the user can do something about it.
+fn code(error: &UpdaterError, otherwise: &str) -> Code {
+    match error {
+        UpdaterError::Reqwest(_) => "offline",
+        UpdaterError::Minisign(_)
+        | UpdaterError::Base64(_)
+        | UpdaterError::SignatureUtf8(_)
+        | UpdaterError::SignedVersionMismatch { .. }
+        | UpdaterError::MissingSignedVersion => "bad_signature",
+        UpdaterError::Io(e) if e.kind() == ErrorKind::StorageFull => "disk_full",
+        _ => otherwise,
+    }
+    .to_string()
 }
 
 #[tauri::command]
@@ -85,7 +116,7 @@ pub async fn update_check(
         .await
         .map_err(|e| {
             log::warn!("Update check failed: {e}");
-            "check_failed".to_string()
+            code(&e, "check_failed")
         })?;
 
     let available = update.as_ref().map(|u| Available {
@@ -99,33 +130,23 @@ pub async fn update_check(
 
 /// Download the update and verify its signature. Nothing changes on disk yet.
 #[tauri::command]
-pub async fn update_download(app: AppHandle, pending: State<'_, Pending>) -> Result<(), Code> {
+pub async fn update_download(
+    app: AppHandle,
+    pending: State<'_, Pending>,
+    download: State<'_, Download>,
+) -> Result<(), Code> {
     let update = match &*pending.0.lock().unwrap() {
         Some((_, Some(_))) => return Ok(()),
         Some((update, None)) => update.clone(),
         None => return Err("nothing_to_install".into()),
     };
-    let mut received = 0;
-    let bytes = update
-        .download(
-            |chunk, total| {
-                received += chunk as u64;
-                let _ = app.emit(PROGRESS_EVENT, Progress { received, total });
-            },
-            || {},
-        )
-        .await
-        .map_err(|e| {
-            log::error!("Update download failed: {e}");
-            match e {
-                tauri_plugin_updater::Error::Minisign(_)
-                | tauri_plugin_updater::Error::Base64(_)
-                | tauri_plugin_updater::Error::SignatureUtf8(_)
-                | tauri_plugin_updater::Error::SignedVersionMismatch { .. }
-                | tauri_plugin_updater::Error::MissingSignedVersion => "bad_signature",
-                _ => "download_failed",
-            }
-        })?;
+    // In a task of its own, because only a task can be stopped halfway.
+    let task = tauri::async_runtime::spawn(fetch(app, update.clone()));
+    let handle = task.inner().abort_handle();
+    download.stop();
+    *download.0.lock().unwrap() = Some(Box::new(move || handle.abort()));
+    let bytes = task.await.map_err(|_| "cancelled")??;
+
     let mut pending = pending.0.lock().unwrap();
     // Another channel can have found another version in the meantime.
     match &*pending {
@@ -135,6 +156,32 @@ pub async fn update_download(app: AppHandle, pending: State<'_, Pending>) -> Res
         }
         _ => Err("nothing_to_install".into()),
     }
+}
+
+async fn fetch(app: AppHandle, update: Update) -> Result<Vec<u8>, Code> {
+    let mut received = 0;
+    let mut reported: Option<Instant> = None;
+    let bytes = update.download(
+        |chunk, total| {
+            received += chunk as u64;
+            let is_due = reported.is_none_or(|at| at.elapsed() >= PROGRESS_INTERVAL);
+            if is_due || Some(received) == total {
+                reported = Some(Instant::now());
+                let _ = app.emit(PROGRESS_EVENT, Progress { received, total });
+            }
+        },
+        || {},
+    );
+    bytes.await.map_err(|e| {
+        log::error!("Update download failed: {e}");
+        code(&e, "download_failed")
+    })
+}
+
+/// Stop the download. What was received is thrown away.
+#[tauri::command]
+pub fn update_cancel(download: State<'_, Download>) {
+    download.stop();
 }
 
 /// Install a downloaded update and restart. The interface only offers this when
@@ -149,7 +196,10 @@ pub async fn update_install(app: AppHandle, pending: State<'_, Pending>) -> Resu
     if let Err(error) = update.install(&bytes) {
         log::error!("Update installation failed: {error}");
         app.state::<Backend>().start(&app);
-        return Err("install_failed".into());
+        let code = code(&error, "install_failed");
+        // Keep the download, so the user can try again.
+        *pending.0.lock().unwrap() = Some((update, Some(bytes)));
+        return Err(code);
     }
     app.restart();
 }

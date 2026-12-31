@@ -17,13 +17,14 @@ from collections.abc import AsyncIterator
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from . import __version__, activity, db, paths
+from . import __version__, activity, db, paths, recordings
 from .api import api_router
 from .api.errors import InternalErrorMiddleware, add_error_handlers
 from .cleanup import remove_leftovers
 from .db import feed_store
 from .discover import planning
 from .discover.service import feed_service
+from .importers import refusals
 from .importers.youtube_ytdlp import remove_partial_downloads
 from .jobs.events import broker
 from .jobs.exports import exports
@@ -57,11 +58,19 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     db.init()
     # Before the first answer, so data that expired while the app was closed is never shown.
     feed_store.cleanup(planning.now_utc())
+    refusals.load()
     broker.bind_loop(asyncio.get_running_loop())
     exports.start()
     previews.start()
+    recordings.start()
     # Emptying the log comes last: it also covers what a crash or a busy moment left.
-    for step in (remove_leftovers, remove_partial_downloads, clean_up, db.empty_log):
+    for step in (
+        remove_leftovers,
+        remove_partial_downloads,
+        recordings.remove_unused,
+        clean_up,
+        db.empty_log,
+    ):
         try:
             step()
         except Exception:  # Tidying up must never keep the app from starting.
@@ -81,6 +90,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     finally:
         daily.cancel()
         await feed_service.stop()
+        recordings.stop()
         await asyncio.to_thread(exports.stop)
         await asyncio.to_thread(previews.stop)
         await queue.stop()

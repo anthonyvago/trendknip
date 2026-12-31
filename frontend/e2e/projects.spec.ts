@@ -215,6 +215,106 @@ test('keeps clips without their video, and works again with the file', async ({ 
   await expect(exportButton).toBeEnabled()
 })
 
+test('several projects each say what they do or wait for', async ({ page, request }) => {
+  await callApi(request, 'POST', '/test/projects', { count: 5 })
+  const later = new Date(Date.now() + 5 * 60_000)
+  const states: Record<string, object> = {
+    'Archief 1': { status: 'running', current_stage: 'transcribe', progress: 0.4 },
+    'Archief 2': { status: 'running', current_stage: 'download', progress: 0.1 },
+    'Archief 3': { status: 'queued', current_stage: 'transcribe', progress: 0.25 },
+    'Archief 4': {
+      ...{ status: 'queued', current_stage: 'download', progress: 0 },
+      paused_until: later.toISOString(),
+    },
+    'Archief 0': { status: 'queued', current_stage: '', progress: 0 },
+  }
+  await page.route('**/api/jobs', async (route) => {
+    const response = await route.fetch()
+    const jobs = (await response.json()) as { source: { title: string } }[]
+    await route.fulfill({
+      response,
+      json: jobs.map((job) => ({ ...job, ...states[job.source.title] })),
+    })
+  })
+  let asked = 0
+  await page.route('**/api/jobs/*/first', (route) => {
+    asked += 1
+    states['Archief 3'] = { ...states['Archief 3'], is_first: true }
+    return route.fulfill({ json: {} })
+  })
+  const project = (title: string) =>
+    page.getByRole('listitem').filter({ has: page.getByRole('link', { name: title, exact: true }) })
+  try {
+    await page.goto('/#/projects')
+    await expect(project('Archief 1')).toContainText('Transcriberen')
+    await expect(project('Archief 2')).toContainText('Downloaden')
+    await expect(project('Archief 3')).toContainText('Wacht op de spraakherkenning')
+    const time = later.toLocaleTimeString('nl', { timeStyle: 'short' })
+    await expect(project('Archief 4')).toContainText('Deze website weigerde net een video')
+    await expect(project('Archief 4')).toContainText(time)
+    await expect(project('Archief 0')).toContainText('Wacht op zijn beurt')
+    // One bar for each that has begun.
+    await expect(page.getByRole('progressbar')).toHaveCount(3)
+    await expect(page.getByRole('progressbar', { name: 'Wacht op de spraakherkenning' })).toHaveCount(1)
+
+    // Only what waits can go first.
+    await expect(page.getByRole('button', { name: /eerst doen$/ })).toHaveCount(3)
+    const first = page.getByRole('button', { name: 'Archief 3 eerst doen' })
+    await first.focus()
+    await page.keyboard.press('Enter')
+    const done = page.getByRole('button', { name: 'Archief 3 is als eerste aan de beurt' })
+    await expect(done).toBeFocused()
+    await page.keyboard.press('Enter')
+    expect(asked).toBe(1)
+  } finally {
+    await page.unrouteAll({ behavior: 'ignoreErrors' })
+    await callApi(request, 'DELETE', '/test/projects')
+  }
+})
+
+test('a file goes before a download that waits after a refusal', async ({ page, request }) => {
+  await callApi(request, 'POST', '/test/projects', { count: 1 })
+  const all = await callApi<{ id: string; source: object & { id: string; title: string } }[]>(
+    request,
+    'GET',
+    '/jobs',
+  )
+  const job = all.find(({ source }) => source.title === 'Archief 0')!
+  const later = new Date(Date.now() + 5 * 60_000)
+  let state: object = { status: 'queued', current_stage: 'download', progress: 0, clip_count: 0 }
+  const answer = () => ({
+    ...{ ...job, paused_until: later.toISOString(), is_first: false, ...state },
+    source: { ...job.source, video_id: 'abcdefghijk', type: 'youtube', file_state: 'pending' },
+  })
+  const calls: string[] = []
+  await page.route(`**/api/jobs/${job.id}`, (route) => route.fulfill({ json: answer() }))
+  await page.route(`**/api/jobs/${job.id}/events`, (route) => route.abort())
+  await page.route(`**/api/jobs/${job.id}/cancel`, (route) => {
+    calls.push('cancel')
+    state = { ...state, status: 'cancelled' }
+    return route.fulfill({ json: answer() })
+  })
+  await page.route(`**/api/sources/${job.source.id}/file`, (route) => {
+    calls.push('file')
+    return route.fulfill({ json: job.source })
+  })
+  await page.route(`**/api/jobs/${job.id}/retry`, (route) => {
+    calls.push('retry')
+    return route.fulfill({ json: answer() })
+  })
+  try {
+    await page.goto(`/#/projects/${job.id}`)
+    const time = later.toLocaleTimeString('nl', { timeStyle: 'short' })
+    await expect(page.getByText('YouTube weigerde net een video')).toContainText(time)
+    chooseFile(page, 'Eerste gesprek.mp4')
+    await page.getByRole('button', { name: 'Bestand kiezen' }).click()
+    await expect.poll(() => calls).toEqual(['cancel', 'file', 'retry'])
+  } finally {
+    await page.unrouteAll({ behavior: 'ignoreErrors' })
+    await callApi(request, 'DELETE', '/test/projects')
+  }
+})
+
 test('shows every project, and comes back to the same place', async ({ page, request }) => {
   await callApi(request, 'POST', '/test/projects', { count: 500 })
   try {

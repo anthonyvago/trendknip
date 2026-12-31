@@ -69,7 +69,20 @@ def _settings_lines(value: Any, name: str = "") -> list[str]:
 #: Columns with text from or about videos, in whatever tables this version has.
 PRIVATE_COLUMNS = frozenset(
     {
-        *("title", "hook", "reason", "filename", "label", "note", "attribution", "content"),
+        *(
+            "title",
+            "titles_json",
+            "hook",
+            "opening_text",
+            "description",
+            "hashtags_json",
+            "reason",
+            "filename",
+            "label",
+            "note",
+            "attribution",
+            "content",
+        ),
         *("channel", "channel_title", "channel_name", "clip_title"),
     }
 )
@@ -80,7 +93,8 @@ QUOTE_WORDS = 4
 def _private_texts() -> set[str]:
     """Titles, names, and other text of the user, in lower case."""
     texts = {item["name"] for folder in (themes, styles) for item in folder.all()}
-    texts.add(config.load().clips.extra_instructions)
+    clips = config.load().clips
+    texts |= {clips.extra_instructions, clips.channel_topic}
     with db.connection() as conn:
         tables = [
             row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")
@@ -90,7 +104,10 @@ def _private_texts() -> set[str]:
             for column in columns & PRIVATE_COLUMNS:
                 # The names come from the database itself, not from a user.
                 query = f'SELECT DISTINCT "{column}" FROM "{table}"'  # noqa: S608
-                texts.update(row[0] for row in conn.execute(query) if isinstance(row[0], str))
+                found = [row[0] for row in conn.execute(query) if isinstance(row[0], str)]
+                if column.endswith("_json"):  # a list of texts
+                    found = [text for value in found for text in json.loads(value)]
+                texts.update(found)
     return {text.strip().lower() for text in texts if len(text.strip()) > 1}
 
 

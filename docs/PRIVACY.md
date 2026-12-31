@@ -1,6 +1,6 @@
 # TrendKnip privacy policy
 
-Version of 30 December 2026. [Nederlandse versie](PRIVACY.nl.md)
+Version of 31 December 2026. [Nederlandse versie](PRIVACY.nl.md)
 
 > This is not legal advice. No lawyer has checked this text.
 
@@ -10,7 +10,7 @@ Version of 30 December 2026. [Nederlandse versie](PRIVACY.nl.md)
 - TrendKnip does not track what you do and never sends an error report by itself.
 - The components from other makers in the app send no usage data either. See [Components from other makers](#components-from-other-makers).
 - Your videos stay on your computer until you send a clip through Postiz.
-- If you choose an AI service, the text of what is said goes to that service. Picture and sound do not.
+- If you choose an AI service, the text of what is said goes to that service, together with what you filled in about your channel and your wishes. Picture and sound do not.
 - The app looks for faces to keep people in the frame. It does not recognise who someone is.
 
 ## TrendKnip uses YouTube
@@ -26,9 +26,11 @@ The app does not ask for access to your Google or YouTube account. It only uses 
 | Copies of your videos | To make clips | Until you delete the project. Once you have exported a clip, the app deletes the copy earlier: when you have not used the video for 14 days. Choosing or fetching the video, an analysis, and an export all count as use. You can change this under **Settings**, **Importing**. |
 | Transcript, clips, titles, and positions of the frame | To edit | Until you delete the project |
 | Exported clips | For you | Until you delete them yourself |
+| Recordings of your own voice, and the text of what you say | To put them in a clip, with captions | Until you delete the project. A recording that no clip uses goes at the next start of the app, once it is a day old. |
 | A copy of your logo | To put it in your clips | Until you remove or replace it |
-| Your choice per video: the right you have, your note, and the credit | To look up why you were allowed to use the video | Until you delete the project |
+| Your choice per video: the right you have, your note, the credit, and what you add yourself | To look up why you were allowed to use the video | Until you delete the project |
 | Posts for Postiz: text, channel, time, status, and what you add yourself to the material of others | Calendar, and preventing duplicate posts | Until you delete the post |
+| Figures from YouTube Studio that you fill in yourself, and what the clip was like | Comparing your own clips | Until you empty the fields or delete the project |
 | Data from YouTube about videos and channels | Discover | At most 30 days without a refresh, see [below](#data-from-youtube) |
 | Links you paste, with the title, maker, length, and licence | To show what a link leads to, and to make a project of it | A day if you make no project of it. Otherwise the project keeps the title, link, your choice of rights, and the credit until you delete it, and the rest for 30 days at most. Never in a backup. |
 | Settings, themes, speech models | To make the app work | Until you delete them |
@@ -59,7 +61,7 @@ Every service the app connects to sees your IP address. The table shows what els
 | **YouTube player** (Google, `youtube-nocookie.com`) | When you open the page of a video | Which video you open, your language, and that you use TrendKnip. If you play the video, YouTube also collects data about viewing. YouTube can show ads and store data in the window, for example with cookies. |
 | **YouTube, through yt-dlp** | Only if you turn on **Fetch videos with yt-dlp**. When you look up a YouTube link that Discover does not know, and when you have chosen a right and click **Find highlights** | Which video you look up or download. Your key and your Google account are not included. |
 | **The website of a link you paste** | Only if you turn on **Fetch videos with yt-dlp**. When you look up the link, and when you have chosen a right and click **Find highlights** | The address you pasted, and which video you download. The app connects to that website itself and to the servers it gets its video from, which can belong to others. The app sends no cookies from your browser and no login. The privacy rules of that website apply. |
-| **AI service**: [Anthropic](https://www.anthropic.com/legal/privacy), [OpenAI](https://openai.com/policies/privacy-policy/), [Google](https://policies.google.com/privacy), or another service whose address you enter | The text is only sent once you have chosen that service, confirmed the notice for that server, and started an analysis. If you have stored a key for that service, or the address is in your own network, the app also requests the list of models. | Your key, the text of the transcript, your own wishes, and the clip length and number of clips you want. No picture, sound, or video title. |
+| **AI service**: [Anthropic](https://www.anthropic.com/legal/privacy), [OpenAI](https://openai.com/policies/privacy-policy/), [Google](https://policies.google.com/privacy), or another service whose address you enter | The text is only sent once you have chosen that service, confirmed the notice for that server, and started an analysis. If you have stored a key for that service, or the address is in your own network, the app also requests the list of models. | Your key, the text of the transcript, what your channel is about, your own wishes, and the clip length and number of clips you want. No picture, sound, or video title. |
 | **Ollama** | If you choose it | The same as with an AI service, but to the Ollama program on your own computer. Ollama also offers [cloud models](https://docs.ollama.com/faq). TrendKnip does not use those. If you enter the address of another computer, the text goes there. The app warns you first, also when that computer is in your own network. |
 | [**Hugging Face**](https://huggingface.co/privacy) | When you download a speech model, or when it is still missing during an analysis | Which model you download |
 | **Google storage** (`storage.googleapis.com`) | When the app downloads the model that finds faces | Which file you download |
@@ -86,6 +88,7 @@ The components in the app send no usage data. One of them, ONNX Runtime by Micro
 
 - **Faces:** a model on your computer looks for the position of a face and its mouth. The app uses this only to choose the frame. It does not build a profile of a face, compare faces, or look up a name for a person.
 - **Voices:** the app turns speech into text on your computer. It does not recognise speakers.
+- **Your own voice:** you can record yourself for a clip. The microphone is only on between **Record** and **Stop and keep** or **Cancel**, and the app shows that. The recording and its text stay on your computer. Your voice only leaves it in a clip that you export and share. Only record yourself, or someone who agreed to it.
 
 **You are responsible for the consent of people who can be recognised by sight or voice.** Arrange it before you record, process, or publish.
 
@@ -100,7 +103,7 @@ Whether these laws apply to your video depends on your situation. Ask a lawyer w
 
 | What | How |
 |---|---|
-| A project | **Projects**, **Delete**. This deletes the copy of the video, the transcript, the clips, and your choice of rights, also from the backups. Exported clips and posts for Postiz stay. |
+| A project | **Projects**, **Delete**. This deletes the copy of the video, the transcript, the clips, the figures you filled in, recordings of your voice, and your choice of rights, also from the backups. Exported clips and posts for Postiz stay. |
 | Data from YouTube | **Settings**, **Trends**, **Delete all YouTube data**. This deletes the list, saved and hidden videos, followed and hidden channels, and the channel name in your projects, also from the backups. Your topics, key, and projects stay, with the title, link, and credit. Nothing changes on YouTube itself. |
 | A key | **Settings**, at the service, **Remove**. Then revoke it at the service as well. For YouTube you do that in [Google Cloud](https://console.cloud.google.com/apis/credentials). |
 | A speech model | **Settings**, **Transcription**, **Delete** |

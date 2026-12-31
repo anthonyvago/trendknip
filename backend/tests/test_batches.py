@@ -15,7 +15,7 @@ from fastapi.testclient import TestClient
 from helpers import make_client
 
 from trendknip import app as app_module
-from trendknip import paths
+from trendknip import disk, paths
 from trendknip.db import store
 from trendknip.db.models import Clip, Export, Framing, Job, Source, new_id
 from trendknip.jobs import batches
@@ -25,7 +25,7 @@ from trendknip.pipeline.brand_layout import LogoLook
 from trendknip.pipeline.branding import Logo
 from trendknip.pipeline.captions import get_style
 from trendknip.pipeline.export import ExportError
-from trendknip.pipeline.pauses import Pause
+from trendknip.pipeline.pauses import Found, Pause
 from trendknip.pipeline.transcript import Transcript, Word
 
 
@@ -150,7 +150,7 @@ def test_checks_the_space_for_all_of_them(
 ) -> None:
     one = batches.expected_bytes(10)
     # Enough for three clips, so a check per clip would start.
-    monkeypatch.setattr(batches.shutil, "disk_usage", lambda _: SimpleNamespace(free=3 * one))
+    monkeypatch.setattr(disk.shutil, "disk_usage", lambda _: SimpleNamespace(free=3 * one))
     response = client.post(f"/api/jobs/{project}/export")
     assert response.status_code == 507
     detail = response.json()["detail"]
@@ -183,9 +183,9 @@ def test_the_space_counts_without_the_pauses(
     client: TestClient, project: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     pause = Pause(start_s=2, end_s=7, word=1, long=True)
-    monkeypatch.setattr("trendknip.pipeline.pauses.of_job", lambda _job: [pause])
+    monkeypatch.setattr("trendknip.pipeline.pauses.of_job", lambda _job: Found((pause,)))
     free = batches.expected_bytes(26)
-    monkeypatch.setattr(batches.shutil, "disk_usage", lambda _: SimpleNamespace(free=free))
+    monkeypatch.setattr(disk.shutil, "disk_usage", lambda _: SimpleNamespace(free=free))
     # Four clips of ten seconds, and one more in the work folder.
     assert client.post(f"/api/jobs/{project}/export").status_code == 507
     for clip in "abcd":
@@ -201,7 +201,7 @@ def test_pauses_logo_and_title_make_an_export_outdated(
     logo = Logo("1" * 32, LogoLook(10, 10, 0.2, 0.02, "top-left"), 1.0, b"png")
     monkeypatch.setattr(export_jobs, "_logo", lambda _settings: logo)
     pause = Pause(start_s=2, end_s=7, word=1, long=True)
-    monkeypatch.setattr("trendknip.pipeline.pauses.of_job", lambda _job: [pause])
+    monkeypatch.setattr("trendknip.pipeline.pauses.of_job", lambda _job: Found((pause,)))
     client.patch("/api/clips/a", json={"start_word": 0, "end_word": 1})
     start(client, project)
     finish(client)

@@ -14,6 +14,7 @@ import subprocess
 import sys
 import time
 from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
 
@@ -21,6 +22,7 @@ import pytest
 from fastapi.testclient import TestClient
 from helpers import add_feed_video, enable_youtube_import, make_client
 from media_files import make_video
+from spoken import strong_words
 
 import trendknip
 from trendknip import models, paths, rights
@@ -37,7 +39,7 @@ from trendknip.importers import (
 )
 from trendknip.jobs.queue import queue
 from trendknip.pipeline import framing, prepare, transcribe
-from trendknip.pipeline.transcript import Transcript, Word
+from trendknip.pipeline.transcript import Transcript
 from trendknip.updates import ytdlp
 
 FAKE_YTDLP = Path(__file__).parent / "fake_ytdlp"
@@ -52,6 +54,15 @@ def calls(initialised_db: int, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
     monkeypatch.setattr(ytdlp, "library", lambda: FAKE_YTDLP)
     enable_youtube_import()
     return path
+
+
+@contextmanager
+def replacing_ytdlp() -> Iterator[None]:
+    assert ytdlp_engine.in_use.acquire()
+    try:
+        yield
+    finally:
+        ytdlp_engine.in_use.release()
 
 
 def new_source(video_id: str = "good-video1") -> Source:
@@ -201,9 +212,9 @@ class TestDownload:
         assert error.value.code == "file_mismatch"
         assert media(source) == []
 
-    async def test_one_download_at_a_time(self, calls: Path) -> None:
+    async def test_waits_while_ytdlp_is_replaced(self, calls: Path) -> None:
         source = new_source()
-        with ytdlp_engine.in_use:
+        with replacing_ytdlp():
             waiting = asyncio.create_task(fetch(source))
             await asyncio.sleep(0.5)
             assert calls.read_text() == ""
@@ -221,9 +232,9 @@ class TestDownload:
 
 
 class TestPermission:
-    async def test_checks_again_after_waiting_for_another_download(self, calls: Path) -> None:
+    async def test_checks_again_after_waiting_for_an_update(self, calls: Path) -> None:
         source = new_source()
-        with ytdlp_engine.in_use:
+        with replacing_ytdlp():
             waiting = asyncio.create_task(fetch(source))
             await asyncio.sleep(0.5)
             paths.config_path().unlink()
@@ -566,7 +577,7 @@ class TestJob:
             destination.write_bytes(b"audio")
             return destination
 
-        words = [Word("woord." if i % 6 == 5 else "woord", i / 2, i / 2 + 0.4) for i in range(120)]
+        words = strong_words(120)
         spoken = Transcript(words=words, language="nl", model="small")
         monkeypatch.setattr(prepare, "extract_audio", extract_audio)
         monkeypatch.setattr(prepare, "detect_silences", lambda *_, **__: [])

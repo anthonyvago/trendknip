@@ -13,7 +13,20 @@ const projects: Record<keyof typeof nl, string> = {
     'Choose a video or audio file from your computer, or drag it onto this window. The app then finds the highlights.',
 
   'projects.new': 'Ready to find highlights',
-  'projects.queued': 'Waiting',
+  'projects.queued': 'Waiting for its turn',
+  'projects.waiting.download': 'Waiting for its turn to download',
+  'projects.waiting.prepare': 'Waiting for its turn to prepare',
+  'projects.waiting.transcribe': 'Waiting for speech recognition',
+  'projects.waiting.highlights': 'Waiting for the AI',
+  'projects.waiting.reframe': 'Waiting for its turn to be framed',
+  'projects.waiting.captions': 'Waiting for its turn to get captions',
+  'projects.waiting.youtube': 'YouTube just refused a video. The app tries again at {time}.',
+  'projects.waiting.website':
+    'This website just refused a video. The app tries again at {time}.',
+  'projects.first': 'Do this first',
+  'projects.first.label': 'Do {title} first',
+  'projects.first.is': 'Goes first',
+  'projects.first.is.label': '{title} goes first',
   'projects.starting': 'Starting',
   'projects.cancelled': 'Cancelled',
   'projects.clips': '{count} clips',
@@ -50,7 +63,8 @@ const projects: Record<keyof typeof nl, string> = {
   'projects.stage.ready': 'Ready',
   'projects.stage.done': 'finished',
   'projects.stage.model': 'The speech model is downloaded first. This happens only once.',
-  'projects.queued.help': 'Another video is still running. This one starts when that is done.',
+  'projects.queued.help':
+    'The app is also working on other videos. This one continues by itself.',
   'projects.running.help':
     'You can do something else in the meantime. The clips appear here when they are ready.',
   'projects.cancelled.help':

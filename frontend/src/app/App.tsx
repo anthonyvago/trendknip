@@ -7,6 +7,7 @@ import { useSettings } from '../api/settings'
 import { CloseGuard } from '../features/close/CloseGuard'
 import { CustomiseProvider } from '../features/customise/CustomiseProvider'
 import { ThemeDraftBar } from '../features/customise/ThemeEditor'
+import { UpdateFrame } from '../features/updates/UpdateBar'
 import { UpdatesProvider } from '../features/updates/UpdatesProvider'
 import { detectLanguage, I18nProvider } from '../i18n'
 import { StartScreen } from '../pages/StartScreen'
@@ -29,9 +30,11 @@ function Main() {
   return (
     <CustomiseProvider>
       <UpdatesProvider>
-        <HashRouter>
-          <AppRoutes />
-        </HashRouter>
+        <UpdateFrame>
+          <HashRouter>
+            <AppRoutes />
+          </HashRouter>
+        </UpdateFrame>
         <ThemeDraftBar />
       </UpdatesProvider>
     </CustomiseProvider>

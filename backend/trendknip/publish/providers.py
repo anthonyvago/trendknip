@@ -41,7 +41,6 @@ class Provider:
     required: Choices = field(default_factory=dict)
     #: Characters the platform refuses in the title and the text.
     forbidden: str = ""
-    hashtags: int = 3
 
 
 PROVIDERS: dict[str, Provider] = {
@@ -51,12 +50,12 @@ PROVIDERS: dict[str, Provider] = {
         required={"type": ("public", "private", "unlisted")},
         forbidden="<>",
     ),
-    "instagram": Provider(text_limit=2200, required=_INSTAGRAM, hashtags=5),
-    "instagram-standalone": Provider(text_limit=2200, required=_INSTAGRAM, hashtags=5),
-    "tiktok": Provider(text_limit=2000, required=_TIKTOK, hashtags=5),
+    "instagram": Provider(text_limit=2200, required=_INSTAGRAM),
+    "instagram-standalone": Provider(text_limit=2200, required=_INSTAGRAM),
+    "tiktok": Provider(text_limit=2000, required=_TIKTOK),
     # TikTok through its API for businesses; Postiz can move channels to it.
-    "tiktok-business": Provider(text_limit=2200, required=_TIKTOK, hashtags=5),
-    "facebook": Provider(text_limit=63206, hashtags=2),
+    "tiktok-business": Provider(text_limit=2200, required=_TIKTOK),
+    "facebook": Provider(text_limit=63206),
     "linkedin": Provider(text_limit=3000),
     "linkedin-page": Provider(text_limit=3000),
 }

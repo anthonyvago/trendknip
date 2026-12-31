@@ -46,7 +46,7 @@ const errors: Record<keyof typeof nl, string> = {
   'error.no_speech':
     'No speech was found in this video. Check the sound, or choose a larger speech model in Settings.',
   'error.no_clips':
-    'No suitable part was found. Try a shorter minimum length or another method in Settings.',
+    'No strong moment was found, so there are no dull clips either. Try a video with a story, a question, or clear advice. In Settings you can choose an AI service or a shorter minimum length.',
   'error.model_missing':
     'This speech model no longer exists. Choose another model in Settings.',
   'error.model_download_failed':
@@ -96,6 +96,8 @@ const errors: Record<keyof typeof nl, string> = {
   'error.file_present': 'This video already has a file.',
   'error.file_mismatch':
     'This file has a different length than the video your clips come from. Choose the original file.',
+  'error.youtube_paused':
+    'YouTube just refused a video. The app therefore does not ask for another one until {time}. Choose a file on your computer, or try again after that.',
   'error.youtube_refused': 'YouTube does not release this video. Choose a file on your computer.',
   'error.video_private': 'This is a private video. Choose a file on your computer.',
   'error.video_members_only':
@@ -122,7 +124,11 @@ const errors: Record<keyof typeof nl, string> = {
   'error.crashed':
     'The app stopped twice during this analysis. Choose a smaller speech model or turn off the graphics card in Settings, and try again.',
   'error.ai_model_unusable':
-    'This AI model does not work on this computer. Often there is too little memory. Choose a smaller model in Settings.',
+    'Ollama cannot run this AI model. Often the computer with Ollama has too little memory. Choose a smaller model in Settings. The log of Ollama says more.',
+  'error.ai_model_slow':
+    'The AI model takes too long to answer. Choose a smaller model in Settings, or use Ollama on a faster computer.',
+  'error.ai_ollama_settings':
+    'Two settings of Ollama do not fit together. In Ollama, set OLLAMA_FLASH_ATTENTION to 1, start Ollama again, and then try again here.',
   'error.invalid_key':
     'This key has characters that do not belong in it. Copy the key again and paste it here.',
   'error.bad_address':
@@ -198,6 +204,19 @@ const errors: Record<keyof typeof nl, string> = {
     'This file is too large. Choose a PNG of at most 10 MB and 25 million pixels.',
   'error.logo_damaged':
     'This PNG is damaged or incomplete. Save your logo again and try once more.',
+  'error.microphone_denied':
+    'TrendKnip may not use the microphone. Allow it in the privacy settings of your computer, under Microphone. You can also choose an audio file.',
+  'error.microphone_missing': 'The app finds no microphone. Connect one, or choose an audio file.',
+  'error.microphone_busy':
+    'The microphone does not work. Another program may be using it. Close that and try again, or choose an audio file.',
+  'error.microphone_failed': 'Recording does not work on this computer. Choose an audio file.',
+  'error.voice_too_long': 'This is too long. A recording or audio file can be at most 2 minutes.',
+  'error.voice_silent':
+    'There is nothing to hear in this sound. Check that you use the right microphone.',
+  'error.voice_missing':
+    'A recording of your voice is gone. Remove it from the clip or record it again.',
+  'error.voice_words_failed': 'Writing down what you said did not work.',
+  'error.voice_stopped': 'This stopped because the app closed. Record it again.',
 }
 
 export default errors

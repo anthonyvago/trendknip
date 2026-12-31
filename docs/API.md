@@ -25,7 +25,8 @@ interface Settings {
   active_provider: 'quick' | 'anthropic' | 'openai' | 'gemini' | 'ollama'   // 'quick' = without AI
   providers: Record<string, { model: string; base_url: string | null }>
   whisper: { model: string; language: string; use_gpu: boolean; use_apple_gpu: boolean; compute_type: string }
-  clips: { min_duration_s: number; max_duration_s: number; max_clips: number; extra_instructions: string }
+  clips: { min_duration_s: number; max_duration_s: number; max_clips: number; extra_instructions: string
+           channel_topic: string }
   export: { ratio: Ratio; caption_style: string; pauses: PauseStrength; loudness_lufs: number; prefer_hardware_encoder: boolean
             crf: number; write_srt: boolean; directory: string | null; filename_pattern: string }
   branding: { logo: { id: string; width: number; height: number } | null   // read only, see "Your own look"
@@ -64,6 +65,7 @@ interface Source { id: string; type: 'upload' | 'youtube' | 'link'; title: strin
 
 interface Job { id: string; source_id: string; status: 'queued' | 'running' | 'failed' | 'done' | 'cancelled'
   current_stage: '' | 'download' | 'prepare' | 'transcribe' | 'highlights' | 'reframe' | 'captions'
+  paused_until: string | null; is_first: boolean
   progress: number; error_code: string | null; error: string | null; provider: string
   created_at: string; updated_at: string; started_at: string | null; finished_at: string | null
   clip_count: number; approved_count: number          // approved_count: clips that are kept or exported
@@ -75,12 +77,23 @@ interface Clip { id: string; job_id: string; rank: number; start_s: number; end_
   caption_style: string; caption_position: number | null   // distance from the bottom, 0..1; null = style default
   ratio: Ratio; framing: Framing; word_edits: Record<string, string>   // word index -> corrected text
   pauses: PauseStrength; kept_pauses: number[]   // pauses that stay, by the index of the word after each
+  cut_fillers: boolean; kept_fillers: number[]   // filler words that stay, by the index of the first word of each
+  clear_captions: boolean   // built-in styles keep out of the areas that apps cover. false for clips from before 0.1.1
   logo: boolean | null      // null follows settings.branding.logo_default
   title_card: { show: 'never' | 'start' | 'always'; text: string | null }   // start: the first 4 seconds of the clip, without the pauses that are cut out. null: the title of the clip
+  titles: string[]          // suggestions for viewers, at most 3 of 60 characters; title starts as the first
+  opening_text: string      // a few words to show at the start, at most 45 characters; may be empty
+  description: string; hashtags: string[]   // at most 3, without #
+  opening: Opening          // for where the clip starts now; computed, not stored
+  payoff_word: number | null   // last word of the sentence that is the point. Clips of older versions have empty texts and null
+  voice: { parts: VoicePart[]; script: string | null }   // script: the text to read out. null: opening_text
   exports: Export[] }
+interface Opening { text: string; better_start_word: number | null   // a sentence a little later without any of these:
+  warnings: ('filler' | 'silence' | 'unclear' | 'slow')[] }          // says nothing, no speech, needs what came before, takes long
 type Ratio = '9:16' | '1:1' | '16:9'
 type PauseStrength = 'keep' | 'long' | 'all'
 interface Pause { word: number; start_s: number; end_s: number; long: boolean }   // word: index of the word after it
+interface Filler { word: number; last_word: number; text: string; start_s: number; end_s: number }   // word: index of its first word
 interface Framing { mode: 'auto' | 'center' | 'manual' | 'fit'; x: number; y: number }   // x, y: 0..1, manual only
 
 interface TranscriptWord { index: number; text: string; original: string; start: number; end: number }
@@ -89,7 +102,8 @@ interface TranscriptWord { index: number; text: string; original: string; start:
 interface CropPath { source_width: number; source_height: number; segments: { start_s: number; end_s: number
   width: number; height: number; keyframes: { t: number; x: number; y: number }[]; fit: boolean; strategy: string }[]
   // faces_unavailable: automatic framing was asked for, but faces cannot be looked for now. The frame is centred
-  warning: 'faces_unavailable' | null }
+  warning: 'faces_unavailable' | null
+  faces: [number, number] | null }   // top and bottom of the faces for most of the clip, as fractions of the frame
 
 interface Export { id: string; clip_id: string; path: string; filename: string; exists: boolean; ratio: Ratio
   is_current: boolean       // false once the clip looks or sounds different from this file
@@ -109,12 +123,14 @@ interface CaptionStyle { id: string; name: string; builtin: boolean; font: 'Anto
   css_font_scale: number }  // read only: CSS font-size = size * frame height * css_font_scale, matches libass
 ```
 
-`start_s`, `end_s`, the words, the crop path, and the pauses are in the time of the source. `duration_s` is the length of the exported clip, so without the pauses that are cut out.
+`start_s`, `end_s`, the words, the crop path, and the pauses are in the time of the source. `duration_s` is the length of the exported clip, so without the pauses that are cut out, and with the introduction of the user.
 
 How pauses are cut out, in the preview and in the export:
 
 - `GET /jobs/{id}/pauses` has every pause in the video. `start_s` to `end_s` is what disappears: the breath around the words is already left out. `long` means that the whole silence lasts a second or more. Two pauses with the same `word` have a sound in between and are one choice.
-- They are measured from `audio.wav` of the analysis when first asked for, and kept in `pauses.json` next to it. That takes a few seconds for a video of hours. Without the sound the list is empty.
+- They are measured from `audio.wav` of the analysis when first asked for, and kept in `pauses.json` next to it. That takes a few seconds for a video of hours. The clean-up removes `audio.wav` with the video. The saved list then stays in use, also when a newer version of the app has other rules, because a finished clip was made with it. If the video comes back, it is listened to again when something is missing. Without the sound and without a saved list, the list is empty.
+- `GET /jobs/{id}/fillers` has every filler word that can be cut out, with the silence around it. A clip with `cut_fillers` loses those with `start_word < word` and `last_word < end_word`, except those in `kept_fillers`, and their words are not in the captions.
+- Cuts that overlap, or with less than 0.05 seconds in between, become one.
 - A clip loses the pauses with `start_word < word <= end_word` that are `long`, or all of them with `all`, except those in `kept_pauses`.
 - **From source to clip:** the time since `start_s`, minus everything cut out before that moment. A moment inside a cut gives the place of the cut. **From clip to source:** the other way around; at a cut, the first moment after it.
 - Captions use the time of the clip everywhere, also for grouping. So a caption can run on across a pause that is gone.
@@ -123,9 +139,10 @@ How pauses are cut out, in the preview and in the export:
 How captions are drawn, in the preview and in the export (`H` is the frame height):
 
 - Line height is `size * H`. The bottom of the last line is `position * H` above the bottom of the frame, but the caption always stays inside the picture, with the outline or `0.12` line height around it. Text is centred, with a margin of `0.03 * H` left and right.
+- **Out of the way:** with `clear_captions`, a built-in style, and 9:16, the style gets `position` 0.36 and a side margin of 20% of the width. If that caption area overlaps `faces` by more than 10% of their height at the chin, and no title shows, everything goes up until the area ends 1% above the faces, provided it stays below the top 15%. `caption_position` replaces the height, not the margin. The code and the areas are in `pipeline/safe_area.py` and `features/editor/safeArea.ts`; `backend/tests/data/safe_area.json` tests both.
 - `outline_width` and `shadow` are pixels at `H` = 1920. The outline grows outwards. The shadow is black at 50%.
 - `box` is one block behind all lines of a caption, `0.12` line height larger than the text on every side. It keeps one size during a caption. With a box there is no shadow.
-- A caption ends after `words_per_line` words, after a word that ends a sentence, and before a pause of more than 0.4 seconds. It stays for at least 0.3 seconds after its last word starts, but never into the next caption.
+- A caption ends after `words_per_line` words, after a word that ends a sentence, before a word of another speaker (the voice of the user), and before a pause of more than 0.4 seconds. It stays for at least 0.3 seconds after its last word starts, but never into the next caption.
 - `scale`: the spoken word gets the accent colour and is `scale_percent` as large, so its neighbours move sideways. `karaoke`: words fill from the primary to the accent colour until the next word starts.
 - **Lines are chosen once per caption**, so nothing jumps while it is spoken. The width of a line counts its longest word at the size it has when it is spoken. Fill lines from the top; then move the last word of a line down as long as that makes neighbouring lines more equal, by more than half a pixel.
 - **A word that does not fit** on a line makes the whole caption smaller, down to 60% of the size. If that is not enough, the word is cut after the last letter that fits.
@@ -142,16 +159,20 @@ How captions are drawn, in the preview and in the export (`H` is the frame heigh
 | `GET /sources`, `GET /sources/{id}`, `DELETE /sources/{id}` | Lists are complete, newest first. `GET /sources` leaves out videos from the feed whose analysis was never started. `DELETE` removes the media, jobs, and clips, never exported files or posts. `409 busy` while a job runs |
 | `GET /sources/{id}/posts` → `Publication[]` | Posts with clips of this source that still wait in Postiz: drafts, posts on their way there, and scheduled posts whose moment has not passed |
 | `POST /jobs` `{source_id, confirm_large?}` → `201 Job` | Start the analysis with the current settings. The job keeps its own copy of them. A source can have several jobs; each has its own clips, and an earlier one never changes. The transcript of an earlier job is used again when the speech model, the language, and the file are the same. `404 source_not_found`. `409 ai_notice_required` `{provider, server}`: text would go to a server that is not in `general.ai_notice_accepted`; show `AiNotice` and start again. Another address is another server, also in the own network. Only an Ollama or OpenAI-compatible server on this computer needs no notice. Older versions stored the name of the provider; that counts for the address in the settings at that moment. `409 ai_no_key` and `409 ai_model_missing` `{provider}`: the chosen AI is not set up |
-| `GET /jobs`, `GET /jobs/{id}` | All jobs, newest first |
-| `GET /jobs/{id}/events` | SSE: `snapshot` (Job), `progress` `{stage, stage_progress, overall, detail}`, `done`, `failed` `{error_code, error}`, `cancelled`, `heartbeat`. `detail`: `model_download` while the speech model is fetched, else null. The stream ends after `done`, `failed`, `cancelled`, or the snapshot of a job that has ended |
-| `POST /jobs/{id}/cancel`, `POST /jobs/{id}/retry` | A running job answers `running` until it has stopped, then the `cancelled` event follows. Retry resumes at the stage that stopped. Parts of the text that an AI service already judged are not sent, or paid for, again. While there are no clips yet it takes over the current settings, because a missing key or model is fixed there; then the same `409` answers as for a start apply. `409 job_not_active`, `409 job_active` |
+| `GET /jobs`, `GET /jobs/{id}` | All jobs, newest first. Several can be `running`. A job is `queued` whenever it waits for its turn, also halfway: `current_stage` is then the step it waits for, and `progress` what is done. `paused_until`: a website refused another download, and this one is tried after that moment. `is_first`: the user put it before the others, also after a restart |
+| `POST /jobs/{id}/first` → `Job` | Let a waiting job go before all others in every lane. What is running goes on. `409 job_not_waiting` |
+| `GET /jobs/{id}/events` | SSE: `snapshot` (Job), `progress` `{stage, stage_progress, overall, detail}`, `waiting` `{stage}` (waits for its turn to do this step), `done`, `failed` `{error_code, error}`, `cancelled`, `heartbeat`. `detail`: `model_download` while the speech model is fetched, else null. The stream ends after `done`, `failed`, `cancelled`, or the snapshot of a job that has ended |
+| `POST /jobs/{id}/cancel`, `POST /jobs/{id}/retry` | A running job answers `running` until it has stopped, then the `cancelled` event follows. A waiting job is `cancelled` at once. Retry resumes at the stage that stopped. Parts of the text that an AI service already judged are not sent, or paid for, again. While there are no clips yet it takes over the current settings, because a missing key or model is fixed there; then the same `409` answers as for a start apply. `409 job_not_active`, `409 job_active` |
 | `GET /jobs/{id}/clips` | Ranked |
 | `GET /jobs/{id}/media` → `{video_url \| null, progress \| null}` | Signed path for the player. Not every webview plays mkv, webm, HEVC, or 10-bit video, so those get a copy in H.264 of at most 720p. `video_url` is null while it is being made: ask again. Because of that copy, place the crop with fractions of `source_width` and `source_height`. `404 media_missing` |
 | `/media/source/{id}`, `/media/thumbnail/{id}` | Signed. The id of a job or a source. Supports ranges. `404 media_missing`, `409 not_ready` while a playable copy is being made |
+| `GET /jobs/{id}/words` → `TranscriptWord[]` | The whole transcript, for choosing a part by hand. `409 media_missing` when it is gone |
+| `POST /jobs/{id}/clips` `{start_word, end_word}` → `201 Clip` | A clip of a part the user chose, after the others. `provider` is `own` and there is no score. A job that ended with `no_clips` becomes `done`. `409 job_not_done`, `409 media_missing`, `422 bad_range` |
 | `GET /clips/{id}` | |
-| `PATCH /clips/{id}` | Any of `start_word`+`end_word`, `start_s`+`end_s`, `title`, `status`, `caption_style`, `caption_position`, `ratio`, `framing`, `logo`, `title_card`, `pauses`, `kept_pauses` (replaces the list), `word_edits` (replaces all edits; an empty text leaves the word out of the captions). An empty `title` keeps the earlier one. `end_word` is the last word of the clip. Times snap to words. A clip that is trimmed back to the words the analysis chose gets its original cut again. `status` cannot be set to `exported`: an export does that, unless the clip or its status changed in the meantime. `422 bad_range`, `422 unknown_style` |
+| `PATCH /clips/{id}` | Any of `start_word`+`end_word`, `start_s`+`end_s`, `title`, `status`, `caption_style`, `caption_position`, `ratio`, `framing`, `logo`, `title_card`, `voice` (replaces all of it, see [Your own voice](#your-own-voice)), `pauses`, `kept_pauses` and `kept_fillers` (replace the list), `cut_fillers`, `clear_captions`, `word_edits` (replaces all edits; an empty text leaves the word out of the captions). An empty `title` keeps the earlier one. `end_word` is the last word of the clip. Times snap to words. A clip that is trimmed back to the words the analysis chose gets its original cut again. `status` cannot be set to `exported`: an export does that, unless the clip or its status changed in the meantime. `422 bad_range`, `422 unknown_style` |
 | `GET /clips/{id}/words?context_s=30` → `TranscriptWord[]` | Words of the clip plus context on both sides, for trimming |
 | `GET /jobs/{id}/pauses` → `Pause[]` | Every pause in the video that can be cut out |
+| `GET /jobs/{id}/fillers` → `Filler[]` | Every filler word in the video that can be cut out |
 | `GET /clips/{id}/crop-path` → `CropPath` | For the saved range, ratio, and framing. The first time takes a few seconds with `auto`. `409 media_missing` |
 | `POST /clips/{id}/export` → `202 ExportTask` | Renders the clip as it is saved now, in the background, one at a time. Asking again while the same export waits gives the same task. `409 media_missing`, `422 unknown_style` |
 | `POST /jobs/{id}/export` → `202 {tasks: ExportTask[], skipped}` | Renders every approved clip, one after another. `skipped`: clips that already have a file that matches. `507 batch_disk_full` `{needed_bytes, free_bytes}` when they do not all fit; then nothing starts. `409 media_missing`, `422 unknown_style`, `404 job_not_found` |
@@ -162,24 +183,26 @@ How captions are drawn, in the preview and in the export (`H` is the frame heigh
 | `GET /ai/providers` → `{name, requires_key, has_key, available, detail_code, models: {id, name}[]}[]` | `detail_code`: `ok`, `no_key`, `bad_key`, `unreachable`, `no_models`, `rate_limited`, `error`. Ollama models that run in the cloud are left out. `requires_key` is false for a server in the user's own network. Providers do not follow redirects (`unreachable`), and use no proxy for the own network |
 | `POST /ai/ollama/pull` `{model}` | `422 cloud_model`. SSE: `progress` `{completed, total, status}`, `done`, `failed` `{error_code}`. Closing the connection stops the download |
 | `GET /models` → `Model[]`, `POST /models/{id}/download` → `202 Model`, `DELETE /models/{id}` | `Model = {id, kind: 'speech' \| 'face', size_bytes, installed, recommended, download: {progress, error_code} \| null, chip: {outcome: 'chip' \| 'slower' \| 'different' \| 'failed', gain: number \| null} \| null}`. `chip` says how the trial of a Mac's graphics chip ended. For speech models `id` is the value of `whisper.model`. Poll while `download` is set without an `error_code`. `DELETE` also stops a download. `409 busy` when a running job uses the model |
-| `GET /health` → `{status, version, busy, work}` | `work`: what is running, any of `analysis`, `export`, `post`, `model_download`, `ytdlp_update`. `busy`: whether that is anything. An app update waits for it, and closing the app asks first (SPECIFICATION.md, 5.5). New kinds of work are added in `backend/trendknip/activity.py` |
+| `GET /health` → `{status, version, busy, work}` | `work`: what is running, any of `analysis`, `export`, `voice`, `post`, `model_download`, `ytdlp_update`. `busy`: whether that is anything. An app update waits for it, and closing the app asks first (SPECIFICATION.md, 5.5). A job that only waits until `paused_until` does not count. New kinds of work are added in `backend/trendknip/activity.py` |
 | `GET /system` | What this computer can do: versions, graphics card, hardware encoding |
 | `GET /storage` → `{root, free_bytes, media_bytes, work_bytes, exports_bytes, models_bytes}` | |
 
-Export task error codes: `disk_full`, `ffmpeg_failed`, `folder_unavailable`, `internal`. An unknown id gives `404 not_found`.
+Export task error codes: `disk_full`, `ffmpeg_failed`, `folder_unavailable`, `voice_missing` (a recording is gone), `internal`. An unknown id gives `404 not_found`.
 
-Job error codes: `rights_required`, `bad_subtitles`, `no_speech`, `no_clips`, `model_missing`, `model_download_failed`, `ai_no_key`, `ai_bad_key`, `ai_rate_limited`, `ai_unreachable`, `ai_model_missing`, `ai_model_unusable` (does not fit or work on this computer), `ai_refused`, `ai_bad_answer`, `media_missing`, `disk_full`, `ffmpeg_failed`, `crashed` (the app stopped twice during this job), `internal`.
+Job error codes: `rights_required`, `bad_subtitles`, `no_speech`, `no_clips`, `model_missing`, `model_download_failed`, `ai_no_key`, `ai_bad_key`, `ai_rate_limited`, `ai_unreachable`, `ai_model_missing`, `ai_model_slow` (Ollama did not answer in time), `ai_ollama_settings` (a quantized cache without flash attention), `ai_model_unusable` (does not fit or work on this computer), `ai_refused`, `ai_bad_answer`, `media_missing`, `disk_full`, `ffmpeg_failed`, `crashed` (the app stopped twice during this job), `internal`.
 
-`Clip.reason` of a clip that was chosen without AI (`provider: 'quick'`) is a list of codes instead of a sentence, for example `quick:question,number,pace`. There is always at least one:
+`Clip.reason` of a clip that was chosen without AI (`provider: 'quick'`) is a list of codes instead of a sentence, for example `quick:question,number,ending`. There is always at least one:
 
 | Code | The clip |
 |---|---|
-| `question` | asks a question, often as its opening |
-| `number` | names numbers |
-| `signal` | has words that often announce something strong, such as "waarom" or "never" |
-| `pace` | is spoken faster than the rest of the video |
-| `pause` | has a silence before and after it, so it is a rounded-off part |
-| `length` | has none of the above, but is a complete block of a good length |
+| `question` | opens with a question |
+| `number` | opens with a number |
+| `signal` | opens with a word that shows something is at stake, such as "never" or "kwijt" |
+| `contrast` | opens with something against what a viewer expects |
+| `ending` | ends with a strong sentence |
+| `pause` | ends where the subject ends |
+| `length` | has none of the above |
+| `pace` | is spoken faster than the rest of the video (only clips of older versions) |
 
 ## Discover (phase 3)
 
@@ -187,8 +210,10 @@ Job error codes: `rights_required`, `bad_subtitles`, `no_speech`, `no_clips`, `m
 interface FeedVideo { video_id: string; title: string; channel_id: string; channel_title: string; thumbnail_url: string
   published_at: string; duration_s: number; view_count: number | null; license: 'youtube' | 'creativeCommon'
   live_state: 'none' | 'live' | 'upcoming'; language: string | null; is_new: boolean
-  mark: 'seen' | 'saved' | 'hidden' | null; url: string }
+  mark: 'seen' | 'saved' | 'hidden' | null; url: string
+  clip_count: number }
 interface FeedSource { id: string; kind: 'popular' | 'topic' | 'channel'; label: string; enabled: boolean
+  own: boolean                                       // the channel of the user
   params: { region?: string; category_id?: string; query?: string; channel_id?: string }
   last_synced_at: string | null; last_error: string | null }   // last_error: an error code
 interface HiddenChannel { channel_id: string; channel_title: string | null }   // null: title older than 30 days
@@ -199,10 +224,10 @@ source without `region` follows `settings.discover.region`, and answers carry th
 
 | Route | Purpose |
 |---|---|
-| `GET /discover/feed?source&region&category&days&min_duration_s&language&license&view&cursor&limit&as_of` → `{items: FeedVideo[], next_cursor, total}` | `source`: a `FeedSource.id`. `days`: published in the last n days. `min_duration_s` replaces the setting `hide_shorter_than_s`. `language`: `nl` also matches `nl-NL`; videos without a known language drop out. `region`: the country of the source; leaves out followed channels. `view`: `default` (without hidden videos and channels), `saved`, `hidden`. The last two ignore `source` and `region`, and what the settings hide. `as_of` (time) keeps the list still while reading. `422 bad_cursor` |
-| `GET /discover/status?since&source&region&category&days&min_duration_s&language&license` → `{has_key, syncing, last_synced_at, last_error, next_sync_at, new_count}` | `new_count`: videos in the default view, with the same filters as the feed, first seen after `since`. `quota_exceeded` disappears by itself when the quota starts again, and `next_sync_at` is that moment. `last_error`: `offline`, `quota_exceeded`, `key_invalid`, `api_not_enabled`, `youtube_error` |
+| `GET /discover/feed?source&region&category&days&min_duration_s&language&license&view&cursor&limit&as_of` → `{items: FeedVideo[], next_cursor, total}` | `source`: a `FeedSource.id`. `days`: published in the last n days. `min_duration_s` replaces the setting `hide_shorter_than_s`. `language`: `nl` also matches `nl-NL`; videos without a known language drop out. `region`: the country of the source; leaves out followed channels. `view`: `mine` (channels with `own`: videos without clips first, then the newest), `default` (without hidden videos and channels, and without the user's own channels unless `source` names one), `saved`, `hidden`. The last two ignore `source` and `region`, and what the settings hide. `as_of` (time) keeps the list still while reading. `422 bad_cursor` |
+| `GET /discover/status?since&view&source&region&category&days&min_duration_s&language&license` → `{has_key, syncing, last_synced_at, last_error, next_sync_at, new_count}` | `view`: `default` or `mine`. `new_count`: videos in that view, with the same filters as the feed, first seen after `since`. `quota_exceeded` disappears by itself when the quota starts again, and `next_sync_at` is that moment. `last_error`: `offline`, `quota_exceeded`, `key_invalid`, `api_not_enabled`, `youtube_error` |
 | `POST /discover/sync` → `202` | `409 key_missing`, `429 quota_exceeded` |
-| `GET, POST /discover/sources`, `PATCH, DELETE /discover/sources/{id}` | `POST {kind, label?, params}` → `201`. A source that is already there comes back instead: `200` when it was on (nothing is fetched), `201` when it was paused and goes on again. YouTube decides the label of a channel. `PATCH`: any of `label`, `enabled`, `params`. Adding, resuming, or changing `params` starts a sync of that source. Other `params` empty the list at once. No region equals the region of the settings. `422 too_many_topics {max, suggested_interval: number \| null}`, `422 invalid_source`, `404 source_not_found`, `404 channel_not_found` (accepts a channel ID, @handle, or URL in `params.channel_id`), `chart_not_found` as `last_error`. Adding a channel asks YouTube, see the errors below |
+| `GET, POST /discover/sources`, `PATCH, DELETE /discover/sources/{id}` | `POST {kind, label?, params, own?}` → `201`. A source that is already there comes back instead: `200` when it was on (nothing is fetched), `201` when it was paused and goes on again. YouTube decides the label of a channel. `PATCH`: any of `label`, `enabled`, `params`, `own`. Adding, resuming, or changing `params` starts a sync of that source. Other `params` empty the list at once. No region equals the region of the settings. `422 too_many_topics {max, suggested_interval: number \| null}`, `422 invalid_source`, `404 source_not_found`, `404 channel_not_found` (accepts a channel ID, @handle, or URL in `params.channel_id`), `chart_not_found` as `last_error`. Adding a channel asks YouTube, see the errors below |
 | `PUT /discover/videos/{id}/mark` `{state \| null}`, `POST /discover/seen` `{video_ids}` | `204`. Taking a mark away with `null` leaves the video seen |
 | `GET /discover/videos/{id}` → `FeedVideo & {embed_url, credit}` | `credit`: string or null, exactly as it is stored when the user chooses Creative Commons. `embed_url`: signed local page around the official player. `404 video_not_found` |
 | `PUT, DELETE /discover/hidden-channels/{channel_id}`, `GET /discover/hidden-channels` → `HiddenChannel[]` | `PUT` and `DELETE` have no body |
@@ -221,15 +246,17 @@ change of the region or of the YouTube key, the interface calls `POST /discover/
 ## From trend to clip (phase 4)
 
 ```ts
-interface Rights { basis: 'own' | 'permission' | 'creative_commons'; note: string; attribution: string; confirmed_at: string }
+interface Rights { basis: 'own' | 'permission' | 'creative_commons'; note: string; attribution: string; confirmed_at: string
+  // What the user adds to a video of someone else. null: did not say, []: nothing yet
+  contribution: ('voice' | 'intro' | 'own_material')[] | null }
 interface ImportEstimate { duration_s: number | null; estimated_bytes: number | null   // null: the website does not say
   free_bytes: number; needs_confirmation: boolean }
 ```
 
 | Route | Purpose |
 |---|---|
-| `PUT /sources/{id}/rights` `{basis, note?, attribution?}` → `Source` | `422 note_required` (permission), `422 license_not_cc`. Leaving out `note` or `attribution` keeps the earlier text while `basis` stays the same. `<` and `>` disappear from the attribution, because YouTube refuses them. For Creative Commons the attribution is always the one the app fills in |
-| `POST /discover/videos/{id}/source` `{basis, note?}` → `Source` | Create or reuse the source of a feed video, rights included. The same errors, and `404 video_not_found` |
+| `PUT /sources/{id}/rights` `{basis, note?, attribution?, contribution?}` → `Source` | `422 note_required` (permission), `422 license_not_cc`. Leaving out `note` or `attribution` keeps the earlier text while `basis` stays the same. `<` and `>` disappear from the attribution, because YouTube refuses them. For Creative Commons the attribution is always the one the app fills in |
+| `POST /discover/videos/{id}/source` `{basis, note?, contribution?}` → `Source` | Create or reuse the source of a feed video, rights included. The same errors, and `404 video_not_found` |
 | `GET /discover/videos/{id}/import-estimate`, `GET /sources/{id}/import-estimate` → `ImportEstimate` | Calculated from the duration, without contacting YouTube, so it may be shown before any click. Show the size as "about" |
 | `POST /sources/{id}/file` `{path}` → `Source` | Choose a file for a source that has none. Rights and video details stay. The errors of `/sources/import`, `409 file_present`, `409 busy` while a job uses the source, `422 file_mismatch` when there are clips and the length differs. Continue with `POST /jobs/{id}/retry` |
 | `POST /jobs` | Adds `409 rights_required` (local files too), `409 file_required` (no file, and the module is off or it is a file of the user), `422 license_not_cc` (chosen as Creative Commons, but YouTube now reports another licence and there is no file yet), `409 confirm_large` and `507 disk_full` (both with the fields of `ImportEstimate`), `409 busy` while a file is being attached |
@@ -248,9 +275,9 @@ interface CheckedLink { link_id: string; url: string; site: string; title: strin
 | Route | Purpose |
 |---|---|
 | `POST /links/check` `{url}` → `CheckedLink` | Look up a link, only after a click. Can take a minute. `url` in the answer is the permanent address, or the pasted one when the website names none. Closing the connection stops the lookup. Without `https://`, or with `http://`, the app uses `https`. A YouTube video that the feed knows gives an answer without contacting YouTube |
-| `POST /links/{link_id}/source` `{basis, note?}` → `Source` | Create or reuse the source, rights included. `422 note_required`, `422 license_not_cc`, `404 link_expired`: look it up again |
+| `POST /links/{link_id}/source` `{basis, note?, contribution?}` → `Source` | Create or reuse the source, rights included. `422 note_required`, `422 license_not_cc`, `404 link_expired`: look it up again |
 
-Errors of `check`: `409 module_off`, `409 link_busy` (another link is being looked up), `409 busy` (yt-dlp is being updated), `422 bad_link` (no usable public `https` address), `422 link_not_supported`, `422 link_is_playlist`, `503 site_unreachable` (the website does not exist or gives no answer), `503 offline` (no network), and with `422` `no_audio` and the refusals below. For another website than YouTube, `site_refused` takes the place of `youtube_refused`, in jobs as well.
+Errors of `check`: `409 module_off`, `409 link_busy` (another link is being looked up), `409 youtube_paused` `{paused_until}` (YouTube refused a video a short time ago, and the app leaves it alone until then), `409 busy` (yt-dlp is being updated), `422 bad_link` (no usable public `https` address), `422 link_not_supported`, `422 link_is_playlist`, `503 site_unreachable` (the website does not exist or gives no answer), `503 offline` (no network), and with `422` `no_audio` and the refusals below. For another website than YouTube, `site_refused` takes the place of `youtube_refused`, in jobs as well.
 
 `Source.type` is `link` for a video from another website; `video_id` is then null. A link to sound without picture works, like a sound file from the computer. From here on everything is the same as for a video from the feed.
 
@@ -273,7 +300,8 @@ interface Publication { id: string; export_id: string; clip_id: string; clip_tit
   remote_url: string | null; created_at: string }
 interface PublishItem { clip_id: string; integration_id: string
   content: string                  // the final text, hashtags and attribution included
-  title?: string; settings?: Record<string, string | boolean> }
+  title?: string; settings?: Record<string, string | boolean>
+  scheduled_at?: string }          // its own moment, instead of that of the request
 ```
 
 | Route | Purpose |
@@ -315,7 +343,28 @@ Required settings, for drafts too. The backend adds `__type` and the title:
 | `tiktok`, `tiktok-business` | `privacy_level`: `PUBLIC_TO_EVERYONE`, `MUTUAL_FOLLOW_FRIENDS`, `FOLLOWER_OF_CREATOR`, `SELF_ONLY`; `duet`, `stitch`, `comment`, `brand_content_toggle`, `brand_organic_toggle`: boolean; `content_posting_method`: `DIRECT_POST`, `UPLOAD` (to the inbox of the TikTok app, without the text) |
 | `facebook`, `linkedin`, `linkedin-page` | none |
 
+A problem with `scheduled_at` has the index of the item when that item has its own moment.
+
 Error codes of a failed publication: `unknown_outcome` (the post may exist or be online; `error` can be empty), `interrupted` (the app closed before it was sent), `rate_limited`, `plan_limit`, `postiz_refused`, `platform_failed`, `remote_missing` (deleted in Postiz), `export_changed`, `not_exported`, those of an export task, `file_too_large`, `date_in_past`, `internal`, and the connection codes above. A post with mode `now` stays `scheduled` until a refresh sees that the platform published it. A draft that the user plans in Postiz becomes `scheduled`, with that moment.
+
+## Results
+
+```ts
+interface Figures { views: number | null; engaged_views: number | null   // as YouTube Studio shows them, typed in by the user
+  viewed_percent: number | null; average_percent: number | null }        // 0..100, 0..1000
+interface ResultRow { clip_id: string; channel_id: string   // '' for a clip uploaded without Postiz
+  clip_title: string; source_title: string; published_at: string | null; remote_url: string | null; figures: Figures | null }
+interface Comparison { subject: 'question' | 'opening' | 'text' | 'voice' | 'pauses' | 'length' | 'score'
+  metric: 'viewed_percent' | 'average_percent'; verdict: 'too_few' | 'unclear' | 'first' | 'second'
+  first_count: number; second_count: number               // first: has the trait, or the lower half
+  first_median: number | null; second_median: number | null; split: number | null
+  older: 'first' | 'second' | null }                      // the group that is mostly older
+```
+
+| Route | Purpose |
+|---|---|
+| `GET /results` → `{enough, step, channels: {channel_id, channel_name, rows: ResultRow[], filled, comparisons: Comparison[]}[]}` | YouTube clips that are online, and exported clips. `enough`: clips needed for the first comparison, `step`: how many more for each next one, `filled`: clips with a percentage |
+| `PUT /results` `{clip_id, channel_id, figures}` → `204` | Replaces all figures of the clip. Only empty ones: forgotten. `404 not_found`, `422 invalid_request` |
 
 ## Customise (phase 6)
 
@@ -356,3 +405,34 @@ How they are drawn, in the preview and in the export (`W` × `H` is the frame, `
 - **Title.** A caption without animation, at 0.8 times the size of the style, between 0.03 and 0.07 `H`. It takes the first row from the top with room at that size, beside the logo if they do not touch. Otherwise it takes the first row that is free over the full width, at 1, 0.9, 0.8, 0.7, or 0.6 times that size, with at most three lines. If that never fits, words are left out at the smallest size, and `…` follows.
 - The logo is below the title, and both are below the captions.
 - The code is in `backend/trendknip/pipeline/brand_layout.py` and `frontend/src/features/editor/branding/layout.ts`. `backend/tests/data/brand_cases.json` holds both to the same answers, and `frontend/e2e/branding.spec.ts` compares pictures.
+
+## Your own voice
+
+```ts
+interface VoicePart { recording: string; place: 'before' | 'over'
+  duration_s: number        // of the recording; a value from the client is ignored
+  at_s: number              // over: where it starts, in the time of the source. before: 0
+  word_edits: Record<string, string> }   // word of the recording -> corrected text; empty leaves it out
+interface Recording { id: string; duration_s: number; words: { text: string; start: number; end: number }[]
+  words_error: string | null   // why there are no words: an error code of a job, or voice_words_failed
+  url: string }                // signed
+```
+
+| Route | Purpose |
+|---|---|
+| `GET /jobs/{id}/voice` → `Recording[]` | All recordings of a project, also those that no clip uses |
+| `POST /jobs/{id}/voice` `{path}` → `201 Recording` | Copies an audio file, or the sound of a video, and writes down what is said. Answers when that is done, one at a time. `404 file_missing`, `422 no_audio`, `unreadable_media`, `voice_too_long` (over 2 minutes), `voice_silent`, `cannot_read`, `507 disk_full`, `404 media_missing` when the project was deleted meanwhile; nothing is kept then. `503 voice_stopped` when the app closes |
+| `POST /jobs/{id}/voice/upload` (multipart `file`) | The same for what was recorded in the app |
+| `POST /jobs/{id}/voice/{recording}/transcribe` → `Recording` | Tries again after a `words_error`. Gives a new recording to put in the place of the old one, so an earlier export without its captions no longer matches. `404 media_missing` |
+| `/media/voice/{job}/{recording}` | Signed. WAV, supports ranges |
+
+A clip uses a recording once it is in `voice.parts` of `PATCH /clips/{id}`. That answers `422 voice_missing` for a recording that is not of this project. Removing it there keeps the file, for undo.
+
+How they are heard, in the preview and in the export, in the time of the finished clip:
+
+- The first part with `before` starts at 0. Everything else moves up by its length: **from source to clip** adds it, and `duration_s` counts it. The first picture of the clip stays on the screen meanwhile.
+- A part with `over` counts when `start_s <= at_s < end_s`. In the order of `at_s`, each starts at the latest of: the end of the introduction, the end of the comment before it, and the earliest of its own moment and the length of the clip minus its own length. What goes on after the clip is cut.
+- During a comment the clip has 0.126 of its volume. In the 0.25 seconds before and after, the volume goes there and back in a straight line. Between two comments the lowest of both counts.
+- Words of the clip whose middle is within a recording have no caption. A word that reaches into one ends there, or starts after it.
+- The export brings the clip to the chosen loudness first, mixes the voice in at the same loudness, and then measures and corrects the whole.
+- The code is in `backend/trendknip/pipeline/voice.py` and `frontend/src/features/editor/voice/layout.ts`. `backend/tests/data/voice.json` holds both to the same answers.

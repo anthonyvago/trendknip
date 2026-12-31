@@ -40,6 +40,10 @@ class JobOut(BaseModel):
     source_id: str
     status: str
     current_stage: str
+    #: The website refused another video, so this download waits until then.
+    paused_until: str | None
+    #: The user put this job before the others.
+    is_first: bool
     progress: float
     error_code: str | None
     error: str | None
@@ -62,6 +66,8 @@ def _job_out(
         source_id=job.source_id,
         status=job.status,
         current_stage=job.current_stage,
+        paused_until=queue.paused_until(job.id),
+        is_first=queue.is_first(job.id),
         progress=job.progress,
         error_code=job.error_code,
         error=job.error,
@@ -193,6 +199,15 @@ async def cancel_job(job_id: str, request: Request) -> JobOut:
     return await _respond(job_id, request)
 
 
+@router.post("/{job_id}/first")
+async def put_job_first(job_id: str, request: Request) -> JobOut:
+    """Let a waiting job go before the others. What is running is not interrupted."""
+    await _respond(job_id, request)
+    if not queue.put_first(job_id):
+        raise api_error(409, "job_not_waiting", "The job does not wait for its turn.")
+    return await _respond(job_id, request)
+
+
 @router.post("/{job_id}/retry")
 async def retry_job(job_id: str, request: Request) -> JobOut:
     """Requeue a failed or cancelled job, which resumes at the stage that stopped.
@@ -219,6 +234,7 @@ async def retry_job(job_id: str, request: Request) -> JobOut:
                 error_code=None,
                 finished_at=None,
                 crashes=0,
+                put_first=0,
                 provider=settings.active_provider if settings else None,
                 settings=new,
             )

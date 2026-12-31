@@ -87,7 +87,7 @@ const settings = {
   // Trends
   "settings.youtube.key": "YouTube-sleutel",
   "settings.youtube.why":
-    "Hiermee haalt de app populaire video’s op. Je maakt de sleutel gratis bij Google, de eigenaar van YouTube. Zonder sleutel kun je gewoon met eigen bestanden werken.",
+    "Hiermee haalt de app je eigen lange video’s en ideeën van anderen op. Je maakt de sleutel gratis bij Google, de eigenaar van YouTube. Zonder sleutel kun je gewoon met eigen bestanden werken.",
   "settings.youtube.how": "Hoe kom ik aan een sleutel?",
   "settings.youtube.step1": "1. Maak een project",
   "settings.youtube.step1.text":
@@ -95,11 +95,19 @@ const settings = {
   "settings.youtube.step1.open": "Google Cloud openen",
   "settings.youtube.step2": "2. Zet de YouTube-gegevens aan",
   "settings.youtube.step2.text":
-    'Controleer of bovenaan je nieuwe project staat en klik op "Enable".',
+    'Controleer of bovenaan je nieuwe project staat en klik op "Enable". Doe dit eerst: anders kun je deze API bij stap 3 niet kiezen. Zie je "Manage" in plaats van "Enable"? Dan staat hij al aan.',
   "settings.youtube.step2.open": "YouTube Data API openen",
   "settings.youtube.step3": "3. Maak de sleutel",
   "settings.youtube.step3.text":
-    'Klik op "Create credentials" en daarna op "API key". Kies bij "API restrictions" alleen "YouTube Data API v3". Laat de andere opties zoals ze zijn en klik op "Create".',
+    'Klik bovenaan op "Create credentials" en daarna op "API key". Er opent een formulier. Google verandert dit soms een beetje, dus let op het volgende:',
+  "settings.youtube.step3.name": "De naam mag je zo laten.",
+  "settings.youtube.step3.api":
+    'Google vraagt voor welke API de sleutel is ("API restrictions"). Dat is verplicht. Kies alleen "YouTube Data API v3". Staat die er niet bij? Doe dan stap 2 in hetzelfde project en laad de pagina opnieuw.',
+  "settings.youtube.step3.application":
+    'Laat "Application restrictions" op "None" staan. De andere keuzes zijn voor websites, servers en telefoons. Daarmee werkt de sleutel niet in TrendKnip.',
+  "settings.youtube.step3.ignore":
+    'Zie je een waarschuwing over het "OAuth consent screen" of uitleg over een "service account"? Die mag je negeren. TrendKnip heeft geen van beide nodig.',
+  "settings.youtube.step3.create": 'Klik op "Create".',
   "settings.youtube.step3.open": "Pagina met sleutels openen",
   "settings.youtube.step4": "4. Plak de sleutel in TrendKnip",
   "settings.youtube.step4.text":
@@ -203,7 +211,7 @@ const settings = {
   "settings.ai.service.gemini": "Google",
   "settings.ai.notice.title": "De tekst van je video gaat naar buiten",
   "settings.ai.notice.text":
-    "Bij elke analyse stuurt de app wat er in de video wordt gezegd, als tekst, naar {service}. Beeld en geluid blijven op je computer.",
+    "Bij elke analyse stuurt de app wat er in de video wordt gezegd, als tekst, naar {service}. Ook waar je kanaal over gaat en je wensen voor clips gaan mee, als je die hebt ingevuld. Beeld en geluid blijven op je computer.",
   "settings.ai.notice.people":
     "Zeggen mensen in de video iets persoonlijks of vertrouwelijks, vraag dan eerst of dit mag.",
   "settings.ai.notice.cost":
@@ -355,6 +363,10 @@ const settings = {
   "settings.clips.count.help":
     "Dit is het maximum. Een korte video levert minder op.",
   "settings.clips.wishes": "Jouw wensen",
+  "settings.clips.topic": "Waar gaat je kanaal over?",
+  "settings.clips.topic.help":
+    "Een paar woorden, niet verplicht. Een AI let hierop bij het kiezen van momenten. Kies je een AI-dienst, dan gaat deze tekst mee.",
+  "settings.clips.topic.example": "Bijvoorbeeld: tuinieren voor beginners",
   "settings.clips.wishes.label": "Waar moet de AI op letten?",
   "settings.clips.wishes.help": "Dit werkt alleen als je een AI hebt gekozen.",
   "settings.clips.wishes.example": "Zoek vooral grappige momenten",
@@ -489,7 +501,7 @@ const settings = {
     "De app vraagt met jouw sleutel gegevens over video’s op via de YouTube API Services. Google ziet daardoor welke landen en onderwerpen je opvraagt. Door TrendKnip te gebruiken ga je ook akkoord met de servicevoorwaarden van YouTube. Hoe Google met je gegevens omgaat, staat in het privacybeleid van Google.",
   "settings.privacy.ai": "Een AI-dienst krijgt alleen tekst",
   "settings.privacy.ai.text":
-    "Kies je een AI-dienst, dan gaat de tekst van wat er wordt gezegd naar die dienst. De app vertelt je dat vooraf. Je kunt ook zonder zo’n dienst werken.",
+    "Kies je een AI-dienst, dan gaat de tekst van wat er wordt gezegd naar die dienst, met wat je invulde over je kanaal en je wensen. De app vertelt je dat vooraf. Je kunt ook zonder zo’n dienst werken.",
   "settings.privacy.people": "Mensen in beeld hebben ook rechten",
   "settings.privacy.people.text":
     "De app zoekt waar gezichten zijn en zet spraak om in tekst. Dat gebeurt allebei op je eigen computer, en de app herkent niet wie iemand is. Zijn mensen herkenbaar, dan kan hun toestemming toch nodig zijn, vooral in de EU en in de Amerikaanse staat Illinois. Vraag die vooraf.",

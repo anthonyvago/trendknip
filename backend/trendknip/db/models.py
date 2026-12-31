@@ -100,6 +100,8 @@ class Job:
     finished_at: str | None = None
     #: How often the app stopped without warning while this job was running.
     crashes: int = 0
+    #: Above 0: the user put it before the others. The highest goes first.
+    put_first: int = 0
 
     @classmethod
     def from_row(cls, row: sqlite3.Row) -> Job:
@@ -118,6 +120,7 @@ class Job:
             started_at=row["started_at"],
             finished_at=row["finished_at"],
             crashes=row["crashes"],
+            put_first=row["put_first"],
         )
 
 
@@ -170,6 +173,18 @@ class Clip:
     found_end_s: float | None = None
     found_start_word: int | None = None
     found_end_word: int | None = None
+    #: Suggestions for viewers. ``title`` starts as the first of ``titles``.
+    titles: list[str] = field(default_factory=list)
+    #: A few words to show at the start. May be empty.
+    opening_text: str = ""
+    description: str = ""
+    #: Without the #.
+    hashtags: list[str] = field(default_factory=list)
+    #: Last word of the sentence that is the point of the clip.
+    payoff_word: int | None = None
+    #: Captions in a built-in style keep out of the areas that apps cover. Not for clips
+    #: from before that existed.
+    clear_captions: bool = True
 
     @property
     def duration_s(self) -> float:
@@ -197,6 +212,12 @@ class Clip:
             found_end_s=row["found_end_s"],
             found_start_word=row["found_start_word"],
             found_end_word=row["found_end_word"],
+            titles=json.loads(row["titles_json"]),
+            opening_text=row["opening_text"],
+            description=row["description"],
+            hashtags=json.loads(row["hashtags_json"]),
+            payoff_word=row["payoff_word"],
+            clear_captions=bool(row["clear_captions"]),
         )
 
 
@@ -218,6 +239,44 @@ class TitleCard:
     text: str | None = None
 
 
+VoicePlace = Literal["before", "over"]
+
+
+@dataclass(frozen=True)
+class VoicePart:
+    """A recording of the user's own voice in a clip."""
+
+    #: Id of the recording, see ``trendknip.recordings``.
+    recording: str
+    #: An introduction comes before the clip, a comment over it.
+    place: VoicePlace
+    #: Length of the recording.
+    duration_s: float
+    #: For a comment: where it starts, in the time of the source.
+    at_s: float = 0.0
+    #: Corrected text per word of the recording. An empty text leaves the word out.
+    word_edits: dict[int, str] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class Voice:
+    parts: list[VoicePart] = field(default_factory=list)
+    #: What the user wants to read out. None shows the opening the analysis suggested.
+    script: str | None = None
+
+    @classmethod
+    def from_json(cls, text: str) -> Voice:
+        data = json.loads(text)
+        return cls(
+            [
+                VoicePart(**{**part, "word_edits": {int(i): t for i, t in edits.items()}})
+                for part in data["parts"]
+                for edits in [part["word_edits"]]
+            ],
+            data["script"],
+        )
+
+
 @dataclass
 class ClipEdit:
     clip_id: str
@@ -233,9 +292,14 @@ class ClipEdit:
     #: the word after it.
     pauses: PauseMode = "keep"
     kept_pauses: list[int] = field(default_factory=list)
+    #: Whether filler words are cut out, and which stay after all: each by the index of
+    #: its first word.
+    cut_fillers: bool = False
+    kept_fillers: list[int] = field(default_factory=list)
     #: None follows the settings.
     logo: bool | None = None
     title_card: TitleCard = field(default_factory=TitleCard)
+    voice: Voice = field(default_factory=Voice)
     updated_at: str = field(default_factory=utcnow)
 
     @classmethod
@@ -250,10 +314,33 @@ class ClipEdit:
             framing=Framing(**json.loads(row["framing_json"])),
             pauses=row["pauses"],
             kept_pauses=json.loads(row["kept_pauses_json"]),
+            cut_fillers=bool(row["cut_fillers"]),
+            kept_fillers=json.loads(row["kept_fillers_json"]),
             logo=None if row["logo"] is None else bool(row["logo"]),
             title_card=TitleCard(**json.loads(row["title_card_json"])),
+            voice=Voice.from_json(row["voice_json"]),
             updated_at=row["updated_at"],
         )
+
+
+@dataclass(frozen=True)
+class Traits:
+    """What an exported clip is like, see ``jobs.traits``. None: not known, or it says nothing."""
+
+    #: None with an introduction: the clip then opens with the user, whom nobody judged.
+    opens_with_question: bool | None = None
+    #: Without filler, silence, or anything else the app warns about.
+    opens_well: bool | None = None
+    duration_s: float | None = None
+    #: None when there was no pause to cut.
+    pauses_cut: bool | None = None
+    text_on_screen: bool | None = None
+    #: None for a clip the user marked: nobody judged it.
+    score: int | None = None
+    #: An introduction or a comment of the user.
+    own_voice: bool | None = None
+    #: When the export was made.
+    made_at: str | None = None
 
 
 @dataclass
@@ -267,9 +354,12 @@ class Export:
     created_at: str = field(default_factory=utcnow)
     #: See ``jobs.exports.is_current``.
     fingerprint: str = ""
+    #: None for exports from before the app kept these.
+    traits: Traits | None = None
 
     @classmethod
     def from_row(cls, row: sqlite3.Row) -> Export:
+        traits = json.loads(row["traits_json"])
         return cls(
             id=row["id"],
             clip_id=row["clip_id"],
@@ -279,4 +369,5 @@ class Export:
             size_bytes=row["size_bytes"],
             created_at=row["created_at"],
             fingerprint=row["fingerprint"],
+            traits=Traits(**traits) if traits else None,
         )

@@ -121,6 +121,8 @@ const customise: Record<keyof typeof nl, string> = {
   'customise.style.bold.oneWeight': 'Anton always has the same weight.',
   'customise.style.words_per_line': 'Words at a time',
   'customise.style.position': 'Distance from the bottom',
+  'customise.style.covered':
+    'In an upright video the text is behind the buttons and texts of the apps at this height. From 36% it is not.',
   'customise.style.colors': 'Colour and outline',
   'customise.style.primary': 'Text',
   'customise.style.accent': 'Colour of that word',
@@ -147,10 +149,6 @@ const customise: Record<keyof typeof nl, string> = {
   'customise.updates.channel.stable': 'Stable',
   'customise.updates.channel.beta': 'Beta, new features sooner and more bugs',
   'customise.updates.app': 'TrendKnip',
-  'customise.updates.ready': 'Version {version} is ready to install.',
-  'customise.updates.unknownWork':
-    'We could not tell whether a task is still running. Restart the app and try again.',
-  'customise.updates.badge': 'Update',
   'customise.updates.ytdlp': 'Download program for YouTube (yt-dlp)',
   'customise.updates.ytdlp.off':
     'Importing YouTube videos is turned off, so this part is not used.',

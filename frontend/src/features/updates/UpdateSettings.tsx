@@ -1,7 +1,6 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 
 import { ApiError } from '../../api/client'
-import { getHealth } from '../../api/system'
 import { runYtdlp, useWorkWatch, useYtdlp, YTDLP } from '../../api/updates'
 import { formatDateTime } from '../../app/format'
 import { Button, ErrorNote, Field, ProgressBar, Select, Toggle } from '../../components/ui'
@@ -16,12 +15,11 @@ import { AppUpdate } from './AppUpdate'
 export function UpdateSettings() {
   const { t } = useI18n()
   const { settings } = useSave()
-  const health = useQuery({ queryKey: ['health'], queryFn: getHealth })
   return (
     <>
       <Preferences />
       <Group title={t('customise.updates.app')}>
-        <AppUpdate version={health.data?.version ?? '…'} />
+        <AppUpdate />
       </Group>
       <Group title={t('customise.updates.ytdlp')}>
         {settings.imports.youtube_enabled ? (

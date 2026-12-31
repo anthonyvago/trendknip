@@ -1,14 +1,18 @@
 """In-process job queue.
 
-One video is processed at a time, FIFO. That's a deliberate constraint rather
-than a limitation: transcription and face detection each want the whole
-computer, and running two jobs at once makes both slower than running them in
-sequence.
+Several videos are processed next to each other. Every job goes through its stages in
+order, in a thread of its own, and waits before each stage for a place in a lane
+(``lanes.py``). So a video can download while another one is transcribed, but work that
+wants the whole computer still happens one at a time.
 
-The queue is durable because it lives in SQLite — a crash mid-job leaves the row
-as ``running``, and startup requeues it so the resumable stages pick up where
-they left off. A job that was running at two crashes is not started again: it may
-well be the cause.
+The queue is durable because it lives in SQLite. A job is ``running`` while it works, and
+``queued`` with the stage it waits for in ``current_stage`` otherwise. A crash leaves the
+rows as ``running``, and startup requeues them so the resumable stages pick up where they
+left off.
+
+Which of several jobs caused a crash is not known, so each of them becomes a suspect.
+A suspect works without other jobs next to it, apart from downloads. If the app stops
+again, there is only one job left to blame, and that one is not started again.
 """
 
 from __future__ import annotations
@@ -16,19 +20,24 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import shutil
 import sqlite3
 import threading
+import time
 import traceback
-from collections.abc import Callable
-from dataclasses import dataclass
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass, field
 from typing import Any
 
+from .. import db, paths
 from ..db import store
 from ..db.models import Job, JobStatus, utcnow
-from ..errors import JobCancelled, JobError, is_disk_full
-from ..pipeline import ffmpeg
+from ..errors import JobCancelled, JobError, is_disk_full, is_locked
+from ..importers import refusals
+from ..pipeline import Stage, ffmpeg
 from ..pipeline.runner import PipelineRunner, ProgressEvent
 from .events import Event, broker
+from .lanes import POLL_S, Lanes, Need
 
 log = logging.getLogger(__name__)
 
@@ -42,19 +51,49 @@ MAX_CRASHES = 2
 #: Pause before trying the database again, which fails while the disk is full.
 RETRY_S = 2.0
 
+#: In the thread of a job, a write waits this long for another one. Nobody waits for that.
+JOB_PATIENCE_MS = 60_000
+
+#: Only this long while the event loop can be waiting for the lock of the job.
+SHORT_PATIENCE_MS = 200
+
 
 @dataclass
 class QueueStatus:
-    running_job_id: str | None
-    queued: int
+    #: Jobs that are doing something now.
+    running: list[str]
+    #: Jobs that wait for their turn. Without those whose website is left alone: that can
+    #: take an hour, and nothing has to wait for it.
+    waiting: int
+
+
+@dataclass(eq=False)
+class _Active:
+    """A job with a thread, from the moment it may start until its end is saved."""
+
+    job: Job
+    #: For the three below, which the event loop and the thread of the job both use.
+    lock: threading.Lock = field(default_factory=threading.Lock)
+    #: Has a place in a lane. Otherwise it waits, and the database says "queued".
+    working: bool = False
+    #: Cancelled while it waited. Its end is in the database, and may be out of date by now.
+    settled: bool = False
+    cancel_requested: bool = False
+    #: The work is over, but how it ended is not in the database yet.
+    ending: bool = False
+    task: asyncio.Task[None] | None = None
+
+    @property
+    def id(self) -> str:
+        return self.job.id
 
 
 class JobQueue:
-    """Runs queued jobs one at a time.
+    """Runs jobs next to each other, as far as the lanes allow.
 
-    Everything here runs on the event loop, except the pipeline itself. The small
-    database calls on the loop are deliberate: between picking a job and marking
-    it as running, nothing else may happen to it.
+    Everything here runs on the event loop, except the pipeline itself and the methods that
+    say so. The small database calls on the loop are deliberate: between picking a job and
+    starting it, nothing else may happen to it.
     """
 
     def __init__(self) -> None:
@@ -62,10 +101,8 @@ class JobQueue:
         # Created in start(), not here: an asyncio.Event belongs to one event
         # loop, and this object lives as long as the process.
         self._wakeup: asyncio.Event | None = None
-        self._running_job_id: str | None = None
-        self._cancel_requested = False
-        #: The work is over, but how it ended is not in the database yet.
-        self._ending = False
+        self._active: dict[str, _Active] = {}
+        self._lanes = Lanes()
         self._stopping = False
 
     # -- lifecycle ---------------------------------------------------------
@@ -77,24 +114,37 @@ class JobQueue:
         away, the user must still be able to see and delete it.
         """
         self._stopping = False
+        self._lanes = Lanes()
         self._wakeup = asyncio.Event()
         self._task = asyncio.create_task(self._work(), name="trendknip-job-queue")
 
     async def stop(self) -> None:
-        """Interrupt the running job, which resumes at the next start."""
+        """Interrupt every job. They resume at the next start."""
         self._stopping = True
-        self.notify()
         if self._task is not None:
-            await asyncio.wait({self._task}, timeout=STOP_WAIT_S)
-            cut_off = None if self._ending else self._running_job_id
             self._task.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await self._task
             self._task = None
-            if cut_off is not None:
-                # Whisper is still busy. Closing the app does not count as a crash.
-                self._save(cut_off, status="cancelled" if self._cancel_requested else "queued")
         self._wakeup = None
+
+        active = list(self._active.values())
+        tasks = {job.task for job in active if job.task is not None}
+        if tasks:
+            await asyncio.wait(tasks, timeout=STOP_WAIT_S)
+        for job in active:
+            if job.task is None or job.task.done():
+                continue
+            cut_off = not job.ending and not job.settled
+            job.task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await job.task
+            if cut_off:
+                # Whisper is still busy. Closing the app does not count as a crash.
+                self._save(job.id, status="cancelled" if job.cancel_requested else "queued")
+                # Its thread goes on for a moment, and has to stop even if the queue starts again.
+                job.cancel_requested = True
+        self._active.clear()
 
     def notify(self) -> None:
         """Wake the worker — call after enqueuing a job.
@@ -109,22 +159,54 @@ class JobQueue:
 
     def cancel(self, job_id: str) -> bool:
         """Request cancellation. Returns False if there is nothing to cancel."""
+        active = self._active.get(job_id)
+        if active is not None and not active.settled:
+            with active.lock:
+                if active.ending:
+                    return False
+                active.cancel_requested = True  # the worker finishes the job
+                if active.working:
+                    return True
+                # It waits, so it is over at once.
+                self._cancel_waiting(job_id)
+                active.settled = True
+                return True
         job = store.get_job(job_id)
         if job is None or job.status not in ("queued", "running"):
             return False
-        if job_id != self._running_job_id:
-            store.update_job(job_id, status="cancelled", finished_at=utcnow())
-            broker.publish(Event("cancelled", job_id))
-        elif self._ending:
-            return False
-        else:
-            self._cancel_requested = True  # the worker finishes the job
+        # Not started yet: the thread of an earlier attempt may still be ending.
+        self._cancel_waiting(job_id)
         return True
+
+    def _cancel_waiting(self, job_id: str) -> None:
+        store.update_job(job_id, status="cancelled", finished_at=utcnow())
+        broker.publish(Event("cancelled", job_id))
+
+    def put_first(self, job_id: str) -> bool:
+        """Let a waiting job go before the others. Returns False when it does not wait."""
+        active = self._active.get(job_id)
+        if active is None or active.settled or active.working or active.ending:
+            return False
+        if not self._lanes.put_first(job_id):
+            return False
+        # Also after a restart, before those that were put first earlier.
+        number = 1 + max((job.put_first for job in store.list_jobs(status="queued")), default=0)
+        store.update_job(job_id, put_first=number)
+        return True
+
+    def is_first(self, job_id: str) -> bool:
+        return self._lanes.is_first(job_id)
+
+    def paused_until(self, job_id: str) -> str | None:
+        """The next attempt, for a job whose website refused another video."""
+        return refusals.paused_until(self._lanes.website_for(job_id))
 
     def status(self) -> QueueStatus:
         return QueueStatus(
-            running_job_id=self._running_job_id,
-            queued=len(store.list_jobs(status="queued")),
+            running=[job.id for job in self._active.values() if job.working],
+            waiting=sum(
+                self.paused_until(job.id) is None for job in store.list_jobs(status="queued")
+            ),
         )
 
     # -- worker ------------------------------------------------------------
@@ -139,20 +221,36 @@ class JobQueue:
                 if after_crash:
                     self._requeue_after_crash()
                     after_crash = False
-                job = store.next_queued_job()
-                if job is None:
-                    wakeup.clear()
-                    await wakeup.wait()
-                else:
-                    await self._run(job)
+                # Before looking, so a job that arrives meanwhile is not missed.
+                wakeup.clear()
+                waiting = [j for j in store.list_jobs(status="queued") if j.id not in self._active]
+                waiting.reverse()  # the oldest first, also of those within the same second
+                # Suspects before the others, so they are cleared soon.
+                waiting.sort(key=lambda job: job.crashes == 0)
+                for job in waiting:
+                    self._begin(job)
+                for job in sorted(waiting, key=lambda job: job.put_first):
+                    if job.put_first:
+                        self._lanes.put_first(job.id)
+                await wakeup.wait()
             except Exception as exc:
                 # Mostly a full disk. The queue has to outlive that.
                 log.error("The job queue tries again soon (%s).", _describe(exc)[1])
                 await asyncio.sleep(RETRY_S)
 
     def _requeue_after_crash(self) -> None:
-        """Deal with jobs that were running when the app stopped without warning."""
-        for job in store.list_jobs(status="running"):
+        """Deal with jobs that were working when the app stopped without warning.
+
+        Jobs that waited are "queued", so they are never blamed. A download runs in another
+        process, so it is only a suspect when nothing else was going on.
+        """
+        working = store.list_jobs(status="running")
+        others = [job for job in working if job.current_stage != Stage.DOWNLOAD]
+        suspects = {job.id for job in others or working}
+        for job in working:
+            if job.id not in suspects:
+                store.update_job(job.id, status="queued")
+                continue
             crashes = job.crashes + 1
             if crashes < MAX_CRASHES:
                 log.warning("Job %s was running at a crash; it continues.", job.id)
@@ -168,27 +266,31 @@ class JobQueue:
                     finished_at=utcnow(),
                 )
 
-    async def _run(self, job: Job) -> None:
-        store.update_job(
-            job.id,
-            status="running",
-            started_at=utcnow(),
-            finished_at=None,
-            error=None,
-            error_code=None,
-        )
-        self._running_job_id = job.id
-        self._cancel_requested = False
+    def _begin(self, job: Job) -> None:
+        store.update_job(job.id, started_at=utcnow(), finished_at=None, error=None, error_code=None)
+        active = _Active(job)
+        self._active[job.id] = active
+        self._lanes.join(job.id)
         log.info("Starting job %s.", job.id)
-        try:
-            await self._finish(job.id, await _in_daemon_thread(lambda: self._run_pipeline(job)))
-        finally:
-            self._running_job_id = None
-            self._ending = False
+        active.task = asyncio.create_task(self._run(active), name=f"trendknip-job-{job.id}")
 
-    async def _finish(self, job_id: str, exc: BaseException | None) -> None:
+    async def _run(self, active: _Active) -> None:
+        try:
+            await self._finish(active, await _in_daemon_thread(lambda: self._run_pipeline(active)))
+        finally:
+            self._lanes.leave(active.id)
+            if self._active.get(active.id) is active:
+                del self._active[active.id]
+            # The user may have asked for the same job again while it was ending.
+            self.notify()
+
+    async def _finish(self, active: _Active, exc: BaseException | None) -> None:
         """Record how a job ended and tell whoever is watching."""
-        self._ending = True
+        with active.lock:
+            if active.settled:
+                return
+            active.ending = True
+        job_id = active.id
         error: dict[str, str] = {}
         status: JobStatus
         if exc is None:
@@ -201,7 +303,7 @@ class JobQueue:
             if code == "internal":
                 # Only the places: the message can quote the transcript.
                 log.error("%s", "".join(traceback.format_tb(exc.__traceback__)))
-        elif self._cancel_requested:
+        elif active.cancel_requested:
             status = "cancelled"
         else:
             status = "queued"
@@ -226,16 +328,96 @@ class JobQueue:
             return False
         return True
 
-    def _run_pipeline(self, job: Job) -> None:
-        source = store.get_source(job.source_id)
-        if source is None:
-            raise JobError("media_missing", "The source is gone.")
-        PipelineRunner(
-            job,
-            source,
-            on_progress=lambda event: broker.publish(_progress(job.id, event)),
-            cancelled=lambda: self._cancel_requested or self._stopping,
-        ).run()
+    # -- in the thread of a job --------------------------------------------
+
+    def _run_pipeline(self, active: _Active) -> None:
+        job = active.job
+        db.set_patience(JOB_PATIENCE_MS)
+        try:
+            source = store.get_source(job.source_id)
+            if source is None:
+                raise JobError("media_missing", "The source is gone.")
+            PipelineRunner(
+                job,
+                source,
+                on_progress=lambda event: broker.publish(_progress(job.id, event)),
+                cancelled=lambda: self._is_cancelled(active),
+                enter=lambda stage, need: self._enter(active, stage, need),
+            ).run()
+        finally:
+            if active.settled and store.get_job(job.id) is None:
+                # Cancelled and deleted before this thread had made its folder.
+                shutil.rmtree(paths.job_work_dir(job.id), ignore_errors=True)
+            db.reset_connections()
+
+    def _is_cancelled(self, active: _Active) -> bool:
+        return active.cancel_requested or self._stopping
+
+    @contextlib.contextmanager
+    def _enter(self, active: _Active, stage: Stage, need: Need) -> Iterator[None]:
+        """Wait for the turn of a job, and keep the database true about what it does."""
+        lanes = self._lanes
+
+        def wait() -> None:
+            self._note(active, "queued", stage)
+            broker.publish(Event("waiting", active.id, {"stage": stage.value}))
+            if need.source_id:
+                # Only now it is known to be waiting, so a file that arrives after this look
+                # is not missed.
+                source = store.get_source(need.source_id)
+                if source is not None and source.file_state == "present":
+                    lanes.is_here(need.source_id)
+            # A hundred waiting jobs would keep a hundred files open, and some systems
+            # allow a program no more than 256.
+            db.reset_connections()
+
+        with lanes.enter(
+            active.id,
+            need,
+            # This job was working at a crash, so it has to show that it is not the cause.
+            alone=active.job.crashes > 0,
+            cancelled=lambda: self._is_cancelled(active),
+            on_wait=wait,
+        ):
+            self._note(active, "running", stage)
+            then = stage
+            try:
+                yield
+                if need.source_id:
+                    lanes.is_here(need.source_id)
+                then = _next(stage)
+            finally:
+                # Before it gives up its place. A job that is between two steps would
+                # otherwise be blamed for a crash of the next one.
+                with contextlib.suppress(sqlite3.Error, JobCancelled):
+                    self._note(active, "queued", then)
+
+    def _note(self, active: _Active, status: JobStatus, stage: Stage) -> None:
+        """Write down whether a job works or waits. Raises when it was cancelled."""
+        while True:
+            # The same lock as in cancel(): a job never starts after the user stopped it.
+            with active.lock:
+                if active.settled or (status == "running" and self._is_cancelled(active)):
+                    raise JobCancelled("Cancelled between two steps.")
+                db.set_patience(SHORT_PATIENCE_MS)
+                try:
+                    store.update_job(active.id, status=status, current_stage=stage.value)
+                    active.working = status == "running"
+                    return
+                except sqlite3.Error as exc:
+                    if not is_locked(exc):
+                        raise
+                finally:
+                    db.set_patience(JOB_PATIENCE_MS)
+            # Without the lock, so cancelling still works.
+            if self._is_cancelled(active):
+                raise JobCancelled("Cancelled while the database was busy.")
+            time.sleep(POLL_S)
+
+
+def _next(stage: Stage) -> Stage:
+    stages = list(Stage)
+    return stages[min(stages.index(stage) + 1, len(stages) - 1)]
 
 
 def _progress(job_id: str, event: ProgressEvent) -> Event:

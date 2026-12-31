@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 
 import { Field } from '../../../components/ui'
 import { useI18n } from '../../../i18n'
+import { ChannelTopic } from '../ChannelTopic'
 import { Group, NumberSetting } from '../fields'
 import { useSave } from '../save'
 
@@ -47,6 +48,7 @@ export function Clips() {
         />
       </Group>
       <Group title={t('settings.clips.wishes')}>
+        <ChannelTopic />
         <Field label={t('settings.clips.wishes.label')} help={t('settings.clips.wishes.help')}>
           {(props) => (
             <textarea

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from . import models
+from . import models, recordings
 from .jobs.exports import exports
 from .jobs.queue import queue
 from .publish.sender import sender
@@ -18,13 +18,14 @@ from .updates import ytdlp
 
 def _analysing() -> bool:
     status = queue.status()
-    return status.running_job_id is not None or status.queued > 0
+    return bool(status.running) or status.waiting > 0
 
 
 #: Kind of work, as in docs/API.md, and whether it is being done.
 WORK: dict[str, Callable[[], bool]] = {
     "analysis": _analysing,
     "export": exports.is_working,
+    "voice": recordings.is_working,
     "post": sender.is_working,
     "model_download": models.is_downloading,
     "ytdlp_update": ytdlp.is_working,

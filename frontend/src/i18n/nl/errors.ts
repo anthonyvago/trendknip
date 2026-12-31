@@ -50,7 +50,7 @@ const errors = {
   'error.no_speech':
     'In deze video is geen spraak gevonden. Controleer of het geluid klopt, of kies een groter spraakmodel bij Instellingen.',
   'error.no_clips':
-    'Er is geen geschikt fragment gevonden. Probeer een kortere minimale lengte of een andere methode bij Instellingen.',
+    'Er is geen sterk moment gevonden, dus krijg je ook geen saaie clips. Probeer een video met een verhaal, een vraag of duidelijk advies. Bij Instellingen kun je een AI-dienst of een kortere minimale lengte kiezen.',
   'error.model_missing':
     'Dit spraakmodel bestaat niet meer. Kies een ander model bij Instellingen.',
   'error.model_download_failed':
@@ -100,6 +100,8 @@ const errors = {
   'error.file_present': 'Er is al een bestand bij deze video.',
   'error.file_mismatch':
     'Dit bestand heeft een andere lengte dan de video waar je clips uit komen. Kies het oorspronkelijke bestand.',
+  'error.youtube_paused':
+    'YouTube weigerde net een video. Daarom vraagt de app er pas om {time} weer een op. Kies een bestand op je computer, of probeer het daarna opnieuw.',
   'error.youtube_refused':
     'YouTube geeft deze video niet vrij om op te halen. Kies een bestand op je computer.',
   'error.video_private': 'Dit is een privévideo. Kies een bestand op je computer.',
@@ -128,7 +130,11 @@ const errors = {
   'error.crashed':
     'De app stopte twee keer tijdens deze analyse. Kies bij Instellingen een kleiner spraakmodel of zet de videokaart uit, en probeer het opnieuw.',
   'error.ai_model_unusable':
-    'Dit AI-model werkt niet op deze computer. Vaak is er te weinig geheugen. Kies bij Instellingen een kleiner model.',
+    'Ollama kan dit AI-model niet draaien. Vaak heeft de computer met Ollama te weinig geheugen. Kies bij Instellingen een kleiner model. In het logboek van Ollama staat meer.',
+  'error.ai_model_slow':
+    'Het AI-model doet te lang over een antwoord. Kies bij Instellingen een kleiner model, of gebruik Ollama op een snellere computer.',
+  'error.ai_ollama_settings':
+    'Twee instellingen van Ollama passen niet bij elkaar. Zet in Ollama OLLAMA_FLASH_ATTENTION op 1, start Ollama opnieuw en probeer het daarna hier nog eens.',
   'error.invalid_key':
     'In deze sleutel staan tekens die er niet in horen. Kopieer de sleutel opnieuw en plak hem hier.',
   'error.bad_address':
@@ -206,6 +212,21 @@ const errors = {
     'Dit bestand is te groot. Kies een PNG van hooguit 10 MB en 25 miljoen beeldpunten.',
   'error.logo_damaged':
     'Deze PNG is beschadigd of niet compleet. Sla je logo opnieuw op en probeer het nog eens.',
+  'error.microphone_denied':
+    'TrendKnip mag de microfoon niet gebruiken. Zet dat aan bij de privacy-instellingen van je computer, onder Microfoon. Je kunt ook een geluidsbestand kiezen.',
+  'error.microphone_missing':
+    'De app vindt geen microfoon. Sluit er een aan, of kies een geluidsbestand.',
+  'error.microphone_busy':
+    'De microfoon doet het niet. Misschien gebruikt een ander programma hem. Sluit dat en probeer het opnieuw, of kies een geluidsbestand.',
+  'error.microphone_failed': 'Opnemen lukt niet op deze computer. Kies een geluidsbestand.',
+  'error.voice_too_long':
+    'Dit duurt te lang. Een opname of geluidsbestand mag hoogstens 2 minuten zijn.',
+  'error.voice_silent':
+    'Er is niets te horen in dit geluid. Controleer of je de goede microfoon gebruikt.',
+  'error.voice_missing':
+    'Een opname van je stem is weg. Haal die uit de clip of neem hem opnieuw op.',
+  'error.voice_words_failed': 'Het lukte niet om op te schrijven wat je zei.',
+  'error.voice_stopped': 'Dit stopte omdat de app sloot. Neem het opnieuw op.',
 }
 
 export default errors

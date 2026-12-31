@@ -1,0 +1,74 @@
+[
+  {
+    "name": "below the chin",
+    "captions": [
+      0.55,
+      0.64
+    ],
+    "faces": [
+      0.2,
+      0.5
+    ],
+    "up": 0
+  },
+  {
+    "name": "touches the chin",
+    "captions": [
+      0.48,
+      0.64
+    ],
+    "faces": [
+      0.2,
+      0.5
+    ],
+    "up": 0
+  },
+  {
+    "name": "over the mouth",
+    "captions": [
+      0.55,
+      0.64
+    ],
+    "faces": [
+      0.4,
+      0.7
+    ],
+    "up": 0.25
+  },
+  {
+    "name": "no room above",
+    "captions": [
+      0.45,
+      0.64
+    ],
+    "faces": [
+      0.33,
+      0.7
+    ],
+    "up": 0
+  },
+  {
+    "name": "just room above",
+    "captions": [
+      0.54,
+      0.64
+    ],
+    "faces": [
+      0.27,
+      0.7
+    ],
+    "up": 0.38
+  },
+  {
+    "name": "a face lower down",
+    "captions": [
+      0.55,
+      0.64
+    ],
+    "faces": [
+      0.66,
+      0.9
+    ],
+    "up": 0
+  }
+]

@@ -22,7 +22,13 @@ const say = (sentence: string) =>
     start: index * 0.5,
     end: index * 0.5 + 0.45,
   }))
-const SCENES = [
+const SCENES: {
+  name: string
+  words: ReturnType<typeof say>
+  times: number[]
+  position: number | null
+  clear?: CaptionScene['clear']
+}[] = [
   {
     name: 'sentence',
     words: say('Mijn allereerste opdrachtgever betaalde vijftig euro, en één zei nee.'),
@@ -48,6 +54,20 @@ const SCENES = [
     words: say('www.voorbeeld.nl/een/heel/lang/adres/dat/nergens/op/past/en/doorgaat dus'),
     times: [0.24],
     position: 0,
+  },
+  {
+    name: 'clear',
+    words: say('Mijn allereerste opdrachtgever betaalde vijftig euro, en één zei nee.'),
+    times: [0.74, 4.2],
+    position: null,
+    clear: { faces: null, title: false },
+  },
+  {
+    name: 'above-a-face',
+    words: say('Mijn allereerste opdrachtgever betaalde vijftig euro, en één zei nee.'),
+    times: [0.74],
+    position: null,
+    clear: { faces: [0.42, 0.7], title: false },
   },
 ]
 
@@ -116,12 +136,14 @@ for (const id of STYLES) {
 
     for (const frame of FRAMES) {
       await page.setViewportSize(frame)
-      for (const { name, words, time, position } of SCENES.flatMap(({ times, ...scene }) =>
+      for (const { name, words, time, position, clear } of SCENES.flatMap(({ times, ...scene }) =>
         times.map((time) => ({ ...scene, time })),
       )) {
-        const scene: CaptionScene = { style, words, time, position, frame }
+        const scene: CaptionScene = { style, words, time, position, frame, clear }
         await page.evaluate((next) => window.showCaption(next), scene)
         await page.evaluate(() => document.fonts.ready)
+        // The place follows from widths, so again with the right font.
+        if (clear) await page.evaluate((next) => window.showCaption(next), scene)
         const shown = await page.screenshot({ clip: { x: 0, y: 0, ...frame } })
         const exported = execFileSync('uv', ['run', '--no-sync', 'python', 'tests/caption_frame.py'], {
           cwd: '../backend',
@@ -130,6 +152,7 @@ for (const id of STYLES) {
             words: words.map(({ text, start, end }) => ({ text, start, end })),
             time,
             position,
+            clear,
             ...frame,
           }),
           maxBuffer: 1e8,

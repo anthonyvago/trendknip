@@ -34,8 +34,7 @@ export function FramingSettings({
       name="framing"
       title={t('editor.framing')}
       summary={`${ratio} · ${t(`editor.framing.${framing.mode}`)}`}
-      notice={missing ? t(`error.${missing}`) : undefined}
-      startsOpen
+      notice={missing && <p className="text-bad">{t(`error.${missing}`)}</p>}
     >
       <Choice
         label={t('editor.ratio')}

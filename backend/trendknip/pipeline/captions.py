@@ -25,6 +25,7 @@ from ..customise.styles import styles as user_styles
 from .caption_layout import (
     BOX_PADDING,
     FONT_DIR,
+    SIDE_MARGIN,
     Box,
     Layout,
     Line,
@@ -73,6 +74,9 @@ class CaptionStyle(BaseModel):
     animation: Literal["none", "scale", "karaoke"] = "scale"
     scale_percent: int = Field(default=118, ge=100)
     box: CaptionBox | None = None
+    #: Free on both sides, as a fraction of the height. Not a choice of the user, and not
+    #: part of a style that is saved: ``safe_area`` fills it in for one clip.
+    side_margin: float = Field(default=SIDE_MARGIN, exclude=True)
 
     @computed_field  # type: ignore[prop-decorator]
     @property
@@ -194,8 +198,8 @@ def group_words(
 ) -> list[CaptionGroup]:
     """Split words into caption-sized groups.
 
-    Breaks on three signals, in priority order: sentence-ending punctuation, a
-    pause longer than ``max_gap_s``, and the word-count ceiling. Punctuation
+    Breaks on four signals, in priority order: sentence-ending punctuation, another
+    speaker, a pause longer than ``max_gap_s``, and the word-count ceiling. Punctuation
     first means a caption rarely spans two sentences, which reads badly even
     when the timing is correct.
     """
@@ -205,7 +209,8 @@ def group_words(
     for index, word in enumerate(words):
         if current:
             gap = word.start - current[-1].end
-            if gap > max_gap_s or len(current) >= max_words:
+            changed = word.speaker != current[-1].speaker
+            if changed or gap > max_gap_s or len(current) >= max_words:
                 groups.append(CaptionGroup(words=current))
                 current = []
 
@@ -409,6 +414,7 @@ def _lay_out(
         position=position,
         grow=style.scale_percent / 100 if grows else 1.0,
         edge=_edge(style, frame),
+        side_margin=style.side_margin,
     )
 
 

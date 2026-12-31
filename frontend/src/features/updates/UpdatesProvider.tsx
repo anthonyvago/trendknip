@@ -4,6 +4,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useReducer,
   useRef,
@@ -11,81 +12,152 @@ import {
   type ReactNode,
 } from 'react'
 
-import { checkForUpdate, downloadUpdate, installUpdate, type AvailableUpdate } from '../../api/bridge'
+import {
+  cancelDownload,
+  checkForUpdate,
+  downloadUpdate,
+  installUpdate,
+  type AvailableUpdate,
+} from '../../api/bridge'
 import { useSettings, type Settings } from '../../api/settings'
+import { getHealth } from '../../api/system'
 import { isWorking, runYtdlp, useWorkWatch, useYtdlp, YTDLP } from '../../api/updates'
-import { canCheck, isDue, reduce, type Phase } from './updateFlow'
+import { canCheck, isDue, offered, reduce, type Phase } from './updateFlow'
 
 interface AppUpdates {
   phase: Phase
   check: (options?: { quiet: boolean }) => Promise<void>
-  download: (update: AvailableUpdate) => Promise<void>
+  download: (update: AvailableUpdate, options?: { quiet: boolean }) => Promise<void>
+  cancel: () => void
   install: () => Promise<void>
+  /** Install once nothing is running anymore, or do not wait for that after all. */
+  wait: (waiting: boolean) => void
+  /** Do again what went wrong. */
+  retry: () => Promise<void>
+  /** Whether the pop-up is open. Everything goes on when it is closed. */
+  isOpen: boolean
+  /** Opens the pop-up, and starts the download if that was not done yet. */
+  open: () => void
+  close: () => void
 }
 
 const Context = createContext<AppUpdates | null>(null)
 
 /**
- * Holds the app update for the whole app: a download goes on when the user leaves the
- * update screen, and the automatic checks do not depend on any screen.
+ * Holds the app update for the whole app: a download goes on when the user closes the
+ * pop-up, and the automatic checks do not depend on any screen.
  */
 export function UpdatesProvider({ children }: { children: ReactNode }) {
   const settings = useSettings().data
-  const channel = settings?.updates.channel ?? 'stable'
+  const channel = settings?.updates.channel
   const [phase, dispatch] = useReducer(reduce, { name: 'idle' })
+  const [isOpen, setOpen] = useState(false)
   const currentChannel = useRef(channel)
+  /** A cancelled download can still answer. Only the last one counts. */
+  const downloads = useRef(0)
 
-  useEffect(() => {
-    if (currentChannel.current === channel) return
+  // A layout effect, because the automatic check of the new channel must come after it.
+  useLayoutEffect(() => {
+    const previous = currentChannel.current
     currentChannel.current = channel
+    if (!previous || previous === channel) return
+    // The shell forgets the old update once it has checked the new channel.
+    downloads.current += 1
+    void cancelDownload().catch(() => undefined)
     dispatch({ type: 'reset' })
   }, [channel])
 
   const check = useCallback(
     async (options?: { quiet: boolean }) => {
+      if (!channel) return
       dispatch({ type: 'check' })
       try {
         const update = await checkForUpdate(channel)
         if (currentChannel.current === channel) dispatch({ type: 'checked', update })
       } catch (error) {
-        dispatch({ type: 'failed', code: String(error), quiet: options?.quiet })
+        if (currentChannel.current !== channel) return
+        dispatch({ type: 'failed', during: 'check', code: String(error), quiet: options?.quiet })
       }
     },
     [channel],
   )
 
-  const download = useCallback(async (update: AvailableUpdate) => {
-    dispatch({ type: 'download', update })
-    try {
-      await downloadUpdate((progress) => dispatch({ type: 'progress', ...progress }))
-      dispatch({ type: 'downloaded' })
-    } catch (error) {
-      dispatch({ type: 'failed', code: String(error) })
+  const download = useCallback(async (update: AvailableUpdate, options?: { quiet: boolean }) => {
+    const own = ++downloads.current
+    const report: typeof dispatch = (action) => {
+      if (downloads.current === own) dispatch(action)
     }
+    report({ type: 'download', update })
+    try {
+      await downloadUpdate((progress) => report({ type: 'progress', ...progress }))
+      report({ type: 'downloaded' })
+    } catch (error) {
+      report({ type: 'failed', during: 'download', code: String(error), quiet: options?.quiet })
+    }
+  }, [])
+
+  const cancel = useCallback(() => {
+    downloads.current += 1
+    dispatch({ type: 'cancelled' })
+    void cancelDownload().catch(() => undefined)
   }, [])
 
   const install = useCallback(async () => {
     try {
-      if (await isWorking()) return dispatch({ type: 'blocked', reason: 'working' })
+      const { busy, work } = await getHealth()
+      if (busy) {
+        return dispatch({ type: 'hold', hold: { reason: 'working', work, waiting: false } })
+      }
     } catch {
-      return dispatch({ type: 'blocked', reason: 'unknown' })
+      return dispatch({ type: 'hold', hold: { reason: 'unknown' } })
     }
     dispatch({ type: 'install' })
     try {
       await installUpdate()
     } catch (error) {
-      dispatch({ type: 'failed', code: String(error) })
+      dispatch({ type: 'failed', during: 'install', code: String(error) })
     }
   }, [])
 
-  // The message goes away by itself once the work is done.
-  useWorkWatch(phase.name === 'downloaded' && phase.blocked !== null, (working) =>
-    dispatch({ type: 'blocked', reason: working ? 'working' : null }),
-  )
+  const wait = useCallback((waiting: boolean) => dispatch({ type: 'wait', waiting }), [])
+
+  const retry = useCallback(async () => {
+    if (phase.name !== 'error') return
+    // The shell knows another update by now, so look which one.
+    if (phase.code === 'nothing_to_install') return check()
+    if (phase.during === 'install') return install()
+    if (phase.during === 'check' || !phase.update) return check()
+    await download(phase.update)
+  }, [phase, install, check, download])
+
+  const hold = phase.name === 'downloaded' ? phase.hold : null
+  useWorkWatch(hold !== null, (working) => {
+    if (working) return
+    // The message goes away by itself, and the user who chose to wait gets the update.
+    dispatch({ type: 'hold', hold: null })
+    if (hold?.reason !== 'working' || !hold.waiting) return
+    setOpen(true)
+    void install()
+  })
+
+  const update = offered(phase)
+  const isNew =
+    phase.name === 'available' ||
+    phase.name === 'checking' ||
+    (phase.name === 'error' && phase.during === 'check')
+  const open = useCallback(() => {
+    setOpen(true)
+    if (update && isNew) void download(update)
+  }, [update, isNew, download])
+  const close = useCallback(() => setOpen(false), [])
+  // Or the pop-up would come back by itself with the next update.
+  useEffect(() => {
+    if (!update) setOpen(false)
+  }, [update])
 
   const value = useMemo(
-    () => ({ phase, check, download, install }),
-    [phase, check, download, install],
+    () => ({ phase, check, download, cancel, install, wait, retry, isOpen, open, close }),
+    [phase, check, download, cancel, install, wait, retry, isOpen, open, close],
   )
   return (
     <Context.Provider value={value}>
@@ -135,7 +207,7 @@ function AutomaticUpdates({ settings, updates }: { settings: Settings; updates: 
     // The same update must not start twice; the next check brings a new object.
     if (startedDownload.current === phase.update) return
     startedDownload.current = phase.update
-    void download(phase.update)
+    void download(phase.update, { quiet: true })
   }, [autoCheck, autoDownload, phase, download])
 
   useAutomaticYtdlp(autoCheck && settings.imports.youtube_enabled, autoDownload, hours)

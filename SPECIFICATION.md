@@ -96,7 +96,7 @@ This is a technical translation of the terms, not legal advice.
 | An API client may not download, store or cache copies of YouTube videos without prior written approval [6]. | The feed and the import touch each other here. Separation in the code does not resolve this conflict `[inference]`. |
 | Scraping is not allowed, and neither is using scraped YouTube data [6]. | The feed only uses the official API. Transcripts and "most replayed" graphs are not scraped. |
 | You may not keep API data longer than 30 days without refreshing it [6]. | The cache refreshes or deletes records within 30 days. |
-| Creating new or derived statistics from API data is not allowed. Figures you calculate yourself in any case require a clear statement that they do not come from YouTube [6]. | **No score such as "views per hour" in version 1.** Sorting uses YouTube's own sort order. |
+| Creating new or derived statistics from API data is not allowed. Figures you calculate yourself in any case require a clear statement that they do not come from YouTube [6]. | **No score such as "views per hour" in version 1.** Sorting uses YouTube's own sort order. My videos are the exception: those without clips first, and then by date. That is not a score. |
 | It must be clear that YouTube is the source, according to the branding guidelines [6]. | Attribution on every card and detail page. |
 | Users must agree to a privacy policy. It refers to Google's policy, and the app refers to YouTube's terms [6]. | Part of the first start. |
 | One API project per client. You may not share API keys or include them in an open source project [6]. | Never a key in the repo. The user enters their own key. Whether that fits "one project per client" is unclear. Ask YouTube about this before a public release. |
@@ -108,6 +108,8 @@ This is a technical translation of the terms, not legal advice.
 - Meta takes comparable measures on Facebook [9].
 
 **Design consequence:** the app encourages the user's own contribution. For material from others, the publishing screen shows the question "What do you add yourself?" and a field for the credit.
+
+The app therefore puts the user's own channel first: the view **My videos**, with the videos that have no clips yet on top. Popular videos and topics are **Ideas** to react to. Whoever uses a video of someone else is asked once what they add: their voice, an introduction, or their own footage or opinion. The answer comes back as a reminder in the editor and next to the question in the publishing screen, where one click uses it. The app gives no score and never promises that a clip will do well.
 
 ### 3.3 Rights choice per video
 
@@ -292,13 +294,38 @@ trendknip/
 Closing the window, **Quit** in the system tray, and Cmd+Q on a Mac all follow the same rule:
 
 - Nothing is running: the app closes at once.
-- An analysis, export, model download, update of yt-dlp, or post is running: the app says what is running and what happens to it, and offers **Keep working in the background**, **Close anyway** and **Cancel**. An analysis resumes by itself at the next start. An export stops, and the user has to start it again.
+- An analysis, export, model download, update of yt-dlp, or post is running, or a recording of the user is being written down: the app says what is running and what happens to it, and offers **Keep working in the background**, **Close anyway** and **Cancel**. An analysis resumes by itself at the next start. An export stops, and the user has to start it again.
 - **Keep working in the background** hides the window and shows the icon in the system tray. The app closes by itself once the work is done, unless the user opened the window again. If the backend stops for good before that, the window comes back with the error.
 - With "Stay active in the background" on, closing the window only hides it, without a question. Quitting from the tray does ask.
 - The shell gives the interface 5 seconds to react. If the interface or the backend does not answer, the app closes anyway, so nobody gets stuck.
 - Installing an update does not ask: that already waits until nothing is running (chapter 11).
 
 **Quit** in the menu of the Dock, logging out, and shutting down the computer close the app without a question. Tauri cannot hold those back `[inference]`.
+
+### 5.6 Several videos at once
+
+Asked for by the owner on 31 December 2026: a video that waits should already do everything that does not need the busy part. Every video therefore goes from lane to lane. While it waits it holds nothing.
+
+| Lane | At the same time |
+|---|---|
+| Downloading | One per website, three in all. See 7.2 for the rest between downloads and after a refusal |
+| Preparing: sound and silences | Two |
+| The whole computer: speech recognition, framing, and an AI model on this computer | One |
+| An AI service on the internet | Three videos, and together at most as many open questions as one video had before (3), so the limits of the service count as before |
+| An AI server at another address in the user's own network | One video. It runs next to the speech recognition here |
+| Ready answers: subtitles instead of transcribing, "without AI", results of an earlier attempt | No limit |
+
+- **Order:** per lane, the video that was started first goes first. **Do this first** puts a waiting video before all others. What is running is not interrupted. The app remembers this order when it closes.
+- **Exports** have a queue of their own, next to all this (chapter 8).
+- **Cancelling** works in every lane, also while waiting, within about a second. Speech recognition stops at the end of the sentence it is in.
+- **Closing the app** stops all videos. Each goes on at the next start with the step it was in.
+- **After a crash** it is not known which of the running videos caused it. Those that were working become suspects, and those that only waited do not. A download is a suspect only when nothing else was working, because it runs in a program of its own. A suspect works without other videos next to it, apart from downloads. If the app then stops again, one video is left to blame, and the app does not start that one again. A video that happened to be there is never given up. A video counts as working only while it has a place in a lane, so not between two steps.
+- **Disk space:** before something large is written, the room that running downloads and exports still need counts as used. Whoever asked first goes first.
+- **Rights and settings** of the import module are checked when the turn of a download comes, not only when the user clicks.
+- **The same video twice:** when a second analysis of a video waits for its download, it goes on as soon as the first one has the file. The app never downloads it twice. Pasting the link of a video that is being worked on opens that project.
+- **Subtitles** that the user adds while a video downloads or waits still replace the transcribing.
+- **A website that is left alone** after a refusal (7.2) can take an hour. A video that only waits for that does not keep the app from closing or from installing an update.
+- **An update of yt-dlp** waits until no video is being worked on, and downloads wait for the update. An update of the app waits until everything is ready (chapter 11).
 
 ---
 
@@ -353,6 +380,7 @@ If the quota is used up, the app tries that source again as soon as the quota st
 
 ### 6.4 Filters and actions
 
+- **Views:** My videos (channels the user marked as their own), Ideas (everything else), Saved, and Hidden. The app opens with My videos once there is an own channel.
 - **Order:** that of YouTube, without our own score. Several sources are merged in turn: first the number 1 of every source, then all numbers 2, with **Popular** first. If a video is in several lists, the best position counts. Everything comes from YouTube, because search results may not be mixed with those of others [6].
 - **Filters:** source, country, category, period, minimum duration, language and licence ("Only Creative Commons")
 - **Hidden by default:** live streams, scheduled broadcasts and videos shorter than 3 minutes `[inference]`
@@ -412,13 +440,14 @@ Chosen in decision B1. The module conflicts with the terms from 3.1. The app exp
 
 - Use `yt-dlp[default]` as a Python package, with `yt-dlp-ejs`. Bundle Deno, version 2.3.0 or newer [23], with a pinned version and hash check. The component `mutagen` is left out: it is GPL and only needed for thumbnails in audio files.
 - Picture quality: at most 1080p, measured along the short side, so also for vertical videos. Merged into mp4. Only single videos, no playlists.
-- One download at a time, only after a click by the user. The feed never downloads in the background.
+- One download at a time per website and at most three together, each only after a click by the user. The feed never downloads in the background.
+- Between two downloads from the same website the app rests for 10 seconds `[inference]`.
 - Source files are by default deleted 14 days after the last use: an export, an analysis, or choosing or fetching the file again. This is adjustable. Without an export the file stays.
 - The module updates separately from the app (chapter 11).
 
 **Pasting a link** (asked for by the owner on 31 December 2026)
 
-The user can paste a link to a video on YouTube or on another website that yt-dlp supports, instead of choosing a video from the feed. This works without a YouTube API key. The module must be on, and everything above stays in force: a rights choice per video, one download at a time, the same limits, and **Choose file** after a refusal.
+The user can paste a link to a video on YouTube or on another website that yt-dlp supports, instead of choosing a video from the feed. This works without a YouTube API key. The module must be on, and everything above stays in force: a rights choice per video, one download at a time per website, the same limits, and **Choose file** after a refusal.
 
 1. The user pastes a link and clicks. Only then does the app look up the title, maker, duration, size and licence. It downloads no video yet.
 2. The user makes the rights choice. After that, the sequence above applies.
@@ -434,6 +463,8 @@ The user can paste a link to a video on YouTube or on another website that yt-dl
 - The self-test of a new yt-dlp version also proves the rules for links.
 - **Storage:** the app forgets a link that led to nothing after a day. For a project it keeps the title, link, rights and credit. It forgets the name of the maker and other details after 30 days, as with data from YouTube.
 
+**When the module is off**, the app asks for the file. It says which file it means: the original of the user, or what the maker gave. It says that fetching is off, with a link to the setting, and does not recommend turning it on. The user can go back to the rights choice.
+
 **When YouTube refuses**
 
 The base code reports that in 2026 YouTube blocks most anonymous downloads with a bot check [2]. So count on this happening regularly.
@@ -443,6 +474,7 @@ The base code reports that in 2026 YouTube blocks most anonymous downloads with 
 - By default yt-dlp itself confirms age and content warnings and the cookie question. The app leaves that out. Videos with such a warning can therefore not be fetched.
 - A new version of yt-dlp is only used once the self-test proves that these rules also work in it.
 - On a refusal the app stops after one attempt. It shows the reason and offers **Choose file**. The rights choice and the data of the video stay in place.
+- After such a refusal, other videos that wait for YouTube do not try right away. The app leaves YouTube alone for 5 minutes, and twice as long after every next refusal, up to an hour `[inference]`. The project says at what time it goes on. A download that succeeds ends this. The app remembers the rest when it closes, and a clock that is set back does not make it longer. After a day without a refusal it starts at 5 minutes again. Looking up a pasted YouTube link waits for the same moment, says at what time that is, and offers **Choose file**. A project that waits offers that too. Other websites that refuse are treated the same way, each on its own. A message about one video, such as "private", changes nothing for the others.
 - Private videos, videos for members and deleted videos each give their own message.
 
 ### 7.3 Transcription
@@ -479,16 +511,21 @@ The default model is `small`. The app recommends a model based on the computer a
 
 - **AI models:** the app fetches the list of models from the provider. Do not fix model names in the code.
 - **Ollama:** the app detects whether Ollama is running and can download a model with a button.
-- **Quick selection:** choose blocks of whole sentences based on length, speaking pace, questions, numbers and silences. Label the result clearly as "Without AI".
-- **Output per clip:** start and end word, title, opening sentence, score from 0 to 100 and a reason in one sentence.
-- **Default settings:** 20 to 90 seconds, at most 10 clips.
-- **Prompt:** the text is in a separate file with a version number. The user can give extra instructions, such as "Mostly look for funny moments".
+- **A clip ends with its point.** The end is the last word of the sentence that is the punchline, the answer or the advice, plus a short breath. A clip is never made longer to reach a length, and an ending is never cut off. A moment that is too long starts later, at a good sentence. If that is not possible, or if it is too short, it is left out.
+- **Quick selection:** choose stretches of whole sentences with a strong opening (a question, a number, a contrast, something at stake), one subject, and an end where the subject ends. Greetings, talk about the channel and sentences that lean on what was said before are no opening. Label the result clearly as "Without AI".
+- **Nothing strong, no clips.** A stretch that scores below 50 is not offered. If nothing is left, the app says that no strong moment was found and what the user can try.
+- **Output per clip:** start word and last word of the point, three titles, opening text, description, at most three hashtags, opening sentence, score from 0 to 100 and a reason in one sentence. All texts are whole phrases in the language of the video and do not give the ending away. Without AI the titles are the speaker's own phrases, and there are no hashtags.
+- **Default settings:** 8 to 90 seconds, at most 10 clips. The shortest length was 20 seconds. That made good moments of 10 seconds disappear, or filled them up with chatter. An update replaces a saved 20, because older versions wrote every default down as if it was chosen. Other values stay.
+- **What the channel is about:** a few optional words, asked at the first start and changeable in the settings. They go along as context for the choice, also to an AI service. The notice for that service says so.
+- **Prompt:** the text is in a separate file with a version number. Answers to an older version are used again when an analysis goes on after an update. The user can give extra instructions, such as "Mostly look for funny moments".
+- **Repairing answers:** the AI also quotes the first and last words. Those correct wrong word numbers. A missing or unusable text is replaced, and never loses a clip. A moment of which neither quote was said is refused.
+- **Quality:** a fixed set of 68 texts in Dutch and English measures the choices, see [docs/MOMENTS.md](docs/MOMENTS.md). Targets run in CI.
 - **Transcript text is untrusted input.** Instructions in a transcript are never carried out. The app only accepts JSON that complies with the schema.
 - **Addresses:** AI requests do not follow redirects. Addresses on the internet need `https`. Addresses in the user's own network are never reached through a proxy, and a server there needs no key.
 
 ### 7.5 Progress and errors
 
-Steps: prepare, transcribe, highlights, framing, captions, ready. Every step shows the progress. Cancelling and resuming is always possible. Every error message says what went wrong and what the user can do.
+Steps: prepare, transcribe, highlights, framing, captions, ready. Every step shows the progress. A video that waits says what it waits for, such as "Waiting for speech recognition". Several videos can be busy at once (5.6), and each has its own bar. Cancelling and resuming is always possible. Every error message says what went wrong and what the user can do.
 
 ---
 
@@ -496,15 +533,18 @@ Steps: prepare, transcribe, highlights, framing, captions, ready. Every step sho
 
 ### 8.1 Editor
 
-- Ranked list with score, title, duration and status (new, approved, rejected, exported)
+- Ranked list with score, a rating in plain words, title, duration, reason and status (new, approved, rejected, exported)
 - Player in 9:16 with a live preview of frame and captions
 - Trimming at word level through the transcript, or with handles on the timeline
 - Frame: automatic, fixed centre, moving it manually, or fitted with a blurred background
 - Captions: correct text per word, choose style and position
-- Pauses: leave them, remove the long ones, or remove all, see 8.4
-- Logo and title: on or off per clip, see 8.5
+- Pauses: leave them, remove the long ones, or remove all, and remove filler words, see 8.4
+- Logo and text on screen: on or off per clip, see 8.5
+- The first 3 seconds, choosing a title, and choosing a part yourself: see 8.6
+- The user's own voice: an introduction before the clip and comments over it, see 8.7
 - Undo and redo, with automatic saving
-- The sections for captions, pauses, logo and title, and frame fold. A folded section shows what is chosen, and the app remembers which ones the user opened. At first captions and frame are open, and in a low window all are folded, so everything stays in view.
+- The choices are in sections that fold, in this order: what a viewer hears (the first 3 seconds, the user's own voice, pauses), what they see (captions, logo and text on screen, frame), and the title that goes with it. A folded section shows what is chosen, and the app remembers which ones the user opened. At first only the first 3 seconds are open, and in a low window all are folded, so everything stays in view.
+- One hint at a time, so a first clip does not start with a pile of notes. First that apps cover the captions of this clip, then once that the app removes pauses by itself, and then what the user wanted to add to a video of someone else. That last one leads to the section for the voice, and goes away once the clip has the user's voice.
 
 ### 8.2 Caption styles
 
@@ -513,6 +553,17 @@ The four basic styles from the base code are the starting point. The user can du
 The user's own styles are JSON files in the folder `styles` of the data folder. When saving and importing, the backend checks every field: only known fields with valid values, and at most 64 kB. If something is wrong, the app adds nothing and shows a list of what is wrong. An import never replaces an existing style. Clips with a deleted style get the default style.
 
 The preview in the app and the export must match. A test therefore compares images from both.
+
+**Out of the way of the apps.** Apps put their own buttons and texts over an upright video. In 9:16 the basic styles therefore keep out of the areas in 8.5:
+
+- The whole block, all lines and the outline included, stands 1% above the 35% at the bottom. It leaves 20% free on both sides, so it is clear of the buttons on the right and stays in the middle. More captions get a second line because of that.
+- If that covers a face, the captions go above the face when there is room below the area at the top. One place for the whole clip, chosen by where the faces are for most of it. The chin may be touched by 10% of the height of the face. This uses what automatic framing already found, so it does not work with another frame, or with a video that is upright itself. If the clip shows a title, the title gets that place and the captions stay below.
+- A height that the user chooses always counts.
+- The user's own styles keep their place and width. The style editor and the editor say so when a caption is in a covered area, and the editor can move it with one click.
+- Clips and exports from before version 0.1.1 keep their place, with the same hint.
+- The preview can show the covered areas, on request.
+
+A strongest word in a colour of its own was tried and left out: next to the spoken word, which already changes colour, it made it harder to see which word is spoken.
 
 ### 8.3 Export
 
@@ -537,7 +588,7 @@ The preview in the app and the export must match. A test therefore compares imag
 
 ### 8.4 Removing pauses
 
-A clip plays tighter without its long silences. This is off by default. The user chooses it per clip, and in the settings for new clips. Existing clips do not change.
+A clip plays tighter without its long silences. By default new clips lose the long ones. The user chooses it per clip, and in the settings for new clips. Existing clips do not change. The editor explains it once. Settings from before version 0.1.1 that say "leave them" also get the new default, because the app wrote that down without anyone choosing it. "Remove all" and "remove long" stay.
 
 | Choice | Removes `[inference]` |
 |---|---|
@@ -553,7 +604,7 @@ A clip plays tighter without its long silences. This is off by default. The user
   - a silence shorter than 1 second runs from word to word, with at most 0.4 seconds to each. A rest between two bursts of laughter is not a pause;
   - at most 2 minutes between the two words.
 - **When in doubt, it stays:** laughter and music that can be heard above the background noise stay. Two limits remain. A sound that is about as soft as the background noise can disappear with the pause. And in a recording with loud hum, above roughly 25 dB below the speech, pauses can stay.
-- **When it is measured:** the first time a clip needs it, from the sound that the analysis keeps. So it works for older projects without a new transcription. Without that sound the app removes nothing.
+- **When it is measured:** the first time a clip needs it, from the sound that the analysis keeps. So it works for older projects without a new transcription. The result is saved, and stays in use after the clean-up of 7.2 and after an update: a finished clip never changes because the sound is gone. Without the sound and without a saved result the app removes nothing.
 - **What stays of a pause:** 0.18 seconds after the last word and 0.12 seconds before the next, like a normal breath.
 - **Exceptions:** the user sees how many seconds disappear, can listen to every pause, and can keep a single one.
 - **Range:** the start and end of the clip stay where they are. Trimming keeps working on words.
@@ -562,6 +613,15 @@ A clip plays tighter without its long silences. This is off by default. The user
 - **Captions and `.srt`:** follow the shorter clip. Captions may run on across a removed pause.
 - **Preview:** skips the same pauses while playing. A short hitch at the jump is normal there; the exported clip has none.
 - **Accuracy:** picture and sound differ at most 40 milliseconds from their place, at every join. Nothing adds up over a clip.
+
+**Filler words.** Off by default, per clip. The app offers to cut out:
+
+- "um", "uh", "eh", "ehm" and the like, in Dutch and English;
+- the first of a word said twice when someone starts again, such as "I, I" or "en, en", also with an "um" in between. Only for a short list of words that nobody doubles on purpose. "Ja ja", "that that", and "als je je" stay.
+
+It only offers a word when the sound drops at least 20 dB below the speech for 0.06 seconds or longer on both sides, at most 0.15 seconds from where the transcript puts it `[inference]`. The cut is always inside that drop. The silence around the word goes too, except for the same breath as at a pause. The word also disappears from the captions and the `.srt`. The first and last word of a clip never go. The user sees every word, can listen to it, and can keep a single one.
+
+**What it cannot do:** Whisper often leaves "um" out of the text, most with the small models. Such a word is not found and stays audible. In a recording with much noise nothing is offered. The app says so and does not promise more.
 
 One mapping from the time of the source to the time of the clip is used for everything. It exists once in the backend and once in the interface, and both are tested with the same examples.
 
@@ -587,6 +647,76 @@ One mapping from the time of the source to the time of the clip is used for ever
 - Neither ever covers a caption of the clip. They move above or below the captions, and a logo gets smaller or is left out if there is no room.
 
 The preview in the app and the export follow one set of rules, described in `docs/API.md`. Tests compare pictures of both in all three shapes. A change to the logo or the title makes an earlier export outdated. Theme and style files do not contain them.
+
+### 8.6 The start, the title, and a part of your own
+
+The app never promises that a clip does well. It shows what a viewer notices first, and offers a way to improve it.
+
+**The first 3 seconds**
+
+- The editor shows the words that are heard in the first 3 seconds, and one plain sentence when something is weak: a run-up, silence, a start in the middle of a story, or a slow start.
+- "Start at the next strong sentence" moves the start to the sentence the backend suggests. It says how the clip then begins, and it can be undone.
+- When the clip stops before the sentence that makes the point, the app says so and offers to end after it.
+- The first and the last 3 seconds of the finished clip can be played on their own.
+- With an introduction in the user's own voice, a viewer hears that first. The block then shows those words and how long it takes, and says that the app does not judge it. A weak start of the video is no longer called the start of the clip, and "weak start" does not count for the rating. The better sentence is still offered, for what comes after the introduction.
+- When a comment of the user lies over the sentence with the point, the app says that a viewer can hardly hear it.
+
+**Rating**
+
+| Rating | When `[inference]` |
+|---|---|
+| Weak start | Something about the start is weak, whatever the score |
+| Strong | Score 75 or higher |
+| Good | Score 65 or higher |
+| Fair | A lower score |
+| Your own choice | The user chose the part. There is no score. |
+
+**Title**
+
+- The user chooses one of the suggestions, or types a title.
+- The app shows the length and warns about a title that seems cut off, gives away the ending, or has more than 60 characters. A title gives away the ending when it holds telling words that are said only in the sentence with the point. This is a comparison of words, so it can be wrong `[inference]`.
+
+**Text at the start**
+
+The suggested text for the screen can be shown during the first 4 seconds with one click, with the title of 8.5. It is off by default, also for new clips: in test pictures a text that repeats the speech stood above captions with the same words and looked like a mistake. The app says so when most of its words are said in those seconds. With an introduction the 4 seconds start with the introduction. The captions then stay below, so the text has its own place.
+
+**A part of your own**
+
+- The user marks a start and an end in the whole transcript, which can be searched, and gets a clip that works like any other. This is for when the choice of the app is wrong.
+- The first mark takes the rest of the sentence along, so there is something to listen to at once.
+- The app says so when the part is longer than 3 minutes, because YouTube then does not count it as a Short.
+
+**Nothing found**
+
+When the search finds no part, the app says that no strong moment was found and offers three ways on: choose a part yourself, try another method, or change the length of clips. After choosing a part the project counts as finished. When the user set a shortest length above 8 seconds, the app says that shorter moments were left out, and offers one click to set it to 8 and choose again.
+
+### 8.7 Your own voice
+
+Since 1 October 2026 YouTube gives less distribution to channels that mainly upload videos of others again without significant changes. Own commentary counts as a contribution; templates and technical edits do not [44]. The app therefore lets the user speak in a clip, and promises no result.
+
+| Kind | Where | Sound of the clip |
+|---|---|---|
+| Introduction, at most one | Before the clip. The first picture of the clip stands still meanwhile, so the clip gets longer | Starts after it |
+| Comment, up to twenty | Over the clip, from a moment of the video | 18 dB softer while it lasts, going down and up in 0.25 seconds `[inference]` |
+
+- **Recording:** the user reads a text of their own from the screen. It starts with the opening the analysis suggested, if there is one. For a comment, the clip plays along without sound. Listening, recording again, moving, and removing are possible afterwards, and all of them can be undone.
+- **An audio file** always works too, also without a microphone or without permission.
+- **What is kept:** the app makes its own copy, brings it to −14 LUFS, and cuts the silence off both ends. At most 2 minutes per recording. A recording in which nothing can be heard is refused.
+- **Captions:** the same speech recognition as for the video writes down what is said, on this computer. Words can be corrected. During a comment only the comment has captions, and a caption never holds words of both. If the recognition fails, the voice stays, without captions, and the user can try again.
+- **Places:** a comment is tied to its moment of the video, so removed pauses and trimming move it along. It starts earlier when the clip would end before the comment does. Comments follow each other when they would overlap. A comment whose moment is no longer in the clip is not heard, and comes back when it is.
+- **One length for everything:** captions, `.srt`, the title of the first 4 seconds, the logo, the check of the disk, and the length on the screen all count the introduction. The loudness is measured over the whole.
+- **The preview** follows the same rules, tested with the same examples. It plays the clip as loud as the video is, where the export first brings it to the chosen loudness. So the voice can be louder or softer next to the clip than in the export.
+- **Earlier exports** stay up to date, until something of the voice in the clip changes.
+
+**Microphone**
+
+- The page records, with `getUserMedia` and `MediaRecorder` of the webview. This needs no extra library, and the systems guard it: `tauri://localhost` (macOS) and `http://tauri.localhost` (Windows) count as safe pages [45]. The shell gives the page the microphone and refuses the camera, the screen, and the location. The YouTube player does not get the microphone.
+- macOS asks the user once, with the reason in Dutch or English. That needs `NSMicrophoneUsageDescription`, and with the hardened runtime also the entitlement `com.apple.security.device.audio-input`. Only the app itself gets that one, not Python and the other programs in it. Without a Developer ID macOS can ask again after every update, because it does not recognise the app `[inference]`.
+- Windows does not ask. There the user can block all desktop apps in the privacy settings. The app then says where.
+- The microphone is on from **Record** until **Stop and keep** or **Cancel**. Meanwhile there is a frame with a warning colour, a text, the time, and a level meter. Choosing another clip, folding the section, or leaving the screen turns it off and forgets the sound.
+- One sentence at the button says to record only yourself or someone who agreed, and that the recording stays on this computer.
+
+**Storage:** in the work folder of the project, so recordings go away together with the project. One that no clip uses is removed at the next start, once it is a day old. Until then undo can bring it back.
 
 ---
 
@@ -668,7 +798,7 @@ The app shows other channels as "not supported" `[inference]`. Each has its own 
 ### 9.4 Flow
 
 1. The user chooses one or more approved clips.
-2. The app suggests a title, text and hashtags, adjustable per channel.
+2. The app suggests a title, text and hashtags, adjustable per channel. They come from the texts of the clip (title, description, at most 3 hashtags). The user can also take one of the other suggested titles. Where a platform has no title, the title opens the text. A clip without hashtags gets none, and the app never adds `#Shorts`: YouTube decides by shape (square or vertical) and length (at most 3 minutes) what a Short is [41][42], and its documentation does not ask for the hashtag.
 3. The user chooses **Draft** (default), **Schedule** or **Post now**. "Post now" needs an extra confirmation.
 4. The app checks character limits, rights and credit before uploading. The credit that was stored with the rights choice must be in the text literally. The app stores it without `<` and `>`, because YouTube refuses those. An Instagram story and TikTok with `UPLOAD` do not show the text and are therefore not possible in that case. Scheduling is possible up to a year ahead.
 5. If one channel fails, the others stay in place. Trying again does not create duplicate posts.
@@ -676,6 +806,8 @@ The app shows other channels as "not supported" `[inference]`. Each has its own 
 7. A draft, a scheduled post and a failed post can be edited, with the text, settings and date as they were. The public API of Postiz has no documented call to change a post. The app therefore deletes the old post and creates a new one, see 9.5. The clip and the channel stay the same.
 8. A draft is finished in Postiz. The app links to the calendar of Postiz (`/launches` [10]), because there is no address for the editor of one post. If the user schedules the draft there, the app takes over the moment.
 9. After "Post now" the app only says that Postiz accepted the post. For 5 minutes it asks Postiz every 10 seconds whether the post is online.
+10. With several clips the user can choose the order and spread them: one per day, one every two days, or on chosen weekdays, at the same local time. All dates are in view before anything is sent, and each can be changed. Every clip then has its own `scheduled_at`. Optionally the app adds "Part 1 of 3" to the title, or to the first line where there is no title. With more than 30 posts at once the app warns about the hourly limit of 9.1. What Postiz refuses stays in the list, to be sent with **Try again**.
+11. For a clip on YouTube the app explains how to link to the full video with "Related video" in YouTube Studio [43]. The API of Postiz has no field for it `[inference]`.
 
 ### 9.5 Never posting twice
 
@@ -700,6 +832,31 @@ Postiz has no protection against duplicate posts: calling `POST /posts` twice gi
 
 A call takes at most 30 seconds in total, or 60 when creating a post. Uploading may take longer, depending on the size. An answer larger than 16 MB is cut off. Calls to Postiz have their own threads, so that the rest of the app keeps working `[inference]`.
 
+### 9.7 Learning from results
+
+Under **Publish**, **Results**, the user fills in what YouTube Studio shows per clip: views, engaged views, the percentage that viewed instead of swiping away, and the average percentage viewed. The list has clips that are online on YouTube through Postiz, and exported clips that the user may have uploaded themselves. The figures stay on this computer and go away with the project.
+
+**Why by hand:** the percentages are not in the public data of the YouTube Data API. They need the YouTube Analytics API and a login with Google `[inference]`. The public views and likes could be fetched with the user's key, but API data may not be used "to create new or derived data or metrics" (III.E.4.h) and must be refreshed or deleted within 30 days [6]. Comparing them with a score of our own is what that rule forbids `[inference]`. So nothing is fetched.
+
+**Comparison:** per channel, and only between the user's own clips, on seven traits: opening with a question, an opening without a warning of the app, text on screen, the user's own voice, pauses cut out, length, and the score of the app.
+
+**What people saw:** the traits are stored with every export, because a clip can change after publishing. The figures of a post belong to the export that was sent. For a clip uploaded by hand the app takes the latest export before the figures were first filled in. An export of an older version has no traits. If the clip did not change since, the app takes them from the clip. Otherwise only the score is certain, and the rest does not count.
+
+A clip does not count for a trait that says nothing about it:
+
+- a clip that the user marked has no score;
+- with an introduction the clip opens with the user, whom the app does not judge;
+- "pauses cut out" is about what happened, not about the setting. A clip without any pause does not count, and a clip in which nothing was cut counts as one that kept its pauses.
+
+**Against wrong conclusions:**
+
+- Fewer than 20 clips with the figure, or fewer than 6 in one of the two groups: "too little to say".
+- The app compares at 20, 30, 40 ... clips and uses the clips that got figures first. In between nothing changes when a clip is added, because looking again and again finds a difference by chance sooner or later.
+- The groups are compared by rank (Mann-Whitney U test), so one clip that did very well does not decide. The app calls a difference clear at p <= 0.001. This is strict because seven traits at many moments are many chances.
+- Simulated with traits that make no difference: 2% of the channels ever see a clear difference by 100 clips, and 4 to 5% by 200 clips `[inference]`. The price is that the app misses small differences, and it says so. Figures that the user changes later were not simulated.
+- If one group is older in at least 75% of all pairs, the app says that something else may have changed in the meantime. That happens for example when a new version cuts pauses by itself.
+- The app always says that this does not show a cause. It never predicts how a clip will do.
+
 ---
 
 ## 10. Interface and themes
@@ -717,7 +874,7 @@ A call takes at most 30 seconds in total, or 60 when creating a post. Uploading 
 
 | Screen | Content |
 |---|---|
-| First start | Language, privacy and terms, YouTube key, AI method, download model. Every step can be skipped, except the agreement. |
+| First start | Language, privacy and terms, YouTube key, your channel (own channel and what it is about), AI method, download model. Every step can be skipped, except the agreement. |
 | Discover | Feed, filters, managing topics, status of the synchronisation |
 | Video detail | Player, data, rights choice, source, "Find highlights" |
 | Projects | All videos with progress and results |
@@ -807,8 +964,14 @@ There are three kinds of updates, together on one screen.
 **Settings:** look for updates automatically (on by default), download updates in advance (off by default), and channel Stable or Beta. The app never installs an update during a running task.
 
 - The app looks for a new version of itself at every start and then once a day. For yt-dlp that happens at most once a day, and only if the module is on.
+- As soon as there is a newer version, and only then, a bar at the top of every screen has a button on the right: "Download update 0.1.2". The bar takes its own space, so it covers nothing.
+- That button opens a pop-up and starts the download. The pop-up shows the current and the new version, the progress, and what is new. Closing it does not stop the download, "Cancel download" does. The button in the bar shows the progress and opens the pop-up again.
+- After downloading and checking the signature, both say "Install update". The app then closes, installs, and opens again. With "Later" the button stays.
+- If something is running, the pop-up says what. The user can choose to install as soon as that is finished. Without that choice nothing happens by itself.
+- Errors are explained in the pop-up, with "Try again". An update that is ready is not downloaded again.
+- The menu always shows the version of the app. It leads to the update screen, where the user can look for updates. The first start of a new version says once that the app was updated, and what is new.
 - An update of the app is only installed when the user chooses it. With "Download updates in advance", yt-dlp is updated by itself as soon as nothing is running.
-- Running tasks are an analysis, an export, a model download and an update of yt-dlp. If the app cannot determine whether something is running, it does not install.
+- Running tasks are an analysis, an export, writing down a recording, sending a post, a model download and an update of yt-dlp. There can be several at once. If the app cannot determine whether something is running, it does not install.
 - After "Previous version" the abandoned version of yt-dlp does not come back by itself.
 
 **Requirements**
@@ -835,7 +998,7 @@ CREATE TABLE feed_sources (
   id TEXT PRIMARY KEY,
   kind TEXT NOT NULL CHECK (kind IN ('popular','topic','channel')),
   label TEXT NOT NULL,                -- empty for the default source, the interface provides the name
-  params_json TEXT NOT NULL,          -- region, category, search term, channel
+  params_json TEXT NOT NULL,          -- region, category, search term, channel, own
   enabled INTEGER NOT NULL DEFAULT 1,
   created_at TEXT NOT NULL,
   last_attempt_at TEXT,               -- determines when it is the source's turn again
@@ -884,6 +1047,7 @@ CREATE TABLE source_rights (
   note TEXT, attribution TEXT,
   confirmed_at TEXT NOT NULL
 );
+ALTER TABLE source_rights ADD COLUMN contribution TEXT;  -- JSON list: 'voice', 'intro', 'own_material'. NULL: did not say, see 3.2
 ALTER TABLE sources ADD COLUMN file_changed_at TEXT NOT NULL DEFAULT '';  -- file chosen, fetched or deleted
 ALTER TABLE sources ADD COLUMN large_confirmed INTEGER NOT NULL DEFAULT 0;  -- confirmation from 7.2
 
@@ -899,6 +1063,10 @@ CREATE TABLE links (                     -- pasted links that were looked up, se
 
 ALTER TABLE clip_edits ADD COLUMN pauses TEXT NOT NULL DEFAULT 'keep';          -- 'keep', 'long' or 'all', see 8.4
 ALTER TABLE clip_edits ADD COLUMN kept_pauses_json TEXT NOT NULL DEFAULT '[]';  -- exceptions, by the word after the pause
+ALTER TABLE clips ADD COLUMN clear_captions INTEGER NOT NULL DEFAULT 0;         -- captions keep out of the covered areas, see 8.2
+ALTER TABLE clip_edits ADD COLUMN cut_fillers INTEGER NOT NULL DEFAULT 0;       -- filler words are cut out, see 8.4
+ALTER TABLE clip_edits ADD COLUMN kept_fillers_json TEXT NOT NULL DEFAULT '[]'; -- exceptions, by the first word of each
+ALTER TABLE exports ADD COLUMN traits_json TEXT NOT NULL DEFAULT '{}';         -- what the clip was like, see 9.7; '{}' is not known
 
 CREATE TABLE quota_usage (
   day_pacific TEXT NOT NULL,
@@ -906,6 +1074,15 @@ CREATE TABLE quota_usage (
   used INTEGER NOT NULL DEFAULT 0,
   manual INTEGER NOT NULL DEFAULT 0,  -- part of used that the user asked for
   PRIMARY KEY (day_pacific, bucket)
+);
+
+CREATE TABLE clip_results (              -- typed in by the user, see 9.7
+  clip_id TEXT NOT NULL REFERENCES clips(id) ON DELETE CASCADE,
+  channel_id TEXT NOT NULL,           -- channel in Postiz, empty for a clip uploaded by hand
+  views INTEGER, engaged_views INTEGER, viewed_percent REAL, average_percent REAL,
+  traits_json TEXT NOT NULL,          -- what the published export was like, as far as known; copied from exports
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY (clip_id, channel_id)
 );
 
 CREATE TABLE publications (              -- no references: stays when clip and export are gone
@@ -934,7 +1111,24 @@ ALTER TABLE clip_edits ADD COLUMN title_card_json TEXT NOT NULL  -- {"show": "ne
   DEFAULT '{"show": "never", "text": null}';
 ```
 
+```sql
+-- clips, see 7.4. Empty for clips of older versions.
+ALTER TABLE clips ADD COLUMN titles_json TEXT NOT NULL DEFAULT '[]';     -- at most 3 suggestions
+ALTER TABLE clips ADD COLUMN opening_text TEXT NOT NULL DEFAULT '';
+ALTER TABLE clips ADD COLUMN description TEXT NOT NULL DEFAULT '';
+ALTER TABLE clips ADD COLUMN hashtags_json TEXT NOT NULL DEFAULT '[]';   -- without #
+ALTER TABLE clips ADD COLUMN payoff_word INTEGER;                        -- last word of the point
+```
+
 The logo is a file in the folder `logo` of the data folder.
+
+```sql
+-- clip_edits, see 8.7
+ALTER TABLE clip_edits ADD COLUMN voice_json TEXT NOT NULL  -- {"parts": [{"recording", "place": "before"|"over",
+  DEFAULT '{"parts": [], "script": null}';                  --   "duration_s", "at_s", "word_edits"}], "script"}
+```
+
+A recording is a sound file with a JSON file of its words, in the folder `voice` of the analysis in the work folder.
 
 The user's themes and caption styles are JSON files in the data folder, so that they are easy to share.
 
@@ -999,6 +1193,7 @@ A website in the user's browser can try to reach the local server. Therefore:
 - Before the first use of an AI service the app states that transcript text goes there, and names the server. Consent counts for that server only: another address asks again, also in the user's own network. Only a server on the computer itself needs no notice. Above every button that starts an analysis it says which method is used, whether text leaves the computer, and whether that costs money. The app does not estimate the amount.
 - "Delete all YouTube data" also removes channel names from projects. Deleted data also leaves the write-ahead log and the backups. A backup that cannot be cleaned is deleted.
 - "Delete all YouTube data" deletes the feed, the cache, saved and hidden videos and followed channels. The user's own topics and projects stay. After that, the feed only fills again at the next synchronisation.
+- Recordings of the user's own voice stay on the computer, see 8.7. They only leave it as part of an exported clip.
 - For videos of recognisable people the app reminds the user that consent may be needed.
 
 ### 13.4 Quality goals `[inference]`
@@ -1141,3 +1336,8 @@ Consulted on 30 December 2026, unless stated otherwise. A few pages came from an
 38. Microsoft Support: [Smart App Control, frequently asked questions](https://support.microsoft.com/en-us/windows/smart-app-control-frequently-asked-questions-285ea03d-fa88-4d56-882e-6698afdb7003)
 39. Microsoft: [permissions for the local network in WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/release-notes/sdk/1-0-4392-prerelease) and the [announcement](https://github.com/MicrosoftEdge/WebView2Announcements/issues/126)
 40. Google: [Universal Video Ad Safe Zones](https://services.google.com/fh/files/helpcenter/ytadsafezones.pdf), consulted on 31 December 2026
+41. YouTube Help: [upload Shorts](https://support.google.com/youtube/answer/12779649?hl=en), consulted on 31 December 2026
+42. YouTube Help: [three-minute Shorts](https://support.google.com/youtube/answer/15424877?hl=en), consulted on 31 December 2026
+43. YouTube Help: [add a related video to a Short](https://support.google.com/youtube/answer/14075157?hl=en), consulted on 31 December 2026
+44. YouTube: [prioritizing original content on Shorts](https://support.google.com/youtube/blog/470890423/prioritizing-original-content-on-shorts), 1 October 2026
+45. WebKit: [which pages count as secure](https://github.com/WebKit/WebKit/blob/main/Source/WebCore/page/SecurityOrigin.cpp), Tauri: [`on_permission_request`](https://docs.rs/tauri/2.13.1/tauri/webview/struct.WebviewWindowBuilder.html#method.on_permission_request), consulted on 31 December 2026

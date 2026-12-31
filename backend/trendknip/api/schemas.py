@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from ..db import models, rights_store, store
 from ..jobs.exports import ExportTask, is_current
-from ..pipeline import editing
+from ..pipeline import editing, openings
 from ..pipeline.pauses import timeline_of
 
 
@@ -137,6 +137,16 @@ class PauseOut(BaseModel):
     long: bool
 
 
+class FillerOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    word: int
+    last_word: int
+    text: str
+    start_s: float
+    end_s: float
+
+
 class FramingModel(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -150,6 +160,34 @@ class TitleCardModel(BaseModel):
 
     show: models.TitleShow
     text: str | None = Field(default=None, max_length=300)
+
+
+class OpeningOut(BaseModel):
+    """How the clip opens where it starts now, see ``pipeline/openings.py``."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    text: str
+    warnings: list[openings.Warning]
+    better_start_word: int | None
+
+
+class VoicePartModel(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    recording: str = Field(max_length=32)
+    place: models.VoicePlace
+    #: Always that of the recording, whatever a client sends.
+    duration_s: float = 0
+    at_s: float = Field(default=0, ge=0)
+    word_edits: dict[int, Annotated[str, Field(max_length=200)]] = {}
+
+
+class VoiceModel(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    parts: list[VoicePartModel] = Field(max_length=20)
+    script: str | None = Field(default=None, max_length=2000)
 
 
 class ClipOut(BaseModel):
@@ -173,9 +211,19 @@ class ClipOut(BaseModel):
     framing: FramingModel
     logo: bool | None
     title_card: TitleCardModel
+    voice: VoiceModel
     word_edits: dict[int, str]
     pauses: models.PauseMode
     kept_pauses: list[int]
+    titles: list[str]
+    opening_text: str
+    description: str
+    hashtags: list[str]
+    opening: OpeningOut
+    payoff_word: int | None
+    cut_fillers: bool
+    kept_fillers: list[int]
+    clear_captions: bool
     exports: list[ExportOut]
 
     @classmethod
@@ -203,14 +251,33 @@ class ClipOut(BaseModel):
             framing=FramingModel.model_validate(edit.framing),
             logo=edit.logo,
             title_card=TitleCardModel.model_validate(edit.title_card),
+            voice=VoiceModel.model_validate(edit.voice),
             word_edits=edit.word_edits,
             pauses=edit.pauses,
             kept_pauses=edit.kept_pauses,
+            titles=clip.titles,
+            opening_text=clip.opening_text,
+            description=clip.description,
+            hashtags=clip.hashtags,
+            opening=OpeningOut.model_validate(openings.of_clip(clip)),
+            payoff_word=clip.payoff_word,
+            cut_fillers=edit.cut_fillers,
+            kept_fillers=edit.kept_fillers,
+            clear_captions=clip.clear_captions,
             exports=[
                 ExportOut.of(export, is_current=is_current(export, clip, edit))
                 for export in exports
             ],
         )
+
+
+class WordRangeIn(BaseModel):
+    """The first and the last word, both included."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    start_word: int = Field(ge=0)
+    end_word: int = Field(ge=0)
 
 
 class ClipPatchIn(BaseModel):
@@ -232,9 +299,13 @@ class ClipPatchIn(BaseModel):
     framing: FramingModel | None = None
     logo: bool | None = None
     title_card: TitleCardModel | None = None
+    voice: VoiceModel | None = None
     word_edits: dict[int, Annotated[str, Field(max_length=200)]] | None = None
     pauses: models.PauseMode | None = None
     kept_pauses: list[int] | None = None
+    cut_fillers: bool | None = None
+    kept_fillers: list[int] | None = None
+    clear_captions: bool | None = None
 
 
 class StorageOut(BaseModel):

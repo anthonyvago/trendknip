@@ -65,12 +65,17 @@ FILES = {
 
 #: The texts on the screen, from frontend/src/i18n/en.
 INSTALLED = "Installed version: {version}"
-CHECK = "Check now"
-CURRENT = "You have the latest version."
+CHECK = "Look for updates"
+CURRENT = "You have the newest version"
 AVAILABLE = "Version {version} is available"
-DOWNLOAD = "Download update"
-BAD_SIGNATURE = "The update was not installed because its signature is not valid."
-INSTALL = "Install and restart"
+#: The button in the corner of the window. It opens the pop-up with the other buttons.
+DOWNLOAD = "Download update {version}"
+BAD_SIGNATURE = "The update was damaged or could not be trusted, so it was not installed."
+CLOSE = "Close"
+READY = "Version {version} is ready to install."
+INSTALL = "Install update"
+UPDATED = "TrendKnip has been updated to {version}"
+CONTINUE = "Continue"
 
 SETTINGS: dict[str, dict[str, object]] = {
     "general": {
@@ -146,6 +151,24 @@ class Window:
         return Boolean(button);
     })()"""
 
+    RECORDING = """({
+        secure: isSecureContext,
+        devices: Boolean(navigator.mediaDevices?.getUserMedia),
+        kinds: ['audio/webm;codecs=opus', 'audio/mp4'].filter(
+            (kind) => window.MediaRecorder?.isTypeSupported(kind)).join(' '),
+    })"""
+    ASK = """(() => {
+        window.asked = 'waiting';
+        navigator.mediaDevices.getUserMedia({ DEVICE: true }).then(
+            (stream) => {
+                stream.getTracks().forEach((track) => track.stop());
+                window.asked = 'on';
+            },
+            (error) => (window.asked = error.name));
+        return true;
+    })()"""
+    ANSWER = "window.asked"
+
     def _ask(self, script: str) -> Any:
         """Return the result, or None if the page was loading or closing and lost the question."""
         # A new name each time, or the answer to an older question could be taken for this one.
@@ -175,6 +198,36 @@ class Window:
 
         check(wait_until(answered, SCREEN_TIMEOUT_S), "The window does not answer.")
         return found[0]
+
+    def check_microphone(self) -> None:
+        """Can the page of the installed app record, and nothing more than that?
+
+        The computers of GitHub have no microphone, so the answer has to be that there is
+        none, and not that the app may not use one.
+        """
+        found = self._evaluate(self.RECORDING)
+        print(f"    Recording in this window: {found}", flush=True)
+        if sys.platform == "linux":
+            return  # the app is not made for it, and WebKitGTK often comes without
+        check(
+            found["secure"] and found["devices"] and found["kinds"],
+            f"The window cannot record: {found}",
+        )
+        if sys.platform == "darwin":
+            return  # macOS would put a question on the screen that nobody answers
+        microphone, camera = self._ask_for("audio"), self._ask_for("video")
+        # A computer that does have a microphone turns it on, and off again.
+        check(microphone in ("NotFoundError", "on"), f"The microphone: {microphone}")
+        check(camera != "on", "The page can use the camera.")
+
+    def _ask_for(self, device: str) -> str:
+        """The name of the error, or ``on``."""
+        self._evaluate(self.ASK.replace("DEVICE", device))
+        answered = wait_until(lambda: self._evaluate(self.ANSWER) != "waiting", SCREEN_TIMEOUT_S)
+        check(answered, f"No answer about {device}.")
+        answer = str(self._evaluate(self.ANSWER))
+        print(f"    Asking for {device}: {answer}", flush=True)
+        return answer
 
     def open_updates(self) -> None:
         self._evaluate(self.OPEN)
@@ -331,11 +384,15 @@ def test_update(app: InstalledApp, server: UpdateServer, old: str, new: str) -> 
     window.open_updates()
     expect_version(platform, window, old)
 
+    step("Looking for the microphone")
+    window.check_microphone()
+
     step("Offering a damaged update")
     window.click(CHECK)
     expect_text(window, AVAILABLE.format(version=new))
-    window.click(DOWNLOAD)
+    window.click(DOWNLOAD.format(version=new))
     expect_text(window, BAD_SIGNATURE)
+    window.click(CLOSE)
     expect_version(platform, window, old)
 
     # The version that refused has to go on working, also after a restart.
@@ -347,8 +404,8 @@ def test_update(app: InstalledApp, server: UpdateServer, old: str, new: str) -> 
     window.open_updates()
     window.click(CHECK)
     expect_text(window, AVAILABLE.format(version=new))
-    window.click(DOWNLOAD)
-    expect_text(window, INSTALL)
+    window.click(DOWNLOAD.format(version=new))
+    expect_text(window, READY.format(version=new))
     ready_before = app.ready_count()
     window.click(INSTALL)
 
@@ -356,6 +413,9 @@ def test_update(app: InstalledApp, server: UpdateServer, old: str, new: str) -> 
     app.wait_until_ready(ready_before, INSTALL_TIMEOUT_S)
     check(len(app.app_processes()) == 1, f"Running: {platform.processes()}")
     platform.verify()
+    if installed_version(platform):
+        expect_text(window, UPDATED.format(version=new))
+        window.click(CONTINUE)
     window.open_updates()
     expect_version(platform, window, new)
     window.click(CHECK)

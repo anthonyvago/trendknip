@@ -1,6 +1,6 @@
 # Privacybeleid van TrendKnip
 
-Versie van 30 december 2026. De [Engelse versie](PRIVACY.md) is de hoofdversie.
+Versie van 31 december 2026. De [Engelse versie](PRIVACY.md) is de hoofdversie.
 
 > Dit is geen juridisch advies. Een jurist heeft deze tekst niet gecontroleerd.
 
@@ -10,7 +10,7 @@ Versie van 30 december 2026. De [Engelse versie](PRIVACY.md) is de hoofdversie.
 - TrendKnip houdt niet bij wat je doet en verstuurt nooit vanzelf een foutrapport.
 - Ook de onderdelen van andere makers in de app sturen geen gebruiksgegevens. Zie [Onderdelen van andere makers](#onderdelen-van-andere-makers).
 - Je video's blijven op je computer, tot je een clip via Postiz verstuurt.
-- Kies je een AI-dienst, dan gaat de tekst van wat er wordt gezegd naar die dienst. Beeld en geluid gaan niet mee.
+- Kies je een AI-dienst, dan gaat de tekst van wat er wordt gezegd naar die dienst, met wat je invulde over je kanaal en je wensen. Beeld en geluid gaan niet mee.
 - De app zoekt gezichten om mensen in beeld te houden. Hij herkent niet wie iemand is.
 
 ## TrendKnip gebruikt YouTube
@@ -26,9 +26,11 @@ De app vraagt geen toegang tot je Google- of YouTube-account. Hij gebruikt allee
 | Kopieën van je video's | Clips maken | Tot je het project verwijdert. Heb je een clip geëxporteerd, dan verwijdert de app de kopie eerder: als je de video 14 dagen niet hebt gebruikt. De video kiezen of ophalen, een analyse en een export tellen als gebruik. Je kunt dit wijzigen bij **Instellingen**, **Importeren**. |
 | Transcript, clips, titels en posities van het kader | Bewerken | Tot je het project verwijdert |
 | Geëxporteerde clips | Voor jou | Tot je ze zelf verwijdert |
+| Opnamen van je eigen stem, en de tekst van wat je zegt | In een clip zetten, met ondertitels | Tot je het project verwijdert. Een opname die in geen enkele clip zit, verdwijnt bij de volgende start van de app, zodra die een dag oud is. |
 | Een kopie van je logo | In je clips zetten | Tot je het weghaalt of vervangt |
-| Je keuze per video: welk recht je hebt, je notitie en de bronvermelding | Terugzien waarom je de video mocht gebruiken | Tot je het project verwijdert |
+| Je keuze per video: welk recht je hebt, je notitie, de bronvermelding en wat je zelf toevoegt | Terugzien waarom je de video mocht gebruiken | Tot je het project verwijdert |
 | Berichten voor Postiz: tekst, kanaal, tijdstip, status en wat je zelf toevoegt aan materiaal van anderen | Kalender, en dubbele berichten voorkomen | Tot je het bericht verwijdert |
+| Cijfers uit YouTube Studio die je zelf invult, en hoe de clip was | Je eigen clips vergelijken | Tot je de velden leegmaakt of het project verwijdert |
 | Gegevens van YouTube over video's en kanalen | Ontdekken | Hooguit 30 dagen zonder vernieuwing, zie [hieronder](#gegevens-van-youtube) |
 | Links die je plakt, met titel, maker, lengte en licentie | Laten zien waar een link naartoe gaat, en er een project van maken | Een dag als je er geen project van maakt. Anders houdt het project de titel, link, je rechtenkeuze en de bronvermelding tot je het verwijdert, en de rest hooguit 30 dagen. Nooit in een reservekopie. |
 | Instellingen, thema's, spraakmodellen | De app laten werken | Tot je ze verwijdert |
@@ -59,7 +61,7 @@ Elke dienst waarmee de app verbinding maakt, ziet je IP-adres. In de tabel staat
 | **YouTube-speler** (Google, `youtube-nocookie.com`) | Als je de pagina van een video opent | Welke video je opent, je taal en dat je TrendKnip gebruikt. Speel je de video af, dan verzamelt YouTube ook gegevens over het kijken. YouTube kan advertenties tonen en gegevens in het venster opslaan, bijvoorbeeld met cookies. |
 | **YouTube, via yt-dlp** | Alleen als je **Video's ophalen met yt-dlp** aanzet. Als je een YouTube-link opzoekt die Ontdekken niet kent, en als je een recht hebt gekozen en op **Highlights zoeken** klikt | Welke video je opzoekt of ophaalt. Je sleutel en je Google-account gaan niet mee. |
 | **De website van een link die je plakt** | Alleen als je **Video's ophalen met yt-dlp** aanzet. Als je de link opzoekt, en als je een recht hebt gekozen en op **Highlights zoeken** klikt | Het adres dat je hebt geplakt en welke video je ophaalt. De app maakt zelf verbinding met die website en met de servers waar de video vandaan komt. Die kunnen van anderen zijn. De app stuurt geen cookies uit je browser en geen inloggegevens mee. De privacyregels van die website gelden. |
-| **AI-dienst**: [Anthropic](https://www.anthropic.com/legal/privacy), [OpenAI](https://openai.com/policies/privacy-policy/), [Google](https://policies.google.com/privacy) of een andere dienst waarvan jij het adres invult | De tekst gaat pas mee als je die dienst hebt gekozen, de melding voor die server hebt bevestigd en een analyse start. Heb je een sleutel voor die dienst bewaard, of staat het adres in je eigen netwerk, dan vraagt de app ook de lijst met modellen op. | Je sleutel, de tekst van het transcript, je eigen wensen en de gewenste lengte en het aantal clips. Geen beeld, geluid of titel van de video. |
+| **AI-dienst**: [Anthropic](https://www.anthropic.com/legal/privacy), [OpenAI](https://openai.com/policies/privacy-policy/), [Google](https://policies.google.com/privacy) of een andere dienst waarvan jij het adres invult | De tekst gaat pas mee als je die dienst hebt gekozen, de melding voor die server hebt bevestigd en een analyse start. Heb je een sleutel voor die dienst bewaard, of staat het adres in je eigen netwerk, dan vraagt de app ook de lijst met modellen op. | Je sleutel, de tekst van het transcript, waar je kanaal over gaat, je eigen wensen en de gewenste lengte en het aantal clips. Geen beeld, geluid of titel van de video. |
 | **Ollama** | Als je dit kiest | Hetzelfde als bij een AI-dienst, maar dan naar het programma Ollama op je eigen computer. Ollama biedt ook [modellen in de cloud](https://docs.ollama.com/faq). TrendKnip gebruikt die niet. Vul je het adres van een andere computer in, dan gaat de tekst daarheen. De app waarschuwt je eerst, ook als die computer in je eigen netwerk staat. |
 | [**Hugging Face**](https://huggingface.co/privacy) | Als je een spraakmodel downloadt, of als dat nog ontbreekt bij een analyse | Welk model je downloadt |
 | **Google-opslag** (`storage.googleapis.com`) | Als de app het model downloadt dat gezichten vindt | Welk bestand je downloadt |
@@ -86,6 +88,7 @@ De onderdelen in de app versturen geen gebruiksgegevens. Eén ervan, ONNX Runtim
 
 - **Gezichten:** een model op je computer zoekt waar een gezicht en de mond zijn. De app gebruikt dat alleen om het kader te kiezen. Hij maakt geen profiel van een gezicht, vergelijkt geen gezichten en zoekt geen naam bij een persoon.
 - **Stemmen:** de app zet spraak op je computer om in tekst. Hij herkent geen sprekers.
+- **Je eigen stem:** je kunt jezelf opnemen voor een clip. De microfoon staat alleen aan tussen **Opnemen** en **Stoppen en bewaren** of **Annuleren**, en de app laat dat zien. De opname en de tekst ervan blijven op je computer. Je stem verlaat je computer alleen in een clip die je exporteert en deelt. Neem alleen jezelf op, of iemand die dat goed vindt.
 
 **Jij bent verantwoordelijk voor de toestemming van mensen die herkenbaar in beeld of te horen zijn.** Regel die voordat je opneemt, verwerkt of publiceert.
 
@@ -100,7 +103,7 @@ Of deze wetten voor jouw video gelden, hangt af van je situatie. Vraag bij twijf
 
 | Wat | Hoe |
 |---|---|
-| Een project | **Projecten**, **Verwijderen**. Dit wist de kopie van de video, het transcript, de clips en je rechtenkeuze, ook uit de reservekopieën. Geëxporteerde clips en berichten voor Postiz blijven staan. |
+| Een project | **Projecten**, **Verwijderen**. Dit wist de kopie van de video, het transcript, de clips, de cijfers die je hebt ingevuld, opnamen van je stem en je rechtenkeuze, ook uit de reservekopieën. Geëxporteerde clips en berichten voor Postiz blijven staan. |
 | Gegevens van YouTube | **Instellingen**, **Trends**, **Alle YouTube-gegevens wissen**. Dit wist de lijst, bewaarde en verborgen video's, gevolgde en verborgen kanalen en de kanaalnaam in je projecten, ook uit de reservekopieën. Je onderwerpen, sleutel en projecten blijven staan, met de titel, link en bronvermelding. Aan YouTube zelf verandert niets. |
 | Een sleutel | **Instellingen**, bij de dienst, **Verwijderen**. Trek hem daarna ook in bij de dienst zelf. Voor YouTube doe je dat in [Google Cloud](https://console.cloud.google.com/apis/credentials). |
 | Een spraakmodel | **Instellingen**, **Transcriptie**, **Verwijderen** |

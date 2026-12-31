@@ -11,7 +11,8 @@ import type {
 } from '../../api/publish'
 import type { MessageKey } from '../../i18n'
 import { dayKey, timeKey } from './dates'
-import { mergeText, parseHashtags, splitText, type PostText } from './text'
+import { partOf, type Planned, type Spread } from './spread'
+import { addPart, mergeText, parseHashtags, splitText, type PostText } from './text'
 
 /** What the user filled in. Everything absent follows from the suggestion or a safe default. */
 export interface Draft {
@@ -26,6 +27,15 @@ export interface Draft {
   mode: Mode
   day: string
   time: string
+  /** How several clips are spread, counted from `day`. */
+  spread: Spread
+  /** For `weekdays`: 0 is Sunday. */
+  weekdays: number[]
+  /** Moments the user changed by hand, per clip. */
+  dates: Record<string, Planned>
+  series: boolean
+  /** With {part} and {total}. */
+  seriesText: string
 }
 
 export const EMPTY_DRAFT: Draft = {
@@ -38,6 +48,11 @@ export const EMPTY_DRAFT: Draft = {
   mode: 'draft',
   day: '',
   time: '',
+  spread: 'same',
+  weekdays: [],
+  dates: {},
+  series: false,
+  seriesText: '',
 }
 
 /** Survives a visit to another screen, so half-written texts are not lost. */
@@ -171,6 +186,8 @@ export interface Post {
   clip: ApprovedClip
   channel: Channel
   text: PostText
+  /** As it goes out, with the part of the series in it. */
+  title: string
   /** Has its own text instead of the shared one. */
   adjusted: boolean
   content: string
@@ -184,32 +201,39 @@ export function buildPosts(
   channels: Channel[],
   suggestions: Record<string, Suggestion | undefined>,
 ): Post[] {
-  return clips.flatMap((clip) => {
+  return clips.flatMap((clip, index) => {
+    const part = partOf(draft, index, clips.length)
     const suggestion = suggestions[clip.id]
     return channels.map((channel) => {
       const own = draft.own[textKey(clip.id, channel.id)]
       const text = own ?? sharedText(draft, clip, suggestion)
-      const content = mergeText(text, creditOf(clip))
+      const hasTitle = channel.title_limit !== null
+      const title = addPart(text.title.trim(), hasTitle ? part : '')
+      const content = mergeText(
+        { ...text, content: addPart(text.content.trim(), hasTitle ? '' : part) },
+        creditOf(clip),
+      )
       return {
         clip,
         channel,
         text,
+        title,
         adjusted: own !== undefined,
         content,
         // Postiz counts UTF-16 units, but YouTube counts whole characters in a title.
         contentLength: content.length,
-        titleLength: [...text.title.trim()].length,
+        titleLength: [...title].length,
       }
     })
   })
 }
 
 export const toItems = (draft: Draft, posts: Post[]): PublishItem[] =>
-  posts.map(({ clip, channel, text, content }) => ({
+  posts.map(({ clip, channel, title, content }) => ({
     clip_id: clip.id,
     integration_id: channel.id,
     content,
-    ...(channel.title_limit !== null && { title: text.title.trim() }),
+    ...(channel.title_limit !== null && { title }),
     settings: settingsOf(draft, channel),
   }))
 

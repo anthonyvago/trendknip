@@ -8,6 +8,7 @@ import {
 
 import { request } from './client'
 import type { PauseStrength, Ratio } from './settings'
+import type { Voice } from './voice'
 
 export type { Ratio } from './settings'
 
@@ -19,6 +20,15 @@ export interface Framing {
 }
 
 export type ClipStatus = 'candidate' | 'kept' | 'discarded' | 'exported'
+
+export type OpeningWarning = 'filler' | 'silence' | 'unclear' | 'slow'
+
+export interface Opening {
+  text: string
+  warnings: OpeningWarning[]
+  /** A sentence a little later without any of these. */
+  better_start_word: number | null
+}
 
 export interface Clip {
   id: string
@@ -43,11 +53,28 @@ export interface Clip {
   /** Null follows the settings. */
   logo: boolean | null
   title_card: TitleCard
+  voice: Voice
   word_edits: Record<string, string>
   /** Which pauses are cut out of the clip. */
   pauses: PauseStrength
   /** Pauses that stay after all, by the index of the word after each. */
   kept_pauses: number[]
+  /** Suggestions for viewers, at most 3. Empty for clips of an older version. */
+  titles: string[]
+  /** A few words to show at the start. May be empty. */
+  opening_text: string
+  description: string
+  /** At most 3, without #. */
+  hashtags: string[]
+  /** How the clip opens where it starts now. */
+  opening: Opening
+  /** The last word of the sentence that is the point. */
+  payoff_word: number | null
+  /** Whether filler words are cut out, and which stay, by the index of the first word. */
+  cut_fillers: boolean
+  kept_fillers: number[]
+  /** Captions in a built-in style keep out of the areas that apps cover. */
+  clear_captions: boolean
   exports: Export[]
 }
 
@@ -74,6 +101,16 @@ export interface Pause {
   long: boolean
 }
 
+/** A filler word that can be cut out, with the silence around it. */
+export interface Filler {
+  /** Index of its first and last word. */
+  word: number
+  last_word: number
+  text: string
+  start_s: number
+  end_s: number
+}
+
 export interface CropSegment {
   start_s: number
   end_s: number
@@ -90,6 +127,8 @@ export interface CropPath {
   segments: CropSegment[]
   /** Why this is not the framing that was asked for. */
   warning: 'faces_unavailable' | null
+  /** Between which heights the faces are, as fractions of the frame. */
+  faces: [top: number, bottom: number] | null
 }
 
 export interface Export {
@@ -140,6 +179,8 @@ export interface CaptionStyle {
   scale_percent: number
   box: { color: string; opacity: number } | null
   css_font_scale: number
+  /** Free on both sides, as a fraction of the height. Filled in by `clearStyle` only. */
+  side_margin?: number
 }
 
 /** The fields of a clip the user can change, as `PATCH /clips/{id}` takes them. */
@@ -155,9 +196,13 @@ export type ClipEdits = Pick<
   | 'framing'
   | 'logo'
   | 'title_card'
+  | 'voice'
   | 'word_edits'
   | 'pauses'
   | 'kept_pauses'
+  | 'cut_fillers'
+  | 'kept_fillers'
+  | 'clear_captions'
 >
 
 /** Seconds of transcript around a clip, so it can be made longer. */
@@ -220,11 +265,41 @@ export const useClipWords = ({ id, start_word, end_word }: SavedRange) =>
     placeholderData: (previous, query) => (query?.queryKey[1] === id ? previous : undefined),
   })
 
+/** The whole transcript, for choosing a part by hand. */
+export const useJobWords = (jobId: string) =>
+  useQuery({
+    queryKey: ['words', 'job', jobId],
+    queryFn: () => request<TranscriptWord[]>('GET', `/api/jobs/${jobId}/words`),
+    staleTime: Infinity,
+  })
+
+/** Make a clip of a part the user chose. */
+export function useCreateClip(jobId: string) {
+  const queries = useQueryClient()
+  return useMutation({
+    mutationFn: (range: Pick<Clip, 'start_word' | 'end_word'>) =>
+      request<Clip>('POST', `/api/jobs/${jobId}/clips`, range),
+    onSuccess: () =>
+      Promise.all(
+        // The job as well: a search that found nothing counts as finished now.
+        [clipsKey(jobId), ['jobs']].map((queryKey) => queries.invalidateQueries({ queryKey })),
+      ),
+  })
+}
+
 /** Every pause in the video, whatever the clip, so trimming needs no new list. */
 export const usePauses = (jobId: string) =>
   useQuery({
     queryKey: ['pauses', jobId],
     queryFn: () => request<Pause[]>('GET', `/api/jobs/${jobId}/pauses`),
+    staleTime: Infinity,
+  })
+
+/** Every filler word in the video that can be cut out. */
+export const useFillers = (jobId: string) =>
+  useQuery({
+    queryKey: ['fillers', jobId],
+    queryFn: () => request<Filler[]>('GET', `/api/jobs/${jobId}/fillers`),
     staleTime: Infinity,
   })
 

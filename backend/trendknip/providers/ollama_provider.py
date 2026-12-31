@@ -137,6 +137,14 @@ def _context_size(text: str) -> int:
     return -(-needed // 2048) * 2048
 
 
+def _reason(response: httpx.Response) -> str:
+    """What Ollama says about an error. Only to recognise it: it can hold paths."""
+    try:
+        return str(response.json()["error"])
+    except (ValueError, KeyError, TypeError, httpx.ResponseNotRead):
+        return ""
+
+
 def _translate(exc: httpx.HTTPError) -> ProviderError:
     if isinstance(exc, httpx.HTTPStatusError):
         status = exc.response.status_code
@@ -144,8 +152,12 @@ def _translate(exc: httpx.HTTPError) -> ProviderError:
             return ProviderError("ai_unreachable", "The address points to another server.")
         if status == 404:
             return ProviderError("ai_model_missing", "Ollama does not have this model.")
+        if "flash_attn" in _reason(exc.response):
+            return ProviderError(
+                "ai_ollama_settings", "Two settings of Ollama do not fit together."
+            )
         # Too little memory, or a model that cannot chat.
         return ProviderError("ai_model_unusable", f"Ollama cannot run this model ({status}).")
     if isinstance(exc, httpx.ReadTimeout):
-        return ProviderError("ai_model_unusable", "The model is too slow on this computer.")
+        return ProviderError("ai_model_slow", "The model did not answer in time.")
     return ProviderError("ai_unreachable", f"Ollama is unreachable ({type(exc).__name__}).")

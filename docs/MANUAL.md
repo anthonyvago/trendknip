@@ -65,13 +65,14 @@ You can turn it off, but then your whole PC is less protected. Not every PC lets
 
 ## Starting the app for the first time
 
-The first start takes longer than usual. After that the app helps you in six steps.
+The first start takes longer than usual. After that the app helps you in seven steps.
 
 | Step | What you do |
 |---|---|
 | **Language** | Choose Nederlands or English and click **Next**. |
 | **Privacy and terms** | Read the text, tick the box, and click **Agree and continue**. You cannot skip this step. |
 | **YouTube key** | Only needed for Discover. Make the key [as described below](#making-a-youtube-key) or click **Skip for now**. |
+| **Your channel** | Say in a few words what your channel is about and add the channel itself. Both can be skipped. |
 | **Choosing highlights** | Leave **Without AI** selected to start right away. |
 | **Speech model** | Click **Download**. You can continue in the meantime. If you skip this, the app downloads the model with your first video. |
 | **Done** | See what is set up and click **Go to the app**. |
@@ -80,13 +81,19 @@ You can change everything later under **Settings**.
 
 ## Making a YouTube key
 
-With a YouTube key the app shows what is popular on YouTube. You make it for free at Google, the owner of YouTube. If you only work with your own videos, you do not need this. It takes about ten minutes.
+With a YouTube key the app shows the long videos of your own channel, and ideas from others. You make it for free at Google, the owner of YouTube. If you only work with your own videos, you do not need this. It takes about ten minutes.
 
 1. Go to **Settings** → **Trends** and click **How do I get a key?**
 2. Click **Open Google Cloud** and sign in with your Google account. Give the project a name, such as TrendKnip, and click "Create". You do not need a billing account.
-3. In TrendKnip, click **Open YouTube Data API**. Check that your new project is shown at the top and click "Enable".
-4. In TrendKnip, click **Open the page with keys**. Click "Create credentials" and then "API key".
-5. Under "API restrictions", choose only "YouTube Data API v3" and click "Create".
+3. In TrendKnip, click **Open YouTube Data API**. Check that your new project is shown at the top and click "Enable". Do this before you make the key: Google only lets you choose an API that is on. If you see "Manage" instead of "Enable", it is already on.
+4. In TrendKnip, click **Open the page with keys**. At the top, click "Create credentials" and then "API key". A form opens.
+5. Fill in the form. Google changes it a little now and then, so look for these parts:
+   - Name: you can leave it as it is.
+   - Which API the key is for ("API restrictions"): Google requires a choice. Choose only "YouTube Data API v3". Is it not in the list? Then do step 3 in the same project and reload the page.
+   - Where the key may be used ("Application restrictions"): leave this on "None". The other choices are for websites, servers, and phones. With those, the key does not work in TrendKnip.
+   - Do you see a warning about the "OAuth consent screen" or a text about a "service account"? You can ignore both. TrendKnip needs neither.
+
+   Then click "Create".
 6. Copy the key and paste it in TrendKnip under **YouTube key**. Click **Save**.
 7. The app tests the key right away. If you see **The key works.**, you are done. With **Test key** you can do this again later.
 
@@ -94,9 +101,25 @@ Share your key with nobody, not even when you ask for help. If you did share it,
 
 ## Finding a video
 
-![The Discover screen with video cards, topics, and filters](images/discover.png)
+![The Discover screen with your own videos, each with a button to make clips](images/discover.png)
 
-Open **Discover**. The list **Popular** is already there. YouTube mostly fills it with music, films, and games. For other videos, add topics or channels yourself.
+Open **Discover**. It has four lists: **My videos**, **Ideas**, **Saved**, and **Hidden**.
+
+### Your own videos
+
+1. Click **My videos**.
+2. Paste the link of your channel under **Your own channel**, or type the name that starts with @.
+3. Click **Show my videos**.
+
+You see your long videos. The ones without clips are at the top, the newest first. Click **Make clips** below a video, choose **It is my own video**, and click **Find highlights**.
+
+Without a YouTube key, click **Use your own video** or **Paste a link**. Do you already follow your own channel? Click **+ Topic**, choose **Channels**, and click **Is mine**.
+
+### Ideas from others
+
+Under **Ideas** you find videos of others to react to. Since 1 October 2026, YouTube [gives less reach](https://support.google.com/youtube/blog/470890423/prioritizing-original-content-on-shorts) to channels that mainly repost videos of others. Your own commentary, storytelling, or editing counts as original. A template or a technical change does not.
+
+The list **Popular** is already there. YouTube mostly fills it with music, films, and games. For other videos, add topics or channels yourself.
 
 ### Following a topic
 
@@ -108,7 +131,7 @@ You see the most viewed videos of the last seven days about that topic.
 
 ### Following a channel
 
-Click the three dots below a video and then **Follow channel**. Or click **+ Topic**, choose **Channels**, and paste the link of the channel. This also works well for your own channel.
+Click the three dots below a video and then **Follow channel**. Or click **+ Topic**, choose **Channels**, and paste the link of the channel.
 
 ### Making the list smaller
 
@@ -152,7 +175,8 @@ The app now goes through all steps, from **Preparing** to **Ready**. You can do 
 
 - This works with mp4, mov, mkv, webm, m4v, mp3, wav, and m4a.
 - How long it takes depends on your computer and the length of the video. Without an NVIDIA graphics card, a long video can take a lot of time. On a Mac you can try **Use the graphics chip (experimental)** under **Settings** → **Transcription**.
-- The app processes one video at a time. The others wait in line.
+- You can start several videos. The app downloads, prepares, and finds highlights for some of them at the same time. Work that needs your whole computer, such as speech recognition, happens for one video at a time. Every project shows what it is doing, or what it is waiting for.
+- Is one video more important? Click **Do this first** in the list of projects.
 - **Cancel** stops the work. **Continue** goes on later where it stopped. If you close the app during the search, it goes on by itself when you open it again.
 
 ## Making a clip from a video in Discover
@@ -160,7 +184,7 @@ The app now goes through all steps, from **Preparing** to **Ready**. You can do 
 1. Click the video. You see the YouTube player, the figures, and the licence.
 2. Under **Why may you use this video?** choose what is true for you.
 3. Click **Find highlights**.
-4. Does the app ask for a file? Click **Choose file** and choose the video on your computer.
+4. When fetching videos is off, the app shows **Which file do you need?** It means the original file of your own video, or the file the maker gave you. You do not have to download the video from YouTube. Click **Choose file** to open the window with your files. Made the wrong choice before? Click **Choose the right again**.
 
 ### Which choice fits you?
 
@@ -169,7 +193,9 @@ The app now goes through all steps, from **Preparing** to **Ready**. You can do 
 | **It is my own video** | You made it yourself | Nothing more |
 | **I have permission** | The maker agrees | What shows that, such as an email with a date |
 | **The video is Creative Commons** | YouTube reports that licence | Nothing. The app fills in the credit. |
-| **No right, or I do not know** | In all other cases | The app makes no clips. Ask the maker for permission first. |
+| **No right, or I do not know** | In all other cases | The app makes no clips. This is a normal answer: ask the maker, or click **My own videos** or **Creative Commons videos**. |
+
+For a video of someone else the app also asks **What do you add yourself?** Choose your voice, your introduction, your own footage or opinion, or **Nothing yet**. You may leave it open. You see your answer again in the editor and when you post.
 
 You are responsible for this choice. The app stores it with the date. If you have permission, also fill in the **Credit** in your project if you agreed on that with the maker.
 
@@ -185,7 +211,7 @@ Do you want to use it anyway?
 
 After that, **Find highlights** fetches the video first. If the video is longer than 3 hours or larger than 5 GB, the app first asks whether you want that.
 
-YouTube often refuses a download. The app tries once and does not work around anything. Click **Choose file** then. Your choice and the details of the video are kept.
+YouTube often refuses a download. The app tries once and does not work around anything. Click **Choose file** then. Your choice and the details of the video are kept. The app then leaves YouTube alone for 5 minutes, and longer if it refuses again. Other videos wait until the time you see. You can choose a file for those too.
 
 ## Making a clip from a link
 
@@ -215,9 +241,34 @@ TrendKnip looks for the position of faces on your own computer, to keep people i
 
 ## Choosing and editing clips
 
-![The screen for editing clips, with the clips on the left, the video in the middle, and the transcript on the right](images/edit.png)
+![The screen for editing clips, with the clips on the left, the video in the middle, and the transcript and the choices on the right](images/edit.png)
 
-Open your project. The clips are on the left, the best first. The number is a score from 0 to 100. If you chose **Without AI**, the score is about pace, questions, numbers, and silences. The app does not understand the content then. So always watch and listen yourself.
+Open your project. The clips are on the left, the best first. The number is a score from 0 to 100. If you chose **Without AI**, the score is about the opening sentence, where the subject ends, and words that often matter. The app does not understand the content then. So always watch and listen yourself.
+
+Next to the number is a word: **Strong**, **Good**, **Fair**, or **Weak start**. It is an estimate, not a promise. Nobody can predict how a clip will do.
+
+### Checking the start
+
+Most people decide in a few seconds whether they keep watching. Under **The first 3 seconds** you read what they hear then.
+
+- Is the start weak? The app says why. Click **Start at the next strong sentence** to skip it. You see beforehand how the clip then begins.
+- Does the clip stop too early? Click **End after the point**.
+- Click **First 3 seconds** or **Last 3 seconds** to hear only that part.
+- Is there a **Text for the screen:**? Click **Show at the start** to put it above the picture for 4 seconds. Leave it out if the captions say the same.
+- Did you record an introduction? A viewer then hears that first. The app does not judge your own words, so listen for yourself.
+
+### Choosing a part yourself
+
+Do you know a better part than the app found?
+
+1. Click **Choose a part yourself**, below the list of clips.
+2. Look for the place with **Search the text**, or scroll.
+3. Click the first word and then **Start here**. Click the last word and then **End here**.
+4. Click **Play your part** to listen, and then **Make clip**.
+
+The new clip is at the end of the list. You can change it like any other clip.
+
+If the app says **No strong moment found**, you can do the same there. Did you set a long shortest length? Then the app also offers to choose again from 8 seconds.
 
 ### Approving or rejecting
 
@@ -231,7 +282,52 @@ Drag the handles at the ends of the clip, below the video. Or click a word in th
 
 ### Opening and folding the choices
 
-On the right, below the transcript, are **Captions**, **Pauses**, **Logo and title**, and **Frame**. Click a name to open or fold it. When it is folded you see what you chose. The app remembers which ones you opened.
+On the right, below the transcript, are **The first 3 seconds**, **Your own voice**, **Pauses**, **Captions**, **Logo and text on screen**, **Frame**, and **Title**. Click a name to open or fold it. When it is folded you see what you chose. The app remembers which ones you opened.
+
+### Saying something yourself
+
+Your own voice makes a clip more than a copy of someone else's video. Under **Your own voice** you choose where you speak:
+
+- **Before the clip**: an introduction. The first picture of the clip stands still while you speak.
+- **Over the clip**: a comment. It starts where the preview stands, so first go to the right place. The sound of the clip goes down while you speak.
+
+![The section for your own voice, with an introduction that is already there and the place to record a comment](images/voice.png)
+
+1. Type what you want to say under **Text to read out**. You can also leave this empty.
+2. Click **Record**. The first time, a Mac asks whether TrendKnip can use the microphone. Allow it.
+3. Read your text. You see that the microphone is on, and how loud you speak.
+4. Click **Stop and keep**. The app writes down what you said, for the captions. This can take a moment.
+
+Then click **Listen** to hear it in the clip. Not happy? Click **Record again**. Click a word below the recording to correct it. You move a comment by dragging its block below the video, or with **Move to here**.
+
+No microphone, or do you have a recording already? Click **Choose an audio file**. A recording can be at most 2 minutes.
+
+Only record yourself, or someone who agreed to it. Some places, such as Illinois and the EU, have strict rules for this.
+
+The app does not hear the microphone?
+
+- On a Mac: open "System Settings", "Privacy & Security", "Microphone", and turn on TrendKnip.
+- On Windows: open "Settings", "Privacy & security", "Microphone", and turn on "Let desktop apps access your microphone".
+
+### Taking out silences
+
+The app takes silences of a second or longer out of new clips by itself. To change that, choose one of these buttons under **Pauses**:
+
+- **Leave them**: the clip sounds like the video.
+- **Remove long**: silences of a second or longer disappear.
+- **Remove all**: silences from half a second disappear too.
+
+A short breath always stays. The app says how much shorter the clip gets, and marks the places in the bar below the video. Clear a box to keep that pause. The arrow next to it plays the place, so you can hear whether it sounds right.
+
+Laughter and music between the words stay, also in a soft recording. When the app is not sure that it hears a pause, it leaves it in. Only a sound that is about as soft as the background noise can disappear, so listen to the places if there is a lot of noise. With loud hum in the recording, some pauses may stay.
+
+The preview can hitch for a moment at a pause; the exported clip does not. To choose something else for all new clips, go to **Settings** → **Exporting**.
+
+### Taking out filler words
+
+If the app finds words such as "um", or a double "I, I", you see "Remove filler words" under **Pauses**. Tick it, and clear a box in the list to keep a word. The arrow plays the place.
+
+The app only offers words that have silence around them, and that are in the transcript. The speech model often leaves "um" out. Then the app does not find it, and you still hear it.
 
 ### Correcting a mistake in the captions
 
@@ -244,25 +340,13 @@ If you leave the box empty, the word disappears from the captions. The sound doe
 
 Choose a style under **Captions** and move the **Height** up or down. **Default** resets the height.
 
-### Taking out silences
+Shorts, Reels, and TikTok put their own buttons and text over your video. The captions of a new clip stand above that, and above the face if they would cover it. Tick **Show where apps put their buttons** to see those places in the preview; they are never in the exported clip. If a caption is in the wrong place, click **Move them above it**. A style of your own stays where you put it.
 
-Choose one of these buttons under **Pauses**:
+### Showing a logo or a text
 
-- **Leave them**: the clip sounds like the video.
-- **Remove long**: silences of a second or longer disappear.
-- **Remove all**: silences from half a second disappear too.
+Under **Logo and text on screen** you turn **Logo in this clip** on or off. Without a logo you see **Add a logo** there.
 
-A short breath always stays. The app says how much shorter the clip gets, and marks the places in the bar below the video. Clear a box to keep that pause. The arrow next to it plays the place, so you can hear whether it sounds right.
-
-Laughter and music between the words stay, also in a soft recording. When the app is not sure that it hears a pause, it leaves it in. Only a sound that is about as soft as the background noise can disappear, so listen to the places if there is a lot of noise. With loud hum in the recording, some pauses may stay.
-
-The preview can hitch for a moment at a pause; the exported clip does not. To do this for all new clips, go to **Settings** → **Exporting**.
-
-### Showing a logo or a title
-
-Under **Logo and title** you turn **Logo in this clip** on or off. Without a logo you see **Add a logo** there.
-
-For a title at the top of the picture, choose **First 4 seconds** or **Whole clip**. The title of the clip is shown, unless you type another text. The title and the logo never cover the captions.
+For a text at the top of the picture, choose **First 4 seconds** or **Whole clip**. You see the title of the clip, unless you type something else. The text and the logo never cover the captions.
 
 ### Framing someone better
 
@@ -274,6 +358,10 @@ Choose one of these buttons under **Frame**:
 - **Whole picture**: everything fits in the clip, with a blurred background.
 
 The app is sometimes wrong about who is speaking. Use **Choose** then. Above these buttons you choose between vertical (9:16), square (1:1), and wide (16:9).
+
+### Choosing a title
+
+Under **Title** you choose one of the suggestions, or type your own title above the video. The app warns you if a title seems cut off, gives away the ending, or is long.
 
 ### Undoing a mistake
 
@@ -309,7 +397,7 @@ If you change the clip later, click **Export again**. The old file stays.
 
 ### All approved clips at once
 
-Click the button "Export all approved clips" below the list. The number shows how many clips it will export. Clips that you exported before and did not change are skipped. A change is also another logo, title, or choice for pauses. If one clip fails, the others go on. **Cancel all** stops everything that is not ready yet.
+Click the button "Export all approved clips" below the list. The number shows how many clips it will export. Clips that you exported before and did not change are skipped. A change is also another logo, text on screen, choice for pauses, or recording of your voice. If one clip fails, the others go on. **Cancel all** stops everything that is not ready yet.
 
 ## Posting a clip through Postiz
 
@@ -326,11 +414,11 @@ Postiz is a separate service that posts to your channels, such as YouTube, TikTo
 
 ### Preparing a post
 
-![The Publish screen, with clips, channels, and what will happen](images/publish.png)
+![The Publish screen, with two clips, channels, and on the right when each clip goes online](images/publish.png)
 
 1. Open **Publish** and choose one or more approved clips.
 2. Under **Channels**, choose where they go.
-3. Under **Texts**, check the title, text, and hashtags. The app fills in a suggestion. **Adjust** gives a channel its own text.
+3. Under **Texts**, check the title, text, and hashtags. The app fills in a suggestion, and you can choose another title below it. **Adjust** gives a channel its own text.
 4. Do you use material from someone else? Then answer **What do you add yourself?** and check the credit.
 5. Look at **Settings per channel**. For YouTube, **Only you (private)** is already selected.
 6. Choose **Draft**, **Schedule**, or **Post now**, as in the table below.
@@ -343,6 +431,30 @@ Postiz is a separate service that posts to your channels, such as YouTube, TikTo
 | **Post now** | The post goes online right away, after you confirm once more. |
 
 Start with a draft. Then you can check in Postiz whether everything is right.
+
+### Spreading several clips
+
+Choose two or more clips and **Schedule**, with the date and time of the first clip. Under **Order and spreading** you choose:
+
+- how far apart they go online: one per day, one every two days, or on the weekdays you choose;
+- the order, with the arrows;
+- **This is a series**, which puts "Part 1 of 3" after the title.
+
+All dates are in view before you send anything. You can change each one.
+
+### Sending viewers to your full video
+
+Is the clip from a video on your own channel? In YouTube Studio, open the Short under "Content" and choose your full video under "Related video". You need the advanced features of YouTube for this.
+
+### Learning from your results
+
+Under **Publish**, click **Results** and fill in what YouTube Studio shows for each clip. The screen explains where to find the figures. Fill in what you know. Enter takes you to the next clip.
+
+From 20 clips with figures, the app compares your own clips, for example those that open with a question and those that do not. It looks at each clip as it was when you exported it, also if you changed it later. After that it compares again with every 10 clips more.
+
+The app is strict, because chance also gives differences. It often says that there is too little to say, or no clear difference. There can still be a small one. A clear difference does not prove a cause either.
+
+The figures stay on your computer.
 
 ### Seeing what is planned
 
@@ -362,7 +474,7 @@ YouTube and Facebook give less reach to channels that mostly repost videos of ot
 
 ## Better highlights with AI
 
-Without AI the app looks at pace, questions, numbers, and silences. An AI looks at what is said. Go to **Settings** → **Choosing highlights**. The top always shows what the next analysis uses.
+Without AI the app looks at how a part opens, where its subject ends, and words that often matter. An AI looks at what is said, finds stories better, and writes titles. Both only offer parts that stand out. If there are none, the app says so. Then try a video with a story, a question, or clear advice. Without AI it works best when the speaker pauses between subjects. Otherwise use an AI service, or choose a part yourself. Go to **Settings** → **Choosing highlights**. The top always shows what the next analysis uses.
 
 | Choice | Cost | What leaves your computer |
 |---|---|---|
@@ -387,11 +499,13 @@ The notice names the server that gets the text. If you fill in another address, 
 2. Install and start Ollama. In TrendKnip, click **Check again**.
 3. Click **Download another model** and enter the name of a model. Take one that is smaller than the memory of your computer.
 
+Ollama can also run on another computer in your home, for example as an add-on of Home Assistant. Fill in its address under **Ollama runs somewhere else**. The text of your video then goes to that computer. Ollama itself asks for no password, so only use it in your own network. If TrendKnip says that two settings of Ollama do not fit together, set `OLLAMA_FLASH_ATTENTION` to 1 there and start Ollama again.
+
 Ollama also offers models that run on its own servers. TrendKnip does not use those, because your text would leave your computer.
 
 ### Telling the AI what to look for
 
-Go to **Settings** → **Clips** and enter something under **What should the AI look for?** For example: mostly funny moments. Here you also choose how long clips may be and how many you get per video.
+Go to **Settings** → **Clips**. Fill in **What is your channel about?** in a few words, and enter something under **What should the AI look for?** For example: mostly funny moments. Here you also choose how long clips may be and how many you get per video.
 
 ## Changing how the app looks
 
@@ -431,13 +545,17 @@ Turn off **Logo in every clip** if you only want the logo in some clips. Clips y
 
 ## Updating TrendKnip
 
-The app looks for a new version when it starts and then once a day. If there is one, you see **Update** next to Settings.
+At the bottom of the menu you see which version you have. Click it to open **Settings** → **Updates**.
 
-1. Go to **Settings** → **Updates**.
-2. Click **Download update**.
-3. Click **Install and restart**.
+The app looks for a new version when it starts and then once a day. If there is one, a button with the new version appears in the top right corner of every screen.
 
-If a job is still running, install the update once it is done. Your projects are kept.
+1. Click the button, for example "Download update 0.1.2". A window opens and the download starts. You also see what is new.
+2. Click **Close** if you want to go on working. The download goes on, and the button in the corner shows how far it is. **Cancel download** stops it.
+3. When the download is done, click **Install update**. TrendKnip closes, installs the update, and opens again. Click **Later** if it does not suit you now. The button stays.
+
+If TrendKnip is still busy, it says with what. Click **Install when finished** if the update may be installed right after that. Your projects are kept.
+
+Do you want to look yourself? Click **Look for updates** under **Settings** → **Updates**.
 
 If you see **Updates are not set up in this version.**, you get a new version as a file. Install it over the old one. On a Mac, quit TrendKnip first and choose to replace it when you drag.
 

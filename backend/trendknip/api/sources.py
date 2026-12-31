@@ -11,7 +11,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, Request
 
-from .. import paths
+from .. import paths, recordings
 from ..db import publish_store, rights_store, store
 from ..db.models import Source, utcnow
 from ..db.publish_store import Publication
@@ -100,7 +100,7 @@ async def attach_subtitles(source_id: str, payload: PathIn) -> SourceOut:
     except BadSubtitles as exc:
         raise api_error(422, "bad_subtitles", str(exc)) from exc
     updated = replace(source, subtitles_path=str(stored))
-    return SourceOut.of(await asyncio.to_thread(store.update_source, updated))
+    return SourceOut.of(await asyncio.to_thread(store.update_source, updated, ("subtitles_path",)))
 
 
 @router.get("/{source_id}/posts")
@@ -138,7 +138,9 @@ def _delete(source: Source) -> None:
     if any(job.status in ("queued", "running") for job in jobs) or exports.is_busy_with(source.id):
         raise api_error(409, "busy", "This video is still being worked on.")
     previews.discard(source.id)
-    store.delete_source(source.id)
+    # A recording that is being written down finds out that its project is gone.
+    with recordings.changing:
+        store.delete_source(source.id)
     for folder in (
         paths.source_media_dir(source.id),
         *(paths.job_work_dir(job.id) for job in jobs),

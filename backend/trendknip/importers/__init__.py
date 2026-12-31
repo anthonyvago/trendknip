@@ -17,7 +17,7 @@ from ..threads import imports, run_in
 from .base import ImportFailed, ImportRequest, ProgressFn, SourceImporter
 from .linked_file import LinkedFile
 from .local_file import LocalFile
-from .youtube_ytdlp import YoutubeImport
+from .youtube_ytdlp import YoutubeImport, website_of
 
 __all__ = [
     "IMPORTERS",
@@ -26,6 +26,7 @@ __all__ = [
     "ProgressFn",
     "SourceImporter",
     "run_import",
+    "website_of",
 ]
 
 #: The first importer that can handle a request gets it.
@@ -54,7 +55,7 @@ def _finish(source: Source, before: Source | None) -> None:
         if not same_length and rights_store.has_clips(source.id):
             Path(source.path).unlink(missing_ok=True)
             raise ImportFailed("file_mismatch", "The clips belong to a video of another length.")
-        store.update_source(source)
+        store.update_source(source, store.FILE_COLUMNS)
         # Made from the earlier file.
         for name in (PREVIEW_NAME, THUMBNAIL_NAME):
             (paths.source_media_dir(source.id) / name).unlink(missing_ok=True)

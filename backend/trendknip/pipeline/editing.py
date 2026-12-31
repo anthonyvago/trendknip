@@ -68,14 +68,14 @@ def words_for_range(transcript: Transcript, start_s: float, end_s: float) -> tup
     return first, max(first, last)
 
 
-def clean_word_edits(edits: dict[int, str], transcript: Transcript) -> dict[int, str]:
+def clean_word_edits(edits: dict[int, str], words: list[Word]) -> dict[int, str]:
     """Keep only the edits that change a word. An empty text leaves the word out."""
     cleaned: dict[int, str] = {}
     for index, text in edits.items():
-        if not 0 <= index < len(transcript.words):
+        if not 0 <= index < len(words):
             raise BadRange(f"There is no word {index}.")
         text = clean_text(text)
-        if text != transcript.words[index].text.strip():
+        if text != words[index].text.strip():
             cleaned[index] = text
     return cleaned
 
@@ -83,6 +83,18 @@ def clean_word_edits(edits: dict[int, str], transcript: Transcript) -> dict[int,
 def clean_kept_pauses(kept: list[int], transcript: Transcript) -> list[int]:
     if any(not 0 < index < len(transcript.words) for index in kept):
         raise BadRange("There is no pause before one of these words.")
+    return sorted(set(kept))
+
+
+def corrected(words: list[Word], edits: dict[int, str]) -> list[Word]:
+    """The words to show of a recording of the user, with their corrections."""
+    found = [replace(word, text=edits.get(i, word.text)) for i, word in enumerate(words)]
+    return [word for word in found if word.text.strip()]
+
+
+def clean_kept_fillers(kept: list[int], transcript: Transcript) -> list[int]:
+    if any(not 0 <= index < len(transcript.words) for index in kept):
+        raise BadRange("There is no such word.")
     return sorted(set(kept))
 
 

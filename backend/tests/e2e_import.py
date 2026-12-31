@@ -13,6 +13,8 @@ from pathlib import Path
 import fake_youtube
 
 from trendknip import paths
+from trendknip.importers import refusals
+from trendknip.jobs import lanes
 from trendknip.updates import ytdlp
 
 #: Title in the feed -> the id in ``fake_ytdlp`` that it behaves like.
@@ -27,6 +29,8 @@ FREE_BYTES = 500 * 10**9
 
 
 def install() -> None:
+    # A test with a refusal must not keep the next one waiting for minutes.
+    lanes.DOWNLOAD_PAUSE_S = refusals.PAUSE_S = 0.0
     library = Path(__file__).parent / "fake_ytdlp"
     ytdlp.library = lambda: library  # type: ignore[assignment]
     # The process that runs yt-dlp inherits these.

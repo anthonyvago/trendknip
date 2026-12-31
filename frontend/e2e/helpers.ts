@@ -32,9 +32,33 @@ export async function drawLogo(page: Page, name: string, width: number, height: 
   return { file, width, height, url: `data:image/png;base64,${data}` }
 }
 
+/** A tone as a WAV file, in the name of a recording that somebody made elsewhere. */
+export function soundFile(name: string, seconds: number, volume = 0.3) {
+  const rate = 16_000
+  const samples = Int16Array.from({ length: rate * seconds }, (_, i) =>
+    Math.round(Math.sin(i / 8) * volume * 32767),
+  )
+  const header = Buffer.alloc(44)
+  header.write('RIFF', 0)
+  header.writeUInt32LE(36 + samples.byteLength, 4)
+  header.write('WAVEfmt ', 8)
+  header.writeUInt32LE(16, 16)
+  header.writeUInt16LE(1, 20)
+  header.writeUInt16LE(1, 22)
+  header.writeUInt32LE(rate, 24)
+  header.writeUInt32LE(rate * 2, 28)
+  header.writeUInt16LE(2, 32)
+  header.writeUInt16LE(16, 34)
+  header.write('data', 36)
+  header.writeUInt32LE(samples.byteLength, 40)
+  const file = join(folder, name)
+  writeFileSync(file, Buffer.concat([header, Buffer.from(samples.buffer)]))
+  return file
+}
+
 /** Some sections of the editor start folded. */
 export async function unfold(page: Page, section: string) {
-  const heading = page.getByRole('region', { name: section }).getByRole('heading').getByRole('button')
+  const heading = page.getByRole('region', { name: section, exact: true }).getByRole('heading').getByRole('button')
   if ((await heading.getAttribute('aria-expanded')) === 'false') await heading.click()
   await expect(heading).toHaveAttribute('aria-expanded', 'true')
 }

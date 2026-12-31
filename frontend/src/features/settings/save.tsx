@@ -51,7 +51,7 @@ export function SaveProvider({ children }: { children: ReactNode }) {
   return (
     <Context.Provider value={{ settings: merge(stored, pending), save, error }}>
       {children}
-      <div className="pointer-events-none fixed top-6 right-6 z-40 max-w-sm text-sm">
+      <div className="pointer-events-none fixed top-[calc(1.5rem+var(--update-bar))] right-6 z-40 max-w-sm text-sm">
         <p role="status">
           {isSuccess && (
             <span className="rounded-tk border border-line bg-surface px-3 py-2 text-good shadow-lg">

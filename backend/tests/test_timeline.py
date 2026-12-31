@@ -16,7 +16,8 @@ CASES = json.loads((Path(__file__).parent / "data" / "timeline.json").read_text(
 
 @pytest.mark.parametrize("case", CASES)
 def test_the_same_answers_as_the_interface(case: dict) -> None:
-    timeline = Timeline(case["start_s"], case["end_s"], [Cut(*cut) for cut in case["cuts"]])
+    cuts = [Cut(*cut) for cut in case["cuts"]]
+    timeline = Timeline(case["start_s"], case["end_s"], cuts, case.get("intro_s", 0))
 
     assert timeline.duration_s == pytest.approx(case["duration_s"])
     for source, clip in case["to_clip"]:

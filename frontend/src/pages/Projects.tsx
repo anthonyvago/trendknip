@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 
 import { pickFile } from '../api/bridge'
-import { useJobs, useSources, VIDEO_EXTENSIONS, type Job, type Source } from '../api/projects'
+import { isActive, useJobs, useSources, VIDEO_EXTENSIONS, type Job, type Source } from '../api/projects'
 import { useRememberedScroll } from '../app/useRememberedScroll'
 import { Button, Dialog, EmptyState, ErrorNote, PageHeader, ProgressBar } from '../components/ui'
 import { LinkDialog } from '../features/links/LinkDialog'
@@ -102,6 +102,7 @@ export function Projects() {
                 key={source.id}
                 source={source}
                 jobs={jobsOf(source)}
+                canGoFirst={jobs.data.filter(isActive).length > 1}
                 onStart={() => setStarting(source)}
                 onAgain={() => setAgain(source)}
                 onDelete={() => setDeleting(source)}

@@ -13,10 +13,12 @@
       "identifier": "opener:allow-open-url",
       "allow": [
         { "url": "https://www.youtube.com/*" },
+        { "url": "https://studio.youtube.com/*" },
         { "url": "https://www.tiktok.com/*" },
         { "url": "https://www.instagram.com/*" },
         { "url": "https://www.facebook.com/*" },
         { "url": "https://www.linkedin.com/*" },
+        { "url": "https://support.google.com/youtube/*" },
         { "url": "https://policies.google.com/*" },
         { "url": "https://console.cloud.google.com/*" },
         { "url": "https://platform.claude.com/*" },

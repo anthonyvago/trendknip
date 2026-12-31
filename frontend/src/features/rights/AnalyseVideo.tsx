@@ -6,11 +6,10 @@ import { useSettings } from '../../api/settings'
 import { formatBytes, formatDuration } from '../../app/format'
 import { Card } from '../../components/ui'
 import { useI18n } from '../../i18n'
+import { useIsOwnVideo } from '../discover/sources'
 import { useReturnState } from '../settings/returnTo'
 import { AnalysisSteps } from './AnalysisSteps'
-import { fromFeed } from './newVideo'
-
-const IMPORT_SETTINGS = '/settings/imports'
+import { fromFeed, IMPORT_SETTINGS } from './newVideo'
 
 /** What happens after the click: a download with its size, or a question for the file. */
 function ImportNote({ video }: { video: VideoDetails }) {
@@ -47,6 +46,7 @@ function ImportNote({ video }: { video: VideoDetails }) {
 export function AnalyseVideo({ video }: { video: VideoDetails }) {
   const { t } = useI18n()
   const navigate = useNavigate()
+  const isOwn = useIsOwnVideo(video)
   const project = useVideoProject(video.video_id)
 
   if (video.live_state !== 'none') {
@@ -57,6 +57,8 @@ export function AnalyseVideo({ video }: { video: VideoDetails }) {
       </Card>
     )
   }
+  // The answer of an earlier project would replace a form that already has the focus.
+  if (project.isPending) return <Card>{null}</Card>
   return (
     <Card>
       <h2 className="mb-3 font-display text-lg font-semibold">{t('rights.title')}</h2>
@@ -69,9 +71,8 @@ export function AnalyseVideo({ video }: { video: VideoDetails }) {
         </p>
       )}
       <AnalysisSteps
-        // The choice of an earlier project arrives later than the video.
         key={project.data?.id}
-        video={fromFeed(video)}
+        video={fromFeed(video, isOwn)}
         source={project.data?.source ?? undefined}
         onStarted={(job) => void navigate(`/projects/${job.id}`)}
       >

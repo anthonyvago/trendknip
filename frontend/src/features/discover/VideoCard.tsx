@@ -11,6 +11,7 @@ import { BookmarkIcon, ExternalIcon, MoreIcon } from './icons'
 import { IconButton } from './IconButton'
 import { Menu } from './Menu'
 import { rememberOpened } from './session'
+import { MAKE_CLIPS } from '../rights/newVideo'
 import type { VideoActions } from './useVideoActions'
 
 interface Props {
@@ -128,13 +129,30 @@ export function VideoCard({ video, view, actions, watch }: Props) {
               {video.title}
             </Link>
           </h2>
-          <p className="mt-1 truncate text-sm text-muted">{video.channel_title}</p>
+          <p className="mt-1 truncate text-sm text-muted">
+            {view === 'mine'
+              ? video.clip_count
+                ? t('discover.clips', { count: video.clip_count })
+                : t('discover.clips.none')
+              : video.channel_title}
+          </p>
           <p className="truncate text-sm text-muted">
             {video.is_new && (
               <span className="mr-1.5 font-semibold text-accent">{t('discover.new')}</span>
             )}
             <VideoFigures video={video} />
           </p>
+          {view === 'mine' && (
+            <Link
+              to={`/discover/${encodeURIComponent(id)}`}
+              state={MAKE_CLIPS}
+              aria-label={t('discover.make_clips_name', { title: video.title })}
+              className="btn btn-secondary relative z-10 mt-2 self-start"
+              onClick={() => rememberOpened(id)}
+            >
+              {t('discover.make_clips')}
+            </Link>
+          )}
           <div className="relative z-10 mt-auto flex items-center gap-2 pt-1 text-xs text-muted">
             <button
               type="button"

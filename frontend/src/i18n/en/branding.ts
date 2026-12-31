@@ -1,15 +1,15 @@
 import type nl from '../nl/branding'
 
 const branding: Record<keyof typeof nl, string> = {
-  'branding.editor': 'Logo and title',
+  'branding.editor': 'Logo and text on screen',
   'branding.editor.add': 'Add a logo',
   'branding.editor.change': 'Change the logo',
   'branding.editor.logo': 'Logo in this clip',
-  'branding.title.show': 'Title in the picture',
-  'branding.title.never': 'No title',
+  'branding.title.show': 'Text on screen',
+  'branding.title.never': 'No text',
   'branding.title.start': 'First 4 seconds',
   'branding.title.always': 'Whole clip',
-  'branding.title.text': 'Text of the title in the picture',
+  'branding.title.text': 'Which text on screen',
   'branding.file': 'Your logo',
   'branding.file.intro':
     'Choose a PNG, preferably with a transparent background. The app makes its own copy. Your logo only leaves your computer as part of a clip.',
@@ -39,7 +39,7 @@ const branding: Record<keyof typeof nl, string> = {
     'You can turn the logo on or off for each clip. Clips you already exported only get it when you export them again.',
   'branding.summary.none': 'None',
   'branding.summary.logo': 'Logo',
-  'branding.summary.title': 'Title',
+  'branding.summary.title': 'Text',
   'branding.summary.both': 'Both on',
 }
 

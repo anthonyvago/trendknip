@@ -74,12 +74,20 @@ def database(initialised_db: int) -> None: ...
 
 def test_removes_the_media_after_the_period_and_keeps_the_project() -> None:
     source = exported_source(40, 15)
+    (job,) = store.list_jobs_for_source(source.id)
+    # What a finished clip was made with, and nobody can make again.
+    made = {"crops/clip.json", "pauses.json", "voice/one.json", "voice/one.wav"}
+    for name in made:
+        file = paths.job_work_dir(job.id) / name
+        file.parent.mkdir(exist_ok=True)
+        file.write_bytes(b"x")
 
     retention.clean_up(now=NOW)
 
     assert is_removed(source)
-    (job_id,) = [job.id for job in store.list_jobs_for_source(source.id)]
-    assert [p.name for p in paths.job_work_dir(job_id).iterdir()] == ["transcript.json"]
+    job_id, work = job.id, paths.job_work_dir(job.id)
+    left = {p.relative_to(work).as_posix() for p in work.rglob("*") if p.is_file()}
+    assert left == {"transcript.json", *made}
     assert len(store.list_clips(job_id)) == 1
     assert store.list_exports(store.list_clips(job_id)[0].id)
     assert store.get_source(source.id).size_bytes == 0

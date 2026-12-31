@@ -8,19 +8,29 @@ from typing import Any
 
 from fastapi import APIRouter
 
+from .. import own_clips, recordings
 from ..db import store
-from ..db.models import Clip, Framing, TitleCard
+from ..db.models import Clip, Framing, Job, TitleCard, Voice, VoicePart
 from ..pipeline import captions, editing, pauses
 from ..pipeline.framing import crop_path_for
 from ..pipeline.runner import JobWorkspace
-from ..pipeline.transcript import Transcript
+from ..pipeline.transcript import Transcript, Word
 from ..threads import framing, run_in
 from .errors import api_error
-from .schemas import ClipOut, ClipPatchIn, PauseOut, TranscriptWordOut
+from .schemas import (
+    ClipOut,
+    ClipPatchIn,
+    FillerOut,
+    PauseOut,
+    TranscriptWordOut,
+    VoiceModel,
+    WordRangeIn,
+)
 
 EDIT_FIELDS = {
     *("caption_style", "caption_position", "ratio", "framing", "word_edits"),
-    *("pauses", "kept_pauses", "logo", "title_card"),
+    *("pauses", "kept_pauses", "cut_fillers", "kept_fillers"),
+    *("logo", "title_card", "voice"),
 }
 
 router = APIRouter(prefix="/api", tags=["clips"])
@@ -56,13 +66,54 @@ async def clip_words(clip_id: str, context_s: float = 0) -> list[TranscriptWordO
     return await asyncio.to_thread(_words, clip_id, max(0.0, context_s))
 
 
+@router.get("/jobs/{job_id}/words")
+async def job_words(job_id: str) -> list[TranscriptWordOut]:
+    """The whole transcript, for choosing a part by hand."""
+
+    def load() -> list[TranscriptWordOut]:
+        words = _job_transcript(_find_job(job_id).id).words
+        return [_word_out(index, word) for index, word in enumerate(words)]
+
+    return await asyncio.to_thread(load)
+
+
+@router.post("/jobs/{job_id}/clips", status_code=201)
+async def create_clip(job_id: str, payload: WordRangeIn) -> ClipOut:
+    """Make a clip of a part the user chose. A search that found nothing is then finished."""
+
+    def create() -> ClipOut:
+        job = _find_job(job_id)
+        found_nothing = job.status == "failed" and job.error_code == "no_clips"
+        if job.status != "done" and not found_nothing:
+            raise api_error(409, "job_not_done", "The analysis has not finished.")
+        transcript = _job_transcript(job.id)
+        clip = own_clips.create(job, transcript, payload.start_word, payload.end_word)
+        if found_nothing:
+            store.update_job(job.id, status="done", progress=1.0, error=None, error_code=None)
+        return _clip_out(clip)
+
+    try:
+        return await asyncio.to_thread(create)
+    except editing.BadRange as exc:
+        raise api_error(422, "bad_range", str(exc)) from exc
+
+
 @router.get("/jobs/{job_id}/pauses")
 async def job_pauses(job_id: str) -> list[PauseOut]:
     """Every pause that can be cut out, in the whole video, so trimming needs no new list."""
     if await asyncio.to_thread(store.get_job, job_id) is None:
         raise api_error(404, "not_found", "There is no such job.")
     found = await asyncio.to_thread(pauses.of_job, job_id)
-    return [PauseOut.model_validate(pause) for pause in found]
+    return [PauseOut.model_validate(pause) for pause in found.pauses]
+
+
+@router.get("/jobs/{job_id}/fillers")
+async def job_fillers(job_id: str) -> list[FillerOut]:
+    """Every filler word that can be cut out, in the whole video."""
+    if await asyncio.to_thread(store.get_job, job_id) is None:
+        raise api_error(404, "not_found", "There is no such job.")
+    found = await asyncio.to_thread(pauses.of_job, job_id)
+    return [FillerOut.model_validate(filler) for filler in found.fillers]
 
 
 @router.get("/clips/{clip_id}/crop-path")
@@ -88,13 +139,24 @@ def _get(clip_id: str) -> Clip:
     return clip
 
 
+def _find_job(job_id: str) -> Job:
+    job = store.get_job(job_id)
+    if job is None:
+        raise api_error(404, "not_found", "There is no such job.")
+    return job
+
+
 def _clip_out(clip: Clip) -> ClipOut:
     edit = editing.edit_for(clip, store.get_job(clip.job_id))
     return ClipOut.of(clip, edit=edit, exports=store.list_exports(clip.id))
 
 
 def _transcript(clip: Clip) -> Transcript:
-    file = editing.transcript_file(clip.job_id)
+    return _job_transcript(clip.job_id)
+
+
+def _job_transcript(job_id: str) -> Transcript:
+    file = editing.transcript_file(job_id)
     if not file.is_file():
         raise api_error(409, "media_missing", "The transcript of this clip is gone.")
     return Transcript.load(file)
@@ -124,20 +186,46 @@ def _patch(clip_id: str, patch: ClipPatchIn) -> ClipOut:
             text = captions.clean_text(patch.title_card.text or "") or None
             edit = replace(edit, title_card=TitleCard(patch.title_card.show, text))
         if patch.word_edits is not None:
-            word_edits = editing.clean_word_edits(patch.word_edits, _transcript(clip))
+            word_edits = editing.clean_word_edits(patch.word_edits, _transcript(clip).words)
             edit = replace(edit, word_edits=word_edits)
         if patch.pauses is not None:
             edit = replace(edit, pauses=patch.pauses)
         if patch.kept_pauses is not None:
             kept = editing.clean_kept_pauses(patch.kept_pauses, _transcript(clip))
             edit = replace(edit, kept_pauses=kept)
+        if patch.cut_fillers is not None:
+            edit = replace(edit, cut_fillers=patch.cut_fillers)
+        if patch.kept_fillers is not None:
+            kept = editing.clean_kept_fillers(patch.kept_fillers, _transcript(clip))
+            edit = replace(edit, kept_fillers=kept)
+
+        if patch.voice is not None:
+            edit = replace(edit, voice=_voice(clip, patch.voice))
 
         if given & EDIT_FIELDS:
             store.upsert_clip_edit(edit)
         # A clip without a title would be a blank line everywhere, so an empty one changes nothing.
         title = captions.clean_text(patch.title or "") or None
-        store.update_clip(clip_id, title=title, status=patch.status, **clip_changes)
+        store.update_clip(
+            clip_id,
+            title=title,
+            status=patch.status,
+            clear_captions=patch.clear_captions,
+            **clip_changes,
+        )
         return _clip_out(_get(clip_id))
+
+
+def _voice(clip: Clip, wanted: VoiceModel) -> Voice:
+    parts = []
+    for part in wanted.parts:
+        recording = recordings.get(clip.job_id, part.recording)
+        if recording is None:
+            raise api_error(422, "voice_missing", "There is no such recording.")
+        edits = editing.clean_word_edits(part.word_edits, recording.words)
+        at_s = part.at_s if part.place == "over" else 0.0
+        parts.append(VoicePart(recording.id, part.place, recording.duration_s, at_s, edits))
+    return Voice(parts, wanted.script)
 
 
 def _new_range(clip: Clip, patch: ClipPatchIn) -> dict[str, Any]:
@@ -174,18 +262,20 @@ def _new_range(clip: Clip, patch: ClipPatchIn) -> dict[str, Any]:
     }
 
 
+def _word_out(index: int, word: Word, edits: dict[int, str] | None = None) -> TranscriptWordOut:
+    original = word.text.strip()
+    text = original if edits is None else edits.get(index, original)
+    return TranscriptWordOut(
+        index=index, text=text, original=original, start=word.start, end=word.end
+    )
+
+
 def _words(clip_id: str, context_s: float) -> list[TranscriptWordOut]:
     clip = _get(clip_id)
     edits = editing.edit_for(clip, None).word_edits
     start_s, end_s = clip.start_s - context_s, clip.end_s + context_s
     return [
-        TranscriptWordOut(
-            index=index,
-            text=edits.get(index, word.text.strip()),
-            original=word.text.strip(),
-            start=word.start,
-            end=word.end,
-        )
+        _word_out(index, word, edits)
         for index, word in enumerate(_transcript(clip).words)
         if clip.start_word <= index <= clip.end_word
         or (context_s and word.end > start_s and word.start < end_s)

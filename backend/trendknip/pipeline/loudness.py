@@ -7,18 +7,29 @@ single pass of ``loudnorm`` does audibly.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import math
-from collections.abc import Callable
+import wave
+from collections.abc import Callable, Sequence
 from pathlib import Path
+from typing import Self
 
-from . import ffmpeg, splice
+import numpy as np
+
+from . import ffmpeg, splice, voice
+from .splice import CHANNELS
 from .timeline import Timeline
+from .voice import Spoken
 
 log = logging.getLogger(__name__)
 
 SAMPLE_RATE = 48_000
+#: Arguments for sound without a header, to write or to read, that numpy can work on.
+RAW = ["-f", "f32le", "-ar", str(SAMPLE_RATE), "-ac", str(CHANNELS)]
+#: What recordings of the user's voice are kept at. An export brings them to its target.
+VOICE_LUFS = -14.0
 TRUE_PEAK_DB = -1.5
 LOUDNESS_RANGE = 11.0
 #: The highest loudness range the filter accepts in every supported version.
@@ -36,6 +47,7 @@ def normalise(
     audio_index: int,
     timeline: Timeline,
     target_lufs: float,
+    spoken: Sequence[Spoken] = (),
     cancelled: Callable[[], bool] | None = None,
 ) -> Path:
     """Write the sound of a clip to a WAV file of exactly the length of the clip."""
@@ -51,27 +63,83 @@ def normalise(
     )
     if timeline.cuts:
         # First, so the loudness is that of what remains.
-        raw = ["-f", "f32le", "-ar", str(SAMPLE_RATE), "-ac", str(splice.CHANNELS)]
         whole, tight = destination.with_suffix(".whole.raw"), destination.with_suffix(".raw")
         ffmpeg.run(
-            [*clip, "-filter_complex", f"{track}[out]", "-map", "[out]", *raw, str(whole)],
+            [*clip, "-filter_complex", f"{track}[out]", "-map", "[out]", *RAW, str(whole)],
             cancelled=cancelled,
         )
         splice.splice(whole, tight, timeline, SAMPLE_RATE)
         whole.unlink()
-        clip, track = [*raw, "-i", str(tight)], "[0:a]anull"
+        clip, track = [*RAW, "-i", str(tight)], "[0:a]anull"
+    if spoken:
+        # The clip gets the loudness of the voice first, or one would drown out the other.
+        own = destination.with_suffix(".clip.wav")
+        level(clip, track, own, target_lufs=target_lufs, cancelled=cancelled)
+        both = destination.with_suffix(".voice.raw")
+        _add_voice(own, both, spoken, timeline.intro_s, target_lufs)
+        own.unlink()
+        clip, track = [*RAW, "-i", str(both)], "[0:a]anull"
+    return level(clip, track, destination, target_lufs=target_lufs, cancelled=cancelled)
+
+
+def _add_voice(
+    clip: Path, destination: Path, spoken: Sequence[Spoken], intro_s: float, target_lufs: float
+) -> None:
+    # Recordings are kept at one loudness, whatever the settings say.
+    gain = 10 ** ((target_lufs - VOICE_LUFS) / 20)
+    with contextlib.ExitStack() as opened, destination.open("wb") as output:
+        voices = [(opened.enter_context(_Wav(item.sound, gain)), item.start_s) for item in spoken]
+        own = opened.enter_context(_Wav(clip))
+        for piece in voice.mix(own, voices, intro_s, SAMPLE_RATE):
+            output.write(piece.tobytes())
+
+
+class _Wav:
+    """The samples of a stereo file that :func:`level` wrote, read as they are needed."""
+
+    def __init__(self, file: Path, gain: float = 1.0) -> None:
+        self._sound = wave.open(str(file))  # noqa: SIM115 - closed on leaving
+        self._gain = gain
+
+    def __enter__(self) -> Self:
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        self._sound.close()
+
+    def __len__(self) -> int:
+        return self._sound.getnframes()
+
+    def __getitem__(self, part: slice, /) -> np.ndarray:
+        self._sound.setpos(part.start)
+        samples = np.frombuffer(self._sound.readframes(part.stop - part.start), dtype="<i2")
+        return samples.reshape(-1, CHANNELS).astype(np.float32) / 32768 * self._gain
+
+
+def level(
+    source: list[str],
+    track: str,
+    destination: Path,
+    *,
+    target_lufs: float,
+    cancelled: Callable[[], bool] | None = None,
+) -> Path:
+    """Write sound to a WAV file at one loudness.
+
+    ``source`` are the arguments of the input, ``track`` is the filter for its sound.
+    """
     wav = ["-ar", str(SAMPLE_RATE), "-c:a", "pcm_s16le"]
 
     target = f"I={target_lufs}:TP={TRUE_PEAK_DB}"
     before = _measure(
-        [*clip, "-filter_complex", f"{track},loudnorm={target}:print_format=json[out]"],
+        [*source, "-filter_complex", f"{track},loudnorm={target}:print_format=json[out]"],
         ["-map", "[out]", "-f", "null", "-"],
         cancelled,
     )
     loudness = before["input_i"]
     if not math.isfinite(loudness) or loudness < SILENT_BELOW_LUFS:
         ffmpeg.run(
-            [*clip, "-filter_complex", f"{track}[out]", "-map", "[out]", *wav, str(destination)],
+            [*source, "-filter_complex", f"{track}[out]", "-map", "[out]", *wav, str(destination)],
             cancelled=cancelled,
         )
         return destination
@@ -84,7 +152,7 @@ def normalise(
         f":offset={before['target_offset']}"
     )
     after = _measure(
-        [*clip, "-filter_complex", f"{track},{correction}[out]"],
+        [*source, "-filter_complex", f"{track},{correction}[out]"],
         ["-map", "[out]", *wav, str(destination)],
         cancelled,
     )

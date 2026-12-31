@@ -14,7 +14,7 @@ from helpers import add_feed_video, enable_youtube_import, make_client
 from media_files import make_video
 
 from trendknip import app as app_module
-from trendknip import paths, rights
+from trendknip import disk, paths, rights
 from trendknip.api import rights as rights_api
 from trendknip.db import connection, rights_store, store
 from trendknip.db.models import Clip, Job, Source, new_id
@@ -69,6 +69,21 @@ class TestChoice:
 
         store.create_job(Job(id=new_id(), source_id=source["id"], status="failed"))
         assert [item["id"] for item in client.get("/api/sources").json()] == [source["id"]]
+
+    def test_what_the_user_adds(self, client: TestClient) -> None:
+        add_feed_video(VIDEO)
+        answer = {"basis": "permission", "note": "Mail", "contribution": ["voice", "intro"]}
+        source = client.post(f"/api/discover/videos/{VIDEO}/source", json=answer).json()
+        assert source["rights"]["contribution"] == ["voice", "intro"]
+
+        url = f"/api/sources/{source['id']}/rights"
+        credit = client.put(url, json={"basis": "permission", "attribution": "Jip"}).json()
+        assert credit["rights"]["contribution"] == ["voice", "intro"]
+        nothing = client.put(url, json={"basis": "permission", "contribution": []}).json()
+        assert nothing["rights"]["contribution"] == []
+        assert client.put(url, json={"basis": "own"}).json()["rights"]["contribution"] is None
+        wrong = {"basis": "permission", "contribution": ["fame"]}
+        assert client.put(url, json=wrong).status_code == 422
 
     def test_unknown_video(self, client: TestClient) -> None:
         response = choose(client)
@@ -237,7 +252,7 @@ class TestStart:
         self, client: TestClient, duration_s: int, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         monkeypatch.setattr(
-            rights.shutil, "disk_usage", lambda _: type("Usage", (), {"free": 10**12})()
+            disk.shutil, "disk_usage", lambda _: type("Usage", (), {"free": 10**12})()
         )
         enable_youtube_import()
         add_feed_video(VIDEO, duration_s=duration_s)
@@ -255,7 +270,7 @@ class TestStart:
         enable_youtube_import()
         add_feed_video(VIDEO, duration_s=600)
         monkeypatch.setattr(
-            rights.shutil, "disk_usage", lambda _: type("Usage", (), {"free": 1000})()
+            disk.shutil, "disk_usage", lambda _: type("Usage", (), {"free": 1000})()
         )
 
         response = self.start(client, choose(client).json()["id"])

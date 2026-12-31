@@ -22,15 +22,23 @@ from .. import files, paths
 from .migrations import (
     base,
     branding,
+    clip_texts,
     clips,
+    contribution,
     crashes,
     discover,
     exports,
     links,
     original_cut,
+    pace,
     pauses,
     publish,
+    queue,
+    refusals,
+    results,
     rights,
+    traits,
+    voice,
 )
 
 log = logging.getLogger(__name__)
@@ -49,6 +57,14 @@ MIGRATIONS: list[str] = [
     links.SQL,
     pauses.SQL,
     branding.SQL,
+    clip_texts.SQL,
+    results.SQL,
+    contribution.SQL,
+    voice.SQL,
+    pace.SQL,
+    traits.SQL,
+    refusals.SQL,
+    queue.SQL,
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)

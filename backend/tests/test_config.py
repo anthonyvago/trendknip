@@ -236,3 +236,38 @@ def test_the_windows_uninstaller_knows_every_key() -> None:
     listed = re.findall(r'TRENDKNIP_DELETE_KEY "(.*?)"', hooks.read_text(encoding="utf-8"))
     service = config.KEYRING_SERVICE
     assert set(listed) == {service, *(f"{name}@{service}" for name in config.SECRET_NAMES)}
+
+
+@pytest.mark.parametrize(
+    ("saved", "expected"),
+    [
+        # Written down with the first change of any setting, so nobody chose it.
+        ({"export": {"pauses": "keep"}}, "long"),
+        ({"export": {"pauses": "all"}}, "all"),
+        ({"version": 2, "export": {"pauses": "keep"}}, "keep"),
+        ({"export": None}, "long"),
+        ({}, "long"),
+    ],
+)
+def test_long_pauses_go_unless_the_user_chose(saved: dict[str, object], expected: str) -> None:
+    write(json.dumps(saved))
+    assert config.load().export.pauses == expected
+
+    # A choice made now stays.
+    config.update(lambda s: s.model_copy(update={"export": config.ExportSettings(pauses="keep")}))
+    assert config.load().export.pauses == "keep"
+
+
+@pytest.mark.parametrize(
+    ("saved", "shortest"),
+    [
+        ({"clips": {"min_duration_s": 20.0}}, 8),
+        ({"clips": {"min_duration_s": 30.0}}, 30),
+        ({"version": 2, "clips": {"min_duration_s": 20.0}}, 20),
+    ],
+)
+def test_the_old_shortest_length_was_not_a_choice(
+    saved: dict[str, object], shortest: float
+) -> None:
+    write(json.dumps(saved))
+    assert config.load().clips.min_duration_s == shortest

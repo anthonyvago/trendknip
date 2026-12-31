@@ -67,6 +67,8 @@ export interface PublishItem {
   content: string
   title?: string
   settings?: ChannelSettings
+  /** Its own moment, when clips are spread over days. */
+  scheduled_at?: string
 }
 
 export interface PublishRequest {

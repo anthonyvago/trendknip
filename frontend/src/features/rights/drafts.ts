@@ -1,5 +1,6 @@
 import { useState } from 'react'
 
+import type { Contribution } from '../../api/projects'
 import type { Basis } from '../../api/rights'
 
 export type Choice = Basis | 'none'
@@ -7,6 +8,8 @@ export type Choice = Basis | 'none'
 interface Draft {
   choice: Choice | null
   note: string
+  /** Null until the user answers. */
+  contribution: Contribution[] | null
 }
 
 // Lives as long as the window: a visit to another screen must not cost the user the text.

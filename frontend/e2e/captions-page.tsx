@@ -6,12 +6,14 @@ import { connect, request } from '../src/api/client'
 import type { CaptionStyle } from '../src/api/clips'
 import { BrandingOverlay, type Branding } from '../src/features/editor/branding/BrandingOverlay'
 import { CaptionOverlay } from '../src/features/editor/captions/CaptionOverlay'
+import { measureText } from '../src/features/editor/captions/fonts'
 import {
   captionAt,
   groupWords,
   type Frame,
   type TimedWord,
 } from '../src/features/editor/captions/layout'
+import { clearStyle } from '../src/features/editor/safeArea'
 
 export interface CaptionScene {
   style: CaptionStyle
@@ -20,6 +22,8 @@ export interface CaptionScene {
   position: number | null
   frame: Frame
   branding?: Branding
+  /** For captions that keep out of the areas that apps cover. */
+  clear?: { faces: [number, number] | null; title: boolean }
 }
 
 /** Grey, so that a black outline or box shows as well. Also in caption_frame.py. */
@@ -40,7 +44,8 @@ watchBackend((status) => {
 
 window.captionStyles = () => request('GET', '/api/caption-styles')
 
-window.showCaption = ({ style, words, time, position, frame, branding }) => {
+window.showCaption = ({ style: chosen, words, time, position, frame, branding, clear }) => {
+  const style = clear ? clearStyle(chosen, words, frame, clear, measureText) : chosen
   const caption = captionAt(groupWords(words, style.words_per_line), time)
   root.render(
     <div style={{ width: frame.width, height: frame.height, background: BACKGROUND, position: 'relative' }}>

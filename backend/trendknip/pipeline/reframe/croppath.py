@@ -90,6 +90,9 @@ class CropPath:
     segments: list[CropSegment] = field(default_factory=list)
     #: Why this is not the framing that was asked for: "faces_unavailable" (docs/API.md).
     warning: str | None = None
+    #: Between which heights the faces are for most of the clip, as fractions of the
+    #: frame. None without faces, or when nobody looked for them.
+    faces: tuple[float, float] | None = None
 
     @property
     def duration_s(self) -> float:
@@ -101,6 +104,7 @@ class CropPath:
             "source_height": self.source_height,
             "segments": [{**asdict(s), "strategy": s.strategy.value} for s in self.segments],
             "warning": self.warning,
+            "faces": self.faces,
         }
 
     @classmethod
@@ -123,6 +127,7 @@ class CropPath:
             source_width=data["source_width"],
             source_height=data["source_height"],
             segments=segments,
+            faces=(faces[0], faces[1]) if (faces := data.get("faces")) else None,
         )
 
     def save(self, path: Path) -> Path:

@@ -5,14 +5,16 @@ import {
   useCaptionStyles,
   useClipWords,
   useCropPath,
+  useFillers,
   useJobMedia,
   usePauses,
   type Clip,
   type ClipEdits,
 } from '../../api/clips'
 import { mediaUrl } from '../../api/client'
+import { useRecordings, type Recording, type VoicePart } from '../../api/voice'
 import type { Job } from '../../api/projects'
-import { Button, EmptyState, ErrorNote, ProgressBar } from '../../components/ui'
+import { Button, ErrorNote, ProgressBar } from '../../components/ui'
 import { useI18n } from '../../i18n'
 import { BrandingSettings } from './branding/BrandingSettings'
 import { CaptionSettings } from './CaptionSettings'
@@ -21,29 +23,41 @@ import { Credit } from '../projects/Credit'
 import { BatchExport } from './BatchExport'
 import { ClipActions } from './ClipActions'
 import { ClipList } from './ClipList'
+import { ContributionReminder } from './ContributionReminder'
 import { lengthOf } from './clipTime'
-import { saveStatus, type EditState } from './edits'
+import { saveStatus, withEdits, type EditState } from './edits'
 import type { EditorStore } from './editorStore'
 import { cropAt, manualFrom } from './framing'
 import { FramingSettings } from './FramingSettings'
 import { Icon } from './icons'
-import { removedPauses } from './pauses'
-import { PauseSettings } from './PauseSettings'
+import { joinCuts, removedFillers, removedPauses, withoutFillers } from './pauses'
+import { PauseSettings, usePauseNote } from './PauseSettings'
 import { Playback } from './playback'
 import { MissingVideo } from './MissingVideo'
+import { NoMoment } from './NoMoment'
+import { OpeningCheck } from './OpeningCheck'
+import { OwnClip } from './OwnClip'
 import { Player } from './Player'
+import { CLEAR_POSITION } from './safeArea'
 import { ShortcutHelp } from './ShortcutHelp'
 import { Timeline } from './Timeline'
+import { TitleChoice } from './TitleChoice'
 import { TitleField } from './TitleField'
 import { Transcript } from './Transcript'
 import { Transport } from './Transport'
 import { useSelection } from './useSelection'
+import { usePlacedCaptions } from './usePlacedCaptions'
 import { useEditor, useReloadAfterExport, useShortcuts } from './useEditor'
+import { VoiceLane } from './voice/VoiceLane'
+import { VoiceSettings } from './voice/VoiceSettings'
+import { introLength, placeVoice, withVoice } from './voice/layout'
 import { captionWords, moveEdge, timesOf, wordAt, type Range } from './words'
 
 const SEEK_STEP_S = 1
 const NO_WORDS: never[] = []
 const NO_PAUSES: never[] = []
+const NO_RECORDINGS: ReadonlyMap<string, Recording> = new Map()
+const NO_FILLERS: never[] = []
 
 export function Editor({ job }: { job: Job }) {
   const { t } = useI18n()
@@ -113,12 +127,10 @@ export function Editor({ job }: { job: Job }) {
             <Button onClick={() => void loaded.refetch()}>{t('projects.reload')}</Button>
           </ErrorNote>
           {loaded.data?.length === 0 && (
-            <EmptyState title={t('editor.empty.title')} text={t('editor.empty.text')}>
+            <div className="mx-auto grid max-w-2xl gap-6">
+              <NoMoment job={job} />
               <Analyses job={job} />
-              <Link to="/settings/clips" className="btn btn-secondary">
-                {t('projects.settings')}
-              </Link>
-            </EmptyState>
+            </div>
           )}
         </div>
       )}
@@ -161,6 +173,7 @@ function ClipEditor({
   onHelp: () => void
 }) {
   const { t } = useI18n()
+  const [own, setOwn] = useState(false)
   const styles = useCaptionStyles()
   const transcript = useClipWords(saved)
   const words = transcript.data ?? NO_WORDS
@@ -180,21 +193,53 @@ function ClipEditor({
     [clip.start_word, clip.end_word],
   )
   const pauses = usePauses(job.id)
-  const { pauses: strength, kept_pauses } = clip
+  const fillers = useFillers(job.id)
+  const { pauses: strength, kept_pauses, cut_fillers, kept_fillers } = clip
+  const fillersOf = useCallback(
+    (within: Range) =>
+      removedFillers(fillers.data ?? NO_FILLERS, within, { cut_fillers, kept_fillers }),
+    [fillers.data, cut_fillers, kept_fillers],
+  )
   const cutsIn = useCallback(
     (within: Range) =>
-      removedPauses(pauses.data ?? NO_PAUSES, within, { pauses: strength, kept_pauses }),
-    [pauses.data, strength, kept_pauses],
+      joinCuts([
+        ...removedPauses(pauses.data ?? NO_PAUSES, within, { pauses: strength, kept_pauses }),
+        ...fillersOf(within),
+      ]),
+    [pauses.data, strength, kept_pauses, fillersOf],
   )
-  const timeline = useMemo(() => ({ start, end, cuts: cutsIn(range) }), [start, end, cutsIn, range])
+  const { parts } = clip.voice
+  const intro = introLength(parts)
+  const timeline = useMemo(
+    () => ({ start, end, cuts: cutsIn(range), intro }),
+    [start, end, cutsIn, range, intro],
+  )
+  const recordings = useRecordings(job.id)
+  const known = recordings.data ?? NO_RECORDINGS
+  const placed = useMemo(() => placeVoice(timeline, parts), [timeline, parts])
   const spoken = useMemo(
-    () => captionWords(words, { ...range, word_edits: clip.word_edits }, timeline),
-    [words, range, clip.word_edits, timeline],
+    () => {
+      const word_edits = withoutFillers(clip.word_edits, fillersOf(range))
+      return withVoice(captionWords(words, { ...range, word_edits }, timeline), placed, known)
+    },
+    [words, range, clip.word_edits, timeline, fillersOf, placed, known],
   )
   const source = useMemo(
     () => ({ width: job.source?.width || 1920, height: job.source?.height || 1080 }),
     [job.source?.width, job.source?.height],
   )
+
+  const chosen = styles.data?.find(({ id }) => id === clip.caption_style)
+  const captions = usePlacedCaptions(clip, chosen, spoken, cropPath.data)
+  const [guide, setGuide] = useState(false)
+
+  // One hint at a time. First what is wrong with this clip, then what is only said once.
+  const pauseNote = usePauseNote()
+  const tellsPauses =
+    !pauseNote.seen &&
+    clip.pauses === 'long' &&
+    removedPauses(pauses.data ?? NO_PAUSES, range, clip).length > 0
+  const hint = captions.covered ? 'covered' : tellsPauses ? 'pauses' : 'contribution'
 
   const edit = useCallback(
     (change: Partial<ClipEdits>, continuous?: boolean) => store.edit(clip.id, change, continuous),
@@ -202,13 +247,33 @@ function ClipEditor({
   )
   const setWordEdits = useCallback((word_edits: Clip['word_edits']) => edit({ word_edits }), [edit])
   const trim = useCallback((next: Range) => edit({ ...next }), [edit])
+  const moveTo = useCallback(
+    (edge: 'start' | 'end', word: number) => trim(moveEdge(range, edge, word)),
+    [trim, range],
+  )
+
+  const setParts = (next: VoicePart[], continuous?: boolean) =>
+    edit({ voice: { ...clip.voice, parts: next } }, continuous)
+
+  const addVoice = (part: VoicePart, replaces: VoicePart | undefined) => {
+    const state = store.getState()
+    const now = withEdits(state, state.clips.find(({ id }) => id === clip.id) ?? saved).voice
+    const others = now.parts.filter(
+      (other) => other.recording !== replaces?.recording || other.place !== replaces.place,
+    )
+    edit({ voice: { ...now, parts: [...others, part] } })
+  }
 
   useEffect(() => playback.setTimeline(timeline), [playback, timeline])
+  useEffect(
+    () => playback.setVoices(placed, new Map([...known].map(([id, { url }]) => [id, url]))),
+    [playback, placed, known],
+  )
   // Another clip starts at its beginning. A trim of the same clip leaves the position alone.
   useEffect(() => {
     playback.pause()
-    playback.seek(store.getState().clips.find(({ id }) => id === clip.id)?.start_s ?? 0)
-  }, [playback, store, clip.id])
+    playback.rewind()
+  }, [playback, clip.id])
 
   const selection = useSelection(clips, clip.id, onSelect)
   /** The clips that are selected together, or else the one that is open. */
@@ -231,8 +296,8 @@ function ClipEditor({
   }
   useShortcuts({
     play: playback.toggle,
-    back: () => playback.seek(playback.time - SEEK_STEP_S),
-    forward: () => playback.seek(playback.time + SEEK_STEP_S),
+    back: () => playback.step(-SEEK_STEP_S),
+    forward: () => playback.step(SEEK_STEP_S),
     previousClip: () => neighbour(-1),
     nextClip: () => neighbour(1),
     setStart: () => trimHere('start'),
@@ -255,7 +320,10 @@ function ClipEditor({
   )
 
   return (
-    <div className="grid min-h-0 grid-cols-[12rem_minmax(0,1fr)_17.5rem] max-[44rem]:block max-[44rem]:overflow-y-auto xl:grid-cols-[15rem_minmax(0,1fr)_23rem]">
+    <div className="grid min-h-0 grid-rows-[auto_minmax(0,1fr)] grid-cols-[12rem_minmax(0,1fr)_17.5rem] max-[44rem]:block max-[44rem]:overflow-y-auto xl:grid-cols-[15rem_minmax(0,1fr)_23rem]">
+      <div className="col-span-full">
+        {hint === 'contribution' && <ContributionReminder job={job} clip={clip} />}
+      </div>
       <div className="flex min-h-0 flex-col overflow-y-auto border-r border-line max-[44rem]:border-r-0 max-[44rem]:border-b">
         <ClipList
           clips={listed}
@@ -264,6 +332,12 @@ function ClipEditor({
           selection={selection}
           onDecide={decide}
         />
+        <div className="shrink-0 border-t border-line px-4 py-3">
+          <Button className="btn-small" onClick={() => setOwn(true)}>
+            {t('editor.own')}
+          </Button>
+          {own && <OwnClip job={job} onClose={() => setOwn(false)} />}
+        </div>
         <BatchExport
           jobId={job.id}
           clips={clips}
@@ -290,8 +364,18 @@ function ClipEditor({
             <Button onClick={() => void store.saveNow()}>{t('editor.save.retry')}</Button>
           </ErrorNote>
         )}
-        <ErrorNote error={transcript.error ?? styles.error ?? pauses.error}>
-          <Button onClick={() => void Promise.all([transcript.refetch(), styles.refetch(), pauses.refetch()])}>
+        <ErrorNote
+          error={
+            transcript.error ?? styles.error ?? pauses.error ?? fillers.error ?? recordings.error
+          }
+        >
+          <Button
+            onClick={() =>
+              void Promise.all(
+                [transcript, styles, pauses, fillers, recordings].map((query) => query.refetch()),
+              )
+            }
+          >
             {t('projects.reload')}
           </Button>
         </ErrorNote>
@@ -314,9 +398,9 @@ function ClipEditor({
               hasVideo={hasVideo}
               clip={clip}
               cropPath={cropPath.data}
-              timeline={timeline}
               words={spoken}
-              style={styles.data?.find(({ id }) => id === clip.caption_style)}
+              style={captions.style}
+              guide={guide}
               onFraming={(framing) => edit({ framing }, true)}
             />
           )}
@@ -331,6 +415,18 @@ function ClipEditor({
             end={end}
             duration={job.source?.duration_s ?? end}
             cutsIn={cutsIn}
+            intro={intro}
+            lane={(from, span) => (
+              <VoiceLane
+                placed={placed}
+                timeline={timeline}
+                from={from}
+                span={span}
+                onMove={(part, at_s) =>
+                  setParts(parts.map((other) => (other === part ? { ...part, at_s } : other)), true)
+                }
+              />
+            )}
             onTrim={trim}
           />
         </div>
@@ -345,22 +441,58 @@ function ClipEditor({
             range={range}
             edits={clip.word_edits}
             onEdits={setWordEdits}
-            onTrim={trim}
+            onEdge={moveTo}
           />
-          <CaptionSettings
-            styles={styles.data ?? []}
-            styleId={clip.caption_style}
-            position={clip.caption_position}
-            onStyle={(caption_style) => edit({ caption_style })}
-            onPosition={(caption_position) => edit({ caption_position }, true)}
+          <OpeningCheck
+            clip={clip}
+            isSaved={clip.start_word === saved.start_word}
+            words={words}
+            spoken={spoken}
+            timeline={timeline}
+            placed={placed}
+            playback={playback}
+            onStart={(word) => moveTo('start', word)}
+            onEnd={(word) => moveTo('end', word)}
+            onTitleCard={(title_card) => edit({ title_card })}
+          />
+          <VoiceSettings
+            key={`voice-${clip.id}`}
+            jobId={job.id}
+            clip={clip}
+            timeline={timeline}
+            placed={placed}
+            recordings={known}
+            playback={playback}
+            onChange={(voice, continuous) => edit({ voice }, continuous)}
+            onAdd={addVoice}
           />
           <PauseSettings
             clip={clip}
             range={range}
             pauses={pauses.data ?? NO_PAUSES}
+            fillers={fillers.data ?? NO_FILLERS}
             words={words}
             playback={playback}
             onChange={edit}
+            onNoteClosed={hint === 'pauses' ? pauseNote.close : undefined}
+          />
+          <CaptionSettings
+            styles={styles.data ?? []}
+            styleId={clip.caption_style}
+            position={clip.caption_position}
+            placedAt={captions.style?.position}
+            covered={captions.covered}
+            guide={clip.ratio === '9:16' ? guide : null}
+            onGuide={setGuide}
+            onClear={() =>
+              edit(
+                chosen?.builtin
+                  ? { clear_captions: true, caption_position: null }
+                  : { caption_position: CLEAR_POSITION },
+              )
+            }
+            onStyle={(caption_style) => edit({ caption_style })}
+            onPosition={(caption_position) => edit({ caption_position }, true)}
           />
           <BrandingSettings
             clip={clip}
@@ -383,6 +515,7 @@ function ClipEditor({
               onRatio={(ratio) => edit({ ratio })}
             />
           )}
+          <TitleChoice clip={clip} words={words} onTitle={(title) => edit({ title })} />
         </div>
         <div className="border-t border-line p-4">
           <ClipActions

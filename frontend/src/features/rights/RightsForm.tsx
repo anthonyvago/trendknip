@@ -1,13 +1,16 @@
 import { useMutation } from '@tanstack/react-query'
-import { useId, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useId, useRef, type FormEvent, type ReactNode } from 'react'
+import { Link, useLocation } from 'react-router-dom'
 
 import type { Source } from '../../api/projects'
 import { saveRights, type Basis } from '../../api/rights'
 import { Button, Field, TextInput } from '../../components/ui'
 import { useFocusAfterRemoval } from '../../components/useFocusAfterRemoval'
 import { useI18n } from '../../i18n'
+import { showFeed } from '../discover/session'
+import { ContributionField } from './ContributionField'
 import { useRightsDraft, type Choice } from './drafts'
-import type { NewVideo } from './newVideo'
+import { MAKE_CLIPS, type NewVideo } from './newVideo'
 import { StartError } from './StartError'
 
 const CHOICES: Choice[] = ['own', 'permission', 'creative_commons', 'none']
@@ -19,6 +22,8 @@ type Props = {
   children?: ReactNode
   /** Goes with the choice "permission". The user can change it in the project. */
   suggestedCredit?: string
+  /** The user came back to change the choice. */
+  takeFocus?: boolean
 } & (
   | { source: Source; video?: undefined }
   | { video: NewVideo; source?: Source }
@@ -74,13 +79,24 @@ function Option({
  * Asks why the user may use a video, and stores the answer with the source.
  * Without an answer no analysis starts (SPECIFICATION.md, 3.3).
  */
-export function RightsForm({ source, video, onConfirmed, children, suggestedCredit }: Props) {
+export function RightsForm({ source, video, onConfirmed, children, suggestedCredit, takeFocus = false }: Props) {
   const { t } = useI18n()
   const name = useId()
-  const { choice, note, change } = useRightsDraft(video?.draftId ?? source!.id, {
+  const { choice, note, contribution, change } = useRightsDraft(video?.draftId ?? source!.id, {
     choice: source?.rights?.basis ?? null,
     note: source?.rights?.note ?? '',
+    contribution: source?.rights?.contribution ?? null,
   })
+  const ofOthers = choice === 'permission' || choice === 'creative_commons'
+
+  // Ready to confirm: the keyboard is at the answer, but the user gives it.
+  const form = useRef<HTMLFormElement>(null)
+  const asked = (useLocation().state as typeof MAKE_CLIPS | null)?.makeClips === true || takeFocus
+  useEffect(() => {
+    if (!asked) return
+    form.current?.querySelector<HTMLInputElement>('input:checked, input')?.focus({ preventScroll: true })
+    form.current?.scrollIntoView({ block: 'nearest' })
+  }, [asked])
   const { target: button, onFocus } = useFocusAfterRemoval<HTMLButtonElement>()
 
   // Only the website can tell that a video has this licence, so not for a local file.
@@ -99,10 +115,14 @@ export function RightsForm({ source, video, onConfirmed, children, suggestedCred
 
   const confirm = useMutation({
     mutationFn: async (basis: Basis) => {
-      const answer =
-        basis === 'permission'
-          ? { basis, note: note.trim(), ...(suggestedCredit && { attribution: suggestedCredit }) }
-          : { basis }
+      const answer = {
+        basis,
+        ...(basis === 'permission' && {
+          note: note.trim(),
+          ...(suggestedCredit && { attribution: suggestedCredit }),
+        }),
+        ...(basis !== 'own' && contribution && { contribution }),
+      }
       await onConfirmed(
         video
           ? await video.createSource(answer)
@@ -116,7 +136,7 @@ export function RightsForm({ source, video, onConfirmed, children, suggestedCred
   }
 
   return (
-    <form onSubmit={submit} onFocus={onFocus} className="grid grid-cols-1 gap-4">
+    <form ref={form} onSubmit={submit} onFocus={onFocus} className="grid grid-cols-1 gap-4">
       <fieldset className="grid min-w-0 grid-cols-1 gap-2" disabled={confirm.isPending}>
         <legend className="mb-2 text-sm font-medium">{t('rights.question')}</legend>
         {choices.map((option) => {
@@ -131,7 +151,9 @@ export function RightsForm({ source, video, onConfirmed, children, suggestedCred
               help={
                 unavailable
                   ? t('rights.creative_commons.unavailable', { site })
-                  : t(`rights.${option}.help`)
+                  : option === 'own' && video?.ownChannel
+                    ? t('rights.own.channel', { channel: video.ownChannel })
+                    : t(`rights.${option}.help`)
               }
               onSelect={() => change({ choice: option })}
             />
@@ -167,10 +189,27 @@ export function RightsForm({ source, video, onConfirmed, children, suggestedCred
           )}
         </div>
       )}
+      {ofOthers && (
+        <ContributionField
+          value={contribution}
+          disabled={confirm.isPending}
+          onChange={(value) => change({ contribution: value })}
+        />
+      )}
       {choice === 'none' ? (
-        <p role="status" className="text-sm">
-          {t('rights.blocked')}
-        </p>
+        <div className="grid justify-items-start gap-3 text-sm">
+          <p role="status">{t('rights.blocked')}</p>
+          <Link to="/discover" state={showFeed({ view: 'mine' })} className="btn btn-secondary">
+            {t('rights.blocked.mine')}
+          </Link>
+          <Link
+            to="/discover"
+            state={showFeed({ view: 'default', license: 'creativeCommon' })}
+            className="btn btn-secondary"
+          >
+            {t('rights.blocked.creative_commons')}
+          </Link>
+        </div>
       ) : (
         children
       )}

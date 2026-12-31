@@ -173,6 +173,63 @@ Branch `claude/all-features`. It brings together the branches for removing pause
 
 **Not tested:** a real Mac. GitHub only has a virtual graphics chip, on which the chip was slower.
 
+## Version 0.1.1: clips that hold viewers
+
+The app promises nothing about results. It builds on what YouTube itself says, and on what the user can judge.
+
+**Better moments**
+
+- A clip ends with its point. It is never filled up to reach a length, and its ending is never cut off. The default shortest length went from 20 to 8 seconds.
+- Without AI, the app chooses by the opening, by one subject, and by where that ends. If nothing stands out, it says so and offers ways on.
+- A new question for the AI, with quotes to check its answer, three titles, a text for the start, a description, and hashtags
+- A test set of 68 texts in Dutch and English, written and as speech recognition hears them, with targets in CI. See [MOMENTS.md](MOMENTS.md) for the numbers.
+
+**A better start, and your own choice**
+
+- **The first 3 seconds:** what a viewer hears, what is weak about it, and one click to a better start or to an end after the point. It also counts with an introduction in your own voice.
+- **Title:** choosing from suggestions, with a warning about titles that are cut off, long, or give away the ending
+- **Text at the start:** a suggestion per clip, off by default
+- **Rating:** a plain word next to the score, where a weak start counts for more than the number
+- **A part of your own:** marking a start and an end in the whole transcript, also when the app found nothing
+
+**Your own voice**
+
+- An introduction before the clip and comments over it, recorded in the app or from an audio file, with a text to read out. The clip gets softer during a comment. What you say is written down on the computer and gets captions that can be corrected.
+- Length, captions, `.srt`, loudness, pauses, text on screen, logo, undo, saving, earlier exports, and exporting several clips all count with it.
+- The microphone is on only while recording, with a clear sign. The shell gives the page nothing but the microphone.
+
+**Captions and pace**
+
+- In 9:16 the captions stand above the area where apps put their buttons and texts, and above a face if there is room. Existing clips keep their place.
+- New clips lose silences of a second or longer. "Um" and doubled words can be cut out where there is silence around them, off by default.
+
+**Posting and learning**
+
+- Texts for a post come from the clip. Several clips can be spread over days, optionally as "Part 1 of 3".
+- An explanation of "Related video" in YouTube Studio
+- Results: figures from YouTube Studio, typed in by hand, and an honest comparison of the user's own clips as they were exported, from 20 clips on, also with and without your own voice
+
+**Several videos at once** ([chapter 5.6](../SPECIFICATION.md#56-several-videos-at-once))
+
+- Videos no longer wait for each other as a whole. Downloads from different websites, preparing, one speech recognition, and AI services on the internet or elsewhere in the home network run next to each other.
+- Every project says what it does or what it waits for, and **Do this first** puts it before the others.
+- After a refusal by YouTube, the other videos that wait for YouTube leave it alone for a while.
+- After a crash only the video that causes it is given up, also when several were running.
+- **Tested on Linux:** the limits, order, cancelling, deleting, closing, resuming, and a real crash with several videos, with imitated downloads and speech recognition. **Not tested:** several real downloads from YouTube at a time, a real Ollama on another computer, and a laptop with 8 GB.
+
+**Own content first**
+
+- The app asks what you add to a video of someone else, and reminds you of it in the editor and when posting. Your own channel can come first in Discover.
+
+**Tested on Linux:** the sound and picture of rendered files, with voice, text, captions, and a face in one picture; recordings in the formats that the windows of macOS and Windows make; and all screens in Chromium, with an imitated microphone.
+
+**Not tested:** macOS and Windows, a real microphone, a real AI service, a real Postiz account, videos of real people, and whether the covered areas and the explanation of YouTube Studio match the current apps. Nobody can say beforehand whether a clip will do well; the limits of the ratings are estimates. See 2.20 and further, and E5 to E9, in the [test plan](TESTPLAN.md).
+
+**For a next version**
+
+1. **Choosing without AI leans on a pause around a story.** With a pause of 1.1 seconds it got 19 of 24 written moments right, and without a pause 1 of 24. See [MOMENTS.md](MOMENTS.md#an-independent-measurement).
+2. Other patterns that often go wrong without AI: conversations in questions and answers, long stories that are cut at a quiet turning point, calm stories, jokes whose set-up sounds ordinary, and speech without punctuation.
+
 ## What the owner has to do
 
 **Now**
@@ -185,8 +242,9 @@ Branch `claude/all-features`. It brings together the branches for removing pause
   - process a Dutch video of your own, and judge the transcript, the clips, and the framing
   - remove the pauses from a clip of your own, and judge whether it sounds natural
   - set your logo, export all approved clips of a project, and look at one on your phone
-  - make a YouTube key, watch for a few days whether the feed updates itself, and try the player
+  - make a YouTube key with the steps in the app, add your own channel under **My videos**, watch for a few days whether the feed updates itself, and try the player
   - fetch a YouTube video of your own, or use **Choose file** if YouTube refuses
+  - fill in the figures of a few Shorts under **Results**, and check whether YouTube Studio looks as described
   - connect a Postiz account, send a draft, and then post something only you can see. Check the price of Postiz first.
   - make an own theme and caption style, and see whether the colour picker opens
 - [ ] Have someone without technical knowledge follow the manual

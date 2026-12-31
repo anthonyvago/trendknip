@@ -51,12 +51,13 @@ This is also the "Installation" row of [chapter 13.5](../SPECIFICATION.md#135-te
 | 1.6 | Close the app. Look for TrendKnip, python, ffmpeg, and deno in Activity Monitor (Mac) or Task Manager (Windows). | After 10 seconds at most, nothing of TrendKnip is running anymore. | `smoke_installed.py`, `process_tree.rs` | | |
 | 1.7 | Start an analysis and force TrendKnip to quit. Then look again as in 1.6. | No process of TrendKnip stays behind. | `smoke_installed.py`, without a running analysis | | |
 | 1.8 | Make a sample clip in the installed app. See 2.1 up to and including 2.6. | The clip plays. | No | | |
-| 1.9 | Install a newer version through **Settings** → **Updates**. | The app downloads, restarts, and shows the new version number. Projects, settings, and keys are still there. | `update_test.py`, in the workflow "Desktop installers" with `update test`, without keys | | |
+| 1.9 | With an older version, wait for the button in the top right corner and click it. Close the window while downloading, open it again, and click **Install update**. | Without an update there is no button. The button shows the progress. The app closes and opens again, says once that it was updated, and shows the new version at the bottom of the menu. Projects, settings, and keys are still there. | `update_test.py`, in the workflow "Desktop installers" with `update test`, without keys | | |
 | 1.10 | Look for old files after 1.9. For this, put an empty file `old.py` in the folder of the app before the update. Windows: `%LOCALAPPDATA%\TrendKnip\resources\backend\trendknip`. Mac: `/Applications/TrendKnip.app/Contents/Resources/resources/backend/trendknip`. | That file is gone after the update. The app starts normally. | `smoke_installed.py`, when installing again | | |
 | 1.11 | Install the same version once more over the existing one. | That works. Projects stay. | `smoke_installed.py` | | |
-| 1.12 | Start an analysis and try to install an update in the meantime. | The app refuses, with the message **A job is still running. Install the update once it is done.** | `UpdatesProvider.test.tsx` | | |
+| 1.12 | Start an analysis and click **Install update** in the meantime. Then click **Install when finished**. | The app says that it is still finding highlights. It installs nothing until that is done, and then installs the update by itself. | `UpdatesProvider.test.tsx`, `updates.spec.ts` | | |
 | 1.13 | Remove the app as described in the [manual](MANUAL.md#removing-trendknip), without deleting your data. Then install it again. | Your projects are still there. | `smoke_installed.py` | | |
 | 1.14 | Store a key and export a clip to a folder of your own. Then remove the app and the data as described in the manual. On Windows, tick "Delete the application data". Search for "TrendKnip" in Finder or File Explorer and in the keychain. | Only the clip in your own folder is left. Write down folders the manual does not mention. | No | | |
+| 1.15 | Turn off the internet while an update is downloading. Turn it on again and click **Try again**. | The app says that there is no connection. After that the download works. | `updates.spec.ts`, with an imitated error | | |
 
 Do 1.13 and 1.14 last.
 
@@ -83,6 +84,13 @@ Do 1.13 and 1.14 last.
 | 2.17 | Start an export. Quit with Cmd+Q on a Mac, and with **Stay active in the background** on, from the icon with **Quit TrendKnip**. | The app asks what you want, in its window. | No, only the choice itself: `close.rs` | | |
 | 2.18 | Export all approved clips. Change the pauses, the logo, or the title of one clip, and click "Export all approved clips" again. | Only the changed clip is exported again. | `batch.spec.ts`, `test_batches.py` | | |
 | 2.19 | On a Mac: turn on **Use the graphics chip (experimental)** with the model `small`. Analyse a video of more than 5 minutes with much speech. Look at **Settings** → **Transcription** again. | The analysis works and the captions follow the speech. Below the switch you read whether the chip is faster on this Mac. Write down that sentence and the type of Mac. | `test_apple_gpu.py`, without the chip | | n/a |
+| 2.20 | Choose a clip with **Weak start** and click **Start at the next strong sentence**. Listen with **First 3 seconds** and **Last 3 seconds**. | The new start is better, and the clip ends on its point. | `openings.spec.ts`, `test_openings.py`. Whether it is better is for you to judge. | | |
+| 2.21 | Click **Choose a part yourself**, look for a word, mark a part, and click **Make clip**. | The clip is at the end of the list, and you can edit and export it. | `openings.spec.ts`, `test_clips_api.py` | | |
+| 2.22 | Under **Title**, choose another suggestion. Click **Show at the start**, if there is a text, and export the clip. | The text is above the picture for 4 seconds and does not cover a face or a caption. | `openings.spec.ts`, not whether it covers a face | | |
+| 2.23 | Make a new clip and tick **Show where apps put their buttons**. Export it, and look at it in the YouTube app as a private Short. | The captions are not behind buttons or texts of the app, and not over a face if there is room. | `test_safe_area.py`, `captions.spec.ts`, without the apps | | |
+| 2.24 | Use a video in which you clearly say "um" a few times. Under **Pauses**, tick "Remove filler words" if you see it. Play the clip and export it. | The words in the list are gone from the sound and the captions, without a cut-off word. An "um" that is not in the transcript stays. | `test_fillers.py`, `pauses.spec.ts`, with a computer voice | | |
+| 2.25 | Start four videos right after each other, with links from at least two websites if you can. Watch **Projects**. Click **Do this first** for the last one. | Several videos have a moving bar. Each video that waits says for what. One speech recognition runs at a time, and the last video is the next to get it. The computer stays usable. | `test_parallel_jobs.py`, `projects.spec.ts`, with imitated work | | |
+| 2.26 | Close the app while several videos are busy, with **Close anyway**, and open it again. | All of them go on. What was done is not done again. | `test_parallel_jobs.py` | | |
 
 ## Phase 3: discover
 
@@ -99,6 +107,8 @@ Do 1.13 and 1.14 last.
 | 3.9 | Turn off the internet and open Discover. | The last list stays visible, with its time and a clear message. | `discover.spec.ts` | | |
 | 3.10 | Old data disappears after 30 days. | Cannot be tested by hand without waiting a month. Check that the automatic test is green. | `test_discover_sync.py`, `test_retention.py` | n/a | n/a |
 | 3.11 | Under **Settings** → **Trends**, turn on **Stay active in the background** and close the window. Open the app through the icon and then choose **Quit TrendKnip**. | The app keeps running, comes back, and stops completely. Check the stopping as in 1.6. | Only the switch: `settings.spec.ts` | | |
+| 3.12 | In Discover, click **My videos** and add your own channel. Click **Make clips** below a video. | Your long videos appear, the ones without clips first. The question of rights opens with **It is my own video** at the top, not chosen yet. | `own-content.spec.ts`, `test_discover_api.py` | | |
+| 3.13 | Make a YouTube key with only the steps in the app. | Google's form fits the description, and the key works. | None | | |
 
 ## Phase 4: from trend to clip
 
@@ -112,6 +122,7 @@ Do 1.13 and 1.14 last.
 | 4.6 | Take another YouTube video of your own. Make the choice of rights and click **Find highlights** once. | The video is fetched and there are clips, or YouTube refuses (see 4.7). | With an imitated download: `test_youtube_import.py` | | |
 | 4.7 | Does YouTube refuse? Click **Choose file**. If YouTube does not refuse, turn off the internet while fetching. | The reason is clear. After choosing, the same job goes on. Your choice and the details are still there. | `test_youtube_import.py`, `ImportProblem.test.tsx` | | |
 | 4.8 | Cancel a running download. | The download stops. No half file or process stays behind. | `test_youtube_import.py` | | |
+| 4.9 | Choose **I have permission** and answer **What do you add yourself?** | The answer shows above the editor, and next to the same question when you post. | `own-content.spec.ts`, `publish.spec.ts` | | |
 
 Only do 4.6 if you accept the risk of decision B1 in [DECISIONS.md](DECISIONS.md). The module conflicts with the terms of YouTube, also for your own videos.
 
@@ -126,6 +137,8 @@ Only do 4.6 if you accept the risk of decision B1 in [DECISIONS.md](DECISIONS.md
 | 5.5 | Schedule a post on the test channel in 15 minutes. Close TrendKnip. | The post comes online on time. The calendar shows the right local time and, after refreshing, **Published**. | The time zone: `publish.spec.ts`. Not really posting. | | |
 | 5.6 | Choose **Post now** and then cancel. | Nothing is posted without an extra confirmation. | `test_publish_api.py`, `publish.spec.ts` | | |
 | 5.7 | Prepare a clip of a Creative Commons video. | The credit is already in it, and you have to fill in what you add yourself. | `test_publish_validation.py` | | |
+| 5.8 | Choose three clips and **Schedule**. Under **Order and spreading**, choose one per day and **This is a series**. | All dates are in view before sending. In Postiz each clip is on its own day at the same local time, with "Part 1 of 3" in the title. | With imitated answers: `test_publish_sending.py`, `publish.spec.ts` | | |
+| 5.9 | Open YouTube Studio next to the app. Fill in the figures of a Short under **Publish**, **Results**. | The explanation matches what YouTube Studio shows. After a restart the figures are still there. | Without YouTube Studio: `test_results.py`, `publish.spec.ts` | | |
 
 Delete the test posts afterwards.
 
@@ -188,6 +201,11 @@ These points came up when the code was checked and cannot be answered on Linux.
 | E2 | With a network monitor, such as LuLu or Wireshark, see which addresses the app looks up during an analysis without AI. | Only addresses from the [privacy policy](PRIVACY.md#which-service-receives-what). No connection to `play.googleapis.com` or `events.data.microsoft.com`. | No | | |
 | E3 | Quit TrendKnip. In PowerShell, run: `$env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--enable-features=LocalNetworkAccessChecks,msWebViewAllowLocalNetworkAccessChecks"` and then `& "$env:LOCALAPPDATA\TrendKnip\trendknip.exe"`. Go through the first start, open a video in Discover, and play a clip. | The app works as usual. If you get a question about access, or the app does not get past the start screen, write that down with the version of "Microsoft Edge WebView2 Runtime" under "Installed apps". Microsoft plans to turn this check on for everyone. | No | n/a | |
 | E4 | Only if the newer of two versions changes the database: install the newer one, start it, and install the older one again. Start that. | The older one says that you have to install the newer version again, and where the copy of your data is. With the newer one, everything is still there. | `test_server.py`, `StartScreen.test.tsx` | | |
+| E5 | Record an introduction in the installed app, for the first time on this computer. On a Mac, first answer that TrendKnip may not use the microphone. Click **Record** again, and then allow it in the privacy settings. | A Mac asks once, in the language of the system, and says why. After refusing, the app says where to allow it, and **Choose an audio file** works. Windows does not ask. | No: the computers of GitHub have no microphone. `update_test.py` checks that the window can record | | |
+| E6 | Look at the sign of the system that the microphone is on (an orange dot on a Mac, a microphone in the taskbar on Windows) while you record, and after **Stop and keep**, **Cancel**, folding **Your own voice**, and choosing another clip. | It is only there while you record. | `voice.spec.ts`, with an imitated microphone | | |
+| E7 | Record an introduction and a comment with a real microphone. Listen in the preview with headphones, export the clip, and compare. | You are easy to understand, without clicks. The captions are right and appear on time. The introduction and the comment are in the same place in both. | `test_voice.py`, with generated sound | | |
+| E8 | Unplug the microphone while recording, or turn off your Bluetooth headset. | What you said until then is kept. | No | | |
+| E9 | Only on a Mac: install an update of the app and record again. | It works. Write down whether macOS asks for the microphone again. | No | | n/a |
 
 ## Result
 

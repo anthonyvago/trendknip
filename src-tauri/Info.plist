@@ -2,6 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+  <!-- macOS shows this when it asks for the microphone, and closes an app without it. The
+       Dutch text is in macos/nl.lproj. -->
+  <key>NSMicrophoneUsageDescription</key>
+  <string>TrendKnip records your own voice for a clip, only while you are recording. The recording stays on this computer.</string>
   <!-- The webview talks to the bundled backend over http on 127.0.0.1. -->
   <key>NSAppTransportSecurity</key>
   <dict>

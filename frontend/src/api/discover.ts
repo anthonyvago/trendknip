@@ -25,6 +25,8 @@ export interface FeedVideo {
   language: string | null
   is_new: boolean
   mark: Mark | null
+  /** Clips the user already made of it. */
+  clip_count: number
   url: string
 }
 /** `credit` is what a Creative Commons licence asks for, exactly as it will be stored. */
@@ -37,14 +39,16 @@ export interface FeedSource {
   kind: SourceKind
   label: string
   enabled: boolean
+  /** The channel of the user. */
+  own: boolean
   params: { region?: string; category_id?: string; query?: string; channel_id?: string }
   last_synced_at: string | null
   last_error: string | null
 }
-export type NewFeedSource = Pick<FeedSource, 'kind' | 'params'> & { label?: string }
-export type FeedSourcePatch = Partial<Pick<FeedSource, 'label' | 'enabled' | 'params'>>
+export type NewFeedSource = Pick<FeedSource, 'kind' | 'params'> & { label?: string; own?: boolean }
+export type FeedSourcePatch = Partial<Pick<FeedSource, 'label' | 'enabled' | 'params' | 'own'>>
 
-export type FeedView = 'default' | 'saved' | 'hidden'
+export type FeedView = 'mine' | 'default' | 'saved' | 'hidden'
 export interface FeedFilters {
   view: FeedView
   source?: string
@@ -116,6 +120,8 @@ export const useFeed = (filters: FeedFilters, asOf: string) =>
     getNextPageParam: (page) => page.next_cursor,
     placeholderData: keepPreviousData,
     staleTime: Infinity,
+    // Videos that got clips in the meantime move down.
+    refetchOnMount: filters.view === 'mine' ? 'always' : true,
     // Long enough to watch a video and come back to the same place in the list.
     gcTime: 60 * 60_000,
   })
@@ -125,7 +131,10 @@ export const useFeedStatus = (filters: FeedFilters, since: string) =>
   useQuery({
     queryKey: [...STATUS, filters, since],
     queryFn: () => {
-      const query = queryOf({ ...filters, view: undefined }, { since })
+      const query = queryOf(
+        { ...filters, view: filters.view === 'mine' ? 'mine' : undefined },
+        { since },
+      )
       return request<FeedStatus>('GET', `/api/discover/status?${query}`)
     },
     placeholderData: (previous) => previous && { ...previous, new_count: 0 },

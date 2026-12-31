@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 
 import { request } from './client'
-import type { Job, Rights, Source } from './projects'
+import type { Contribution, Job, Rights, Source } from './projects'
 
 export type Basis = Rights['basis']
 
@@ -17,6 +17,7 @@ export interface RightsChoice {
   basis: Basis
   note?: string
   attribution?: string
+  contribution?: Contribution[]
 }
 
 const videoPath = (id: string) => `/api/discover/videos/${encodeURIComponent(id)}`

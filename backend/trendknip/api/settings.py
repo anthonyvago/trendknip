@@ -22,7 +22,7 @@ router = APIRouter(prefix="/api", tags=["settings"])
 
 
 #: Parts of the answer that are not settings, so they are ignored when they come back.
-_READ_ONLY = ("keys_present", "key_servers", "ai_receivers")
+_READ_ONLY = ("version", "keys_present", "key_servers", "ai_receivers")
 
 
 def _settings_out(settings: config.Settings) -> dict[str, Any]:

@@ -13,6 +13,7 @@ import {
 import { useFocusAfterChange } from '../../app/useFocusAfterChange'
 import { Button, Dialog, ErrorNote, PageHeader, ProgressBar } from '../../components/ui'
 import { useI18n, type MessageKey } from '../../i18n'
+import { NoMoment } from '../editor/NoMoment'
 import { ImportProblem, isImportProblem } from '../rights/ImportProblem'
 import { PendingDialogs } from '../rights/PendingDialogs'
 import { RightsForm } from '../rights/RightsForm'
@@ -22,6 +23,7 @@ import { Credit } from './Credit'
 import { nextStep } from './nextStep'
 import { Thumbnail } from './Thumbnail'
 import { useJobProgress } from './useJobProgress'
+import { useWaitText } from './useWaitText'
 
 const STAGES: Stage[] = ['prepare', 'transcribe', 'highlights', 'reframe', 'captions']
 
@@ -38,13 +40,22 @@ export function Progress({ job }: { job: Job }) {
   const navigate = useNavigate()
   const cancel = useCancelJob()
   // The same job goes on, unless a large download is confirmed: that is a new one.
-  const flow = useStartAnalysis((next) => {
-    cancel.reset()
-    void navigate(`/projects/${next.id}`)
-  }, job.id)
+  const flow = useStartAnalysis(
+    (next) => {
+      cancel.reset()
+      void navigate(`/projects/${next.id}`)
+    },
+    job.id,
+    false,
+    // A download that waits after a refusal gives way to the file.
+    async () => isActive(job) && (await cancel.mutateAsync(job.id)),
+  )
   // Cancelling makes place for continuing, and the other way around.
   const focus = useFocusAfterChange<HTMLDivElement>('.btn')
   const progress = useJobProgress(job)
+  const waitText = useWaitText()
+  const waiting = isActive(job) && progress.waiting
+  const intro = isActive(job) ? (waiting ? 'queued' : 'running') : job.status
   const { source } = job
   const stages: Stage[] = source && source.type !== 'upload' ? ['download', ...STAGES] : STAGES
   const current = progress.stage ? stages.indexOf(progress.stage) : 0
@@ -56,7 +67,9 @@ export function Progress({ job }: { job: Job }) {
       </Link>
       <PageHeader
         title={source?.title ?? ''}
-        intro={job.status === 'done' ? undefined : t(INTRO[job.status])}
+        intro={
+          intro === 'done' || job.error_code === 'no_clips' ? undefined : t(INTRO[intro])
+        }
       />
       {!isActive(job) && source && <Problem job={job} source={source} flow={flow} />}
       <div className="flex flex-wrap items-start gap-6 rounded-tk border border-line bg-surface p-5">
@@ -75,12 +88,16 @@ export function Progress({ job }: { job: Job }) {
               key={stage}
               label={t(`projects.stage.${stage}`)}
               note={
-                index === current && progress.detail === 'model_download'
-                  ? t('projects.stage.model')
-                  : undefined
+                index !== current
+                  ? undefined
+                  : waiting
+                    ? waitText(progress.stage, job)
+                    : progress.detail === 'model_download'
+                      ? t('projects.stage.model')
+                      : undefined
               }
               state={index < current ? 'done' : index === current ? 'current' : 'waiting'}
-              running={job.status === 'running'}
+              running={isActive(job) && !waiting}
               progress={progress.stage_progress ?? null}
             />
           ))}
@@ -88,15 +105,26 @@ export function Progress({ job }: { job: Job }) {
       </div>
       <ErrorNote error={cancel.error} />
       {isActive(job) && (
-        // Stopping can take a moment: the job runs on until it notices.
-        <Button
-          className="justify-self-start"
-          busy={cancel.isPending || cancel.isSuccess}
-          onClick={() => cancel.mutate(job.id)}
-        >
-          {t('projects.cancel')}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          {waiting && job.paused_until && source && (
+            <Button
+              variant="primary"
+              busy={flow.choose.isPending}
+              onClick={() => flow.choose.mutate(source)}
+            >
+              {t('rights.file.choose')}
+            </Button>
+          )}
+          {/* Stopping can take a moment: the job runs on until it notices. */}
+          <Button
+            busy={cancel.isPending || cancel.isSuccess}
+            onClick={() => cancel.mutate(job.id)}
+          >
+            {t('projects.cancel')}
+          </Button>
+        </div>
       )}
+      {(waiting || job.status === 'cancelled') && <ErrorNote error={flow.choose.error} />}
       <PendingDialogs flow={flow} />
     </div>
   )
@@ -123,7 +151,10 @@ function Problem({ job, source, flow }: { job: Job; source: Source; flow: Analys
       {needsFile ? (
         <ImportProblem source={source} code={code} flow={flow} />
       ) : (
-        job.status === 'failed' && (
+        job.status === 'failed' &&
+        (code === 'no_clips' ? (
+          <NoMoment job={job} />
+        ) : (
           <ErrorNote error={code ?? 'internal'}>
             {job.error_code === 'license_changed' && (
               <Button variant="primary" onClick={() => setChoosing(true)}>
@@ -141,12 +172,12 @@ function Problem({ job, source, flow }: { job: Job; source: Source; flow: Analys
               </Link>
             )}
           </ErrorNote>
-        )
+        ))
       )}
       {pending?.step !== 'confirm' && !needsRights && <ErrorNote error={resume.error} />}
       {!step.noRetry && (
         <Button
-          variant={needsFile ? 'secondary' : 'primary'}
+          variant={needsFile || code === 'no_clips' ? 'secondary' : 'primary'}
           className="justify-self-start"
           busy={resume.isPending}
           onClick={() => resume.mutate({ source, confirmLarge: false })}
@@ -197,9 +228,9 @@ function StageRow({
         {label}
         {state === 'done' && <span className="sr-only">, {t('projects.stage.done')}</span>}
       </span>
-      {state === 'current' && running && (
+      {state === 'current' && (running || note) && (
         <div className="col-start-2 grid gap-1.5 py-1.5">
-          <ProgressBar value={progress} label={label} />
+          {running && <ProgressBar value={progress} label={label} />}
           {note && <p className="text-xs text-muted">{note}</p>}
         </div>
       )}

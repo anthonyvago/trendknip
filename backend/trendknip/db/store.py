@@ -21,6 +21,7 @@ from .models import (
     JobStatus,
     Source,
     Transcript,
+    Voice,
     utcnow,
 )
 
@@ -52,13 +53,25 @@ def list_source_ids() -> set[str]:
         return {row["id"] for row in conn.execute("SELECT id FROM sources")}
 
 
-def update_source(source: Source) -> Source:
-    """Save every field of an existing source."""
-    assignments = ", ".join(f"{column} = ?" for column in _SOURCE_COLUMNS)
+#: What belongs to the media file of a source.
+FILE_COLUMNS = (
+    *("filename", "path", "duration_s", "width", "height", "fps", "has_audio", "has_video"),
+    *("size_bytes", "file_state", "file_changed_at"),
+)
+
+
+def update_source(source: Source, columns: tuple[str, ...] = _SOURCE_COLUMNS) -> Source:
+    """Save the named fields of an existing source.
+
+    Work that takes long names only what it found out. The user can have changed
+    something else in the meantime.
+    """
+    assert set(columns) <= set(_SOURCE_COLUMNS)
+    assignments = ", ".join(f"{column} = ?" for column in columns)
     with connection() as conn:
         conn.execute(
             f"UPDATE sources SET {assignments} WHERE id = ?",  # noqa: S608 - fixed column names
-            [*(getattr(source, column) for column in _SOURCE_COLUMNS), source.id],
+            [*(getattr(source, column) for column in columns), source.id],
         )
     return source
 
@@ -186,6 +199,7 @@ def update_job(
     provider: str | None = None,
     settings: dict[str, Any] | None = None,
     crashes: int | None = None,
+    put_first: int | None = None,
     error: str | None | _Unset = UNSET,
     error_code: str | None | _Unset = UNSET,
     started_at: str | None | _Unset = UNSET,
@@ -206,6 +220,7 @@ def update_job(
         ("provider", provider),
         ("settings_json", None if settings is None else json.dumps(settings)),
         ("crashes", crashes),
+        ("put_first", put_first),
     ):
         if value is not None:
             fields[name] = value
@@ -226,15 +241,6 @@ def update_job(
             f"UPDATE jobs SET {assignments} WHERE id = ?",  # noqa: S608 - fixed column names
             (*fields.values(), job_id),
         )
-
-
-def next_queued_job() -> Job | None:
-    """Return the oldest queued job — the FIFO the worker pulls from."""
-    with connection() as conn:
-        row = conn.execute(
-            "SELECT * FROM jobs WHERE status = 'queued' ORDER BY created_at ASC LIMIT 1"
-        ).fetchone()
-    return Job.from_row(row) if row else None
 
 
 # --------------------------------------------------------------------------
@@ -295,8 +301,9 @@ def replace_clips(job_id: str, clips: list[Clip]) -> list[Clip]:
             INSERT INTO clips (id, job_id, rank, start_s, end_s, start_word, end_word,
                                title, hook, score, reason, status, user_trimmed, created_at,
                                provider, found_start_s, found_end_s, found_start_word,
-                               found_end_word)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                               found_end_word, titles_json, opening_text, description,
+                               hashtags_json, payoff_word, clear_captions)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             [
                 (
@@ -319,11 +326,39 @@ def replace_clips(job_id: str, clips: list[Clip]) -> list[Clip]:
                     c.end_s,
                     c.start_word,
                     c.end_word,
+                    json.dumps(c.titles, ensure_ascii=False),
+                    c.opening_text,
+                    c.description,
+                    json.dumps(c.hashtags, ensure_ascii=False),
+                    c.payoff_word,
+                    c.clear_captions,
                 )
                 for c in clips
             ],
         )
     return clips
+
+
+def add_clip(clip: Clip) -> Clip:
+    """Add one clip after the others of its job. The rest of its fields keep their defaults."""
+    with connection() as conn:
+        conn.execute(
+            """
+            INSERT INTO clips (id, job_id, start_s, end_s, start_word, end_word, title,
+                               provider, created_at, found_start_s, found_end_s,
+                               found_start_word, found_end_word, clear_captions, rank)
+            SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+                   COALESCE(MAX(rank), 0) + 1 FROM clips WHERE job_id = ?
+            """,
+            (
+                *(clip.id, clip.job_id, clip.start_s, clip.end_s, clip.start_word),
+                *(clip.end_word, clip.title, clip.provider, clip.created_at),
+                *(clip.found_start_s, clip.found_end_s),
+                *(clip.found_start_word, clip.found_end_word, clip.clear_captions, clip.job_id),
+            ),
+        )
+        row = conn.execute("SELECT * FROM clips WHERE id = ?", (clip.id,)).fetchone()
+    return Clip.from_row(row)
 
 
 def get_clip(clip_id: str) -> Clip | None:
@@ -370,6 +405,7 @@ def update_clip(
     title: str | None = None,
     status: ClipStatus | None = None,
     user_trimmed: bool | None = None,
+    clear_captions: bool | None = None,
 ) -> None:
     fields: dict[str, Any] = {}
     for name, value in (
@@ -379,6 +415,7 @@ def update_clip(
         ("end_word", end_word),
         ("title", title),
         ("status", status),
+        ("clear_captions", clear_captions),
     ):
         if value is not None:
             fields[name] = value
@@ -407,8 +444,9 @@ def upsert_clip_edit(edit: ClipEdit) -> ClipEdit:
             """
             INSERT INTO clip_edits (clip_id, edited_words_json, caption_style, ratio,
                                     caption_position, framing_json, pauses, kept_pauses_json,
-                                    updated_at, logo, title_card_json)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                    updated_at, logo, title_card_json, voice_json,
+                                    cut_fillers, kept_fillers_json)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(clip_id) DO UPDATE SET
                 edited_words_json = excluded.edited_words_json,
                 caption_style = excluded.caption_style,
@@ -419,7 +457,10 @@ def upsert_clip_edit(edit: ClipEdit) -> ClipEdit:
                 kept_pauses_json = excluded.kept_pauses_json,
                 updated_at = excluded.updated_at,
                 logo = excluded.logo,
-                title_card_json = excluded.title_card_json
+                title_card_json = excluded.title_card_json,
+                voice_json = excluded.voice_json,
+                cut_fillers = excluded.cut_fillers,
+                kept_fillers_json = excluded.kept_fillers_json
             """,
             (
                 edit.clip_id,
@@ -433,9 +474,19 @@ def upsert_clip_edit(edit: ClipEdit) -> ClipEdit:
                 utcnow(),
                 edit.logo,
                 json.dumps(asdict(edit.title_card)),
+                json.dumps(asdict(edit.voice)),
+                edit.cut_fillers,
+                json.dumps(edit.kept_fillers),
             ),
         )
     return edit
+
+
+def list_voice_recordings() -> set[str]:
+    """The recordings that a clip uses."""
+    with connection() as conn:
+        rows = conn.execute("SELECT voice_json FROM clip_edits").fetchall()
+    return {part.recording for row in rows for part in Voice.from_json(row[0]).parts}
 
 
 def get_clip_edit(clip_id: str) -> ClipEdit | None:
@@ -454,8 +505,8 @@ def create_export(export: Export) -> Export:
         conn.execute(
             """
             INSERT INTO exports (id, clip_id, path, ratio, style, size_bytes, created_at,
-                                 fingerprint)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                                 fingerprint, traits_json)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 export.id,
@@ -466,6 +517,7 @@ def create_export(export: Export) -> Export:
                 export.size_bytes,
                 export.created_at,
                 export.fingerprint,
+                json.dumps(asdict(export.traits) if export.traits else {}),
             ),
         )
     return export

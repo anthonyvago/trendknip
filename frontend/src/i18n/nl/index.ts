@@ -10,6 +10,7 @@ import links from './links'
 import publish from './publish'
 import branding from './branding'
 import customise from './customise'
+import voice from './voice'
 import errors from './errors'
 
 const nl = {
@@ -24,6 +25,7 @@ const nl = {
   ...publish,
   ...branding,
   ...customise,
+  ...voice,
   ...errors,
 }
 

@@ -20,6 +20,7 @@ const automatic = {
     source_width: 1920,
     source_height: 1080,
     warning: null,
+    faces: null,
     segments: [
       segment({
         keyframes: [

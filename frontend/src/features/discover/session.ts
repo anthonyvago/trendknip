@@ -1,7 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useLayoutEffect, useState, type RefObject } from 'react'
+import { useLocation } from 'react-router-dom'
 
-import { DISCOVER, type FeedFilters, type FeedStatus } from '../../api/discover'
+import { DISCOVER, type FeedFilters, type FeedStatus, type FeedView } from '../../api/discover'
 
 interface Session {
   filters: FeedFilters
@@ -45,9 +46,22 @@ export function useShowChanges(status: FeedStatus | undefined, showNew: () => vo
   }, [status, showNew])
 }
 
-export function useFeedSession() {
+/** State for the address of Discover: open it with this list. */
+export const showFeed = (filters: FeedFilters) => ({ feed: filters })
+
+export function useFeedSession(view: FeedView) {
   const queries = useQueryClient()
-  const [session, setSession] = useState(() => remembered ?? start({ view: 'default' }))
+  const { key, state } = useLocation()
+  const asked = (state as { feed?: FeedFilters } | null)?.feed
+  const [session, setSession] = useState(() =>
+    asked ? start(asked) : (remembered ?? start({ view })),
+  )
+  // The screen can be open already, below the dialog for a link.
+  const [shownFor, setShownFor] = useState(key)
+  if (shownFor !== key) {
+    setShownFor(key)
+    if (asked) setSession(start(asked))
+  }
   useEffect(() => {
     remembered = session
     const renew = () => {

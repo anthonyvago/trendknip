@@ -14,6 +14,7 @@ from trendknip.db import rights_store, store
 from trendknip.db.models import Clip, Export, Job, Source, new_id, utcnow
 from trendknip.db.rights_store import Rights
 from trendknip.jobs import exports as export_jobs
+from trendknip.jobs.traits import of_export
 from trendknip.pipeline import editing
 from trendknip.pipeline.captions import get_style
 
@@ -81,14 +82,17 @@ def add_export(clip_id: str, *, size: int = 1000) -> Export:
     assert clip is not None
     edit = editing.edit_for(clip, store.get_job(clip.job_id))
     style = get_style(edit.caption_style)
-    loudness = config.load().export.loudness_lufs
+    look = export_jobs.Look.now()
+    branding = export_jobs.branding_for(clip, edit, look)
+    loudness = look.settings.export.loudness_lufs
     return store.create_export(
         Export(
             id=new_id(),
             clip_id=clip_id,
             path=str(file),
             size_bytes=size,
-            fingerprint=export_jobs.fingerprint(clip, edit, style, loudness),
+            fingerprint=export_jobs.fingerprint(clip, edit, style, loudness, branding),
+            traits=of_export(clip, edit, branding),
         )
     )
 

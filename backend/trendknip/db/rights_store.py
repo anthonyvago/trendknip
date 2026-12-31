@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from dataclasses import dataclass, field
 from typing import Literal
@@ -10,6 +11,7 @@ from . import connection, store
 from .models import Source, utcnow
 
 Basis = Literal["own", "permission", "creative_commons"]
+Contribution = Literal["voice", "intro", "own_material"]
 
 
 @dataclass
@@ -18,6 +20,8 @@ class Rights:
     note: str = ""
     attribution: str = ""
     confirmed_at: str = field(default_factory=utcnow)
+    #: What the user adds to a video of someone else. None: the user did not say.
+    contribution: list[Contribution] | None = None
 
 
 def get(source_id: str) -> Rights | None:
@@ -36,22 +40,37 @@ def get_all() -> dict[str, Rights]:
 
 
 def _from_row(row: sqlite3.Row) -> Rights:
-    return Rights(row["basis"], row["note"] or "", row["attribution"] or "", row["confirmed_at"])
+    return Rights(
+        row["basis"],
+        row["note"] or "",
+        row["attribution"] or "",
+        row["confirmed_at"],
+        json.loads(row["contribution"]) if row["contribution"] else None,
+    )
 
 
 def save(source_id: str, rights: Rights) -> None:
     with connection() as conn:
         conn.execute(
             """
-            INSERT INTO source_rights (source_id, basis, note, attribution, confirmed_at)
-            VALUES (?, ?, ?, ?, ?)
+            INSERT INTO source_rights
+                (source_id, basis, note, attribution, confirmed_at, contribution)
+            VALUES (?, ?, ?, ?, ?, ?)
             ON CONFLICT(source_id) DO UPDATE SET
                 basis = excluded.basis,
                 note = excluded.note,
                 attribution = excluded.attribution,
-                confirmed_at = excluded.confirmed_at
+                confirmed_at = excluded.confirmed_at,
+                contribution = excluded.contribution
             """,
-            (source_id, rights.basis, rights.note, rights.attribution, rights.confirmed_at),
+            (
+                source_id,
+                rights.basis,
+                rights.note,
+                rights.attribution,
+                rights.confirmed_at,
+                None if rights.contribution is None else json.dumps(rights.contribution),
+            ),
         )
 
 

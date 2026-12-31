@@ -6,10 +6,9 @@ another in the usual queue, so a clip that fails does not stop the next one.
 
 from __future__ import annotations
 
-import shutil
 from pathlib import Path
 
-from .. import paths
+from .. import disk, paths
 from ..config import ExportSettings
 from ..db import store
 from ..db.models import Clip, new_id
@@ -75,9 +74,9 @@ def _check_space(clips: list[Clip], settings: ExportSettings) -> None:
     needed: dict[int, int] = {}
     free: dict[int, int] = {}
     for place, size in places:
-        drive = place.stat().st_dev
+        drive = disk.drive_of(place)
         needed[drive] = needed.get(drive, 0) + size
-        free[drive] = shutil.disk_usage(place).free
+        free[drive] = disk.free(place)
     for drive, size in needed.items():
         if free[drive] < size:
             raise NotEnoughSpace(size, free[drive])

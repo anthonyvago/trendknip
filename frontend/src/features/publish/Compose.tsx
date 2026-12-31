@@ -11,7 +11,9 @@ import {
   type Publication,
   type PublishRequest,
 } from '../../api/publish'
+import { Button } from '../../components/ui'
 import { useI18n } from '../../i18n'
+import { contributionText } from '../rights/contribution'
 import { ChannelSettings } from './ChannelSettings'
 import { ChannelStep } from './ChannelStep'
 import { ClipStep } from './ClipStep'
@@ -31,17 +33,27 @@ import { CheckedField, PublishError, Step, TextArea } from './parts'
 import { ConfirmNow, PlanPanel } from './PlanPanel'
 import { localProblems, mergeProblems, useProblemText } from './problems'
 import { isRisk, RiskDialog } from './risks'
+import { isSpread, momentsOf } from './spread'
+import { SpreadStep } from './SpreadStep'
 import { ClipTexts } from './TextStep'
 
-function toRequest(draft: Draft, posts: Post[]): PublishRequest {
-  const moment = draft.mode === 'schedule' && toMoment(draft.day, draft.time, new Date())
+function toRequest(draft: Draft, posts: Post[], clips: ApprovedClip[]): PublishRequest {
+  const now = new Date()
+  const spread = isSpread(draft, clips)
+  const moment = draft.mode === 'schedule' && !spread && toMoment(draft.day, draft.time, now)
+  const own = new Map(
+    spread ? momentsOf(draft, clips, now).map((date, index) => [clips[index]!.id, date]) : [],
+  )
   return {
     mode: draft.mode,
     ...(moment instanceof Date && { scheduled_at: moment.toISOString() }),
     ...(posts.some(({ clip }) => isFromOthers(clip)) && {
       own_contribution: draft.contribution.trim(),
     }),
-    items: toItems(draft, posts),
+    items: toItems(draft, posts).map((item) => {
+      const date = own.get(item.clip_id)
+      return { ...item, ...(date instanceof Date && { scheduled_at: date.toISOString() }) }
+    }),
   }
 }
 
@@ -67,9 +79,13 @@ function OwnContribution({
   update: UpdateDraft
   problems: Problem[]
 }) {
-  const { t } = useI18n()
+  const i18n = useI18n()
+  const { t } = i18n
   const problemText = useProblemText()
   const problem = problems.find(({ field }) => field === 'own_contribution')
+  const planned = [
+    ...new Set(clips.map(({ source }) => contributionText(source?.rights, i18n)).filter(Boolean)),
+  ].join('; ')
   return (
     <Step title={t('publish.others.title')}>
       <div className="grid max-w-prose gap-1 text-sm">
@@ -92,6 +108,14 @@ function OwnContribution({
           />
         )}
       </CheckedField>
+      {planned && !draft.contribution && (
+        <div className="flex flex-wrap items-center gap-3 text-sm text-muted">
+          <p>{t('publish.others.planned', { adds: planned })}</p>
+          <Button onClick={() => update(() => ({ contribution: planned }))}>
+            {t('publish.others.planned.use')}
+          </Button>
+        </div>
+      )}
     </Step>
   )
 }
@@ -123,7 +147,8 @@ export function Compose({
   const [confirming, setConfirming] = useState(false)
   const [showFirstProblem, setShowFirstProblem] = useState(false)
 
-  const clips = approved.filter(({ id }) => draft.clipIds.includes(id))
+  // In the order of choosing, which is also the order of a series.
+  const clips = draft.clipIds.flatMap((id) => approved.find((clip) => clip.id === id) ?? [])
   // In the order of choosing: the first channel sets the tone of the shared text.
   const channels = draft.channelIds.flatMap(
     (id) =>
@@ -147,7 +172,7 @@ export function Compose({
   )
 
   const request = {
-    ...toRequest(draft, posts),
+    ...toRequest(draft, posts, clips),
     ...(replaces && { replaces: replaces.publication.id }),
   }
   const validation = useQuery({
@@ -247,6 +272,9 @@ export function Compose({
                 problems={problems.filter(({ clipId }) => clipId === clip.id)}
               />
             ))}
+            {clips.length > 1 && !replaces && (
+              <SpreadStep clips={clips} draft={draft} update={update} problems={problems} />
+            )}
             {fromOthers.length > 0 && (
               <OwnContribution
                 clips={fromOthers}
@@ -269,6 +297,7 @@ export function Compose({
           draft={draft}
           update={update}
           posts={posts}
+          clips={clips}
           problems={problems}
           attempted={attempted}
           busy={checking || publish.isPending || suggesting}

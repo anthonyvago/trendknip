@@ -29,7 +29,7 @@ fake = FakePostiz()
 
 OWN = rights()
 CREATIVE_COMMONS = rights("creative_commons", "Bron: Open Atelier, CC BY")
-PERMISSION = replace(rights("permission"), note="Mail van 12 mei")
+PERMISSION = replace(rights("permission"), note="Mail van 12 mei", contribution=["voice"])
 
 
 @dataclass(frozen=True)
@@ -111,6 +111,9 @@ def _clips_of(video_id: str) -> list[Clip]:
             end_word=4,
             title=title,
             hook=hook,
+            titles=[title, f"{title}, deel twee", "Dit wist je nog niet"],
+            description=hook,
+            hashtags=["werkplaats"],
             status="kept",
         )
         for clip_id, (source_id, title, hook) in CLIPS.items()
@@ -189,6 +192,20 @@ def release(payload: dict[str, Any]) -> None:
     for post in fake.posts:
         if post["state"] == "QUEUE":
             post |= {"state": "PUBLISHED", "releaseURL": payload["url"]}
+
+
+@router.post("/many", status_code=204)
+def many(payload: dict[str, int]) -> None:
+    """More clips, exported and uploaded by hand, each with a higher score."""
+    clips = []
+    for number in range(payload["clips"]):
+        clip = _clips_of("publish-own")[0]
+        title = f"Tip {number + 1} voor je werkplaats"
+        name = f"publish-tip-{number}"
+        clips.append(replace(clip, id=name, title=title, status="exported", score=number))
+    store.replace_clips("publish-own", clips)
+    for clip in clips:
+        add_export(clip.id)
 
 
 def install() -> None:

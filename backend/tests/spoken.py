@@ -9,6 +9,8 @@ from pathlib import Path
 
 import pytest
 
+from trendknip.pipeline.transcript import Word
+
 
 def say(text: str, target: Path) -> None:
     """Speak with espeak-ng, or else with the voice of macOS or Windows."""
@@ -27,3 +29,12 @@ def say(text: str, target: Path) -> None:
     else:
         pytest.skip("espeak-ng is not installed.")
     subprocess.run(command, input=text, text=True, check=True)
+
+
+def strong_words(count: int) -> list[Word]:
+    """Two words a second, about something that the choice without AI finds good enough."""
+    sentence = ["Niemand", "zegt", "dat", "jij", "geld", "verliest."]
+    return [
+        Word(sentence[index % len(sentence)], index * 0.5, index * 0.5 + 0.4)
+        for index in range(count)
+    ]

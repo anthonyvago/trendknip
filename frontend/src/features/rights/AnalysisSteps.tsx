@@ -1,8 +1,7 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 
 import type { Job, Source } from '../../api/projects'
-import { Button } from '../../components/ui'
-import { useI18n } from '../../i18n'
+import { FileStep } from './FileStep'
 import { MethodNote } from './MethodNote'
 import type { NewVideo } from './newVideo'
 import { PendingDialogs } from './PendingDialogs'
@@ -25,28 +24,26 @@ export function AnalysisSteps({
   /** See RightsForm. */
   suggestedCredit?: string
 } & ({ source: Source; video?: undefined } | { video: NewVideo; source?: Source })) {
-  const { t } = useI18n()
-  const flow = useStartAnalysis(onStarted)
-  const { pending, start, choose, resume } = flow
+  const flow = useStartAnalysis(onStarted, undefined, true)
+  const { pending, setPending, start, choose, resume } = flow
+  const [returned, setReturned] = useState(false)
 
   if (pending?.step === 'file') {
     return (
-      <div className="grid gap-4 text-sm">
-        <p>{t('rights.file')}</p>
-        <StartError error={choose.error} onSolved={choose.reset} />
-        <Button
-          variant="primary"
-          busy={choose.isPending}
-          onClick={() => choose.mutate(pending.source)}
-        >
-          {t('rights.file.choose')}
-        </Button>
-      </div>
+      <FileStep
+        source={pending.source}
+        choose={choose}
+        onBack={() => {
+          choose.reset()
+          setPending(null)
+          setReturned(true)
+        }}
+      />
     )
   }
   return (
     <div className="grid grid-cols-1 gap-4">
-      <RightsForm {...subject} onConfirmed={start}>
+      <RightsForm {...subject} takeFocus={returned} onConfirmed={start}>
         {children}
         <MethodNote />
       </RightsForm>

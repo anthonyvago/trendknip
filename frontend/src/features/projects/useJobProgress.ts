@@ -1,21 +1,38 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 
-import { followJob, type Job, type JobProgress } from '../../api/projects'
+import { followJob, isActive, type Job, type JobProgress } from '../../api/projects'
 
-/** Live progress of a running job. Updates the cached jobs when it ends. */
-export function useJobProgress(job: Job): Partial<JobProgress> & Pick<JobProgress, 'overall'> {
+interface Live extends Partial<JobProgress> {
+  overall: number
+  /** It waits for its turn to do this step. */
+  waiting: boolean
+}
+
+const ofJob = (job: Job): Live => ({
+  stage: job.current_stage || undefined,
+  overall: job.progress,
+  waiting: job.status === 'queued',
+})
+
+/** Live progress of one job, for the screen of that job. Updates the cached jobs when it ends. */
+export function useJobProgress(job: Job): Live {
   const queries = useQueryClient()
-  const [live, setLive] = useState<JobProgress | null>(null)
-  const running = job.status === 'running'
+  const [live, setLive] = useState<Live | null>(null)
+  const active = isActive(job)
 
   useEffect(() => {
-    if (!running) return
+    if (!active) return
     const stop = new AbortController()
     void followJob(
       job.id,
       ({ event, data }) => {
-        if (event === 'progress') setLive(data as JobProgress)
+        if (event === 'snapshot') setLive(ofJob(data as Job))
+        if (event === 'progress') setLive({ ...(data as JobProgress), waiting: false })
+        if (event === 'waiting') {
+          const { stage } = data as Pick<JobProgress, 'stage'>
+          setLive((known) => ({ stage, overall: known?.overall ?? 0, waiting: true }))
+        }
       },
       stop.signal,
     ).then(() => {
@@ -25,7 +42,7 @@ export function useJobProgress(job: Job): Partial<JobProgress> & Pick<JobProgres
       stop.abort()
       setLive(null)
     }
-  }, [job.id, running, queries])
+  }, [job.id, active, queries])
 
-  return live ?? { stage: job.current_stage || undefined, overall: job.progress }
+  return live ?? ofJob(job)
 }
