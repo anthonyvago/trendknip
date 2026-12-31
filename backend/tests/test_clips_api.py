@@ -564,6 +564,12 @@ class TestExport:
         export = render_clip(clip)
 
         assert store.list_exports(clip) == [export]
+        # What it was like, for the results of the user.
+        assert export.traits is not None
+        assert (export.traits.duration_s, export.traits.text_on_screen) == (
+            pytest.approx(store.get_clip(clip).duration_s, abs=0.05),
+            False,
+        )
         assert Path(export.path).is_file()
 
         def fail(*_: object, **__: object):

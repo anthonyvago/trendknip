@@ -320,6 +320,26 @@ class ClipEdit:
         )
 
 
+@dataclass(frozen=True)
+class Traits:
+    """What an exported clip is like, see ``jobs.traits``. None: not known, or it says nothing."""
+
+    #: None with an introduction: the clip then opens with the user, whom nobody judged.
+    opens_with_question: bool | None = None
+    #: Without filler, silence, or anything else the app warns about.
+    opens_well: bool | None = None
+    duration_s: float | None = None
+    #: None when there was no pause to cut.
+    pauses_cut: bool | None = None
+    text_on_screen: bool | None = None
+    #: None for a clip the user marked: nobody judged it.
+    score: int | None = None
+    #: An introduction or a comment of the user.
+    own_voice: bool | None = None
+    #: When the export was made.
+    made_at: str | None = None
+
+
 @dataclass
 class Export:
     id: str
@@ -331,9 +351,12 @@ class Export:
     created_at: str = field(default_factory=utcnow)
     #: See ``jobs.exports.is_current``.
     fingerprint: str = ""
+    #: None for exports from before the app kept these.
+    traits: Traits | None = None
 
     @classmethod
     def from_row(cls, row: sqlite3.Row) -> Export:
+        traits = json.loads(row["traits_json"])
         return cls(
             id=row["id"],
             clip_id=row["clip_id"],
@@ -343,4 +366,5 @@ class Export:
             size_bytes=row["size_bytes"],
             created_at=row["created_at"],
             fingerprint=row["fingerprint"],
+            traits=Traits(**traits) if traits else None,
         )

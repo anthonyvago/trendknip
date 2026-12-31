@@ -196,13 +196,16 @@ def release(payload: dict[str, Any]) -> None:
 
 @router.post("/many", status_code=204)
 def many(payload: dict[str, int]) -> None:
-    """More clips, exported and uploaded by hand, some of them opening with a question."""
+    """More clips, exported and uploaded by hand, each with a higher score."""
     clips = []
     for number in range(payload["clips"]):
         clip = _clips_of("publish-own")[0]
         title = f"Tip {number + 1} voor je werkplaats"
-        clips.append(replace(clip, id=f"publish-tip-{number}", title=title, status="exported"))
+        name = f"publish-tip-{number}"
+        clips.append(replace(clip, id=name, title=title, status="exported", score=number))
     store.replace_clips("publish-own", clips)
+    for clip in clips:
+        add_export(clip.id)
 
 
 def install() -> None:

@@ -51,6 +51,7 @@ class ComparisonOut(BaseModel):
     first_median: float | None
     second_median: float | None
     split: float | None
+    older: learning.Group | None
 
 
 class ChannelOut(BaseModel):
@@ -59,11 +60,13 @@ class ChannelOut(BaseModel):
     channel_id: str
     channel_name: str
     rows: list[RowOut]
+    filled: int
     comparisons: list[ComparisonOut]
 
 
 class ResultsOut(BaseModel):
     enough: int
+    step: int
     channels: list[ChannelOut]
 
 
@@ -78,7 +81,9 @@ class ResultIn(BaseModel):
 async def results() -> ResultsOut:
     channels = await asyncio.to_thread(figures.overview)
     return ResultsOut(
-        enough=learning.ENOUGH, channels=[ChannelOut.model_validate(c) for c in channels]
+        enough=learning.ENOUGH,
+        step=learning.STEP,
+        channels=[ChannelOut.model_validate(c) for c in channels],
     )
 
 

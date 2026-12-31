@@ -99,6 +99,12 @@ function Row({ row }: { row: ResultRow }) {
   )
 }
 
+/** From how many clips the app compares, and after how many more again. */
+interface Moments {
+  enough: number
+  step: number
+}
+
 function useComparisonText() {
   const { t, language } = useI18n()
   return ({ subject, metric, verdict, ...found }: Comparison): string => {
@@ -119,15 +125,15 @@ function useComparisonText() {
 }
 
 /** Honest about what a handful of clips can show. */
-function Lessons({ comparisons, enough }: { comparisons: Comparison[]; enough: number }) {
-  const { t } = useI18n()
+function Lessons({ channel, enough, step }: { channel: ChannelResults } & Moments) {
+  const { t, language } = useI18n()
+  const { comparisons, filled } = channel
   const text = useComparisonText()
-  const filled = Math.max(...comparisons.map((c) => c.first_count + c.second_count), 0)
   return (
     <section aria-label={t('publish.learn.title')} className="grid gap-3 border-t border-line pt-4">
       <h3 className="font-semibold">{t('publish.learn.title')}</h3>
       {filled < enough ? (
-        <p className="text-sm">{t('publish.learn.wait', { enough, filled })}</p>
+        <p className="text-sm">{t('publish.learn.wait', { enough, step, filled })}</p>
       ) : (
         <>
           <dl className="grid gap-3 text-sm">
@@ -137,17 +143,30 @@ function Lessons({ comparisons, enough }: { comparisons: Comparison[]; enough: n
                 <dd className={comparison.verdict === 'too_few' ? 'text-muted' : ''}>
                   {text(comparison)}
                 </dd>
+                {comparison.older && (
+                  <dd className="text-muted">
+                    {t('publish.learn.older', {
+                      group: t(`publish.learn.${comparison.subject}.${comparison.older}`, {
+                        split: written(comparison.split, language),
+                      }),
+                    })}
+                  </dd>
+                )}
               </div>
             ))}
           </dl>
-          <p className="max-w-prose text-xs text-muted">{t('publish.learn.caution')}</p>
+          <div className="grid max-w-prose gap-1.5 text-xs text-muted">
+            <p>{t('publish.learn.caution')}</p>
+            <p>{t('publish.learn.chance')}</p>
+            <p>{t('publish.learn.again', { step, filled })}</p>
+          </div>
         </>
       )}
     </section>
   )
 }
 
-function Channel({ channel, enough }: { channel: ChannelResults; enough: number }) {
+function Channel({ channel, ...moments }: { channel: ChannelResults } & Moments) {
   const { t } = useI18n()
   const table = useRef<HTMLTableElement>(null)
   const missing = channel.rows.find(({ figures }) => figures === null)
@@ -184,7 +203,7 @@ function Channel({ channel, enough }: { channel: ChannelResults; enough: number 
           </tbody>
         </table>
       </div>
-      <Lessons comparisons={channel.comparisons} enough={enough} />
+      <Lessons channel={channel} {...moments} />
     </Card>
   )
 }
@@ -193,6 +212,7 @@ function Channel({ channel, enough }: { channel: ChannelResults; enough: number 
 export function FiguresView() {
   const { t } = useI18n()
   const results = useResults()
+  const { channels, ...moments } = results.data ?? { enough: 0, step: 0 }
   return (
     <div className="grid gap-5">
       <details className="max-w-prose text-sm">
@@ -209,15 +229,15 @@ export function FiguresView() {
       </details>
       <p className="max-w-prose text-sm text-muted">{t('publish.figures.local')}</p>
       <PublishError error={results.error} />
-      {results.data?.channels.length === 0 && (
+      {channels?.length === 0 && (
         <EmptyState title={t('publish.figures.none')} text={t('publish.figures.none.text')}>
           <Link to="/projects" className="btn btn-secondary">
             {t('publish.file.projects')}
           </Link>
         </EmptyState>
       )}
-      {results.data?.channels.map((channel) => (
-        <Channel key={channel.channel_id} channel={channel} enough={results.data.enough} />
+      {channels?.map((channel) => (
+        <Channel key={channel.channel_id} channel={channel} {...moments} />
       ))}
     </div>
   )

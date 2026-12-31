@@ -207,7 +207,7 @@ The app promises nothing about results. It builds on what YouTube itself says, a
 
 - Texts for a post come from the clip. Several clips can be spread over days, optionally as "Part 1 of 3".
 - An explanation of "Related video" in YouTube Studio
-- Results: figures from YouTube Studio, typed in by hand, and an honest comparison of the user's own clips from 10 clips on, also with and without your own voice
+- Results: figures from YouTube Studio, typed in by hand, and an honest comparison of the user's own clips as they were exported, from 20 clips on, also with and without your own voice
 
 **Own content first**
 

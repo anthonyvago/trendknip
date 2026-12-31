@@ -383,11 +383,17 @@ const publish = {
     'Hier komen clips die je hebt geëxporteerd of via Postiz op YouTube hebt geplaatst.',
   'publish.learn.title': 'Wat je eigen clips laten zien',
   'publish.learn.wait':
-    'Nog te weinig om iets te zeggen. Vanaf {enough} clips met cijfers vergelijkt de app ze. Nu zijn het er {filled}.',
+    'Nog te weinig om iets te zeggen. Bij {enough} clips met een percentage vergelijkt de app ze voor het eerst, en daarna na elke {step} clips meer. Nu zijn het er {filled}.',
   'publish.learn.caution':
-    'Dit vergelijkt alleen je eigen clips op dit kanaal. Het zegt niet waardoor een verschil komt, en met zo weinig clips kan ook toeval een verschil geven. Een percentage hier is de middelste waarde van een groep.',
+    'Dit vergelijkt alleen je eigen clips op dit kanaal, zoals ze waren toen je ze exporteerde. Het zegt niet waardoor een verschil komt. Een percentage hier is de middelste waarde van een groep.',
+  'publish.learn.chance':
+    'De app is streng: alleen een groot verschil noemt hij duidelijk. Ook als niets verschil maakt, ziet naar schatting 2 van de 100 kanalen met 100 clips er een keer toch een. Geen duidelijk verschil betekent niet dat er geen verschil is.',
+  'publish.learn.again':
+    'De app vergelijkt opnieuw na elke {step} clips, niet na elke clip. Wie steeds kijkt, vindt vanzelf een keer een verschil door toeval. Je hebt nu {filled} clips met een percentage.',
+  'publish.learn.older':
+    'Let op: {group} zijn vooral de oudere. Het verschil kan dus ook komen door iets anders dat sindsdien veranderde, zoals je kanaal of de app.',
   'publish.learn.too_few':
-    'Te weinig om iets te zeggen. Er zijn te weinig clips van een van beide soorten.',
+    'Te weinig om iets te zeggen. Van een van beide soorten zijn er te weinig clips, of de app weet het niet van genoeg clips.',
   'publish.learn.unclear': 'Geen duidelijk verschil ({first}% en {second}%).',
   'publish.learn.viewed_percent':
     '{group} werden vaker bekeken in plaats van weggeswipet: {better}% tegenover {worse}%.',
@@ -402,9 +408,9 @@ const publish = {
   'publish.learn.text': 'Tekst in beeld aan het begin',
   'publish.learn.text.first': 'Clips met tekst in beeld',
   'publish.learn.text.second': 'Clips zonder tekst in beeld',
-  'publish.learn.pauses': 'Pauzes eruit',
-  'publish.learn.pauses.first': 'Clips zonder pauzes',
-  'publish.learn.pauses.second': 'Clips met pauzes',
+  'publish.learn.pauses': 'Pauzes eruit geknipt',
+  'publish.learn.pauses.first': 'Clips waar pauzes uit zijn geknipt',
+  'publish.learn.pauses.second': 'Clips waar pauzes in bleven',
   'publish.learn.length': 'Lengte',
   'publish.learn.length.first': 'Clips korter dan {split} seconden',
   'publish.learn.length.second': 'Clips van {split} seconden of langer',

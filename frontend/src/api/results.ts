@@ -29,12 +29,16 @@ export interface Comparison {
   first_median: number | null
   second_median: number | null
   split: number | null
+  /** The kind that is mostly older, so that something else may have changed since. */
+  older: 'first' | 'second' | null
 }
 
 export interface ChannelResults {
   channel_id: string
   channel_name: string
   rows: ResultRow[]
+  /** Clips with a percentage. */
+  filled: number
   comparisons: Comparison[]
 }
 
@@ -44,7 +48,10 @@ export const useResults = () =>
   useQuery({
     queryKey: KEY,
     queryFn: () =>
-      request<{ enough: number; channels: ChannelResults[] }>('GET', '/api/results'),
+      request<{ enough: number; step: number; channels: ChannelResults[] }>(
+        'GET',
+        '/api/results',
+      ),
   })
 
 export function useSaveResult() {

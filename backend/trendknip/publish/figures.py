@@ -1,16 +1,18 @@
-"""The clips that can have figures, and what they were like when they were published."""
+"""The clips that can have figures, and what they were like in the export people saw."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
-from .. import own_clips
 from ..db import publish_store, results_store, store
-from ..db.models import Clip
-from ..db.results_store import Figures, Traits
-from ..pipeline import editing, openings, pauses, voice
+from ..db.models import Clip, Export, Traits
+from ..db.publish_store import Publication
+from ..db.results_store import Figures, Result
+from ..jobs import exports
+from ..jobs.traits import of_export, score_of
+from ..pipeline import editing
 from .errors import PublishError
-from .learning import Comparison, compare
+from .learning import Comparison, compare, filled
 
 #: For a clip that the user uploaded without Postiz.
 BY_HAND = ""
@@ -33,6 +35,8 @@ class ChannelResults:
     channel_id: str
     channel_name: str
     rows: list[Row]
+    #: Clips with a percentage, so clips that count for a comparison.
+    filled: int
     comparisons: list[Comparison]
 
 
@@ -44,9 +48,9 @@ def overview() -> list[ChannelResults]:
     rows: dict[str, dict[str, Row]] = {}
     sent = set()
 
-    for publication in publish_store.list_all():
+    for publication in _published():
         clip = store.get_clip(publication.clip_id)
-        if publication.provider != "youtube" or publication.status != "published" or clip is None:
+        if clip is None:
             continue
         channel = publication.integration_id
         sent.add(clip.id)
@@ -64,14 +68,15 @@ def overview() -> list[ChannelResults]:
                 rows.setdefault(BY_HAND, {})[clip.id] = _row(clip, BY_HAND, figures, None, None)
 
     return [
-        ChannelResults(
-            channel,
-            names.get(channel, ""),
-            list(clips.values()),
-            compare([r for r in results if r.channel_id == channel]),
-        )
-        for channel, clips in rows.items()
+        _channel(channel, names.get(channel, ""), clips, results) for channel, clips in rows.items()
     ]
+
+
+def _channel(
+    channel: str, name: str, clips: dict[str, Row], results: list[Result]
+) -> ChannelResults:
+    own = [result for result in results if result.channel_id == channel]
+    return ChannelResults(channel, name, list(clips.values()), filled(own), compare(own))
 
 
 def _row(
@@ -94,25 +99,53 @@ def save(clip_id: str, channel_id: str, figures: Figures) -> None:
         raise PublishError("not_found", "There is no such clip.")
     if figures == Figures():
         results_store.delete(clip_id, channel_id)
+        return
+    if channel_id == BY_HAND:
+        # The app cannot see which one was uploaded, so it takes the latest.
+        export = next(iter(store.list_exports(clip_id)), None)
     else:
-        results_store.save(clip_id, channel_id, figures, traits_of(clip))
-
-
-def traits_of(clip: Clip) -> Traits:
-    edit = editing.edit_for(clip, store.get_job(clip.job_id))
-    opening = openings.of_clip(clip)
-    timeline = pauses.timeline_of(clip, edit)
-    # A comment whose moment is not in the clip is not heard.
-    own_voice = voice.place(timeline, edit.voice.parts)
-    has_intro = timeline.intro_s > 0
-    question = opening.text.rstrip().rstrip("\"')\u201d\u2019").endswith("?")
-    return Traits(
-        opens_with_question=None if has_intro else question,
-        opens_well=None if has_intro else not opening.warnings,
-        duration_s=round(timeline.duration_s, 1),
-        without_pauses=edit.pauses != "keep",
-        text_on_screen=edit.title_card.show != "never",
-        # The score of a part the user marked is always 0, which is not a judgement.
-        score=None if clip.provider == own_clips.PROVIDER else clip.score,
-        own_voice=bool(own_voice),
+        export = _published_export(clip_id, channel_id)
+    results_store.save(
+        clip_id,
+        channel_id,
+        figures,
+        _traits_of(clip, export),
+        # Posted again since: the figures are about the new post.
+        new_traits=channel_id != BY_HAND and export is not None,
     )
+
+
+def _published() -> list[Publication]:
+    """What is online on YouTube, the latest last."""
+    return [
+        publication
+        for publication in publish_store.list_all()
+        if publication.provider == "youtube" and publication.status == "published"
+    ]
+
+
+def _published_export(clip_id: str, channel_id: str) -> Export | None:
+    ids = [
+        publication.export_id
+        for publication in _published()
+        if (publication.clip_id, publication.integration_id) == (clip_id, channel_id)
+    ]
+    return store.get_export(ids[-1]) if ids else None
+
+
+def _traits_of(clip: Clip, export: Export | None) -> Traits:
+    """What people saw, which need not be the clip as it is now."""
+    # The score belongs to what the app found, so later changes do not matter.
+    traits = Traits(score=score_of(clip))
+    if export is None:
+        return traits
+    if export.traits:
+        traits = export.traits
+    else:
+        # An export from before the app kept this. If the clip did not change since, its
+        # traits are still certain.
+        edit = editing.edit_for(clip, store.get_job(clip.job_id))
+        if exports.is_current(export, clip, edit):
+            branding = exports.branding_for(clip, edit, exports.Look.now())
+            traits = of_export(clip, edit, branding)
+    return replace(traits, made_at=export.created_at)

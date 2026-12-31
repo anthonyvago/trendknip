@@ -355,12 +355,13 @@ interface ResultRow { clip_id: string; channel_id: string   // '' for a clip upl
 interface Comparison { subject: 'question' | 'opening' | 'text' | 'voice' | 'pauses' | 'length' | 'score'
   metric: 'viewed_percent' | 'average_percent'; verdict: 'too_few' | 'unclear' | 'first' | 'second'
   first_count: number; second_count: number               // first: has the trait, or the lower half
-  first_median: number | null; second_median: number | null; split: number | null }
+  first_median: number | null; second_median: number | null; split: number | null
+  older: 'first' | 'second' | null }                      // the group that is mostly older
 ```
 
 | Route | Purpose |
 |---|---|
-| `GET /results` → `{enough, channels: {channel_id, channel_name, rows: ResultRow[], comparisons: Comparison[]}[]}` | YouTube clips that are online, and exported clips. `enough`: clips needed for a comparison |
+| `GET /results` → `{enough, step, channels: {channel_id, channel_name, rows: ResultRow[], filled, comparisons: Comparison[]}[]}` | YouTube clips that are online, and exported clips. `enough`: clips needed for the first comparison, `step`: how many more for each next one, `filled`: clips with a percentage |
 | `PUT /results` `{clip_id, channel_id, figures}` → `204` | Replaces all figures of the clip. Only empty ones: forgotten. `404 not_found`, `422 invalid_request` |
 
 ## Customise (phase 6)
