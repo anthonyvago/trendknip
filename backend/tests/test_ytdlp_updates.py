@@ -48,7 +48,9 @@ def run(client: TestClient, action: str) -> dict:
 
 
 def wait(client: TestClient) -> dict:
-    for _ in range(200):
+    # Every step starts a new Python, which takes seconds on a busy Windows computer.
+    deadline = time.monotonic() + 60
+    while time.monotonic() < deadline:
         status = client.get("/api/updates").json()["ytdlp"]
         if status["state"] == "idle":
             return status

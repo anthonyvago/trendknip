@@ -669,6 +669,18 @@ class TestRealYtDlp:
         assert Path(result.path).suffix == ".mp4"
         assert not any(path == "/large.ogv" for _, path in Website.requests)
 
+    def test_archives_offer_an_unknown_kind_next_to_mp4(self) -> None:
+        formats = [
+            {"format_id": "1", "ext": "mp4", "height": 360},
+            {"format_id": "2", "ext": "ogv", "height": 480},
+            {"format_id": "3", "ext": "mp3", "vcodec": "none"},
+        ]
+        known = [item | {"vcodec": "vp9"} for item in formats[:2]]
+
+        assert [f["format_id"] for f in ytdlp_worker.usable_formats(formats)] == ["1", "3"]
+        assert ytdlp_worker.usable_formats(formats[1:]) == formats[1:]
+        assert ytdlp_worker.usable_formats(known) == known
+
     async def test_sound_without_picture(self) -> None:
         make_audio(self.folder / "talk.mp3")
 
@@ -703,6 +715,12 @@ class TestRealYtDlp:
 
     async def test_a_redirect_keeps_the_pasted_address(self) -> None:
         assert (await self.look_up("/moved")).url == f"{self.base}/moved"
+
+        answer = await ytdlp_engine.run_worker(
+            "look_up", self.folder, url=f"{self.base}/moved", website=True, video_id=None
+        )
+        # This is the address after the redirect, or nothing.
+        assert answer["url"] is None
 
     async def test_the_title_is_that_of_the_page(self) -> None:
         assert (await self.look_up("/titled")).title == "A page"
