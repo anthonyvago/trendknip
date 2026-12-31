@@ -8,6 +8,9 @@ const links = {
   'links.cancel': 'Annuleren',
   'links.other': 'Andere link gebruiken',
   'links.size': 'ongeveer {size}',
+  'links.length_unknown': 'Lengte onbekend.',
+  'links.size_unknown':
+    'Grootte onbekend. De app vraagt het je opnieuw als de video heel groot wordt.',
   'links.module_off':
     'Om een video van een link op te halen, moet de importmodule aan. Die staat nog uit. Je link is bewaard.',
   'links.terms_elsewhere':

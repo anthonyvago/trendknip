@@ -17,6 +17,9 @@ const rights: Record<keyof typeof nl, string> = {
   'rights.note.example': 'For example: email of 12 December',
   'rights.note.help': 'Needed to continue. This does not appear in your post.',
   'rights.attribution': 'This credit will go with your clips:',
+  'rights.attribution.change': 'You can change this later in your project.',
+  'rights.share_alike':
+    'If you share the clip, you have to do so under the same licence: CC BY-SA.',
   'rights.attribution.limits':
     'The licence covers reuse of the video, not downloading it from {site}.',
   'rights.blocked':
@@ -33,6 +36,7 @@ const rights: Record<keyof typeof nl, string> = {
     'This costs money: {service} charges it to your own account. A longer video costs more.',
   'rights.method.change': 'Choose another way',
   'rights.ai_settings': 'Go to the AI settings',
+  'rights.choose_again': 'Choose the right again',
   'rights.live': 'This broadcast has not ended yet. After that you can make clips from it.',
   'rights.project': 'You already have a project of this video.',
   'rights.project.open': 'Open project',
@@ -43,8 +47,9 @@ const rights: Record<keyof typeof nl, string> = {
     'Next, you choose the file of this video yourself. The app gets nothing from YouTube, because the import module is off.',
   'rights.import_settings': 'About the import module',
   'rights.large': 'Get a large video',
-  'rights.large.text':
-    'This video lasts {duration} and is about {size}. You have {free} free. Getting and processing it can take long.',
+  'rights.large.duration': 'This video lasts {duration}.',
+  'rights.large.size': 'The file is about {size} or larger.',
+  'rights.large.text': 'You have {free} free. Getting and processing it can take long.',
   'rights.large.confirm': 'Get it anyway',
   'rights.large.cancel': 'Cancel',
   'rights.large.view': 'See the size',

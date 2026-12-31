@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 
 import { ApiError } from '../../api/client'
@@ -109,7 +110,13 @@ function Problem({ job, source, flow }: { job: Job; source: Source; flow: Analys
   // Continuing can show that the file is gone since the first attempt.
   const code = pending?.step === 'file' ? 'file_required' : job.error_code
   const needsFile = isImportProblem(code) && source.file_state !== 'present'
-  const needsRights = resume.error instanceof ApiError && resume.error.code === 'rights_required'
+  const [choosing, setChoosing] = useState(false)
+  const needsRights =
+    choosing || (resume.error instanceof ApiError && resume.error.code === 'rights_required')
+  const closeRights = () => {
+    setChoosing(false)
+    resume.reset()
+  }
 
   return (
     <div className="grid gap-4">
@@ -118,6 +125,11 @@ function Problem({ job, source, flow }: { job: Job; source: Source; flow: Analys
       ) : (
         job.status === 'failed' && (
           <ErrorNote error={code ?? 'internal'}>
+            {job.error_code === 'license_changed' && (
+              <Button variant="primary" onClick={() => setChoosing(true)}>
+                {t('rights.choose_again')}
+              </Button>
+            )}
             {step.settings && (
               <Link to={`/settings/${step.settings}`} className="btn btn-secondary">
                 {t('projects.settings')}
@@ -143,12 +155,12 @@ function Problem({ job, source, flow }: { job: Job; source: Source; flow: Analys
         </Button>
       )}
       {needsRights && (
-        <Dialog title={t('error.rights_required')} onClose={resume.reset}>
+        <Dialog title={t('error.rights_required')} onClose={closeRights}>
           <RightsForm
             source={source}
             onConfirmed={async (confirmed) => {
               await start(confirmed)
-              resume.reset()
+              closeRights()
             }}
           />
         </Dialog>

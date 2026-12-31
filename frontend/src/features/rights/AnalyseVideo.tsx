@@ -1,6 +1,6 @@
 import { Link, useNavigate } from 'react-router-dom'
 
-import type { FeedVideo } from '../../api/discover'
+import type { VideoDetails } from '../../api/discover'
 import { useVideoEstimate, useVideoProject } from '../../api/rights'
 import { useSettings } from '../../api/settings'
 import { formatBytes, formatDuration } from '../../app/format'
@@ -13,7 +13,7 @@ import { fromFeed } from './newVideo'
 const IMPORT_SETTINGS = '/settings/imports'
 
 /** What happens after the click: a download with its size, or a question for the file. */
-function ImportNote({ video }: { video: FeedVideo }) {
+function ImportNote({ video }: { video: VideoDetails }) {
   const { t, language } = useI18n()
   const imports = useSettings().data?.imports
   const automatic = Boolean(imports?.youtube_enabled && imports.youtube_consent_at)
@@ -35,8 +35,8 @@ function ImportNote({ video }: { video: FeedVideo }) {
     <p className="min-h-8 text-xs text-muted">
       {estimate &&
         t('rights.estimate', {
-          duration: formatDuration(estimate.duration_s),
-          size: formatBytes(estimate.estimated_bytes, language),
+          duration: formatDuration(estimate.duration_s ?? video.duration_s),
+          size: formatBytes(estimate.estimated_bytes ?? 0, language),
           free: formatBytes(estimate.free_bytes, language),
         })}
     </p>
@@ -44,7 +44,7 @@ function ImportNote({ video }: { video: FeedVideo }) {
 }
 
 /** From a video in the feed to a running analysis. */
-export function AnalyseVideo({ video }: { video: FeedVideo }) {
+export function AnalyseVideo({ video }: { video: VideoDetails }) {
   const { t } = useI18n()
   const navigate = useNavigate()
   const project = useVideoProject(video.video_id)

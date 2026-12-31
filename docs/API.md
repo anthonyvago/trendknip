@@ -184,7 +184,7 @@ source without `region` follows `settings.discover.region`, and answers carry th
 | `POST /discover/sync` → `202` | `409 key_missing`, `429 quota_exceeded` |
 | `GET, POST /discover/sources`, `PATCH, DELETE /discover/sources/{id}` | `POST {kind, label?, params}` → `201`. A source that is already there comes back instead: `200` when it was on (nothing is fetched), `201` when it was paused and goes on again. YouTube decides the label of a channel. `PATCH`: any of `label`, `enabled`, `params`. Adding, resuming, or changing `params` starts a sync of that source. Other `params` empty the list at once. No region equals the region of the settings. `422 too_many_topics {max, suggested_interval: number \| null}`, `422 invalid_source`, `404 source_not_found`, `404 channel_not_found` (accepts a channel ID, @handle, or URL in `params.channel_id`), `chart_not_found` as `last_error`. Adding a channel asks YouTube, see the errors below |
 | `PUT /discover/videos/{id}/mark` `{state \| null}`, `POST /discover/seen` `{video_ids}` | `204`. Taking a mark away with `null` leaves the video seen |
-| `GET /discover/videos/{id}` → `FeedVideo & {embed_url}` | `embed_url`: signed local page around the official player. `404 video_not_found` |
+| `GET /discover/videos/{id}` → `FeedVideo & {embed_url, credit}` | `credit`: string or null, exactly as it is stored when the user chooses Creative Commons. `embed_url`: signed local page around the official player. `404 video_not_found` |
 | `PUT, DELETE /discover/hidden-channels/{channel_id}`, `GET /discover/hidden-channels` → `HiddenChannel[]` | `PUT` and `DELETE` have no body |
 | `GET /discover/quota` → `{search: {used, limit, reserved}, general: {used, limit}, resets_at, max_topics: Record<interval, number>}` | |
 | `GET /discover/categories?region` → `{id, title}[]` | Asks YouTube, see the errors below |
@@ -202,7 +202,8 @@ change of the region or of the YouTube key, the interface calls `POST /discover/
 
 ```ts
 interface Rights { basis: 'own' | 'permission' | 'creative_commons'; note: string; attribution: string; confirmed_at: string }
-interface ImportEstimate { duration_s: number; estimated_bytes: number; free_bytes: number; needs_confirmation: boolean }
+interface ImportEstimate { duration_s: number | null; estimated_bytes: number | null   // null: the website does not say
+  free_bytes: number; needs_confirmation: boolean }
 ```
 
 | Route | Purpose |
@@ -219,22 +220,23 @@ interface ImportEstimate { duration_s: number; estimated_bytes: number; free_byt
 ```ts
 interface CheckedLink { link_id: string; url: string; site: string; title: string; channel: string | null
   duration_s: number | null; estimated_bytes: number | null   // null: the website does not say
-  thumbnail: null; license: 'creativeCommon' | null           // only a licence that allows clips
+  thumbnail: null; license: 'CC BY' | 'CC BY-SA' | 'CC0' | null   // only a licence that allows clips
+  credit: string | null          // exactly as it is stored when the user chooses Creative Commons
   is_youtube: boolean; project_job_id: string | null }        // the latest analysis of this video
 ```
 
 | Route | Purpose |
 |---|---|
-| `POST /links/check` `{url}` → `CheckedLink` | Look up a link, only after a click. Can take a minute. `url` in the answer is the permanent address. Without `https://`, or with `http://`, the app uses `https`. A YouTube video that the feed knows gives an answer without contacting YouTube |
+| `POST /links/check` `{url}` → `CheckedLink` | Look up a link, only after a click. Can take a minute. `url` in the answer is the permanent address, or the pasted one when the website names none. Closing the connection stops the lookup. Without `https://`, or with `http://`, the app uses `https`. A YouTube video that the feed knows gives an answer without contacting YouTube |
 | `POST /links/{link_id}/source` `{basis, note?}` → `Source` | Create or reuse the source, rights included. `422 note_required`, `422 license_not_cc`, `404 link_expired`: look it up again |
 
-Errors of `check`: `409 module_off`, `409 busy` (another link is being looked up, or yt-dlp is being updated), `422 bad_link` (no usable public `https` address), `422 link_not_supported`, `422 link_is_playlist`, `503 offline`, and with `422` the refusals below. For another website than YouTube, `site_refused` takes the place of `youtube_refused`, in jobs as well.
+Errors of `check`: `409 module_off`, `409 link_busy` (another link is being looked up), `409 busy` (yt-dlp is being updated), `422 bad_link` (no usable public `https` address), `422 link_not_supported`, `422 link_is_playlist`, `503 site_unreachable` (the website does not exist or gives no answer), `503 offline` (no network), and with `422` `no_audio` and the refusals below. For another website than YouTube, `site_refused` takes the place of `youtube_refused`, in jobs as well.
 
-`Source.type` is `link` for a video from another website; `video_id` is then null. From here on everything is the same as for a video from the feed.
+`Source.type` is `link` for a video from another website; `video_id` is then null. A link to sound without picture works, like a sound file from the computer. From here on everything is the same as for a video from the feed.
 
 The import module is on when `imports.youtube_enabled` is true **and** `imports.youtube_consent_at` is set.
 
-Extra job error codes: `youtube_refused`, `site_refused`, `link_not_supported`, `video_private`, `video_members_only`, `video_paid`, `video_unavailable`, `video_drm`, `video_age_restricted`, `video_content_warning`, `video_is_live`, `download_failed`, `file_mismatch` (the clips were made from a video of another length). All of them offer **Choose file**. A job can also fail with `file_required`, and with `confirm_large` when the real size is larger than the estimate: ask, then `POST /jobs` again with `confirm_large`.
+Extra job error codes: `youtube_refused`, `site_refused`, `link_not_supported`, `video_private`, `video_members_only`, `video_paid`, `video_unavailable`, `video_drm`, `video_age_restricted`, `video_content_warning`, `video_is_live`, `download_failed`, `site_unreachable`, `no_audio`, `license_changed` (chosen as Creative Commons, but the website now reports another licence: the user can choose another right), `file_mismatch` (the clips were made from a video of another length). All of them offer **Choose file**. A job can also fail with `file_required`, and with `confirm_large` when the real size is larger than the estimate, or was unknown. For a pasted link, `GET /sources/{id}/import-estimate` then gives the real size, as far as it is known: ask, then `POST /jobs` again with `confirm_large`.
 
 ## Publish (phase 5)
 

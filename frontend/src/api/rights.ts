@@ -6,8 +6,9 @@ import type { Job, Rights, Source } from './projects'
 export type Basis = Rights['basis']
 
 export interface ImportEstimate {
-  duration_s: number
-  estimated_bytes: number
+  /** Null when the website does not say. */
+  duration_s: number | null
+  estimated_bytes: number | null
   free_bytes: number
   needs_confirmation: boolean
 }

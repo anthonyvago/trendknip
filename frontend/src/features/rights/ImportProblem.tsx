@@ -10,6 +10,8 @@ const FILE_SOLVES = [
   'youtube_refused',
   'site_refused',
   'link_not_supported',
+  'site_unreachable',
+  'no_audio',
   'video_private',
   'video_members_only',
   'video_paid',

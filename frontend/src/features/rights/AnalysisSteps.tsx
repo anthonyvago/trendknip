@@ -22,6 +22,8 @@ export function AnalysisSteps({
   onStarted: (job: Job) => void
   /** Shown right above the button. */
   children?: ReactNode
+  /** See RightsForm. */
+  suggestedCredit?: string
 } & ({ source: Source; video?: undefined } | { video: NewVideo; source?: Source })) {
   const { t } = useI18n()
   const flow = useStartAnalysis(onStarted)
@@ -43,7 +45,7 @@ export function AnalysisSteps({
     )
   }
   return (
-    <div className="grid gap-4">
+    <div className="grid grid-cols-1 gap-4">
       <RightsForm {...subject} onConfirmed={start}>
         {children}
         <MethodNote />

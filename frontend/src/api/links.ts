@@ -12,7 +12,10 @@ export interface LinkVideo {
   channel: string | null
   duration_s: number | null
   estimated_bytes: number | null
-  license: 'creativeCommon' | null
+  /** Only a licence that allows clips. */
+  license: 'CC BY' | 'CC BY-SA' | 'CC0' | null
+  /** The credit that such a licence asks for, exactly as it will be stored. */
+  credit: string | null
   is_youtube: boolean
   /** The newest project of this video, if there is one. */
   project_job_id: string | null
