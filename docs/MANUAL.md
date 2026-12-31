@@ -474,7 +474,7 @@ YouTube and Facebook give less reach to channels that mostly repost videos of ot
 
 ## Better highlights with AI
 
-Without AI the app looks at how a part opens, where its subject ends, and words that often matter. An AI looks at what is said, finds stories better, and writes titles. Both only offer parts that stand out. If there are none, the app says so. Then try a video with a story, a question, or clear advice. Go to **Settings** → **Choosing highlights**. The top always shows what the next analysis uses.
+Without AI the app looks at how a part opens, where its subject ends, and words that often matter. An AI looks at what is said, finds stories better, and writes titles. Both only offer parts that stand out. If there are none, the app says so. Then try a video with a story, a question, or clear advice. Without AI it works best when the speaker pauses between subjects. Otherwise use an AI service, or choose a part yourself. Go to **Settings** → **Choosing highlights**. The top always shows what the next analysis uses.
 
 | Choice | Cost | What leaves your computer |
 |---|---|---|

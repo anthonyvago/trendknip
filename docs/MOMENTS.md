@@ -36,9 +36,27 @@ A reviewer keeps 24 moments that nobody who works on the choices has seen. This 
 |---|---|---|---|---|---|
 | 0.1.0 | 24 of 24 | 2 | 32% | 19% | 19% |
 | First version of this improvement (`abf85de`) | 19 of 24 | 11 | 43% | 53% | 63% |
-| Second version, described here | Not measured yet | | | | |
+| Second version (`77a0a6f`) | Not given | 14 | 55% | 58% | 71% |
 
 The first version scored 100% on texts of our own that it was not adjusted to. The reviewer's numbers are what a new text really gives.
+
+Of all clips the second version made there, 45% were right in all three ways. The word next to the score says something about that:
+
+| Rating in the editor | Right clips |
+|---|---|
+| Strong | 2 of 2 |
+| Good | 5 of 8 |
+| Fair | 7 of 21 |
+
+**The main weakness: without AI, the choice leans on a pause around a story.** The reviewer measured the same 24 moments as written text, with shorter and shorter pauses between the story and the talk around it:
+
+| Pause | Right clips |
+|---|---|
+| 1.1 seconds | 19 of 24 |
+| 0.4 seconds | 17 of 24 |
+| None | 1 of 24 |
+
+An AI that answers perfectly does not have this weakness: 24 of 24, measured with the pauses.
 
 ## Our own result
 
@@ -80,7 +98,8 @@ The score should say how likely it is that a clip is right. It counted too much 
 ## What this does not measure
 
 - **Real voices.** A computer voice never mumbles, laughs, or talks through somebody else.
-- **Speakers who do not pause.** With other, less regular pauses in the same texts, about half of the clips are right in all three ways.
+- **Speakers who do not pause between subjects.** See above. Without AI, the app then finds almost nothing that is right.
+- **Other hard patterns.** The reviewer also saw it go wrong with conversations in questions and answers, long stories that are cut at a quiet turning point, calm stories, jokes whose set-up sounds ordinary, and speech without punctuation.
 - **Whether people like it.** Nobody can measure that beforehand.
 - **A real AI.** That depends on the model. The app can only check and repair its answer.
 - **Other languages.** The choice without AI knows words in Dutch and English. In other languages it mostly has questions, numbers, and pauses to go on.

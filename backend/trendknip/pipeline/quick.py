@@ -108,7 +108,7 @@ def select(transcript: Transcript, config: DetectionConfig) -> list[ClipCandidat
 
 def _weight(sentence: Sentence) -> float:
     """How much is at stake in a sentence, from 0 to 1."""
-    if sentence.says_nothing:
+    if sentence.introduces:
         return 0.0
     words = sentence.vocabulary
     return min(
@@ -123,7 +123,7 @@ def _weight(sentence: Sentence) -> float:
 
 def _opening(sentence: Sentence) -> float:
     """How well a sentence works as the first one, from -1 to 1."""
-    if sentence.says_nothing:
+    if sentence.introduces:
         return -1.0
     words = sentence.vocabulary
     first = sentence.after_warming_up[0]
@@ -145,7 +145,7 @@ def _opening(sentence: Sentence) -> float:
 
 def _landing(sentence: Sentence) -> float:
     """How well a sentence works as the last one, from -1 to 1."""
-    if sentence.says_nothing:
+    if sentence.introduces:
         return -1.0
     if sentence.is_question:
         return -0.5
@@ -191,7 +191,7 @@ class _Judge:
         value = (
             use.pause * pause
             + use.novelty * (not shared)
-            + use.shift * (after.shifts or after.says_nothing or before.says_nothing)
+            + use.shift * (after.shifts or after.introduces or before.introduces)
             + use.fade * abs(self._average(index - 2, index) - self._average(index + 1, index + 3))
             # Somebody opens a new subject without a pause.
             + use.restart * max(0.0, self.openings[index + 1]) * (not shared and not tied)

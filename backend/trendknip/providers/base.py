@@ -123,8 +123,6 @@ class ClipCandidate(BaseModel):
     opening_text: str = ""
     description: str = ""
     hashtags: list[str] = []
-    #: The first words were found in the transcript, so this start was meant.
-    start_was_quoted: bool = False
 
     @model_validator(mode="before")
     @classmethod
@@ -405,7 +403,6 @@ def _read_clip(given: Any, window: TranscriptWindow) -> ClipCandidate | None:
         opening_text=_text(given.get("opening_text")),
         description=_text(given.get("description")),
         hashtags=_texts(given.get("hashtags")),
-        start_was_quoted=start_said is True,
     )
 
 

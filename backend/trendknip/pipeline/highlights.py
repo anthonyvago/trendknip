@@ -222,9 +222,7 @@ def build_clips(
     for candidate in dedupe([c for c in candidates if c.score >= MIN_SCORE]):
         boundary = boundaries.refine(
             transcript,
-            candidate.start_word_index
-            if candidate.start_was_quoted
-            else _without_warming_up(found, candidate),
+            _without_warming_up(found, candidate),
             candidate.end_word_index,
             silences=silences or [],
             min_duration_s=config.min_duration_s,

@@ -269,20 +269,25 @@ def test_an_ai_hears_what_the_video_is_about() -> None:
     assert window.subjects == ["bread", "bakery"]
 
 
-def test_a_start_that_the_ai_quoted_is_never_moved() -> None:
-    texts = "Well, hello darling, that is what he said. Then he shot my brother in the leg. "
+@pytest.mark.parametrize(
+    ("opening", "stays"),
+    [
+        ("Hello darling, that is what he said.", True),
+        ("Subscribe buttons ruined my marriage.", True),
+        ("Hey everybody, welcome back to the channel.", False),
+        ("Please like and subscribe.", False),
+    ],
+)
+def test_only_a_whole_greeting_is_skipped(opening: str, stays: bool) -> None:
+    texts = f"{opening} Then he shot my brother in the leg. "
     texts += "I have not spoken to that man for the last thirty years."
     words = [Word(text, i * 0.5, i * 0.5 + 0.4) for i, text in enumerate(texts.split())]
-    spoken = Transcript(words=words, language="en")
-    found = {}
-    for quoted in (True, False):
-        (clip,) = highlights.build_clips(
-            spoken,
-            [candidate(0, len(words) - 1).model_copy(update={"start_was_quoted": quoted})],
-            CONFIG,
-            job_id="job",
-            provider="ollama",
-            duration_s=60,
-        )
-        found[quoted] = clip.start_word
-    assert found == {True: 0, False: 8}
+    (clip,) = highlights.build_clips(
+        Transcript(words=words, language="en"),
+        [candidate(0, len(words) - 1)],
+        CONFIG,
+        job_id="job",
+        provider="ollama",
+        duration_s=60,
+    )
+    assert clip.start_word == (0 if stays else len(opening.split()))

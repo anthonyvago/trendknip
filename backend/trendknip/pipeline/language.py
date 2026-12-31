@@ -20,6 +20,16 @@ MAX_SENTENCE_WORDS = 25
 MAX_WITH_PERIOD = 60
 #: A pause this long ends a sentence even without punctuation.
 SENTENCE_PAUSE_S = 1.0
+#: Greetings of two words that each mean something else.
+GOOD_DAY = {"good morning", "good afternoon", "good evening", "fijn dat", "leuk dat"}
+
+#: How a sentence starts that greets, or announces the video.
+INTRODUCTIONS = (
+    *("hello", "hi ", "hey ", "welcome", "in this video", "in this episode", "today we", *GOOD_DAY),
+    *("hallo", "hoi ", "welkom", "goedemorgen", "goedemiddag", "goedenavond", "in deze video"),
+    *("in deze aflevering", "vandaag gaan we", "we gaan vandaag", "fijn dat u", "zullen we"),
+)
+
 #: In a stretch without punctuation, this is enough.
 SHORT_PAUSE_S = 0.35
 
@@ -36,10 +46,10 @@ class Vocabulary:
     references: frozenset[str]
     #: "It", which only leans on what came before in a short sentence.
     it: str
-    #: Words that greet, when they come first.
+    #: Words of a greeting, and of talk about the channel or the video itself.
     greetings: frozenset[str]
-    #: Talk about the channel or the video itself, wherever it is in a sentence.
-    channel_phrases: tuple[str, ...]
+    #: What else such a sentence is made of.
+    small_talk: frozenset[str]
     #: Say nothing at the start of a sentence, before a comma.
     empty_phrases: tuple[str, ...]
     #: Announce a new subject, when they come first.
@@ -66,42 +76,20 @@ def word_set(text: str) -> frozenset[str]:
 
 
 DUTCH = Vocabulary(
-    fillers=word_set("eh ehm uh um uhm hm nou ja oke oké enfin afijn"),
-    pause_words=word_set("goed zo kijk luister dus"),
+    fillers=word_set("eh ehm uh um uhm hm nou enfin afijn"),
+    pause_words=word_set("ja oke oké ok goed zo kijk luister dus"),
     leaning=word_set("dus en maar want of ook daarom daardoor daarna toen dan bovendien waardoor"),
     references=word_set("hij zij ze hem hen hun die dat deze daar"),
     it="het",
-    greetings=word_set("welkom hallo hoi goedemorgen goedemiddag goedenavond dag"),
-    channel_phrases=(
-        "abonneer",
-        "abonneren",
-        "duimpje",
-        "mijn kanaal",
-        "dit kanaal",
-        "ons kanaal",
-        "op het kanaal",
-        "nieuwe video",
-        "deze video",
-        "deze aflevering",
-        "nieuwe aflevering",
-        "gesponsord",
-        "sponsor van",
-        "kortingscode",
-        "linkje in",
-        "link in de beschrijving",
-        "link in de bio",
-        "reactie achter",
-        "vandaag gaan we",
-        "we gaan vandaag",
-        "bedankt voor het kijken",
-        "bedankt voor het luisteren",
-        "tot de volgende",
-        "fijn dat je er bent",
-        "leuk dat je er bent",
-        "fijn dat u er bent",
-        "zullen we beginnen",
-        "dank u wel",
-        "dank je wel",
+    greetings=word_set(
+        "welkom hallo hoi hey goedemorgen goedemiddag goedenavond abonneer abonneren kanaal video "
+        "video's aflevering sponsor gesponsord kortingscode link linkje beschrijving bio reactie "
+        "reacties duimpje kijken kijkt kijkers luisteren luistert bedankt dank"
+    ),
+    small_talk=word_set(
+        "allemaal iedereen lieve beste mensen vrienden jullie terug nieuwe volgende keer week "
+        "vandaag morgen beginnen begin gaan leuk fijn weer vergeet vergeten laat achter onder "
+        "onderin hieronder geef even alvast tot bent klik vind vindt staat zien eerst samen"
     ),
     empty_phrases=(
         "zoals ik al zei",
@@ -150,42 +138,20 @@ DUTCH = Vocabulary(
 )
 
 ENGLISH = Vocabulary(
-    fillers=word_set("eh er uh um uhm hm yeah yes ok okay anyway alright"),
-    pause_words=word_set("so well right like look listen now"),
+    fillers=word_set("eh er uh um uhm hm yeah anyway"),
+    pause_words=word_set("yes ok okay alright so well right like look listen now"),
     leaning=word_set("so and but because or also then therefore plus which whereas"),
     references=word_set("he she they him them that those these there"),
     it="it",
-    greetings=word_set("welcome hello hi hey greetings"),
-    channel_phrases=(
-        "subscribe",
-        "good morning",
-        "good afternoon",
-        "good evening",
-        "leave a comment",
-        "my channel",
-        "this channel",
-        "our channel",
-        "to the channel",
-        "in this video",
-        "today's video",
-        "in this episode",
-        "today's episode",
-        "sponsored by",
-        "sponsor of",
-        "today's sponsor",
-        "discount code",
-        "link in the description",
-        "link in the bio",
-        "links in the description",
-        "link below",
-        "today we are going to",
-        "today we're going to",
-        "thanks for watching",
-        "thanks for listening",
-        "see you next",
-        "thank you for having",
-        "thanks for having",
-        "good to be here",
+    greetings=word_set(
+        "welcome hello hi hey goodmorning subscribe subscribed subscribing channel video videos "
+        "episode sponsor sponsored discount code link links description bio comment comments like "
+        "watching listening thanks thank"
+    ),
+    small_talk=word_set(
+        "everybody everyone guys friends folks dear all back again new next last time week today "
+        "today's tomorrow morning afternoon evening good great start begin before forget don't "
+        "leave left below button hit click press please first you'll having nice"
     ),
     empty_phrases=(
         "like i said",
@@ -242,7 +208,7 @@ BOTH = Vocabulary(
     references=DUTCH.references | ENGLISH.references,
     it="it",
     greetings=DUTCH.greetings | ENGLISH.greetings,
-    channel_phrases=DUTCH.channel_phrases + ENGLISH.channel_phrases,
+    small_talk=DUTCH.small_talk | ENGLISH.small_talk,
     empty_phrases=DUTCH.empty_phrases + ENGLISH.empty_phrases,
     shifts=DUTCH.shifts | ENGLISH.shifts,
     strong=DUTCH.strong | ENGLISH.strong,
@@ -296,13 +262,32 @@ class Sentence:
 
     @cached_property
     def says_nothing(self) -> bool:
-        """Only a greeting, talk about the channel, or sounds."""
+        """As a whole only a greeting, talk about the channel, or sounds.
+
+        One such word is not enough: "Saying hello cost me my job" is a fine opening.
+        """
         known = self.vocabulary
         rest = self.after_warming_up
-        if not rest or rest[0] in known.greetings:
+        if not rest:
             return True
-        said = f" {' '.join(self.plain)} "
-        return any(f" {phrase}" in said for phrase in known.channel_phrases)
+        greets = " ".join(rest[:2]) in GOOD_DAY or any(text in known.greetings for text in rest)
+        telling = [
+            text
+            for text in rest
+            if text in known.greetings or (len(text) > 2 and text not in known.common)
+        ]
+        empty = sum(text in known.greetings | known.small_talk for text in telling)
+        return greets and empty >= 0.8 * len(telling)
+
+    @cached_property
+    def introduces(self) -> bool:
+        """It starts with a greeting, or says what the video is going to be about.
+
+        Mostly a dull start. But it can be a good one, so somebody who understands the
+        text may choose it.
+        """
+        said = " ".join(self.after_warming_up[:3])
+        return self.says_nothing or said.startswith(INTRODUCTIONS)
 
     @cached_property
     def warm_up(self) -> int:
@@ -321,7 +306,7 @@ class Sentence:
                 or texts[count] in known.fillers
                 or (
                     texts[count] in known.pause_words
-                    and (count or stops[count] or following in known.fillers)
+                    and (count or stops[count] or following in known.fillers | known.pause_words)
                 )
             ):
                 count += 1
