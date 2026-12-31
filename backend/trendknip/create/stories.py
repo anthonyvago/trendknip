@@ -286,6 +286,7 @@ def from_text(text: str) -> Story:
     first = sentences_of(scenes[0])[0]
     return Story(
         title=whole_phrase(first, MAX_TITLE) or first[:MAX_TITLE],
+        own=True,
         scenes=[Scene(text=scene) for scene in scenes],
     )
 

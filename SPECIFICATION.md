@@ -1223,6 +1223,7 @@ CREATE TABLE creation_videos (
   error_code TEXT,
   outdated INTEGER NOT NULL DEFAULT 0,  -- changed since it was made
   story_json TEXT,                    -- texts, scenes with their pictures and times
+  wish TEXT NOT NULL DEFAULT '',      -- what the next story has to do differently
   clip_id TEXT REFERENCES clips(id) ON DELETE SET NULL
 );
 ```

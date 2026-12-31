@@ -21,6 +21,7 @@ from . import __version__, activity, db, paths, recordings
 from .api import api_router
 from .api.errors import InternalErrorMiddleware, add_error_handlers
 from .cleanup import remove_leftovers
+from .create.maker import maker
 from .db import feed_store
 from .discover import planning
 from .discover.service import feed_service
@@ -82,6 +83,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         feed_service.start()
         if app.state.start_jobs:
             await queue.start()
+            await asyncio.to_thread(maker.start)
 
     daily = asyncio.create_task(_clean_up_daily())
     log.info("TrendKnip backend %s ready.", __version__)
@@ -91,6 +93,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         daily.cancel()
         await feed_service.stop()
         recordings.stop()
+        await asyncio.to_thread(maker.stop)
         await asyncio.to_thread(exports.stop)
         await asyncio.to_thread(previews.stop)
         await queue.stop()

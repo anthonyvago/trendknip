@@ -103,6 +103,8 @@ class Story(Part):
     hero: str = ""
     place: str = ""
     ending: str = ""
+    #: Written or changed by the user, so the app does not write it again by itself.
+    own: bool = False
     scenes: list[Scene] = Field(min_length=1, max_length=MAX_SCENES)
 
     @property
@@ -137,6 +139,8 @@ class Video(BaseModel):
     outdated: bool = False
     story: Story | None = None
     clip_id: str | None = None
+    #: What the next story has to do differently, in the words of the user.
+    wish: str = ""
 
 
 class Creation(BaseModel):
