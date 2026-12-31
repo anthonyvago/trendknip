@@ -200,6 +200,9 @@ def test_pauses_logo_and_title_make_an_export_outdated(
 ) -> None:
     logo = Logo("1" * 32, LogoLook(10, 10, 0.2, 0.02, "top-left"), 1.0, b"png")
     monkeypatch.setattr(export_jobs, "_logo", lambda _settings: logo)
+    pause = Pause(start_s=2, end_s=7, word=1, long=True)
+    monkeypatch.setattr("trendknip.pipeline.pauses.of_job", lambda _job: [pause])
+    client.patch("/api/clips/a", json={"start_word": 0, "end_word": 1})
     start(client, project)
     finish(client)
     changes: dict[str, dict[str, Any]] = {
@@ -235,3 +238,42 @@ def test_the_latest_of_two_exports_in_one_second(client: TestClient, project: st
     for name in ("first", "second"):
         store.create_export(Export(name, "a", f"/{name}.mp4", created_at="2026-01-01T00:00:00"))
     assert [export.id for export in store.list_exports("a")] == ["second", "first"]
+
+
+@pytest.mark.parametrize("post_first", [True, False])
+def test_cancelling_a_batch_leaves_the_export_of_a_post(
+    client: TestClient, project: str, render: Renderer, post_first: bool
+) -> None:
+    render.hold.clear()
+    clip = store.get_clip("c")
+    assert clip
+    queue = export_jobs.exports
+    if post_first:
+        waited = queue.submit(clip, for_post=True)
+        batch = start(client, project)["tasks"][0]["batch"]
+    else:
+        batch = start(client, project)["tasks"][0]["batch"]
+        waited = queue.submit(clip, for_post=True)
+    assert waited.batch == batch
+
+    client.post(f"/api/exports/batches/{batch}/cancel")
+    assert (waited.batch, waited.for_post) == (None, True)
+    first = next(task for task in queue.tasks() if task.order.clip.id == "a")
+    assert first.ended.wait(10)
+    render.hold.set()
+    assert finish(client) == {"a": "cancelled", "b": "cancelled", "c": "done", "d": "cancelled"}
+
+
+def test_a_post_does_not_join_an_export_that_is_being_cancelled(
+    client: TestClient, project: str, render: Renderer
+) -> None:
+    render.hold.clear()
+    clip = store.get_clip("a")
+    assert clip
+    old = export_jobs.exports.submit(clip)
+    old.cancel_requested.set()
+    new = export_jobs.exports.submit(clip, for_post=True)
+    assert old.ended.wait(10)
+    render.hold.set()
+    assert new.ended.wait(10)
+    assert new.status == "done"

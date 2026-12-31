@@ -34,7 +34,16 @@ TIMEOUT_S = 30
 _SIGNATURE = b"\x89PNG\r\n\x1a\n"
 #: What the picture itself needs. Others can hold texts, profiles, or an animation.
 _KEPT_CHUNKS = (b"IHDR", b"PLTE", b"tRNS", b"IDAT", b"IEND")
-_CHANNELS = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}
+#: Per kind of colour: how many values a pixel has, and how many bits each may have.
+_COLOURS = {
+    0: (1, (1, 2, 4, 8, 16)),
+    2: (3, (8, 16)),
+    3: (1, (1, 2, 4, 8)),
+    4: (2, (8, 16)),
+    6: (4, (8, 16)),
+}
+#: How much is unpacked at a time.
+_PIECE = 1 << 16
 _ID = re.compile(r"[0-9a-f]{32}")
 
 
@@ -132,26 +141,34 @@ def _check_header(name: bytes, data: bytes) -> int:
     if name != b"IHDR" or len(data) != 13:
         raise _damaged()
     width, height, depth, colour = struct.unpack_from(">IIBB", data)
-    if colour not in _CHANNELS or not width or not height:
+    channels, depths = _COLOURS.get(colour, (0, ()))
+    if depth not in depths or not width or not height:
         raise _damaged()
     if max(width, height) > MAX_SIDE or width * height > MAX_PIXELS:
         raise BadLogo("logo_too_large", "The picture has too many pixels.")
-    return int(height * (1 + (width * depth * _CHANNELS[colour] + 7) // 8))
+    return int(height * (1 + (width * depth * channels + 7) // 8))
 
 
 def _check_packed(packed: bytes, expected: int) -> None:
     """The decoder of ffmpeg shows half of a cut-off picture. Refuse those instead.
 
-    Unpacks at most what the header promises, so a small file cannot fill the memory.
+    Only counts, a piece at a time, and stops at what the header promises. So neither a
+    small file nor a large picture can fill the memory.
     """
     # An interlaced picture has more rows, each with a byte of its own.
     unpacker = zlib.decompressobj()
+    size = 0
     try:
-        size = len(unpacker.decompress(packed, expected))
+        for at in range(0, len(packed), _PIECE):
+            piece = packed[at : at + _PIECE]
+            while unpacked := unpacker.decompress(piece, _PIECE):
+                size += len(unpacked)
+                if size >= expected:
+                    return
+                piece = unpacker.unconsumed_tail
     except zlib.error as exc:
         raise _damaged() from exc
-    if size < expected:
-        raise _damaged()
+    raise _damaged()
 
 
 def _redraw(png: bytes) -> tuple[bytes, int, int]:

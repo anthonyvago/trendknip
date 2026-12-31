@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import random
 import struct
+import tracemalloc
 import zlib
 from collections.abc import Iterator
 from dataclasses import replace
@@ -35,6 +37,7 @@ from trendknip.pipeline.brand_layout import (
 from trendknip.pipeline.branding import Branding, Logo
 from trendknip.pipeline.caption_layout import Box, font_metrics, lay_out
 from trendknip.pipeline.framing import RATIOS
+from trendknip.pipeline.pauses import Pause
 from trendknip.pipeline.reframe.croppath import centre_crop
 from trendknip.pipeline.timeline import Cut, Timeline
 from trendknip.pipeline.transcript import Word
@@ -58,6 +61,21 @@ def make_png(
         + chunk(b"IHDR", header)
         + extra
         + chunk(b"IDAT", zlib.compress(rows))
+        + chunk(b"IEND", b"")
+    )
+
+
+def packed_png(width: int, height: int, depth: int, colour: int, unpacked: int) -> bytes:
+    """A header, and that many zeros instead of rows."""
+    packer = zlib.compressobj()
+    zeros = bytes(1_000_000)
+    rows = [packer.compress(zeros) for _ in range(unpacked // len(zeros))]
+    rows += [packer.compress(zeros[: unpacked % len(zeros)]), packer.flush()]
+    header = struct.pack(">IIBBBBB", width, height, depth, colour, 0, 0, 0)
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", header)
+        + chunk(b"IDAT", b"".join(rows))
         + chunk(b"IEND", b"")
     )
 
@@ -144,6 +162,38 @@ class TestFile:
         answer = self.send(client, tmp_path, content)
         assert (answer.status_code, answer.json()["detail"]["code"]) == (422, code)
         assert client.get("/api/branding/logo").json()["id"] == good
+
+    @pytest.mark.parametrize(
+        ("colour", "depth"), [(6, 255), (6, 0), (6, 4), (2, 1), (3, 16), (4, 2), (0, 3), (5, 8)]
+    )
+    def test_only_the_depths_that_png_knows(self, colour: int, depth: int) -> None:
+        with pytest.raises(logo.BadLogo) as refused:
+            logo._only_picture(packed_png(10, 10, depth, colour, 10_000))
+        assert refused.value.code == "logo_damaged"
+
+    @pytest.mark.parametrize(
+        ("size", "depth", "unpacked", "refused"),
+        [
+            (5000, 255, 5000 * 5000 * 128, True),
+            (5000, 16, 5000 * (1 + 5000 * 8), False),
+            # More than the header promises. It stops at the promise.
+            (10, 8, 500_000_000, False),
+        ],
+        ids=["wrong depth", "large 16-bit", "bomb"],
+    )
+    def test_checking_takes_little_memory(
+        self, size: int, depth: int, unpacked: int, refused: bool
+    ) -> None:
+        content = packed_png(size, size, depth, 6, unpacked)
+        assert len(content) < 4_000_000
+        tracemalloc.start()
+        try:
+            with pytest.raises(logo.BadLogo) if refused else contextlib.nullcontext():
+                logo._only_picture(content)
+            _, peak = tracemalloc.get_traced_memory()
+        finally:
+            tracemalloc.stop()
+        assert peak < 4 * len(content) + 1_000_000
 
     def test_only_a_file_changes_the_logo(self, client: TestClient, tmp_path: Path) -> None:
         good = self.send(client, tmp_path, make_png(30, 30)).json()["id"]
@@ -389,7 +439,14 @@ class TestChoices:
         marks.add(self.mark(replace(edit, logo=False), settings))
         assert len(marks) == 9
 
-    def test_pauses_and_branding_both_count(self, settings: config.Settings) -> None:
+    def test_pauses_and_branding_both_count(
+        self, settings: config.Settings, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        pause = Pause(start_s=1, end_s=2, word=1, long=True)
+        monkeypatch.setattr(
+            "trendknip.pipeline.pauses.removed_from",
+            lambda _clip, edit: [pause] if edit.pauses == "all" else [],
+        )
         plain = ClipEdit("c", logo=False)
         title = replace(plain, title_card=TitleCard("always"))
         edits = (plain, title, replace(plain, pauses="all"), replace(title, pauses="all"))

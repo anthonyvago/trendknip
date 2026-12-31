@@ -128,7 +128,7 @@ const editor: Record<keyof typeof nl, string> = {
   'editor.selected.one': '{count} clip selected',
   'editor.selected.approve': 'Approve selection',
   'editor.selected.reject': 'Reject selection',
-  'editor.selected.clear': 'Clear',
+  'editor.selected.clear': 'Clear selection',
   'editor.batch': 'Export approved clips',
   'editor.batch.start': 'Export all approved clips ({count})',
   'editor.batch.running': 'Exporting clip {number} of {count}…',

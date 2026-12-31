@@ -57,7 +57,6 @@ export function ClipList({
           {selection.ids.size > 0 && (
             <button
               type="button"
-              aria-label={t('editor.shortcut.clearSelection')}
               className="cursor-pointer underline underline-offset-2 hover:text-text"
               onClick={selection.clear}
             >
@@ -95,7 +94,12 @@ export function ClipList({
                 type="checkbox"
                 aria-label={t('editor.select', { title: clip.title })}
                 checked={selection.ids.has(clip.id)}
-                onChange={() => selection.toggle(clip.id)}
+                onChange={({ nativeEvent }) => {
+                  // The browser changes a checkbox with a click, also from the keyboard.
+                  if (nativeEvent instanceof MouseEvent && nativeEvent.shiftKey) {
+                    selection.extendTo(clip.id)
+                  } else selection.toggle(clip.id)
+                }}
                 className="absolute top-9 left-2.5 size-4 cursor-pointer accent-accent"
               />
               <button

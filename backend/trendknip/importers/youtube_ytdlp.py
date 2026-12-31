@@ -18,6 +18,7 @@ from .. import paths, rights
 from ..db import links_store, rights_store
 from ..db.models import Source
 from ..errors import JobError, is_disk_full
+from ..files import remove_folder
 
 # As a module: it needs this package itself.
 from ..updates import ytdlp as versions
@@ -94,7 +95,8 @@ async def _download(source: Source, url: str, progress: ProgressFn) -> Source:
     except TimeoutError as exc:
         raise ImportFailed("download_failed", "The website took too long.") from exc
     finally:
-        shutil.rmtree(partial, ignore_errors=True)
+        # Not in a thread: a cancelled task could not wait for that.
+        remove_folder(partial)
 
 
 def _accept(source: Source, partial: Path, folder: Path) -> Source:

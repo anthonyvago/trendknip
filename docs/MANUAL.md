@@ -133,7 +133,7 @@ Turn on **Stay active in the background** under **Settings** → **Trends**. If 
 
 If you close TrendKnip during an analysis, an export, a download, or while a post is being sent, the app asks what you want:
 
-- **Keep working in the background**: the window disappears and the icon stays. The app closes by itself when everything is done.
+- **Keep working in the background**: the window disappears and the icon stays. The app closes by itself when everything is done. If something goes wrong, the window comes back and says so.
 - **Close anyway**: an analysis goes on by itself when you open the app again. An export stops, and you have to start it again yourself.
 - **Cancel**: nothing changes.
 
@@ -254,7 +254,9 @@ Choose one of these buttons under **Pauses**:
 
 A short breath always stays. The app says how much shorter the clip gets, and marks the places in the bar below the video. Clear a box to keep that pause. The arrow next to it plays the place, so you can hear whether it sounds right.
 
-Laughter and music stay. The preview can hitch for a moment at a pause; the exported clip does not. To do this for all new clips, go to **Settings** → **Exporting**.
+Laughter and music between the words stay, also in a soft recording. When the app is not sure that it hears a pause, it leaves it in. Only a sound that is about as soft as the background noise can disappear, so listen to the places if there is a lot of noise. With loud hum in the recording, some pauses may stay.
+
+The preview can hitch for a moment at a pause; the exported clip does not. To do this for all new clips, go to **Settings** → **Exporting**.
 
 ### Showing a logo or a title
 

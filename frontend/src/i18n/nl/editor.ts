@@ -126,7 +126,7 @@ const editor = {
   'editor.selected.one': '{count} clip geselecteerd',
   'editor.selected.approve': 'Selectie goedkeuren',
   'editor.selected.reject': 'Selectie afwijzen',
-  'editor.selected.clear': 'Wissen',
+  'editor.selected.clear': 'Selectie opheffen',
   'editor.batch': 'Goedgekeurde clips exporteren',
   'editor.batch.start': 'Alle goedgekeurde clips exporteren ({count})',
   'editor.batch.running': 'Clip {number} van {count} wordt geëxporteerd…',
@@ -139,7 +139,7 @@ const editor = {
   'editor.shortcut.selectUp': 'Selectie naar boven uitbreiden',
   'editor.shortcut.selectDown': 'Selectie naar beneden uitbreiden',
   'editor.shortcut.selectAll': 'Alle clips selecteren',
-  'editor.shortcut.clearSelection': 'Selectie wissen',
+  'editor.shortcut.clearSelection': 'Selectie opheffen',
   'editor.pauses.shorter': '{seconds} seconden korter',
 }
 
