@@ -10,7 +10,17 @@ from ..create.model import Cost, Creation, Options, Plan, Story, Video
 from . import connection
 
 _VIDEO_FIELDS = {
-    *("status", "step", "step_done", "step_of", "error_code", "outdated", "clip_id", "position"),
+    *(
+        "status",
+        "step",
+        "step_done",
+        "step_of",
+        "error_code",
+        "outdated",
+        "clip_id",
+        "position",
+        "wish",
+    ),
 }
 
 
@@ -57,10 +67,12 @@ def get(creation_id: str) -> Creation | None:
         return _creation(conn, row) if row else None
 
 
-def list_all() -> list[Creation]:
+def list_all(limit: int = -1) -> list[Creation]:
     """The newest first."""
     with connection() as conn:
-        rows = conn.execute("SELECT * FROM creations ORDER BY created_at DESC, rowid DESC")
+        rows = conn.execute(
+            "SELECT * FROM creations ORDER BY created_at DESC, rowid DESC LIMIT ?", (limit,)
+        )
         return [_creation(conn, row) for row in rows.fetchall()]
 
 
@@ -117,8 +129,16 @@ def update(creation_id: str, **fields: Any) -> None:
         )
 
 
+def forget_story(video_id: str, wish: str = "") -> None:
+    """So another one is written."""
+    with connection() as conn:
+        conn.execute(
+            "UPDATE creation_videos SET story_json = NULL, wish = ? WHERE id = ?", (wish, video_id)
+        )
+
+
 def update_video(video_id: str, *, story: Story | None = None, **fields: Any) -> None:
-    """Change what is given. A story is never taken away, only replaced."""
+    """Change what is given. See :func:`forget_story` for taking a story away."""
     if unknown := fields.keys() - _VIDEO_FIELDS:
         raise ValueError(f"Unknown fields: {', '.join(sorted(unknown))}")
     if story is not None:

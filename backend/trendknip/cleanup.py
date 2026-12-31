@@ -13,7 +13,7 @@ import shutil
 from pathlib import Path
 
 from . import paths
-from .db import store
+from .db import creation_store, store
 from .files import remove_temporary
 from .importers.files import STAGING_PREFIX
 
@@ -29,6 +29,7 @@ def remove_leftovers() -> None:
         _remove(folder)
     _remove_unknown(paths.media_dir(), store.list_source_ids())
     _remove_unknown(paths.work_dir(), store.list_job_ids())
+    _remove_unknown(paths.creations_dir(), creation_store.list_ids())
     remove_temporary(paths.media_dir())
 
 

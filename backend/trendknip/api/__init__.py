@@ -8,6 +8,7 @@ from . import (
     ai,
     branding,
     clips,
+    create,
     customise,
     discover,
     exports,
@@ -48,3 +49,4 @@ api_router.include_router(reports.router)
 api_router.include_router(branding.router)
 api_router.include_router(results.router)
 api_router.include_router(voice.router)
+api_router.include_router(create.router)

@@ -168,6 +168,24 @@ class AppearanceSettings(BaseModel):
     dark_theme: str = "montage"
 
 
+class CreateVoices(BaseModel):
+    en: str | None = None
+    nl: str | None = None
+
+
+class CreateSettings(BaseModel):
+    """What a new video from a prompt uses when the user chooses nothing else."""
+
+    #: Ids of voices per language. None is the first one there is.
+    voices: CreateVoices = Field(default_factory=CreateVoices)
+    speed: float = Field(default=1.0, ge=0.8, le=1.3)
+    #: The user reads the stories out.
+    own_voice: bool = False
+    #: Sources of pictures, the most wanted first.
+    pictures: list[str] = Field(default_factory=lambda: ["drawn"], max_length=10)
+    sound: Literal["none", "soft"] = "none"
+
+
 class UpdateSettings(BaseModel):
     auto_check: bool = True
     auto_download: bool = False
@@ -203,6 +221,7 @@ class Settings(BaseModel):
     publish: PublishSettings = Field(default_factory=PublishSettings)
     appearance: AppearanceSettings = Field(default_factory=AppearanceSettings)
     updates: UpdateSettings = Field(default_factory=UpdateSettings)
+    create: CreateSettings = Field(default_factory=CreateSettings)
 
     model_config = {"extra": "ignore"}
 
