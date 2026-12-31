@@ -357,7 +357,8 @@ test('never loses the keyboard focus', async ({ page }) => {
   await expect(dialog.getByRole('button', { name: 'Verwijderen', exact: true }).last()).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(button('verwijderen')).toHaveCount(0)
-  await expect(dialog.getByRole('button', { name: 'Ondernemen pauzeren' })).toBeFocused()
+  // On a row next to it. Which one that is depends on the topics other tests left.
+  await expect(dialog.locator('[data-action="pause"]:focus')).toHaveCount(1)
   await page.keyboard.press('Escape')
   await expect(open).toBeFocused()
 
