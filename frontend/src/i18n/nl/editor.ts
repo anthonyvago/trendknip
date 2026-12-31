@@ -198,6 +198,16 @@ const editor = {
   'editor.own.play': 'Je stuk afspelen',
   'editor.own.make': 'Clip maken',
   'editor.own.cancel': 'Annuleren',
+  'editor.opening.own_voice': 'Je eigen stem',
+  'editor.opening.voice_unknown': 'Je eigen inleiding. Daar zijn geen woorden van.',
+  'editor.opening.intro':
+    'Een kijker hoort eerst je eigen inleiding van {seconds} seconden. De app beoordeelt die niet. Luister zelf of hij meteen boeit.',
+  'editor.opening.intro_weak':
+    'Een kijker hoort eerst je eigen inleiding van {seconds} seconden. De app beoordeelt die niet. De video daarna komt langzaam op gang.',
+  'editor.opening.then_after': 'Na je inleiding begint de video dan met: “{text}…”',
+  'editor.opening.over_point':
+    'Je commentaar ligt over de clou. Een kijker hoort die dan bijna niet.',
+  'editor.opening.over_end': 'In de laatste 3 seconden hoor je je eigen commentaar.',
 }
 
 export default editor

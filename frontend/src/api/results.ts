@@ -21,7 +21,7 @@ export interface ResultRow {
 }
 
 export interface Comparison {
-  subject: 'question' | 'opening' | 'text' | 'pauses' | 'length' | 'score'
+  subject: 'question' | 'opening' | 'text' | 'voice' | 'pauses' | 'length' | 'score'
   metric: 'viewed_percent' | 'average_percent'
   verdict: 'too_few' | 'unclear' | 'first' | 'second'
   first_count: number

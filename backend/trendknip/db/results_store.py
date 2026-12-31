@@ -24,14 +24,17 @@ class Figures:
 class Traits:
     """What could make a difference, and can be chosen in the app."""
 
-    opens_with_question: bool
+    #: None with an introduction: the clip then opens with the user, whom nobody judged.
+    opens_with_question: bool | None
     #: Without filler, silence, or anything else the app warns about.
-    opens_well: bool
+    opens_well: bool | None
     duration_s: float
     without_pauses: bool
     text_on_screen: bool
     #: None for a clip the user marked: nobody judged it.
     score: int | None
+    #: An introduction or a comment of the user. None for figures from before that existed.
+    own_voice: bool | None = None
 
 
 @dataclass(frozen=True)

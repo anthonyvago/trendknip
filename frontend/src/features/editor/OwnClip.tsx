@@ -138,7 +138,7 @@ export function OwnClip({ job, onClose }: { job: Job; onClose: () => void }) {
           {range && video && (
             <Button
               className="justify-self-start"
-              onClick={() => playback.playPart(timeline.start, timeline.end)}
+              onClick={() => playback.playPart(0, length)}
             >
               {t('editor.own.play')}
             </Button>

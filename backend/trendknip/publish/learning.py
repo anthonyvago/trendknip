@@ -21,7 +21,7 @@ from ..db.results_store import Result
 ENOUGH = 10
 #: The smallest group that is worth comparing.
 SMALLEST_GROUP = 4
-#: How often chance alone may give a difference like this. Strict, because six traits are
+#: How often chance alone may give a difference like this. Strict, because seven traits are
 #: compared at a time.
 CHANCE = 0.02
 
@@ -44,11 +44,12 @@ class Comparison:
     split: float | None = None
 
 
-#: The trait as yes or no. The first group has it.
-_YES_NO: list[tuple[str, Metric, Callable[[Result], bool]]] = [
+#: The trait as yes or no, or None when that is not known. The first group has it.
+_YES_NO: list[tuple[str, Metric, Callable[[Result], bool | None]]] = [
     ("question", "viewed_percent", lambda r: r.traits.opens_with_question),
     ("opening", "viewed_percent", lambda r: r.traits.opens_well),
     ("text", "viewed_percent", lambda r: r.traits.text_on_screen),
+    ("voice", "average_percent", lambda r: r.traits.own_voice),
     ("pauses", "average_percent", lambda r: r.traits.without_pauses),
 ]
 #: The trait as a number, or None when the clip has none. The first group has the lower half.
@@ -63,8 +64,8 @@ def compare(results: list[Result]) -> list[Comparison]:
     found = []
     for subject, metric, has in _YES_NO:
         usable = _with(results, metric)
-        first = [_value(r, metric) for r in usable if has(r)]
-        second = [_value(r, metric) for r in usable if not has(r)]
+        first = [_value(r, metric) for r in usable if has(r) is True]
+        second = [_value(r, metric) for r in usable if has(r) is False]
         found.append(_compare(subject, metric, first, second))
     for subject, metric, number in _NUMBERS:
         pairs = [(number(r), _value(r, metric)) for r in _with(results, metric)]

@@ -8,7 +8,7 @@ from .. import own_clips
 from ..db import publish_store, results_store, store
 from ..db.models import Clip
 from ..db.results_store import Figures, Traits
-from ..pipeline import editing, openings, pauses
+from ..pipeline import editing, openings, pauses, voice
 from .errors import PublishError
 from .learning import Comparison, compare
 
@@ -101,12 +101,18 @@ def save(clip_id: str, channel_id: str, figures: Figures) -> None:
 def traits_of(clip: Clip) -> Traits:
     edit = editing.edit_for(clip, store.get_job(clip.job_id))
     opening = openings.of_clip(clip)
+    timeline = pauses.timeline_of(clip, edit)
+    # A comment whose moment is not in the clip is not heard.
+    own_voice = voice.place(timeline, edit.voice.parts)
+    has_intro = timeline.intro_s > 0
+    question = opening.text.rstrip().rstrip("\"')\u201d\u2019").endswith("?")
     return Traits(
-        opens_with_question=opening.text.rstrip().rstrip("\"')\u201d\u2019").endswith("?"),
-        opens_well=not opening.warnings,
-        duration_s=round(pauses.timeline_of(clip, edit).duration_s, 1),
+        opens_with_question=None if has_intro else question,
+        opens_well=None if has_intro else not opening.warnings,
+        duration_s=round(timeline.duration_s, 1),
         without_pauses=edit.pauses != "keep",
         text_on_screen=edit.title_card.show != "never",
         # The score of a part the user marked is always 0, which is not a judgement.
         score=None if clip.provider == own_clips.PROVIDER else clip.score,
+        own_voice=bool(own_voice),
     )

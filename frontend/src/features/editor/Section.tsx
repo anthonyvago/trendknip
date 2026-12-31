@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 
 import { Icon } from './icons'
 
@@ -13,6 +13,14 @@ function remembered(): Record<string, unknown> {
     return {}
   }
 }
+
+const remember = (name: string, open: boolean) =>
+  localStorage.setItem(KEY, JSON.stringify({ ...remembered(), [name]: open }))
+
+const waiting = new Map<string, () => void>()
+
+/** Open a section from another part of the screen, and go there. */
+export const openSection = (name: string) => waiting.get(name)?.()
 
 /** A part of the right-hand column that folds. The user's choice counts for every clip. */
 export function Section({
@@ -38,13 +46,25 @@ export function Section({
     return typeof choice === 'boolean' ? choice : startsOpen && window.innerHeight >= TALL_PX
   })
   const toggle = () => {
-    localStorage.setItem(KEY, JSON.stringify({ ...remembered(), [name]: !open }))
+    remember(name, !open)
     setOpen(!open)
   }
+  const heading = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    waiting.set(name, () => {
+      remember(name, true)
+      setOpen(true)
+      heading.current?.focus({ preventScroll: true })
+      // Once the content is there.
+      requestAnimationFrame(() => heading.current?.scrollIntoView({ block: 'start' }))
+    })
+    return () => void waiting.delete(name)
+  }, [name])
   return (
     <section className="shrink-0 border-t border-line" aria-labelledby={`${id}-title`}>
       <h2>
         <button
+          ref={heading}
           type="button"
           aria-expanded={open}
           aria-controls={`${id}-content`}

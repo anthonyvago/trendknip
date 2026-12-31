@@ -13,7 +13,7 @@ from publish_fixtures import LINKEDIN, YOUTUBE, make_clip, request
 
 from trendknip import app as app_module
 from trendknip.db import results_store, store
-from trendknip.db.models import Clip
+from trendknip.db.models import Clip, ClipEdit, Voice, VoicePart
 from trendknip.db.results_store import Figures, Result, Traits
 from trendknip.publish.learning import chance_of, compare
 from trendknip.publish.sender import sender
@@ -110,6 +110,26 @@ class TestFigures:
 
         assert [r.traits.score for r in results_store.list_all()] == [None, 0]
 
+    def test_the_voice_of_the_user(self, client: TestClient) -> None:
+        def with_part(place: str, at_s: float = 0.0) -> Traits:
+            clip = make_clip()
+            part = VoicePart("r", place, 2.0, at_s)  # type: ignore[arg-type]
+            store.upsert_clip_edit(ClipEdit(clip.id, voice=Voice([part])))
+            put(client, clip, "", views=3)
+            return next(r.traits for r in results_store.list_all() if r.clip_id == clip.id)
+
+        intro = with_part("before")
+        assert intro.own_voice is True
+        # The clip opens with the user, and nobody judged that.
+        assert (intro.opens_well, intro.opens_with_question) == (None, None)
+        assert intro.duration_s == 32
+
+        comment = with_part("over", at_s=3)
+        assert comment.own_voice is True
+        assert comment.opens_well is not None
+        # Its moment is not in the clip, so nobody hears it.
+        assert with_part("over", at_s=500).own_voice is False
+
     def test_go_with_the_project(self, client: TestClient) -> None:
         clip = make_clip()
         put(client, clip, "", views=3)
@@ -176,6 +196,18 @@ class TestComparing:
         assert (found["score"].first_count, found["score"].second_count) == (5, 5)
         assert (found["score"].verdict, found["score"].split) == ("second", 32.5)
         assert (found["question"].verdict, found["question"].first_count) == ("first", 6)
+
+    def test_clips_nobody_judged_do_not_count_for_that_trait(self) -> None:
+        with_intro = [result(90, opens_well=None, own_voice=True)] * 6
+        others = [result(40 + v, own_voice=False) for v in range(6)]
+        # Figures from before the app knew about voices.
+        older = [result(10)] * 6
+
+        found = {c.subject: c for c in compare(with_intro + others + older)}
+
+        assert (found["voice"].verdict, found["voice"].first_count) == ("first", 6)
+        assert found["voice"].second_count == 6
+        assert (found["opening"].first_count, found["opening"].second_count) == (12, 0)
 
     def test_clips_without_the_figure_do_not_count(self) -> None:
         results = [result(None)] * 30 + [result(50)] * 3

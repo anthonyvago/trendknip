@@ -200,6 +200,16 @@ const editor: Record<keyof typeof nl, string> = {
   'editor.own.play': 'Play your part',
   'editor.own.make': 'Make clip',
   'editor.own.cancel': 'Cancel',
+  'editor.opening.own_voice': 'Your own voice',
+  'editor.opening.voice_unknown': 'Your own introduction. There are no words of it.',
+  'editor.opening.intro':
+    'A viewer first hears your own introduction of {seconds} seconds. The app does not judge it. Listen for yourself whether it holds you at once.',
+  'editor.opening.intro_weak':
+    'A viewer first hears your own introduction of {seconds} seconds. The app does not judge it. The video after it is slow to get going.',
+  'editor.opening.then_after': 'After your introduction the video then starts with: “{text}…”',
+  'editor.opening.over_point':
+    'Your comment lies over the point. A viewer can hardly hear it then.',
+  'editor.opening.over_end': 'In the last 3 seconds you hear your own comment.',
 }
 
 export default editor

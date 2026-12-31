@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
 import { callApi } from './backend'
-import { openProject, unfold } from './helpers'
+import { openProject, soundFile, unfold } from './helpers'
 
 const section = (page: Page, name: string) => page.getByRole('region', { name, exact: true })
 const opening = (page: Page) => section(page, 'De eerste 3 seconden')
@@ -132,4 +132,44 @@ test('is honest when nothing was found, and helps with a part of your own', asyn
   await dialog.getByRole('button', { name: 'Clip maken' }).click()
   await expect(list(page).getByRole('button')).toHaveCount(1)
   await expect(list(page)).toContainText('Zelf gekozen')
+})
+
+test('hears an introduction first, and goes from the reminder to the voice', async ({ page }) => {
+  await openProject(page, 'Het schilderij van opa')
+  const reminder = page.getByText(/^Video van een ander\./)
+  await expect(reminder).toContainText('je eigen stem en eigen beeld')
+  await expect(page.getByRole('region', { name: 'Je eigen stem' }).getByText('Opnemen')).toHaveCount(0)
+  await reminder.getByRole('button', { name: 'Je stem toevoegen' }).press('Enter')
+  const voice = section(page, 'Je eigen stem')
+  await expect(voice.getByRole('heading').getByRole('button')).toBeFocused()
+  await expect(voice.getByRole('button', { name: 'Opnemen' })).toBeInViewport()
+
+  page.once('dialog', (dialog) => void dialog.accept(soundFile('inleiding.wav', 2)))
+  await voice.getByRole('button', { name: 'Geluidsbestand kiezen' }).click()
+  await expect(voice.getByRole('listitem')).toHaveCount(1)
+  // Only what is still missing is left.
+  await expect(reminder).toContainText('eigen beeld of je mening')
+  await expect(reminder).not.toContainText('je eigen stem')
+  await expect(reminder.getByRole('button')).toHaveCount(0)
+
+  // The words of the introduction, and no judgement of a start that is no longer the start.
+  await expect(opening(page).getByRole('blockquote')).toContainText('“Iedereen vraagt mij')
+  const judgement = opening(page).getByRole('status')
+  await expect(judgement).toContainText('Een kijker hoort eerst je eigen inleiding van 2 seconden')
+  await expect(judgement).not.toContainText('begint met een aanloop')
+  await expect(opening(page).getByText(/^Na je inleiding begint de video dan met/)).toBeVisible()
+  await expect(list(page).getByRole('button').first()).toContainText('Sterk')
+
+  // Two seconds of introduction and one of the video.
+  await expect
+    .poll(() => page.evaluate(() => document.querySelector('video')?.readyState), { timeout: 30_000 })
+    .toBe(4)
+  const start = await time(page)
+  await opening(page).getByRole('button', { name: 'Beluister: eerste 3 seconden' }).click()
+  await expect(page.getByRole('button', { name: 'Pauzeren' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Afspelen', exact: true })).toBeVisible({
+    timeout: 15_000,
+  })
+  expect((await time(page)) - start).toBeCloseTo(1, 0)
+  await expect(page.getByText('0:03 / 0:23')).toBeVisible()
 })

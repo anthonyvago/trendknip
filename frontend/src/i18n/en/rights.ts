@@ -68,6 +68,7 @@ const rights: Record<keyof typeof nl, string> = {
   'rights.file':
     'Choose the file of this video on your computer. Your choice and the details of the video are saved.',
   'rights.file.choose': 'Choose file',
+  'rights.contribution.to_voice': 'Add your voice',
 }
 
 export default rights

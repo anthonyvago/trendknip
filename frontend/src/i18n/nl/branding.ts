@@ -1,13 +1,13 @@
 const branding = {
-  'branding.editor': 'Logo en titel',
+  'branding.editor': 'Logo en tekst in beeld',
   'branding.editor.add': 'Logo toevoegen',
   'branding.editor.change': 'Logo aanpassen',
   'branding.editor.logo': 'Logo in deze clip',
-  'branding.title.show': 'Titel in beeld',
-  'branding.title.never': 'Geen titel',
+  'branding.title.show': 'Tekst in beeld',
+  'branding.title.never': 'Geen tekst',
   'branding.title.start': 'Eerste 4 tellen',
   'branding.title.always': 'Hele clip',
-  'branding.title.text': 'Tekst van de titel in beeld',
+  'branding.title.text': 'Welke tekst in beeld',
   'branding.file': 'Je logo',
   'branding.file.intro':
     'Kies een PNG, het liefst met een doorzichtige achtergrond. De app maakt een eigen kopie. Je logo verlaat je computer alleen als onderdeel van een clip.',
@@ -37,7 +37,7 @@ const branding = {
     'Bij elke clip kun je het logo apart aan- of uitzetten. Clips die je al had geëxporteerd, krijgen het pas als je ze opnieuw exporteert.',
   'branding.summary.none': 'Geen',
   'branding.summary.logo': 'Logo',
-  'branding.summary.title': 'Titel',
+  'branding.summary.title': 'Tekst',
   'branding.summary.both': 'Allebei aan',
 }
 

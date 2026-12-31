@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { Playback } from './playback'
 
@@ -75,7 +75,8 @@ it('plays only a part, and forgets that when the user goes elsewhere', () => {
     }
   }
 
-  playback.playPart(5, 9)
+  // In the time of the clip, which misses the two seconds of the cut.
+  playback.playPart(5, 7)
   run()
   expect(playback.time).toBe(9)
   expect(video.jumps).toContain(8)
@@ -84,12 +85,12 @@ it('plays only a part, and forgets that when the user goes elsewhere', () => {
   run()
   expect(playback.time).toBe(20)
 
-  playback.playPart(17, 20)
+  playback.playPart(15, 18)
   playback.seek(3)
   run()
   expect(playback.time).toBe(20)
   // The last seconds can be played again right after they ended.
-  playback.playPart(17, 20)
+  playback.playPart(15, 18)
   expect(playback.time).toBeCloseTo(17)
 })
 
@@ -178,4 +179,86 @@ it('plays the introduction, then the clip, and turns it down for a comment', () 
   playback.step(1)
   expect([playback.lead, playback.time]).toEqual([null, expect.closeTo(10.4)])
   vi.restoreAllMocks()
+})
+
+describe('a part of a clip with an introduction of two seconds', () => {
+  let clock = 0
+  let video: FakeVideo
+  let videoPlays: boolean
+  let playback: Playback
+  beforeEach(() => {
+    clock = 0
+    vi.spyOn(performance, 'now').mockImplementation(() => clock)
+    video = new FakeVideo()
+    videoPlays = false
+    video.play = () => ((videoPlays = true), Promise.resolve())
+    video.pause = () => ((videoPlays = false), undefined)
+    playback = new Playback()
+    playback.attach(video as unknown as HTMLVideoElement)
+    playback.setTimeline({ start: 10, end: 20, cuts: [], intro: 2 })
+  })
+  afterEach(() => void vi.restoreAllMocks())
+
+  const frames = (most = 400) => {
+    for (let i = 0; i < most && frame; i++) {
+      clock += 100
+      if (videoPlays) video.position += 0.1
+      const next = frame
+      frame = null
+      next()
+    }
+  }
+
+  it('goes from the introduction into the video, and stops there', () => {
+    playback.playPart(0, 3)
+    expect(playback.lead).toBe(0)
+    frames()
+    expect([playback.playing, videoPlays, playback.lead]).toEqual([false, false, null])
+    expect(playback.time).toBe(11)
+    expect(playback.clipTime).toBe(3)
+  })
+
+  it('stops inside a long introduction, without starting the video', () => {
+    playback.setTimeline({ start: 10, end: 20, cuts: [], intro: 8 })
+    playback.playPart(0, 3)
+    frames()
+    expect([playback.playing, videoPlays, playback.lead]).toEqual([false, false, 3])
+    // Playing goes on from there, to the end.
+    playback.play()
+    frames()
+    expect([playback.lead, playback.time]).toEqual([null, 20])
+  })
+
+  it('plays the last seconds of the video', () => {
+    playback.playPart(9, 12)
+    expect(playback.time).toBe(17)
+    frames()
+    expect([playback.playing, playback.time]).toEqual([false, 20])
+  })
+
+  it('forgets the part when the user goes into the introduction meanwhile', () => {
+    playback.playPart(5, 7)
+    frames(3)
+    playback.seekClip(1)
+    expect([playback.lead, videoPlays, playback.playing]).toEqual([1, false, true])
+    frames()
+    expect(playback.time).toBe(20)
+  })
+
+  it('goes on with the video when the introduction is removed while it plays', () => {
+    playback.rewind()
+    playback.play()
+    frames(3)
+    playback.setTimeline({ start: 10, end: 20, cuts: [] })
+    expect([playback.lead, videoPlays]).toEqual([null, true])
+    frames()
+    expect([playback.playing, playback.time]).toEqual([false, 20])
+  })
+
+  it('stops at a cut', () => {
+    playback.setTimeline({ start: 10, end: 20, cuts: [{ start_s: 11, end_s: 13 }], intro: 2 })
+    playback.playPart(0, 3)
+    frames()
+    expect([playback.playing, playback.clipTime]).toEqual([false, 3])
+  })
 })

@@ -13,6 +13,7 @@ export const home = process.env.TRENDKNIP_E2E_HOME ?? `${process.env.TMPDIR ?? '
 export default defineConfig({
   testDir: 'e2e',
   workers: 1,
+  globalSetup: './e2e/global-setup.ts',
   timeout: 60_000,
   use: { baseURL: `http://127.0.0.1:${uiPort}`, viewport: { width: 1280, height: 820 } },
   webServer: [

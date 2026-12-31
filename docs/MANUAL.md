@@ -284,7 +284,7 @@ Drag the handles at the ends of the clip, below the video. Or click a word in th
 
 ### Opening and folding the choices
 
-On the right, below the transcript, are **The first 3 seconds**, **Title**, **Captions**, **Your own voice**, **Pauses**, **Logo and title**, and **Frame**. Click a name to open or fold it. When it is folded you see what you chose. The app remembers which ones you opened.
+On the right, below the transcript, are **The first 3 seconds**, **Your own voice**, **Pauses**, **Captions**, **Logo and text on screen**, **Frame**, and **Title**. Click a name to open or fold it. When it is folded you see what you chose. The app remembers which ones you opened.
 
 ### Correcting a mistake in the captions
 
@@ -313,7 +313,7 @@ The preview can hitch for a moment at a pause; the exported clip does not. To do
 
 ### Showing a logo or a title
 
-Under **Logo and title** you turn **Logo in this clip** on or off. Without a logo you see **Add a logo** there.
+Under **Logo and text on screen** you turn **Logo in this clip** on or off. Without a logo you see **Add a logo** there.
 
 For a title at the top of the picture, choose **First 4 seconds** or **Whole clip**. The title of the clip is shown, unless you type another text. The title and the logo never cover the captions.
 

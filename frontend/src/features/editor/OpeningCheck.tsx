@@ -6,9 +6,10 @@ import { useI18n } from '../../i18n'
 import type { TimedWord } from './captions/layout'
 import type { Timeline } from './clipTime'
 import { Icon } from './icons'
-import { heardFirst, partOf, repeatsCaptions } from './opening'
+import { heardFirst, introOf, partOf, repeatsCaptions, voiceAtEnd } from './opening'
 import type { Playback } from './playback'
 import { Section } from './Section'
+import type { Placed } from './voice/layout'
 import { textOf } from './words'
 
 /** How many words of a better start to show. */
@@ -21,6 +22,7 @@ export function OpeningCheck({
   words,
   spoken,
   timeline,
+  placed,
   playback,
   onStart,
   onEnd,
@@ -33,16 +35,21 @@ export function OpeningCheck({
   /** In the time of the clip. */
   spoken: readonly TimedWord[]
   timeline: Timeline
+  placed: readonly Placed[]
   playback: Playback
   onStart: (word: number) => void
   onEnd: (word: number) => void
   onTitleCard: (card: TitleCard) => void
 }) {
-  const { t } = useI18n()
+  const { t, language } = useI18n()
+  const intro = introOf(clip)
   const heard = heardFirst(spoken)
     .map(({ text }) => text)
     .join(' ')
-  const weak = isSaved ? clip.opening.warnings[0] : undefined
+  // After an introduction the viewer can know who "he" is. A slow start stays slow.
+  const weak = isSaved
+    ? clip.opening.warnings.find((warning) => !intro || warning !== 'unclear')
+    : undefined
   const better = weak && isBetween(clip.opening.better_start_word, clip) ? clip.opening.better_start_word : null
   const betterText = useMemo(() => {
     if (better === null) return ''
@@ -56,6 +63,8 @@ export function OpeningCheck({
 
   const point = clip.payoff_word
   const missesPoint = point !== null && clip.end_word < point && clip.start_word < point
+  const pointWord = missesPoint ? undefined : words.find(({ index }) => index === point)
+  const voice = voiceAtEnd(placed, timeline, pointWord)
   const shown = clip.title_card.show !== 'never' && clip.title_card.text === clip.opening_text
   const repeats = repeatsCaptions(clip.opening_text, spoken)
   const listen = (which: 'first' | 'last') => playback.playPart(...partOf(timeline, which))
@@ -65,22 +74,36 @@ export function OpeningCheck({
       name="opening"
       title={t('editor.opening')}
       summary={t(
-        weak ? 'editor.opening.weak' : missesPoint ? 'editor.opening.no_point' : 'editor.opening.fine',
+        intro
+          ? 'editor.opening.own_voice'
+          : weak
+            ? 'editor.opening.weak'
+            : missesPoint ? 'editor.opening.no_point' : 'editor.opening.fine',
       )}
       startsOpen
     >
       <blockquote className="text-sm" aria-label={t('editor.opening.heard')}>
-        {heard ? `“${heard}”` : <span className="text-muted">{t('editor.opening.nothing')}</span>}
+        {heard ? (
+          `“${heard}”`
+        ) : (
+          <span className="text-muted">
+            {t(intro ? 'editor.opening.voice_unknown' : 'editor.opening.nothing')}
+          </span>
+        )}
       </blockquote>
       <p role="status" className="text-xs text-muted">
-        {t(weak ? `editor.opening.${weak}` : 'editor.opening.no_problem')}
+        {intro
+          ? t(weak ? 'editor.opening.intro_weak' : 'editor.opening.intro', {
+              seconds: intro.duration_s.toLocaleString(language, { maximumFractionDigits: 1 }),
+            })
+          : t(weak ? `editor.opening.${weak}` : 'editor.opening.no_problem')}
       </p>
       {better !== null && (
         <div className="grid justify-items-start gap-1">
           <Button className="btn-small" onClick={() => onStart(better)}>
             {t('editor.opening.better')}
           </Button>
-          <p className="text-xs text-muted">{t('editor.opening.then', { text: betterText })}</p>
+          <p className="text-xs text-muted">{t(intro ? 'editor.opening.then_after' : 'editor.opening.then', { text: betterText })}</p>
         </div>
       )}
       {missesPoint && (
@@ -91,6 +114,7 @@ export function OpeningCheck({
           </Button>
         </div>
       )}
+      {voice && <p className="text-xs text-muted">{t(`editor.opening.${voice}`)}</p>}
       <div className="flex flex-wrap gap-1.5">
         <Button className="btn-small" aria-label={t('editor.opening.play_first.label')} onClick={() => listen('first')}>
           <Icon name="play" className="size-4" /> {t('editor.opening.play_first')}

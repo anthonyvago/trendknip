@@ -22,13 +22,13 @@ import { Credit } from '../projects/Credit'
 import { BatchExport } from './BatchExport'
 import { ClipActions } from './ClipActions'
 import { ClipList } from './ClipList'
+import { ContributionReminder } from './ContributionReminder'
 import { lengthOf } from './clipTime'
 import { saveStatus, withEdits, type EditState } from './edits'
 import type { EditorStore } from './editorStore'
 import { cropAt, manualFrom } from './framing'
 import { FramingSettings } from './FramingSettings'
 import { Icon } from './icons'
-import { contributionText } from '../rights/contribution'
 import { removedPauses } from './pauses'
 import { PauseSettings } from './PauseSettings'
 import { Playback } from './playback'
@@ -56,9 +56,7 @@ const NO_PAUSES: never[] = []
 const NO_RECORDINGS: ReadonlyMap<string, Recording> = new Map()
 
 export function Editor({ job }: { job: Job }) {
-  const i18n = useI18n()
-  const { t } = i18n
-  const adds = contributionText(job.source?.rights, i18n)
+  const { t } = useI18n()
   const { store, state, clips, loaded } = useEditor(job.id)
   const [params, setParams] = useSearchParams()
   const [playback] = useState(() => new Playback())
@@ -107,11 +105,7 @@ export function Editor({ job }: { job: Job }) {
           ?
         </Button>
       </header>
-      {adds !== null && (
-        <p className="px-4 pb-2 text-xs text-muted">
-          {adds ? t('rights.contribution.reminder', { adds }) : t('rights.contribution.reminder.none')}
-        </p>
-      )}
+      <ContributionReminder job={job} clip={clip} />
       </div>
       {clip ? (
         <ClipEditor
@@ -421,18 +415,11 @@ function ClipEditor({
             words={words}
             spoken={spoken}
             timeline={timeline}
+            placed={placed}
             playback={playback}
             onStart={(word) => moveTo('start', word)}
             onEnd={(word) => moveTo('end', word)}
             onTitleCard={(title_card) => edit({ title_card })}
-          />
-          <TitleChoice clip={clip} words={words} onTitle={(title) => edit({ title })} />
-          <CaptionSettings
-            styles={styles.data ?? []}
-            styleId={clip.caption_style}
-            position={clip.caption_position}
-            onStyle={(caption_style) => edit({ caption_style })}
-            onPosition={(caption_position) => edit({ caption_position }, true)}
           />
           <VoiceSettings
             key={`voice-${clip.id}`}
@@ -452,6 +439,13 @@ function ClipEditor({
             words={words}
             playback={playback}
             onChange={edit}
+          />
+          <CaptionSettings
+            styles={styles.data ?? []}
+            styleId={clip.caption_style}
+            position={clip.caption_position}
+            onStyle={(caption_style) => edit({ caption_style })}
+            onPosition={(caption_position) => edit({ caption_position }, true)}
           />
           <BrandingSettings
             clip={clip}
@@ -474,6 +468,7 @@ function ClipEditor({
               onRatio={(ratio) => edit({ ratio })}
             />
           )}
+          <TitleChoice clip={clip} words={words} onTitle={(title) => edit({ title })} />
         </div>
         <div className="border-t border-line p-4">
           <ClipActions

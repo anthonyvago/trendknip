@@ -36,7 +36,7 @@ export class Playback {
   private video: HTMLVideoElement | null = null
   private request = 0
   private volume = 1
-  /** Where to stop when only a part is played. */
+  /** Where to stop when only a part is played, in the time of the finished clip. */
   private until: number | null = null
   private watchers = new Set<() => void>()
 
@@ -60,8 +60,9 @@ export class Playback {
 
   setTimeline(timeline: Timeline) {
     this.timeline = timeline
-    // The introduction was removed or became shorter.
-    if (this.lead !== null && this.lead >= this.intro) this.lead = null
+    // The introduction was removed or became shorter, or the clip starts elsewhere now.
+    if (this.lead !== null && this.lead >= this.intro) return this.jump(timeline.start)
+    if (this.lead !== null && this.time !== timeline.start) this.showStart()
     this.notify()
   }
 
@@ -109,10 +110,10 @@ export class Playback {
     this.notify()
   }
 
-  /** Play from one moment to another, and stop there. */
+  /** Play from one moment of the finished clip to another, and stop there. */
   playPart = (from: number, to: number) => {
     this.pause()
-    this.seek(from)
+    this.seekClip(from)
     this.until = to
     this.play()
   }
@@ -127,10 +128,14 @@ export class Playback {
   private seekIntro(lead: number) {
     this.until = null
     this.lead = lead
-    this.time = this.timeline.start
-    if (this.video) this.video.currentTime = this.time
+    this.showStart()
     this.mix()
     this.notify()
+  }
+
+  private showStart() {
+    this.time = this.timeline.start
+    if (this.video) this.video.currentTime = this.time
   }
 
   /** The start of the finished clip. */
@@ -199,11 +204,14 @@ export class Playback {
   /** The introduction goes on by the clock, and its sound follows. */
   private goOn(now: number) {
     const lead = this.lead! + (now - this.frameAt) / 1000
-    if (lead < this.intro) {
+    if (this.until !== null && this.until < this.intro && lead >= this.until) {
+      this.lead = this.until
+      this.pause()
+    } else if (lead < this.intro) {
       this.lead = lead
       this.notify()
     } else {
-      this.seek(this.timeline.start)
+      this.jump(this.timeline.start)
     }
   }
 
@@ -212,6 +220,7 @@ export class Playback {
     const now = performance.now()
     if (this.lead !== null) {
       this.goOn(now)
+      if (!this.playing) return
       this.frameAt = now
       this.mix()
       this.request = requestAnimationFrame(this.tick)
@@ -220,13 +229,15 @@ export class Playback {
     const before = this.time
     // Right after a seek the element can still report the old position.
     if (!this.video.seeking) this.time = this.video.currentTime
-    const { cuts } = this.timeline
-    const end = this.until ?? this.timeline.end
+    const { cuts, end } = this.timeline
     const skip = cuts.find(
       (cut) => this.time >= cut.start_s && this.time < cut.end_s - SKIP_MARGIN_S,
     )
-    // Someone who starts after the end wants to hear what comes next.
-    if (before < end && this.time >= end) {
+    if (this.until !== null && this.clipTime >= this.until) {
+      this.jump(Math.min(end, toSource(this.timeline, this.until)))
+      this.pause()
+      // Someone who starts after the end wants to hear what comes next.
+    } else if (before < end && this.time >= end) {
       this.jump(end)
       this.pause()
     } else if (this.video.ended) {

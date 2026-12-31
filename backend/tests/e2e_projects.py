@@ -278,6 +278,8 @@ def add_story() -> None:
     """A clip that starts weakly and stops before the point, and a video without a clip."""
     video = paths.root() / "e2e" / "video.mp4"
     job = _add_project(STORY_TITLE, 28, video, "anthropic", status="done", progress=1.0)
+    rights = Rights("permission", note="Mail van 5 mei", contribution=["voice", "own_material"])
+    rights_store.save(job.source_id, rights)
     transcript = _transcript(STORY)
     transcript.save(JobWorkspace(job.id).transcript)
     words = transcript.words

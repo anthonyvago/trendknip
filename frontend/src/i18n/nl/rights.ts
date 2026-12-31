@@ -67,6 +67,7 @@ const rights = {
   'rights.file':
     'Kies het bestand van deze video op je computer. Je keuze en de gegevens van de video zijn bewaard.',
   'rights.file.choose': 'Bestand kiezen',
+  'rights.contribution.to_voice': 'Je stem toevoegen',
 }
 
 export default rights

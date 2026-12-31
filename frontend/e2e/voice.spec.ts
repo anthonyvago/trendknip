@@ -1,10 +1,7 @@
-import { writeFileSync } from 'node:fs'
-import { join } from 'node:path'
-
 import { expect, test, type Page } from '@playwright/test'
 
 import { callApi } from './backend'
-import { chooseFile, folder, unfold } from './helpers'
+import { chooseFile, soundFile, unfold } from './helpers'
 
 // Chromium then has a microphone that beeps every second, and does not ask about it.
 test.use({
@@ -26,30 +23,6 @@ const saved = (page: Page) =>
 const length = async (page: Page) =>
   Number((await page.getByText(/^Lengte /).textContent())!.match(/(\d+):(\d+)/)!.slice(1)
     .reduce((sum, part) => String(Number(sum) * 60 + Number(part)), '0'))
-
-/** A tone as a WAV file, in the name of a recording that somebody made elsewhere. */
-function soundFile(name: string, seconds: number, volume = 0.3) {
-  const rate = 16_000
-  const samples = Int16Array.from({ length: rate * seconds }, (_, i) =>
-    Math.round(Math.sin(i / 8) * volume * 32767),
-  )
-  const header = Buffer.alloc(44)
-  header.write('RIFF', 0)
-  header.writeUInt32LE(36 + samples.byteLength, 4)
-  header.write('WAVEfmt ', 8)
-  header.writeUInt32LE(16, 16)
-  header.writeUInt16LE(1, 20)
-  header.writeUInt16LE(1, 22)
-  header.writeUInt32LE(rate, 24)
-  header.writeUInt32LE(rate * 2, 28)
-  header.writeUInt16LE(2, 32)
-  header.writeUInt16LE(16, 34)
-  header.write('data', 36)
-  header.writeUInt32LE(samples.byteLength, 40)
-  const file = join(folder, name)
-  writeFileSync(file, Buffer.concat([header, Buffer.from(samples.buffer)]))
-  return file
-}
 
 const chooseSound = async (page: Page, file: string) => {
   page.once('dialog', (dialog) => void dialog.accept(file))

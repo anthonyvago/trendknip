@@ -406,6 +406,9 @@ const publish = {
   'publish.learn.score': 'Score of the app',
   'publish.learn.score.first': 'Clips with a score below {split}',
   'publish.learn.score.second': 'Clips with a score of {split} or higher',
+  'publish.learn.voice': 'Your own voice',
+  'publish.learn.voice.first': 'Clips with your own voice',
+  'publish.learn.voice.second': 'Clips without your own voice',
 }
 
 export default publish
