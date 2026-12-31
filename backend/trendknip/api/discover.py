@@ -341,11 +341,14 @@ def _worst(errors: list[str]) -> str | None:
 def get_status(filters: Filters, since: AwareDatetime | None = None) -> dict[str, Any]:
     now = planning.now_utc()
     has_key = config.get_secret(SECRET) is not None
+    # Asked before the result is read. The other way round, a sync that ends in between
+    # looks finished with the result of the one before.
+    syncing = feed_service.syncing
     sources = feed_store.list_sources(enabled_only=True)
     next_sync = feed_service.next_sync_at(sources) if has_key else None
     return {
         "has_key": has_key,
-        "syncing": feed_service.syncing,
+        "syncing": syncing,
         "last_synced_at": max(
             (s.last_synced_at for s in sources if s.last_synced_at), default=None
         ),
