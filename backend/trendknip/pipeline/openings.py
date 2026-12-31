@@ -96,7 +96,7 @@ def _from(sentence: Sentence, start_word: int) -> Sentence:
 def _warnings(first: Sentence, following: Sequence[Sentence], start_s: float) -> set[Warning]:
     """``following`` starts with the sentence that ``first`` is (the rest of)."""
     warnings: set[Warning] = set()
-    if first.has_filler:
+    if first.says_nothing or first.warm_up:
         warnings.add("filler")
     if first.leans_on_before:
         warnings.add("unclear")

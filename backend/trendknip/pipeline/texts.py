@@ -11,6 +11,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 
 from .language import Sentence, plain, word_set
+from .numbers import invented, numbers_in
 
 MAX_TITLES = 3
 MAX_TITLE = 60
@@ -40,6 +41,11 @@ _DANGLING = _JOINTS | word_set(
 #: Words that start an item of a list.
 _ITEMS = word_set("number first second third one nummer eerste tweede derde een één eén")
 _MIN_WORDS = 3
+#: A link in a text by an AI is never one the user asked for.
+_ADDRESS = re.compile(
+    r"https?:|www\.|\b[\w-]+\.(?:com|net|org|info|biz|nl|be|de|eu|io|co|tv|me|ai|app|example)\b",
+    re.I,
+)
 _END_MARKS = " .,;:–—-…"
 
 
@@ -102,7 +108,7 @@ def without_ai(inside: Sequence[Sentence]) -> Texts:
 
 def _works_alone(sentence: Sentence) -> bool:
     is_item = plain(sentence.words[0].text) in _ITEMS | sentence.vocabulary.numbers
-    return not (sentence.has_filler or sentence.leans_on_before or is_item)
+    return not (sentence.says_nothing or sentence.warm_up or sentence.leans_on_before or is_item)
 
 
 def _first_words(text: str) -> str:
@@ -120,36 +126,37 @@ def _first_words(text: str) -> str:
 def checked(given: Texts, inside: Sequence[Sentence]) -> Texts:
     """What an AI wrote, without what is unusable. Gaps are filled in without AI."""
     own = without_ai(inside)
-    said = {word for sentence in inside for word in sentence.plain}
-    has_numbers = any(sentence.numbers for sentence in inside)
+    said = numbers_in(" ".join(sentence.text for sentence in inside))
 
     def usable(text: str) -> bool:
-        # A number that nobody said is made up.
-        invented = [n for n in re.findall(r"\d{2,}", text) if not any(n in word for word in said)]
-        if invented and not has_numbers:
-            return False
-        return len(inside) == 1 or not _gives_away(text, inside)
+        return not (
+            _ADDRESS.search(text)
+            or any(invented(text, said))
+            or (len(inside) > 1 and _gives_away(text, inside))
+        )
 
     titles = unique(whole_phrase(title, MAX_TITLE) for title in given.titles if usable(title))
     opening_text = whole_phrase(given.opening_text, MAX_OPENING_TEXT) or ""
-    description = " ".join(given.description.split())
+    # The rest of a description still makes sense without one of its sentences.
+    lines = re.split(r"(?<=[.!?])\s+", " ".join(given.description.split()))
+    description = " ".join(line for line in lines if usable(line))
     return Texts(
         titles=(titles or own.titles)[:MAX_TITLES],
         opening_text=(opening_text if usable(opening_text) else "") or own.opening_text,
         description=_whole_sentences(description, MAX_DESCRIPTION) or own.description,
-        hashtags=clean_hashtags(given.hashtags),
+        hashtags=clean_hashtags(tag for tag in given.hashtags if not _ADDRESS.search(tag)),
     )
 
 
 def _gives_away(text: str, inside: Sequence[Sentence]) -> bool:
-    """Nearly all it says is in the last sentence, and was not said before."""
+    """It says what is only heard in the last sentence."""
     ending = inside[-1]
     before = {subject for sentence in inside[:-1] for subject in sentence.subjects}
     about = {w[:6] for word in text.split() if len(w := plain(word)) > 3} - {
         w[:6] for w in ending.vocabulary.common
     }
     new = about & (ending.subjects - before)
-    return len(new) >= 2 and len(about & ending.subjects) >= 0.6 * len(about)
+    return len(new) >= 2 or (bool(new) and len(about & ending.subjects) >= 0.6 * len(about))
 
 
 def _whole_sentences(text: str, limit: int) -> str:

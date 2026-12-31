@@ -119,7 +119,7 @@ def _start_that_fits(
         if (
             start_word < sentence.first < end_word
             and words[end_word].end - sentence.start <= max_duration_s
-            and not (sentence.has_filler or sentence.leans_on_before)
+            and not (sentence.says_nothing or sentence.leans_on_before)
         ):
             return sentence.first
     return None
@@ -133,45 +133,22 @@ def _start_that_fits(
 def snap_start_to_sentence(transcript: Transcript, index: int) -> int:
     """Move ``index`` to the first word of the nearest sentence.
 
-    A word starts a sentence if the word before it ended one. Index 0 always
-    qualifies. Ties prefer moving earlier, since starting slightly wide is
-    recoverable while clipping the hook is not.
+    Ties prefer moving earlier, since starting slightly wide is recoverable while
+    clipping the hook is not. Without a sentence nearby it stays where it is.
     """
-    if index <= 0:
-        return 0
-
-    for offset in range(SENTENCE_SEARCH_WORDS + 1):
-        for candidate in (index - offset, index + offset):
-            if candidate <= 0:
-                return 0
-            if candidate >= len(transcript.words):
-                continue
-            if transcript.words[candidate - 1].ends_sentence:
-                return candidate
-
-    return index
+    starts = [sentence.first for sentence in sentences(transcript)]
+    nearest = min(starts, key=lambda start: (abs(start - index), start))
+    return nearest if abs(nearest - index) <= SENTENCE_SEARCH_WORDS else index
 
 
 def snap_end_to_sentence(transcript: Transcript, index: int) -> int:
     """Move ``index`` to the last word of the nearest sentence.
 
-    Ties prefer moving later — ending on the complete thought rather than
-    truncating it.
+    Ties prefer moving later, ending on the complete thought rather than truncating it.
     """
-    last_index = len(transcript.words) - 1
-    if index >= last_index:
-        return last_index
-
-    for offset in range(SENTENCE_SEARCH_WORDS + 1):
-        for candidate in (index + offset, index - offset):
-            if candidate >= last_index:
-                return last_index
-            if candidate < 0:
-                continue
-            if transcript.words[candidate].ends_sentence:
-                return candidate
-
-    return index
+    ends = [sentence.last for sentence in sentences(transcript)]
+    nearest = min(ends, key=lambda end: (abs(end - index), -end))
+    return nearest if abs(nearest - index) <= SENTENCE_SEARCH_WORDS else index
 
 
 # --------------------------------------------------------------------------

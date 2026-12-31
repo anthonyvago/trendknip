@@ -267,3 +267,22 @@ def test_an_ai_hears_what_the_video_is_about() -> None:
     spoken = Transcript(words=[Word(w, i, i + 0.5) for i, w in enumerate(words)], language="en")
     (window,) = highlights.build_windows(spoken, window_s=100, overlap_s=10)
     assert window.subjects == ["bread", "bakery"]
+
+
+def test_a_start_that_the_ai_quoted_is_never_moved() -> None:
+    texts = "Well, hello darling, that is what he said. Then he shot my brother in the leg. "
+    texts += "I have not spoken to that man for the last thirty years."
+    words = [Word(text, i * 0.5, i * 0.5 + 0.4) for i, text in enumerate(texts.split())]
+    spoken = Transcript(words=words, language="en")
+    found = {}
+    for quoted in (True, False):
+        (clip,) = highlights.build_clips(
+            spoken,
+            [candidate(0, len(words) - 1).model_copy(update={"start_was_quoted": quoted})],
+            CONFIG,
+            job_id="job",
+            provider="ollama",
+            duration_s=60,
+        )
+        found[quoted] = clip.start_word
+    assert found == {True: 0, False: 8}

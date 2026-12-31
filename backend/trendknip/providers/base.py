@@ -22,6 +22,7 @@ import hashlib
 import json
 import logging
 import re
+import unicodedata
 from abc import ABC, abstractmethod
 from collections.abc import Awaitable
 from dataclasses import dataclass, field
@@ -52,6 +53,10 @@ MAX_CLIPS_PER_WINDOW = 5
 
 #: The prompt asks to leave out what is worse than this.
 MIN_AI_SCORE = 50
+
+#: Keeps the parts of one emoji together.
+ZERO_WIDTH_JOINER = "\u200d"
+_TERMINAL_CODE = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]")
 
 #: How many words of a quote are looked up in the transcript.
 QUOTE_WORDS = 6
@@ -118,6 +123,8 @@ class ClipCandidate(BaseModel):
     opening_text: str = ""
     description: str = ""
     hashtags: list[str] = []
+    #: The first words were found in the transcript, so this start was meant.
+    start_was_quoted: bool = False
 
     @model_validator(mode="before")
     @classmethod
@@ -398,6 +405,7 @@ def _read_clip(given: Any, window: TranscriptWindow) -> ClipCandidate | None:
         opening_text=_text(given.get("opening_text")),
         description=_text(given.get("description")),
         hashtags=_texts(given.get("hashtags")),
+        start_was_quoted=start_said is True,
     )
 
 
@@ -441,7 +449,21 @@ def _number(value: Any) -> int | None:
 
 
 def _text(value: Any) -> str:
-    return " ".join(without_tags(value).split())[:MAX_TEXT] if isinstance(value, str) else ""
+    """One line of characters that can be shown and stored.
+
+    Half an emoji cannot be written to a file, a terminal obeys control characters, and
+    marks for the direction of writing make a text look like another one.
+    """
+    if not isinstance(value, str):
+        return ""
+    readable = "".join(
+        character
+        for character in _TERMINAL_CODE.sub("", without_tags(value))
+        if character.isspace()
+        or character == ZERO_WIDTH_JOINER
+        or unicodedata.category(character)[0] != "C"
+    )
+    return " ".join(readable.split())[:MAX_TEXT]
 
 
 def _texts(value: Any) -> list[str]:

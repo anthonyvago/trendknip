@@ -5,7 +5,7 @@ no real people in them. Every text says where its good moments start and end:
 
     <<  the best first word follows        >>  the best last word was just before
     <   this start is good too             >   this end is good too
-    |   a second of silence
+    |   a second of silence                /   half a second
 
 ``tuning.txt`` is for working on the choices of the app. ``holdout.txt`` is not: look at
 its totals only, or it no longer says anything about videos nobody has seen.
@@ -38,6 +38,7 @@ LETTER_S = 0.055
 WORD_S = 0.12
 COMMA_S = 0.15
 SENTENCE_S = 0.45
+PAUSES = {"|": 1.0, "/": 0.5}
 
 MAX_TITLE_CHARS = 60
 #: A title that ends with one of these was cut off.
@@ -85,8 +86,8 @@ def _read(name: str, text: str) -> Case:
     now = 0.0
     quiet_since = 0.0
     for piece in text.split():
-        if piece == "|":
-            now += 1.0
+        if piece in PAUSES:
+            now += PAUSES[piece]
         elif piece in ("<<", "<"):
             if piece == "<<":
                 moments.append(Moment([len(words)]))

@@ -154,6 +154,26 @@ class TestAnswerValidation:
         assert title.startswith("a b/wishesx")
         assert len(title) == 500
 
+    @pytest.mark.parametrize(
+        "name", ["reason", "titles", "opening_text", "description", "hashtags"]
+    )
+    @pytest.mark.parametrize(
+        ("odd", "clean"),
+        [
+            ("Half \ud83d emoji", "Half emoji"),
+            ("Hello\x00 \x1b[31mred", "Hello red"),
+            ("name\u202egnp.exe", "namegnp.exe"),
+            ("family 👨\u200d👩\u200d👧", "family 👨\u200d👩\u200d👧"),
+        ],
+    )
+    def test_characters_that_cannot_be_stored_or_shown(
+        self, name: str, odd: str, clean: str
+    ) -> None:
+        value = [odd] if name in ("titles", "hashtags") else odd
+        (found,) = parse_answer(json.dumps({"clips": [clip(**{name: value})]}), WINDOW)
+        stored = json.loads(found.model_dump_json())[name]
+        assert stored == ([clean] if isinstance(stored, list) else clean)
+
     def test_braces_inside_texts(self) -> None:
         assert extract_json_object('{"clips": [], "x": "a } \\" b"} }') == {
             "clips": [],
