@@ -28,8 +28,8 @@ from .drawing.details import FPS
 
 #: Better than the export needs, because the picture is encoded again later.
 QUALITY = 17
-#: Processes that draw one scene together. Half the processor stays free for other work.
-WORKERS = max(1, min(4, (os.cpu_count() or 2) // 2))
+#: Processes that draw one scene together. They have a low priority, and one core stays free.
+WORKERS = max(1, min(4, (os.cpu_count() or 2) - 1))
 #: Starting a process takes as long as drawing some pictures.
 LEAST_FRAMES = 40
 POLL_S = 0.1
