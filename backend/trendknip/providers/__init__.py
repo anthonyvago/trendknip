@@ -7,6 +7,8 @@ Together, and any local OpenAI-compatible server.
 
 from __future__ import annotations
 
+from typing import Literal
+
 from ..addresses import is_this_computer
 from ..config import AI_PROVIDERS as PROVIDER_NAMES
 from ..config import Settings, get_secret
@@ -66,8 +68,10 @@ def build_provider(name: str, settings: Settings) -> LLMProvider:
     )
 
 
-def needs_notice(settings: Settings, name: str | None = None) -> bool:
-    """Whether text would go to a server the user was not told about (13.3).
+def needs_notice(
+    settings: Settings, name: str | None = None, *, about: Literal["text", "pictures"] = "text"
+) -> bool:
+    """Whether text or pictures would go to a server the user was not told about (13.3).
 
     Only a server on this computer needs no notice. In the user's own network the text
     still leaves the computer. The services themselves always need one.
@@ -77,7 +81,9 @@ def needs_notice(settings: Settings, name: str | None = None) -> bool:
         return False
     server = settings.receiver(name)
     # Without a usable address nothing is sent. The start of the analysis explains that.
-    if server is None or server in settings.general.ai_notice_accepted:
+    general = settings.general
+    told = general.ai_pictures_accepted if about == "pictures" else general.ai_notice_accepted
+    if server is None or server in told:
         return False
     chosen = name == "ollama" or bool(settings.provider(name).base_url)
     return not (chosen and is_this_computer(server))

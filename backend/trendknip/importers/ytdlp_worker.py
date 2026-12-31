@@ -29,14 +29,18 @@ import re
 import shutil
 import signal
 import socket
+import ssl
 import sys
 import threading
 import time
+import urllib.error
 import urllib.request
 from collections.abc import Callable, Iterable, Iterator
+from html.parser import HTMLParser
+from http.client import HTTPException
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import urljoin, urlsplit
 
 OUTPUT_NAME = "source"
 
@@ -909,6 +913,125 @@ def website_problem(request: dict[str, Any]) -> str | None:
     return None
 
 
+# --------------------------------------------------------------------------
+# What a page offers for previews
+# --------------------------------------------------------------------------
+
+#: The part of a page with its description, and the picture that goes with it.
+MAX_PAGE_BYTES = 3_000_000
+MAX_PICTURE_BYTES = 15_000_000
+PREVIEW_TIMEOUT_S = 20
+PREVIEW_PICTURE = "preview"
+
+#: The first one that is there counts.
+_TITLES = ("og:title", "twitter:title")
+_DESCRIPTIONS = ("og:description", "twitter:description", "description")
+_PICTURES = ("og:image:secure_url", "og:image:url", "og:image", "twitter:image")
+
+
+class _Head(HTMLParser):
+    """Reads what a page says about itself, and nothing else of it."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.said: dict[str, str] = {}
+        self._in_title = False
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        self._in_title = tag == "title" and "title" not in self.said
+        if tag == "meta":
+            given = dict(attrs)
+            name = (given.get("property") or given.get("name") or "").lower()
+            if name and (content := given.get("content")):
+                self.said.setdefault(name, content[:MAX_TEXT])
+
+    def handle_data(self, data: str) -> None:
+        if self._in_title:
+            self.said["title"] = (self.said.get("title", "") + data)[:MAX_TEXT]
+
+    def handle_endtag(self, tag: str) -> None:
+        self._in_title = False
+
+    def first(self, names: Iterable[str]) -> str:
+        return next((self.said[name].strip() for name in names if name in self.said), "")
+
+
+class _CarefulRedirects(urllib.request.HTTPRedirectHandler):
+    max_redirections = 5
+
+    def redirect_request(self, req: Any, fp: Any, code: int, msg: str, headers: Any, url: str):
+        _check_page(url)
+        return super().redirect_request(req, fp, code, msg, headers, url)
+
+
+def _check_page(url: str) -> None:
+    if is_youtube(url):
+        raise Stop("link_not_supported", "This address leads to YouTube.")
+    if urlsplit(url).scheme != "https" and not os.environ.get("TEST_PLAIN_HTTP"):
+        raise Stop("link_not_supported", "Only https addresses.")
+
+
+def preview(request: dict[str, Any], emit: Callable[..., None]) -> None:
+    """Fetch what a page itself offers for showing a link to it: Open Graph.
+
+    One page and one picture, as a chat app does. No scripts, cookies, or other pages.
+    """
+    # Behind a proxy the guard cannot see where a connection ends.
+    opener = urllib.request.build_opener(
+        urllib.request.ProxyHandler({}),
+        urllib.request.HTTPSHandler(context=_certificates()),
+        _CarefulRedirects(),
+    )
+    opener.addheaders = [("User-Agent", "Mozilla/5.0 (compatible; TrendKnip link preview)")]
+    kind, content, address = _fetch(opener, request["url"], MAX_PAGE_BYTES, cut=True)
+    if "html" not in kind:
+        raise Stop("link_not_supported", "This is not a web page.")
+    head = _Head()
+    charset = re.search(r"charset=[\"']?([\w-]+)", kind)
+    try:
+        head.feed(content.decode(charset[1] if charset else "utf-8", errors="replace"))
+    except LookupError:
+        head.feed(content.decode("utf-8", errors="replace"))
+    if picture := head.first(_PICTURES):
+        try:
+            _, data, _ = _fetch(opener, urljoin(address, picture), MAX_PICTURE_BYTES)
+            Path(request["folder"], PREVIEW_PICTURE).write_bytes(data)
+        except (OSError, Stop, ValueError):
+            picture = ""  # then only the description
+    emit(
+        event="done",
+        title=head.first((*_TITLES, "title")),
+        description=head.first(_DESCRIPTIONS),
+        has_picture=bool(picture),
+    )
+
+
+def _fetch(opener: Any, url: str, limit: int, *, cut: bool = False) -> tuple[str, bytes, str]:
+    _check_page(url)
+    try:
+        with opener.open(url, timeout=PREVIEW_TIMEOUT_S) as response:
+            data = response.read(limit + 1)
+            kind, address = response.headers.get("Content-Type", "").lower(), response.url
+    except urllib.error.HTTPError as error:
+        gone = error.code in (404, 410)
+        code = "video_unavailable" if gone else "site_refused"
+        raise Stop(code, f"HTTP {error.code}") from error
+    except (OSError, HTTPException) as error:
+        raise Stop("site_unreachable", type(error).__name__) from error
+    if len(data) > limit and not cut:
+        raise Stop("link_not_supported", "The picture is too large.")
+    return kind, data[:limit], address
+
+
+def _certificates() -> ssl.SSLContext:
+    context = ssl.create_default_context()
+    with contextlib.suppress(ImportError):  # the Python of a Mac app knows none by itself
+        import certifi
+
+        context.load_verify_locations(certifi.where())
+    return context
+
+
 def _end_children_with_us() -> None:
     """Let Windows end FFmpeg and Deno when this process ends, even by a crash.
 
@@ -985,7 +1108,12 @@ def main() -> None:
     if request.get("library"):
         sys.path.insert(0, request["library"])
     try:
-        actions = {"download": download, "look_up": look_up, "self_test": self_test}
+        actions = {
+            "download": download,
+            "look_up": look_up,
+            "self_test": self_test,
+            "preview": preview,
+        }
         actions[request["action"]](request, emit)
     except (Exception, NotPublic) as error:
         code = classify(error, website=website)
