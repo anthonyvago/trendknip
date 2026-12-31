@@ -150,7 +150,7 @@ class Maker:
         for video in creation.videos:
             if video.status in ("waiting", "working", "needs_voice"):
                 creation_store.update_video(video.id, status="cancelled")
-        creation_store.update(creation.id, status="cancelled", cost=None)
+        creation_store.update(creation.id, status="cancelled", cost=None, allowed={})
 
     def cancel_video(self, video: Video) -> None:
         self._stopped.add(video.id)
@@ -180,13 +180,35 @@ class Maker:
         lane = f"create {creation_id} {threading.current_thread().name}"
         queue.lanes.join(lane)
         try:
-            work(creation_id)
+            while True:
+                work(creation_id)
+                with self._lock:
+                    # Something can have been asked for just when this was about to stop.
+                    if not self._is_needed(creation_id, stories=work == self._write_all):
+                        self._leave(creation_id)
+                        return
         except Exception:
             # One video never gets here: that is caught where it is made.
             log.exception("A creation stopped.")
+            with self._lock:
+                self._leave(creation_id)
         finally:
             queue.lanes.leave(lane)
             reset_connections()
+
+    def _is_needed(self, creation_id: str, *, stories: bool) -> bool:
+        if self._is_stopped(creation_id):
+            return False
+        creation = creation_store.get(creation_id)
+        if creation is None or creation.status not in ("working", "asks"):
+            return False
+        waiting = [video for video in creation.videos if video.status == "waiting"]
+        return any(video.story is None for video in waiting) if stories else bool(waiting)
+
+    def _leave(self, creation_id: str) -> None:
+        threads = self._threads.get(creation_id, [])
+        if threading.current_thread() in threads:
+            threads.remove(threading.current_thread())
 
     def _is_stopped(self, creation_id: str, video_id: str = "") -> bool:
         return self._closing.is_set() or creation_id in self._stopped or video_id in self._stopped
@@ -228,7 +250,8 @@ class Maker:
             if creation and creation.status == "working":
                 if any(v.status in ("waiting", "working") for v in creation.videos):
                     return
-                creation_store.update(creation_id, status="done")
+                # A yes that was not used up does not count for something later.
+                creation_store.update(creation_id, status="done", allowed={})
 
     def _attempt(self, creation: Creation, video: Video, work: Callable[[], None]) -> None:
         """One step for one video. What goes wrong is for that video alone."""

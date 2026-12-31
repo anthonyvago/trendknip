@@ -100,8 +100,8 @@ def finished(client: TestClient, creation: dict[str, Any]) -> dict[str, Any]:
     return wait(client, creation, lambda c: c["status"] != "working")
 
 
-def post(client: TestClient, creation: dict[str, Any], path: str, **data: Any) -> Any:
-    return client.post(f"/api/create/{creation['id']}/{path}", json=data)
+def post(client: TestClient, creation: dict[str, Any], route: str, /, **data: Any) -> Any:
+    return client.post(f"/api/create/{creation['id']}/{route}", json=data)
 
 
 def error_of(response: Any) -> tuple[int, str]:
@@ -388,7 +388,6 @@ class TestCosts:
         assert paid.requests == 7
         assert done["videos"][0]["disclose"] is True
         video = done["videos"][0]
-        scene = video["story"]["scenes"][0]["id"]
 
         # Making it again needs no new picture, so nothing is asked.
         post(client, done, f"videos/{video['id']}/make")
@@ -404,10 +403,12 @@ class TestCosts:
             assert paid.requests == 7
             post(client, done, "cancel")
 
-        path = f"videos/{video['id']}/scenes/{scene}/picture"
         self.finish_everything(client, done)
+        story = client.get(f"/api/create/{done['id']}").json()["videos"][0]["story"]
+        path = f"videos/{video['id']}/scenes/{story['scenes'][0]['id']}/picture"
         before = paid.requests
-        post(client, done, path, source="ai_image")
+        assert before == 21
+        assert post(client, done, path, source="ai_image").status_code == 200
         one = wait(client, done, lambda c: c["status"] == "asks")
         assert one["cost"]["items"][0]["count"] == 1
         assert paid.requests == before
