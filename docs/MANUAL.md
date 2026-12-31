@@ -219,6 +219,34 @@ TrendKnip looks for the position of faces on your own computer, to keep people i
 
 Open your project. The clips are on the left, the best first. The number is a score from 0 to 100. If you chose **Without AI**, the score is about pace, questions, numbers, and silences. The app does not understand the content then. So always watch and listen yourself.
 
+Next to the number is a word: **Strong**, **Good**, **Fair**, or **Weak start**. It is an estimate, not a promise. Nobody can predict how a clip will do.
+
+### Checking the start
+
+Most people decide in a few seconds whether they keep watching. Under **The first 3 seconds** you read what they hear then.
+
+- Is the start weak? The app says why. Click **Start at the next strong sentence** to skip it. You see beforehand how the clip then begins.
+- Does the clip stop too early? Click **End after the point**.
+- Click **First 3 seconds** or **Last 3 seconds** to hear only that part.
+- Is there a **Text for the screen:**? Click **Show at the start** to put it above the picture for 4 seconds. Leave it out if the captions say the same.
+
+### Choosing a title
+
+Under **Title** you choose one of the suggestions, or type your own title above the video. The app warns you if a title seems cut off, gives away the ending, or is long.
+
+### Choosing a part yourself
+
+Do you know a better part than the app found?
+
+1. Click **Choose a part yourself**, below the list of clips.
+2. Look for the place with **Search the text**, or scroll.
+3. Click the first word and then **Start here**. Click the last word and then **End here**.
+4. Click **Play your part** to listen, and then **Make clip**.
+
+The new clip is at the end of the list. You can change it like any other clip.
+
+If the app says **No strong moment found**, you can do the same there.
+
 ### Approving or rejecting
 
 Click **Approve** if you want to use a clip, or **Reject** if you do not. You can only export after approving.
@@ -231,7 +259,7 @@ Drag the handles at the ends of the clip, below the video. Or click a word in th
 
 ### Opening and folding the choices
 
-On the right, below the transcript, are **Captions**, **Pauses**, **Logo and title**, and **Frame**. Click a name to open or fold it. When it is folded you see what you chose. The app remembers which ones you opened.
+On the right, below the transcript, are **The first 3 seconds**, **Title**, **Captions**, **Pauses**, **Logo and title**, and **Frame**. Click a name to open or fold it. When it is folded you see what you chose. The app remembers which ones you opened.
 
 ### Correcting a mistake in the captions
 

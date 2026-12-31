@@ -173,6 +173,20 @@ Branch `claude/all-features`. It brings together the branches for removing pause
 
 **Not tested:** a real Mac. GitHub only has a virtual graphics chip, on which the chip was slower.
 
+## Version 0.1.1: a better start, title, and choice
+
+Branch `claude/better-openings`.
+
+**Done**
+
+- **The first 3 seconds:** what a viewer hears, what is weak about it, and one click to a better start or to an end after the point
+- **Title:** choosing from suggestions, with a warning about titles that are cut off, long, or give away the ending
+- **Text at the start:** a suggestion per clip, off by default
+- **Rating:** a plain word next to the score, where a weak start counts for more than the number
+- **A part of your own:** marking a start and an end in the whole transcript, also when the app found nothing
+
+**Not tested:** macOS and Windows, and real recordings. Nobody can say beforehand whether a clip will do well; the limits of the ratings are estimates.
+
 ## What the owner has to do
 
 **Now**

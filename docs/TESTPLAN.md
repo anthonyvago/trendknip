@@ -83,6 +83,9 @@ Do 1.13 and 1.14 last.
 | 2.17 | Start an export. Quit with Cmd+Q on a Mac, and with **Stay active in the background** on, from the icon with **Quit TrendKnip**. | The app asks what you want, in its window. | No, only the choice itself: `close.rs` | | |
 | 2.18 | Export all approved clips. Change the pauses, the logo, or the title of one clip, and click "Export all approved clips" again. | Only the changed clip is exported again. | `batch.spec.ts`, `test_batches.py` | | |
 | 2.19 | On a Mac: turn on **Use the graphics chip (experimental)** with the model `small`. Analyse a video of more than 5 minutes with much speech. Look at **Settings** → **Transcription** again. | The analysis works and the captions follow the speech. Below the switch you read whether the chip is faster on this Mac. Write down that sentence and the type of Mac. | `test_apple_gpu.py`, without the chip | | n/a |
+| 2.20 | Choose a clip with **Weak start** and click **Start at the next strong sentence**. Listen with **First 3 seconds** and **Last 3 seconds**. | The new start is better, and the clip ends on its point. | `openings.spec.ts`, `test_openings.py`. Whether it is better is for you to judge. | | |
+| 2.21 | Click **Choose a part yourself**, look for a word, mark a part, and click **Make clip**. | The clip is at the end of the list, and you can edit and export it. | `openings.spec.ts`, `test_clips_api.py` | | |
+| 2.22 | Under **Title**, choose another suggestion. Click **Show at the start**, if there is a text, and export the clip. | The text is above the picture for 4 seconds and does not cover a face or a caption. | `openings.spec.ts`, not whether it covers a face | | |
 
 ## Phase 3: discover
 

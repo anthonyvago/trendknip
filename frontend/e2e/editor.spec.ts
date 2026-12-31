@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
 import type { TranscriptWord } from '../src/api/clips'
-import { openProject } from './helpers'
+import { openProject, unfold } from './helpers'
 
 // The tests change the same clips, so they use different ones where it matters.
 
@@ -116,6 +116,7 @@ test('corrects a word everywhere, and Tab goes on to the next', async ({ page })
 test('moves the frame by dragging and with the arrow keys', async ({ page }) => {
   await openProject(page, 'Podcast aflevering 12')
   await choose(page, 1)
+  await unfold(page, 'Kader')
   await page.getByText('Zelf kiezen').click()
   const picture = page.getByRole('group', { name: 'Kader verschuiven' })
   const shift = () =>
@@ -159,6 +160,7 @@ test('approves, exports, and says when the file is outdated', async ({ page }) =
   await expect(clip(page, 2)).toContainText('Geëxporteerd')
   await expect(page.getByRole('button', { name: /^Toon in/ })).toBeFocused()
 
+  await unfold(page, 'Kader')
   await page.getByText('1:1', { exact: true }).click()
   await expect(page.getByText(/^De clip is aangepast na de export/)).toBeVisible()
   await expect(clip(page, 2)).toContainText('Aangepast na export')
@@ -309,6 +311,7 @@ test('says so when automatic framing is not possible', async ({ page }) => {
     await route.fulfill({ json: { ...(await response.json()), warning: 'faces_unavailable' } })
   })
   await openProject(page, 'Ondernemen zonder investeerder')
+  await unfold(page, 'Kader')
   const panel = page.getByRole('region', { name: 'Kader' })
   await expect(panel.getByRole('status')).toContainText('kan nu geen gezichten zoeken')
 

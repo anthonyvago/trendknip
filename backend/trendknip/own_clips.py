@@ -1,4 +1,4 @@
-"""Clips that the user marks in the transcript (SPECIFICATION.md, 8.7)."""
+"""Clips that the user marks in the transcript (SPECIFICATION.md, 8.6)."""
 
 from __future__ import annotations
 

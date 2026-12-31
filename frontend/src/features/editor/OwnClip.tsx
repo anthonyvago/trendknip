@@ -78,7 +78,7 @@ export function OwnClip({ job, onClose }: { job: Job; onClose: () => void }) {
     >
       <p className="text-sm text-muted">{t('editor.own.help')}</p>
       <ErrorNote error={loaded.error ?? create.error} />
-      <div className="mt-3 grid grid-cols-[minmax(0,1fr)_14rem] gap-4 max-[44rem]:grid-cols-1">
+      <div className="mt-3 grid grid-cols-[minmax(0,1fr)_16rem] gap-4 max-[44rem]:grid-cols-1">
         <div className="flex h-[46vh] min-h-56 flex-col rounded-tk border border-line">
           <form
             role="search"
@@ -114,7 +114,7 @@ export function OwnClip({ job, onClose }: { job: Job; onClose: () => void }) {
             onEdge={(edge, index) => setRange(mark(words, range, edge, index))}
           />
         </div>
-        <div className="grid content-start gap-3">
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-3">
           {video && (
             <video
               ref={playback.attach}

@@ -496,15 +496,16 @@ Steps: prepare, transcribe, highlights, framing, captions, ready. Every step sho
 
 ### 8.1 Editor
 
-- Ranked list with score, title, duration and status (new, approved, rejected, exported)
+- Ranked list with score, a rating in plain words, title, duration, reason and status (new, approved, rejected, exported)
 - Player in 9:16 with a live preview of frame and captions
 - Trimming at word level through the transcript, or with handles on the timeline
 - Frame: automatic, fixed centre, moving it manually, or fitted with a blurred background
 - Captions: correct text per word, choose style and position
 - Pauses: leave them, remove the long ones, or remove all, see 8.4
 - Logo and title: on or off per clip, see 8.5
+- The first 3 seconds, choosing a title, and choosing a part yourself: see 8.6
 - Undo and redo, with automatic saving
-- The sections for captions, pauses, logo and title, and frame fold. A folded section shows what is chosen, and the app remembers which ones the user opened. At first captions and frame are open, and in a low window all are folded, so everything stays in view.
+- The sections for the first 3 seconds, title, captions, pauses, logo and title, and frame fold. A folded section shows what is chosen, and the app remembers which ones the user opened. At first only the first 3 seconds are open, and in a low window all are folded, so everything stays in view.
 
 ### 8.2 Caption styles
 
@@ -587,6 +588,46 @@ One mapping from the time of the source to the time of the clip is used for ever
 - Neither ever covers a caption of the clip. They move above or below the captions, and a logo gets smaller or is left out if there is no room.
 
 The preview in the app and the export follow one set of rules, described in `docs/API.md`. Tests compare pictures of both in all three shapes. A change to the logo or the title makes an earlier export outdated. Theme and style files do not contain them.
+
+### 8.6 The start, the title, and a part of your own
+
+The app never promises that a clip does well. It shows what a viewer notices first, and offers a way to improve it.
+
+**The first 3 seconds**
+
+- The editor shows the words that are heard in the first 3 seconds, and one plain sentence when something is weak: a run-up, silence, a start in the middle of a story, or a slow start.
+- "Start at the next strong sentence" moves the start to the sentence the backend suggests. It says how the clip then begins, and it can be undone.
+- When the clip stops before the sentence that makes the point, the app says so and offers to end after it.
+- The first and the last 3 seconds can be played on their own.
+
+**Rating**
+
+| Rating | When `[inference]` |
+|---|---|
+| Weak start | Something about the start is weak, whatever the score |
+| Strong | Score 75 or higher |
+| Good | Score 50 or higher |
+| Fair | A lower score |
+| Your own choice | The user chose the part. There is no score. |
+
+**Title**
+
+- The user chooses one of the suggestions, or types a title.
+- The app shows the length and warns about a title that seems cut off, gives away the ending, or has more than 60 characters. A title gives away the ending when it holds telling words that are said only in the sentence with the point. This is a comparison of words, so it can be wrong `[inference]`.
+
+**Text at the start**
+
+The suggested text for the screen can be shown during the first 4 seconds with one click, with the title of 8.5. It is off by default, also for new clips: in test pictures a text that repeats the speech stood above captions with the same words and looked like a mistake. The app says so when most of its words are said in those seconds.
+
+**A part of your own**
+
+- The user marks a start and an end in the whole transcript, which can be searched, and gets a clip that works like any other. This is for when the choice of the app is wrong.
+- The first mark takes the rest of the sentence along, so there is something to listen to at once.
+- The app says so when the part is longer than 3 minutes, because YouTube then does not count it as a Short.
+
+**Nothing found**
+
+When the search finds no part, the app says that no strong moment was found and offers three ways on: choose a part yourself, try another method, or change the length of clips. After choosing a part the project counts as finished.
 
 ---
 

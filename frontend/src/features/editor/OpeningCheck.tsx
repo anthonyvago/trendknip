@@ -51,6 +51,7 @@ export function OpeningCheck({
       .slice(at, at + PREVIEW_WORDS)
       .map((word) => textOf(word, clip.word_edits))
       .join(' ')
+      .replace(/[.,;:!?…]+$/, '')
   }, [better, words, clip.word_edits])
 
   const point = clip.payoff_word
@@ -64,7 +65,7 @@ export function OpeningCheck({
       name="opening"
       title={t('editor.opening')}
       summary={t(
-        weak ? 'editor.rating.weak_start' : missesPoint ? 'editor.opening.no_point' : 'editor.opening.fine',
+        weak ? 'editor.opening.weak' : missesPoint ? 'editor.opening.no_point' : 'editor.opening.fine',
       )}
       startsOpen
     >
@@ -91,10 +92,10 @@ export function OpeningCheck({
         </div>
       )}
       <div className="flex flex-wrap gap-1.5">
-        <Button className="btn-small" onClick={() => listen('first')}>
+        <Button className="btn-small" aria-label={t('editor.opening.play_first.label')} onClick={() => listen('first')}>
           <Icon name="play" className="size-4" /> {t('editor.opening.play_first')}
         </Button>
-        <Button className="btn-small" onClick={() => listen('last')}>
+        <Button className="btn-small" aria-label={t('editor.opening.play_last.label')} onClick={() => listen('last')}>
           <Icon name="play" className="size-4" /> {t('editor.opening.play_last')}
         </Button>
       </div>

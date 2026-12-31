@@ -34,7 +34,7 @@ export async function drawLogo(page: Page, name: string, width: number, height: 
 
 /** Some sections of the editor start folded. */
 export async function unfold(page: Page, section: string) {
-  const heading = page.getByRole('region', { name: section }).getByRole('heading').getByRole('button')
+  const heading = page.getByRole('region', { name: section, exact: true }).getByRole('heading').getByRole('button')
   if ((await heading.getAttribute('aria-expanded')) === 'false') await heading.click()
   await expect(heading).toHaveAttribute('aria-expanded', 'true')
 }

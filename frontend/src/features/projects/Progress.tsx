@@ -57,7 +57,9 @@ export function Progress({ job }: { job: Job }) {
       </Link>
       <PageHeader
         title={source?.title ?? ''}
-        intro={job.status === 'done' ? undefined : t(INTRO[job.status])}
+        intro={
+          job.status === 'done' || job.error_code === 'no_clips' ? undefined : t(INTRO[job.status])
+        }
       />
       {!isActive(job) && source && <Problem job={job} source={source} flow={flow} />}
       <div className="flex flex-wrap items-start gap-6 rounded-tk border border-line bg-surface p-5">

@@ -69,22 +69,6 @@ export interface Clip {
   /** The last word of the sentence that is the point. */
   payoff_word: number | null
   exports: Export[]
-  /** Suggestions, at most three. */
-  titles: string[]
-  /** A short text for the screen, or empty. */
-  opening_text: string
-  /** For the saved start of the clip. */
-  opening: Opening
-  /** The last word of the sentence that is the point. */
-  payoff_word: number | null
-}
-
-export type OpeningWarning = 'filler' | 'silence' | 'unclear' | 'slow'
-
-export interface Opening {
-  text: string
-  warnings: OpeningWarning[]
-  better_start_word: number | null
 }
 
 export interface TitleCard {

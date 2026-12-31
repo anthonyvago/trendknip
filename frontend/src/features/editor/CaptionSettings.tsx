@@ -60,7 +60,6 @@ export function CaptionSettings({
       name="captions"
       title={t('editor.captions')}
       summary={current ? styleName(current) : ''}
-      startsOpen
     >
       <Choice
         label={t('editor.captions.style')}
