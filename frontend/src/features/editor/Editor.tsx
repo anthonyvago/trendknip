@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 
 import {
   useCaptionStyles,
   useClipWords,
   useCropPath,
+  useExportApproved,
   useFillers,
   useJobMedia,
   usePauses,
@@ -22,9 +23,12 @@ import { Analyses } from '../projects/Analyses'
 import { Credit } from '../projects/Credit'
 import { BatchExport } from './BatchExport'
 import { ClipActions } from './ClipActions'
+import { filtered, LONG_LIST, neighbourOf, type ClipFilter } from './clipFilter'
 import { ClipList } from './ClipList'
 import { ContributionReminder } from './ContributionReminder'
 import { lengthOf } from './clipTime'
+import { nextNew, useGoOn } from './deciding'
+import { DecisionNote, type Decision } from './DecisionNote'
 import { saveStatus, withEdits, type EditState } from './edits'
 import type { EditorStore } from './editorStore'
 import { cropAt, manualFrom } from './framing'
@@ -65,6 +69,7 @@ export function Editor({ job }: { job: Job }) {
   const [params, setParams] = useSearchParams()
   const [playback] = useState(() => new Playback())
   const [help, setHelp] = useState(false)
+  const { goOn, setGoOn } = useGoOn()
   useReloadAfterExport(job.id)
 
   const clip = clips.find(({ id }) => id === params.get('clip')) ?? clips[0]
@@ -120,6 +125,7 @@ export function Editor({ job }: { job: Job }) {
           onSelect={select}
           onChanged={showChanged}
           onHelp={() => setHelp(true)}
+          goOn={goOn}
         />
       ) : (
         <div className="p-8">
@@ -134,7 +140,7 @@ export function Editor({ job }: { job: Job }) {
           )}
         </div>
       )}
-      {help && <ShortcutHelp onClose={() => setHelp(false)} />}
+      {help && <ShortcutHelp goOn={goOn} onGoOn={setGoOn} onClose={() => setHelp(false)} />}
     </div>
   )
 }
@@ -160,6 +166,7 @@ function ClipEditor({
   onSelect,
   onChanged,
   onHelp,
+  goOn,
 }: {
   job: Job
   clip: Clip
@@ -171,6 +178,8 @@ function ClipEditor({
   onSelect: (id: string) => void
   onChanged: (ids: string[] | null) => void
   onHelp: () => void
+  /** Open the next new clip after a decision. */
+  goOn: boolean
 }) {
   const { t } = useI18n()
   const [own, setOwn] = useState(false)
@@ -275,17 +284,48 @@ function ClipEditor({
     playback.rewind()
   }, [playback, clip.id])
 
-  const selection = useSelection(clips, clip.id, onSelect)
-  /** The clips that are selected together, or else the one that is open. */
-  const decide = (status: 'kept' | 'discarded') => {
-    if (!selection.ids.size) return edit({ status })
-    store.setStatus([...selection.ids], status)
-    selection.clear()
+  const [filter, setFilter] = useState<ClipFilter>('all')
+  const shown = filtered(clips, clips.length > LONG_LIST ? filter : 'all')
+  const selection = useSelection(shown, clip.id, onSelect)
+  const startBatch = useExportApproved()
+  const exportApproved = async () => {
+    // Export uses what is saved.
+    if (await store.saveNow()) startBatch.mutate(job.id)
   }
 
-  const neighbour = (step: number) => {
-    const next = clips[clips.findIndex(({ id }) => id === clip.id) + step]
-    if (next) onSelect(next.id)
+  const [decision, setDecision] = useState<Decision | null>(null)
+  const actions = useRef<HTMLDivElement>(null)
+  const keepsFocus = useRef(false)
+  const decided = (status: Decision['status']) => {
+    const step = store.getState().past.at(-1)
+    if (step) setDecision({ status, step })
+    startBatch.reset()
+  }
+  const judge = (status: Decision['status']) => {
+    const next = goOn && clip.status === 'candidate' ? nextNew(clips, clip.id) : null
+    edit({ status })
+    decided(status)
+    if (!next) return
+    keepsFocus.current = actions.current?.contains(document.activeElement) ?? false
+    onSelect(next)
+  }
+  // The buttons are those of another clip then. The keyboard stays at the same place.
+  useEffect(() => {
+    if (keepsFocus.current) actions.current?.querySelector<HTMLElement>('.btn-primary')?.focus()
+    keepsFocus.current = false
+  }, [clip.id])
+  /** The clips that are selected together, or else the one that is open. */
+  const decide = (status: Decision['status']) => {
+    if (!selection.ids.size) return judge(status)
+    store.setStatus([...selection.ids], status)
+    decided(status)
+    selection.clear()
+  }
+  const lastDecision = decision?.step === state.past.at(-1) ? decision : null
+
+  const neighbour = (step: 1 | -1) => {
+    const next = neighbourOf(clips, shown, clip.id, step)
+    if (next) onSelect(next)
   }
   const trimHere = (edge: 'start' | 'end') => {
     const word =
@@ -304,6 +344,7 @@ function ClipEditor({
     setEnd: () => trimHere('end'),
     selectUp: () => selection.extendBy(-1),
     selectDown: () => selection.extendBy(1),
+    toggleSelection: () => selection.toggle(clip.id),
     selectAll: selection.all,
     clearSelection: selection.clear,
     approve: () => decide('kept'),
@@ -315,7 +356,7 @@ function ClipEditor({
 
   const saveError = Object.values(state.errors)[0]
   // The list shows the length of the clip as it is now, also before it is saved.
-  const listed = clips.map((other) =>
+  const listed = shown.map((other) =>
     other.id === clip.id ? { ...clip, duration_s: lengthOf(timeline) } : other,
   )
 
@@ -327,6 +368,13 @@ function ClipEditor({
       <div className="flex min-h-0 flex-col overflow-y-auto border-r border-line max-[44rem]:border-r-0 max-[44rem]:border-b">
         <ClipList
           clips={listed}
+          total={clips.length}
+          filter={filter}
+          onFilter={(next) => {
+            // What is selected and out of sight would be approved unseen.
+            selection.clear()
+            setFilter(next)
+          }}
           selectedId={clip.id}
           onSelect={onSelect}
           selection={selection}
@@ -341,7 +389,8 @@ function ClipEditor({
         <BatchExport
           jobId={job.id}
           clips={clips}
-          saveFirst={store.saveNow}
+          start={startBatch}
+          onStart={() => void exportApproved()}
           canExport={hasFile}
           className="max-h-72 min-h-16 overflow-y-auto border-t border-line px-4 py-3"
         />
@@ -517,11 +566,18 @@ function ClipEditor({
           )}
           <TitleChoice clip={clip} words={words} onTitle={(title) => edit({ title })} />
         </div>
-        <div className="border-t border-line p-4">
+        <div ref={actions} className="border-t border-line p-4">
+          <DecisionNote
+            decision={lastDecision}
+            clips={clips}
+            onUndo={() => onChanged(store.undo())}
+            canExport={hasFile && startBatch.isIdle}
+            onExport={() => void exportApproved()}
+          />
           <ClipActions
             key={clip.id}
             clip={clip}
-            onStatus={(status) => edit({ status })}
+            onDecide={judge}
             saveFirst={store.saveNow}
             canExport={hasFile}
           />

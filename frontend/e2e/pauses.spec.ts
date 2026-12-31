@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 
-import { openProject, unfold } from './helpers'
+import { openProject, stayOnClip, unfold } from './helpers'
 
 const settings = (page: Page) => page.getByRole('region', { name: 'Pauzes' })
 const summary = (page: Page) => settings(page).getByRole('status')
@@ -80,6 +80,7 @@ test('skips the pause while playing, with the right caption', async ({ page }) =
 
 test('exports the clip without its pauses, and says when it changed again', async ({ page }) => {
   test.setTimeout(240_000)
+  await stayOnClip(page)
   // A clip that no other test approves.
   await openProject(page, 'Ondernemen zonder investeerder')
   await page.getByRole('list', { name: 'Clips, de beste eerst' }).getByRole('button').nth(1).click()

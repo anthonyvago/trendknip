@@ -544,6 +544,8 @@ Steps: prepare, transcribe, highlights, framing, captions, ready. Every step sho
 - The user's own voice: an introduction before the clip and comments over it, see 8.7
 - Undo and redo, with automatic saving
 - The choices are in sections that fold, in this order: what a viewer hears (the first 3 seconds, the user's own voice, pauses), what they see (captions, logo and text on screen, frame), and the title that goes with it. A folded section shows what is chosen, and the app remembers which ones the user opened. At first only the first 3 seconds are open, and in a low window all are folded, so everything stays in view.
+- After approving or rejecting a new clip, the editor opens the next new one and says "Approved. Undo". The user can turn that off in the window with the keys. When no new clip is left, it says so and offers to export the approved ones
+- With more than 10 clips the list can show only the new, the approved, or the exported ones. For the keyboard the list is one stop: the arrow keys go through it, and S selects the open clip
 - One hint at a time, so a first clip does not start with a pile of notes. First that apps cover the captions of this clip, then once that the app removes pauses by itself, and then what the user wanted to add to a video of someone else. That last one leads to the section for the voice, and goes away once the clip has the user's voice.
 
 ### 8.2 Caption styles

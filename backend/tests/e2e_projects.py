@@ -267,11 +267,11 @@ def add_archive(payload: dict[str, int]) -> None:
 
 
 @router.post("/batch", status_code=204)
-def add_batch() -> None:
+def add_batch(times: int = 1) -> None:
     """Four short clips, each with a pause. The third fails, see ``_failing_export``."""
     video = paths.root() / "e2e" / "video.mp4"
     job = _add_project(BATCH, 28, video, "anthropic", status="done", progress=1.0)
-    _add_clips(job, [(4, 6), (5, 7), (6, 8), (7, 9)], "")
+    _add_clips(job, [(4, 6), (5, 7), (6, 8), (7, 9)] * times, "")
     for clip in store.list_clips(job.id):
         store.update_clip(clip.id, title=f"Deel {clip.rank}")
 

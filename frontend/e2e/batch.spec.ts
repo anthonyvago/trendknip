@@ -62,6 +62,108 @@ test('approves and rejects several clips at once, as one step to undo', async ({
   await expect(statuses(page, 'Nieuw')).toHaveCount(4)
 })
 
+test('goes on to the next new clip, and offers to export when all are checked', async ({ page }) => {
+  await openProject(page, 'Vier clips')
+  const open = (title: string) =>
+    expect(list(page).getByRole('button', { name: title })).toHaveAttribute('aria-current', 'true')
+  const said = (text: string) => page.getByRole('status').filter({ hasText: text })
+  await open('Deel 1')
+
+  // The keyboard stays at the button, so a second Enter is about the second clip.
+  await page.getByRole('button', { name: 'Goedkeuren' }).focus()
+  await page.keyboard.press('Enter')
+  await open('Deel 2')
+  await expect(said('Goedgekeurd.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Goedkeuren' })).toBeFocused()
+  await page.keyboard.press('x')
+  await open('Deel 3')
+  await expect(said('Afgewezen.')).toBeVisible()
+
+  // Undoing shows the clip it is about.
+  await page.getByRole('button', { name: 'Ongedaan maken' }).last().click()
+  await open('Deel 2')
+  await expect(statuses(page, 'Afgewezen')).toHaveCount(0)
+  await expect(said('Afgewezen.')).toHaveCount(0)
+
+  // Changing your mind about a clip is not a reason to leave it.
+  await list(page).getByRole('button', { name: 'Deel 1' }).click()
+  await open('Deel 1')
+  await page.keyboard.press('x')
+  await expect(statuses(page, 'Afgewezen')).toHaveCount(1)
+  await open('Deel 1')
+
+  // Turned off, the clip stays open.
+  await page.keyboard.press('?')
+  await page.getByRole('switch', { name: /volgende nieuwe clip/ }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Sluiten' }).click()
+  await list(page).getByRole('button', { name: 'Deel 2' }).click()
+  await open('Deel 2')
+  await page.keyboard.press('a')
+  await expect(statuses(page, 'Goedgekeurd')).toHaveCount(1)
+  await open('Deel 2')
+  await page.keyboard.press('?')
+  await page.getByRole('switch', { name: /volgende nieuwe clip/ }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Sluiten' }).click()
+
+  await list(page).getByRole('button', { name: 'Deel 4' }).click()
+  await open('Deel 4')
+  await page.keyboard.press('a')
+  await open('Deel 3')
+  await expect(said('Alle clips zijn bekeken')).toHaveCount(0)
+  await page.keyboard.press('a')
+  await open('Deel 3')
+  await expect(said('Alle clips zijn bekeken')).toBeVisible()
+  await page.getByRole('button', { name: '3 goedgekeurde clips exporteren', exact: true }).click()
+  await expect(batch(page).getByRole('progressbar')).toBeVisible()
+  await expect(page.getByRole('button', { name: '3 goedgekeurde clips exporteren' })).toHaveCount(0)
+  await batch(page).getByRole('button', { name: 'Alles annuleren' }).click()
+})
+
+test('a long list can be filtered, and is one stop for the keyboard', async ({ page, request }) => {
+  await callApi(request, 'DELETE', '/test/projects')
+  await callApi(request, 'POST', '/test/projects/batch?times=3')
+  await openProject(page, 'Vier clips')
+  const clips = list(page).getByRole('button')
+  const show = (name: string) => page.getByRole('group', { name: 'Welke clips je ziet' }).getByText(name, { exact: true })
+  await expect(clips).toHaveCount(12)
+
+  await clips.nth(0).focus()
+  await page.keyboard.press('Shift+Tab')
+  await expect(page.getByRole('radio', { name: 'Alle' })).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(clips.nth(0)).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  await expect(clips.nth(1)).toBeFocused()
+  await page.keyboard.press('s')
+  await expect(page.getByText('1 clip geselecteerd')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('button', { name: 'Zelf een stuk kiezen' })).toBeFocused()
+
+  await show('Nieuw').click()
+  await clips.nth(1).focus()
+  await page.keyboard.press('a')
+  await expect(clips).toHaveCount(11)
+  // The clip left the list. The keyboard is at the one that is open now.
+  await expect(list(page).locator('[aria-current="true"]')).toBeFocused()
+  await show('Goedgekeurd').click()
+  await expect(clips).toHaveCount(1)
+  await show('Geëxporteerd').click()
+  await expect(page.getByText('Geen clips met deze status.')).toBeVisible()
+  // Everything that is selected is in sight.
+  await show('Alle').click()
+  await page.keyboard.press('Control+a')
+  await expect(page.getByText('12 clips geselecteerd')).toBeVisible()
+  await show('Nieuw').click()
+  await expect(page.getByText('geselecteerd')).toHaveCount(0)
+  if (process.env.TK_SHOTS) {
+    for (const [width, height] of [[1280, 850], [960, 640]] as const) {
+      await page.setViewportSize({ width, height })
+      await page.screenshot({ path: `${process.env.TK_SHOTS}/filter-${width}.png` })
+    }
+  }
+})
+
 test('exports all approved clips, goes on after a failure, and skips what is ready', async ({
   page,
 }) => {

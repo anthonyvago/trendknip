@@ -374,6 +374,9 @@ export const isApproved = ({ status }: Clip) => status === 'kept' || status === 
 export const hasCurrentFile = ({ exports: [latest] }: Clip) =>
   Boolean(latest?.exists && latest.is_current)
 
+/** Approved, and without a file that shows the clip as it is now. */
+export const waitsForExport = (clip: Clip) => isApproved(clip) && !hasCurrentFile(clip)
+
 /** Exports that were started together, the oldest first. */
 export function batchesOf(tasks: readonly ExportTask[]) {
   const groups = new Map<string, ExportTask[]>()

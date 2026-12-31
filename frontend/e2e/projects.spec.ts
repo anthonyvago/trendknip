@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 
 import { callApi, projectSources, saveSettings, setKey, startJob } from './backend'
-import { chooseFile, filePath, openProject } from './helpers'
+import { chooseFile, filePath, openProject, stayOnClip } from './helpers'
 
 /** A real import and analysis, on a computer that may be busy. */
 const ANALYSIS_MS = 40_000
@@ -187,6 +187,7 @@ test('asks for the rights of a project that has none, also through the API', asy
 })
 
 test('keeps clips without their video, and works again with the file', async ({ page }) => {
+  await stayOnClip(page)
   await page.goto('/#/projects')
   await expect(row(page, 'Gesprek met de boswachter')).toContainText('Videobestand opgeruimd')
   await openProject(page, 'Gesprek met de boswachter')
