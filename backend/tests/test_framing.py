@@ -5,6 +5,8 @@ from __future__ import annotations
 import errno
 from dataclasses import dataclass, replace
 from pathlib import Path
+from typing import Any
+from unittest import mock
 
 import numpy as np
 import pytest
@@ -13,11 +15,18 @@ from media_files import make_video, run_ffmpeg
 from trendknip.db.models import Clip, Framing, Source
 from trendknip.pipeline import ffmpeg, framing
 from trendknip.pipeline.framing import crop_path_for
-from trendknip.pipeline.reframe import FaceDetectionUnavailable, croppath, faces, landmarker
+from trendknip.pipeline.reframe import (
+    FaceDetectionUnavailable,
+    croppath,
+    faces,
+    landmarker,
+    looking,
+)
 from trendknip.pipeline.reframe import faces as faces_module
 from trendknip.pipeline.reframe.faces import FaceObservation
 from trendknip.pipeline.reframe.landmarker import Face
-from trendknip.pipeline.reframe.scenes import Shot, detect_shots, split_at_cuts
+from trendknip.pipeline.reframe.looking import Seen, look
+from trendknip.pipeline.reframe.scenes import Shot, split_at_cuts
 
 
 @dataclass
@@ -53,17 +62,14 @@ class Detector:
     def __call__(self, video: Path, *, start_s: float, end_s: float, width: int, **_: object):
         self.calls += 1
         steps = int((end_s - start_s) * 5)
-        return [face(i / 5, width * (0.3 + 0.4 * i / steps)) for i in range(steps)]
+        faces = [face(i / 5, width * (0.3 + 0.4 * i / steps)) for i in range(steps)]
+        return Seen([Shot(0, end_s - start_s)], faces)
 
 
 @pytest.fixture
 def detector(monkeypatch: pytest.MonkeyPatch) -> Detector:
     fake = Detector()
-    monkeypatch.setattr("trendknip.pipeline.reframe.sample_faces", fake)
-    monkeypatch.setattr(
-        "trendknip.pipeline.reframe.detect_shots",
-        lambda video, *, start_s, end_s, cancelled: [Shot(0, end_s - start_s)],
-    )
+    monkeypatch.setattr("trendknip.pipeline.reframe.look", fake)
     return fake
 
 
@@ -189,7 +195,7 @@ class TestAuto:
             raise FaceDetectionUnavailable("no model")
 
         with monkeypatch.context() as patch:
-            patch.setattr("trendknip.pipeline.reframe.sample_faces", unavailable)
+            patch.setattr("trendknip.pipeline.reframe.look", unavailable)
             path = self.path(clip, source, workspace)
         assert only(path).keyframes[0].x == (1920 - 608) / 2
         assert path.warning == framing.FACES_UNAVAILABLE
@@ -251,16 +257,44 @@ class TestAuto:
 
         assert only(self.path(clip, source, workspace)).keyframes[0].x == (1920 - 608) / 2
 
+    def test_a_clip_of_an_older_version_keeps_its_frame_until_asked(
+        self,
+        clip: Clip,
+        source: Source,
+        workspace: Workspace,
+        detector: Detector,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        with monkeypatch.context() as patch:
+            patch.setattr(framing, "AUTO_VERSION", 2)
+            old = self.path(clip, source, workspace)
+        assert self.path(clip, source, workspace) == old
+        assert detector.calls == 1
+
+        # Another part of the video never had one, and gets the new kind.
+        self.path(replace(clip, end_s=4.0), source, workspace)
+        assert detector.calls == 2
+
+        framing.frame_again(clip, workspace)
+        self.path(clip, source, workspace)
+        assert detector.calls == 3
+
+    def test_captions_keep_free_of_a_small_whole_picture(
+        self, clip: Clip, source: Source, workspace: Workspace, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        faces = [f for i in range(20) for f in (face(i / 5, 200), face(i / 5, 1700))]
+        monkeypatch.setattr(
+            "trendknip.pipeline.reframe.look", lambda *_, **__: Seen([Shot(0, 4)], faces)
+        )
+        # 1080 pixels wide, so 608 of the 1920 high.
+        assert self.path(clip, source, workspace).faces == pytest.approx((0.342, 0.658), abs=0.001)
+
     def test_faces_too_far_apart_show_the_whole_picture(
         self, clip: Clip, source: Source, workspace: Workspace, monkeypatch: pytest.MonkeyPatch
     ) -> None:
+        faces = [f for i in range(20) for f in (face(i / 5, 200), face(i / 5, 1700))]
         monkeypatch.setattr(
-            "trendknip.pipeline.reframe.sample_faces",
-            lambda *_, **__: [f for i in range(20) for f in (face(i / 5, 200), face(i / 5, 1700))],
-        )
-        monkeypatch.setattr(
-            "trendknip.pipeline.reframe.detect_shots",
-            lambda *_, **__: [Shot(0, 4)],
+            "trendknip.pipeline.reframe.look", lambda *_, **__: Seen([Shot(0, 4)], faces)
         )
 
         assert only(self.path(clip, source, workspace)).fit
@@ -282,6 +316,20 @@ def test_every_cut_starts_a_shot(cuts: list[float], starts: list[float]) -> None
 
     assert [shot.start_s for shot in shots] == starts
     assert shots[-1].end_s == 10
+
+
+class NoFaces:
+    """Stands in for the part that finds faces, which needs a model."""
+
+    def __init__(self, *_: object) -> None: ...
+
+    def find(self, *_: object, **__: object) -> list[FaceObservation]:
+        return []
+
+
+def detect_shots(video: Path, **how: Any) -> list[Shot]:
+    with mock.patch.object(looking, "FaceFinder", NoFaces):
+        return look(video, width=640, height=360, **how).shots
 
 
 @pytest.mark.slow
@@ -352,7 +400,8 @@ class TestSquares:
                 assert image is frame
                 return np.tile(face.box.reshape(2, 2), (239, 1))
 
-        return faces_module._faces_in_squares(frame, size, Landmarker())
+        found = faces_module._faces_in_squares(frame, size, Landmarker())
+        return [faces_module._to_observation(points) for points in found]
 
     @pytest.mark.parametrize("size", faces_module.SQUARES)
     def test_every_face_is_found_once(self, size: float) -> None:
@@ -385,4 +434,4 @@ def test_a_missing_system_library_means_no_face_detection(
     monkeypatch.setattr(faces.models, "ensure", lambda *_, **__: tmp_path / "model.task")
     monkeypatch.setattr(landmarker, "load_onnxruntime", fail)
     with pytest.raises(FaceDetectionUnavailable):
-        faces.sample_faces(tmp_path / "video.mp4", start_s=0, end_s=1, width=640, height=360)
+        look(tmp_path / "video.mp4", start_s=0, end_s=1, width=640, height=360)

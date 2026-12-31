@@ -12,7 +12,7 @@ from .. import own_clips, recordings
 from ..db import store
 from ..db.models import Clip, Framing, Job, TitleCard, Voice, VoicePart
 from ..pipeline import captions, editing, pauses
-from ..pipeline.framing import crop_path_for
+from ..pipeline.framing import crop_path_for, frame_again
 from ..pipeline.runner import JobWorkspace
 from ..pipeline.transcript import Transcript, Word
 from ..threads import framing, run_in
@@ -179,6 +179,9 @@ def _patch(clip_id: str, patch: ClipPatchIn) -> ClipOut:
         if patch.ratio is not None:
             edit = replace(edit, ratio=patch.ratio)
         if patch.framing is not None:
+            if patch.framing.mode == "auto" != edit.framing.mode:
+                # Choosing it anew is how to get the framing of a newer version of the app.
+                frame_again(clip, JobWorkspace(clip.job_id))
             edit = replace(edit, framing=Framing(**patch.framing.model_dump()))
         if "logo" in given:
             edit = replace(edit, logo=patch.logo)

@@ -17,6 +17,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from .faces import FaceObservation
 from .scenes import Shot
 from .tracker import FaceTrack
 
@@ -47,8 +48,20 @@ CHANGE = 1.0
 #: Nothing is shown shorter than this, unless the shot itself is.
 MIN_HOLD_S = 1.5
 
+#: Extra points to go to the whole picture, small: that is the largest change there is.
+CHANGE_TO_WHOLE = 1.0
+
 #: A face smaller than this share of the largest face is background.
 BACKGROUND = 0.4
+#: So is somebody who is only there for a moment: at least this share of the shot, or this
+#: long, makes a person who can be part of a conversation.
+PART_OF_SHOT = 0.25
+LONG_ENOUGH_S = 4.0
+
+#: Mouths also seem to move when a head does. Somebody who hardly talks in the whole shot,
+#: compared with who talks most, counts for less.
+HARDLY_TALKS = 0.35
+DOUBT = 0.3
 
 
 @dataclass
@@ -76,8 +89,10 @@ def choose_subjects(
         return [Subject(shot.start_s, shot.end_s, list(tracks))]
 
     times = np.arange(shot.start_s, shot.end_s, STEP_S)
-    points = _points(times, tracks, room, speech) * STEP_S
-    chosen = _best_sequence(points)
+    points = _points(times, tracks, room, speech, shot.duration_s) * STEP_S
+    everyone = _main(tracks, shot.duration_s)
+    fits = np.array([_fit_together(_present(everyone, t), room) for t in times])
+    chosen = _best_sequence(points, change_to_last=CHANGE + CHANGE_TO_WHOLE * (~fits))
     _drop_short(chosen, points)
 
     edges = [0, *(np.flatnonzero(np.diff(chosen)) + 1), len(times)]
@@ -88,15 +103,32 @@ def choose_subjects(
         if chosen[first] < len(tracks):
             shown = [tracks[chosen[first]]]
         else:
-            main = _main(tracks)
-            shown = [track for track in main if track.start_s < end and track.end_s >= start]
+            shown = [track for track in everyone if track.start_s < end and track.end_s >= start]
         subjects.append(Subject(start, end, shown))
     return subjects
 
 
-def _main(tracks: Sequence[FaceTrack]) -> list[FaceTrack]:
-    largest = max(track.size for track in tracks)
-    return [track for track in tracks if track.size >= BACKGROUND * largest]
+def _main(tracks: Sequence[FaceTrack], shot_s: float) -> list[FaceTrack]:
+    """The people the shot is about."""
+    stay = [
+        track
+        for track in tracks
+        if track.end_s - track.start_s >= min(PART_OF_SHOT * shot_s, LONG_ENOUGH_S)
+    ] or list(tracks)
+    largest = max(track.size for track in stay)
+    return [track for track in stay if track.size >= BACKGROUND * largest]
+
+
+def _present(tracks: Sequence[FaceTrack], t: float) -> list[FaceObservation]:
+    return [track.box_at(t) for track in tracks if track.is_visible(t)]
+
+
+def _fit_together(boxes: Sequence[FaceObservation], room: tuple[float, float]) -> bool:
+    if not boxes:
+        return True
+    width = max(b.right for b in boxes) - min(b.left for b in boxes)
+    height = max(b.bottom for b in boxes) - min(b.top for b in boxes)
+    return width <= room[0] and height <= room[1]
 
 
 def _points(
@@ -104,11 +136,13 @@ def _points(
     tracks: Sequence[FaceTrack],
     room: tuple[float, float],
     speech: Sequence[tuple[float, float]] | None,
+    shot_s: float,
 ) -> np.ndarray:
     """Points per second for every track, and in the last column for everyone together."""
     visible = np.array([[track.is_visible(t) for track in tracks] for t in times])
     size = np.array([track.size for track in tracks])
-    main = np.isin([track.id for track in tracks], [track.id for track in _main(tracks)])
+    everyone = _main(tracks, shot_s)
+    main = np.isin([track.id for track in tracks], [track.id for track in everyone])
 
     activity = np.array(
         [[track.mouth_activity(t - WINDOW_S, t + WINDOW_S) for track in tracks] for t in times]
@@ -117,37 +151,42 @@ def _points(
     if speech is not None:
         said = [any(start - 0.3 <= t <= end + 0.3 for start, end in speech) for t in times]
         activity[~np.array(said)] = 0.0
-    share = activity / np.maximum(activity.sum(axis=1, keepdims=True), 1e-9)
+    share = _share(activity)
+    talked = share.sum(axis=0)
+    hardly = talked < HARDLY_TALKS * talked.max()
+    share = _share(np.where(hardly, DOUBT * activity, activity))
     speaking = np.clip((share - UNCLEAR_SHARE) / (CLEAR_SHARE - UNCLEAR_SHARE), 0, 1)
 
-    points = visible * (IN_VIEW * size / size.max() + SPEAKING * speaking)
+    points = visible * (IN_VIEW * np.minimum(1, size / size[main].max()) + SPEAKING * speaking)
     someone = (visible & main).any(axis=1, keepdims=True)
     points = np.where(someone & ~visible, EMPTY, points)
 
     together = np.zeros(len(times))
     for index, t in enumerate(times):
-        present = [
-            track.box_at(t)
-            for track, here in zip(tracks, visible[index] & main, strict=True)
-            if here
-        ]
+        present = _present(everyone, t)
         if len(present) >= 2:
-            width = max(b.right for b in present) - min(b.left for b in present)
-            height = max(b.bottom for b in present) - min(b.top for b in present)
-            fits = width <= room[0] and height <= room[1]
-            together[index] = TOGETHER if fits else WHOLE_PICTURE
+            together[index] = TOGETHER if _fit_together(present, room) else WHOLE_PICTURE
     return np.column_stack([points, together])
 
 
-def _best_sequence(points: np.ndarray) -> np.ndarray:
-    """The column to choose at every moment for the highest total, changes included."""
+def _share(activity: np.ndarray) -> np.ndarray:
+    return activity / np.maximum(activity.sum(axis=1, keepdims=True), 1e-9)
+
+
+def _best_sequence(points: np.ndarray, change_to_last: np.ndarray) -> np.ndarray:
+    """The column to choose at every moment for the highest total, changes included.
+
+    ``change_to_last`` is what it costs at every moment to change to the last column.
+    """
     total = points[0].copy()
     came_from = np.zeros(points.shape, dtype=int)
     for index in range(1, len(points)):
         best = int(total.argmax())
-        changes = total[best] - CHANGE > total
+        cost = np.full(len(total), CHANGE)
+        cost[-1] = change_to_last[index]
+        changes = total[best] - cost > total
         came_from[index] = np.where(changes, best, np.arange(len(total)))
-        total = np.where(changes, total[best] - CHANGE, total) + points[index]
+        total = np.where(changes, total[best] - cost, total) + points[index]
 
     chosen = np.empty(len(points), dtype=int)
     chosen[-1] = total.argmax()

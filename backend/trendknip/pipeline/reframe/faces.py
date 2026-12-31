@@ -8,13 +8,10 @@ active-speaker signal.
 
 from __future__ import annotations
 
-import contextlib
-import logging
 import math
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from itertools import islice
-from pathlib import Path
 
 import numpy as np
 
@@ -22,8 +19,6 @@ from ... import models
 from ...errors import JobCancelled
 from .. import ffmpeg
 from .landmarker import Face, FaceLandmarker
-
-log = logging.getLogger(__name__)
 
 #: Frames per second to sample. Faces don't move fast enough to justify more,
 #: and the crop path is smoothed anyway — this is the main cost lever in the
@@ -41,6 +36,15 @@ SQUARES = (1.0, 0.6)
 #: Only the largest faces are looked at. With more people than this in view, nobody can
 #: tell from a small picture who speaks.
 MAX_FACES = 6
+
+#: How many images may pass before looking everywhere again, with and without known faces.
+LOOK_EVERY = 5
+LOOK_EVERY_EMPTY = 2
+#: Average difference between two images: nothing moved at all, or it is another picture.
+SAME_PICTURE = 0.05
+OTHER_PICTURE = 25.0
+#: A face that suddenly is this much larger or smaller is a mistake.
+MAX_GROWTH = 1.5
 
 # Canonical FaceMesh landmark indices.
 _UPPER_INNER_LIP = 13
@@ -110,58 +114,84 @@ class FaceDetectionUnavailable(RuntimeError):
     """Face detection could not run; the caller should fall back to a centre crop."""
 
 
-def sample_faces(
-    video: Path,
-    *,
-    start_s: float,
-    end_s: float,
-    width: int,
-    height: int,
-    sample_fps: float = DEFAULT_SAMPLE_FPS,
-    cancelled: Callable[[], bool] | None = None,
-) -> list[FaceObservation]:
-    """Sample the video and return every face observed, in clip-relative time.
+class FaceFinder:
+    """Finds the faces in images that follow each other.
 
-    ``width`` and ``height`` are those of the displayed video; positions are in that space.
+    Looking everywhere takes most of the work, so somebody who was there a moment ago is
+    looked for in the same place first. New faces are looked for once a second, when
+    somebody is gone, and when the picture suddenly changes.
     """
-    try:
-        landmarker = FaceLandmarker(models.ensure(models.FACE_LANDMARKER.id, cancelled=cancelled))
-    except JobCancelled as exc:
-        raise ffmpeg.Cancelled("Cancelled.") from exc
-    except Exception as exc:
-        # No internet for the model, a damaged file, or a missing system library.
-        raise FaceDetectionUnavailable(f"{type(exc).__name__}: {exc}") from exc
 
-    shrink = min(1.0, MAX_IMAGE_SIDE / max(width, height))
-    frames = ffmpeg.read_frames(
-        video,
-        start_s=start_s,
-        end_s=end_s,
-        fps=sample_fps,
-        width=max(2, round(width * shrink)),
-        height=max(2, round(height * shrink)),
-    )
-    observations: list[FaceObservation] = []
-    sizes = list(SQUARES)
-    with contextlib.closing(frames):
-        for timestamp, frame in frames:
-            if cancelled is not None and cancelled():
-                raise ffmpeg.Cancelled("Cancelled.")
-            for size in sizes:
-                if found := _faces_in_squares(frame, size, landmarker):
-                    observations += [face.placed(timestamp, 1 / shrink) for face in found]
-                    # The next frame most likely needs the same size, so start there.
-                    sizes = [size, *(other for other in SQUARES if other != size)]
-                    break
+    def __init__(self, cancelled: Callable[[], bool] | None = None) -> None:
+        try:
+            self._landmarker = FaceLandmarker(
+                models.ensure(models.FACE_LANDMARKER.id, cancelled=cancelled)
+            )
+        except JobCancelled as exc:
+            raise ffmpeg.Cancelled("Cancelled.") from exc
+        except Exception as exc:
+            # No internet for the model, a damaged file, or a missing system library.
+            raise FaceDetectionUnavailable(f"{type(exc).__name__}: {exc}") from exc
+        self._sizes = list(SQUARES)
+        self._known: list[np.ndarray] = []
+        self._since_look = LOOK_EVERY
 
-    log.info("Sampled %d face observations.", len(observations))
-    return observations
+    def find(self, image: np.ndarray, *, change: float = 255.0) -> list[FaceObservation]:
+        """Every face, in pixels of the image.
+
+        ``change`` is the average difference with the image before it, from 0 to 255.
+        """
+        self._since_look += 1
+        if change >= SAME_PICTURE:
+            if change > OTHER_PICTURE or self._since_look >= LOOK_EVERY:
+                self._look(image)
+            elif self._known:
+                followed = self._follow(image)
+                if followed is None:
+                    self._look(image)
+                else:
+                    self._known = followed
+            elif self._since_look >= LOOK_EVERY_EMPTY:
+                self._look(image)
+        return [_to_observation(points) for points in self._known]
+
+    def _follow(self, image: np.ndarray) -> list[np.ndarray] | None:
+        """The same people as before, or None when it is not sure that they are."""
+        followed: list[np.ndarray] = []
+        for before in self._known:
+            face = _face_at(before)
+            points = self._landmarker.landmarks(image, face)
+            if points is None:
+                return None
+            now = _face_at(points)
+            if not 1 / MAX_GROWTH < now.width / max(face.width, 1.0) < MAX_GROWTH:
+                return None
+            if any(_is_same(now, _face_at(other)) for other in followed):
+                return None
+            followed.append(points)
+        return followed
+
+    def _look(self, image: np.ndarray) -> None:
+        self._since_look = 0
+        self._known = []
+        for size in self._sizes:
+            if found := _faces_in_squares(image, size, self._landmarker):
+                self._known = found
+                # The next image most likely needs the same size, so start there.
+                self._sizes = [size, *(other for other in SQUARES if other != size)]
+                return
+
+
+def _face_at(points: np.ndarray) -> Face:
+    """Where to look for the same face in the next image."""
+    left, right = (points[eye].mean(axis=0) for eye in (_EYE_LANDMARKS[:2], _EYE_LANDMARKS[2:]))
+    return Face(np.concatenate([points.min(axis=0), points.max(axis=0)]), np.array([left, right]))
 
 
 def _faces_in_squares(
     frame: np.ndarray, size: float, landmarker: FaceLandmarker
-) -> list[FaceObservation]:
-    """Look in overlapping squares and return every face once, in pixels of the frame."""
+) -> list[np.ndarray]:
+    """Look in overlapping squares and return the landmarks of every face once, in pixels."""
     height, width = frame.shape[:2]
     side = round(min(width, height) * size)
     found: list[tuple[float, Face]] = []
@@ -180,7 +210,7 @@ def _faces_in_squares(
     # The slow part, so only once per face and not for a whole audience.
     unique.sort(key=lambda face: face.width, reverse=True)
     points = (landmarker.landmarks(frame, face) for face in unique)
-    return [_to_observation(p) for p in islice((p for p in points if p is not None), MAX_FACES)]
+    return list(islice((p for p in points if p is not None), MAX_FACES))
 
 
 def _is_same(face: Face, other: Face) -> bool:

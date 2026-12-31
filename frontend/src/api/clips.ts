@@ -5,6 +5,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
+import { useEffect } from 'react'
 
 import { request } from './client'
 import type { PauseStrength, Ratio } from './settings'
@@ -314,12 +315,17 @@ export interface PlacedCropPath {
 }
 
 /** The automatic framing. The other modes follow from the clip itself. */
-export const useCropPath = (
+export function useCropPath(
   { id, start_word, end_word, start_s }: SavedRange,
   ratio: Ratio,
   enabled: boolean,
-) =>
-  useQuery({
+) {
+  const queries = useQueryClient()
+  // Whoever chooses it anew gets it anew, made by the current version of the app.
+  useEffect(() => {
+    if (!enabled) queries.removeQueries({ queryKey: ['crop-path', id] })
+  }, [enabled, id, queries])
+  return useQuery({
     queryKey: ['crop-path', id, ratio, start_word, end_word],
     queryFn: async (): Promise<PlacedCropPath> => ({
       path: await request<CropPath>('GET', `/api/clips/${id}/crop-path`),
@@ -331,6 +337,7 @@ export const useCropPath = (
     placeholderData: (previous, query) =>
       query?.queryKey[1] === id && query.queryKey[2] === ratio ? previous : undefined,
   })
+}
 
 export const useCaptionStyles = () =>
   useQuery({

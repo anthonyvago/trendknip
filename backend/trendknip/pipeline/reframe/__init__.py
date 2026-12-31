@@ -2,9 +2,11 @@
 
 Pipeline for one clip:
 
-1. Split into shots. Every cut gets its own framing, and nothing moves across it.
-2. Sample face landmarks across the clip, and link them into people per shot.
-3. Per shot, choose whom to show and when to change (``speaker.py``).
+1. Look at the clip once (``looking.py``), and split it into shots, also where pictures
+   fade over. Every shot gets its own framing, and nothing moves across a cut.
+2. Link the faces into people per shot.
+3. Per shot, choose whom to show and when to change (``speaker.py``). A slide without
+   somebody in front of it is shown as a whole.
 4. Find the calmest movement that keeps that person in the picture (``camera.py``).
 
 The quality bar is "never jarring": no visible jitter, no cut-off faces, the
@@ -33,8 +35,10 @@ from .croppath import (
     decimate,
     target_crop_size,
 )
-from .faces import DEFAULT_SAMPLE_FPS, FaceDetectionUnavailable, FaceObservation, sample_faces
-from .scenes import Shot, detect_shots
+from .faces import DEFAULT_SAMPLE_FPS, FaceDetectionUnavailable, FaceObservation
+from .looking import look
+from .pictures import Picture, is_cut_off_slide
+from .scenes import Shot
 from .speaker import Subject, choose_subjects
 from .tracker import build_tracks
 
@@ -65,6 +69,15 @@ MIN_MOVING_S = 0.8
 
 #: A change of framing smaller than this part of the picture is left out.
 SMALL_JUMP = 0.05
+
+#: A face that is seen for a smaller share of a long shot does not decide about all of it.
+GLIMPSE = 0.25
+LONG_SHOT_S = 3.0
+
+#: Shorter than this, nobody can read a slide. And a face larger than this, as a share of
+#: the shortest side, is somebody in front of a screen, not in a corner of it.
+MIN_SLIDE_S = 1.0
+SMALL_FACE = 0.1
 
 #: How often to note the height of the faces.
 FACE_STEP_S = 0.2
@@ -98,7 +111,7 @@ def build_crop_path(
     if crop[0] * crop[1] > ALREADY_FITS * source_w * source_h:
         return centred
 
-    observations = sample_faces(
+    seen = look(
         video,
         start_s=start_s,
         end_s=end_s,
@@ -106,27 +119,31 @@ def build_crop_path(
         height=source_h,
         cancelled=cancelled,
     )
-    if not observations:
-        return centred
-
-    shots = detect_shots(video, start_s=start_s, end_s=end_s, cancelled=cancelled)
     speech = _speech(transcript, start_s, end_s) if transcript else None
     segments: list[CropSegment] = []
     faces: list[np.ndarray] = []
-    for shot in shots:
-        seen = [o for o in observations if shot.start_s <= o.t + ROUNDING_S < shot.end_s]
-        subjects = _subjects(shot, seen, crop, speech)
+    for shot in seen.shots:
+        subjects = _subjects(shot, _within(shot, seen.faces), crop, speech)
+        if _is_slide(shot, subjects, _within(shot, seen.pictures), source_size, crop):
+            segments.append(_whole(shot.start_s, shot.end_s, source_size))
+            faces.append(_picture_heights(segments[-1], aspect))
+            continue
         for subject in subjects:
             if subject.tracks or not segments or shot.duration_s > 1 / DEFAULT_SAMPLE_FPS:
                 segments.append(_segment(subject, source_size, crop))
                 _keep_still(segments)
-                if subject.tracks:
-                    faces.append(_face_heights(subject, segments[-1], source_size, aspect))
+                if segments[-1].fit:
+                    faces.append(_picture_heights(segments[-1], aspect))
+                elif subject.tracks:
+                    faces.append(_face_heights(subject, segments[-1]))
             else:
                 # Too short to have been looked at, such as a flash. Nobody will see it.
                 segments.append(_hold(segments[-1], subject))
 
-    log.info("Framed a clip of %d shot(s) in %d segment(s).", len(shots), len(segments))
+    if not any(segment.fit or segment.strategy is not Strategy.GENERAL for segment in segments):
+        return centred
+
+    log.info("Framed a clip of %d shot(s) in %d segment(s).", len(seen.shots), len(segments))
     return CropPath(
         source_width=source_w, source_height=source_h, segments=segments, faces=_usual(faces)
     )
@@ -150,8 +167,48 @@ def _subjects(
     # In a short shot even one sighting has to do.
     images = shot.duration_s * DEFAULT_SAMPLE_FPS
     tracks = build_tracks(seen, min_sightings=3 if images >= 6 else 1)
+    if shot.duration_s >= LONG_SHOT_S and all(
+        track.end_s - track.start_s < GLIMPSE * shot.duration_s for track in tracks
+    ):
+        # Somebody was only there for a moment. The rest of the shot is about something else.
+        tracks = []
     room = (crop[0] * MAX_SPREAD, crop[1] * MAX_SPREAD)
     return choose_subjects(shot, tracks, room=room, speech=speech)
+
+
+def _within[T: (FaceObservation, Picture)](shot: Shot, seen: list[T]) -> list[T]:
+    return [item for item in seen if shot.start_s <= item.t + ROUNDING_S < shot.end_s]
+
+
+def _is_slide(
+    shot: Shot,
+    subjects: list[Subject],
+    pictures: list[Picture],
+    source: tuple[int, int],
+    crop: tuple[int, int],
+) -> bool:
+    """A slide or a screen that has to be shown as a whole.
+
+    Also when the speaker is in a corner of it, but not when they are in front of it.
+    """
+    if shot.duration_s < MIN_SLIDE_S:
+        return False
+    sizes = [track.size for subject in subjects for track in subject.tracks]
+    if sizes and max(sizes) > SMALL_FACE * min(source):
+        return False
+    left, top = (source[0] - crop[0]) / 2, (source[1] - crop[1]) / 2
+    window = (
+        left / source[0],
+        top / source[1],
+        (left + crop[0]) / source[0],
+        (top + crop[1]) / source[1],
+    )
+    return is_cut_off_slide(pictures, window)
+
+
+def _whole(start_s: float, end_s: float, source: tuple[int, int]) -> CropSegment:
+    still = [CropKeyframe(start_s, 0.0, 0.0)]
+    return CropSegment(start_s, end_s, *source, still, strategy=Strategy.WIDE, fit=True)
 
 
 def _hold(previous: CropSegment, subject: Subject) -> CropSegment:
@@ -198,10 +255,7 @@ def _segment(subject: Subject, source: tuple[int, int], crop: tuple[int, int]) -
     if segment.strategy is Strategy.WIDE:
         too_wide = (right - left > crop[0] * MAX_SPREAD) | (bottom - top > crop[1] * MAX_SPREAD)
         if too_wide.mean() > 0.1:
-            segment.width, segment.height = source
-            segment.keyframes = [CropKeyframe(subject.start_s, 0.0, 0.0)]
-            segment.fit = True
-            return segment
+            return _whole(subject.start_s, subject.end_s, source)
 
     eyes = np.mean([track.edges(times, "eye_y", "eye_y")[0] for track in subject.tracks], axis=0)
     xs = _path((left + right - crop[0]) / 2, left, right, crop[0], source[0])
@@ -212,17 +266,20 @@ def _segment(subject: Subject, source: tuple[int, int], crop: tuple[int, int]) -
     return segment
 
 
-def _face_heights(
-    subject: Subject, segment: CropSegment, source: tuple[int, int], aspect: tuple[int, int]
-) -> np.ndarray:
+def _picture_heights(segment: CropSegment, aspect: tuple[int, int]) -> np.ndarray:
+    """The same for the whole picture, which is as wide as the frame and in the middle of it.
+
+    Its own captions, slides, and people are everywhere in it, so all of it stays free.
+    """
+    count = len(np.arange(segment.start_s, segment.end_s, FACE_STEP_S))
+    height = min(1.0, segment.height * aspect[0] / aspect[1] / segment.width)
+    return np.tile([[(1 - height) / 2], [(1 + height) / 2]], count)
+
+
+def _face_heights(subject: Subject, segment: CropSegment) -> np.ndarray:
     """Top and bottom of the faces at regular times, as fractions of the exported frame."""
     times = np.arange(subject.start_s, subject.end_s, FACE_STEP_S)
     top, bottom = _outline(subject, times, "top", "bottom")
-    if segment.fit:
-        # The whole picture as wide as the frame, in the middle of it.
-        shown = source[0] * aspect[1] / aspect[0]
-        above = (shown - source[1]) / 2
-        return np.stack([top + above, bottom + above]) / shown
     window = np.interp(times, [k.t for k in segment.keyframes], [k.y for k in segment.keyframes])
     return np.stack([top - window, bottom - window]) / segment.height
 

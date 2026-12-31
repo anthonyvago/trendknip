@@ -27,6 +27,8 @@ CENTRE_DISTANCE_FACTOR = 2.4
 MAX_SIZE_RATIO = 1.5
 #: A face that is lost for this long, for example in profile, is still the same person.
 MAX_GAP_S = 2.0
+#: And for this long behind a hand or a microphone, when they come back in the same place.
+MAX_HIDDEN_S = 6.0
 #: Sightings that make a person. Fewer are a mistake of the detector.
 MIN_SIGHTINGS = 3
 
@@ -101,7 +103,6 @@ def build_tracks(
         pairs = [
             (score, track, observation)
             for track in tracks
-            if timestamp - track.end_s <= MAX_GAP_S
             for observation in seen
             if (score := _match_score(track.observations[-1], observation)) > 0
         ]
@@ -124,7 +125,10 @@ def build_tracks(
 
 def _match_score(last: FaceObservation, observation: FaceObservation) -> float:
     """Score linking ``observation`` to a track that ends with ``last``; 0 means no link."""
+    gap = observation.t - last.t
     iou = last.iou(observation)
+    if gap > MAX_GAP_S and (gap > MAX_HIDDEN_S or iou < IOU_THRESHOLD):
+        return 0.0
     if iou >= IOU_THRESHOLD:
         return 1.0 + iou
 
@@ -133,7 +137,7 @@ def _match_score(last: FaceObservation, observation: FaceObservation) -> float:
     # proximity scaled by face size. After a gap they can have moved further still.
     if not 1 / MAX_SIZE_RATIO < observation.width / last.width < MAX_SIZE_RATIO:
         return 0.0
-    elapsed = 1 + (observation.t - last.t) / 2
+    elapsed = 1 + gap / 2
     distance = ((last.cx - observation.cx) ** 2 + (last.cy - observation.cy) ** 2) ** 0.5
     tolerance = max(last.width, observation.width) * CENTRE_DISTANCE_FACTOR * elapsed
     return max(0.0, 1.0 - distance / tolerance)

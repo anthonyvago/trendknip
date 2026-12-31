@@ -31,6 +31,8 @@ from trendknip import config, models
 from trendknip.errors import JobCancelled
 from trendknip.pipeline import reframe
 from trendknip.pipeline.engines.faster_whisper import FasterWhisperEngine
+from trendknip.pipeline.reframe.looking import Seen
+from trendknip.pipeline.reframe.scenes import Shot
 from trendknip.pipeline.transcript import Segment, Transcript, Word
 
 SHRINK = 1000
@@ -81,6 +83,10 @@ def scripted_words() -> list[Word]:
             now += length + (0.6 if text[-1] in ".!?" else 0.05)
         now += 1.5
     return words
+
+
+def _nobody(*_: object, start_s: float, end_s: float, **__: object) -> Seen:
+    return Seen([Shot(0, end_s - start_s)])
 
 
 def _transcribe(
@@ -329,4 +335,4 @@ def install() -> None:
 
     _shrink_models(urls["files"])
     FasterWhisperEngine.transcribe = _transcribe  # type: ignore[method-assign]
-    reframe.sample_faces = lambda *_, **__: []  # type: ignore[assignment]
+    reframe.look = _nobody  # type: ignore[assignment]

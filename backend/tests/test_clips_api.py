@@ -39,7 +39,7 @@ def client(trendknip_home: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Te
         raise FaceDetectionUnavailable("not in this test")
 
     monkeypatch.setenv(app_module.ENV_NO_WORKER, "1")
-    monkeypatch.setattr("trendknip.pipeline.reframe.sample_faces", no_faces)
+    monkeypatch.setattr("trendknip.pipeline.reframe.look", no_faces)
     monkeypatch.setattr(encoders, "hardware_encoder", lambda: None)
     fast = encoders.Encoder("libx264", ("-preset", "ultrafast", "-crf", "{q}"))
     monkeypatch.setattr(encoders, "SOFTWARE", fast)

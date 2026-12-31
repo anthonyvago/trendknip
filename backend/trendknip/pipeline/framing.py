@@ -33,7 +33,9 @@ RATIOS: dict[str, tuple[int, int]] = {
 }
 
 #: Raise this when the automatic framing changes, so old results are not reused.
-AUTO_VERSION = 2
+AUTO_VERSION = 3
+#: Results of these versions stay for a clip that has one, until its user asks again.
+OLD_AUTO_VERSIONS = (2,)
 
 #: Looking for faces keeps the processor busy, so do it for one clip at a time. It also
 #: makes a second request for the same clip wait for the first result.
@@ -127,8 +129,9 @@ def _auto(
     cancelled: Callable[[], bool] | None,
 ) -> CropPath:
     cache = _cache_file(clip, source, ratio, workspace)
-    if (cached := _load(cache)) is not None:
-        return cached
+    for version in (AUTO_VERSION, *OLD_AUTO_VERSIONS):
+        if (cached := _load(_cache_file(clip, source, ratio, workspace, version))) is not None:
+            return cached
 
     while not _auto_lock.acquire(timeout=_POLL_S):
         if cancelled is not None and cancelled():
@@ -160,9 +163,17 @@ def _auto(
         _auto_lock.release()
 
 
-def _cache_file(clip: Clip, source: Source, ratio: str, workspace: Workspace) -> Path:
+def frame_again(clip: Clip, workspace: Workspace) -> None:
+    """Forget the automatic framing, so it is made again the next time it is needed."""
+    for file in (workspace.root / "crops").glob(f"{clip.id}-*.json"):
+        file.unlink(missing_ok=True)
+
+
+def _cache_file(
+    clip: Clip, source: Source, ratio: str, workspace: Workspace, version: int = AUTO_VERSION
+) -> Path:
     """The name covers everything the result depends on, so a trim never reuses an old path."""
-    key = [AUTO_VERSION, source.id, source.size_bytes, ratio, clip.start_s, clip.end_s]
+    key = [version, source.id, source.size_bytes, ratio, clip.start_s, clip.end_s]
     digest = hashlib.sha256(json.dumps(key).encode()).hexdigest()[:16]
     return workspace.root / "crops" / f"{clip.id}-{digest}.json"
 
