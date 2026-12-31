@@ -7,8 +7,7 @@ with a real model runs the same process on the processor.
 from __future__ import annotations
 
 import hashlib
-import time
-from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -20,7 +19,7 @@ from trendknip import system
 from trendknip.config import WhisperSettings
 from trendknip.errors import JobCancelled
 from trendknip.pipeline import ffmpeg, transcribe
-from trendknip.pipeline.engines import apple_gpu, faster_whisper
+from trendknip.pipeline.engines import apple_gpu, faster_whisper, process
 from trendknip.pipeline.engines.apple_gpu import AppleGpuEngine, Trial, judge
 from trendknip.pipeline.engines.faster_whisper import FasterWhisperEngine
 from trendknip.pipeline.transcript import Transcript, Word
@@ -200,55 +199,33 @@ def test_only_a_mac_uses_it_and_only_when_asked(
     assert type(transcribe._engine(WhisperSettings(**settings))) is expected
 
 
-class TestProcess:
-    def start(self, cancelled: Callable[[], bool] = lambda: False) -> Transcript:
-        return apple_gpu.run(Path("a"), Path("m"), "", lambda _: None, cancelled)
+@pytest.mark.slow
+@pytest.mark.models
+def test_a_trial_with_a_real_model(
+    cached_models: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """With the processor in the place of the chip."""
+    raw, audio = tmp_path / "raw.wav", tmp_path / "speech.wav"
+    say(
+        "The garden is quiet in the early morning. Birds sing in the old tree. "
+        "My neighbour reads the paper with a cup of coffee, and his dog sleeps in the sun. "
+        "At nine the first train leaves for the city, full of people on their way to work. "
+        "In the afternoon we will paint the fence and mow the grass.",
+        raw,
+    )
+    ffmpeg.run(["-i", str(raw), "-ar", "16000", "-ac", "1", str(audio)])
+    real = process.run
+    monkeypatch.setattr(
+        process,
+        "run",
+        lambda order, *args, **options: real(
+            replace(order, device="cpu", compute_type="int8"), *args, **options
+        ),
+    )
 
-    def stand_in(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, code: str) -> None:
-        worker = tmp_path / "worker.py"
-        worker.write_text(code)
-        monkeypatch.setattr(apple_gpu, "WORKER", worker)
+    trial = apple_gpu.compare(
+        faster_whisper.load_audio(audio), cached_models / "tiny", WhisperSettings(), lambda: False
+    )
 
-    def test_cancelling_stops_it(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-        ready = tmp_path / "ready"
-        self.stand_in(
-            monkeypatch,
-            tmp_path,
-            f"import pathlib, time; pathlib.Path({str(ready)!r}).touch(); time.sleep(120)",
-        )
-        started = time.monotonic()
-        with pytest.raises(JobCancelled):
-            self.start(ready.exists)
-        assert time.monotonic() - started < 60
-
-    def test_a_crash_is_an_error(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-        code = "import os, sys; print('driver', file=sys.stderr, flush=True); os.abort()"
-        self.stand_in(monkeypatch, tmp_path, code)
-        with pytest.raises(RuntimeError, match="driver"):
-            self.start()
-
-    @pytest.mark.slow
-    @pytest.mark.models
-    def test_a_real_model_gives_the_same_result(self, cached_models: Path, tmp_path: Path) -> None:
-        raw, audio = tmp_path / "raw.wav", tmp_path / "speech.wav"
-        say("The garden is quiet in the early morning. Birds sing in the old tree.", raw)
-        ffmpeg.run(["-i", str(raw), "-ar", "16000", "-ac", "1", str(audio)])
-        model = cached_models / "tiny"
-        events: list[Any] = []
-
-        apart = apple_gpu.run(
-            audio,
-            model,
-            "",
-            events.append,
-            lambda: False,
-            on_ready=lambda: events.append("ready"),
-            device="cpu",
-            compute_type="int8",
-        )
-
-        here = faster_whisper.run(audio, model, "", "cpu", "int8", lambda _: None, lambda: False)
-        assert apart == here
-        assert apart.words
-        assert events[0] == "ready"
-        assert events[-1] > 0.5
+    assert trial is not None
+    assert trial.same_words == 1

@@ -248,6 +248,10 @@ def recommend(*, memory_bytes: int, cores: int, vram_mb: int | None) -> str:
         return "large-v3"
     if vram_mb is not None and vram_mb >= 3_500:
         return "large-v3-turbo"
+    # It takes about 2.5 times as long as "small" on the processor and 2.3 GB, and makes
+    # clearly fewer mistakes, most of all in Dutch. 16 GB is reported as a bit less.
+    if cores >= 8 and memory_bytes >= 14 * 1024**3:
+        return "large-v3-turbo"
     if cores >= 4 and memory_bytes >= 6 * 1024**3:
         return "small"
     return "base"

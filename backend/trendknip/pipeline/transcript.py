@@ -22,6 +22,15 @@ from .. import files
 #: place clip boundaries.
 SENTENCE_END = re.compile(r"[.!?…]+[\"'”’)\]]*$")
 
+#: Ends in a period, and the sentence goes on. Only what hardly ever closes a sentence.
+_BEFORE_A_NAME = "dr drs prof mr mrs ms mw dhr ir ing mgr st nr"
+_IN_BETWEEN = (
+    "bv bijv vs ca resp incl excl d.w.z m.a.w o.a o.l.v t.o.v i.p.v t.a.v m.b.t i.v.m e.g i.e"
+)
+ABBREVIATIONS = frozenset(f"{_BEFORE_A_NAME} {_IN_BETWEEN}".split())
+#: "J. Jansen". Not "I.", which can be the end of an answer.
+INITIAL = re.compile(r"[A-HJ-Z]\.")
+
 #: Mid-sentence breaks — usable as fallback boundaries when no sentence end is
 #: near enough.
 CLAUSE_END = re.compile(r"[,;:—–]+[\"'”’)\]]*$")
@@ -41,12 +50,20 @@ class Word:
 
     @property
     def ends_sentence(self) -> bool:
-        return bool(SENTENCE_END.search(self.text.strip()))
+        text = self.text.strip()
+        return bool(SENTENCE_END.search(text)) and not _is_abbreviation(text)
 
     @property
     def ends_clause(self) -> bool:
         stripped = self.text.strip()
-        return bool(SENTENCE_END.search(stripped) or CLAUSE_END.search(stripped))
+        return self.ends_sentence or bool(CLAUSE_END.search(stripped))
+
+
+def _is_abbreviation(text: str) -> bool:
+    text = text.lstrip("\"'(“‘")
+    if not text.endswith(".") or text.endswith(".."):
+        return False
+    return text[:-1].lower() in ABBREVIATIONS or bool(INITIAL.fullmatch(text))
 
 
 @dataclass

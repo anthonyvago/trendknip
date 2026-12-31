@@ -287,6 +287,14 @@ The app promises nothing about results. It builds on what YouTube itself says, a
 - Choosing without AI scored 14% on real recordings, see [MOMENTS.md](MOMENTS.md#on-real-recordings).
 - Not tested: macOS and Windows, other languages than Dutch for the framing, and a whole export of a real recording.
 
+## Version 0.1.2: speech recognition
+
+- **In pieces of at most 30 seconds**, each by itself: about 28% less processor time, periods and capitals stay, and words are no longer placed seconds too early around a long silence ([figures](../SPECIFICATION.md#73-transcription))
+- **Cancelling** stops the speech recognition at once, also in the middle of a piece
+- "Dr.", "prof.", "d.w.z.", and initials no longer end a sentence. This also counts for projects that exist already.
+- **Settings** recommends the model "Extra large, faster" on a computer with 16 GB and 8 processor threads
+- **Not tested:** an NVIDIA card, Windows, and the graphics chip of a Mac. The trial of that chip is done once more, because the processor became faster.
+
 ## What the owner has to do
 
 **Now**

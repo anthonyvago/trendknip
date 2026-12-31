@@ -1,8 +1,7 @@
 /** Marking a part of the whole transcript, as pure functions. */
 import type { TranscriptWord } from '../../api/clips'
+import { endsSentence } from './sentences'
 import type { Range } from './words'
-
-const SENTENCE_END = /[.!?…]["'”’)]*$/
 
 /**
  * Put one edge at a word. When there is no other edge yet, or it lies on the wrong
@@ -16,12 +15,12 @@ export function mark(
 ): Range {
   if (edge === 'start') {
     if (range && range.end_word >= at) return { start_word: at, end_word: range.end_word }
-    const end = words.findIndex((word, i) => i >= at && SENTENCE_END.test(word.original))
+    const end = words.findIndex((word, i) => i >= at && endsSentence(word.original))
     return { start_word: at, end_word: end < 0 ? words.length - 1 : end }
   }
   if (range && range.start_word <= at) return { start_word: range.start_word, end_word: at }
   let start = at
-  while (start > 0 && !SENTENCE_END.test(words[start - 1]!.original)) start -= 1
+  while (start > 0 && !endsSentence(words[start - 1]!.original)) start -= 1
   return { start_word: start, end_word: at }
 }
 

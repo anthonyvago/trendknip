@@ -217,8 +217,10 @@ class TestCatalogue:
         [
             (32, 16, 12_288, "large-v3"),
             (16, 8, 4_096, "large-v3-turbo"),
-            (16, 8, 2_048, "small"),
-            (16, 8, None, "small"),
+            (16, 8, 2_048, "large-v3-turbo"),
+            (16, 8, None, "large-v3-turbo"),
+            (16, 4, None, "small"),
+            (8, 8, None, "small"),
             (4, 8, None, "base"),
             (16, 2, None, "base"),
         ],
