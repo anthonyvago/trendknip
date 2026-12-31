@@ -316,8 +316,6 @@ const settings = {
   "settings.model.background": "Je kunt intussen gewoon verder.",
   "settings.model.failed":
     "Downloaden is niet gelukt. Controleer je internetverbinding en probeer het opnieuw.",
-  "settings.model.disk_full":
-    "Er is te weinig ruimte op je computer. Maak ruimte vrij en probeer het opnieuw.",
   "settings.model.delete": "Verwijderen",
   "settings.model.delete.label": "{name} verwijderen",
   "settings.model.delete.title": "{name} verwijderen?",
@@ -393,7 +391,6 @@ const settings = {
   "settings.export.pauses.all.help":
     "Ook stiltes vanaf een halve seconde. Klinkt vlot, soms gehaast.",
   "settings.export.folder": "Map voor je clips",
-  "settings.export.folder.default": "De standaardmap van TrendKnip",
   "settings.export.folder.choose": "Andere map kiezen",
   "settings.export.folder.reset": "Standaardmap gebruiken",
   "settings.export.pattern": "Bestandsnaam",

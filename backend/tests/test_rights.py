@@ -277,6 +277,9 @@ class TestStart:
 
         assert response.status_code == 507
         assert code(response) == "disk_full"
+        detail = response.json()["detail"]
+        assert detail["needed_bytes"] == 2 * detail["estimated_bytes"] + disk.RESERVE_BYTES
+        assert detail["free_bytes"] == 1000
 
     def test_estimate_before_and_after_the_choice(self, client: TestClient) -> None:
         add_feed_video(VIDEO, duration_s=600)

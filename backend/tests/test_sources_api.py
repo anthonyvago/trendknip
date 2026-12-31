@@ -17,7 +17,7 @@ from helpers import make_client
 from media_files import make_audio, make_video, pitch_of, run_ffmpeg, samples_of, two_tracks
 
 from trendknip import app as app_module
-from trendknip import paths
+from trendknip import disk, paths
 from trendknip.db import publish_store, store
 from trendknip.db.models import Clip, Export, Job, Source, new_id
 from trendknip.db.publish_store import Publication
@@ -146,7 +146,7 @@ class TestImport:
     def test_a_full_disk(
         self, client: TestClient, video: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        usage = type("Usage", (), {"free": files.RESERVE_BYTES})
+        usage = type("Usage", (), {"free": disk.RESERVE_BYTES})
         monkeypatch.setattr(files.shutil, "disk_usage", lambda _: usage)
         # On a Mac a copy on the same disk takes no space.
         monkeypatch.setattr(files, "_clone", lambda *_: False)
@@ -154,6 +154,9 @@ class TestImport:
         response = import_path(client, video)
 
         assert (response.status_code, error_code(response)) == (507, "disk_full")
+        detail = response.json()["detail"]
+        assert detail["needed_bytes"] == video.stat().st_size + disk.RESERVE_BYTES
+        assert detail["free_bytes"] == disk.RESERVE_BYTES
         assert media_files_left() == []
 
     @pytest.mark.parametrize("name", ["recording.webm", "recording.mkv"])
@@ -516,7 +519,25 @@ class TestPlayer:
 
         assert picture.headers["content-type"] == "image/jpeg"
         assert picture.content.startswith(b"\xff\xd8")
+        assert picture.headers["cache-control"] == "private, max-age=3600"
         assert client.get(sign(f"/media/thumbnail/{sound.id}")).status_code == 404
+
+    def test_a_picture_keeps_its_address_until_the_video_is_another(
+        self, client: TestClient, video: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The list of projects asks again every moment while something runs."""
+        job = self.job_of(client, video)
+
+        def address(now: float) -> str:
+            monkeypatch.setattr("trendknip.security.time.time", lambda: now)
+            return client.get("/api/jobs").json()[0]["thumbnail_url"]
+
+        first = address(1_800_000_000)
+        assert {address(1_800_000_000 + 1.5 * step) for step in range(6)} == {first}
+
+        source = store.get_source(job.source_id)
+        store.update_source(replace(source, size_bytes=source.size_bytes + 1))
+        assert address(1_800_000_009) != first
 
     def test_the_thumbnail_outlives_the_video(self, client: TestClient, video: Path) -> None:
         sign = client.app.state.security.sign

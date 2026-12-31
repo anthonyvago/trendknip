@@ -101,6 +101,9 @@ class ExportTaskOut(BaseModel):
     status: str
     progress: float
     error_code: str | None
+    #: With ``disk_full``.
+    needed_bytes: int | None
+    free_bytes: int | None
     export: ExportOut | None
 
     @classmethod
@@ -115,6 +118,8 @@ class ExportTaskOut(BaseModel):
             status=task.status,
             progress=round(task.progress, 3),
             error_code=task.error_code,
+            needed_bytes=task.space.needed_bytes if task.space else None,
+            free_bytes=task.space.free_bytes if task.space else None,
             export=ExportOut.of(task.export, is_current=_shows_clip(task)) if task.export else None,
         )
 

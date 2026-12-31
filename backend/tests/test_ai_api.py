@@ -212,6 +212,8 @@ class TestModels:
         assert listed["tiny"]["download"] == {
             "progress": 0.5,
             "error_code": "model_download_failed",
+            "needed_bytes": None,
+            "free_bytes": None,
         }
         assert client.delete("/api/models/tiny").status_code == 204
         listed = {model["id"]: model for model in client.get("/api/models").json()}

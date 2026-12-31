@@ -75,7 +75,7 @@ export function ClipActions({
 
   return (
     <div {...panel} className="grid gap-2">
-      <ErrorNote error={exportClip.error ?? cancel.error ?? failed?.error_code} />
+      <ErrorNote error={exportClip.error ?? cancel.error ?? failed} />
       {/* Always there: screen readers only announce changes in a region they already know. */}
       <p role="status" className="text-xs break-words text-muted empty:hidden">
         {message && t(message, { name: latest?.filename ?? '' })}

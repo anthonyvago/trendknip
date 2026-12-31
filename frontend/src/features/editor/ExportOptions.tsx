@@ -9,7 +9,7 @@ export function ExportOptions({ onClose }: { onClose: () => void }) {
   const settings = useSettings()
   const update = useUpdateSettings()
   if (!settings.data) return null
-  const { directory, write_srt } = settings.data.export
+  const { write_srt } = settings.data.export
   const change = (part: Partial<Settings['export']>) => update.mutate({ export: part })
 
   const chooseFolder = async () => {
@@ -31,7 +31,7 @@ export function ExportOptions({ onClose }: { onClose: () => void }) {
         <div className="min-w-0">
           <p className="font-medium">{t('editor.export.folder')}</p>
           <p className="text-xs break-all text-muted">
-            {directory ?? t('editor.export.folder.default')}
+            {settings.data.export_folder.path}
           </p>
         </div>
         <Button className="shrink-0" onClick={() => void chooseFolder()}>

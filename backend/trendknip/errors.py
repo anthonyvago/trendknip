@@ -4,6 +4,16 @@ from __future__ import annotations
 
 import errno
 import sqlite3
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Space:
+    """The numbers that go with a full disk, so the user knows how much to free up."""
+
+    #: With what the app always leaves free.
+    needed_bytes: int
+    free_bytes: int
 
 
 class JobError(RuntimeError):
@@ -13,9 +23,11 @@ class JobError(RuntimeError):
     never contain transcript text, titles, or keys.
     """
 
-    def __init__(self, code: str, message: str) -> None:
+    def __init__(self, code: str, message: str, space: Space | None = None) -> None:
         super().__init__(message)
         self.code = code
+        #: Only with ``disk_full``.
+        self.space = space
 
 
 class JobCancelled(RuntimeError):

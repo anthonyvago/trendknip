@@ -241,6 +241,14 @@ The app promises nothing about results. It builds on what YouTube itself says, a
 
 **Not tested:** copying in the windows of the installed app on macOS and Windows. The library for those windows describes that it works after a click, and there is a second way if it does not.
 
+## Version 0.1.2: exporting
+
+- The list of projects no longer fetches every picture again while something runs.
+- An export that fails no longer blames the file. A full disk comes with what is needed and what is free, and a button to **Storage**.
+- New installations put clips in `TrendKnip` in the folder for videos. Existing users get the offer once. The full path is always shown.
+- Exporting without a hardware encoder takes about a third less time, for larger files. See [chapter 8.3](../SPECIFICATION.md#83-export).
+- **Not tested:** asking Windows for the folder for videos, on a real Windows computer.
+
 ## What the owner has to do
 
 **Now**

@@ -22,7 +22,7 @@ router = APIRouter(prefix="/api", tags=["settings"])
 
 
 #: Parts of the answer that are not settings, so they are ignored when they come back.
-_READ_ONLY = ("version", "keys_present", "key_servers", "ai_receivers")
+_READ_ONLY = ("version", "export_folder", "keys_present", "key_servers", "ai_receivers")
 
 
 def _settings_out(settings: config.Settings) -> dict[str, Any]:
@@ -30,7 +30,12 @@ def _settings_out(settings: config.Settings) -> dict[str, Any]:
         name: {"current": _server(settings, name), "stored": config.secret_origin(name)}
         for name in config.SECRET_NAMES
     }
+    suggested = config.suggested_export_folder(settings.export)
     return settings.model_dump(mode="json") | {
+        "export_folder": {
+            "path": str(config.export_folder(settings.export)),
+            "suggested": str(suggested) if suggested else None,
+        },
         "keys_present": {
             name: server["stored"] is not None and server["stored"] == server["current"]
             for name, server in servers.items()

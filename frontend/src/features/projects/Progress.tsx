@@ -155,7 +155,7 @@ function Problem({ job, source, flow }: { job: Job; source: Source; flow: Analys
         (code === 'no_clips' ? (
           <NoMoment job={job} />
         ) : (
-          <ErrorNote error={code ?? 'internal'}>
+          <ErrorNote error={code === job.error_code && code ? job : (code ?? 'internal')}>
             {job.error_code === 'license_changed' && (
               <Button variant="primary" onClick={() => setChoosing(true)}>
                 {t('rights.choose_again')}

@@ -47,6 +47,9 @@ class JobOut(BaseModel):
     progress: float
     error_code: str | None
     error: str | None
+    #: With ``disk_full``.
+    needed_bytes: int | None
+    free_bytes: int | None
     provider: str
     created_at: str
     updated_at: str
@@ -71,6 +74,8 @@ def _job_out(
         progress=job.progress,
         error_code=job.error_code,
         error=job.error,
+        needed_bytes=job.needed_bytes,
+        free_bytes=job.free_bytes,
         provider=job.provider,
         created_at=job.created_at,
         updated_at=job.updated_at,
@@ -232,6 +237,8 @@ async def retry_job(job_id: str, request: Request) -> JobOut:
                 status="queued",
                 error=None,
                 error_code=None,
+                needed_bytes=None,
+                free_bytes=None,
                 finished_at=None,
                 crashes=0,
                 put_first=0,

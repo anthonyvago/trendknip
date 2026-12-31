@@ -20,6 +20,7 @@ from trendknip import app as app_module
 from trendknip import config, own_clips, paths
 from trendknip.db import store
 from trendknip.db.models import Clip, ClipEdit, Export, Framing, Job, new_id
+from trendknip.errors import Space
 from trendknip.jobs.exports import MediaMissing, fingerprint, is_current, render_clip
 from trendknip.pipeline import encoders, ffmpeg
 from trendknip.pipeline.captions import get_style
@@ -573,12 +574,14 @@ class TestExport:
         assert Path(export.path).is_file()
 
         def fail(*_: object, **__: object):
-            raise ExportError("disk_full", "full")
+            raise ExportError("disk_full", "full", Space(900, 100))
 
         monkeypatch.setattr("trendknip.jobs.exports.export.export_clip", fail)
         with pytest.raises(ExportError) as error:
             render_clip(clip)
         assert error.value.code == "disk_full"
+        task = client.get("/api/exports/tasks").json()[-1]
+        assert (task["needed_bytes"], task["free_bytes"]) == (900, 100)
         with pytest.raises(MediaMissing):
             render_clip("nope")
 

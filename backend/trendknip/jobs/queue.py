@@ -26,15 +26,15 @@ import threading
 import time
 import traceback
 from collections.abc import Callable, Iterator
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from typing import Any
 
-from .. import db, paths
+from .. import db, disk, paths
 from ..db import store
 from ..db.models import Job, JobStatus, utcnow
-from ..errors import JobCancelled, JobError, is_disk_full, is_locked
+from ..errors import JobCancelled, JobError, Space, is_disk_full, is_locked
 from ..importers import refusals
-from ..pipeline import Stage, ffmpeg
+from ..pipeline import Stage, ffmpeg, prepare
 from ..pipeline.runner import PipelineRunner, ProgressEvent
 from .events import Event, broker
 from .lanes import POLL_S, Lanes, Need
@@ -267,7 +267,15 @@ class JobQueue:
                 )
 
     def _begin(self, job: Job) -> None:
-        store.update_job(job.id, started_at=utcnow(), finished_at=None, error=None, error_code=None)
+        store.update_job(
+            job.id,
+            started_at=utcnow(),
+            finished_at=None,
+            error=None,
+            error_code=None,
+            needed_bytes=None,
+            free_bytes=None,
+        )
         active = _Active(job)
         self._active[job.id] = active
         self._lanes.join(job.id)
@@ -291,7 +299,7 @@ class JobQueue:
                 return
             active.ending = True
         job_id = active.id
-        error: dict[str, str] = {}
+        error: dict[str, str | int] = {}
         status: JobStatus
         if exc is None:
             status = "done"
@@ -299,6 +307,8 @@ class JobQueue:
             status = "failed"
             code, message = _describe(exc)
             error = {"error_code": code, "error": message}
+            if code == "disk_full":
+                error |= asdict(getattr(exc, "space", None) or _space_for(job_id))
             log.error("Job %s failed (%s): %s", job_id, code, message)
             if code == "internal":
                 # Only the places: the message can quote the transcript.
@@ -431,6 +441,14 @@ def _progress(job_id: str, event: ProgressEvent) -> Event:
             "detail": event.detail,
         },
     )
+
+
+def _space_for(job_id: str) -> Space:
+    """For a disk that filled up on the way: what an analysis writes is mostly its sound."""
+    job = store.get_job(job_id)
+    source = store.get_source(job.source_id) if job else None
+    sound = prepare.AUDIO_BYTES_PER_S * source.duration_s if source else 0
+    return disk.space_for(paths.work_dir(), int(sound))
 
 
 def _describe(exc: BaseException) -> tuple[str, str]:

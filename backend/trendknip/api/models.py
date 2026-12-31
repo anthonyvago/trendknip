@@ -20,6 +20,9 @@ router = APIRouter(prefix="/api", tags=["models"])
 class DownloadOut(BaseModel):
     progress: float
     error_code: str | None
+    #: With ``disk_full``.
+    needed_bytes: int | None
+    free_bytes: int | None
 
 
 class ModelOut(BaseModel):
@@ -57,6 +60,7 @@ def _recommended_model() -> str:
 
 def _model_out(spec: models.ModelSpec, recommended: str) -> ModelOut:
     download = models.current_download(spec.id)
+    space = download.error.space if download and download.error else None
     return ModelOut(
         id=spec.id,
         kind=spec.kind,
@@ -67,6 +71,8 @@ def _model_out(spec: models.ModelSpec, recommended: str) -> ModelOut:
         download=DownloadOut(
             progress=round(download.progress, 4),
             error_code=download.error.code if download.error else None,
+            needed_bytes=space.needed_bytes if space else None,
+            free_bytes=space.free_bytes if space else None,
         )
         if download
         else None,

@@ -14,22 +14,27 @@ from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse
 
 from .. import paths
+from ..config import export_folder, videos_export_folder
 from ..config import load as load_settings
 from ..db import store
 from ..db.models import Source
 from ..jobs.previews import make_thumbnail, previews
-from ..security import Security
+from ..security import SIGNATURE_BLOCK_S, Security
 from .errors import api_error
 from .schemas import SourceOut
 
 router = APIRouter(tags=["media"])
+
+#: As long as its link stays the same. Only for this app.
+THUMBNAIL_CACHE = f"private, max-age={SIGNATURE_BLOCK_S}"
 
 
 def thumbnail_url(security: Security, source: Source | SourceOut) -> str | None:
     """The signed path of a still from the video. None without a picture."""
     # The still stays when the video itself has been cleaned up.
     if source.has_video and source.file_state != "pending":
-        return security.sign(f"/media/thumbnail/{source.id}")
+        # Another file for the same video has another picture. Not a part of the signature.
+        return f"{security.sign(f'/media/thumbnail/{source.id}')}&v={source.size_bytes}"
     return None
 
 
@@ -73,7 +78,7 @@ async def thumbnail(item_id: str) -> FileResponse:
     file = await asyncio.to_thread(make_thumbnail, source)
     if file is None:
         raise api_error(404, "media_missing", "This source has no picture.")
-    return FileResponse(file, media_type="image/jpeg")
+    return FileResponse(file, media_type="image/jpeg", headers={"Cache-Control": THUMBNAIL_CACHE})
 
 
 def _exported_file(export_id: str) -> Path:
@@ -82,8 +87,9 @@ def _exported_file(export_id: str) -> Path:
     if export is None:
         raise api_error(404, "not_found", "There is no such export.")
     file = Path(export.path)
-    chosen = load_settings().export.directory
-    folders = [paths.exports_dir(), *([Path(chosen)] if chosen else [])]
+    # The other default as well: earlier clips stay there after a change.
+    places = (paths.exports_dir(), export_folder(load_settings().export), videos_export_folder())
+    folders = [place for place in places if place]
     if (
         file.suffix != ".mp4"
         or not any(paths.is_inside(file, folder) for folder in folders)

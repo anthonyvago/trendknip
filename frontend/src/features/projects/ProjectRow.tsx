@@ -140,7 +140,7 @@ function JobStatus({ job }: { job: Job }) {
     )
   }
   if (job.status === 'failed') {
-    return <p className="line-clamp-2 text-bad">{text(job.error_code)}</p>
+    return <p className="line-clamp-2 text-bad">{text(job)}</p>
   }
   return <p className="text-muted">{t('projects.cancelled')}</p>
 }

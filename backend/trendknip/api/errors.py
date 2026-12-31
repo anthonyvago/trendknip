@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from dataclasses import asdict
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request
@@ -12,6 +13,7 @@ from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from ..discover.planning import TooManyTopicsError
+from ..errors import Space
 
 log = logging.getLogger(__name__)
 
@@ -19,6 +21,12 @@ log = logging.getLogger(__name__)
 def api_error(status: int, code: str, message: str, **extra: Any) -> HTTPException:
     """Build an error with a code the interface translates (docs/API.md)."""
     return HTTPException(status_code=status, detail={"code": code, "message": message, **extra})
+
+
+def disk_full(space: Space | None, code: str = "disk_full") -> HTTPException:
+    """The numbers belong with it, so the user knows how much to free up."""
+    numbers = asdict(space) if space else {}
+    return api_error(507, code, "There is not enough free disk space.", **numbers)
 
 
 def too_many_topics(error: TooManyTopicsError) -> HTTPException:

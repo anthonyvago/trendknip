@@ -556,6 +556,8 @@ class TestFullDisk:
         disk["full"] = False
         job = wait_for(client, job_id, "failed")
         assert job["error_code"] == "disk_full"
+        assert job["needed_bytes"] > 500_000_000
+        assert job["free_bytes"] >= 0
         client.post(f"/api/jobs/{job_id}/retry")
         assert wait_for(client, job_id, "done", "failed")["status"] == "done"
 

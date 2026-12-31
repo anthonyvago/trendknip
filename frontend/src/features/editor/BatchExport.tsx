@@ -10,8 +10,6 @@ import {
   useExportTasks,
   type Clip,
 } from '../../api/clips'
-import { ApiError } from '../../api/client'
-import { formatBytes } from '../../app/format'
 import { useFocusAfterChange } from '../../app/useFocusAfterChange'
 import { Button, ErrorNote, ProgressBar, useErrorText } from '../../components/ui'
 import { useI18n } from '../../i18n'
@@ -39,7 +37,7 @@ export function BatchExport({
   canExport: boolean
   className?: string
 }) {
-  const { t, language } = useI18n()
+  const { t } = useI18n()
   const errorText = useErrorText()
   const [, setClosed] = useState(0)
   const panel = useFocusAfterChange<HTMLDivElement>()
@@ -57,26 +55,13 @@ export function BatchExport({
   const run = async () => {
     if (await saveFirst()) start.mutate(jobId)
   }
-  const space =
-    error instanceof ApiError && error.code === 'batch_disk_full'
-      ? { needed: Number(error.data.needed_bytes), free: Number(error.data.free_bytes) }
-      : null
   const file = batch?.done.at(-1)?.export
   const skipped = start.data?.tasks[0]?.batch === batch?.id ? (start.data?.skipped ?? 0) : 0
 
   return (
     <section {...panel} aria-label={t('editor.batch')} className={`text-xs ${className}`}>
       <div className="grid gap-2">
-        <ErrorNote error={error}>
-          {space && (
-            <p>
-              {t('editor.batch.space', {
-                needed: formatBytes(space.needed, language),
-                free: formatBytes(space.free, language),
-              })}
-            </p>
-          )}
-        </ErrorNote>
+        <ErrorNote error={error} />
         {batch?.active && (
           <>
             <p className="tabular-nums">
@@ -100,7 +85,7 @@ export function BatchExport({
               )}
               {batch.failed.map((task) => (
                 <p key={task.id} className="break-words text-bad">
-                  {task.clip_title}: {errorText(task.error_code)}
+                  {task.clip_title}: {errorText(task)}
                 </p>
               ))}
             </>

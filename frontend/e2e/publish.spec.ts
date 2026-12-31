@@ -946,3 +946,16 @@ test('remembers what the user posted, and says when the clip changed after that'
   await page.getByRole('dialog').getByRole('button', { name: 'Alleen uit deze lijst halen' }).click()
   await expect(posted).toHaveCount(0)
 })
+
+test('says where the exported clips are, and opens that folder', async ({ page, request }) => {
+  await page.goto('/#/publish')
+  const { export_folder } = await callApi<{ export_folder: { path: string } }>(
+    request,
+    'GET',
+    '/settings',
+  )
+  await expect(page.getByText(export_folder.path)).toBeVisible()
+  const opened = page.waitForResponse(/\/api\/exports\/folder$/)
+  await page.getByRole('button', { name: 'Map openen' }).click()
+  expect((await opened).status()).toBe(200)
+})

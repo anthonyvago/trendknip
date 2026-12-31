@@ -8,7 +8,13 @@ export interface Model {
   size_bytes: number;
   installed: boolean;
   recommended: boolean;
-  download: { progress: number; error_code: string | null } | null;
+  download: {
+    progress: number;
+    error_code: string | null;
+    /** With `disk_full`. */
+    needed_bytes: number | null;
+    free_bytes: number | null;
+  } | null;
   /** How the trial of a Mac's graphics chip ended. Null before it, and on other computers. */
   chip: {
     outcome: "chip" | "slower" | "different" | "failed";

@@ -330,7 +330,7 @@ def _failing_export() -> None:
 
     def fail_sometimes(request: export.ExportRequest, **options: Any) -> Path:
         if request.name.startswith("Deel 3"):
-            raise export.ExportError("ffmpeg_failed", "This clip always fails.")
+            raise export.ExportError("export_failed", "This clip always fails.")
         return export_clip(request, **options)
 
     export.export_clip = fail_sometimes

@@ -10,7 +10,7 @@ Layout::
     <root>/
       media/<source_id>/   source videos
       work/<job_id>/       stage intermediates (audio, transcript, crop paths)
-      exports/             finished clips, unless the user picked another folder
+      exports/             finished clips, if there is no folder for videos to put them in
       models/              speech and face models, downloaded on demand
       backups/             database copies made before a migration
       logs/                rotating log files

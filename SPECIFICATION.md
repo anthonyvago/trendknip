@@ -320,7 +320,7 @@ Asked for by the owner on 31 December 2026: a video that waits should already do
 - **Cancelling** works in every lane, also while waiting, within about a second. Speech recognition stops at the end of the sentence it is in.
 - **Closing the app** stops all videos. Each goes on at the next start with the step it was in.
 - **After a crash** it is not known which of the running videos caused it. Those that were working become suspects, and those that only waited do not. A download is a suspect only when nothing else was working, because it runs in a program of its own. A suspect works without other videos next to it, apart from downloads. If the app then stops again, one video is left to blame, and the app does not start that one again. A video that happened to be there is never given up. A video counts as working only while it has a place in a lane, so not between two steps.
-- **Disk space:** before something large is written, the room that running downloads and exports still need counts as used. Whoever asked first goes first.
+- **Disk space:** before something large is written, the room that running downloads and exports still need counts as used. Whoever asked first goes first. The app also keeps 500 MB free. Every message about a full disk says how much is needed, those 500 MB included, and how much is free, with a button to **Storage**.
 - **Rights and settings** of the import module are checked when the turn of a download comes, not only when the user clicks.
 - **The same video twice:** when a second analysis of a video waits for its download, it goes on as soon as the first one has the file. The app never downloads it twice. Pasting the link of a video that is being worked on opens that project.
 - **Subtitles** that the user adds while a video downloads or waits still replace the transcribing.
@@ -574,9 +574,23 @@ A strongest word in a colour of its own was tried and left out: next to the spok
 | Encoding | Hardware if a real test encoding succeeds, otherwise `libx264` |
 | Extra | Optional `.srt` |
 | File name | Adjustable pattern, safe for macOS and Windows |
-| Folder | Your own choice, with the button "Show in Finder" or "Show in Explorer" |
+| Folder | `TrendKnip` in the folder for videos, or your own choice, with the button "Show in Finder" or "Show in Explorer" |
 
 1:1 and 16:9 are also possible.
+
+**The folder.** The app asks the system where the folder for videos is, because people move it to OneDrive or another drive. On a Mac it is `~/Movies`. Without such a folder, clips go to `exports` in the data folder. That was the only default before version 0.1.2, and it is hidden on both systems. Existing users keep it, and get the offer once to put new clips with their videos. Clips that are already there do not move. Settings, the export options, and **Publish** show the full path. A trial with a data folder of its own never writes to the folders of the user.
+
+**An export that fails** says that the video and the edits are safe. It does not blame the file: other clips from it may have worked.
+
+**Encoding without a hardware encoder.** Measured with parts of 8 seconds of real videos, with libx264 from FFmpeg 9.1. The table shows the averages of four videos:
+
+| Preset | Processor time | SSIM | Megabits per second |
+|---|---|---|---|
+| `veryfast`, CRF 18, until version 0.1.1 | 100% | 0.9900 | 7.1 |
+| `superfast`, CRF 19, from version 0.1.2 | 58% | 0.9904 | 9.3 |
+| `superfast`, CRF 20 | 56% | 0.9893 | 8.0 |
+
+A whole export, with captions, a moving frame, and sound, takes 30 to 38% less processor time. In enlarged pictures there is no visible difference `[inference]`. The files are 30 to 70% larger. That costs time when uploading, but the platforms encode them again. Scaling only the part of the picture that is needed saves another 5% at most, and was left out because it makes the moving frame harder to keep smooth. Hardware encoders keep their settings: they were not measured.
 
 **Several clips at once.** The user can select several clips in the ranked list, with the mouse or the keyboard, and approve or reject them together. That is one step to undo. "Export all approved clips" exports the approved clips of a project one after another:
 

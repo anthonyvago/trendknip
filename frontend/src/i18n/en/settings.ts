@@ -315,8 +315,6 @@ const settings: Record<keyof typeof nl, string> = {
   "settings.model.background": "You can carry on in the meantime.",
   "settings.model.failed":
     "The download failed. Check your internet connection and try again.",
-  "settings.model.disk_full":
-    "There is not enough space on your computer. Free up some space and try again.",
   "settings.model.delete": "Delete",
   "settings.model.delete.label": "Delete {name}",
   "settings.model.delete.title": "Delete {name}?",
@@ -393,7 +391,6 @@ const settings: Record<keyof typeof nl, string> = {
   "settings.export.pauses.all.help":
     "Also silences from half a second. Sounds quick, sometimes rushed.",
   "settings.export.folder": "Folder for your clips",
-  "settings.export.folder.default": "The default folder of TrendKnip",
   "settings.export.folder.choose": "Choose another folder",
   "settings.export.folder.reset": "Use the default folder",
   "settings.export.pattern": "File name",
