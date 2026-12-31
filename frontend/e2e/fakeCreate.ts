@@ -252,6 +252,7 @@ export async function fakeCreate(page: Page): Promise<FakeCreate> {
           limited: Boolean(url),
           seen_by_ai: false,
           thumbnails: [],
+          embed_url: null,
         }
         fake.inspirations.push(added)
         return reply(route, added, 201)
