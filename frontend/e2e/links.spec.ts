@@ -138,8 +138,14 @@ test('after a refusal of the lookup an own file does the same', async ({ page, r
   await expect(page.getByRole('alert')).toContainText('Deze website geeft de video niet vrij')
   chooseFile(page, 'Eerste gesprek.mp4')
   await dialog(page).getByRole('button', { name: 'Bestand kiezen' }).click()
-  await dialog(page).getByLabel('Het is mijn eigen video').check()
+  await dialog(page).getByLabel('Ik heb toestemming').check()
+  await dialog(page).getByLabel('Waar blijkt de toestemming uit?').fill('Mail van 6 mei')
+  // The project remembers where the video came from.
+  const credit = `"Eerste gesprek" | ${SITE}/watch/refused`
+  await expect(dialog(page).getByText(credit, { exact: true })).toBeVisible()
   await start(page).click()
+  const stored = page.getByRole('region', { name: 'Bronvermelding' })
+  await expect(stored.getByText(credit, { exact: true })).toBeVisible()
   await expectClips(page)
   // Other tests expect only one project with this name.
   const [newest] = await projectSources(request)
@@ -175,11 +181,96 @@ test('a visit to the settings does not lose the link or the choice', async ({ pa
   expect(await projectSources(request)).toHaveLength(before)
 })
 
-test('shows the credit of a Creative Commons video as it is stored', async ({ page }) => {
-  await lookUp(page, `${SITE}/watch/free`)
-  await dialog(page).getByLabel('De video is Creative Commons').check()
-  const shown = await dialog(page).getByText(/^".*" \| .*CC/).innerText()
+for (const [name, licence] of [
+  ['free', 'CC BY'],
+  ['share-alike', 'CC BY-SA'],
+  ['public-domain', 'CC0'],
+] as const) {
+  test(`shows the credit for ${licence} exactly as it is stored`, async ({ page }) => {
+    await lookUp(page, `${SITE}/watch/${name}`)
+    await dialog(page).getByLabel('De video is Creative Commons').check()
+    const shown = await dialog(page).getByText(new RegExp(`^".*" .* ${licence}$`)).innerText()
+    const rule = dialog(page).getByText('dan moet dat onder dezelfde licentie')
+    await expect(rule).toHaveCount(licence === 'CC BY-SA' ? 1 : 0)
+    await start(page).click()
+    const credit = page.getByRole('region', { name: 'Bronvermelding' })
+    await expect(credit.getByText(shown, { exact: true })).toBeVisible()
+    await expectClips(page)
+  })
+}
+
+test('says that the size is unknown, and asks once the download turns out large', async ({
+  page,
+}) => {
+  await lookUp(page, `${SITE}/watch/unknown-size`)
+  await expect(dialog(page)).toContainText('Lengte onbekend.')
+  await expect(dialog(page)).toContainText('De app vraagt het je opnieuw als de video heel groot')
+  await dialog(page).getByLabel('Het is mijn eigen video').check()
   await start(page).click()
-  await expect(page.getByRole('region', { name: 'Bronvermelding' })).toContainText(shown)
+  await page.getByRole('button', { name: 'Grootte bekijken' }).click()
+  const question = page.getByRole('dialog', { name: 'Grote video ophalen' })
+  await expect(question).toContainText(/Het bestand is ongeveer \d/)
+  await expect(question).not.toContainText('0:00')
+  await question.getByRole('button', { name: 'Toch ophalen' }).click()
   await expectClips(page)
 })
+
+test('cancelling a lookup leaves room for another link at once', async ({ page }) => {
+  await lookUp(page, `${SITE}/watch/slow`)
+  await expect(dialog(page).getByRole('progressbar')).toBeVisible()
+  await dialog(page).getByRole('button', { name: 'Annuleren' }).click()
+  await expect(dialog(page).getByRole('progressbar')).toHaveCount(0)
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect(field(page)).toBeFocused()
+  await field(page).fill(`${SITE}/watch/interview`)
+  await page.keyboard.press('Enter')
+  await expect(dialog(page)).toContainText('Example Studio', { timeout: 8_000 })
+})
+
+test('explains a second lookup, no answer, and a video without sound', async ({
+  page,
+  context,
+}) => {
+  await lookUp(page, `${SITE}/watch/slow`)
+  await expect(dialog(page).getByRole('progressbar')).toBeVisible()
+  const other = await context.newPage()
+  await lookUp(other, `${SITE}/watch/interview`)
+  await expect(other.getByRole('alert')).toContainText('Er wordt al een andere link opgezocht')
+  await expect(other.getByRole('button', { name: 'Bestand kiezen' })).toHaveCount(0)
+  await dialog(page).getByRole('button', { name: 'Annuleren' }).click()
+  await other.close()
+
+  await field(page).fill(`${SITE}/watch/unreachable`)
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('alert')).toContainText('Controleer de link en je internetverbinding')
+  await field(page).fill(`${SITE}/watch/silent`)
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('alert')).toContainText('geen geluid')
+})
+
+test('asks for the right again when the licence changed', async ({ page }) => {
+  await lookUp(page, `${SITE}/watch/license-changed`)
+  await dialog(page).getByLabel('De video is Creative Commons').check()
+  await start(page).click()
+  await expect(page.getByRole('alert')).toContainText('noemt nu een andere licentie')
+  await page.getByRole('button', { name: 'Recht opnieuw kiezen' }).click()
+  const choice = page.getByRole('dialog')
+  await choice.getByLabel('Het is mijn eigen video').check()
+  await choice.getByRole('button', { name: 'Highlights zoeken' }).click()
+  await expectClips(page)
+})
+
+for (const width of [960, 480]) {
+  test(`a title of 300 characters fits in a window of ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 640 })
+    await lookUp(page, `${SITE}/watch/long-title`)
+    await dialog(page).getByLabel('De video is Creative Commons').check()
+    await expect(dialog(page).getByText(/ CC BY$/)).toBeVisible()
+    const tooWide = await dialog(page).evaluate((element) =>
+      [...element.querySelectorAll('*')]
+        .filter((part) => part.getBoundingClientRect().right > element.getBoundingClientRect().right)
+        .map((part) => part.tagName),
+    )
+    expect(tooWide).toEqual([])
+  })
+}
