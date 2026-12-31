@@ -71,11 +71,12 @@ export function Section({
           onClick={toggle}
           className="flex w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-left text-sm outline-offset-[-2px] hover:bg-surface"
         >
-          <span id={`${id}-title`} className="shrink-0 font-semibold">
-            {title}
-          </span>
-          <span className="min-w-0 flex-1 truncate text-right text-xs text-muted">
-            {!open && summary}
+          {/* In a narrow column the summary goes below the title instead of being cut off. */}
+          <span className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-2">
+            <span id={`${id}-title`} className="font-semibold">
+              {title}
+            </span>
+            <span className="max-w-full truncate text-xs text-muted">{!open && summary}</span>
           </span>
           <Icon name={open ? 'fold' : 'unfold'} />
         </button>

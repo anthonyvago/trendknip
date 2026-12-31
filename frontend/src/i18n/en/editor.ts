@@ -25,6 +25,9 @@ const editor: Record<keyof typeof nl, string> = {
     'Your latest changes are not saved yet. They are kept as long as the app is open.',
   'editor.save.retry': 'Save again',
 
+  'editor.loading': 'Loading your clips…',
+  'editor.opening.ends_at_point': 'The clip now ends after the point.',
+  'editor.opening.play_new_end': 'Listen to the new ending',
   'editor.title': 'Title of the clip',
   'editor.preparing': 'Preparing the video for playback…',
   'editor.preview': 'Preview of the clip',
@@ -191,7 +194,7 @@ const editor: Record<keyof typeof nl, string> = {
   'editor.rating.own': 'Your own choice',
   'editor.opening': 'The first 3 seconds',
   'editor.opening.weak': 'Weak',
-  'editor.opening.fine': 'No problems',
+  'editor.opening.fine': 'Fine',
   'editor.opening.heard': 'What you hear then',
   'editor.opening.nothing': 'You do not hear anyone yet.',
   'editor.opening.no_problem': 'The clip starts with speech right away, without a run-up.',

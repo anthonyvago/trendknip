@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
 import type { Clip, TitleCard, TranscriptWord } from '../../api/clips'
 import { Button } from '../../components/ui'
@@ -63,6 +63,14 @@ export function OpeningCheck({
 
   const point = clip.payoff_word
   const missesPoint = point !== null && clip.end_word < point && clip.start_word < point
+  /** The clip the user just let end after its point. */
+  const [ended, setEnded] = useState<string | null>(null)
+  const newEnd = ended === clip.id && clip.end_word === point
+  const listenAgain = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    // The button that was used is gone.
+    if (newEnd) listenAgain.current?.focus()
+  }, [newEnd])
   const pointWord = missesPoint ? undefined : words.find(({ index }) => index === point)
   const voice = voiceAtEnd(placed, timeline, pointWord)
   const shown = clip.title_card.show !== 'never' && clip.title_card.text === clip.opening_text
@@ -109,8 +117,22 @@ export function OpeningCheck({
       {missesPoint && (
         <div className="grid justify-items-start gap-1">
           <p className="text-xs text-muted">{t('editor.opening.misses_point')}</p>
-          <Button className="btn-small" onClick={() => onEnd(point)}>
+          <Button
+            className="btn-small"
+            onClick={() => {
+              onEnd(point)
+              setEnded(clip.id)
+            }}
+          >
             {t('editor.opening.to_point')}
+          </Button>
+        </div>
+      )}
+      {newEnd && (
+        <div role="status" className="grid justify-items-start gap-1">
+          <p className="text-xs text-muted">{t('editor.opening.ends_at_point')}</p>
+          <Button ref={listenAgain} className="btn-small" onClick={() => listen('last')}>
+            <Icon name="play" className="size-4" /> {t('editor.opening.play_new_end')}
           </Button>
         </div>
       )}

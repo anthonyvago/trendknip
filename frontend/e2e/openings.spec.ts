@@ -39,6 +39,41 @@ test('says what is weak about the start, and starts at a better sentence', async
   await expect(opening(page).getByText('De clip stopt voordat de clou komt.')).toBeVisible()
   await opening(page).getByRole('button', { name: 'Eindig na de clou' }).click()
   await expect(opening(page).getByText('De clip stopt voordat de clou komt.')).toHaveCount(0)
+  // The keyboard goes to what is next: listening to it.
+  const listen = opening(page).getByRole('button', { name: 'Nieuwe einde beluisteren' })
+  await expect(listen).toBeFocused()
+  const before = await time(page)
+  await page.keyboard.press('Enter')
+  await expect.poll(() => time(page)).toBeGreaterThan(before + 3)
+  await undo(page)
+  await expect(listen).toHaveCount(0)
+})
+
+test('says that the clips are loading, when that takes a moment', async ({ page }) => {
+  let release = () => {}
+  const held = new Promise<void>((resolve) => (release = resolve))
+  await page.route('**/api/jobs/*/clips', async (route) => {
+    await held
+    await route.continue()
+  })
+  await page.goto('/#/projects')
+  await page.getByRole('link', { name: 'Het schilderij van opa' }).click()
+  await expect(page.getByText('Je clips worden geladen…')).toBeVisible()
+  release()
+  await expect(list(page)).toBeVisible()
+  await expect(page.getByText('Je clips worden geladen…')).toHaveCount(0)
+})
+
+test('never cuts off what a folded section says', async ({ page }) => {
+  await page.setViewportSize({ width: 960, height: 640 })
+  await openProject(page, 'Het schilderij van opa')
+  await expect(opening(page)).toBeVisible()
+  const cut = await page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>('section h2 button span')]
+      .filter((text) => text.scrollWidth > text.clientWidth + 1 && text.clientWidth > 0)
+      .map((text) => text.textContent),
+  )
+  expect(cut).toEqual([])
 })
 
 test('plays only the first and the last seconds', async ({ page }) => {

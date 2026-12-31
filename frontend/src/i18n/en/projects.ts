@@ -12,6 +12,7 @@ const projects: Record<keyof typeof nl, string> = {
   'projects.empty.text':
     'Choose a video or audio file from your computer, or drag it onto this window. The app then finds the highlights.',
 
+  'projects.loading': 'Loading your project…',
   'projects.new': 'Ready to find highlights',
   'projects.queued': 'Waiting for its turn',
   'projects.waiting.download': 'Waiting for its turn to download',

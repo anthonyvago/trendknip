@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import functools
+import time
 from collections.abc import Iterator
 from dataclasses import replace
 from pathlib import Path
@@ -19,6 +20,7 @@ from trendknip.api import rights as rights_api
 from trendknip.db import connection, rights_store, store
 from trendknip.db.models import Clip, Job, Source, new_id
 from trendknip.importers import ImportRequest
+from trendknip.pipeline.transcript import Transcript, Word
 
 VIDEO = "abc-DEF_123"
 
@@ -313,6 +315,29 @@ class TestChooseFile:
         assert code(client.post(f"/api/sources/{before['id']}/file", json={"path": "/x.mp4"})) == (
             "file_present"
         )
+
+    def test_the_sound_is_there_before_the_project_opens(
+        self, client: TestClient, tmp_path: Path
+    ) -> None:
+        source = store.create_source(
+            Source(id=new_id(), type="upload", path="", duration_s=4, file_state="removed")
+        )
+        job = store.create_job(Job(id=new_id(), source_id=source.id, status="done"))
+        store.replace_clips(job.id, [Clip(id=new_id(), job_id=job.id, start_s=0, end_s=4)])
+        folder = paths.job_work_dir(job.id)
+        Transcript(words=[Word("a", 0, 1), Word("b", 3, 4)]).save(folder / "transcript.json")
+        rights_store.save(source.id, rights_store.Rights("own"))
+
+        video = make_video(tmp_path / "a.mp4", duration_s=4)
+        answer = client.post(f"/api/sources/{source.id}/file", json={"path": str(video)})
+
+        assert answer.status_code == 200, answer.text
+        deadline = time.monotonic() + 10
+        # Nobody asked for the pauses.
+        while not (folder / "pauses.json").exists():
+            assert time.monotonic() < deadline
+            time.sleep(0.05)
+        assert (folder / "audio.wav").exists()
 
     def test_refuses_what_is_not_a_video(self, client: TestClient, tmp_path: Path) -> None:
         add_feed_video(VIDEO)

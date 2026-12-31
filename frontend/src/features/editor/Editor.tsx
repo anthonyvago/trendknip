@@ -16,6 +16,7 @@ import {
 import { mediaUrl } from '../../api/client'
 import { useRecordings, type Recording, type VoicePart } from '../../api/voice'
 import type { Job } from '../../api/projects'
+import { Loading } from '../../components/Loading'
 import { Button, ErrorNote, ProgressBar } from '../../components/ui'
 import { useI18n } from '../../i18n'
 import { BrandingSettings } from './branding/BrandingSettings'
@@ -135,6 +136,7 @@ export function Editor({ job }: { job: Job }) {
           <ErrorNote error={loaded.error}>
             <Button onClick={() => void loaded.refetch()}>{t('projects.reload')}</Button>
           </ErrorNote>
+          {loaded.isPending && <Loading text={t('editor.loading')} />}
           {loaded.data?.length === 0 && (
             <div className="mx-auto grid max-w-2xl gap-6">
               <NoMoment job={job} />

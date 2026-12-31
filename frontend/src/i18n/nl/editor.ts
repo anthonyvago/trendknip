@@ -23,6 +23,9 @@ const editor = {
     'Je laatste wijzigingen zijn nog niet opgeslagen. Ze blijven bewaard zolang de app open is.',
   'editor.save.retry': 'Opnieuw opslaan',
 
+  'editor.loading': 'Je clips worden geladen…',
+  'editor.opening.ends_at_point': 'De clip eindigt nu na de clou.',
+  'editor.opening.play_new_end': 'Nieuwe einde beluisteren',
   'editor.title': 'Titel van de clip',
   'editor.preparing': 'De video wordt klaargemaakt om af te spelen…',
   'editor.preview': 'Voorbeeld van de clip',
@@ -189,7 +192,7 @@ const editor = {
   'editor.rating.own': 'Zelf gekozen',
   'editor.opening': 'De eerste 3 seconden',
   'editor.opening.weak': 'Zwak',
-  'editor.opening.fine': 'Geen problemen',
+  'editor.opening.fine': 'In orde',
   'editor.opening.heard': 'Wat je dan hoort',
   'editor.opening.nothing': 'Je hoort dan nog niemand.',
   'editor.opening.no_problem': 'De clip begint meteen met spraak, zonder aanloop.',
