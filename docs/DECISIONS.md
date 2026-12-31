@@ -27,13 +27,19 @@ For your own use you can go on with these decisions. **Before a public release y
 
 ### Examples from YouTube
 
-The owner wants to give a YouTube video as inspiration. Checked at the source on 31 December 2026:
+The owner asked for a field in which a YouTube video of another maker serves as inspiration, and for the app to look it up. **This differs from that wish:** the app does not use the video, its title, or its pictures for a look. Read at the source on 31 December 2026:
 
-- The [Developer Policies](https://developers.google.com/youtube/terms/developer-policies) forbid downloading videos without written approval (III.E.1), using API data "to create new or derived data or metrics" (III.E.4.h), and scraping (III.E.6). Other data may be kept for 30 days at most (III.E.4.d).
-- The [guide to those policies](https://developers.google.com/youtube/terms/developer-policies-guide) says that a thumbnail must not be altered.
-- The [terms of YouTube](https://www.youtube.com/static?template=terms) forbid access "using any automated means (such as robots, botnets or scrapers)" without permission.
+| Source | Exact words |
+|---|---|
+| [Developer Policies](https://developers.google.com/youtube/terms/developer-policies), last updated 6 November 2026, III.E.4.h | "Your API Clients must not (i) replace API Data with similar, independently calculated data, or (ii) access or use API Data to create new or derived data or metrics." |
+| The same, III.E.6 | "You and your API Clients must not, and must not encourage, enable, or require others to, directly or indirectly, scrape YouTube Applications or Google Applications, or obtain scraped YouTube data or content." |
+| The same, III.E.1 | Forbidden is to "download, import, backup, cache, or store copies of YouTube audiovisual content without YouTube's prior written approval" |
+| [Guide to the policies](https://developers.google.com/youtube/terms/developer-policies-guide), last updated 14 September 2026 | "In general, video metadata such as thumbnail and title must be visible to the viewer and unmodified. The video thumbnail must not be altered." |
+| [Terms of YouTube](https://www.youtube.com/static?template=terms) | Not allowed is to "access the Service using any automated means (such as robots, botnets or scrapers) except (a) in the case of public search engines, in accordance with YouTube's robots.txt file; or (b) with YouTube's prior written permission" |
 
-Colours measured from a thumbnail, or a description that an AI makes of it, are new data derived from API data `[inference]`. Reading the public page is an automated means. So the app does neither. It keeps only the address, shows the official player, and asks the user for a screenshot or an own recording. A video that the user fetched with a choice of rights (B1) can be used completely.
+What follows from it `[inference]`: colours measured from a thumbnail, or what an AI says about it, are "new or derived data" made from API data. Reading the public page instead is an automated means. So the app does neither.
+
+What the app does: it keeps only the address, shows the official player, and asks the user for a screenshot or an own recording. A video that the user fetched with a choice of rights (B1) can be used completely. If YouTube gives written permission, this can change.
 
 ## To settle before a public release
 
