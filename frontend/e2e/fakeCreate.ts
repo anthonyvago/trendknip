@@ -100,7 +100,6 @@ export function makeStory(index: number): Story {
       shows: null,
       start_s: null,
       end_s: null,
-    shows: null,
       picture: {
         source: 'drawn',
         ref: `${index}-${scene}`,

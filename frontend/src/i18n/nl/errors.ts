@@ -291,8 +291,6 @@ const errors = {
     'Dit plaatje kan niet worden gelezen. Kies een ander.',
   'error.picture_too_large':
     'Dit plaatje is te groot. Kies er een van hoogstens 40 MB en 50 miljoen beeldpunten.',
-  'error.no_picture':
-    'Hier zit alleen geluid in. Kies een video met beeld.',
   'error.unreadable_text':
     'Deze tekst kan niet worden gelezen. Bewaar hem als gewone tekst en probeer het opnieuw.',
   'error.link_no_preview':
