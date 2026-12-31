@@ -442,6 +442,8 @@ def _letters(word: str) -> str:
 def _number(value: Any) -> int | None:
     if isinstance(value, bool):
         return None
+    if isinstance(value, str) and (match := re.match(r"\s*-?\d{1,9}", value)):
+        value = match.group()  # such as "82/100"
     try:
         return int(float(value))
     except (TypeError, ValueError, OverflowError):

@@ -39,3 +39,15 @@ en eh dit is dus mijn bureau / er staat een lamp en een plantje | << mijn beste 
 
 == nl noisy twee dingen
 Hoort iedereen mij? Mooi. De dia's staan straks online. | << Je plant gaat niet dood omdat je hem vergeet. Hij gaat dood omdat je hem water geeft als je je schuldig voelt. Wortels moeten ademen, en in een natte pot stikken ze. Steek dus eerst je vinger in de aarde. Is het nat, loop dan weg. >> << Waarom staat er in elke supermarkt fruit bij de ingang? Omdat je je daarna braaf voelt. Je hebt een appel in je kar, dus die koekjes heb je verdiend. Winkels hebben dat getest, en met het brood vooraan verkochten ze minder snoep. Begin dus eens achterin, bij de melk. >> | Goed. Zijn er vragen tot nu toe? Nee. Het volgende deel gaat over het gebouw. Dat was klaar in vierennegentig.
+
+== en noisy filler
+We have three rooms upstairs. The first one is mine, the second one is for guests. How are you getting home later? By train, I think. There is one at nine. You can take the bus from here, it stops at the corner. The new number is on the sign. I had two sandwiches today, no, three. Can you pass me that box? Not that one, the other one. Thanks. It is always a bit cold in here in the first hour. We close the last window at ten. / And then the light goes off. My sister has the only key. She comes on Thursday.
+
+== en noisy report
+The third quarter was in line with the plan. Costs were four percent lower than last year. We hired two people in the Berlin office. The website moved to a new server in August. / There were no problems with that. The next meeting is on the ninth. Please send me your numbers before Friday. / The template is the same as last time. We will look at the budget first, and then at the calendar. Any other business? No. Then we are done five minutes early.
+
+== nl noisy filler
+we hebben boven drie kamers / de eerste is van mij en de tweede is voor gasten / hoe ga jij straks naar huis / met de trein denk ik / er gaat er een om negen uur / je kunt ook de bus nemen die stopt op de hoek / ik heb vandaag twee broodjes gegeten nee drie / geef jij die doos even / niet die maar die andere / dank je / het is hier altijd wat fris in het eerste uur / om tien uur gaat het laatste raam dicht / en dan gaat het licht uit / mijn zus heeft de enige sleutel / die komt donderdag
+
+== nl noisy verslag
+Het derde kwartaal liep volgens plan. De kosten waren vier procent lager dan vorig jaar. We hebben twee mensen aangenomen in Utrecht. De website staat sinds augustus op een nieuwe server. / Dat ging zonder problemen. De volgende vergadering is op de negende. Stuur je cijfers graag voor vrijdag. / Het formulier is hetzelfde als de vorige keer. We kijken eerst naar de begroting en dan naar de agenda. Zijn er nog vragen? Nee. Dan zijn we vijf minuten eerder klaar.

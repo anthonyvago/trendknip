@@ -114,7 +114,7 @@ DUTCH = Vocabulary(
     shifts=word_set("goed oké ok verder kortom enfin afijn volgende trouwens"),
     strong=word_set(
         "nooit altijd niemand iedereen geheim fout fouten fouts beste slechtste ergste grootste "
-        "engste duurste belangrijkste enige eerste laatste probleem oplossing waarheid leugen "
+        "engste duurste belangrijkste probleem oplossing waarheid leugen "
         "liegen loog mythe bewijs gevaar gevaarlijk risico gif dood doden dodelijk stierf "
         "overleden sterven ziek ziekte kanker ongeluk ambulance brand brandweer "
         "vuur politie gevangenis ruzie oorlog "
@@ -199,7 +199,7 @@ ENGLISH = Vocabulary(
     shifts=word_set("anyway okay ok next alright right moving"),
     strong=word_set(
         "never always nobody everybody everyone secret secrets mistake mistakes wrong best worst "
-        "worse biggest greatest hardest scariest only first last problem solution truth lie lies "
+        "worse biggest greatest hardest scariest problem solution truth lie lies "
         "lied lying myth proof danger dangerous risk poison dead death die dies died dying kill "
         "killed killing sick illness cancer accident fire firemen ambulance police "
         "prison fight war afraid fear "

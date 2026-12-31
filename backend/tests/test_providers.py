@@ -132,7 +132,9 @@ class TestAnswerValidation:
         raw = json.dumps({"clips": [clip(hook="a b c", start_word_index=7, payoff="x x x")]})
         assert parse_answer(raw, window)[0].start_word_index == 6
 
-    @pytest.mark.parametrize(("given", "score"), [(180, 100), ("75", 75), (-3, 0), ("high", 50)])
+    @pytest.mark.parametrize(
+        ("given", "score"), [(180, 100), ("75", 75), ("82/100", 82), (-3, 0), ("high", 50)]
+    )
     def test_scores_are_repaired(self, given: object, score: int) -> None:
         raw = json.dumps({"clips": [clip(score=given)]})
         assert parse_answer(raw, WINDOW)[0].score == score

@@ -32,24 +32,24 @@ MIN_SCORE = 50
 class Weights:
     """What counts for how much. Found with the sets in docs/MOMENTS.md."""
 
-    base: float = 2.19
+    base: float = 0
     # Of a stretch.
-    begins: float = 19.19
-    ends: float = 25.86
-    opening: float = 10.45
-    landing: float = 6.47
-    peak: float = 36.18
-    average: float = 0.92
-    breaks: float = 24.36
-    length: float = 4.95
-    unfinished: float = 10.27
+    begins: float = 19
+    ends: float = 26
+    opening: float = 12
+    landing: float = 6.5
+    peak: float = 36
+    average: float = 1.5
+    breaks: float = 21
+    length: float = 6.5
+    unfinished: float = 12
     # Of the place between two sentences.
-    pause: float = 4.23
+    pause: float = 3.8
     novelty: float = 0.3
-    shift: float = 0.41
+    shift: float = 0.37
     fade: float = 0.29
-    tie: float = 0.43
-    restart: float = 0.11
+    tie: float = 0.33
+    restart: float = 0.05
 
 
 WEIGHTS = Weights()
@@ -58,6 +58,8 @@ WEIGHTS = Weights()
 NEARBY = 3
 #: The strongest sentences carry a story; the quiet ones in between are allowed.
 PEAK_SENTENCES = 3
+#: Below this, a stretch has nothing to say.
+SOME_CONTENT = 0.1
 #: With fewer sentences, there is no room for a beginning and an end.
 FULL_STORY = 4
 #: Longer than this is not better.
@@ -233,8 +235,12 @@ class _Judge:
         count = last - first + 1
         score = (
             use.base
-            + use.begins * self._separation_after(first - 1)
-            + use.ends * self._separation_after(last)
+            # Talk about nothing can begin and end clearly too, so that needs content.
+            + (
+                use.begins * self._separation_after(first - 1)
+                + use.ends * self._separation_after(last)
+            )
+            * min(1.0, peak / SOME_CONTENT)
             + use.opening * self.openings[first]
             + use.landing * self.landings[last]
             + use.peak * peak
