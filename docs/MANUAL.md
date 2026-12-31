@@ -399,9 +399,21 @@ If you change the clip later, click **Export again**. The old file stays.
 
 Click the button "Export all approved clips" below the list. The number shows how many clips it will export. Clips that you exported before and did not change are skipped. A change is also another logo, text on screen, choice for pauses, or recording of your voice. If one clip fails, the others go on. **Cancel all** stops everything that is not ready yet.
 
+## Posting a clip yourself
+
+You do not need another service for this.
+
+1. Open **Publish**. If Postiz is connected, click **Post yourself** there.
+2. Under **Texts for**, choose where you post the clip.
+3. Click **Show file** and drag the file to the website or app of your channel.
+4. Click **Copy title** and paste it. Do the same with **Copy text and hashtags**. The credit is already in it. Under **View or change the texts** you can write your own, and the app remembers that.
+5. Click **I have posted it** and choose the day. The app only remembers this. The clip then appears under **Calendar**, and a clip on YouTube also with its date under **Results**.
+
+If you change the clip after that, the app says that the clip online is the one from before the change.
+
 ## Posting a clip through Postiz
 
-Postiz is a separate service that posts to your channels, such as YouTube, TikTok, and Instagram. You need an account there. Check the price on the Postiz website first. Without Postiz you can simply save your clips and post them yourself.
+Postiz is a separate service that posts to your channels, such as YouTube, TikTok, and Instagram. You need an account there. Check the price on the Postiz website first. It is optional: you can also [post your clips yourself](#posting-a-clip-yourself).
 
 ### Connecting Postiz, once
 

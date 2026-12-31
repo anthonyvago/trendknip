@@ -230,6 +230,17 @@ The app promises nothing about results. It builds on what YouTube itself says, a
 1. **Choosing without AI leans on a pause around a story.** With a pause of 1.1 seconds it got 19 of 24 written moments right, and without a pause 1 of 24. See [MOMENTS.md](MOMENTS.md#an-independent-measurement).
 2. Other patterns that often go wrong without AI: conversations in questions and answers, long stories that are cut at a quiet turning point, calm stories, jokes whose set-up sounds ordinary, and speech without punctuation.
 
+## Version 0.1.2: posting by hand
+
+**Done**
+
+- Without Postiz, every clip has its file, title, and text with credit and hashtags ready to copy. Your changes are remembered per platform.
+- **I have posted it** puts a clip in the calendar and gives it a date in Results.
+- The app says when a clip changed after it was posted
+- No broken picture in Publish when a video has no thumbnail any more
+
+**Not tested:** copying in the windows of the installed app on macOS and Windows. The library for those windows describes that it works after a click, and there is a second way if it does not.
+
 ## What the owner has to do
 
 **Now**

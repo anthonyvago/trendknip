@@ -29,7 +29,8 @@ The app does not ask for access to your Google or YouTube account. It only uses 
 | Recordings of your own voice, and the text of what you say | To put them in a clip, with captions | Until you delete the project. A recording that no clip uses goes at the next start of the app, once it is a day old. |
 | A copy of your logo | To put it in your clips | Until you remove or replace it |
 | Your choice per video: the right you have, your note, the credit, and what you add yourself | To look up why you were allowed to use the video | Until you delete the project |
-| Posts for Postiz: text, channel, time, status, and what you add yourself to the material of others | Calendar, and preventing duplicate posts | Until you delete the post |
+| Posts, also those you say you posted yourself: text, channel, time, status, and what you add yourself to the material of others | Calendar, and preventing duplicate posts | Until you delete the post |
+| Texts you changed for posting a clip yourself | Copying them again | Until you go back to the suggestion or delete the project |
 | Figures from YouTube Studio that you fill in yourself, and what the clip was like | Comparing your own clips | Until you empty the fields or delete the project |
 | Data from YouTube about videos and channels | Discover | At most 30 days without a refresh, see [below](#data-from-youtube) |
 | Links you paste, with the title, maker, length, and licence | To show what a link leads to, and to make a project of it | A day if you make no project of it. Otherwise the project keeps the title, link, your choice of rights, and the credit until you delete it, and the rest for 30 days at most. Never in a backup. |

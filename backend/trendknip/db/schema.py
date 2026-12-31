@@ -22,6 +22,7 @@ from .. import files, paths
 from .migrations import (
     base,
     branding,
+    by_hand,
     clip_texts,
     clips,
     contribution,
@@ -65,6 +66,7 @@ MIGRATIONS: list[str] = [
     traits.SQL,
     refusals.SQL,
     queue.SQL,
+    by_hand.SQL,
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)

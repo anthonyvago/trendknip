@@ -809,6 +809,13 @@ The app shows other channels as "not supported" `[inference]`. Each has its own 
 10. With several clips the user can choose the order and spread them: one per day, one every two days, or on chosen weekdays, at the same local time. All dates are in view before anything is sent, and each can be changed. Every clip then has its own `scheduled_at`. Optionally the app adds "Part 1 of 3" to the title, or to the first line where there is no title. With more than 30 posts at once the app warns about the hourly limit of 9.1. What Postiz refuses stays in the list, to be sent with **Try again**.
 11. For a clip on YouTube the app explains how to link to the full video with "Related video" in YouTube Studio [43]. The API of Postiz has no field for it `[inference]`.
 
+**Posting without Postiz.** Without Postiz this comes first under **Publish**, and connecting Postiz is optional. With Postiz it is a view of its own, **Post yourself**.
+
+- For every approved clip: show the file, copy the title, and copy the text with the credit and the hashtags. A choice of platform (YouTube, TikTok, Instagram, Facebook, LinkedIn) sets the shape and the limits, as in 9.2. The user can change the texts. The app remembers them per clip and platform, and can go back to its suggestion. If the required credit is gone from the text, the app says so.
+- Copying puts text on the clipboard only after a click. The app never reads the clipboard. If the window lacks the modern way to copy, the app uses the older one, and if that fails too it says so.
+- **I have posted it** stores the platform and the day. The app sends nothing. The clip then appears in the calendar, and a clip on YouTube also with its date in 9.7. The app takes the newest export of that moment as the file that was posted. Saying it again for the same file and platform corrects the day.
+- If a clip looks or sounds different now than in a post that is planned or online, the app says so at the clip and in the calendar.
+
 ### 9.5 Never posting twice
 
 Postiz has no protection against duplicate posts: calling `POST /posts` twice gives two posts [10]. The app takes care of that itself.
@@ -840,7 +847,7 @@ Under **Publish**, **Results**, the user fills in what YouTube Studio shows per 
 
 **Comparison:** per channel, and only between the user's own clips, on seven traits: opening with a question, an opening without a warning of the app, text on screen, the user's own voice, pauses cut out, length, and the score of the app.
 
-**What people saw:** the traits are stored with every export, because a clip can change after publishing. The figures of a post belong to the export that was sent. For a clip uploaded by hand the app takes the latest export before the figures were first filled in. An export of an older version has no traits. If the clip did not change since, the app takes them from the clip. Otherwise only the score is certain, and the rest does not count.
+**What people saw:** the traits are stored with every export, because a clip can change after publishing. The figures of a post belong to the export that was sent. For a clip uploaded by hand the app takes the export of the day the user says they posted it, or else the latest one before the figures were first filled in. An export of an older version has no traits. If the clip did not change since, the app takes them from the clip. Otherwise only the score is certain, and the rest does not count.
 
 A clip does not count for a trait that says nothing about it:
 
@@ -1083,6 +1090,12 @@ CREATE TABLE clip_results (              -- typed in by the user, see 9.7
   traits_json TEXT NOT NULL,          -- what the published export was like, as far as known; copied from exports
   updated_at TEXT NOT NULL,
   PRIMARY KEY (clip_id, channel_id)
+);
+
+CREATE TABLE post_texts (                -- only what the user changed for posting without Postiz, see 9.4
+  clip_id TEXT NOT NULL REFERENCES clips(id) ON DELETE CASCADE,
+  platform TEXT NOT NULL, title TEXT NOT NULL, content TEXT NOT NULL,
+  PRIMARY KEY (clip_id, platform)
 );
 
 CREATE TABLE publications (              -- no references: stays when clip and export are gone

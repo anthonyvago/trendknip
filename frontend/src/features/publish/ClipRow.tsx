@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 
 import { reveal } from '../../api/bridge'
@@ -20,7 +21,9 @@ function ClipFile({ clip, sending }: { clip: ApprovedClip; sending: boolean }) {
   const last = tasks?.at(-1)
   const busy = start.isPending || (last !== undefined && isRendering(last))
   const error = start.error ?? (last?.status === 'failed' ? last.error_code : null)
-  const file = clip.exports.find(({ exists }) => exists)
+  // Newest first. After undoing a change, an older file can be the one that is right.
+  const files = clip.exports.filter(({ exists }) => exists)
+  const file = files.find(({ is_current }) => is_current) ?? files[0]
   const canExport = clip.source?.file_state === 'present'
 
   const show = file && (
@@ -74,6 +77,7 @@ export function ClipRow({
   onToggle,
   problem,
   sending = onToggle !== undefined,
+  children,
 }: {
   clip: ApprovedClip
   checked?: boolean
@@ -81,6 +85,8 @@ export function ClipRow({
   problem?: string
   /** Whether the clip is about to be published, and then exported by itself. */
   sending?: boolean
+  /** What else can be done with the clip, below it. */
+  children?: ReactNode
 }) {
   const { t } = useI18n()
   const details = (
@@ -123,6 +129,7 @@ export function ClipRow({
           </Link>
         </p>
       )}
+      {children}
     </li>
   )
 }

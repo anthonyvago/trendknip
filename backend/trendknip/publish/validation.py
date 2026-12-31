@@ -35,7 +35,7 @@ def _printable(text: str) -> str:
     return text
 
 
-_Text = Annotated[str, Field(max_length=100_000), AfterValidator(_printable)]
+Text = Annotated[str, Field(max_length=100_000), AfterValidator(_printable)]
 Id = Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{1,100}$")]
 _Add = Callable[..., None]
 
@@ -44,8 +44,8 @@ class PublishItem(BaseModel):
     clip_id: Id
     integration_id: Id
     #: The final text, hashtags and attribution included.
-    content: _Text
-    title: _Text = ""
+    content: Text
+    title: Text = ""
     settings: dict[str, Any] = Field(default_factory=dict)
     #: Its own moment, when the clips of one request are spread over days.
     scheduled_at: AwareDatetime | None = None
@@ -56,7 +56,7 @@ class PublishRequest(BaseModel):
     scheduled_at: AwareDatetime | None = None
     confirmed: bool = False
     #: The user's answer to "What do you add yourself?".
-    own_contribution: _Text = ""
+    own_contribution: Text = ""
     items: list[PublishItem] = Field(min_length=1, max_length=200)
     #: The publication this is a changed version of. Then there is one item, for the
     #: same clip and channel.

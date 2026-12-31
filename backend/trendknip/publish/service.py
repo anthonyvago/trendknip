@@ -9,6 +9,7 @@ from datetime import UTC, datetime, timedelta
 from ..db import publish_store, store
 from ..db.models import new_id
 from ..db.publish_store import Publication
+from ..jobs import exports as export_jobs
 from . import exports, matching
 from .client import PostizClient, RemoteChannel, RemotePost
 from .connection import connect
@@ -317,6 +318,21 @@ def calendar(start: str | None, end: str | None) -> list[Publication]:
     for publication in publish_store.list_between(start, end):
         _recover(publication)
     return publish_store.list_between(start, end)
+
+
+def changed_since(publications: list[Publication]) -> set[str]:
+    """Which clips look or sound different now than in the post that is planned or online."""
+    look = export_jobs.Look.now()
+    changed = set()
+    for publication in publications:
+        if publication.status not in ("scheduled", "published"):
+            continue
+        export = store.get_export(publication.export_id)
+        clip = store.get_clip(publication.clip_id)
+        # Exports of the first version do not say what they looked like.
+        if export and clip and export.fingerprint and not exports.is_current(export, clip, look):
+            changed.add(publication.id)
+    return changed
 
 
 def get(publication_id: str) -> Publication:
