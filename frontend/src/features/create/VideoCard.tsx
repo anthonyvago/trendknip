@@ -109,7 +109,7 @@ export function VideoCard({
         {active && (
           <div className="grid max-w-md gap-1.5">
             {large && <Steps video={video} />}
-            <p className="text-[0.8125rem]">{stepText(video)}</p>
+            <p className="text-[0.8125rem]">{creation.status === 'asks' ? t('create.step.asks') : stepText(video)}</p>
             <ProgressBar value={progressOf(video)} label={name} />
           </div>
         )}

@@ -2,6 +2,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { request } from './client'
+import type { Character, Look } from './look'
 import type { Model } from './models'
 
 export type CreateLanguage = 'en' | 'nl'
@@ -24,6 +25,12 @@ export interface CreationOptions {
   /** Sources that may be used, the most wanted first. */
   pictures: string[]
   sound: 'none' | 'soft'
+  /** Null: the app chooses, another one for every video. */
+  look: Look | null
+  /** At most four, the main character first. Empty: the app chooses. */
+  characters: Character[]
+  /** Ids of what the look was made from. */
+  inspirations: string[]
 }
 
 export interface Picture {
@@ -34,6 +41,8 @@ export interface Picture {
   credit: string
   /** By the user, so it stays when the story changes. */
   chosen: boolean
+  /** Made by an AI. */
+  synthetic: boolean
   thumbnail_url: string | null
 }
 
@@ -71,12 +80,14 @@ export interface CreationVideo {
   /** For its turn, because other work is busy. */
   waits: boolean
   error_code: string | null
+  /** The file of the project and the part of this video. */
+  preview: { url: string; start_s: number; end_s: number } | null
+  /** What to answer when YouTube asks about altered or synthetic content. */
+  disclose: boolean
   /** Changed since it was made. */
   outdated: boolean
   story: Story | null
   clip_id: string | null
-  /** The part of the project file with this video. Null until it was finished once. */
-  preview: { url: string; start_s: number; end_s: number } | null
 }
 
 export interface Cost {
@@ -126,6 +137,8 @@ export interface CreateChoices {
     needs_key: boolean
     costs: boolean
     online: boolean
+    /** An AI makes them. */
+    synthetic: boolean
   }[]
 }
 

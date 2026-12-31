@@ -238,6 +238,30 @@ const errors = {
     'Een opname van je stem is weg. Haal die uit de clip of neem hem opnieuw op.',
   'error.voice_words_failed': 'Het lukte niet om op te schrijven wat je zei.',
   'error.voice_stopped': 'Dit stopte omdat de app sloot. Neem het opnieuw op.',
+
+  // Videos from a prompt
+  'error.story_too_alike':
+    'Dit verhaal bleef te veel lijken op een van de andere. Probeer het opnieuw, of schrijf het zelf.',
+  'error.story_unusable':
+    'De AI schreef drie keer iets waar geen video van te maken is. Probeer het opnieuw, of kies een ander model.',
+  'error.story_unsuitable':
+    'Het verhaal was niet geschikt voor een breed publiek. Verander je opdracht een beetje en probeer het opnieuw.',
+  'error.prompt_empty':
+    'Typ eerst wat voor video je wilt.',
+  'error.prompt_unsuitable':
+    'Hier maakt de app geen video van. Kies een onderwerp dat ook voor kinderen geschikt is, zonder echte personen.',
+  'error.writer_missing':
+    'Kies eerst een AI die het verhaal schrijft, of schrijf het zelf.',
+  'error.voice_model_missing':
+    'De stem staat nog niet op je computer. Probeer het opnieuw, dan downloadt de app hem.',
+  'error.voice_failed':
+    'Het voorlezen is mislukt. Probeer het opnieuw, of kies een andere stem.',
+  'error.picture_failed':
+    'Het beeld is niet gelukt. Probeer het opnieuw, of kies een andere bron.',
+  'error.picture_missing':
+    'Dit beeld is er niet meer. Kies een ander.',
+  'error.picture_source_missing':
+    'Deze bron van beeld kan nu niet worden gebruikt. Kijk bij Instellingen, Video’s uit een opdracht.',
 }
 
 export default errors

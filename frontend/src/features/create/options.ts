@@ -22,6 +22,9 @@ export function defaultOptions(
       settings.own_voice || !id ? { kind: 'own' } : { kind: 'computer', id, speed: settings.speed },
     pictures: settings.pictures.length ? settings.pictures : [DRAWN],
     sound: settings.sound,
+    look: null,
+    characters: [],
+    inspirations: [],
   }
 }
 
