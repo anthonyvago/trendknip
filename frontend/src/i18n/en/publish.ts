@@ -321,6 +321,89 @@ const publish = {
   'publish.error.internal':
     'Something went wrong in the app before the post was sent. Nothing has been published.',
   'publish.error.validation_failed': 'This post cannot be sent again like this.',
+
+  'publish.view.results': 'Results',
+  'publish.texts.titles': 'Or choose another title:',
+  'publish.plan.dates': 'When',
+  'publish.plan.no_date': 'No valid moment yet',
+  'publish.plan.many':
+    'Postiz only takes a limited number of posts per hour. What does not fit, you send later with Try again.',
+  'publish.spread.title': 'Order and spreading',
+  'publish.spread.help': 'Put the clips in order and choose how far apart they go online.',
+  'publish.spread.how': 'Spread',
+  'publish.spread.same': 'All at the same moment',
+  'publish.spread.day': 'One per day, same time',
+  'publish.spread.two_days': 'One every two days, same time',
+  'publish.spread.weekdays': 'One per chosen weekday, same time',
+  'publish.spread.days': 'On these days',
+  'publish.spread.first':
+    'Choose the date and time of the first clip under Schedule. The other dates follow from it.',
+  'publish.spread.only_schedule': 'Choose Schedule to spread the clips over days.',
+  'publish.spread.day_of': 'Date of {title}',
+  'publish.spread.time_of': 'Time of {title}',
+  'publish.spread.up': 'Earlier: {title}',
+  'publish.spread.down': 'Later: {title}',
+  'publish.series.toggle': 'This is a series',
+  'publish.series.help':
+    'Puts the number of the part after the title, or after the first line where there is no title.',
+  'publish.series.default': 'Part {part} of {total}',
+  'publish.series.text': 'Text for the part',
+  'publish.series.text.help': 'On the first clip: {example}',
+  'publish.related.title': 'Send viewers to your full video',
+  'publish.related.text':
+    'Is this clip from a video on your own channel? Open the Short in YouTube Studio under Content and choose your full video under Related video. Viewers then see a link in the Short. You need the advanced features of YouTube for this.',
+  'publish.figures.clip': 'Clip',
+  'publish.figures.views': 'Views',
+  'publish.figures.engaged_views': 'Engaged views',
+  'publish.figures.viewed_percent': '% viewed',
+  'publish.figures.average_percent': 'Average % viewed',
+  'publish.figures.by_hand': 'Uploaded yourself',
+  'publish.figures.next': 'Fill in the next one without figures',
+  'publish.figures.saved': 'Saved',
+  'publish.figures.wrong': 'This does not look like a valid number: {names}',
+  'publish.figures.where': 'Where do I find these figures?',
+  'publish.figures.where.1':
+    'Open YouTube Studio and choose Content, tab Shorts. Click the Short and choose Analytics.',
+  'publish.figures.where.2':
+    'Views is at the top. Engaged views only counts people who kept watching.',
+  'publish.figures.where.3':
+    'Look for the part about choosing to view. Take the percentage viewed, not the percentage swiped away. YouTube sometimes calls this "stayed to watch".',
+  'publish.figures.where.4':
+    'Under engagement you find the average percentage viewed. It can be over 100% when people play the Short more than once.',
+  'publish.figures.studio': 'Open YouTube Studio',
+  'publish.figures.local':
+    'Fill in what you know, the rest can stay empty. Enter takes you to the next clip. These figures stay on your computer.',
+  'publish.figures.none': 'No clips to keep track of yet',
+  'publish.figures.none.text':
+    'Clips that you exported, or published on YouTube through Postiz, appear here.',
+  'publish.learn.title': 'What your own clips show',
+  'publish.learn.wait':
+    'Too little to say anything yet. The app compares from {enough} clips with figures. There are {filled} now.',
+  'publish.learn.caution':
+    'This only compares your own clips on this channel. It does not say what causes a difference, and with so few clips chance can give a difference too. A percentage here is the middle value of a group.',
+  'publish.learn.too_few': 'Too little to say. There are too few clips of one of the two kinds.',
+  'publish.learn.unclear': 'No clear difference ({first}% and {second}%).',
+  'publish.learn.viewed_percent':
+    '{group} were viewed instead of swiped away more often: {better}% against {worse}%.',
+  'publish.learn.average_percent': '{group} were watched further: {better}% against {worse}%.',
+  'publish.learn.question': 'Opening with a question',
+  'publish.learn.question.first': 'Clips that open with a question',
+  'publish.learn.question.second': 'Clips that do not open with a question',
+  'publish.learn.opening': 'Strong opening according to the app',
+  'publish.learn.opening.first': 'Clips without a warning about the opening',
+  'publish.learn.opening.second': 'Clips with a warning about the opening',
+  'publish.learn.text': 'Text on screen at the start',
+  'publish.learn.text.first': 'Clips with text on screen',
+  'publish.learn.text.second': 'Clips without text on screen',
+  'publish.learn.pauses': 'Pauses removed',
+  'publish.learn.pauses.first': 'Clips without pauses',
+  'publish.learn.pauses.second': 'Clips with pauses',
+  'publish.learn.length': 'Length',
+  'publish.learn.length.first': 'Clips shorter than {split} seconds',
+  'publish.learn.length.second': 'Clips of {split} seconds or longer',
+  'publish.learn.score': 'Score of the app',
+  'publish.learn.score.first': 'Clips with a score below {split}',
+  'publish.learn.score.second': 'Clips with a score of {split} or higher',
 }
 
 export default publish

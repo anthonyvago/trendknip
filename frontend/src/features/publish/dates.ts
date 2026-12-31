@@ -72,6 +72,16 @@ export const formatMoment = (moment: Date, language: Language) =>
     timeZoneName: 'short',
   })
 
+/** "za 2 jan 18:05", for a list. */
+export const formatShort = (moment: Date, language: Language) =>
+  moment.toLocaleString(language, {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+
 export const formatTime = (moment: Date, language: Language) =>
   moment.toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit' })
 

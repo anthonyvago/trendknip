@@ -19,7 +19,12 @@ from trendknip.publish.learning import chance_of, compare
 from trendknip.publish.sender import sender
 
 PLAIN = Traits(
-    opens_with_question=False, duration_s=30, without_pauses=False, text_on_screen=False, score=50
+    opens_with_question=False,
+    opens_well=True,
+    duration_s=30,
+    without_pauses=False,
+    text_on_screen=False,
+    score=50,
 )
 
 

@@ -22,6 +22,7 @@ For your own use you can go on with these decisions. **Before a public release y
 |---|---|---|
 | An own app on a small base, instead of using or forking AutoClip Desktop | 30 December 2026 | Clear and fully adaptable. See [chapter 1.1](../SPECIFICATION.md#11-existing-alternatives). |
 | The code is under the MIT licence | 30 December 2026 | This was the proposal in the README. The code taken from others is MIT too. |
+| Figures from YouTube Studio are typed in by hand | 31 December 2026 | The useful percentages need a login with Google, and the rules of YouTube forbid new figures made from API data. See [chapter 9.7](../SPECIFICATION.md#97-learning-from-results). |
 
 ## To settle before a public release
 

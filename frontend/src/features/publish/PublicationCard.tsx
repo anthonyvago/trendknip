@@ -394,6 +394,14 @@ export function PublicationCard({
       {found && !isUnknown(publication) && <p role="status">{t('publish.unknown.found')}</p>}
       <Explanation publication={publication} />
       <Content publication={publication} />
+      {publication.provider === 'youtube' && ['scheduled', 'published'].includes(status) && (
+        <details>
+          <summary className="w-fit cursor-pointer text-xs text-muted">
+            {t('publish.related.title')}
+          </summary>
+          <p className="mt-1 text-xs">{t('publish.related.text')}</p>
+        </details>
+      )}
       {isOnItsWay(publication) && <CheckNow publication={publication} />}
       {isUnknown(publication) && (
         <UnknownOutcome

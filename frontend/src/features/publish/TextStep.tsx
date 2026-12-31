@@ -60,6 +60,7 @@ function TextFields({
   text,
   onChange,
   titleFor,
+  titles,
   suggestions,
   contentError,
   titleError,
@@ -68,12 +69,15 @@ function TextFields({
   onChange: (text: PostText) => void
   /** Channels that show a title, or null when none does. */
   titleFor: string | null
+  /** Other titles to choose from. */
+  titles: string[]
   suggestions: string[]
   contentError?: string
   titleError?: string
 }) {
   const { t } = useI18n()
   const used = parseHashtags(text.hashtags).map((tag) => tag.toLowerCase())
+  const otherTitles = titles.filter((title) => title !== text.title.trim())
   const unused = suggestions.filter((tag) => !used.includes(tag.toLowerCase()))
 
   return (
@@ -93,6 +97,21 @@ function TextFields({
             />
           )}
         </CheckedField>
+      )}
+      {titleFor !== null && otherTitles.length > 0 && (
+        <div className="-mt-2 grid justify-items-start gap-1 text-sm">
+          <p className="text-xs text-muted">{t('publish.texts.titles')}</p>
+          {otherTitles.map((title) => (
+            <button
+              key={title}
+              type="button"
+              className="cursor-pointer text-left break-words underline decoration-muted underline-offset-4 hover:decoration-text"
+              onClick={() => onChange({ ...text, title })}
+            >
+              {title}
+            </button>
+          ))}
+        </div>
       )}
       <CheckedField label={t('publish.texts.content')} error={contentError}>
         {(control) => (
@@ -218,6 +237,7 @@ function ChannelText({
             text={text}
             onChange={save}
             titleFor={channel.title_limit === null ? null : ''}
+            titles={[...new Set([clip.title, ...clip.titles])]}
             suggestions={suggestions}
             contentError={errorFor('content')}
             titleError={errorFor('title')}
@@ -237,9 +257,10 @@ function ChannelText({
         <summary className="w-fit cursor-pointer text-xs text-muted hover:text-text">
           {t('publish.texts.preview')}
         </summary>
-        <p className="mt-2 rounded-tk bg-bg px-3 py-2 break-words whitespace-pre-wrap">
-          {content || t('publish.texts.empty')}
-        </p>
+        <div className="mt-2 grid gap-2 rounded-tk bg-bg px-3 py-2 break-words whitespace-pre-wrap">
+          {channel.title_limit !== null && <p className="font-medium">{post.title}</p>}
+          <p>{content || t('publish.texts.empty')}</p>
+        </div>
       </details>
     </li>
   )
@@ -322,6 +343,7 @@ export function ClipTexts({
               titleFor={
                 titled.length ? titled.map(({ channel }) => channel.name).join(', ') : null
               }
+              titles={[...new Set([clip.title, ...clip.titles])]}
               suggestions={suggestedHashtags(suggestion)}
               contentError={sharedError('content')}
               titleError={sharedError('title')}

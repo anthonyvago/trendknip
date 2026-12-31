@@ -668,7 +668,7 @@ The app shows other channels as "not supported" `[inference]`. Each has its own 
 ### 9.4 Flow
 
 1. The user chooses one or more approved clips.
-2. The app suggests a title, text and hashtags, adjustable per channel.
+2. The app suggests a title, text and hashtags, adjustable per channel. They come from the texts of the clip (title, description, at most 3 hashtags). The user can also take one of the other suggested titles. Where a platform has no title, the title opens the text. A clip without hashtags gets none, and the app never adds `#Shorts`: YouTube decides by shape (square or vertical) and length (at most 3 minutes) what a Short is [41][42], and its documentation does not ask for the hashtag.
 3. The user chooses **Draft** (default), **Schedule** or **Post now**. "Post now" needs an extra confirmation.
 4. The app checks character limits, rights and credit before uploading. The credit that was stored with the rights choice must be in the text literally. The app stores it without `<` and `>`, because YouTube refuses those. An Instagram story and TikTok with `UPLOAD` do not show the text and are therefore not possible in that case. Scheduling is possible up to a year ahead.
 5. If one channel fails, the others stay in place. Trying again does not create duplicate posts.
@@ -676,6 +676,8 @@ The app shows other channels as "not supported" `[inference]`. Each has its own 
 7. A draft, a scheduled post and a failed post can be edited, with the text, settings and date as they were. The public API of Postiz has no documented call to change a post. The app therefore deletes the old post and creates a new one, see 9.5. The clip and the channel stay the same.
 8. A draft is finished in Postiz. The app links to the calendar of Postiz (`/launches` [10]), because there is no address for the editor of one post. If the user schedules the draft there, the app takes over the moment.
 9. After "Post now" the app only says that Postiz accepted the post. For 5 minutes it asks Postiz every 10 seconds whether the post is online.
+10. With several clips the user can choose the order and spread them: one per day, one every two days, or on chosen weekdays, at the same local time. All dates are in view before anything is sent, and each can be changed. Every clip then has its own `scheduled_at`. Optionally the app adds "Part 1 of 3" to the title, or to the first line where there is no title. With more than 30 posts at once the app warns about the hourly limit of 9.1. What Postiz refuses stays in the list, to be sent with **Try again**.
+11. For a clip on YouTube the app explains how to link to the full video with "Related video" in YouTube Studio [43]. The API of Postiz has no field for it `[inference]`.
 
 ### 9.5 Never posting twice
 
@@ -699,6 +701,18 @@ Postiz has no protection against duplicate posts: calling `POST /posts` twice gi
 ### 9.6 A slow or odd server
 
 A call takes at most 30 seconds in total, or 60 when creating a post. Uploading may take longer, depending on the size. An answer larger than 16 MB is cut off. Calls to Postiz have their own threads, so that the rest of the app keeps working `[inference]`.
+
+### 9.7 Learning from results
+
+Under **Publish**, **Results**, the user fills in what YouTube Studio shows per clip: views, engaged views, the percentage that viewed instead of swiping away, and the average percentage viewed. The list has clips that are online on YouTube through Postiz, and exported clips that the user may have uploaded themselves. The figures stay on this computer and go away with the project.
+
+**Why by hand:** the percentages are not in the public data of the YouTube Data API. They need the YouTube Analytics API and a login with Google `[inference]`. The public views and likes could be fetched with the user's key, but API data may not be used "to create new or derived data or metrics" (III.E.4.h) and must be refreshed or deleted within 30 days [6]. Comparing them with a score of our own is what that rule forbids `[inference]`. So nothing is fetched.
+
+**Comparison:** per channel, and only between the user's own clips, on six traits: opening with a question, an opening without a warning of the app, text on screen, pauses removed, length, and the score of the app. The app stores the traits when the figures are first filled in, because a clip can change later.
+
+- Fewer than 10 clips with the figure, or fewer than 4 in one of the two groups: "too little to say".
+- The groups are compared by rank (Mann-Whitney U test), so one clip that did very well does not decide. The app only calls a difference clear if chance gives one like it in at most 2 of 100 cases.
+- The app always says that this does not show a cause. It never predicts how a clip will do.
 
 ---
 
@@ -906,6 +920,15 @@ CREATE TABLE quota_usage (
   used INTEGER NOT NULL DEFAULT 0,
   manual INTEGER NOT NULL DEFAULT 0,  -- part of used that the user asked for
   PRIMARY KEY (day_pacific, bucket)
+);
+
+CREATE TABLE clip_results (              -- typed in by the user, see 9.7
+  clip_id TEXT NOT NULL REFERENCES clips(id) ON DELETE CASCADE,
+  channel_id TEXT NOT NULL,           -- channel in Postiz, empty for a clip uploaded by hand
+  views INTEGER, engaged_views INTEGER, viewed_percent REAL, average_percent REAL,
+  traits_json TEXT NOT NULL,          -- the clip as it was when the figures were first filled in
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY (clip_id, channel_id)
 );
 
 CREATE TABLE publications (              -- no references: stays when clip and export are gone
@@ -1150,3 +1173,6 @@ Consulted on 30 December 2026, unless stated otherwise. A few pages came from an
 38. Microsoft Support: [Smart App Control, frequently asked questions](https://support.microsoft.com/en-us/windows/smart-app-control-frequently-asked-questions-285ea03d-fa88-4d56-882e-6698afdb7003)
 39. Microsoft: [permissions for the local network in WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/release-notes/sdk/1-0-4392-prerelease) and the [announcement](https://github.com/MicrosoftEdge/WebView2Announcements/issues/126)
 40. Google: [Universal Video Ad Safe Zones](https://services.google.com/fh/files/helpcenter/ytadsafezones.pdf), consulted on 31 December 2026
+41. YouTube Help: [upload Shorts](https://support.google.com/youtube/answer/12779649?hl=en), consulted on 31 December 2026
+42. YouTube Help: [three-minute Shorts](https://support.google.com/youtube/answer/15424877?hl=en), consulted on 31 December 2026
+43. YouTube Help: [add a related video to a Short](https://support.google.com/youtube/answer/14075157?hl=en), consulted on 31 December 2026

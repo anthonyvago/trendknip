@@ -280,7 +280,8 @@ interface Publication { id: string; export_id: string; clip_id: string; clip_tit
   remote_url: string | null; created_at: string }
 interface PublishItem { clip_id: string; integration_id: string
   content: string                  // the final text, hashtags and attribution included
-  title?: string; settings?: Record<string, string | boolean> }
+  title?: string; settings?: Record<string, string | boolean>
+  scheduled_at?: string }          // its own moment, instead of that of the request
 ```
 
 | Route | Purpose |
@@ -322,7 +323,27 @@ Required settings, for drafts too. The backend adds `__type` and the title:
 | `tiktok`, `tiktok-business` | `privacy_level`: `PUBLIC_TO_EVERYONE`, `MUTUAL_FOLLOW_FRIENDS`, `FOLLOWER_OF_CREATOR`, `SELF_ONLY`; `duet`, `stitch`, `comment`, `brand_content_toggle`, `brand_organic_toggle`: boolean; `content_posting_method`: `DIRECT_POST`, `UPLOAD` (to the inbox of the TikTok app, without the text) |
 | `facebook`, `linkedin`, `linkedin-page` | none |
 
+A problem with `scheduled_at` has the index of the item when that item has its own moment.
+
 Error codes of a failed publication: `unknown_outcome` (the post may exist or be online; `error` can be empty), `interrupted` (the app closed before it was sent), `rate_limited`, `plan_limit`, `postiz_refused`, `platform_failed`, `remote_missing` (deleted in Postiz), `export_changed`, `not_exported`, those of an export task, `file_too_large`, `date_in_past`, `internal`, and the connection codes above. A post with mode `now` stays `scheduled` until a refresh sees that the platform published it. A draft that the user plans in Postiz becomes `scheduled`, with that moment.
+
+## Results
+
+```ts
+interface Figures { views: number | null; engaged_views: number | null   // as YouTube Studio shows them, typed in by the user
+  viewed_percent: number | null; average_percent: number | null }        // 0..100, 0..1000
+interface ResultRow { clip_id: string; channel_id: string   // '' for a clip uploaded without Postiz
+  clip_title: string; source_title: string; published_at: string | null; remote_url: string | null; figures: Figures | null }
+interface Comparison { subject: 'question' | 'opening' | 'text' | 'pauses' | 'length' | 'score'
+  metric: 'viewed_percent' | 'average_percent'; verdict: 'too_few' | 'unclear' | 'first' | 'second'
+  first_count: number; second_count: number               // first: has the trait, or the lower half
+  first_median: number | null; second_median: number | null; split: number | null }
+```
+
+| Route | Purpose |
+|---|---|
+| `GET /results` → `{enough, channels: {channel_id, channel_name, rows: ResultRow[], comparisons: Comparison[]}[]}` | YouTube clips that are online, and exported clips. `enough`: clips needed for a comparison |
+| `PUT /results` `{clip_id, channel_id, figures}` → `204` | Replaces all figures of the clip. Only empty ones: forgotten. `404 not_found`, `422 invalid_request` |
 
 ## Customise (phase 6)
 

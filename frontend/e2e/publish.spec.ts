@@ -116,7 +116,7 @@ test('prepares a draft for two channels, one with its own text', async ({ page }
 
   const shared = page.getByLabel('Tekst', { exact: true }).first()
   await expect(shared).toHaveValue('Bouw je eigen werkbank.')
-  await expect(page.getByLabel('Hashtags').first()).toHaveValue('#werkbank')
+  await expect(page.getByLabel('Hashtags').first()).toHaveValue('#werkplaats')
   await page.getByLabel('Hashtags').first().fill('hout <b>werkbank')
 
   await page.getByRole('button', { name: 'Aanpassen: tekst voor mijntiktok' }).click()
@@ -704,6 +704,7 @@ test('keeps the export button in view next to a long title', async ({ page }) =>
     await page.setViewportSize({ width, height: 820 })
     await open(page, clip)
     const button = page.getByRole('button', { name: /^Clip exporteren/ })
+    await expect(button).toBeVisible()
     const [inside, list] = [
       (await button.boundingBox())!,
       (await page.getByRole('listitem').filter({ has: button }).boundingBox())!,
@@ -759,4 +760,69 @@ test('keeps the keyboard focus where the user continues', async ({ page }) => {
   await page.getByRole('button', { name: 'Nieuw bericht klaarzetten' }).focus()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('heading', { name: 'Clips', exact: true })).toBeFocused()
+})
+
+test('spreads a series over days, with the dates in view and changeable', async ({ page }) => {
+  await open(page, 'publish-bench,publish-sand,publish-wood', 'Mijn kanaal', 'Mijn bedrijf')
+  await page.getByLabel('Wat voeg je zelf toe?').fill('Mijn uitleg.')
+  await schedule(page, dateIn(2), '18:05')
+  const step = page.getByRole('main').locator('section', { hasText: 'Volgorde en spreiding' }).last()
+  await step.getByLabel('Spreiden').selectOption('Eén per dag, zelfde tijd')
+  await step.getByLabel('Dit is een serie').check()
+  await step.getByRole('button', { name: 'Eerder: Schuren zonder stof' }).click()
+  await expect(step.getByLabel('Datum van Schuren zonder stof')).toHaveValue(dateIn(2))
+  await expect(step.getByLabel('Datum van Zo werkt een goede werkbank')).toHaveValue(dateIn(3))
+  await step.getByLabel('Datum van Welk hout kies je?').fill(dateIn(-1))
+  await expect(step).toContainText('Dit moment is al voorbij.')
+  await step.getByLabel('Datum van Welk hout kies je?').fill(dateIn(9))
+  await expect(plan(page).getByRole('listitem').filter({ hasText: '18:05' })).toHaveCount(3)
+  expect((await inPostiz(page)).posts).toEqual([])
+
+  await page.getByRole('button', { name: '6 berichten inplannen' }).click()
+  await expect(page.getByText('Alles staat klaar in Postiz.')).toBeVisible({ timeout: 60_000 })
+  const { posts } = await inPostiz(page)
+  const local = (date: string) => new Date(date).toLocaleString('sv-SE', { timeZone: ZONE })
+  expect(posts.map(({ date }) => local(date))).toEqual(
+    [2, 2, 3, 3, 9, 9].map((days) => `${dateIn(days)} 18:05:00`),
+  )
+  expect((JSON.parse(posts[2]!.settings) as { title: string }).title).toBe(
+    'Zo werkt een goede werkbank (Deel 2 van 3)',
+  )
+  // LinkedIn has no title, so the first line has the part.
+  expect(posts[3]!.text.split('\n')[0]).toMatch(/\(Deel 2 van 3\)$/)
+  expect(posts[2]!.text).not.toContain('Deel')
+})
+
+test('offers the titles of the clip', async ({ page }) => {
+  await open(page, 'publish-bench', 'Mijn kanaal')
+  await page.getByRole('button', { name: 'Dit wist je nog niet' }).click()
+  await expect(page.getByLabel('Titel')).toHaveValue('Dit wist je nog niet')
+  await expect(page.getByRole('button', { name: 'Zo werkt een goede werkbank', exact: true })).toBeVisible()
+})
+
+test('keeps figures from YouTube Studio, and compares only when there are enough', async ({
+  page,
+}) => {
+  await api(page, 'POST', '/test/publish/many', { clips: 10 })
+  await page.goto('/#/publish?view=results')
+  const learned = page.getByRole('region', { name: 'Wat je eigen clips laten zien' })
+  await expect(learned).toContainText('Nu zijn het er 0.')
+
+  const viewed = (number: number) =>
+    page.getByLabel(`% bekeken: Tip ${number} voor je werkplaats`, { exact: true })
+  await viewed(1).fill('veel')
+  await page.keyboard.press('Enter')
+  await expect(viewed(2)).toBeFocused()
+  await expect(viewed(1)).toHaveAttribute('aria-invalid', 'true')
+  await viewed(1).fill('61,5%')
+  await page.keyboard.press('Enter')
+  for (let number = 2; number <= 10; number++) {
+    await page.keyboard.type(String(60 + number))
+    await page.keyboard.press('Enter')
+  }
+  await expect(learned).toContainText('Te weinig om iets te zeggen.')
+  await expect(learned).toContainText('Dit vergelijkt alleen je eigen clips')
+  await page.reload()
+  await expect(viewed(1)).toHaveValue('61,5')
+  await expect(viewed(10)).toHaveValue('70')
 })

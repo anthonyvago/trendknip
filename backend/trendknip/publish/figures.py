@@ -7,8 +7,7 @@ from dataclasses import dataclass
 from ..db import publish_store, results_store, store
 from ..db.models import Clip
 from ..db.results_store import Figures, Traits
-from ..pipeline import editing, pauses
-from ..pipeline.transcript import Transcript
+from ..pipeline import editing, openings, pauses
 from .errors import PublishError
 from .learning import Comparison, compare
 
@@ -100,19 +99,12 @@ def save(clip_id: str, channel_id: str, figures: Figures) -> None:
 
 def traits_of(clip: Clip) -> Traits:
     edit = editing.edit_for(clip, store.get_job(clip.job_id))
+    opening = openings.of_clip(clip)
     return Traits(
-        opens_with_question=_opens_with_question(clip),
+        opens_with_question=opening.text.rstrip().rstrip("\"')\u201d\u2019").endswith("?"),
+        opens_well=not opening.warnings,
         duration_s=round(pauses.timeline_of(clip, edit).duration_s, 1),
         without_pauses=edit.pauses != "keep",
         text_on_screen=edit.title_card.show != "never",
         score=clip.score,
     )
-
-
-def _opens_with_question(clip: Clip) -> bool:
-    file = editing.transcript_file(clip.job_id)
-    if not file.is_file():
-        return clip.hook.rstrip().endswith("?")
-    words = Transcript.load(file).words[clip.start_word : clip.end_word + 1]
-    end = next((word for word in words if word.ends_sentence), None)
-    return end is not None and end.text.strip().rstrip("\"')\u201d\u2019").endswith("?")

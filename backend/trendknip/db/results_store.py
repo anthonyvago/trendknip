@@ -25,6 +25,8 @@ class Traits:
     """What could make a difference, and can be chosen in the app."""
 
     opens_with_question: bool
+    #: Without filler, silence, or anything else the app warns about.
+    opens_well: bool
     duration_s: float
     without_pauses: bool
     text_on_screen: bool

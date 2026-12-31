@@ -21,7 +21,7 @@ from ..db.results_store import Result
 ENOUGH = 10
 #: The smallest group that is worth comparing.
 SMALLEST_GROUP = 4
-#: How often chance alone may give a difference like this. Strict, because five traits are
+#: How often chance alone may give a difference like this. Strict, because six traits are
 #: compared at a time.
 CHANCE = 0.02
 
@@ -47,6 +47,7 @@ class Comparison:
 #: The trait as yes or no. The first group has it.
 _YES_NO: list[tuple[str, Metric, Callable[[Result], bool]]] = [
     ("question", "viewed_percent", lambda r: r.traits.opens_with_question),
+    ("opening", "viewed_percent", lambda r: r.traits.opens_well),
     ("text", "viewed_percent", lambda r: r.traits.text_on_screen),
     ("pauses", "average_percent", lambda r: r.traits.without_pauses),
 ]

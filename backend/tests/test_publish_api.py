@@ -16,10 +16,8 @@ from helpers import make_client
 from publish_fixtures import LINKEDIN, YOUTUBE, add_export, later, make_clip, request, rights
 
 from trendknip import app as app_module
-from trendknip import config, db, paths
+from trendknip import config, db
 from trendknip.db import publish_store, rights_store, store
-from trendknip.db.models import Transcript as TranscriptRow
-from trendknip.pipeline.transcript import Transcript, Word
 from trendknip.publish import client as postiz_client
 from trendknip.publish.sender import sender
 from trendknip.security import Security
@@ -80,19 +78,17 @@ def test_channels_without_a_key(client: TestClient) -> None:
 def test_suggest(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     by = "Bron: Kanaal, CC BY"
     monkeypatch.setattr(rights_store, "get", lambda _: rights("creative_commons", by))
-    clip = make_clip(title="Vertrouwen", hook="Kijk hier", start_word=1, end_word=2)
-    file = paths.job_work_dir(clip.job_id) / "transcript.json"
-    words = [Word(text, i, i + 1) for i, text in enumerate(["Buiten", "Klanten", "klanten"])]
-    Transcript(words=words, language="nl").save(Path(file))
-    store.upsert_transcript(TranscriptRow(job_id=clip.job_id, json_path=str(file), language="nl"))
-
+    clip = make_clip(
+        title="Vertrouwen",
+        description="Kijk hier",
+        hashtags=["klanten"],
+    )
     payload = {"clip_id": clip.id, "provider": "youtube"}
-    found = client.post("/api/publish/suggest", json=payload).json()
 
-    assert found == {
+    assert client.post("/api/publish/suggest", json=payload).json() == {
         "title": "Vertrouwen",
         "content": f"Kijk hier\n\n{by}",
-        "hashtags": ["#vertrouwen", "#klanten"],
+        "hashtags": ["#klanten"],
         "attribution": by,
     }
     payload["provider"] = "threads"

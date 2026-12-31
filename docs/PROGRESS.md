@@ -173,6 +173,17 @@ Branch `claude/all-features`. It brings together the branches for removing pause
 
 **Not tested:** a real Mac. GitHub only has a virtual graphics chip, on which the chip was slower.
 
+## After version 0.1: better posts, and learning from results
+
+**Done**
+
+- Texts for a post come from the clip: title, description, and at most 3 hashtags. The other suggested titles are one click away. No `#Shorts`, because the documentation of YouTube does not ask for it.
+- Spreading several clips over days, with changeable dates, an order, and optionally "Part 1 of 3"
+- An explanation of "Related video" in YouTube Studio
+- Results: figures from YouTube Studio, typed in by hand, and an honest comparison of the user's own clips from 10 clips on
+
+**Not tested:** a real Postiz account, and whether the explanation matches the current screens of YouTube Studio. macOS and Windows were not tested either.
+
 ## What the owner has to do
 
 **Now**
@@ -187,6 +198,7 @@ Branch `claude/all-features`. It brings together the branches for removing pause
   - set your logo, export all approved clips of a project, and look at one on your phone
   - make a YouTube key, watch for a few days whether the feed updates itself, and try the player
   - fetch a YouTube video of your own, or use **Choose file** if YouTube refuses
+  - fill in the figures of a few Shorts under **Results**, and check whether YouTube Studio looks as described
   - connect a Postiz account, send a draft, and then post something only you can see. Check the price of Postiz first.
   - make an own theme and caption style, and see whether the colour picker opens
 - [ ] Have someone without technical knowledge follow the manual

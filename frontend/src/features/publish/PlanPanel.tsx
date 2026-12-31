@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react'
 
-import type { Mode, Problem } from '../../api/publish'
+import type { ApprovedClip, Mode, Problem } from '../../api/publish'
 import { Button, Card, Dialog, TextInput } from '../../components/ui'
 import { useI18n } from '../../i18n'
-import { dayKey, formatMoment, timeZoneName, toMoment } from './dates'
+import { dayKey, formatMoment, formatShort, timeZoneName, toMoment } from './dates'
 import {
   audienceKey,
   platformName,
@@ -14,6 +14,10 @@ import {
 } from './draft'
 import { CheckedField } from './parts'
 import { useProblemText } from './problems'
+import { isSpread, momentsOf } from './spread'
+
+/** An own Postiz server can take this few new posts per hour (SPECIFICATION.md, 9.1). */
+const POSTS_PER_HOUR = 30
 
 const MODES: Mode[] = ['draft', 'schedule', 'now']
 
@@ -132,6 +136,7 @@ export function PlanPanel({
   draft,
   update,
   posts,
+  clips,
   problems,
   attempted,
   busy,
@@ -142,6 +147,7 @@ export function PlanPanel({
   draft: Draft
   update: UpdateDraft
   posts: Post[]
+  clips: ApprovedClip[]
   problems: Problem[]
   /** Problems are only counted after the user tried to continue. */
   attempted: boolean
@@ -154,6 +160,7 @@ export function PlanPanel({
   const { t, language } = useI18n()
   const problemText = useProblemText()
   const moment = draft.mode === 'schedule' && toMoment(draft.day, draft.time, new Date())
+  const spread = isSpread(draft, clips) ? momentsOf(draft, clips, new Date()) : null
   const showProblems = attempted && posts.length > 0 && problems.length > 0
   const describe = (problem: Problem) => {
     const post = posts.find(({ channel }) => channel.id === problem.channelId)
@@ -189,8 +196,28 @@ export function PlanPanel({
           <Moment
             draft={draft}
             update={update}
-            problem={problems.find(({ field }) => field === 'scheduled_at')}
+            problem={problems.find(
+              ({ field, clipId }) => field === 'scheduled_at' && !clipId,
+            )}
           />
+        )}
+        {spread && posts.length > 0 && moment !== 'date_required' && (
+          <div className="grid gap-2">
+            <h3 className="text-sm font-semibold">{t('publish.plan.dates')}</h3>
+            <ol className="grid gap-1.5 text-xs">
+              {clips.map((clip, index) => {
+                const own = spread[index]
+                return (
+                  <li key={clip.id}>
+                    <span className="block font-medium">
+                      {own instanceof Date ? formatShort(own, language) : t('publish.plan.no_date')}
+                    </span>
+                    <span className="block truncate text-muted">{clip.title}</span>
+                  </li>
+                )
+              })}
+            </ol>
+          </div>
         )}
         {posts.length === 0 ? (
           <p className="text-sm text-muted">{t('publish.plan.empty')}</p>
@@ -199,6 +226,9 @@ export function PlanPanel({
             <h3 className="text-sm font-semibold">{t('publish.plan.where')}</h3>
             <Destinations draft={draft} posts={posts} />
             <p className="mt-1 text-xs text-muted">{t('publish.plan.uploads')}</p>
+            {posts.length > POSTS_PER_HOUR && (
+              <p className="text-xs">{t('publish.plan.many')}</p>
+            )}
           </div>
         )}
         {showProblems && (
@@ -218,7 +248,8 @@ export function PlanPanel({
           )}
           {children}
           <p aria-live="polite" className="text-sm font-medium empty:hidden">
-            {moment instanceof Date &&
+            {!spread &&
+              moment instanceof Date &&
               t('publish.plan.when', { moment: formatMoment(moment, language) })}
           </p>
           {note && <p className="text-sm">{note}</p>}

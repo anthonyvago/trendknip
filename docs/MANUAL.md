@@ -330,7 +330,7 @@ Postiz is a separate service that posts to your channels, such as YouTube, TikTo
 
 1. Open **Publish** and choose one or more approved clips.
 2. Under **Channels**, choose where they go.
-3. Under **Texts**, check the title, text, and hashtags. The app fills in a suggestion. **Adjust** gives a channel its own text.
+3. Under **Texts**, check the title, text, and hashtags. The app fills in a suggestion, and you can choose another title below it. **Adjust** gives a channel its own text.
 4. Do you use material from someone else? Then answer **What do you add yourself?** and check the credit.
 5. Look at **Settings per channel**. For YouTube, **Only you (private)** is already selected.
 6. Choose **Draft**, **Schedule**, or **Post now**, as in the table below.
@@ -343,6 +343,28 @@ Postiz is a separate service that posts to your channels, such as YouTube, TikTo
 | **Post now** | The post goes online right away, after you confirm once more. |
 
 Start with a draft. Then you can check in Postiz whether everything is right.
+
+### Spreading several clips
+
+Choose two or more clips and **Schedule**, with the date and time of the first clip. Under **Order and spreading** you choose:
+
+- how far apart they go online: one per day, one every two days, or on the weekdays you choose;
+- the order, with the arrows;
+- **This is a series**, which puts "Part 1 of 3" after the title.
+
+All dates are in view before you send anything. You can change each one.
+
+### Sending viewers to your full video
+
+Is the clip from a video on your own channel? In YouTube Studio, open the Short under "Content" and choose your full video under "Related video". You need the advanced features of YouTube for this.
+
+### Learning from your results
+
+Under **Publish**, click **Results** and fill in what YouTube Studio shows for each clip. The screen explains where to find the figures. Fill in what you know. Enter takes you to the next clip.
+
+From 10 clips with figures, the app compares your own clips, for example those that open with a question and those that do not. It often says that there is too little to say, or no clear difference. A difference does not prove a cause.
+
+The figures stay on your computer.
 
 ### Seeing what is planned
 
