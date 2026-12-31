@@ -140,6 +140,16 @@ Updated with every phase. The build plan is in [SPECIFICATION.md, chapter 14](..
 
 **Not tested:** macOS and Windows. Nobody has followed the manual on a real computer yet, and no lawyer has read the privacy policy.
 
+## After version 0.1: your own link, and updates
+
+**Done**
+
+- **Paste a link** in Projects and Discover: a YouTube link or a link to a video on another website. The choice of rights stays mandatory, and the app does not get around logins, age checks, or protection.
+- Updating from within the app, from the public releases of this repository. A published release is offered to installed apps by itself.
+- The installers were built and tested on real Windows and macOS computers of GitHub: install, start, quit, crash, replace, and remove. All backend tests run there too.
+
+**Not tested:** a real YouTube link, most other websites, and a real release with the key of the owner.
+
 ## What the owner has to do
 
 **Now**
