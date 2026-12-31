@@ -535,7 +535,7 @@ interface CreateChoices {
 | `POST /create/understand` `{prompt}` → `Plan` | By rules, without an AI and at once. For showing it while the user types |
 | `POST /create` `{prompt, plan?, options?, stories?: string[], confirm_download?}` → `201 Creation` | Starts. `plan` can hold a part: what is left out is read from the prompt. `options` left out: `settings.create`. `confirm_download`: the voice model may be downloaded, see `voice_model`; otherwise `409 voice_model_missing`. `stories`: texts of the user, one per video, used as they are; then no AI is needed and `count` follows. `422 prompt_empty`, `422 prompt_unsuitable`, `409 ai_notice_required` `{provider, server}`, `409 ai_no_key`, `409 ai_model_missing`, `409 writer_missing` (no AI is chosen, and there are no `stories`), `507 disk_full` |
 | `GET /create` → `Creation[]`, `GET /create/{id}` | The newest 20, newest first. Poll once a second while the status is `working` |
-| `POST /create/{id}/cost` `{accepted}` | Answers `asks`. With false the sources that cost money are left out. The status also becomes `asks`, with `cost` for just that, when a new video, making one again, or a single picture from a paid source would cost money |
+| `POST /create/{id}/cost` `{accepted}` | Answers `asks`. With false the sources that cost money are left out. A yes counts for the number of pictures per source in `cost.items` and nothing more. The backend counts: each request to a paid source takes one off before it goes out, also when it fails. So the status becomes `asks` again, with `cost` for just that, when a new video, making one again, or a single picture from a paid source needs more |
 | `POST /create/{id}/cancel`, `POST /create/{id}/resume` | What is finished stays |
 | `POST /create/{id}/videos/{video}/cancel` → `Creation` | Stops one video, the others go on. `.../make` starts it again |
 | `DELETE /create/{id}` | Also its files. The project stays |
@@ -546,7 +546,7 @@ interface CreateChoices {
 | `POST /create/{id}/videos/{video}/voice` `{path}`, `.../voice/upload` (multipart `file`) | The user's own voice for a video, see "Your own voice". The errors are the same |
 | `POST /create/{id}/videos/{video}/scenes/{scene}/picture` `{source, ref, from_s?}` or `{source}` or `{}` | Chooses a picture, asks a source for another one, or lets the app pick again. `404 picture_missing`, `409 picture_source_missing` |
 
-Error codes of a video: `story_too_alike`, `story_unusable`, `story_unsuitable` (after three attempts), the `ai_` codes of a job, `voice_model_missing`, `model_download_failed`, `voice_failed`, `picture_failed`, `picture_missing`, `ffmpeg_failed`, `disk_full`, `internal`.
+Error codes of a video: `story_too_alike`, `story_unusable`, `story_unsuitable` (after three attempts), the `ai_` codes of a job, `voice_model_missing`, `model_download_failed`, `voice_failed`, `picture_failed`, `picture_missing`, `picture_key_missing` (a stock site or AI for pictures without its key), `ffmpeg_failed`, `disk_full`, `internal`.
 
 `settings.create` = `{ voices: { en: string | null; nl: string | null }, speed: number, own_voice: boolean, pictures: string[], sound: 'none' | 'soft' }`: what a new creation uses when the user chooses nothing else. A voice that is null is the first one of that language.
 

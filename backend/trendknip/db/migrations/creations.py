@@ -8,7 +8,7 @@ CREATE TABLE creations (
     options_json  TEXT NOT NULL,
     status        TEXT NOT NULL CHECK (status IN ('working', 'asks', 'done', 'cancelled')),
     cost_json     TEXT,
-    cost_accepted INTEGER NOT NULL DEFAULT 0,
+    allowed_json  TEXT NOT NULL DEFAULT '{}',
     job_id        TEXT REFERENCES jobs(id) ON DELETE SET NULL,
     created_at    TEXT NOT NULL
 );

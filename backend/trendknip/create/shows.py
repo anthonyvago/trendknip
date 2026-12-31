@@ -73,8 +73,12 @@ SCHEMA: dict[str, Any] = {
             "type": "array",
             "items": {
                 "type": "object",
-                "properties": {"kind": _one_of(Kind), "colour": _one_of(ThingColour)},
-                "required": ["kind", "colour"],
+                "properties": {
+                    "kind": _one_of(Kind),
+                    "colour": _one_of(ThingColour),
+                    "word": {"type": "string"},
+                },
+                "required": ["kind", "colour", "word"],
                 "additionalProperties": False,
             },
         },

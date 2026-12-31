@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from collections.abc import Callable
 from typing import Any
 
 from ..create.model import Cost, Creation, Options, Plan, Story, Video
@@ -92,7 +93,7 @@ def _creation(conn: sqlite3.Connection, row: sqlite3.Row) -> Creation:
         options=Options.model_validate_json(row["options_json"]),
         status=row["status"],
         cost=Cost.model_validate_json(row["cost_json"]) if row["cost_json"] else None,
-        cost_accepted=bool(row["cost_accepted"]),
+        allowed=json.loads(row["allowed_json"]),
         job_id=row["job_id"],
         created_at=row["created_at"],
         videos=[_video(video) for video in videos],
@@ -112,15 +113,15 @@ def get_video(video_id: str) -> Video | None:
 
 
 def update(creation_id: str, **fields: Any) -> None:
-    """Change ``status``, ``cost``, ``cost_accepted``, ``job_id``, or ``options``."""
-    values = {
+    """Change ``status``, ``cost``, ``allowed``, ``job_id``, or ``options``."""
+    values: dict[str, Callable[[Any], Any]] = {
         "status": lambda value: value,
         "job_id": lambda value: value,
-        "cost_accepted": int,
+        "allowed": json.dumps,
         "cost": lambda value: value.model_dump_json() if value else None,
         "options": lambda value: value.model_dump_json(),
     }
-    columns = {"cost": "cost_json", "options": "options_json"}
+    columns = {"cost": "cost_json", "options": "options_json", "allowed": "allowed_json"}
     names = [columns.get(name, name) for name in fields]
     with connection() as conn:
         conn.execute(
