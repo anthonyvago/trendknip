@@ -55,22 +55,22 @@ def save(source_id: str, rights: Rights) -> None:
         )
 
 
-def find_by_video(video_id: str) -> Source | None:
+def find_by_url(url: str) -> Source | None:
+    """The project of this address, which for a YouTube video is always the same one."""
     with connection() as conn:
         row = conn.execute(
-            "SELECT * FROM sources WHERE video_id = ? ORDER BY created_at DESC LIMIT 1",
-            (video_id,),
+            "SELECT * FROM sources WHERE url = ? ORDER BY created_at DESC LIMIT 1", (url,)
         ).fetchone()
     return Source.from_row(row) if row else None
 
 
 def find_or_create(new: Source) -> Source:
-    """The source of this video, or ``new`` when there is none yet."""
-    assert new.video_id
+    """The source of this address, or ``new`` when there is none yet."""
+    assert new.url
     with connection() as conn:
         # Takes the write lock first, so two quick clicks do not make two projects.
         conn.execute("BEGIN IMMEDIATE")
-        return find_by_video(new.video_id) or store.create_source(new)
+        return find_by_url(new.url) or store.create_source(new)
 
 
 def confirm_large(source_id: str) -> None:
@@ -145,30 +145,28 @@ def delete_never_started(before: str) -> None:
 
 
 def follow_feed() -> None:
-    """Keep YouTube details of a project only as long as the feed has them.
+    """Keep details of a project only as long as the feed or a pasted link has them.
 
-    The feed refreshes or deletes its records within 30 days. After that a project
-    keeps the title, the link, the rights, and the attribution (SPECIFICATION.md, 6.3).
+    Both are refreshed or deleted within 30 days. After that a project keeps the title,
+    the link, the rights, and the attribution (SPECIFICATION.md, 6.3).
+    """
+    known = """
+        SELECT s.id, COALESCE(v.channel_title, l.channel) AS channel,
+               COALESCE(v.duration_s, l.duration_s, 0) AS duration_s
+        FROM sources AS s
+        LEFT JOIN feed_videos AS v ON v.video_id = s.video_id
+        LEFT JOIN links AS l ON l.url = s.url
+        WHERE s.url IS NOT NULL
     """
     with connection() as conn:
         # Only rows that differ, because this runs often.
         conn.execute(
-            """
-            UPDATE sources SET channel = feed.channel_title
-            FROM (SELECT id, (SELECT channel_title FROM feed_videos AS v
-                              WHERE v.video_id = s.video_id) AS channel_title
-                  FROM sources AS s WHERE video_id IS NOT NULL) AS feed
-            WHERE sources.id = feed.id AND channel IS NOT feed.channel_title
-            """
+            f"UPDATE sources SET channel = known.channel FROM ({known}) AS known"  # noqa: S608
+            " WHERE sources.id = known.id AND sources.channel IS NOT known.channel"
         )
         # Once there is a file, the duration comes from that file.
         conn.execute(
-            """
-            UPDATE sources SET duration_s = feed.duration_s
-            FROM (SELECT id, COALESCE((SELECT duration_s FROM feed_videos AS v
-                                       WHERE v.video_id = s.video_id), 0) AS duration_s
-                  FROM sources AS s WHERE video_id IS NOT NULL) AS feed
-            WHERE sources.id = feed.id AND file_state = 'pending'
-                AND sources.duration_s != feed.duration_s
-            """
+            f"UPDATE sources SET duration_s = known.duration_s FROM ({known}) AS known"  # noqa: S608
+            " WHERE sources.id = known.id AND file_state = 'pending'"
+            " AND sources.duration_s != known.duration_s"
         )

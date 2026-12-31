@@ -6,6 +6,7 @@ import settings from './settings'
 import onboarding from './onboarding'
 import discover from './discover'
 import rights from './rights'
+import links from './links'
 import publish from './publish'
 import customise from './customise'
 import errors from './errors'
@@ -18,6 +19,7 @@ const nl = {
   ...onboarding,
   ...discover,
   ...rights,
+  ...links,
   ...publish,
   ...customise,
   ...errors,

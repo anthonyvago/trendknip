@@ -8,6 +8,7 @@ import { Card } from '../../components/ui'
 import { useI18n } from '../../i18n'
 import { useReturnState } from '../settings/returnTo'
 import { AnalysisSteps } from './AnalysisSteps'
+import { fromFeed } from './newVideo'
 
 const IMPORT_SETTINGS = '/settings/imports'
 
@@ -70,7 +71,7 @@ export function AnalyseVideo({ video }: { video: FeedVideo }) {
       <AnalysisSteps
         // The choice of an earlier project arrives later than the video.
         key={project.data?.id}
-        video={video}
+        video={fromFeed(video)}
         source={project.data?.source ?? undefined}
         onStarted={(job) => void navigate(`/projects/${job.id}`)}
       >

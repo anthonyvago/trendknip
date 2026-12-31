@@ -117,8 +117,10 @@ Without a rights choice, no analysis starts. The choice is stored with the sourc
 |---|---|---|
 | Own video | Confirmation | Not needed |
 | Permission from the maker | Note that says where the proof is | As agreed |
-| Creative Commons | Licence of the video is `creativeCommon` | Filled in automatically and mandatory |
+| Creative Commons | YouTube or the other website reports a Creative Commons licence that allows clips: CC BY, CC BY-SA or CC0. Not a licence with "NC" or "ND", because a clip is an adaptation and can earn money `[inference]` | Filled in automatically and mandatory |
 | None or unknown | n/a | Analysis blocked, with an explanation |
+
+For a video from the feed, the YouTube API reports the licence. For a pasted link (7.2) that the feed does not know, yt-dlp reads it from the page.
 
 A Creative Commons licence covers the reuse of the video. It does not give permission to use every method of downloading `[inference]`.
 
@@ -373,7 +375,7 @@ class SourceImporter(Protocol):
 |---|---|---|
 | `local_file` | Yes | Drag or choose: mp4, mov, mkv, webm, m4v, mp3, wav, m4a |
 | `linked_file` | Yes | Link a file to a video from the feed, so that title and credit come along |
-| `youtube_ytdlp` | Yes, from phase 4 | See 7.2 |
+| `youtube_ytdlp` | Yes, from phase 4 | A video from the feed, or from a link that the user pastes. See 7.2 |
 
 ### 7.2 Import module `youtube_ytdlp`
 
@@ -383,7 +385,7 @@ Chosen in decision B1. The module conflicts with the terms from 3.1. The app exp
 
 - The module is off by default. The user turns it on once, after a short explanation of the terms and the risk to their API access.
 - After that, the rights choice from 3.3 applies per video. Only "Own video", "Permission" and "Creative Commons" give access. The backend enforces this.
-- "Creative Commons" can only be chosen if the API reports that licence for the video.
+- "Creative Commons" can only be chosen if the API reports that licence for the video, or the website of a pasted link does (3.3).
 - The app refuses a Creative Commons choice when YouTube reports another licence before the file is there. It checks rights and settings again right before the download.
 
 **Sequence**
@@ -400,6 +402,22 @@ Chosen in decision B1. The module conflicts with the terms from 3.1. The app exp
 - One download at a time, only after a click by the user. The feed never downloads in the background.
 - Source files are by default deleted 14 days after the last use: an export, an analysis, or choosing or fetching the file again. This is adjustable. Without an export the file stays.
 - The module updates separately from the app (chapter 11).
+
+**Pasting a link** (asked for by the owner on 31 December 2026)
+
+The user can paste a link to a video on YouTube or on another website that yt-dlp supports, instead of choosing a video from the feed. This works without a YouTube API key. The module must be on, and everything above stays in force: a rights choice per video, one download at a time, the same limits, and **Choose file** after a refusal.
+
+1. The user pastes a link and clicks. Only then does the app look up the title, maker, duration, size and licence. It downloads no video yet.
+2. The user makes the rights choice. After that, the sequence above applies.
+
+- **YouTube:** every usual form of link (`watch`, `youtu.be`, `shorts`, `live`, `embed`, `m.`, `music.`) becomes one video ID. If the feed knows the video, the app uses that and does not contact YouTube. Otherwise it asks once, as the same single player and with the same stop at the first refusal as a download. Looking up and downloading are two clicks, so two questions.
+- **Other websites:** the terms of that website apply. The app says so in one sentence. It uses no cookies of its own, logins, `netrc`, geo or age workarounds, and imitates no browser. It makes one attempt and stops at the first refusal. Videos marked for 18 years and older and videos with DRM are refused. A YouTube video inside another website is refused as well: for that, the user pastes the YouTube link.
+- **Single videos only.** A playlist, channel or page with several videos is refused.
+- **Only `https` links to public internet addresses,** without a name and password and without another port. The process with yt-dlp checks every connection at the moment it is made, so also after a redirect and after a changed DNS answer. It refuses private, loopback, link-local and other non-public addresses.
+- For other websites the app connects directly and skips a configured proxy, because the check cannot see behind a proxy. For YouTube the proxy stays possible.
+- Only yt-dlp itself makes connections. FFmpeg may only read local files, external download programs are off, and Deno runs without network access.
+- The self-test of a new yt-dlp version also proves the rules for links.
+- **Storage:** the app forgets a link that led to nothing after a day. For a project it keeps the title, link, rights and credit. It forgets the name of the maker and other details after 30 days, as with data from YouTube.
 
 **When YouTube refuses**
 
@@ -778,6 +796,16 @@ CREATE TABLE source_rights (
 ALTER TABLE sources ADD COLUMN file_changed_at TEXT NOT NULL DEFAULT '';  -- file chosen, fetched or deleted
 ALTER TABLE sources ADD COLUMN large_confirmed INTEGER NOT NULL DEFAULT 0;  -- confirmation from 7.2
 
+CREATE TABLE links (                     -- pasted links that were looked up, see 7.2; never in a backup
+  id TEXT PRIMARY KEY,
+  url TEXT NOT NULL UNIQUE,
+  video_id TEXT,                         -- YouTube ID, or NULL for another website
+  title TEXT, channel TEXT,              -- title NULL: the feed knows this video
+  duration_s REAL, estimated_bytes INTEGER,
+  license TEXT,                          -- 'CC BY' and the like, only when it allows clips
+  checked_at TEXT NOT NULL
+);
+
 CREATE TABLE quota_usage (
   day_pacific TEXT NOT NULL,
   bucket TEXT NOT NULL CHECK (bucket IN ('search','general')),
@@ -818,6 +846,7 @@ All routes are under `/api` and require the session token.
 | `GET, POST, PATCH, DELETE /discover/sources` | Manage topics and channels |
 | `PUT /discover/videos/{id}/mark` | Save, hide or mark as seen |
 | `GET /discover/quota` | Usage and remaining quota |
+| `POST /links/check`, `POST /links/{id}/source` | Look up a pasted link, and make a source of it with the rights choice |
 | `POST /sources/upload` | Import a file |
 | `PUT /sources/{id}/rights` | Store the rights choice |
 | `POST /jobs`, `GET /jobs/{id}/events` | Start an analysis and follow its progress (SSE) |
@@ -950,6 +979,8 @@ The working agreements for the session are in [CLAUDE.md](CLAUDE.md). A cloud se
 | Risk | Likelihood | Consequence | Measure |
 |---|---|---|---|
 | Downloading conflicts with YouTube's rules | High | API access lost, claims | Rights choice in the backend, module off by default, reconsider before a public release |
+| A pasted link breaks the terms of another website | Medium | Claims, blocked address | Rights choice, module off by default, one sentence about the terms, no workarounds |
+| A pasted link reaches a device in the user's own network | Low | Data leaks, devices misused | Check of every connection in the process with yt-dlp, tested with redirects |
 | YouTube refuses downloads | High | Import does not work | Choose your own file, update yt-dlp separately |
 | Reposted clips get little reach | High | Little result for the user | Encourage the user's own contribution, own channel as a source |
 | Trending contains mainly music, films and games | Certain | Feed less relevant | Topics and channels |

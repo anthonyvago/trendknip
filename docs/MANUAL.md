@@ -9,6 +9,7 @@ TrendKnip cuts short vertical clips with captions out of long videos. This manua
 - [Finding a video](#finding-a-video)
 - [Making a clip from your own video](#making-a-clip-from-your-own-video)
 - [Making a clip from a video in Discover](#making-a-clip-from-a-video-in-discover)
+- [Making a clip from a link](#making-a-clip-from-a-link)
 - [Consent of people in the video](#consent-of-people-in-the-video)
 - [Choosing and editing clips](#choosing-and-editing-clips)
 - [Saving a clip as a file](#saving-a-clip-as-a-file)
@@ -163,7 +164,7 @@ You are responsible for this choice. The app stores it with the date. If you hav
 
 ### Letting the app fetch videos
 
-The app can also fetch a video from YouTube itself, with the program yt-dlp. This is off by default. YouTube has not approved it. Under the terms of YouTube you may only download when YouTube allows it. YouTube can block your key, and then Discover no longer works.
+The app can also fetch a video from YouTube or another website itself, with the program yt-dlp. This is off by default. YouTube has not approved it. Under the terms of YouTube you may only download when YouTube allows it. YouTube can block your key, and then Discover no longer works.
 
 Do you want to use it anyway?
 
@@ -174,6 +175,21 @@ Do you want to use it anyway?
 After that, **Find highlights** fetches the video first. If the video is longer than 3 hours or larger than 5 GB, the app first asks whether you want that.
 
 YouTube often refuses a download. The app tries once and does not work around anything. Click **Choose file** then. Your choice and the details of the video are kept.
+
+## Making a clip from a link
+
+Did you find a video yourself, on YouTube or on another website? You do not need Discover or a YouTube key for this.
+
+1. Copy the link of the video in your browser.
+2. Open **Projects** and click **Paste a link**. Or press Ctrl+V (Windows) or Cmd+V (Mac) on that screen. The button is also in **Discover**.
+3. Click **Look up video**. You see the title, the maker, the length, and about how large the video is.
+4. Under **Why may you use this video?** choose what is true for you. The table [above](#which-choice-fits-you) helps you choose.
+5. Click **Find highlights**.
+
+- Does the app ask you to read something first? Fetching videos is off by default. Read the explanation and click **I understand, turn it on**. Your link is kept. If you would rather not, click **Choose file**.
+- Use the link of one video. A link of a playlist or a channel does not work. Open one video and copy that link.
+- For another website the terms of that website apply. Not every website works, and videos behind a login or a payment never do.
+- Does the website refuse? The app tries once and does not work around anything. Click **Choose file** and choose the video on your computer.
 
 ## Consent of people in the video
 

@@ -8,7 +8,7 @@ const rights = {
   'rights.creative_commons': 'De video is Creative Commons',
   'rights.creative_commons.help': 'Hergebruik mag, met bronvermelding.',
   'rights.creative_commons.unavailable':
-    'Volgens YouTube heeft deze video die licentie niet.',
+    'Volgens {site} heeft deze video die licentie niet.',
   'rights.none': 'Geen recht, of ik weet het niet',
   'rights.none.help': 'Dan kun je geen clips maken.',
   'rights.note': 'Waar blijkt de toestemming uit?',
@@ -16,7 +16,7 @@ const rights = {
   'rights.note.help': 'Nodig om verder te gaan. Dit komt niet in je post.',
   'rights.attribution': 'Deze bronvermelding komt straks bij je clips:',
   'rights.attribution.limits':
-    'De licentie gaat over hergebruik van de video, niet over downloaden van YouTube.',
+    'De licentie gaat over hergebruik van de video, niet over downloaden van {site}.',
   'rights.blocked':
     'Zonder recht of toestemming zoekt de app geen highlights. Vraag de maker om toestemming, of filter in Ontdekken op “Alleen Creative Commons”.',
   'rights.people':

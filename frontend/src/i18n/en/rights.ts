@@ -10,7 +10,7 @@ const rights: Record<keyof typeof nl, string> = {
   'rights.creative_commons': 'The video is Creative Commons',
   'rights.creative_commons.help': 'You may reuse it if you name the source.',
   'rights.creative_commons.unavailable':
-    'According to YouTube, this video does not have that licence.',
+    'According to {site}, this video does not have that licence.',
   'rights.none': 'No right, or I do not know',
   'rights.none.help': 'You cannot make clips in that case.',
   'rights.note': 'What shows the permission?',
@@ -18,7 +18,7 @@ const rights: Record<keyof typeof nl, string> = {
   'rights.note.help': 'Needed to continue. This does not appear in your post.',
   'rights.attribution': 'This credit will go with your clips:',
   'rights.attribution.limits':
-    'The licence covers reuse of the video, not downloading it from YouTube.',
+    'The licence covers reuse of the video, not downloading it from {site}.',
   'rights.blocked':
     'Without a right or permission the app does not look for highlights. Ask the maker for permission, or filter Discover on “Only Creative Commons”.',
   'rights.people': 'Can people be recognised in the video? You may need their consent too.',

@@ -29,6 +29,7 @@ The app does not ask for access to your Google or YouTube account. It only uses 
 | Your choice per video: the right you have, your note, and the credit | To look up why you were allowed to use the video | Until you delete the project |
 | Posts for Postiz: text, channel, time, status, and what you add yourself to the material of others | Calendar, and preventing duplicate posts | Until you delete the post |
 | Data from YouTube about videos and channels | Discover | At most 30 days without a refresh, see [below](#data-from-youtube) |
+| Links you paste, with the title, maker, length, and licence | To show what a link leads to, and to make a project of it | A day if you make no project of it. Otherwise the project keeps the title, link, your choice of rights, and the credit until you delete it, and the rest for 30 days at most. Never in a backup. |
 | Settings, themes, speech models | To make the app work | Until you delete them |
 | Log files | To find errors | New ones replace the oldest, about 8 MB at most in total |
 | Backups of the database | Recovery when an update goes wrong. They hold your projects, choices, and posts. | The last five. A project you delete is removed from the backups too. A post you delete can stay in a backup until newer backups replace it. |
@@ -55,7 +56,8 @@ Every service the app connects to sees your IP address. The table shows what els
 | **YouTube Data API** (Google) | Only with a YouTube key. When you test your key, when Discover updates, when you add a channel, and for the lists of countries and categories. | Your key, the country, the language, the category, your topics, and the channels you follow. Also the videos you save and the channels you hide, to refresh their data. |
 | **YouTube thumbnails** (Google, `i.ytimg.com`) | When videos under Discover come into view | Which thumbnails the app loads |
 | **YouTube player** (Google, `youtube-nocookie.com`) | When you open the page of a video | Which video you open, your language, and that you use TrendKnip. If you play the video, YouTube also collects data about viewing. YouTube can show ads and store data in the window, for example with cookies. |
-| **YouTube, through yt-dlp** | Only if you turn on **Fetch videos with yt-dlp**, choose a right, and click **Find highlights** | Which video you download. Your key and your Google account are not included. |
+| **YouTube, through yt-dlp** | Only if you turn on **Fetch videos with yt-dlp**. When you look up a YouTube link that Discover does not know, and when you have chosen a right and click **Find highlights** | Which video you look up or download. Your key and your Google account are not included. |
+| **The website of a link you paste** | Only if you turn on **Fetch videos with yt-dlp**. When you look up the link, and when you have chosen a right and click **Find highlights** | The address you pasted, and which video you download. The app connects to that website itself and to the servers it gets its video from, which can belong to others. The app sends no cookies from your browser and no login. The privacy rules of that website apply. |
 | **AI service**: [Anthropic](https://www.anthropic.com/legal/privacy), [OpenAI](https://openai.com/policies/privacy-policy/), [Google](https://policies.google.com/privacy), or another service whose address you enter | The text is only sent once you have chosen that service, confirmed the notice for that server, and started an analysis. If you have stored a key for that service, or the address is in your own network, the app also requests the list of models. | Your key, the text of the transcript, your own wishes, and the clip length and number of clips you want. No picture, sound, or video title. |
 | **Ollama** | If you choose it | The same as with an AI service, but to the Ollama program on your own computer. Ollama also offers [cloud models](https://docs.ollama.com/faq). TrendKnip does not use those. If you enter the address of another computer, the text goes there. The app warns you first, also when that computer is in your own network. |
 | [**Hugging Face**](https://huggingface.co/privacy) | When you download a speech model, or when it is still missing during an analysis | Which model you download |
@@ -75,7 +77,7 @@ The components in the app send no usage data. One of them, ONNX Runtime by Micro
 ## Data from YouTube
 
 - The app refreshes data from YouTube, or deletes it if that did not succeed within 30 days.
-- A project you make from a YouTube video keeps the title, the link, your choice of rights, and the credit until you delete the project. The credit can hold the name of the channel. The project shows the channel only as long as Discover knows the video.
+- A project you make from a YouTube video keeps the title, the link, your choice of rights, and the credit until you delete the project. The credit can hold the name of the channel. The project shows the channel only as long as Discover knows the video, or for 30 days at most if you pasted a link.
 - Your own choices, such as which video you have hidden, stay with only the ID of the video or channel.
 - The backups of the database do not hold this data, except what a project keeps.
 

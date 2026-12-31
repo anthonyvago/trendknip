@@ -8,6 +8,8 @@ import type { AnalysisFlow } from './useStartAnalysis'
 const FILE_SOLVES = [
   'file_required',
   'youtube_refused',
+  'site_refused',
+  'link_not_supported',
   'video_private',
   'video_members_only',
   'video_paid',

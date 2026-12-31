@@ -53,7 +53,7 @@ type SecretName = 'anthropic' | 'openai' | 'gemini' | 'youtube_api_key' | 'posti
 ## Sources, jobs, and clips (phase 2)
 
 ```ts
-interface Source { id: string; type: 'upload' | 'youtube'; title: string; url: string | null; video_id: string | null
+interface Source { id: string; type: 'upload' | 'youtube' | 'link'; title: string; url: string | null; video_id: string | null
   filename: string | null; channel: string | null; duration_s: number; width: number | null; height: number | null
   fps: number | null; has_audio: boolean; has_video: boolean
   file_state: 'present' | 'pending' | 'removed'      // pending: not downloaded or chosen yet
@@ -208,12 +208,30 @@ interface ImportEstimate { duration_s: number; estimated_bytes: number; free_byt
 | `POST /discover/videos/{id}/source` `{basis, note?}` → `Source` | Create or reuse the source of a feed video, rights included. The same errors, and `404 video_not_found` |
 | `GET /discover/videos/{id}/import-estimate`, `GET /sources/{id}/import-estimate` → `ImportEstimate` | Calculated from the duration, without contacting YouTube, so it may be shown before any click. Show the size as "about" |
 | `POST /sources/{id}/file` `{path}` → `Source` | Choose a file for a source that has none. Rights and video details stay. The errors of `/sources/import`, `409 file_present`, `409 busy` while a job uses the source, `422 file_mismatch` when there are clips and the length differs. Continue with `POST /jobs/{id}/retry` |
-| `POST /jobs` | Adds `409 rights_required` (local files too), `409 file_required` (no file, and the module is off or it is not a YouTube video), `422 license_not_cc` (chosen as Creative Commons, but YouTube now reports another licence and there is no file yet), `409 confirm_large` and `507 disk_full` (both with the fields of `ImportEstimate`), `409 busy` while a file is being attached |
+| `POST /jobs` | Adds `409 rights_required` (local files too), `409 file_required` (no file, and the module is off or it is a file of the user), `422 license_not_cc` (chosen as Creative Commons, but YouTube now reports another licence and there is no file yet), `409 confirm_large` and `507 disk_full` (both with the fields of `ImportEstimate`), `409 busy` while a file is being attached |
 | `POST /jobs/{id}/retry` | The same extra errors, because a retry also starts an analysis |
+
+### Pasted links
+
+```ts
+interface CheckedLink { link_id: string; url: string; site: string; title: string; channel: string | null
+  duration_s: number | null; estimated_bytes: number | null   // null: the website does not say
+  thumbnail: null; license: 'creativeCommon' | null           // only a licence that allows clips
+  is_youtube: boolean; project_job_id: string | null }        // the latest analysis of this video
+```
+
+| Route | Purpose |
+|---|---|
+| `POST /links/check` `{url}` → `CheckedLink` | Look up a link, only after a click. Can take a minute. `url` in the answer is the permanent address. Without `https://`, or with `http://`, the app uses `https`. A YouTube video that the feed knows gives an answer without contacting YouTube |
+| `POST /links/{link_id}/source` `{basis, note?}` → `Source` | Create or reuse the source, rights included. `422 note_required`, `422 license_not_cc`, `404 link_expired`: look it up again |
+
+Errors of `check`: `409 module_off`, `409 busy` (another link is being looked up, or yt-dlp is being updated), `422 bad_link` (no usable public `https` address), `422 link_not_supported`, `422 link_is_playlist`, `503 offline`, and with `422` the refusals below. For another website than YouTube, `site_refused` takes the place of `youtube_refused`, in jobs as well.
+
+`Source.type` is `link` for a video from another website; `video_id` is then null. From here on everything is the same as for a video from the feed.
 
 The import module is on when `imports.youtube_enabled` is true **and** `imports.youtube_consent_at` is set.
 
-Extra job error codes: `youtube_refused`, `video_private`, `video_members_only`, `video_paid`, `video_unavailable`, `video_drm`, `video_age_restricted`, `video_content_warning`, `video_is_live`, `download_failed`, `file_mismatch` (the clips were made from a video of another length). All of them offer **Choose file**. A job can also fail with `file_required`, and with `confirm_large` when the real size is larger than the estimate: ask, then `POST /jobs` again with `confirm_large`.
+Extra job error codes: `youtube_refused`, `site_refused`, `link_not_supported`, `video_private`, `video_members_only`, `video_paid`, `video_unavailable`, `video_drm`, `video_age_restricted`, `video_content_warning`, `video_is_live`, `download_failed`, `file_mismatch` (the clips were made from a video of another length). All of them offer **Choose file**. A job can also fail with `file_required`, and with `confirm_large` when the real size is larger than the estimate: ask, then `POST /jobs` again with `confirm_large`.
 
 ## Publish (phase 5)
 

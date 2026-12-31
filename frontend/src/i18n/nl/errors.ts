@@ -178,6 +178,20 @@ const errors = {
     'Opslaan op deze plek lukt niet. Kies een andere map of maak ruimte vrij.',
   'error.faces_unavailable':
     'De app kan nu geen gezichten zoeken, dus het kader staat in het midden. Controleer je internetverbinding en open de clip opnieuw, of kies zelf een kader.',
+
+  // Links
+  'error.module_off':
+    'De importmodule staat uit. Zet hem aan, of kies een bestand op je computer.',
+  'error.bad_link':
+    'Dit is geen link naar een video op internet. Kopieer het hele adres uit de browser. Het begint met https://.',
+  'error.link_not_supported':
+    'De app kan op deze pagina geen video vinden. Controleer de link, of kies een bestand op je computer.',
+  'error.link_is_playlist':
+    'Deze link hoort bij een lijst of kanaal. Open één video en kopieer die link.',
+  'error.link_expired':
+    'Dit is te lang geleden opgezocht. Kies “Andere link gebruiken” en zoek de video opnieuw op.',
+  'error.site_refused':
+    'Deze website geeft de video niet vrij. Kies een bestand op je computer.',
 }
 
 export default errors

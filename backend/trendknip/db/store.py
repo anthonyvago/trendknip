@@ -69,6 +69,9 @@ def delete_source(source_id: str) -> None:
     Also from the backups, and in such a way that nothing stays readable in the files.
     """
     with connection() as conn:
+        conn.execute(
+            "DELETE FROM links WHERE url = (SELECT url FROM sources WHERE id = ?)", (source_id,)
+        )
         conn.execute("DELETE FROM sources WHERE id = ?", (source_id,))
     empty_log()
     schema.remove_source_from_backups(source_id)

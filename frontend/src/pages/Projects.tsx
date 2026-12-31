@@ -5,6 +5,8 @@ import { pickFile } from '../api/bridge'
 import { useJobs, useSources, VIDEO_EXTENSIONS, type Job, type Source } from '../api/projects'
 import { useRememberedScroll } from '../app/useRememberedScroll'
 import { Button, Dialog, EmptyState, ErrorNote, PageHeader, ProgressBar } from '../components/ui'
+import { LinkDialog } from '../features/links/LinkDialog'
+import { useLinkDialog, usePastedLink } from '../features/links/useLinkDialog'
 import { DeleteProject } from '../features/projects/DeleteProject'
 import { DropZone } from '../features/projects/DropZone'
 import { FindAgain } from '../features/projects/FindAgain'
@@ -27,6 +29,9 @@ export function Projects() {
     if (added.length === 1) setStarting(added[0]!)
   })
 
+  const linkDialog = useLinkDialog()
+  usePastedLink(linkDialog.open)
+
   const choose = async () => {
     const path = await pickFile([{ name: t('projects.files'), extensions: VIDEO_EXTENSIONS }])
     if (path) await add([path])
@@ -48,17 +53,20 @@ export function Projects() {
     }
     return (source: Source) => perSource.get(source.id) ?? []
   }, [jobs.data])
-  const addButton = (
-    <Button variant="primary" busy={adding !== null} onClick={() => void choose()}>
-      {t('projects.add')}
-    </Button>
+  const addButtons = (
+    <>
+      <Button variant="primary" busy={adding !== null} onClick={() => void choose()}>
+        {t('projects.add')}
+      </Button>
+      <Button onClick={() => linkDialog.open()}>{t('links.paste')}</Button>
+    </>
   )
 
   return (
     <DropZone onDrop={(files) => void add(files)}>
       <div className="mx-auto grid max-w-4xl gap-6 p-8">
         <PageHeader title={t('nav.projects')} intro={t('projects.intro')}>
-          {sources.data?.length ? addButton : null}
+          {sources.data?.length ? addButtons : null}
         </PageHeader>
         {adding && (
           <div role="status" className="grid gap-2 text-sm">
@@ -79,7 +87,7 @@ export function Projects() {
         </ErrorNote>
         {sources.data?.length === 0 && (
           <EmptyState title={t('projects.empty.title')} text={t('projects.empty.text')}>
-            {addButton}
+            {addButtons}
           </EmptyState>
         )}
         {sources.data && sources.data.length > 0 && (
@@ -102,6 +110,13 @@ export function Projects() {
           </ul>
         )}
       </div>
+      {linkDialog.link !== null && (
+        <LinkDialog
+          link={linkDialog.link}
+          onLinkChange={linkDialog.open}
+          onClose={linkDialog.close}
+        />
+      )}
       {starting && (
         <Dialog title={starting.title} onClose={() => setStarting(null)}>
           <StartAnalysis

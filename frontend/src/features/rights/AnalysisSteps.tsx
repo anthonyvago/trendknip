@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react'
 
-import type { FeedVideo } from '../../api/discover'
 import type { Job, Source } from '../../api/projects'
 import { Button } from '../../components/ui'
 import { useI18n } from '../../i18n'
 import { MethodNote } from './MethodNote'
+import type { NewVideo } from './newVideo'
 import { PendingDialogs } from './PendingDialogs'
 import { RightsForm } from './RightsForm'
 import { StartError } from './StartError'
@@ -22,7 +22,7 @@ export function AnalysisSteps({
   onStarted: (job: Job) => void
   /** Shown right above the button. */
   children?: ReactNode
-} & ({ source: Source; video?: undefined } | { video: FeedVideo; source?: Source })) {
+} & ({ source: Source; video?: undefined } | { video: NewVideo; source?: Source })) {
   const { t } = useI18n()
   const flow = useStartAnalysis(onStarted)
   const { pending, start, choose, resume } = flow
