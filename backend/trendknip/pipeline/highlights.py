@@ -122,6 +122,7 @@ def _make_window(
         words=[word.text for word in words],
         subjects=subjects,
         lines=lines,
+        language=transcript.language[:2].lower(),
     )
 
 

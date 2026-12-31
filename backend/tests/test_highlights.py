@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 from bisect import bisect_left
+from dataclasses import replace
 from itertools import pairwise
 from pathlib import Path
 from typing import Any
@@ -21,7 +22,7 @@ from trendknip.providers import (
     ProviderError,
     TranscriptWindow,
 )
-from trendknip.providers.base import parse_answer
+from trendknip.providers.base import parse_answer, render_window_prompt
 
 CONFIG = DetectionConfig(min_duration_s=5, max_duration_s=30)
 
@@ -373,3 +374,11 @@ async def test_a_long_wait_is_explained(results: Path, monkeypatch: pytest.Monke
     assert all(now.seconds_left is not None and now.seconds_left < 0.4 for now in second)
     assert second[-1].seconds > second[0].seconds
     assert all(now.share <= 0.9 for now in told)
+
+
+def test_a_small_model_hears_the_language_again_at_the_end() -> None:
+    window = lines_of(SPOKEN)
+    assert render_window_prompt(window, CONFIG, "highlight_lines_v1").endswith(
+        "The transcript is in English, so write in English."
+    )
+    assert "is in English" not in render_window_prompt(replace(window, lines=[]), CONFIG)

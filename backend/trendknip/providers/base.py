@@ -55,6 +55,19 @@ MAX_CLIPS_PER_WINDOW = 5
 #: The prompt asks to leave out what is worse than this.
 MIN_AI_SCORE = 50
 
+#: Names of languages for a model. Others are left to the model.
+LANGUAGES = {
+    "nl": "Dutch",
+    "en": "English",
+    "de": "German",
+    "fr": "French",
+    "es": "Spanish",
+    "it": "Italian",
+    "pt": "Portuguese",
+    "pl": "Polish",
+    "tr": "Turkish",
+}
+
 #: Keeps the parts of one emoji together.
 ZERO_WIDTH_JOINER = "\u200d"
 _TERMINAL_CODE = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]")
@@ -156,6 +169,8 @@ class TranscriptWindow:
     words: list[str] = field(default_factory=list)
     #: Words that come back in the whole video, which show what it is about.
     subjects: list[str] = field(default_factory=list)
+    #: Of the transcript, such as "nl". Empty when it is not known.
+    language: str = ""
     #: The first word of every line, when only those have a number in the text.
     lines: list[int] = field(default_factory=list)
 
@@ -369,6 +384,9 @@ def render_window_prompt(
     if wishes := without_tags(config.extra_instructions).strip():
         parts.append(f"<wishes>\n{wishes}\n</wishes>")
     parts.append(f"<transcript>\n{window.text}\n</transcript>")
+    if window.lines and (language := LANGUAGES.get(window.language)):
+        # A small model forgets this when it is only in the instructions.
+        parts.append(f"The transcript is in {language}, so write in {language}.")
     return "\n\n".join(parts)
 
 
