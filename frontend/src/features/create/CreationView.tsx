@@ -21,6 +21,7 @@ function BeforePosting({ disclose }: { disclose: boolean }) {
       <div className="grid max-w-prose gap-3 text-sm">
         <p>{t('create.posting.fiction')}</p>
         <p>{t(disclose ? 'create.posting.altered.yes' : 'create.posting.altered.no')}</p>
+        <p>{t('create.posting.shared')}</p>
         <p>{t('create.posting.many')}</p>
         <div className="flex flex-wrap gap-2">
           <LinkButton href={LINKS.youtubeAltered}>{t('create.posting.altered.link')}</LinkButton>

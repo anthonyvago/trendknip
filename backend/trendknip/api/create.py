@@ -14,7 +14,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from .. import config, disk, files, paths, recordings
-from ..create import project, stories
+from ..create import plots, project, stories
 from ..create.maker import maker
 from ..create.model import (
     DRAWN,
@@ -305,9 +305,16 @@ class CreateIn(BaseModel):
     confirm_download: bool = False
 
 
+class UnderstoodOut(Plan):
+    #: How many different stories the app has for this without an AI.
+    stories: int
+
+
 @router.post("/api/create/understand")
-async def understand_prompt(payload: PromptIn) -> Plan:
-    return understand(payload.prompt)
+async def understand_prompt(payload: PromptIn) -> UnderstoodOut:
+    plan = understand(payload.prompt)
+    told = plots.tellable(plan, payload.prompt)
+    return UnderstoodOut(**plan.model_dump(), stories=len(told))
 
 
 @router.post("/api/create", status_code=201)
@@ -331,7 +338,7 @@ def _start(payload: CreateIn) -> Creation:
         if "language" not in plan.said and plan.language == understand(prompt).language:
             # Nobody chose one, and the stories can be in another language than the prompt.
             plan.language = language_of(" ".join(given)) or plan.language
-    else:
+    elif not _can_tell(settings, plan, prompt, plan.count):
         _check_writer(settings)
     options = payload.options or _defaults(settings, plan)
     if isinstance(options.voice, ComputerVoice) and voices.find("", plan.language) is None:
@@ -368,6 +375,22 @@ def _given_story(text: str) -> Story:
         return stories.from_text(text)
     except stories.Refused as exc:
         raise api_error(422, exc.code, str(exc)) from exc
+
+
+def _can_tell(settings: config.Settings, plan: Plan, prompt: str, count: int) -> bool:
+    """Whether the app needs no AI for this many stories. A larger or cloud model that is
+    ready is asked anyway, so then the user has to have seen the notice."""
+    if len(plots.tellable(plan, prompt)) < count:
+        return False
+    writer = _writer(settings)
+    return bool(writer.error_code) or stories.is_small(writer.provider, writer.model)
+
+
+def _check_more(creation: Creation, *, wish: str = "") -> None:
+    settings = config.load()
+    count = len(creation.videos) + 1
+    if wish or not _can_tell(settings, creation.plan, creation.prompt, count):
+        _check_writer(settings)
 
 
 def _check_writer(settings: config.Settings) -> None:
@@ -471,7 +494,7 @@ async def add_video(creation_id: str, request: Request) -> CreationOut:
     def add(creation: Creation) -> None:
         if len(creation.videos) >= MAX_VIDEOS:
             raise api_error(409, "too_many_videos", "A creation has at most ten videos.")
-        _check_writer(config.load())
+        _check_more(creation)
         last = max((video.position for video in creation.videos), default=0)
         creation_store.add_video(Video(creation_id=creation.id, position=last + 1))
         maker.run(creation.id)
@@ -506,7 +529,7 @@ async def make_video(creation_id: str, video_id: str, request: Request) -> Creat
     def make(creation: Creation) -> None:
         video = _video(creation, video_id)
         if video.story is None:
-            _check_writer(config.load())
+            _check_more(creation)
         _again(video)
         maker.run(creation.id)
 
@@ -525,7 +548,7 @@ async def rewrite(
         video = _video(creation, video_id)
         if is_unsuitable(payload.wish):
             raise api_error(422, "prompt_unsuitable", "The app does not make this.")
-        _check_writer(config.load())
+        _check_more(creation, wish=payload.wish.strip())
         creation_store.forget_story(video.id, payload.wish.strip())
         _again(video)
         maker.run(creation.id)

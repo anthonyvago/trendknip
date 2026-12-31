@@ -554,12 +554,32 @@ class TestRefusing:
 
     def test_without_an_ai(self, client: TestClient, writer: FakeWriter) -> None:
         client.put("/api/settings", json={"active_provider": "quick"})
-        response = client.post("/api/create", json={"prompt": "a story"})
+        response = client.post("/api/create", json={"prompt": "a story about a submarine"})
         assert error_of(response) == (409, "writer_missing")
         assert client.get("/api/create/choices").json()["writer"]["ready"] is False
         own = [" ".join(s["text"] for s in story(n)["scenes"]) for n in (1, 2)]
         done = finished(client, create(client, "", stories=own))
         assert [video["status"] for video in done["videos"]] == ["done", "done"]
+
+    def test_the_app_tells_a_story_without_any_ai(
+        self, client: TestClient, writer: FakeWriter
+    ) -> None:
+        client.put("/api/settings", json={"active_provider": "quick"})
+        told = client.post("/api/create/understand", json={"prompt": ONE}).json()
+        assert told["stories"] >= 10
+
+        done = finished(client, create(client))
+
+        assert writer.questions == []
+        video = done["videos"][0]
+        assert video["status"] == "done"
+        (clip,) = client.get(f"/api/jobs/{done['job_id']}/clips").json()
+        assert 17 <= clip["duration_s"] <= 23
+        assert clip["title"] == video["story"]["title"]
+
+        post(client, done, "cancel")
+        response = post(client, done, f"videos/{video['id']}/rewrite", wish="with a dog")
+        assert error_of(response) == (409, "writer_missing")
 
     def test_an_own_story_decides_the_language(
         self, client: TestClient, writer: FakeWriter
@@ -575,7 +595,7 @@ class TestRefusing:
     ) -> None:
         providers = {"ollama": {"base_url": "http://192.168.1.9:11434", "model": "m"}}
         client.put("/api/settings", json={"providers": providers})
-        response = client.post("/api/create", json={"prompt": "a story"})
+        response = client.post("/api/create", json={"prompt": "a story about a submarine"})
         assert error_of(response) == (409, "ai_notice_required")
         assert response.json()["detail"]["server"] == "http://192.168.1.9:11434"
 
@@ -583,7 +603,7 @@ class TestRefusing:
         self, client: TestClient, writer: FakeWriter, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         monkeypatch.setattr("trendknip.create.voices.registry.ENGINES", [])
-        response = client.post("/api/create", json={"prompt": "a story"})
+        response = client.post("/api/create", json={"prompt": "a story about a submarine"})
         assert error_of(response) == (409, "voice_none")
 
     def test_bad_changes(self, client: TestClient, writer: FakeWriter) -> None:

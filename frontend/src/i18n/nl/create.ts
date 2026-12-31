@@ -69,7 +69,7 @@ const create = {
   'create.source.first': 'Eerder proberen',
   'create.source.first_name': '{name} eerder proberen',
   'create.writer.none':
-    'Om een verhaal te schrijven heeft de app een AI nodig. Je hebt er nog geen gekozen.',
+    'Voor een verhaal over dit onderwerp heeft de app een AI nodig. Je hebt er nog geen gekozen.',
   'create.writer.choose': 'AI kiezen',
   'create.writer.again': 'Opnieuw proberen',
   'create.own_stories': 'Zelf het verhaal schrijven of plakken',
@@ -141,6 +141,8 @@ const create = {
     'Een AI schreef deze feiten en kan het mis hebben. Controleer ze allemaal voordat je plaatst.',
   'create.posting.altered.yes':
     'YouTube vraagt bij het plaatsen of beeld of geluid echt lijkt, maar is gemaakt of veranderd. Hier zit beeld van een AI in, dus kies ja.',
+  'create.posting.shared':
+    'De app heeft eigen verhalen, die anderen ook kunnen krijgen. Verander iets aan het verhaal, dan wordt het van jou.',
   'create.posting.many':
     'Plaats geen reeks video’s die bijna hetzelfde zijn. YouTube sluit zulke kanalen uit van inkomsten. Je eigen stem of beeld erbij maakt verschil.',
   'create.posting.altered.link': 'Uitleg over gemaakt beeld',

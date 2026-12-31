@@ -20,6 +20,11 @@ export interface Plan {
   said: ('count' | 'seconds' | 'language')[]
 }
 
+/** With how many stories the app has for this prompt without an AI. */
+export interface Understood extends Plan {
+  stories: number
+}
+
 export interface CreationOptions {
   voice: { kind: 'computer'; id: string; speed: number } | { kind: 'own' }
   /** Sources that may be used, the most wanted first. */
@@ -194,7 +199,7 @@ export const useRefreshChoices = () => {
 export const usePlan = (prompt: string) =>
   useQuery({
     queryKey: ['create', 'plan', prompt],
-    queryFn: ({ signal }) => request<Plan>('POST', '/api/create/understand', { prompt }, signal),
+    queryFn: ({ signal }) => request<Understood>('POST', '/api/create/understand', { prompt }, signal),
     enabled: prompt !== '',
     placeholderData: (previous) => previous,
     staleTime: Infinity,

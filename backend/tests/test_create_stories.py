@@ -9,7 +9,7 @@ import pytest
 
 from trendknip.create import plots, steps, stories
 from trendknip.create.look import Character
-from trendknip.create.model import Creation, Options, Plan, Video
+from trendknip.create.model import Creation, Language, Options, Plan, Video
 from trendknip.providers.base import (
     BadAnswer,
     LLMProvider,
@@ -296,7 +296,7 @@ class TestSmallModel:
         assert [scene.text for scene in story.scenes] == list(SIGN_TEXTS.values())
         assert (story.hero, story.plot, story.to_check) == ("Mila", "do-not-jump", False)
         question, schema = small.asked[0]
-        assert "Mila stood still in front of the gap" in question
+        assert "Mila walked across and won the obby" in question
         fields = list(schema["properties"])
         assert fields.index("place") < fields.index("opening") < fields.index("ending")
 
@@ -353,28 +353,84 @@ class TestSmallModel:
     def test_the_schema_does_not_allow_a_story_that_is_too_short(self) -> None:
         for seconds in (15, 20, 35, 60, 90):
             wanted = order(plan=Plan(subject="x", seconds=seconds))
-            fields = steps.schema_for(wanted.scenes, wanted.words)["properties"]
-            least = sum(fields[name]["minLength"] for name in plots.parts_for(wanted.scenes))
+            fields = steps.schema_for(wanted.parts, wanted.words)["properties"]
+            least = sum(fields[name]["minLength"] for name in wanted.parts)
             assert least / 5.5 >= 0.6 * wanted.words
 
 
 class TestPlots:
-    def test_every_plot_holds_together(self) -> None:
-        every = plots.everything()
-        assert len(every) >= 40
-        assert len({plot.id for plot in every}) == len(every)
-        cast = plots.Cast("Mila", "Finn")
-        for plot in every:
-            lines = [cast.fill(line) for line in plot.lines.values()]
-            text = " ".join(lines)
-            assert not stories.is_unsuitable(text), plot.id
-            assert not stories.claims_truth(text), plot.id
-            assert "{" not in text
-            assert all(len(line.split()) <= 34 for line in lines), plot.id
-            if not plot.is_true:
-                # Also when the video is short.
-                short = [cast.fill(plot.lines[part]) for part in plots.parts_for(6)]
-                assert steps.faults(short, plot, game=False, english=True) is None, plot.id
+    @pytest.mark.parametrize("language", ["en", "nl"])
+    @pytest.mark.parametrize("seconds", [15, 20, 35, 60])
+    def test_every_plot_can_be_told(self, language: Language, seconds: int) -> None:
+        plan = Plan(subject="Roblox", seconds=seconds, language=language)
+        for plot in plots.everything(language):
+            if plot.is_true:
+                continue
+            cast = plots.cast_for(plot.id, language=language)
+            wanted = order(plan=plan, plot=plot, cast=cast, is_told=True)
+            story = stories.tell(wanted)
+            everything = f"{story.title} {story.text}"
+            assert not set("{}[]|") & set(everything), plot.id
+            assert not stories.is_unsuitable(everything), plot.id
+            assert not stories.claims_truth(everything), plot.id
+            assert stories.language_of(story.text) == language, plot.id
+            assert steps.faults([s.text for s in story.scenes], plot, game=False) is None, plot.id
+            assert len(story.title) <= stories.MAX_TITLE
+            assert all(len(scene.text) <= 300 for scene in story.scenes)
+
+    def test_both_languages_have_the_same_plots(self) -> None:
+        def named(language: Language) -> list[tuple[object, ...]]:
+            return [(p.id, p.fits, p.tones, p.needs) for p in plots.everything(language)]
+
+        assert len(named("en")) >= 40
+        assert named("en") == named("nl")
+
+    @pytest.mark.parametrize(
+        ("subject", "language", "enough"),
+        [
+            ("Roblox", "en", True),
+            ("different Roblox stories", "en", True),
+            ("a funny story", "en", True),
+            ("een spannend verhaal", "nl", True),
+            ("a lighthouse", "en", True),
+            ("een hond", "nl", True),
+            ("a dragon who bakes", "en", False),
+            ("a submarine", "en", False),
+            ("5 tips for sleeping", "en", False),
+            ("the history of Rome", "en", False),
+        ],
+    )
+    def test_what_the_app_can_tell(self, subject: str, language: Language, enough: bool) -> None:
+        plan = Plan(subject=subject, language=language)
+        assert bool(plots.tellable(plan, subject)) is enough
+
+    @pytest.mark.parametrize(
+        ("model", "small"),
+        [("gemma3:4b", True), ("llama3.1", True), ("gemma3:12b", False), ("qwen3:1.7b", True)],
+    )
+    def test_a_small_model_is_not_asked_when_the_app_can_tell_it(
+        self, model: str, small: bool
+    ) -> None:
+        wanted = small_order(is_told=True)
+        assert stories.writes_itself(OllamaProvider(model), wanted) is small
+        assert not stories.writes_itself(OllamaProvider(model), small_order())
+        assert stories.writes_itself(None, wanted)
+
+    async def test_told_when_a_larger_model_fails(self) -> None:
+        turn = "Then a bridge came out of the wall, and it was only for her."
+        bad = told(turn=turn, ending="Mila won the badge, because she did not do like the rest.")
+        large = Small(bad, bad, bad)
+        large.model = "gemma3:12b"
+        story = await stories.write(large, small_order(is_told=True))
+        assert story.title == "The sign says: do not jump"
+
+    def test_the_name_is_known_before_he(self) -> None:
+        cast = plots.Cast("Omar", "Finn", is_she=False)
+        assert cast.tell(["Nobody dared.", "{he} took {his} [key|key].", "{he} won."]) == [
+            "Nobody dared.",
+            "Omar took his key.",
+            "He won.",
+        ]
 
     @pytest.mark.parametrize(
         ("subject", "kind"),

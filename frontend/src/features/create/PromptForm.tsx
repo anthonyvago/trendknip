@@ -98,7 +98,9 @@ export function PromptForm({
   const written = stories?.map((story) => story.trim()).filter(Boolean) ?? []
   const writer = choices.data?.writer
   // A story in the prompt itself needs no AI either.
-  const needsWriter = !stories && plan?.story == null
+  // The app has stories of its own for a general prompt.
+  const needsWriter =
+    !stories && plan?.story == null && (plan?.count ?? 1) > (understood?.stories ?? 0)
   const ready = stories
     ? written.length > 0
     : text !== '' && (!needsWriter || writer?.ready !== false)
