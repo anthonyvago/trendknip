@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from urllib.parse import parse_qs, urlsplit, urlunsplit
 
 from . import paths, rights
-from .db import feed_store, links_store
+from .db import feed_store, links_store, rights_store
 from .db.links_store import Link
 from .db.models import new_id
 from .errors import JobError
@@ -120,9 +120,19 @@ async def check(text: str) -> Link:
         if known.live_state != "none":
             raise LinkError("video_is_live", "The video is live or still has to start.")
         link = Link(address.url, address.video_id)
+    elif running := await asyncio.to_thread(_of_running_project, address):
+        return running
     else:
         link = await _ask(address)
     return await asyncio.to_thread(links_store.save, link)
+
+
+def _of_running_project(address: Address) -> Link | None:
+    """What is already known, so the website is not asked again for the same video."""
+    source = rights_store.find_by_url(address.url)
+    if source is None or not rights_store.has_active_job(source.id):
+        return None
+    return links_store.find(address.url)
 
 
 async def _claim() -> None:

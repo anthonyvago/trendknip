@@ -100,7 +100,7 @@ async def attach_subtitles(source_id: str, payload: PathIn) -> SourceOut:
     except BadSubtitles as exc:
         raise api_error(422, "bad_subtitles", str(exc)) from exc
     updated = replace(source, subtitles_path=str(stored))
-    return SourceOut.of(await asyncio.to_thread(store.update_source, updated))
+    return SourceOut.of(await asyncio.to_thread(store.update_source, updated, ("subtitles_path",)))
 
 
 @router.get("/{source_id}/posts")

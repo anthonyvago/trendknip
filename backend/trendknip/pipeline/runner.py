@@ -27,7 +27,7 @@ from ..db import store
 from ..db.models import Clip, Framing, Job, Source
 from ..db.models import Transcript as TranscriptRow
 from ..errors import JobCancelled, JobError
-from ..importers import ImportRequest, run_import, website_of
+from ..importers import ImportFailed, ImportRequest, refusals, run_import, website_of
 from ..jobs import lanes
 from ..jobs.lanes import Need
 from ..providers import LLMProvider, build_provider, detection_config
@@ -69,6 +69,9 @@ ProgressHandler = Callable[[ProgressEvent], None]
 
 #: Waits until a stage may use what it needs, and keeps that for the ``with`` block.
 Enter = Callable[[Stage, Need], AbstractContextManager[None]]
+
+#: Import errors that say "leave me alone", so the next video of that website waits.
+REFUSALS = ("youtube_refused", "site_refused")
 
 #: How many projects may ask one AI service at once. The number of open questions has a
 #: limit of its own, for all projects together (``providers/limits.py``).
@@ -144,8 +147,7 @@ class PipelineRunner:
             # The API asks the same before it creates a job. This is the last gate.
             rights.check_rights(self.source)
             if self.source.file_state != "present":
-                website = lanes.download_from(website_of(self.source))
-                self._stage(Stage.DOWNLOAD, lambda: website, self._download)
+                self._stage(Stage.DOWNLOAD, self._download_needs, self._download)
             silences = self._stage(Stage.PREPARE, lambda: lanes.PREPARE, self._prepare)
             transcript = self._stage(Stage.TRANSCRIBE, self._speech_needs, self._transcribe)
             clips = self._stage(
@@ -197,12 +199,26 @@ class PipelineRunner:
 
     # -- stages ------------------------------------------------------------
 
+    def _download_needs(self) -> Need:
+        return lanes.download_from(website_of(self.source), self.source.id)
+
     def _download(self) -> None:
-        # The wait can have been long, so with what the user has chosen by now.
+        # The wait can have been long, so with what the user has chosen by now. Another
+        # analysis of the same video can have brought the file.
         self._read_source()
+        if self.source.file_state == "present":
+            return
         rights.check_download(self.source)
+        website = website_of(self.source)
         download = run_import(ImportRequest(source=self.source), self._report)
-        self.source = asyncio.run(self._until_cancelled(download))
+        try:
+            self.source = asyncio.run(self._until_cancelled(download))
+        except ImportFailed as exc:
+            if exc.code in REFUSALS:
+                # While this job still has its place, so the next download does not slip through.
+                refusals.refused(website)
+            raise
+        refusals.accepted(website)
 
     def _reuse[T](self, artifact: Path, load: Callable[[Path], T]) -> T | None:
         """Load what an earlier run left behind, or None when that has to be made again.
@@ -255,6 +271,7 @@ class PipelineRunner:
         return lanes.NOTHING if has_text else lanes.COMPUTER
 
     def _transcribe(self) -> Transcript:
+        self._read_source()  # the user can have added subtitles during the wait
         transcript = self._transcript
         if transcript is None:
             # Clips point at words by number, so they belong to one transcript.

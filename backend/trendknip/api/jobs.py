@@ -234,6 +234,7 @@ async def retry_job(job_id: str, request: Request) -> JobOut:
                 error_code=None,
                 finished_at=None,
                 crashes=0,
+                put_first=0,
                 provider=settings.active_provider if settings else None,
                 settings=new,
             )

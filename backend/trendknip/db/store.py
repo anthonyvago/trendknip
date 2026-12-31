@@ -53,13 +53,25 @@ def list_source_ids() -> set[str]:
         return {row["id"] for row in conn.execute("SELECT id FROM sources")}
 
 
-def update_source(source: Source) -> Source:
-    """Save every field of an existing source."""
-    assignments = ", ".join(f"{column} = ?" for column in _SOURCE_COLUMNS)
+#: What belongs to the media file of a source.
+FILE_COLUMNS = (
+    *("filename", "path", "duration_s", "width", "height", "fps", "has_audio", "has_video"),
+    *("size_bytes", "file_state", "file_changed_at"),
+)
+
+
+def update_source(source: Source, columns: tuple[str, ...] = _SOURCE_COLUMNS) -> Source:
+    """Save the named fields of an existing source.
+
+    Work that takes long names only what it found out. The user can have changed
+    something else in the meantime.
+    """
+    assert set(columns) <= set(_SOURCE_COLUMNS)
+    assignments = ", ".join(f"{column} = ?" for column in columns)
     with connection() as conn:
         conn.execute(
             f"UPDATE sources SET {assignments} WHERE id = ?",  # noqa: S608 - fixed column names
-            [*(getattr(source, column) for column in _SOURCE_COLUMNS), source.id],
+            [*(getattr(source, column) for column in columns), source.id],
         )
     return source
 
@@ -187,6 +199,7 @@ def update_job(
     provider: str | None = None,
     settings: dict[str, Any] | None = None,
     crashes: int | None = None,
+    put_first: int | None = None,
     error: str | None | _Unset = UNSET,
     error_code: str | None | _Unset = UNSET,
     started_at: str | None | _Unset = UNSET,
@@ -207,6 +220,7 @@ def update_job(
         ("provider", provider),
         ("settings_json", None if settings is None else json.dumps(settings)),
         ("crashes", crashes),
+        ("put_first", put_first),
     ):
         if value is not None:
             fields[name] = value

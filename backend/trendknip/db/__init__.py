@@ -36,7 +36,17 @@ log = logging.getLogger(__name__)
 #: How long emptying the write-ahead log waits for other threads.
 EMPTY_LOG_WAIT_S = 1.0
 
+#: How long a write waits for another one.
+PATIENCE_MS = 5000
+
 _local = threading.local()
+
+
+def set_patience(milliseconds: int) -> None:
+    """How long writes of this thread wait for another one, from now on."""
+    _local.patience_ms = milliseconds
+    if (conn := getattr(_local, "conn", None)) is not None:
+        conn.execute(f"PRAGMA busy_timeout = {milliseconds}")
 
 
 def _configure(conn: sqlite3.Connection) -> None:
@@ -47,7 +57,7 @@ def _configure(conn: sqlite3.Connection) -> None:
     conn.execute("PRAGMA foreign_keys = ON")
     # NORMAL is the right durability trade for local artifacts we can regenerate.
     conn.execute("PRAGMA synchronous = NORMAL")
-    conn.execute("PRAGMA busy_timeout = 5000")
+    conn.execute(f"PRAGMA busy_timeout = {getattr(_local, 'patience_ms', PATIENCE_MS)}")
     # Overwrite deleted rows, so data the user removed is really gone from the file.
     conn.execute("PRAGMA secure_delete = ON")
 
@@ -56,7 +66,7 @@ def connect(db_path: Path | None = None) -> sqlite3.Connection:
     """Open a new configured connection. The caller owns closing it."""
     target = db_path or paths.db_path()
     target.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(target, timeout=5.0)
+    conn = sqlite3.connect(target)
     _configure(conn)
     return conn
 
@@ -121,7 +131,7 @@ def init() -> int:
 
 
 def reset_connections() -> None:
-    """Close this thread's connection. Used by tests between temp databases."""
+    """Close this thread's connection. The next use opens a new one."""
     conn: sqlite3.Connection | None = getattr(_local, "conn", None)
     if conn is not None:
         conn.close()

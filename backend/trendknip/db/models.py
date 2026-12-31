@@ -100,6 +100,8 @@ class Job:
     finished_at: str | None = None
     #: How often the app stopped without warning while this job was running.
     crashes: int = 0
+    #: Above 0: the user put it before the others. The highest goes first.
+    put_first: int = 0
 
     @classmethod
     def from_row(cls, row: sqlite3.Row) -> Job:
@@ -118,6 +120,7 @@ class Job:
             started_at=row["started_at"],
             finished_at=row["finished_at"],
             crashes=row["crashes"],
+            put_first=row["put_first"],
         )
 
 

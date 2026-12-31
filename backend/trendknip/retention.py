@@ -47,5 +47,6 @@ def _remove_file(source: Source) -> None:
         log.warning("Source %s could not be removed yet: %s", source.id, type(exc).__name__)
         return
     store.update_source(
-        replace(source, file_state="removed", size_bytes=0, file_changed_at=utcnow())
+        replace(source, file_state="removed", size_bytes=0, file_changed_at=utcnow()),
+        ("file_state", "size_bytes", "file_changed_at"),
     )

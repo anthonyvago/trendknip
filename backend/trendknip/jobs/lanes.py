@@ -39,6 +39,8 @@ class Need:
     pause_s: float = 0.0
     #: For a download: who delivers the video.
     website: str = ""
+    #: The source that is downloaded. Another job can bring the same one.
+    source_id: str = ""
 
     @property
     def download(self) -> bool:
@@ -58,10 +60,10 @@ MAX_DOWNLOADS = 3
 DOWNLOAD_PAUSE_S = 10.0
 
 
-def download_from(website: str) -> Need:
+def download_from(website: str, source_id: str = "") -> Need:
     """One download at a time per website."""
     places = (Place("downloads", MAX_DOWNLOADS), Place(f"website {website}"))
-    return Need(places, pause_s=DOWNLOAD_PAUSE_S, website=website)
+    return Need(places, pause_s=DOWNLOAD_PAUSE_S, website=website, source_id=source_id)
 
 
 def ask_server(address: str, *, jobs: int) -> Need:
@@ -108,6 +110,14 @@ class Lanes:
             self._turn[job_id] = -next(self._numbers)
             self._grant()
             return True
+
+    def is_here(self, source_id: str) -> None:
+        """A video has arrived, so whoever waits to download the same one can go on."""
+        with self._changed:
+            for ask in self._waiting:
+                if ask.need.source_id == source_id:
+                    ask.need = NOTHING
+            self._grant()
 
     def website_for(self, job_id: str) -> str:
         """The website a job waits for, or nothing."""

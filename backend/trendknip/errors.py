@@ -33,6 +33,12 @@ def describe(exc: BaseException) -> str:
     return f"{name}: {code}" if isinstance(code, str) else name
 
 
+def is_locked(exc: Exception) -> bool:
+    """Whether something else is writing to the database, so a second try can work."""
+    kind = getattr(exc, "sqlite_errorcode", 0) & 0xFF
+    return kind in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED)
+
+
 def is_disk_full(exc: Exception) -> bool:
     if isinstance(exc, sqlite3.Error):
         # The low byte is the kind of error. On a full disk SQLite gives either.

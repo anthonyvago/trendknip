@@ -315,13 +315,16 @@ Asked for by the owner on 31 December 2026: a video that waits should already do
 | An AI server at another address in the user's own network | One video. It runs next to the speech recognition here |
 | Ready answers: subtitles instead of transcribing, "without AI", results of an earlier attempt | No limit |
 
-- **Order:** per lane, the video that was started first goes first. **Do this first** puts a waiting video before all others. What is running is not interrupted.
+- **Order:** per lane, the video that was started first goes first. **Do this first** puts a waiting video before all others. What is running is not interrupted. The app remembers this order when it closes.
 - **Exports** have a queue of their own, next to all this (chapter 8).
 - **Cancelling** works in every lane, also while waiting, within about a second. Speech recognition stops at the end of the sentence it is in.
 - **Closing the app** stops all videos. Each goes on at the next start with the step it was in.
-- **After a crash** it is not known which of the running videos caused it. Those that were working become suspects, and those that only waited do not. A download is a suspect only when nothing else was working, because it runs in a program of its own. A suspect works without other videos next to it, apart from downloads. If the app then stops again, one video is left to blame, and the app does not start that one again. A video that happened to be there is never given up.
-- **Disk space:** before something large is written, the room that running downloads and exports still need counts as used.
+- **After a crash** it is not known which of the running videos caused it. Those that were working become suspects, and those that only waited do not. A download is a suspect only when nothing else was working, because it runs in a program of its own. A suspect works without other videos next to it, apart from downloads. If the app then stops again, one video is left to blame, and the app does not start that one again. A video that happened to be there is never given up. A video counts as working only while it has a place in a lane, so not between two steps.
+- **Disk space:** before something large is written, the room that running downloads and exports still need counts as used. Whoever asked first goes first.
 - **Rights and settings** of the import module are checked when the turn of a download comes, not only when the user clicks.
+- **The same video twice:** when a second analysis of a video waits for its download, it goes on as soon as the first one has the file. The app never downloads it twice. Pasting the link of a video that is being worked on opens that project.
+- **Subtitles** that the user adds while a video downloads or waits still replace the transcribing.
+- **A website that is left alone** after a refusal (7.2) can take an hour. A video that only waits for that does not keep the app from closing or from installing an update.
 - **An update of yt-dlp** waits until no video is being worked on, and downloads wait for the update. An update of the app waits until everything is ready (chapter 11).
 
 ---

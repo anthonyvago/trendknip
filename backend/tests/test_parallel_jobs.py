@@ -5,12 +5,14 @@ from __future__ import annotations
 import asyncio
 import itertools
 import logging
+import sqlite3
 import threading
 import time
 import wave
 from collections import defaultdict
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -19,9 +21,9 @@ from fastapi.testclient import TestClient
 from helpers import add_feed_video, enable_youtube_import, make_client
 from spoken import strong_words
 
-from trendknip import activity, models, paths, rights
+from trendknip import activity, links, models, paths, rights
 from trendknip.addresses import origin
-from trendknip.db import connection, store
+from trendknip.db import connection, links_store, store
 from trendknip.db.models import Job, Source, new_id
 from trendknip.errors import JobCancelled
 from trendknip.importers import ImportFailed, refusals, youtube_ytdlp
@@ -29,6 +31,7 @@ from trendknip.importers.ytdlp_engine import in_use
 from trendknip.jobs import lanes
 from trendknip.jobs.queue import queue
 from trendknip.pipeline import ffmpeg, framing, prepare, transcribe
+from trendknip.pipeline.runner import JobWorkspace, PipelineRunner
 from trendknip.pipeline.transcript import Transcript
 from trendknip.providers.ollama_provider import OllamaProvider
 from trendknip.providers.openai_provider import OpenAIProvider
@@ -293,6 +296,103 @@ class TestOverlap:
         assert work.reached("transcribe") == [jobs[0], jobs[2], jobs[1]]
 
 
+class TestSameVideo:
+    """Two analyses of one video that still has to be downloaded."""
+
+    @pytest.mark.parametrize("meanwhile", ["nothing", "refused", "module_off"])
+    def test_is_downloaded_once(self, client: TestClient, work: Work, meanwhile: str) -> None:
+        source = new_video()
+        work.hold["download"].clear()
+        first = start(client, source)
+        until(lambda: work.now["download"])
+        second = start(client, source)
+        until(lambda: is_waiting(client, second, "download"))
+        if meanwhile == "refused":
+            refusals.refused(refusals.YOUTUBE)
+            work.errors[source.id] = "youtube_refused"  # type: ignore[attr-defined]
+        if meanwhile == "module_off":
+            client.put("/api/settings", json={"imports": {"youtube_enabled": False}})
+        work.hold["download"].set()
+        assert [job["status"] for job in finish(client, first, second)] == ["done", "done"]
+        assert work.reached("download") == [source.id]
+
+    def test_a_file_that_arrives_just_before_the_wait(
+        self, client: TestClient, work: Work, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        source = new_video()
+        refusals.refused(refusals.YOUTUBE)
+        needs = PipelineRunner._download_needs
+
+        def slowly(self: PipelineRunner) -> Any:
+            need = needs(self)
+            file = paths.source_media_dir(source.id) / "source.mp4"
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_bytes(b"video")
+            store.update_source(replace(self.source, path=str(file), file_state="present"))
+            return need
+
+        monkeypatch.setattr(PipelineRunner, "_download_needs", slowly)
+        assert finish(client, start(client, source))[0]["status"] == "done"
+        assert work.reached("download") == []
+
+    def test_its_link_is_not_looked_up_again(
+        self, client: TestClient, work: Work, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        source = new_video("example.org")
+        assert source.url
+        links_store.save(links_store.Link(source.url, title="Video", duration_s=60.0))
+        asked: list[str] = []
+
+        async def ask(address: Any) -> Any:
+            asked.append(address.url)
+            raise links.LinkError("site_refused", "no")
+
+        monkeypatch.setattr(links, "_ask", ask)
+        work.hold["download"].clear()
+        job_id = start(client, source)
+        answer = client.post("/api/links/check", json={"url": source.url})
+        assert answer.json()["project_job_id"] == job_id
+        work.hold["download"].set()
+        finish(client, job_id)
+        assert asked == []
+
+
+def subtitles(folder: Path) -> str:
+    words = " ".join(word.text for word in strong_words(60))
+    file = folder / "text.srt"
+    file.write_text(f"1\n00:00:00,000 --> 00:00:30,000\n{words}\n")
+    return str(file)
+
+
+class TestSubtitlesOnTheWay:
+    def test_during_the_download(self, client: TestClient, work: Work, tmp_path: Path) -> None:
+        source = new_video()
+        work.hold["download"].clear()
+        job_id = start(client, source)
+        until(lambda: work.now["download"])
+        path = {"path": subtitles(tmp_path)}
+        assert client.post(f"/api/sources/{source.id}/subtitles", json=path).status_code == 200
+        work.hold["download"].set()
+        finish(client, job_id)
+        saved = store.get_source(source.id)
+        assert saved is not None and saved.subtitles_path
+        assert work.reached("transcribe") == []
+
+    def test_while_waiting_for_speech_recognition(
+        self, client: TestClient, work: Work, tmp_path: Path
+    ) -> None:
+        work.hold["transcribe"].clear()
+        busy, waiting = start(client, new_file(tmp_path)), new_file(tmp_path)
+        until(lambda: work.now["transcribe"])
+        job_id = start(client, waiting)
+        until(lambda: is_waiting(client, job_id, "transcribe"))
+        path = {"path": subtitles(tmp_path)}
+        assert client.post(f"/api/sources/{waiting.id}/subtitles", json=path).status_code == 200
+        work.hold["transcribe"].set()
+        finish(client, busy, job_id)
+        assert work.reached("transcribe") == [busy]
+
+
 class TestAI:
     @pytest.mark.parametrize(
         ("provider", "address", "beside_speech", "jobs_at_once"),
@@ -349,6 +449,21 @@ class TestRefusal:
         work.hold["download"].set()
         assert {job["status"] for job in finish(client, second, elsewhere)} == {"done"}
         assert state(client, second)["paused_until"] is None
+
+    def test_a_rest_keeps_nothing_else_waiting(self, client: TestClient, work: Work) -> None:
+        """Such as closing the app when the work is done, and installing an update."""
+        refusals.refused(refusals.YOUTUBE)
+        job_id = start(client, new_video())
+        until(lambda: state(client, job_id)["paused_until"])
+        assert activity.current() == []
+        assert client.get("/api/health").json()["busy"] is False
+        other = start(client, new_video("example.org"))
+        work.hold["transcribe"].clear()
+        until(lambda: work.now["transcribe"])
+        assert activity.current() == ["analysis"]
+        work.hold["transcribe"].set()
+        finish(client, other)
+        client.post(f"/api/jobs/{job_id}/cancel")
 
     def test_a_private_video_says_nothing_about_the_next(
         self, client: TestClient, work: Work
@@ -439,7 +554,110 @@ def left_behind(tmp_path: Path, status: Any, stage: str, crashes: int = 0) -> st
     return job.id
 
 
+def test_the_order_outlives_the_app(work: Work, tmp_path: Path) -> None:
+    jobs = [left_behind(tmp_path, "queued", "transcribe") for _ in range(6)]
+    work.hold["transcribe"].clear()
+    with make_client() as client:
+        until(lambda: work.now["transcribe"])
+        # Two prepare at once, so either of the first two can be here first.
+        busy = work.reached("transcribe")[0]
+        assert busy in jobs[:2]
+        waiting = [job for job in jobs if job != busy]
+        until(lambda: all(is_waiting(client, job, "transcribe") for job in waiting))
+        for job in (waiting[2], waiting[4]):
+            assert client.post(f"/api/jobs/{job}/first").status_code == 200
+    work.order.clear()
+    with make_client() as client:
+        until(lambda: work.now["transcribe"])
+        first = work.reached("transcribe")[0]
+        until(lambda: all(is_waiting(client, j, "transcribe") for j in jobs if j != first))
+        work.hold["transcribe"].set()
+        finish(client, *jobs)
+    wanted = [waiting[4], waiting[2], *(job for job in jobs if job not in (waiting[2], waiting[4]))]
+    assert work.reached("transcribe")[1:] == [job for job in wanted if job != first]
+
+
+def test_a_database_that_is_busy_for_a_while(
+    client: TestClient, work: Work, tmp_path: Path
+) -> None:
+    work.hold["transcribe"].clear()
+    jobs = [start(client, new_file(tmp_path)) for _ in range(3)]
+    until(lambda: work.now["transcribe"])
+    other = sqlite3.connect(paths.db_path())
+    other.execute("BEGIN IMMEDIATE")
+    work.hold["transcribe"].set()
+    time.sleep(6.5)  # longer than a request waits
+    other.rollback()
+    other.close()
+    assert {job["status"] for job in finish(client, *jobs)} == {"done"}
+
+
+def test_waiting_jobs_keep_no_files_open(client: TestClient, work: Work, tmp_path: Path) -> None:
+    folder = Path("/proc/self/fd")
+    if not folder.exists():
+        pytest.skip("counts open files through /proc")
+    work.hold["transcribe"].clear()
+    start(client, new_file(tmp_path))
+    until(lambda: work.now["transcribe"])
+    before = len(list(folder.iterdir()))
+    jobs = [start(client, new_file(tmp_path)) for _ in range(30)]
+    until(lambda: all(is_waiting(client, job, "transcribe") for job in jobs))
+    until(lambda: len(list(folder.iterdir())) < before + 20)
+    work.hold["transcribe"].set()
+    for job in jobs:
+        client.post(f"/api/jobs/{job}/cancel")
+
+
+def test_no_folder_is_left_of_a_deleted_project(
+    client: TestClient, work: Work, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    make, gate = JobWorkspace.__init__, threading.Event()
+
+    def late(self: JobWorkspace, job_id: str) -> None:
+        gate.wait(5)
+        make(self, job_id)
+
+    monkeypatch.setattr(JobWorkspace, "__init__", late)
+    source = new_file(tmp_path)
+    job_id = start(client, source)
+    assert client.post(f"/api/jobs/{job_id}/cancel").json()["status"] == "cancelled"
+    assert client.delete(f"/api/sources/{source.id}").status_code == 204
+    gate.set()
+    until(lambda: not queue._active)
+    assert not paths.job_work_dir(job_id).exists()
+
+
 class TestCrash:
+    def test_between_two_steps_a_job_is_not_working(
+        self,
+        work: Work,
+        fake_keyring: object,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """A slow keyring used to leave it "running" next to the job that crashes the app."""
+        between, go_on = threading.Event(), threading.Event()
+        needs = PipelineRunner._highlights_need
+
+        def slow(self: PipelineRunner) -> Any:
+            between.set()
+            go_on.wait(10)
+            return needs(self)
+
+        monkeypatch.setattr(PipelineRunner, "_highlights_need", slow)
+        jobs = [left_behind(tmp_path, "running", "transcribe") for _ in range(2)]
+        work.hold["reframe"].clear()
+        with make_client() as client:
+            assert between.wait(10)
+            until(lambda: len(work.reached("transcribe")) == 2)
+            until(lambda: "running" not in [state(client, job)["status"] for job in jobs], 2)
+            # Cancelling in that gap is over at once, and stays so.
+            answer = client.post(f"/api/jobs/{jobs[0]}/cancel").json()
+            assert answer["status"] == "cancelled"
+            go_on.set()
+            work.hold["reframe"].set()
+            assert [job["status"] for job in finish(client, *jobs)] == ["cancelled", "done"]
+
     def test_who_gets_the_blame(self, work: Work, tmp_path: Path) -> None:
         downloading = left_behind(tmp_path, "running", "download", crashes=1)
         speaking = left_behind(tmp_path, "running", "transcribe")
