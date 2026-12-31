@@ -16,7 +16,9 @@ SIZE = 46
 
 class Town(Setting):
     name = "town"
-    description = "a village and landscape of blocks with trees, houses and water, seen from the air"
+    description = (
+        "a village and landscape of blocks with trees, houses and water, seen from the air"
+    )
 
     def prepare(self) -> None:
         rng, look = self.rng, self.look
@@ -26,7 +28,9 @@ class Town(Setting):
         height = np.zeros((SIZE, SIZE))
         for scale, weight in ((0.11, 2.4), (0.23, 1.1), (0.5, 0.35)):
             a, b, c = rng.random(3) * 9
-            height += weight * np.sin(x * scale + a) * np.cos(z * scale + b + 0.4 * np.sin(x * 0.1 + c))
+            height += (
+                weight * np.sin(x * scale + a) * np.cos(z * scale + b + 0.4 * np.sin(x * 0.1 + c))
+            )
         # Flat in the middle, for the houses.
         middle = np.hypot(x - SIZE / 2, z - SIZE / 2) / (SIZE / 2)
         height = np.round((height * np.clip(middle * 1.5 - 0.2, 0, 1) + 0.6 + middle * 1.6) * 2) / 2
@@ -39,7 +43,9 @@ class Town(Setting):
                 h = height[i, k]
                 place = (i - SIZE / 2, k - SIZE / 2)
                 if water[i, k]:
-                    static.add((place[0], -0.35, place[1]), (1, 0.5, 1), deep * (1 + 0.05 * rng.random()))
+                    static.add(
+                        (place[0], -0.35, place[1]), (1, 0.5, 1), deep * (1 + 0.05 * rng.random())
+                    )
                     continue
                 if self.details.snow or h > 3.4:
                     top = snow
@@ -56,7 +62,12 @@ class Town(Setting):
                 px, pz = i - SIZE / 2, k - SIZE / 2
                 around = height[i - 1 : i + 2, k - 1 : k + 2]
                 clear = all(np.hypot(px - a, pz - b) > reach for a, b in taken)
-                if clear and np.hypot(px, pz) < limit and around.min() > 0.2 and np.ptp(around) < 0.6:
+                if (
+                    clear
+                    and np.hypot(px, pz) < limit
+                    and around.min() > 0.2
+                    and np.ptp(around) < 0.6
+                ):
                     taken.append((px, pz))
                     return float(px), float(height[i, k]), float(pz)
             return None
@@ -64,17 +75,21 @@ class Town(Setting):
         self.lamps = []
         for _ in range(15):
             if spot := free(13, 3.4):
-                static.add_group(house(rng, look, lit=night), spot, float(rng.integers(4)) * np.pi / 2)
+                static.add_group(
+                    house(rng, look, lit=night), spot, float(rng.integers(4)) * np.pi / 2
+                )
                 self.lamps.append(spot)
         kinds = ("pine", "round") if rng.random() < 0.5 else ("round", "round", "pine")
         for _ in range(95):
             if spot := free(SIZE, 1.5):
-                static.add_group(tree(rng, look, str(rng.choice(kinds))), spot, scale=0.8 + rng.random() * 0.7)
+                static.add_group(
+                    tree(rng, look, str(rng.choice(kinds))), spot, scale=0.8 + rng.random() * 0.7
+                )
         self.static = static.frozen()
         self.walkers = []
         for _ in range(4):
             if spot := free(9, 1.2):
-                self.walkers.append((outfit(self.cast, look), spot, rng.random() * 6))
+                self.walkers.append((outfit(self.cast), spot, rng.random() * 6))
         self.clouds = [(cloud(rng), rng.random(3), 0.7 + rng.random() * 0.6) for _ in range(5)]
         self.start = rng.random() * 6.28
         self.way = float(rng.choice((-1, 1)))

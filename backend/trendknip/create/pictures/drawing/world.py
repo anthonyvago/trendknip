@@ -129,7 +129,10 @@ class Camera:
     def screen(self, view: np.ndarray) -> np.ndarray:
         z = np.maximum(view[..., 2], 1e-6)
         return np.stack(
-            [WIDTH / 2 + view[..., 0] / z * self._focal, HEIGHT / 2 - view[..., 1] / z * self._focal],
+            [
+                WIDTH / 2 + view[..., 0] / z * self._focal,
+                HEIGHT / 2 - view[..., 1] / z * self._focal,
+            ],
             axis=-1,
         )
 
@@ -265,8 +268,12 @@ def shadow(canvas: Any, camera: Camera, point: Any, size: float, strength: float
     corners = camera.screen(view)
     path = skia.Path()
     path.addPoly([skia.Point(*p) for p in corners.tolist()], True)
-    soft = skia.MaskFilter.MakeBlur(skia.kNormal_BlurStyle, max(1.0, float(np.ptp(corners[:, 1])) * 0.16))
-    paint = skia.Paint(AntiAlias=True, Color=skia.Color(10, 8, 30, int(255 * strength)), MaskFilter=soft)
+    soft = skia.MaskFilter.MakeBlur(
+        skia.kNormal_BlurStyle, max(1.0, float(np.ptp(corners[:, 1])) * 0.16)
+    )
+    paint = skia.Paint(
+        AntiAlias=True, Color=skia.Color(10, 8, 30, int(255 * strength)), MaskFilter=soft
+    )
     canvas.drawPath(path, paint)
 
 

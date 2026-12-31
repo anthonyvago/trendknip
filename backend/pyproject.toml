@@ -90,6 +90,10 @@ ignore = [
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S"]
 "tests/moment_set.py" = ["S", "T20"]
+# Tables of places and sizes, which are easier to compare on one line.
+"trendknip/create/pictures/drawing/**" = ["E501"]
+# Its output is how it tells how far it is.
+"trendknip/create/pictures/drawing/painter.py" = ["T201"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

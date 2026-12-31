@@ -3,33 +3,19 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from dataclasses import dataclass
 from typing import Any, ClassVar
 
 import numpy as np
 
+from .details import Details
 from .look import Look
-
-
-@dataclass(frozen=True)
-class Details:
-    """What the words of a scene ask for, as far as it can be drawn."""
-
-    people: int = 1
-    #: One of the things of the setting "object".
-    thing: str | None = None
-    night: bool = False
-    rain: bool = False
-    snow: bool = False
-    #: Words for a text card.
-    words: tuple[str, ...] = ()
 
 
 class Setting(ABC):
     """One kind of moving picture. The same numbers always give the same picture."""
 
     name: ClassVar[str]
-    #: For the AI that chooses, and for the user.
+    #: What is to be seen.
     description: ClassVar[str]
 
     def __init__(

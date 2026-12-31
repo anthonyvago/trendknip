@@ -58,7 +58,15 @@ def _phone(b: Boxes, value: Rgb, t: float) -> None:
     shake = turn(0, 0, 0.05 * np.sin(t * 40) * (np.sin(t * 2.2) > 0.2))
     middle = (0, 0.95, 0)
     b.add(middle, (0.98, 1.8, 0.14), BLACK, rotation=shake)
-    b.add((0, 0.97, -0.08), (0.86, 1.6, 0.02), mix(value, rgb("1b2050"), 0.35), rotation=shake, around=middle, shine=0.9, lift=0.1)
+    b.add(
+        (0, 0.97, -0.08),
+        (0.86, 1.6, 0.02),
+        mix(value, rgb("1b2050"), 0.35),
+        rotation=shake,
+        around=middle,
+        shine=0.9,
+        lift=0.1,
+    )
     for i in range(3):
         shown = min(1.0, max(0.0, (t - 0.5 - i * 0.9) * 4))
         if shown:
@@ -83,7 +91,14 @@ def _door(b: Boxes, value: Rgb, t: float) -> None:
     b.add((0, 1.1, 0.08), (1.24, 2.2, 0.04), mix(GOLD, WHITE, 0.5), shine=1)
     angle = -1.25 * min(1.0, max(0.0, (t - 0.6) / 2.6))
     pivot = (-0.62, 1.1, 0)
-    b.add((0, 1.1, -0.05), (1.24, 2.18, 0.1), value * 0.85, rotation=turn(angle), around=pivot, lift=0.1)
+    b.add(
+        (0, 1.1, -0.05),
+        (1.24, 2.18, 0.1),
+        value * 0.85,
+        rotation=turn(angle),
+        around=pivot,
+        lift=0.1,
+    )
     b.add((0.48, 1.05, -0.14), (0.1, 0.1, 0.1), GOLD, rotation=turn(angle), around=pivot, lift=0.2)
 
 
@@ -94,15 +109,27 @@ def _heart(b: Boxes, value: Rgb, t: float) -> None:
         for c, on in enumerate(row):
             if on == "1":
                 red = rgb("ff3b5c") * (1.12 if (r, c) in ((1, 1), (2, 1), (1, 2)) else 1 - 0.03 * r)
-                b.add(((c - 3) * 0.24 * beat, 1.55 - r * 0.24 * beat, 0), (0.24 * beat, 0.24 * beat, 0.36), red, shine=0.2)
+                b.add(
+                    ((c - 3) * 0.24 * beat, 1.55 - r * 0.24 * beat, 0),
+                    (0.24 * beat, 0.24 * beat, 0.36),
+                    red,
+                    shine=0.2,
+                )
 
 
 def _coins(b: Boxes, value: Rgb, t: float) -> None:
-    for n, (x, z, high) in enumerate(((0, 0, 9), (-0.62, 0.12, 6), (0.6, 0.2, 7), (0.2, -0.6, 4), (-0.4, -0.52, 3))):
+    for n, (x, z, high) in enumerate(
+        ((0, 0, 9), (-0.62, 0.12, 6), (0.6, 0.2, 7), (0.2, -0.6, 4), (-0.4, -0.52, 3))
+    ):
         for i in range(high):
             fall = max(0.0, 1.2 - (t * 2.4 - i * 0.16 - n * 0.1)) * 3
             if fall < 3:
-                b.add((x + 0.03 * np.sin(i * 2.4 + n), 0.07 + i * 0.15 + fall, z), (0.5, 0.12, 0.5), GOLD * (1 if i % 2 else 0.86), shine=0.15)
+                b.add(
+                    (x + 0.03 * np.sin(i * 2.4 + n), 0.07 + i * 0.15 + fall, z),
+                    (0.5, 0.12, 0.5),
+                    GOLD * (1 if i % 2 else 0.86),
+                    shine=0.15,
+                )
 
 
 def _letter(b: Boxes, value: Rgb, t: float) -> None:
@@ -110,7 +137,12 @@ def _letter(b: Boxes, value: Rgb, t: float) -> None:
     b.add((0, 0.62, 0.03), (1.6, 1.05, 0.05), mix(value, WHITE, 0.5) * 0.85)
     b.add((0, 0.66 + rise, 0), (1.4, 0.95, 0.03), WHITE)
     for i in range(4):
-        b.add((-0.05 - 0.1 * (i % 2), 0.98 + rise - i * 0.17, -0.02), (1.05 - 0.2 * (i % 2), 0.05, 0.01), rgb("7a7f96"), lift=0.05)
+        b.add(
+            (-0.05 - 0.1 * (i % 2), 0.98 + rise - i * 0.17, -0.02),
+            (1.05 - 0.2 * (i % 2), 0.05, 0.01),
+            rgb("7a7f96"),
+            lift=0.05,
+        )
     b.add((0, 0.45, -0.05), (1.6, 0.7, 0.04), mix(value, WHITE, 0.5), lift=0.1)
     b.add((0, 0.6, -0.08), (0.26, 0.26, 0.04), rgb("d7263d"), lift=0.2)
 
@@ -178,7 +210,9 @@ class Thing(Setting):
             canvas.save()
             canvas.translate(x, y)
             canvas.rotate(45)
-            canvas.drawRect(skia.Rect.MakeXYWH(-5 * size, -5 * size, 5 + 10 * size, 5 + 10 * size), paint)
+            canvas.drawRect(
+                skia.Rect.MakeXYWH(-5 * size, -5 * size, 5 + 10 * size, 5 + 10 * size), paint
+            )
             canvas.restore()
 
     def _rays(self, canvas: Any, t: float) -> None:
@@ -191,7 +225,9 @@ class Thing(Setting):
                 path.lineTo(x + np.cos(edge) * 2000, y + np.sin(edge) * 2000)
             path.close()
         value = mix(self.look.sun, WHITE, 0.3)
-        shader = skia.GradientShader.MakeRadial(skia.Point(x, y), 1250, [colour(value, 0.3), colour(value, 0)])
+        shader = skia.GradientShader.MakeRadial(
+            skia.Point(x, y), 1250, [colour(value, 0.3), colour(value, 0)]
+        )
         canvas.drawPath(path, skia.Paint(AntiAlias=True, Shader=shader))
 
 
@@ -208,7 +244,16 @@ class Space(Setting):
         self.planet = [look.accents[i] for i in rng.permutation(len(look.accents))[:3]]
         self.side = float(rng.choice((-1, 1)))
         self.bands = rng.uniform(0.3, 1, 9)
-        self.rocks = [(rng.uniform(-9, 9), rng.uniform(-9, 9), rng.uniform(0, 60), rng.uniform(0.3, 1.1), rng.uniform(0, 6)) for _ in range(34)]
+        self.rocks = [
+            (
+                rng.uniform(-9, 9),
+                rng.uniform(-9, 9),
+                rng.uniform(0, 60),
+                rng.uniform(0.3, 1.1),
+                rng.uniform(0, 6),
+            )
+            for _ in range(34)
+        ]
         self.body = look.accents[int(rng.integers(len(look.accents)))]
 
     def draw(self, canvas: Any, t: float) -> None:
@@ -220,21 +265,40 @@ class Space(Setting):
         for a, b, depth, luck in self.stars:
             near = (depth - t * 0.07) % 1 + 0.06
             angle, wide = a * 2 * np.pi, (0.05 + b) * 190
-            x, y = WIDTH / 2 + np.cos(angle) * wide / near, HEIGHT * 0.45 + np.sin(angle) * wide / near
+            x, y = (
+                WIDTH / 2 + np.cos(angle) * wide / near,
+                HEIGHT * 0.45 + np.sin(angle) * wide / near,
+            )
             tail = 1 + 0.02 / near
-            paint.setColor(skia.Color(255, 255, 255, int(255 * min(1, (1.06 - near) * 1.3) * (0.4 + 0.6 * luck))))
+            paint.setColor(
+                skia.Color(
+                    255, 255, 255, int(255 * min(1, (1.06 - near) * 1.3) * (0.4 + 0.6 * luck))
+                )
+            )
             paint.setStrokeWidth(1 + 1.9 * (1.06 - near) + luck)
-            canvas.drawLine(x, y, WIDTH / 2 + (x - WIDTH / 2) * tail, HEIGHT * 0.45 + (y - HEIGHT * 0.45) * tail, paint)
+            canvas.drawLine(
+                x,
+                y,
+                WIDTH / 2 + (x - WIDTH / 2) * tail,
+                HEIGHT * 0.45 + (y - HEIGHT * 0.45) * tail,
+                paint,
+            )
         part = t / max(self.duration_s, 5)
-        self._planet(canvas, WIDTH * (0.5 + self.side * 0.3), HEIGHT * (0.2 + 0.05 * part), 250 + 70 * part, t)
+        self._planet(
+            canvas,
+            WIDTH * (0.5 + self.side * 0.3),
+            HEIGHT * (0.2 + 0.05 * part),
+            250 + 70 * part,
+            t,
+        )
         camera = Camera((0, 0, -7))
-        b = Boxes()
-        for x, y, z, size, luck in self.rocks:
-            deep = (z - t * 5) % 60 - 4
-            if np.hypot(x, y) > 2.8:
-                b.add((x, y, deep), (size, size * 0.8, size), mix(rgb("8d86a8"), look.haze, 0.3),
+        rocks = Boxes()
+        for rx, ry, rz, size, luck in self.rocks:
+            away = float((rz - t * 5) % 60 - 4)
+            if np.hypot(rx, ry) > 2.8:
+                rocks.add((rx, ry, away), (size, size * 0.8, size), mix(rgb("8d86a8"), look.haze, 0.3),
                       rotation=turn(luck + t * 0.6, luck + t * 0.4))  # fmt: skip
-        draw(canvas, camera, b.frozen(), look, Light((-0.6 * self.side, 0.6, -0.5), 20, 55))
+        draw(canvas, camera, rocks.frozen(), look, Light((-0.6 * self.side, 0.6, -0.5), 20, 55))
         self._rocket(canvas, camera, t)
 
     def _planet(self, canvas: Any, x: float, y: float, r: float, t: float) -> None:
@@ -250,7 +314,9 @@ class Space(Setting):
         for i, strength in enumerate(self.bands):
             paint.setColor(colour(mix(first, second, float(strength)), 0.75))
             top = -r + i * r * 2 / 9 + 6 * np.sin(t * 0.5 + i)
-            canvas.drawRect(skia.Rect.MakeXYWH(-r, top, 2 * r, r * 2 / 9 * (0.4 + 0.6 * float(strength))), paint)
+            canvas.drawRect(
+                skia.Rect.MakeXYWH(-r, top, 2 * r, r * 2 / 9 * (0.4 + 0.6 * float(strength))), paint
+            )
         canvas.restore()
         shade = skia.GradientShader.MakeRadial(
             skia.Point(x + self.side * r * 0.5, y - r * 0.5), r * 1.75,
@@ -263,7 +329,12 @@ class Space(Setting):
         canvas.translate(x, y)
         canvas.rotate(-18 * self.side)
         for size, width, alpha in ((1.75, 0.14, 0.8), (1.5, 0.08, 0.5), (1.98, 0.05, 0.45)):
-            paint = skia.Paint(AntiAlias=True, Style=skia.Paint.kStroke_Style, StrokeWidth=r * width, Color=colour(value, alpha))
+            paint = skia.Paint(
+                AntiAlias=True,
+                Style=skia.Paint.kStroke_Style,
+                StrokeWidth=r * width,
+                Color=colour(value, alpha),
+            )
             box = skia.Rect.MakeLTRB(-r * size, -r * size * 0.26, r * size, r * size * 0.26)
             canvas.drawArc(box, 180 if behind else 0, 180, False, paint)
         canvas.restore()
@@ -298,7 +369,7 @@ class Sea(Setting):
         x, z = np.meshgrid(np.arange(-15, 16) * 1.0, np.arange(-5, 40) * 1.0, indexing="ij")
         self.x, self.z = x.ravel(), z.ravel()
         self.phase = rng.random(3) * 6
-        self.who = outfit(self.cast, look)
+        self.who = outfit(self.cast)
         self.sail = look.accents[int(rng.integers(len(look.accents)))]
         self.drops = rng.random((170, 4))
         b = Boxes()
@@ -313,19 +384,32 @@ class Sea(Setting):
     def wave(self, x: Any, z: Any, t: float) -> Any:
         a, b, c = self.phase
         high = 0.42 if self.storm else 0.14
-        return high * (np.sin(x * 0.45 + t * 1.3 + a) + np.sin(z * 0.6 - t * 1.6 + b) + 0.6 * np.sin((x + z) * 0.33 + t * 0.9 + c))
+        return high * (
+            np.sin(x * 0.45 + t * 1.3 + a)
+            + np.sin(z * 0.6 - t * 1.6 + b)
+            + 0.6 * np.sin((x + z) * 0.33 + t * 0.9 + c)
+        )
 
     def draw(self, canvas: Any, t: float) -> None:
         look = self.look
         part = t / max(self.duration_s, 5)
-        camera = Camera.towards((2.4 - 3.4 * part, 2.7, -5.2), (0, 1.35, 3), 0.9, 0.035 * np.sin(t * 0.9) * (2 if self.storm else 1))
+        camera = Camera.towards(
+            (2.4 - 3.4 * part, 2.7, -5.2),
+            (0, 1.35, 3),
+            0.9,
+            0.035 * np.sin(t * 0.9) * (2 if self.storm else 1),
+        )
         sky(canvas, look, camera.horizon + 40)
         shine_at(canvas, camera, (4, 14, 70), 46, look.sun, 0.6)
         high = self.wave(self.x, self.z, t)
         b = Boxes()
         crest = np.clip((high / (0.42 if self.storm else 0.14) - 1.0) / 1.6, 0, 1)
         for x, z, y, white in zip(self.x, self.z, high, crest, strict=True):
-            b.add((x, y - 1, z), (1, 2, 1), mix(self.water * (0.9 + 0.12 * ((x + z) % 2)), WHITE, float(white) * 0.6))
+            b.add(
+                (x, y - 1, z),
+                (1, 2, 1),
+                mix(self.water * (0.9 + 0.12 * ((x + z) % 2)), WHITE, float(white) * 0.6),
+            )
         draw(canvas, camera, self.island + b.frozen(), look, Light((-0.3, 0.8, 0.3), 14, 42))
         y = float(self.wave(0.0, 2.0, t)) + 0.05
         boat = Boxes()
@@ -337,13 +421,19 @@ class Sea(Setting):
         boat.add((0, 0.42, -1.12), (1.25, 0.36, 0.12), wood * 1.1)
         boat.add((0, 1.75, 0.5), (0.1, 3.0, 0.1), wood * 0.8)
         for i in range(5):
-            boat.add((0.12 + 0.05 * np.sin(t * 2 + i), 2.95 - i * 0.36, 0.46), (0.5 + i * 0.24, 0.36, 0.07), self.sail if i % 2 else WHITE)
+            boat.add(
+                (0.12 + 0.05 * np.sin(t * 2 + i), 2.95 - i * 0.36, 0.46),
+                (0.5 + i * 0.24, 0.36, 0.07),
+                self.sail if i % 2 else WHITE,
+            )
         boat.add_group(person(self.who, "stand", t), (-0.12, 0.27, -0.45), 0.35)
         tilt = float(self.wave(0.0, 3.0, t) - self.wave(0.0, 1.0, t)) * -0.4
         whole = Boxes()
         whole.add_group(boat, (0, y, 2), 0.35 + 0.1 * np.sin(t * 0.4), 1, tilt)
         draw(canvas, camera, whole.frozen(), look, Light((-0.3, 0.8, -0.4), 14, 42))
-        shine_at(canvas, camera, self.tower, 5, rgb("ffe3a1"), 0.3 + 0.3 * max(0.0, np.sin(t * 1.6)))
+        shine_at(
+            canvas, camera, self.tower, 5, rgb("ffe3a1"), 0.3 + 0.3 * max(0.0, np.sin(t * 1.6))
+        )
         if self.storm:
             rain(canvas, self.drops, t, mix(look.sky_low, WHITE, 0.6), slant=0.28)
             if np.sin(t * 1.9 + self.phase[0]) > 0.985:
@@ -362,18 +452,31 @@ class Map(Setting):
         self.water = mix(mix(rgb("8cc3cf"), self.look.sky_low, 0.3), self.paper, 0.45)
         self.blobs = [self._island(rng, x, y, r) for x, y, r in
                       ((330, 1500, 330), (760, 1080, 340), (300, 720, 290), (770, 380, 260))]  # fmt: skip
-        points = [(330, 1560), (520, 1420), (420, 1290), (700, 1130), (850, 960), (560, 860), (320, 760), (400, 580), (620, 490), (800, 350)]
+        points = [
+            (330, 1560),
+            (520, 1420),
+            (420, 1290),
+            (700, 1130),
+            (850, 960),
+            (560, 860),
+            (320, 760),
+            (400, 580),
+            (620, 490),
+            (800, 350),
+        ]
         self.points = np.array(points, np.float64) + rng.normal(size=(10, 2)) * 34
         if rng.random() < 0.5:
             self.points[:, 0] = WIDTH - self.points[:, 0]
             flip = skia.Matrix().setScale(-1, 1, WIDTH / 2, 0)
             for blob in self.blobs:
                 blob.transform(flip)
-        self.marks = []
+        self.marks: list[tuple[float, float, str]] = []
         for i in range(26):
             x, y = rng.uniform(80, WIDTH - 80), rng.uniform(120, HEIGHT - 120)
             on_land = any(blob.contains(x, y) for blob in self.blobs)
-            if np.hypot(*(self.points - (x, y)).T).min() > 95 and all(np.hypot(x - a, y - b) > 110 for a, b, *_ in self.marks):
+            if np.hypot(*(self.points - (x, y)).T).min() > 95 and all(
+                np.hypot(x - a, y - b) > 110 for a, b, *_ in self.marks
+            ):
                 self.marks.append((x, y, ("tree", "hill")[i % 2] if on_land else "wave"))
         self.spots = rng.random((40, 4))
 
@@ -382,7 +485,11 @@ class Map(Setting):
         cells = {(i, k) for i in range(-6, 7) for k in range(-6, 7)
                  if np.hypot(i, k) * size < r * (0.82 + 0.3 * rng.random())}  # fmt: skip
         for i, k in cells:
-            path.addRect(skia.Rect.MakeXYWH(x + i * size - size / 2, y + k * size - size / 2, size + 0.5, size + 0.5))
+            path.addRect(
+                skia.Rect.MakeXYWH(
+                    x + i * size - size / 2, y + k * size - size / 2, size + 0.5, size + 0.5
+                )
+            )
         return skia.Simplify(path)
 
     def draw(self, canvas: Any, t: float) -> None:
@@ -399,7 +506,9 @@ class Map(Setting):
         # The old corners stay out of view.
         cx = np.clip(head[0], 430, WIDTH - 430)
         canvas.translate(-cx, -np.clip(head[1], 700, HEIGHT - 700))
-        line = skia.Paint(AntiAlias=True, Style=skia.Paint.kStroke_Style, StrokeWidth=7, Color=colour(self.ink))
+        line = skia.Paint(
+            AntiAlias=True, Style=skia.Paint.kStroke_Style, StrokeWidth=7, Color=colour(self.ink)
+        )
         for blob in self.blobs:
             canvas.save()
             canvas.translate(12, 18)
@@ -430,15 +539,29 @@ class Map(Setting):
 
     def _mark(self, canvas: Any, x: float, y: float, kind: str) -> None:
         fill = skia.Paint(AntiAlias=True, Color=colour(mix(self.look.ground2, self.ink, 0.25)))
-        line = skia.Paint(AntiAlias=True, Style=skia.Paint.kStroke_Style, StrokeWidth=5, Color=colour(self.ink, 0.75))
+        line = skia.Paint(
+            AntiAlias=True,
+            Style=skia.Paint.kStroke_Style,
+            StrokeWidth=5,
+            Color=colour(self.ink, 0.75),
+        )
         if kind == "tree":
-            canvas.drawRect(skia.Rect.MakeXYWH(x - 5, y, 10, 26), skia.Paint(Color=colour(self.ink)))
+            canvas.drawRect(
+                skia.Rect.MakeXYWH(x - 5, y, 10, 26), skia.Paint(Color=colour(self.ink))
+            )
             for i in range(3):
-                canvas.drawRect(skia.Rect.MakeXYWH(x - 30 + i * 9, y - 10 - i * 17, 60 - i * 18, 18), fill)
+                canvas.drawRect(
+                    skia.Rect.MakeXYWH(x - 30 + i * 9, y - 10 - i * 17, 60 - i * 18, 18), fill
+                )
         elif kind == "hill":
             path = skia.Path()
-            path.addPoly([skia.Point(x - 44, y + 24), skia.Point(x, y - 38), skia.Point(x + 44, y + 24)], True)
-            canvas.drawPath(path, skia.Paint(AntiAlias=True, Color=colour(mix(self.paper, self.ink, 0.3))))
+            path.addPoly(
+                [skia.Point(x - 44, y + 24), skia.Point(x, y - 38), skia.Point(x + 44, y + 24)],
+                True,
+            )
+            canvas.drawPath(
+                path, skia.Paint(AntiAlias=True, Color=colour(mix(self.paper, self.ink, 0.3)))
+            )
             canvas.drawPath(path, line)
         else:
             path = skia.Path()
@@ -450,7 +573,10 @@ class Map(Setting):
 
     def _pin(self, canvas: Any, x: float, y: float) -> None:
         value = self.look.accents[0]
-        canvas.drawOval(skia.Rect.MakeXYWH(x - 26, y - 8, 52, 18), skia.Paint(AntiAlias=True, Color=skia.Color(0, 0, 0, 70)))
+        canvas.drawOval(
+            skia.Rect.MakeXYWH(x - 26, y - 8, 52, 18),
+            skia.Paint(AntiAlias=True, Color=skia.Color(0, 0, 0, 70)),
+        )
         path = skia.Path()
         path.moveTo(x, y)
         path.cubicTo(x - 14, y - 40, x - 46, y - 58, x - 46, y - 92)

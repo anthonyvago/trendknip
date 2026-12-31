@@ -15,7 +15,9 @@ from ..world import Boxes, Camera, Light, draw, shadow, shine_at
 
 class Street(Setting):
     name = "street"
-    description = "a city street at night with lit windows and neon signs, seen while moving forward"
+    description = (
+        "a city street at night with lit windows and neon signs, seen while moving forward"
+    )
 
     def prepare(self) -> None:
         rng, look = self.rng, self.look
@@ -39,12 +41,21 @@ class Street(Setting):
             while z < end:
                 depth, width = 3.2 + rng.random() * 2.4, 3.0
                 height = 6 + rng.random() * 13
-                value = mix(night, look.accents[int(rng.integers(len(look.accents)))], 0.13 + 0.12 * rng.random())
+                value = mix(
+                    night,
+                    look.accents[int(rng.integers(len(look.accents)))],
+                    0.13 + 0.12 * rng.random(),
+                )
                 x = side * (3.2 + width / 2)
                 b.add((x, height / 2, z + depth / 2), (width, height, depth), value * 1.5)
                 face = side * 3.18
                 shop = look.accents[int(rng.integers(len(look.accents)))]
-                b.add((face, 1.0, z + depth / 2), (0.1, 1.5, depth * 0.72), mix(shop, rgb("ffcf87"), 0.6) * 0.85, shine=0.8)
+                b.add(
+                    (face, 1.0, z + depth / 2),
+                    (0.1, 1.5, depth * 0.72),
+                    mix(shop, rgb("ffcf87"), 0.6) * 0.85,
+                    shine=0.8,
+                )
                 b.add((face - side * 0.25, 1.95, z + depth / 2), (0.6, 0.14, depth * 0.8), shop)
                 rows, columns = int((height - 3) / 0.95), max(2, int(depth / 0.85))
                 for row in range(rows):
@@ -58,7 +69,12 @@ class Street(Setting):
                     spot = (face - side * 0.5, 3.0 + rng.random() * 1.4, z + depth / 2)
                     b.add(spot, (0.8, 1.5, 0.16), sign * 0.3)
                     for n in range(3):
-                        b.add((spot[0], spot[1] + 0.45 - n * 0.45, spot[2] - 0.1), (0.5 - 0.12 * (n % 2), 0.2, 0.05), sign, shine=1)
+                        b.add(
+                            (spot[0], spot[1] + 0.45 - n * 0.45, spot[2] - 0.1),
+                            (0.5 - 0.12 * (n % 2), 0.2, 0.05),
+                            sign,
+                            shine=1,
+                        )
                     self.signs.append((spot, sign))
                 z += depth + 0.12
         for i in range(int(end / 7)):
@@ -69,9 +85,13 @@ class Street(Setting):
             b.add((side * 1.5, 3.33, z), (0.34, 0.07, 0.2), rgb("fff0cf"), shine=1)
             self.lamps.append((side * 1.5, z))
         self.static = b.frozen()
-        self.who = outfit(self.cast, look)
+        self.who = outfit(self.cast)
         self.cars = [
-            (float(rng.random() * end), float(rng.choice((-1, 1))), look.accents[int(rng.integers(len(look.accents)))])
+            (
+                float(rng.random() * end),
+                float(rng.choice((-1, 1))),
+                look.accents[int(rng.integers(len(look.accents)))],
+            )
             for _ in range(int(end / 14) + 1)
         ]
         self.drops = rng.random((150, 4))
@@ -80,7 +100,10 @@ class Street(Setting):
         look = self.look
         z = t * self.speed
         camera = Camera.towards(
-            (0.5 * np.sin(t * 0.3), 2.0, z - 4.2), (0.3 * np.sin(t * 0.2), 2.15, z + 6), 0.8, 0.012 * np.sin(t * 0.5)
+            (0.5 * np.sin(t * 0.3), 2.0, z - 4.2),
+            (0.3 * np.sin(t * 0.2), 2.15, z + 6),
+            0.8,
+            0.012 * np.sin(t * 0.5),
         )
         dark = type(look)(**{**look.__dict__, "sun": look.sun * 0.25, "sky_top": mix(look.sky_top, rgb("0a0d22"), 0.5),
                              "ambient": mix(look.ambient, rgb("6068a0"), 0.4), "haze": mix(look.sky_low, look.sky_top, 0.45)})  # fmt: skip
@@ -112,8 +135,8 @@ class Street(Setting):
                 shine_at(canvas, camera, (x, 3.2, place), 2.0, rgb("ffdf9e"), 0.35)
                 # The wet road mirrors the lamps.
                 shine_at(canvas, camera, (x, -3.2, place), 2.2, rgb("ffdf9e"), 0.22)
-        for spot, value in lights:
-            shine_at(canvas, camera, spot, 1.5, value, 0.5)
+        for lamp, value in lights:
+            shine_at(canvas, camera, lamp, 1.5, value, 0.5)
         if self.details.rain:
             rain(canvas, self.drops, t, mix(look.sky_low, WHITE, 0.5))
 
@@ -142,7 +165,9 @@ def snow(canvas: Any, flakes: np.ndarray, t: float) -> None:
 
 class Forest(Setting):
     name = "forest"
-    description = "a figure walks through a forest, with light between the trees or eyes in the dark"
+    description = (
+        "a figure walks through a forest, with light between the trees or eyes in the dark"
+    )
 
     def prepare(self) -> None:
         rng, look = self.rng, self.look
@@ -154,14 +179,20 @@ class Forest(Setting):
             for k in range(-9, 10):
                 x, z = k * 1.0, i * 1.0
                 road = abs(x - self.path(z)) < 0.95
-                value = rgb("c8a26a") if road else mix(look.ground, look.ground2, float(rng.random()))
+                value = (
+                    rgb("c8a26a") if road else mix(look.ground, look.ground2, float(rng.random()))
+                )
                 if self.details.snow and not road:
                     value = rgb("eef4fb")
                 rise = 0 if road else 0.08 + 0.12 * rng.random() + 0.06 * max(0, abs(x) - 3)
                 b.add((x, rise / 2 - 0.1, z), (1, rise + 0.2, 1), value)
                 if not road and rng.random() < 0.09:
                     h = 0.1 + rng.random() * 0.2
-                    b.add((x + 0.2, rise + h / 2, z), (0.12, h, 0.12), look.accents[int(rng.integers(len(look.accents)))])
+                    b.add(
+                        (x + 0.2, rise + h / 2, z),
+                        (0.12, h, 0.12),
+                        look.accents[int(rng.integers(len(look.accents)))],
+                    )
         self.eyes = []
         for _ in range(int(end * 2.5)):
             z = -4 + rng.random() * (end + 4)
@@ -169,11 +200,15 @@ class Forest(Setting):
             off = 2.5 + rng.random() ** 1.4 * 7
             x = self.path(z) + side * off
             big = 1.5 + rng.random() * 1.1
-            b.add_group(tree(rng, look, "pine" if rng.random() < 0.6 else "round"), (x, 0.1, z), scale=big)
+            b.add_group(
+                tree(rng, look, "pine" if rng.random() < 0.6 else "round"), (x, 0.1, z), scale=big
+            )
             if look.dark and rng.random() < 0.16:
-                self.eyes.append((x - side * 0.6, 0.8 + rng.random() * 1.2, z - 0.8, rng.random() * 9))
+                self.eyes.append(
+                    (x - side * 0.6, 0.8 + rng.random() * 1.2, z - 0.8, rng.random() * 9)
+                )
         self.static = b.frozen()
-        self.who = outfit(self.cast, look)
+        self.who = outfit(self.cast)
         self.dust = rng.random((46, 4))
         self.flakes = rng.random((130, 4))
 
@@ -189,7 +224,11 @@ class Forest(Setting):
         sky(canvas, look, camera.horizon + 80)
         shine_at(canvas, camera, (6, 13, z + 60), 34, look.sun, 0.55)
         b = Boxes()
-        b.add_group(person(self.who, "walk", t), (x, 0.02, z), float(np.arctan2(self.path(z + 0.5) - x, 0.5)))
+        b.add_group(
+            person(self.who, "walk", t),
+            (x, 0.02, z),
+            float(np.arctan2(self.path(z + 0.5) - x, 0.5)),
+        )
         for ex, ey, ez, luck in self.eyes:
             if (t * 0.5 + luck) % 3 > 0.25 and z + 1 < ez < z + 22:
                 for s in (-1, 1):
@@ -231,27 +270,48 @@ class Meeting(Setting):
         for i in range(-13, 14):
             for k in range(-4, 24):
                 road = abs(k - 1) < 2
-                value = mix(rgb("d9c7a3"), look.haze, 0.2) if road else mix(look.ground, look.ground2, float(rng.random()))
+                value = (
+                    mix(rgb("d9c7a3"), look.haze, 0.2)
+                    if road
+                    else mix(look.ground, look.ground2, float(rng.random()))
+                )
                 if self.details.snow and not road:
                     value = rgb("eef4fb")
-                b.add((i, -0.1 + (0 if road else 0.05), k), (1, 0.2, 1), value * (0.97 + 0.06 * rng.random()))
+                b.add(
+                    (i, -0.1 + (0 if road else 0.05), k),
+                    (1, 0.2, 1),
+                    value * (0.97 + 0.06 * rng.random()),
+                )
         taken = []
         for i, x in enumerate((-4.4, 0.4, 5.0)):
-            b.add_group(house(rng, look, lit=look.dark), (x + rng.random(), 0.05, 7.5 + rng.random() * 3 + i % 2), 0, 1.55)
+            b.add_group(
+                house(rng, look, lit=look.dark),
+                (x + rng.random(), 0.05, 7.5 + rng.random() * 3 + i % 2),
+                0,
+                1.55,
+            )
             taken.append(x)
         for _ in range(16):
             x, z = rng.uniform(-12, 12), rng.uniform(4.4, 20)
             if z > 13 or abs(x) > 7:
-                b.add_group(tree(rng, look, str(rng.choice(("pine", "round")))), (x, 0.05, z), scale=1.3 + rng.random())
+                b.add_group(
+                    tree(rng, look, str(rng.choice(("pine", "round")))),
+                    (x, 0.05, z),
+                    scale=1.3 + rng.random(),
+                )
         for i in range(-10, 11):
             b.add((i * 0.8, 0.42, 4.0), (0.13, 0.75, 0.1), rgb("fbf4e6"))
         b.add((0, 0.5, 4.0), (16, 0.1, 0.06), rgb("fbf4e6"))
         for _ in range(4):
-            b.add_group(cloud(rng), (rng.uniform(-14, 14), rng.uniform(8, 13), rng.uniform(20, 28)), scale=1.2)
+            b.add_group(
+                cloud(rng),
+                (rng.uniform(-14, 14), rng.uniform(8, 13), rng.uniform(20, 28)),
+                scale=1.2,
+            )
         self.static = b.frozen()
-        self.people = [outfit(self.cast, look)]
+        self.people = [outfit(self.cast)]
         for _ in range(max(2, min(4, self.details.people)) - 1):
-            self.people.append(outfit(self.cast, look, self.people[-1]))
+            self.people.append(outfit(self.cast, self.people[-1]))
         self.side = float(rng.choice((-1, 1)))
         self.turns = rng.uniform(1.6, 3.0)
         self.drops = rng.random((150, 4))
@@ -259,7 +319,9 @@ class Meeting(Setting):
     def draw(self, canvas: Any, t: float) -> None:
         look = self.look
         part = t / max(self.duration_s, 5)
-        camera = Camera.towards((self.side * (1.7 - 2.4 * part), 1.55, -3.5 + 0.5 * part), (0, 1.42, 1), 0.92)
+        camera = Camera.towards(
+            (self.side * (1.7 - 2.4 * part), 1.55, -3.5 + 0.5 * part), (0, 1.42, 1), 0.92
+        )
         sky(canvas, look, camera.horizon + 60)
         shine_at(canvas, camera, (self.side * 9, 17, 50), 32, look.sun, 0.5)
         b = Boxes()
@@ -271,7 +333,7 @@ class Meeting(Setting):
             deep = 1.0 + (0.5 if count > 2 and 0 < i < count - 1 else 0)
             # Half towards each other, half towards the viewer.
             facing = np.pi - np.sign(place) * -0.75 if place else np.pi
-            pose = "talk" if i == speaker else ("sad" if "sad" in self.details.words else "stand")
+            pose = "talk" if i == speaker else ("sad" if self.details.sad else "stand")
             b.add_group(person(who, pose, t + i, mouth=i == speaker), (place, 0, deep), facing)
             spots.append((place, 0.01, deep))
         draw(canvas, camera, self.static, look, Light((-0.5, 0.75, -0.55), 9, 40))
