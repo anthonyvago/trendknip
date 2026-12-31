@@ -288,3 +288,28 @@ test('says until when YouTube is left alone, and offers a file', async ({ page }
   await expect(dialog(page).getByRole('alert')).toContainText(`pas om ${time} weer`)
   await expect(dialog(page).getByRole('button', { name: 'Bestand kiezen' })).toBeVisible()
 })
+
+test('opens the project of a link that is already being worked on', async ({ page }) => {
+  const video = {
+    ...{ link_id: 'l', url: `${SITE}/watch/twice`, site: 'videos.example.com', title: 'Dubbel' },
+    ...{ channel: null, duration_s: 60, estimated_bytes: 1000, license: null, credit: null },
+    ...{ is_youtube: false, project_job_id: 'busy-job' },
+  }
+  await page.route('**/api/links/check', (route) => route.fulfill({ json: video }))
+  await page.route('**/api/jobs', (route) =>
+    route.fulfill({
+      json: [
+        {
+          ...{ id: 'busy-job', source_id: 'none', status: 'running', current_stage: 'download' },
+          ...{ progress: 0.1, paused_until: null, is_first: false, clip_count: 0, source: null },
+        },
+      ],
+    }),
+  )
+  await lookUp(page, video.url)
+  await expect(dialog(page).getByRole('link', { name: 'Project openen' })).toHaveAttribute(
+    'href',
+    '#/projects/busy-job',
+  )
+  await expect(start(page)).toHaveCount(0)
+})

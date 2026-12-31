@@ -7,6 +7,8 @@ import { ApiError } from '../../api/client'
 import { checkLink, type LinkVideo } from '../../api/links'
 import {
   importSource,
+  isActive,
+  useJobs,
   useRefreshProjects,
   VIDEO_EXTENSIONS,
   type Job,
@@ -121,6 +123,10 @@ export function LinkDialog({
     check.reset()
     field.current?.querySelector('input')?.select()
   }
+  const jobs = useJobs().data
+  const running =
+    step.name === 'video' &&
+    jobs?.some((job) => job.id === step.video.project_job_id && isActive(job))
   const showProject = (job: Job) => void navigate(`/projects/${job.id}`)
 
   const fileButton = (
@@ -211,11 +217,14 @@ export function LinkDialog({
               </Link>
             </p>
           )}
-          <AnalysisSteps video={fromLink(step.video)} onStarted={showProject}>
-            {!step.video.is_youtube && (
-              <p className="text-xs text-muted">{t('links.terms', { site: step.video.site })}</p>
-            )}
-          </AnalysisSteps>
+          {/* Not a second analysis next to the one that is running. */}
+          {!running && (
+            <AnalysisSteps video={fromLink(step.video)} onStarted={showProject}>
+              {!step.video.is_youtube && (
+                <p className="text-xs text-muted">{t('links.terms', { site: step.video.site })}</p>
+              )}
+            </AnalysisSteps>
+          )}
         </Part>
       )}
 
