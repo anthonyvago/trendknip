@@ -159,10 +159,10 @@ export function ClipList({
                 <span
                   className="font-display text-base leading-5 font-bold tabular-nums"
                   aria-label={
-                    rating === 'own' ? undefined : t('editor.score', { score: clip.score })
+                    rating === 'own' || rating === 'made' ? undefined : t('editor.score', { score: clip.score })
                   }
                 >
-                  {rating === 'own' ? '' : clip.score}
+                  {rating === 'own' || rating === 'made' ? '' : clip.score}
                 </span>
                 <span className="min-w-0">
                   <span className={`font-medium ${selected ? '' : 'line-clamp-2'}`}>

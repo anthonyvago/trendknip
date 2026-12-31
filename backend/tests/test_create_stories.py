@@ -71,7 +71,7 @@ class Scripted(LLMProvider):
         self.answers = [json.dumps(a) for a in answers]
         self.questions: list[str] = []
 
-    async def _complete(self, system: str, user: str, schema: Any = None) -> str:
+    async def _complete(self, system: str, user: str, schema: Any = None, images: Any = ()) -> str:
         assert schema is stories.SCHEMA
         self.questions.append(user)
         return self.answers.pop(0)
@@ -216,6 +216,10 @@ class TestQuestion:
         assert question.count("</request>") == 1
         for part in ("Dutch", "52 words", "funny", "Bo", "shorter", "A pizza shop", "one of the"):
             assert part in question
+
+    def test_the_pace_of_the_look_decides_how_many_scenes(self) -> None:
+        for shot_s, scenes in ((None, 7), (3.0, 10), (7.5, 4), (1.0, 12)):
+            assert f"Write {scenes} scenes" in stories.question_for(order(shot_s=shot_s))
 
     def test_one_video_is_not_one_of_many(self) -> None:
         assert "one of the videos" not in stories.question_for(order())

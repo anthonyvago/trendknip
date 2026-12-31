@@ -246,6 +246,22 @@ const errors: Record<keyof typeof nl, string> = {
     'The voice is not on your computer yet. Try again, and the app downloads it.',
   'error.voice_failed':
     'Reading out the story did not work. Try again, or choose another voice.',
+  'error.voice_none':
+    'This computer has no voice for this language. Add one in the settings of your system, or read the story yourself.',
+  'error.story_too_long':
+    'This text is too long for one video. Make it shorter, or spread it over more videos.',
+  'error.story_missing':
+    'There is no story yet. Wait for it, or write it yourself.',
+  'error.cost_not_accepted':
+    'This picture costs money and you have not agreed to that yet. Try again, and the app asks you first.',
+  'error.too_many_videos':
+    'At most ten videos fit together. Start a new prompt for more.',
+  'error.stock_no_key':
+    'Pexels or Pixabay needs a free key. Add it under Settings, Videos from a prompt.',
+  'error.stock_key_invalid':
+    'Pexels or Pixabay does not accept the key. Check it under Settings, Videos from a prompt.',
+  'error.stock_limit':
+    'Pexels or Pixabay gives no more videos for now. Try again in an hour, or choose another source.',
   'error.picture_failed':
     'The pictures did not work. Try again, or choose another source.',
   'error.picture_missing':

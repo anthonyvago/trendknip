@@ -431,21 +431,9 @@ async def answer_cost(creation_id: str, payload: CostIn, request: Request) -> Cr
     def answer(creation: Creation) -> None:
         if creation.status != "asks":
             return
-        options = creation.options
-        if not payload.accepted:
-            free = [name for name in options.pictures if not _costs(name)]
-            options = options.model_copy(update={"pictures": free or [DRAWN]})
-        creation_store.update(
-            creation.id, cost=None, cost_accepted=payload.accepted, options=options
-        )
-        maker.run(creation.id)
+        maker.answer_cost(creation, accepted=payload.accepted)
 
     return await _change(creation_id, request, answer)
-
-
-def _costs(name: str) -> bool:
-    source = sources().get(name)
-    return source is not None and source.state().costs
 
 
 @router.post("/api/create/{creation_id}/cancel")
@@ -482,15 +470,9 @@ async def add_video(creation_id: str, request: Request) -> CreationOut:
         _check_writer(config.load())
         last = max((video.position for video in creation.videos), default=0)
         creation_store.add_video(Video(creation_id=creation.id, position=last + 1))
-        _ask_costs_again(creation)
         maker.run(creation.id)
 
     return await _change(creation_id, request, add)
-
-
-def _ask_costs_again(creation: Creation) -> None:
-    """What was accepted was for the videos there were."""
-    creation_store.update(creation.id, cost_accepted=False)
 
 
 # --------------------------------------------------------------------------
@@ -522,7 +504,6 @@ async def make_video(creation_id: str, video_id: str, request: Request) -> Creat
         if video.story is None:
             _check_writer(config.load())
         _again(video)
-        _ask_costs_again(creation)
         maker.run(creation.id)
 
     return await _change(creation_id, request, make)
@@ -543,7 +524,6 @@ async def rewrite(
         _check_writer(config.load())
         creation_store.forget_story(video.id, payload.wish.strip())
         _again(video)
-        _ask_costs_again(creation)
         maker.run(creation.id)
 
     return await _change(creation_id, request, write)
