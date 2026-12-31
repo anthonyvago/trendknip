@@ -97,6 +97,7 @@ export function makeStory(index: number): Story {
       id: `scene-${index}-${scene}`,
       text,
       wish: 'a tall blocky tower in the mist',
+      shows: null,
       start_s: null,
       end_s: null,
       picture: {
@@ -245,6 +246,7 @@ export async function fakeCreate(page: Page): Promise<FakeCreate> {
         const added: Inspiration = {
           id: `inspiration-${fake.inspirations.length + 1}`,
           kind: url ? 'link' : 'picture',
+          embed_url: null,
           name: url ? 'Bouwen in een blokkenwereld' : file.split('/').at(-1) || 'screenshot.png',
           url,
           status: 'reading',

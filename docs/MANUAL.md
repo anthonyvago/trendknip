@@ -244,7 +244,7 @@ Did you find a video yourself, on YouTube or on another website? You do not need
 You see the story, the voice, the pictures, and the video appear. You can do something else meanwhile. With **Change story** you change sentences and pictures, or ask for **A different story**. **Open in the editor** gives you captions, titles, and everything else you can do with a clip.
 
 - To write a story, the app needs an AI: see [Better highlights with AI](#better-highlights-with-ai). Without one, click **Write or paste the story yourself**.
-- Under **Inspiration** you give an example: a link, a file, or a pasted screenshot. The app takes colours, mood, and style from it, not the pictures or characters of someone else. You can change the look, make characters, and save both to use again.
+- Under **Inspiration** you give an example: a link, a file, or a pasted screenshot. YouTube does not allow the app to look at a video of someone else: play it there, make a screenshot, and paste it. The app takes colours, mood, and style from it, not the pictures or characters of someone else. You can change the look, make characters, and save both to use again.
 - If something costs money, the app asks first. It spends nothing without your answer.
 - Read the story before you post it. Under **Good to know before you post** you see what YouTube asks about videos like this.
 - Under **Settings** → **Videos from a prompt** you choose the voice and where pictures come from.

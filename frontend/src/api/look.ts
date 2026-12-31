@@ -70,4 +70,6 @@ export interface Inspiration {
   seen_by_ai: boolean
   /** Signed. Small copies of what was looked at. */
   thumbnails: string[]
+  /** The official player, for a video of YouTube. */
+  embed_url: string | null
 }

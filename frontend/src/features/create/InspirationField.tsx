@@ -6,6 +6,7 @@ import { ApiError, mediaUrl } from '../../api/client'
 import type { CreationOptions } from '../../api/create'
 import {
   addInspiration,
+  isUsable,
   makeLook,
   removeInspiration,
   useInspirations,
@@ -14,6 +15,7 @@ import {
   type Example,
 } from '../../api/inspiration'
 import type { Character, Look } from '../../api/look'
+import { useSettings, useUpdateSettings } from '../../api/settings'
 import { Button, Dialog, ErrorNote, TextInput, useErrorText } from '../../components/ui'
 import { useI18n } from '../../i18n'
 import { useDropTarget } from '../projects/dropTarget'
@@ -46,7 +48,9 @@ export function InspirationField({
   const myCharacters = useMyCharacters()
   /** Examples that wait for the answer whether an AI may see them. */
   const [asking, setAsking] = useState<{ examples: Example[]; server: string } | null>(null)
-  const picturesToAi = useRef<boolean | null>(null)
+  const withoutAi = useRef(false)
+  const accepted = useSettings().data?.general.ai_pictures_accepted ?? []
+  const agree = useUpdateSettings()
   const latest = useRef(value)
   useEffect(() => {
     latest.current = value
@@ -56,7 +60,7 @@ export function InspirationField({
     mutationFn: async (examples: Example[]) => {
       for (const [index, example] of examples.entries()) {
         try {
-          const added = await addInspiration(example, picturesToAi.current)
+          const added = await addInspiration(example, withoutAi.current)
           const known = latest.current.inspirations
           latest.current = { ...latest.current, inspirations: [...known, added.id] }
           onChange({ inspirations: latest.current.inspirations })
@@ -78,11 +82,19 @@ export function InspirationField({
   }
   const addFiles = (files: (string | File)[]) =>
     addAll(files.map((file) => (typeof file === 'string' ? { path: file } : { file })))
-  const answer = (allowed: boolean) => {
-    picturesToAi.current = allowed
+  const goOn = () => {
     const waiting = asking?.examples ?? []
     setAsking(null)
     add.mutate(waiting)
+  }
+  const answer = (allowed: boolean) => {
+    if (!asking) return
+    withoutAi.current = !allowed
+    if (!allowed) return goOn()
+    agree.mutate(
+      { general: { ai_pictures_accepted: [...new Set([...accepted, asking.server])] } },
+      { onSuccess: goOn },
+    )
   }
   // Dropped files are examples here, and not new projects.
   useDropTarget(addFiles, t('create.inspiration.drop'))
@@ -94,7 +106,7 @@ export function InspirationField({
   })
 
   // One look out of everything that is ready, made again when an example comes or goes.
-  const ready = items.filter(({ status }) => status === 'ready').map(({ id }) => id)
+  const ready = items.filter(isUsable).map(({ id }) => id)
   const reading = items.some(({ status }) => status === 'reading')
   const combine = useMutation({
     mutationFn: makeLook,
@@ -167,8 +179,8 @@ export function InspirationField({
         </div>
         {items.length > 0 && (
           <ul aria-label={t('create.inspiration')} className="grid gap-2">
-            {items.map(({ id, name, status, error_code, limited, thumbnails }) => (
-              <li key={id} className="flex items-center gap-3 text-sm">
+            {items.map(({ id, name, status, error_code, limited, thumbnails, embed_url }) => (
+              <li key={id} className="flex flex-wrap items-center gap-3 text-sm">
                 <span className="flex shrink-0 gap-1">
                   {thumbnails.slice(0, 3).map((picture) => (
                     <img
@@ -192,7 +204,13 @@ export function InspirationField({
                     </span>
                   )}
                   {status === 'ready' && limited && (
-                    <span className="text-xs text-muted">{t('create.inspiration.limited')}</span>
+                    <span className="text-xs text-muted">
+                      {t(
+                        embed_url && !thumbnails.length
+                          ? 'create.inspiration.youtube'
+                          : 'create.inspiration.limited',
+                      )}
+                    </span>
                   )}
                 </span>
                 <Button
@@ -205,6 +223,17 @@ export function InspirationField({
                 >
                   {t('create.story.remove')}
                 </Button>
+                {/* To watch it and make a screenshot. Nothing may cover the official player. */}
+                {embed_url && limited && (
+                  <iframe
+                    src={mediaUrl(embed_url)}
+                    title={t('discover.player', { title: name })}
+                    allow="fullscreen; encrypted-media; picture-in-picture"
+                    allowFullScreen
+                    referrerPolicy="strict-origin-when-cross-origin"
+                    className="aspect-video w-full max-w-md rounded-tk bg-bg"
+                  />
+                )}
               </li>
             ))}
           </ul>
@@ -264,7 +293,7 @@ export function InspirationField({
           footer={
             <>
               <Button onClick={() => answer(false)}>{t('create.inspiration.ai.no')}</Button>
-              <Button variant="primary" onClick={() => answer(true)}>
+              <Button variant="primary" busy={agree.isPending} onClick={() => answer(true)}>
                 {t('create.inspiration.ai.yes')}
               </Button>
             </>
@@ -272,6 +301,7 @@ export function InspirationField({
         >
           <p>{t('create.inspiration.ai.text', { server: asking.server })}</p>
           <p className="text-muted">{t('create.inspiration.ai.people')}</p>
+          <ErrorNote error={agree.error} />
         </Dialog>
       )}
     </details>
