@@ -86,7 +86,7 @@ test('no right leads to videos that can be used', async ({ page }) => {
   await expect(page.getByLabel('Licentie')).toHaveValue('creativeCommon')
   await expect(page.getByRole('article').first()).toContainText('Creative Commons')
 
-  await page.goBack()
+  await openVideo(page, 'Ondernemen zonder personeel')
   await page.getByLabel('Geen recht').check()
   await page.getByRole('link', { name: 'Mijn eigen video’s' }).click()
   await expect(page.getByRole('button', { name: 'Mijn video’s', exact: true })).toHaveAttribute(
@@ -147,8 +147,7 @@ test('with the module off the app asks for the file, and keeps the choice', asyn
 
   // The way to the settings comes back to this video.
   await page.getByRole('link', { name: 'Over de importmodule' }).click()
-  await expect(page).toHaveURL(/settings\/imports/)
-  await page.goBack()
+  await page.getByRole('link', { name: 'Terug naar de video' }).click()
   await expect(page.getByLabel('Ik heb toestemming')).toBeChecked()
   page.once('dialog', (dialog) => void dialog.dismiss())
   await start(page).click()
