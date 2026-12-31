@@ -8,7 +8,7 @@ import { useAddVideos } from './useAddVideos'
 /** Which file is being copied now, and what became of files that were not added. */
 export function AddingNote() {
   const { t } = useI18n()
-  const { add, adding, notAdded, dismiss } = useAddVideos()
+  const { add, adding, cancel, notAdded, dismiss } = useAddVideos()
   const text = useAddingText()
   return (
     <>
@@ -16,6 +16,16 @@ export function AddingNote() {
         <div role="status" className="grid gap-2 text-sm">
           <p className="truncate">{text(adding)}</p>
           <ProgressBar value={adding.progress} label={text(adding)} />
+          <div className="flex flex-wrap gap-2">
+            <Button busy={adding.cancelling} onClick={() => cancel(false)}>
+              {t(adding.total > adding.number ? 'projects.adding.skip' : 'projects.adding.cancel')}
+            </Button>
+            {adding.total > adding.number && (
+              <Button busy={adding.cancelling} onClick={() => cancel(true)}>
+                {t('projects.adding.cancel_all')}
+              </Button>
+            )}
+          </div>
         </div>
       )}
       {notAdded.map(({ id, name, file, error, known }) => {

@@ -14,7 +14,7 @@ from .. import rights
 from ..db import rights_store, store
 from ..db.models import Source
 from ..db.rights_store import Basis, Contribution
-from ..importers import ImportFailed, ImportRequest, run_import
+from ..importers import ImportFailed, ImportRequest, adding, run_import
 from .claims import claim_source
 from .errors import api_error
 from .schemas import PathIn, SourceOut
@@ -130,6 +130,7 @@ async def choose_file(source_id: str, payload: PathIn) -> SourceOut:
             raise api_error(409, "busy", "This source is being processed.")
         try:
             request = ImportRequest(path=Path(payload.path), source=source)
-            return SourceOut.of(await run_import(request))
+            with adding.copying() as progress:
+                return SourceOut.of(await run_import(request, progress))
         except ImportFailed as exc:
             raise import_error(exc) from exc

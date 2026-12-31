@@ -31,6 +31,7 @@ const errors: Record<keyof typeof nl, string> = {
   'error.invalid_request':
     'The app could not process this. Check what you entered and try again.',
   'error.not_found': 'This no longer exists. Go back and choose again.',
+  'error.cancelled': 'This was cancelled.',
   'error.already_added': 'This file is already in your projects.',
   'error.unsupported_format':
     'This kind of file does not work. Choose a video (mp4, mov, mkv, webm, m4v) or audio (mp3, wav, m4a).',

@@ -22,7 +22,7 @@ import { ProjectRow } from '../features/projects/ProjectRow'
 import { StartAnalysis } from '../features/projects/StartAnalysis'
 import { stoppedTogether } from '../features/projects/stopped'
 import { StoppedNote } from '../features/projects/StoppedNote'
-import { ADD_VIDEO, useAddVideos } from '../features/projects/useAddVideos'
+import { ADD_VIDEO, takeWantedVideo, useAddVideos } from '../features/projects/useAddVideos'
 import { useI18n } from '../i18n'
 
 /** The filter stays during a visit to a project. */
@@ -52,7 +52,7 @@ export function Projects() {
   // Another screen sent the user here to add a video.
   const asked = useRef(useLocation().state === ADD_VIDEO)
   useEffect(() => {
-    if (!asked.current) return
+    if (!takeWantedVideo() && !asked.current) return
     asked.current = false
     void navigate('.', { replace: true, state: null })
     void choose()

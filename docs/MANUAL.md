@@ -166,7 +166,7 @@ The app cannot ask this when you shut down the computer, or when you choose Quit
 
 ![The window in which you say why you may use a video](images/rights.png)
 
-1. Open **Projects** and click **Add video**. You can also drag files to the window, on any screen. Choose several files to add them one after the other: you can do something else meanwhile. Then the app asks once why you may use them, with the same answer for all videos or one per video. If a file is there already, the app asks before it adds it again.
+1. Open **Projects** and click **Add video**. You can also drag files to the window, on any screen. Choose several files to add them one after the other: you can do something else meanwhile. Then the app asks once why you may use them, with the same answer for all videos or one per video. If a file is there already, the app asks before it adds it again. **Cancel** stops a copy, and **Skip this one** goes on with the next file. If you close the app meanwhile, it asks first.
 2. Under **Why may you use this video?** choose **It is my own video**.
 3. Do you already have a subtitle file? Add it under **Subtitle file (.srt)**. The app then does not have to write out the speech. The captions will follow the words a little less precisely.
 4. Click **Find highlights**.

@@ -9,6 +9,8 @@ const shell = {
 
   'close.title': 'TrendKnip is nog bezig',
   'close.intro': 'Als je de app nu sluit:',
+  'close.work.import':
+    'Video’s toevoegen stopt. Wat nog niet is gekopieerd, moet je later opnieuw toevoegen. Je eigen bestanden blijven staan.',
   'close.work.analysis':
     'Het verwerken van je video stopt. Het gaat vanzelf verder als je de app weer opent.',
   'close.work.export': 'Het exporteren stopt. Dat moet je later zelf opnieuw starten.',
@@ -77,6 +79,7 @@ const shell = {
   'updates.doNotWait': 'Niet vanzelf installeren',
   'updates.unknownWork':
     'We weten niet of TrendKnip nog bezig is. Daarom is er niets geïnstalleerd. Probeer het zo opnieuw.',
+  'updates.work.import': 'Video’s toevoegen',
   'updates.work.analysis': 'Highlights zoeken in je video’s',
   'updates.work.export': 'Clips exporteren',
   'updates.work.voice': 'Uitschrijven wat je hebt gezegd',

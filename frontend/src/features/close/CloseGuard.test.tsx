@@ -4,6 +4,7 @@ import { beforeEach, expect, it, vi } from 'vitest'
 
 import * as bridge from '../../api/bridge'
 import { request } from '../../api/client'
+import { setLocalWork } from '../../api/system'
 import { I18nProvider, translate } from '../../i18n'
 import { CloseGuard } from './CloseGuard'
 
@@ -24,6 +25,7 @@ const choose = (key: Parameters<typeof translate>[1]) =>
 beforeEach(() => {
   vi.useRealTimers()
   vi.resetAllMocks()
+  setLocalWork('import', false)
   HTMLDialogElement.prototype.showModal = function () {
     this.open = true
   }
@@ -68,6 +70,21 @@ it('says what stops, what goes on later, and waits for a choice', async () => {
   await screen.findByRole('dialog')
   await choose('close.anyway')
   expect(answers()).toEqual(['asking', 'asking', 'close'])
+})
+
+it('asks for files that still wait to be copied, and finishes those too', async () => {
+  running()
+  setLocalWork('import', true)
+  act(close)
+  await screen.findByRole('dialog')
+  expect(screen.getByRole('listitem').textContent).toBe(text('close.work.import'))
+  vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['setInterval', 'clearInterval'] })
+  await choose('close.background')
+  await act(() => vi.advanceTimersByTimeAsync(4000))
+  expect(answers()).toEqual(['asking', 'background'])
+  setLocalWork('import', false)
+  await act(() => vi.advanceTimersByTimeAsync(4000))
+  expect(answers()).toEqual(['asking', 'background', 'finished'])
 })
 
 it('closes anyway when the backend does not answer', async () => {

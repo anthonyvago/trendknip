@@ -7,7 +7,7 @@ import { SaveProvider, useSave } from '../features/settings/save'
 import { SpeechModels } from '../features/settings/SpeechModels'
 import { Channel, Done, Language, Terms, Youtube } from '../features/onboarding/steps'
 import { useSetupState } from '../features/onboarding/useSetupState'
-import { ADD_VIDEO } from '../features/projects/useAddVideos'
+import { wantVideo } from '../features/projects/useAddVideos'
 import { useI18n } from '../i18n'
 
 const STEPS = ['language', 'terms', 'youtube', 'channel', 'ai', 'speech', 'done'] as const
@@ -47,7 +47,7 @@ function Wizard() {
   const goTo = (target: number) => void navigate(`/welcome/${STEPS[target]}`)
   const next = () => {
     const onward = () => goTo(index + 1)
-    if (step === 'done') save({ general: { onboarding_done: true } })
+    if (step === 'done') finish(false)
     else if (step === 'terms' && !accepted) {
       save({ general: { terms_accepted_at: new Date().toISOString() } }, onward)
     } else if (step === 'language' && !settings.general.language) {
@@ -55,9 +55,8 @@ function Wizard() {
     } else onward()
   }
 
-  const addVideo = () => {
-    // The app itself, which opens next, reads this.
-    void navigate('/welcome/done', { replace: true, state: ADD_VIDEO })
+  const finish = (withVideo: boolean) => {
+    wantVideo(withVideo)
     save({ general: { onboarding_done: true } })
   }
 
@@ -141,7 +140,7 @@ function Wizard() {
               {nextLabel}
             </Button>
             {step === 'done' && (
-              <Button variant="primary" onClick={addVideo}>
+              <Button variant="primary" onClick={() => finish(true)}>
                 {t('onboarding.add_video')}
               </Button>
             )}

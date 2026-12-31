@@ -1,7 +1,7 @@
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { Navigate, Route, Routes } from 'react-router-dom'
 
 import { useSettings } from '../api/settings'
-import { ADD_VIDEO } from '../features/projects/useAddVideos'
+import { isVideoWanted } from '../features/projects/useAddVideos'
 import { Discover } from '../pages/Discover'
 import { Onboarding } from '../pages/Onboarding'
 import { Project } from '../pages/Project'
@@ -15,9 +15,7 @@ import { Layout } from './Layout'
 function Start() {
   const hasKey = useSettings().data?.keys_present.youtube_api_key
   // The first start can end with a video to add.
-  const { state } = useLocation()
-  if (state === ADD_VIDEO) return <Navigate to="/projects" state={state} replace />
-  return <Navigate to={hasKey ? '/discover' : '/projects'} replace />
+  return <Navigate to={hasKey && !isVideoWanted() ? '/discover' : '/projects'} replace />
 }
 
 /** Each part of the app adds its screens here. */
