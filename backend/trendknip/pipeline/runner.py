@@ -157,7 +157,7 @@ class PipelineRunner:
             )
             self._stage(
                 Stage.REFRAME,
-                lambda: lanes.COMPUTER if self.source.has_video else lanes.NOTHING,
+                lambda: lanes.FRAMING if self.source.has_video else lanes.NOTHING,
                 lambda: self._reframe(clips, transcript),
             )
             self._stage(Stage.CAPTIONS, lambda: lanes.NOTHING, self._choose_captions)
@@ -268,7 +268,12 @@ class PipelineRunner:
         self._read_source()
         self._transcript = self._reuse(self.workspace.transcript, _load_transcript)
         has_text = self._transcript is not None or self.source.subtitles_path
-        return lanes.NOTHING if has_text else lanes.COMPUTER
+        if has_text:
+            return lanes.NOTHING
+        # Without AI the framing follows at once. Otherwise the computer would stand still
+        # while a service thinks.
+        at_once = self.job.provider == quick.PROVIDER_NAME and self.source.has_video
+        return lanes.SPEECH_AND_ON if at_once else lanes.SPEECH
 
     def _transcribe(self) -> Transcript:
         self._read_source()  # the user can have added subtitles during the wait
@@ -312,7 +317,7 @@ class PipelineRunner:
         provider.check_ready()
         if addresses.is_this_computer(provider.address):
             # A model here wants the same processor and memory as the speech recognition.
-            return lanes.COMPUTER
+            return lanes.MODEL_HERE
         # Someone's own server has as much trouble with two projects as this computer.
         own = provider.concurrency == 1 or addresses.is_private(provider.address)
         server = addresses.origin(provider.address)

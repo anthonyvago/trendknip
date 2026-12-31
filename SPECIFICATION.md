@@ -315,7 +315,7 @@ Asked for by the owner on 31 December 2026: a video that waits should already do
 | An AI server at another address in the user's own network | One video. It runs next to the speech recognition here |
 | Ready answers: subtitles instead of transcribing, "without AI", results of an earlier attempt | No limit |
 
-- **Order:** per lane, the video that was started first goes first. **Do this first** puts a waiting video before all others. What is running is not interrupted. The app remembers this order when it closes.
+- **Order:** per lane, the video that was started first goes first. For the whole computer, a video that is nearly done goes before a new speech recognition: first framing, then an AI model on this computer. The amount of work stays the same, and the first clips are ready sooner. Without AI the framing follows within seconds, so the computer waits for it, at most 15 seconds. **Do this first** puts a waiting video before all others. What is running is not interrupted. The app remembers this order when it closes.
 - **Exports** have a queue of their own, next to all this (chapter 8).
 - **Cancelling** works in every lane, also while waiting, within about a second. Speech recognition stops at the end of the sentence it is in.
 - **Closing the app** stops all videos. Each goes on at the next start with the step it was in.
