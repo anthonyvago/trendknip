@@ -153,6 +153,8 @@ export const useDeleteSource = () =>
 export const usePutFirst = () =>
   useProjectMutation((id: string) => request<Job>('POST', `/api/jobs/${id}/first`))
 
+export const useRetryJob = () => useProjectMutation(retryJob)
+
 export const useCancelJob = () =>
   useProjectMutation((id: string) => request<Job>('POST', `/api/jobs/${id}/cancel`))
 

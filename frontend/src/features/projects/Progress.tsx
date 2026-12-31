@@ -10,6 +10,7 @@ import {
   type Source,
   type Stage,
 } from '../../api/projects'
+import { useUpdateSettings } from '../../api/settings'
 import { useFocusAfterChange } from '../../app/useFocusAfterChange'
 import { Button, Dialog, ErrorNote, PageHeader, ProgressBar } from '../../components/ui'
 import { useI18n, type MessageKey } from '../../i18n'
@@ -18,12 +19,14 @@ import { ImportProblem, isImportProblem } from '../rights/ImportProblem'
 import { PendingDialogs } from '../rights/PendingDialogs'
 import { RightsForm } from '../rights/RightsForm'
 import { useStartAnalysis, type AnalysisFlow } from '../rights/useStartAnalysis'
+import { useReturnState } from '../settings/returnTo'
 import { Analyses } from './Analyses'
 import { Credit } from './Credit'
 import { nextStep } from './nextStep'
 import { Thumbnail } from './Thumbnail'
 import { useJobProgress } from './useJobProgress'
-import { useWaitText } from './useWaitText'
+import { ADD_VIDEO } from './useAddVideos'
+import { useLineText, useWaitText } from './useWaitText'
 
 const STAGES: Stage[] = ['prepare', 'transcribe', 'highlights', 'reframe', 'captions']
 
@@ -54,6 +57,7 @@ export function Progress({ job }: { job: Job }) {
   const focus = useFocusAfterChange<HTMLDivElement>('.btn')
   const progress = useJobProgress(job)
   const waitText = useWaitText()
+  const lineText = useLineText()
   const waiting = isActive(job) && progress.waiting
   const intro = isActive(job) ? (waiting ? 'queued' : 'running') : job.status
   const { source } = job
@@ -91,7 +95,7 @@ export function Progress({ job }: { job: Job }) {
                 index !== current
                   ? undefined
                   : waiting
-                    ? waitText(progress.stage, job)
+                    ? [waitText(progress.stage, job), lineText(job)].filter(Boolean).join(' · ')
                     : progress.detail === 'model_download'
                       ? t('projects.stage.model')
                       : undefined
@@ -134,6 +138,8 @@ export function Progress({ job }: { job: Job }) {
 function Problem({ job, source, flow }: { job: Job; source: Source; flow: AnalysisFlow }) {
   const { t } = useI18n()
   const { pending, resume, start } = flow
+  const returnState = useReturnState()
+  const update = useUpdateSettings()
   const step = nextStep(job.error_code)
   // Continuing can show that the file is gone since the first attempt.
   const code = pending?.step === 'file' ? 'file_required' : job.error_code
@@ -162,19 +168,36 @@ function Problem({ job, source, flow }: { job: Job; source: Source; flow: Analys
               </Button>
             )}
             {step.settings && (
-              <Link to={`/settings/${step.settings}`} className="btn btn-secondary">
+              <Link
+                to={`/settings/${step.settings}`}
+                state={returnState}
+                className="btn btn-secondary"
+              >
                 {t('projects.settings')}
               </Link>
             )}
+            {code?.startsWith('ai_') && (
+              <Button
+                busy={update.isPending || resume.isPending}
+                onClick={() =>
+                  update.mutate(
+                    { active_provider: 'quick' },
+                    { onSuccess: () => resume.mutate({ source, confirmLarge: false }) },
+                  )
+                }
+              >
+                {t('settings.next.without_ai')}
+              </Button>
+            )}
             {step.otherFile && (
-              <Link to="/projects" className="btn btn-secondary">
+              <Link to="/projects" state={ADD_VIDEO} className="btn btn-secondary">
                 {t('projects.other')}
               </Link>
             )}
           </ErrorNote>
         ))
       )}
-      {pending?.step !== 'confirm' && !needsRights && <ErrorNote error={resume.error} />}
+      {pending?.step !== 'confirm' && !needsRights && <ErrorNote error={update.error ?? resume.error} />}
       {!step.noRetry && (
         <Button
           variant={needsFile || code === 'no_clips' ? 'secondary' : 'primary'}

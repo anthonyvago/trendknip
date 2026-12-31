@@ -43,6 +43,13 @@ const GROUPS = [
   { id: 'publishing', sections: ['postiz'] },
 ] as const satisfies { id: string; sections: SectionId[] }[]
 
+const returnText = (path: string) =>
+  path.startsWith('/discover/')
+    ? 'settings.return.video'
+    : /^\/projects\/./.test(path)
+      ? 'settings.return.project'
+      : 'settings.return'
+
 /** Every section has its own address, so other screens can link to it: /settings/<section>. */
 export function Settings() {
   const { t } = useI18n()
@@ -87,7 +94,7 @@ export function Settings() {
                 to={returnTo}
                 className="-mb-4 justify-self-start rounded-tk text-sm font-medium text-muted hover:text-text"
               >
-                ← {t(returnTo.startsWith('/discover/') ? 'settings.return.video' : 'settings.return')}
+                ← {t(returnText(returnTo))}
               </Link>
             )}
             <PageHeader title={t(`settings.section.${id}`)} intro={t(`settings.section.${id}.intro`)} />

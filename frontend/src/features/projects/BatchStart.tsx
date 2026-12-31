@@ -80,6 +80,7 @@ export function BatchStart({ sources, onClose }: { sources: Source[]; onClose: (
               for (const { id } of sources) saved.push(await saveRights(id, answer))
               return saved[0]!
             }}
+            question={t('projects.batch.question', { count: sources.length })}
             startLabel={startText(sources.length)}
             onConfirmed={() => start(sources)}
           >

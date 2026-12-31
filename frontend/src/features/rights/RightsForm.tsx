@@ -24,6 +24,7 @@ type Props = {
   suggestedCredit?: string
   /** The user came back to change the choice. */
   takeFocus?: boolean
+  question?: string
   /** Text on the button. */
   startLabel?: string
   /** Stores the answer in another way than with this one source. */
@@ -83,7 +84,7 @@ function Option({
  * Asks why the user may use a video, and stores the answer with the source.
  * Without an answer no analysis starts (SPECIFICATION.md, 3.3).
  */
-export function RightsForm({ source, video, onConfirmed, children, suggestedCredit, takeFocus = false, startLabel, save }: Props) {
+export function RightsForm({ source, video, onConfirmed, children, suggestedCredit, takeFocus = false, question, startLabel, save }: Props) {
   const { t } = useI18n()
   const name = useId()
   const { choice, note, contribution, change } = useRightsDraft(video?.draftId ?? source!.id, {
@@ -144,7 +145,7 @@ export function RightsForm({ source, video, onConfirmed, children, suggestedCred
   return (
     <form ref={form} onSubmit={submit} onFocus={onFocus} className="grid grid-cols-1 gap-4">
       <fieldset className="grid min-w-0 grid-cols-1 gap-2" disabled={confirm.isPending}>
-        <legend className="mb-2 text-sm font-medium">{t('rights.question')}</legend>
+        <legend className="mb-2 text-sm font-medium">{question ?? t('rights.question')}</legend>
         {choices.map((option) => {
           const unavailable = option === 'creative_commons' && !mayUseCreativeCommons
           return (
