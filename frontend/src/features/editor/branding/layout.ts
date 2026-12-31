@@ -5,14 +5,15 @@
  */
 import type { CaptionStyle } from '../../../api/clips'
 import {
-  groupWords,
+  BOX_PADDING,
   layoutCaption,
+  SIDE_MARGIN,
   strokePixels,
   type Box,
   type Frame,
   type Measure,
-  type TimedWord,
 } from '../captions/layout'
+import { safeArea } from '../safeArea'
 
 export type Corner = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right'
 
@@ -36,10 +37,6 @@ export interface TitlePlace {
 /** A title that only belongs to the start of a clip stays this long. */
 export const TITLE_START_S = 4
 
-/** Where apps put their own buttons over an upright video, as fractions of the frame. */
-const UPRIGHT = { top: 0.15, bottom: 0.35, left: 0.06, right: 0.18 }
-const PLAIN = { top: 0, bottom: 0, left: 0, right: 0 }
-
 /** Fractions of the short side of the frame. */
 const GAP = 0.02
 const EDGE = 0.03
@@ -51,46 +48,12 @@ const TITLE_SIZES = [1, 0.9, 0.8, 0.7, 0.6]
 const TITLE_SCALE = 0.8
 const MIN_TITLE = 0.03
 const MAX_TITLE = 0.07
-/** Room around the text of a caption, as a fraction of the line height. */
-const BOX_PADDING = 0.12
-
-export const safeArea = (frame: Frame) => (frame.height > frame.width ? UPRIGHT : PLAIN)
 
 const shortSide = (frame: Frame) => Math.min(frame.width, frame.height)
 const clamp = (value: number, low: number, high: number) => Math.min(Math.max(value, low), high)
 
 /** Colours of a video come in blocks of two pixels, so anything else would shift. */
 const even = (value: number, least = 2) => Math.max(least, 2 * Math.floor(value / 2 + 0.5))
-
-/** The part of the picture that the captions of a clip use, outline included. */
-export function captionsArea(
-  words: readonly TimedWord[],
-  style: CaptionStyle,
-  position: number | null,
-  frame: Frame,
-  measure: Measure,
-): Box | null {
-  const boxes = groupWords(words, style.words_per_line).map((group) => {
-    const texts = group.map((word) => word.text)
-    const { box, lineHeight } = layoutCaption(texts, 0, style, position, frame, measure)
-    const extra = Math.max(0, strokePixels(style.outline_width, frame) - BOX_PADDING * lineHeight)
-    return {
-      left: box.x - extra,
-      top: box.y - extra,
-      right: box.x + box.width + extra,
-      bottom: box.y + box.height + extra,
-    }
-  })
-  if (!boxes.length) return null
-  const x = Math.min(...boxes.map(({ left }) => left))
-  const y = Math.min(...boxes.map(({ top }) => top))
-  return {
-    x,
-    y,
-    width: Math.max(...boxes.map(({ right }) => right)) - x,
-    height: Math.max(...boxes.map(({ bottom }) => bottom)) - y,
-  }
-}
 
 export function placeLogo(look: LogoLook, frame: Frame, captions: Box | null): Box | null {
   const { width, height } = frame
@@ -195,6 +158,7 @@ export function placeTitle(
 export const titleStyle = (style: CaptionStyle, size: number): CaptionStyle => ({
   ...style,
   size,
+  side_margin: SIDE_MARGIN,
   animation: 'none',
 })
 

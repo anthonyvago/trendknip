@@ -31,6 +31,9 @@ export const makeClip = (id: string, fields: Partial<Clip> = {}): Clip => ({
   hashtags: [],
   opening: { text: '', warnings: [], better_start_word: null },
   payoff_word: null,
+  cut_fillers: false,
+  kept_fillers: [],
+  clear_captions: false,
   exports: [],
   ...fields,
 })

@@ -297,8 +297,8 @@ def replace_clips(job_id: str, clips: list[Clip]) -> list[Clip]:
                                title, hook, score, reason, status, user_trimmed, created_at,
                                provider, found_start_s, found_end_s, found_start_word,
                                found_end_word, titles_json, opening_text, description,
-                               hashtags_json, payoff_word)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                               hashtags_json, payoff_word, clear_captions)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             [
                 (
@@ -326,6 +326,7 @@ def replace_clips(job_id: str, clips: list[Clip]) -> list[Clip]:
                     c.description,
                     json.dumps(c.hashtags, ensure_ascii=False),
                     c.payoff_word,
+                    c.clear_captions,
                 )
                 for c in clips
             ],
@@ -399,6 +400,7 @@ def update_clip(
     title: str | None = None,
     status: ClipStatus | None = None,
     user_trimmed: bool | None = None,
+    clear_captions: bool | None = None,
 ) -> None:
     fields: dict[str, Any] = {}
     for name, value in (
@@ -408,6 +410,7 @@ def update_clip(
         ("end_word", end_word),
         ("title", title),
         ("status", status),
+        ("clear_captions", clear_captions),
     ):
         if value is not None:
             fields[name] = value
@@ -436,8 +439,9 @@ def upsert_clip_edit(edit: ClipEdit) -> ClipEdit:
             """
             INSERT INTO clip_edits (clip_id, edited_words_json, caption_style, ratio,
                                     caption_position, framing_json, pauses, kept_pauses_json,
-                                    updated_at, logo, title_card_json, voice_json)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                    updated_at, logo, title_card_json, voice_json,
+                                    cut_fillers, kept_fillers_json)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(clip_id) DO UPDATE SET
                 edited_words_json = excluded.edited_words_json,
                 caption_style = excluded.caption_style,
@@ -449,7 +453,9 @@ def upsert_clip_edit(edit: ClipEdit) -> ClipEdit:
                 updated_at = excluded.updated_at,
                 logo = excluded.logo,
                 title_card_json = excluded.title_card_json,
-                voice_json = excluded.voice_json
+                voice_json = excluded.voice_json,
+                cut_fillers = excluded.cut_fillers,
+                kept_fillers_json = excluded.kept_fillers_json
             """,
             (
                 edit.clip_id,
@@ -464,6 +470,8 @@ def upsert_clip_edit(edit: ClipEdit) -> ClipEdit:
                 edit.logo,
                 json.dumps(asdict(edit.title_card)),
                 json.dumps(asdict(edit.voice)),
+                edit.cut_fillers,
+                json.dumps(edit.kept_fillers),
             ),
         )
     return edit

@@ -297,9 +297,11 @@ If you leave the box empty, the word disappears from the captions. The sound doe
 
 Choose a style under **Captions** and move the **Height** up or down. **Default** resets the height.
 
+Shorts, Reels, and TikTok put their own buttons and text over your video. The captions of a new clip stand above that, and above the face if they would cover it. Tick **Show where apps put their buttons** to see those places in the preview; they are never in the exported clip. If a caption is in the wrong place, click **Move them above it**. A style of your own stays where you put it.
+
 ### Taking out silences
 
-Choose one of these buttons under **Pauses**:
+The app takes silences of a second or longer out of new clips by itself. To change that, choose one of these buttons under **Pauses**:
 
 - **Leave them**: the clip sounds like the video.
 - **Remove long**: silences of a second or longer disappear.
@@ -310,6 +312,12 @@ A short breath always stays. The app says how much shorter the clip gets, and ma
 Laughter and music between the words stay, also in a soft recording. When the app is not sure that it hears a pause, it leaves it in. Only a sound that is about as soft as the background noise can disappear, so listen to the places if there is a lot of noise. With loud hum in the recording, some pauses may stay.
 
 The preview can hitch for a moment at a pause; the exported clip does not. To do this for all new clips, go to **Settings** → **Exporting**.
+
+### Taking out filler words
+
+If the app finds words such as "um", or a double "I, I", you see "Remove filler words" under **Pauses**. Tick it, and clear a box in the list to keep a word. The arrow plays the place.
+
+The app only offers words that have silence around them, and that are in the transcript. The speech model often leaves "um" out. Then the app does not find it, and you still hear it.
 
 ### Showing a logo or a title
 

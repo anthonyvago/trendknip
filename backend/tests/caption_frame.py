@@ -2,7 +2,8 @@
 the preview (frontend/e2e/captions.spec.ts).
 
 Reads ``{"style", "words": [{"text", "start", "end"}], "time", "position", "width", "height"}``
-from stdin and writes a PNG to stdout.
+from stdin and writes a PNG to stdout. ``"clear"`` is ``{"faces", "title"}`` for captions that
+keep out of the areas that apps cover.
 """
 
 from __future__ import annotations
@@ -13,7 +14,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from trendknip.pipeline import captions
+from trendknip.pipeline import captions, safe_area
 from trendknip.pipeline.transcript import Word
 
 
@@ -23,6 +24,8 @@ def main() -> None:
     words = [Word(**word) for word in spec["words"]]
     with tempfile.TemporaryDirectory() as folder:
         style = captions.get_style(spec["style"])
+        if clear := spec.get("clear"):
+            style = safe_area.clear_style(style, words, frame=(width, height), **clear)
         captions.write_ass(
             Path(folder) / "captions.ass",
             words,

@@ -18,13 +18,14 @@ test.beforeEach(async ({ page }) => {
 })
 
 test('removes pauses, keeps one, and undoes it', async ({ page }) => {
-  await expect(summary(page)).toHaveText('Zonder pauzes wordt de clip 0,5 seconden korter.')
-  await expect(page.locator('[data-pause]')).toHaveCount(0)
-
-  await settings(page).getByText('Lange weg').click()
+  // Long pauses are what new clips lose.
   await expect(summary(page)).toHaveText(
     'In deze clip zitten geen pauzes van een seconde of langer.',
   )
+  await expect(page.locator('[data-pause]')).toHaveCount(0)
+
+  await settings(page).getByText('Laten staan').click()
+  await expect(summary(page)).toHaveText('Zonder pauzes wordt de clip 0,5 seconden korter.')
 
   await settings(page).getByText('Alle weg').click()
   await expect(summary(page)).toHaveText('2 pauzes weg, 0,5 seconden korter.')
@@ -92,4 +93,26 @@ test('exports the clip without its pauses, and says when it changed again', asyn
   await expect(page.getByText(/^De clip is aangepast na de export/)).toBeVisible()
   await settings(page).getByText('Alle weg').click()
   await expect(page.getByText(/^Klaar: /)).toBeVisible()
+})
+
+test('removes a filler word from the sound and the captions, or keeps it', async ({ page }) => {
+  await settings(page).getByText('Laten staan').click()
+  const box = settings(page).getByRole('checkbox', { name: 'Stopwoordjes weghalen (1)' })
+  await expect(box).not.toBeChecked()
+  await box.check()
+  await expect(page.locator('[data-pause]')).toHaveCount(1)
+
+  const preview = page.getByRole('region', { name: 'Voorbeeld van de clip' })
+  await settings(page).getByRole('button', { name: 'Beluister de plek van “eh”' }).click()
+  await expect(preview.locator('[data-active]')).toHaveText('EERDER')
+  await page.getByRole('button', { name: 'Pauzeren' }).click()
+  await expect(preview.locator('svg').last()).not.toContainText('EH,')
+
+  await settings(page).getByRole('checkbox', { name: /^“eh”/ }).uncheck()
+  await expect(page.locator('[data-pause]')).toHaveCount(0)
+  await saved(page)
+  await page.reload()
+  await expect(settings(page).getByRole('checkbox', { name: /^“eh”/ })).not.toBeChecked()
+  await box.uncheck()
+  await saved(page)
 })

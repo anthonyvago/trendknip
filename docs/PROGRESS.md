@@ -223,6 +223,19 @@ Branch `claude/voice-over`.
 
 **Not tested:** a real microphone anywhere, and the question of macOS. See E5 to E9 in the [test plan](TESTPLAN.md).
 
+## Version 0.1.1: captions and pace
+
+Branch `claude/better-captions`.
+
+**Done**
+
+- **Captions:** in 9:16 the basic styles stand above the area where apps put their buttons and texts, and above a face if there is room. The editor and the style editor say when a caption is covered, and the preview can show the areas. Existing clips keep their place.
+- **Pace:** new clips lose silences of a second or longer. The editor explains that once.
+- **Filler words:** "um" and doubled words can be cut out where there is silence around them. Off by default.
+- **Left out:** a colour for the strongest word. It made it harder to see which word is spoken.
+
+**Not tested:** real people who hesitate, only a computer voice. And whether the covered areas are still right in the current apps of YouTube, TikTok, and Instagram.
+
 ## What the owner has to do
 
 **Now**

@@ -15,6 +15,7 @@ import { CaptionOverlay } from './captions/CaptionOverlay'
 import { captionAt, groupWords, type Frame, type TimedWord } from './captions/layout'
 import { cropAt, dragFraming, RATIOS, roomToMove, type Crop } from './framing'
 import { usePlayback, type Playback } from './playback'
+import { isUpright, safeArea } from './safeArea'
 
 /** Behind audio without a picture, the same as in the export. */
 export const EMPTY_PICTURE = '#14161a'
@@ -42,6 +43,7 @@ export function Player({
   cropPath,
   words,
   style,
+  guide,
   onFraming,
 }: {
   playback: Playback
@@ -55,6 +57,8 @@ export function Player({
   /** In the time of the clip. */
   words: readonly TimedWord[]
   style: CaptionStyle | undefined
+  /** Show which parts apps cover with their own buttons. */
+  guide: boolean
   onFraming: (framing: Framing) => void
 }) {
   const { t } = useI18n()
@@ -163,8 +167,35 @@ export function Player({
             frame={frame}
           />
         )}
+        {guide && <CoveredAreas frame={frame} />}
       </div>
     </section>
+  )
+}
+
+/** The parts of an upright clip where apps put their own buttons and texts. */
+function CoveredAreas({ frame }: { frame: Frame }) {
+  const { width, height } = frame
+  const safe = safeArea(frame)
+  if (!isUpright(frame)) return null
+  const free = {
+    x: safe.left * width,
+    y: safe.top * height,
+    width: (1 - safe.left - safe.right) * width,
+    height: (1 - safe.top - safe.bottom) * height,
+  }
+  const { x, y } = free
+  const inner = `M${x} ${y}h${free.width}v${free.height}h${-free.width}z`
+  return (
+    <svg
+      viewBox={`0 0 ${width} ${height}`}
+      className="pointer-events-none absolute inset-0 size-full"
+      aria-hidden="true"
+      data-guide=""
+    >
+      <path d={`M0 0h${width}v${height}h${-width}z${inner}`} fillRule="evenodd" fill="#000" fillOpacity={0.35} />
+      <path d={inner} fill="none" stroke="#fff" strokeWidth={4} strokeDasharray="16 12" />
+    </svg>
   )
 }
 

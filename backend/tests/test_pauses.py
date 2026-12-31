@@ -89,7 +89,9 @@ class TestOfAClip:
 
     def removed(self, *, first: int = 0, last: int = 4, job: str = "job", **edit) -> list[int]:
         clip = Clip("c", job, 0, 11, start_word=first, end_word=last)
-        return [p.word for p in pauses.removed_from(clip, ClipEdit("c", **edit))]
+        cuts = pauses.removed_from(clip, ClipEdit("c", **edit))
+        by_start = {pause.start_s: pause.word for pause in pauses.of_job(job).pauses}
+        return [by_start[cut.start_s] for cut in cuts]
 
     def test_strengths(self) -> None:
         assert self.removed() == []
@@ -115,7 +117,7 @@ class TestOfAClip:
     def test_the_pauses_outlive_the_sound(self) -> None:
         folder = paths.job_work_dir("job")
         found = pauses.of_job("job")
-        assert len(found) == 4
+        assert len(found.pauses) == 4
 
         (folder / "audio.wav").unlink()
         pauses._load.cache_clear()
@@ -128,10 +130,10 @@ class TestOfAClip:
         audio.unlink()
         if sound is not None:
             audio.write_bytes(sound)
-        assert pauses.of_job("job") == []
+        assert pauses.of_job("job") == pauses.Found()
 
         audio.write_bytes(good)
-        assert len(pauses.of_job("job")) == 4
+        assert len(pauses.of_job("job").pauses) == 4
 
     @pytest.mark.parametrize("content", ["{broken", "[]", '{"made_from": [1, 0], "pauses": []}'])
     def test_an_old_or_damaged_list_is_made_again(self, content: str) -> None:
@@ -139,4 +141,4 @@ class TestOfAClip:
         (paths.job_work_dir("job") / "pauses.json").write_text(content)
         pauses._load.cache_clear()
 
-        assert len(pauses.of_job("job")) == 4
+        assert len(pauses.of_job("job").pauses) == 4

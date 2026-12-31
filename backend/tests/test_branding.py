@@ -391,7 +391,9 @@ class TestPicture:
 
 
 class TestChoices:
-    CLIP = Clip(id="c", job_id="j", start_s=0, end_s=5, title="Titel van de clip")
+    CLIP = Clip(
+        id="c", job_id="j", start_s=0, end_s=5, title="Titel van de clip", clear_captions=False
+    )
     STYLE = captions.PRESETS["bold_pop"]
 
     @pytest.fixture

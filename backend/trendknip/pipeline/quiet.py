@@ -86,10 +86,10 @@ class Recording:
         spectrum *= np.clip((np.fft.rfftfreq(size, 1 / self.rate) - low) / (high - low), 0, 1)
         return np.fft.irfft(spectrum, size)[: sound.size]
 
-    def volume(self, span: Span) -> np.ndarray:
+    def volume(self, span: Span, *, frame_s: float = FRAME_S) -> np.ndarray:
         """The volume in dBFS of every frame."""
         sound = self.read(span)
-        frame, hop = round(FRAME_S * self.rate), round(HOP_S * self.rate)
+        frame, hop = round(frame_s * self.rate), round(HOP_S * self.rate)
         if sound.size < frame:
             return np.empty(0)
         power = np.concatenate([[0.0], np.cumsum(np.square(sound, dtype=np.float64))])
@@ -101,8 +101,7 @@ def find(
     recording: Recording, words: Sequence[Span], gaps: Sequence[Span], *, shortest_s: float
 ) -> list[list[Span]]:
     """For every gap between words, the stretches in it that are really a pause."""
-    spoken = [recording.volume(word) for word in words[:: max(1, len(words) // SAMPLED_WORDS)]]
-    speech = np.concatenate(spoken) if spoken else np.empty(0)
+    speech = _speech(recording, words)
     volumes = [
         recording.volume(gap) if gap[1] - gap[0] <= LONGEST_S else np.empty(0) for gap in gaps
     ]
@@ -110,8 +109,7 @@ def find(
     if not speech.size or not floors:
         return [[] for _ in gaps]
 
-    # The vowels, not the rests in the speech.
-    loud = float(np.percentile(speech, 80))
+    loud = _loudness(speech)
     inaudible = max(INAUDIBLE, loud - INAUDIBLE_BELOW_SPEECH)
     # The words have quiet moments too. That helps when most gaps hold a sound.
     background = max(inaudible, min(np.percentile(floors, 25), np.percentile(speech, 5)))
@@ -132,6 +130,23 @@ def find(
             if not (heard and _has_tones(recording.read(span), recording.rate)):
                 found[-1].append(span)
     return found
+
+
+def silence_limit(recording: Recording, words: Sequence[Span]) -> float | None:
+    """The volume below which nobody speaks, also in the shortest rest between words."""
+    speech = _speech(recording, words)
+    return _loudness(speech) - BELOW_SPEECH if speech.size else None
+
+
+def _speech(recording: Recording, words: Sequence[Span]) -> np.ndarray:
+    """The volume during the words, for as many as it takes."""
+    spoken = [recording.volume(word) for word in words[:: max(1, len(words) // SAMPLED_WORDS)]]
+    return np.concatenate(spoken) if spoken else np.empty(0)
+
+
+def _loudness(speech: np.ndarray) -> float:
+    # The vowels, not the rests in the speech.
+    return float(np.percentile(speech, 80))
 
 
 def _floor(volume: np.ndarray) -> float:
