@@ -254,7 +254,7 @@ const errors: Record<keyof typeof nl, string> = {
   'error.ai_image_unverified': 'OpenAI wants to verify your account before it makes pictures. You do that on its website.',
   'error.picture_refused': 'The service does not want to make this picture. Change the description.',
   'error.voice_none':
-    'This computer has no voice for this language. Add one in the settings of your system, or read the story yourself.',
+    'This computer has no voice for this language. On Windows, add one in Settings under Time & language, Speech. On a Mac: System Settings, Accessibility, Read & Speak. Or choose your own voice and read the story yourself.',
   'error.story_too_long':
     'This text is too long for one video. Make it shorter, or spread it over more videos.',
   'error.story_missing':

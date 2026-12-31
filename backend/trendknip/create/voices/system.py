@@ -37,20 +37,24 @@ _NOT_SERIOUS = re.compile(
 _MAC_LINE = re.compile(r"^(?P<name>.+?)\s+(?P<language>[a-z]{2})[_-](?P<country>[A-Z]{2})\s+#")
 
 #: Runs in the PowerShell that every Windows has. The question comes as JSON on the input, so
-#: nothing of the text is ever part of a command.
+#: nothing of the text is ever part of a command. It holds no double quotes, which Windows would
+#: read as part of the command line, and does not touch the console, which may not be there.
 _POWERSHELL = r"""
 $ErrorActionPreference = 'Stop'
-[Console]::InputEncoding = [Text.Encoding]::UTF8
-[Console]::OutputEncoding = [Text.Encoding]::UTF8
-$ask = [Console]::In.ReadToEnd() | ConvertFrom-Json
+$utf8 = New-Object Text.UTF8Encoding($false)
+$in = New-Object IO.StreamReader([Console]::OpenStandardInput(), $utf8)
+$ask = $in.ReadToEnd() | ConvertFrom-Json
 Add-Type -AssemblyName System.Runtime.WindowsRuntime
 [void][Windows.Media.SpeechSynthesis.SpeechSynthesizer, Windows.Media, ContentType = WindowsRuntime]
 $speaker = New-Object Windows.Media.SpeechSynthesis.SpeechSynthesizer
 $all = [Windows.Media.SpeechSynthesis.SpeechSynthesizer]::AllVoices
 if ($ask.what -eq 'list') {
     $found = @($all | ForEach-Object { @{ id = $_.Id; name = $_.DisplayName
-        language = $_.Language; gender = "$($_.Gender)" } })
-    ConvertTo-Json -Compress -InputObject $found
+        language = $_.Language; gender = [string]$_.Gender } })
+    $answer = $utf8.GetBytes((ConvertTo-Json -Compress -InputObject $found))
+    $out = [Console]::OpenStandardOutput()
+    $out.Write($answer, 0, $answer.Length)
+    $out.Flush()
     exit 0
 }
 $speaker.Voice = $all | Where-Object { $_.Id -eq $ask.voice } | Select-Object -First 1
