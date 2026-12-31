@@ -30,7 +30,15 @@ type Step =
   | { name: 'file'; source: Source }
 
 /** Another link is needed; a file does not answer the question. */
-const LINK_PROBLEMS = ['bad_link', 'link_is_playlist', 'busy', 'offline', 'backend_unreachable']
+const LINK_PROBLEMS = [
+  'bad_link',
+  'link_is_playlist',
+  'link_busy',
+  'busy',
+  'site_unreachable',
+  'offline',
+  'backend_unreachable',
+]
 
 // A visit to the settings closes the dialog. Coming back must not look the video up again.
 const found = new Map<string, LinkVideo>()
@@ -105,6 +113,14 @@ export function LinkDialog({
     check.reset()
     setStep({ name: 'link' })
   }
+  const field = useRef<HTMLFormElement>(null)
+  /** Free for another link at once. Without a running lookup this closes the dialog. */
+  const cancel = () => {
+    if (!check.isPending) return onClose()
+    abort.current?.abort()
+    check.reset()
+    field.current?.querySelector('input')?.select()
+  }
   const showProject = (job: Job) => void navigate(`/projects/${job.id}`)
 
   const fileButton = (
@@ -117,7 +133,7 @@ export function LinkDialog({
   return (
     <Dialog title={t('links.title')} onClose={onClose}>
       {step.name === 'link' && (
-        <form onSubmit={submit} className="grid gap-4">
+        <form ref={field} onSubmit={submit} className="grid grid-cols-1 gap-4">
           <Field label={t('links.link')} help={t('links.link.help')}>
             {(props) => (
               <TextInput
@@ -151,7 +167,7 @@ export function LinkDialog({
           )}
           <ErrorNote error={file.error} />
           <div className="flex flex-wrap justify-end gap-2">
-            <Button onClick={onClose}>{t('links.cancel')}</Button>
+            <Button onClick={cancel}>{t('links.cancel')}</Button>
             <Button type="submit" variant="primary" disabled={!link.trim()} busy={check.isPending}>
               {t('links.check')}
             </Button>
@@ -205,7 +221,11 @@ export function LinkDialog({
 
       {step.name === 'file' && (
         <Part title={step.source.title}>
-          <AnalysisSteps source={step.source} onStarted={showProject} />
+          <AnalysisSteps
+            source={step.source}
+            suggestedCredit={`"${step.source.title}" | ${link}`}
+            onStarted={showProject}
+          />
         </Part>
       )}
     </Dialog>
@@ -218,7 +238,7 @@ function Part({ title, children }: { title: string; children: ReactNode }) {
   useEffect(() => heading.current?.focus(), [])
   return (
     <div className="grid grid-cols-1 gap-4">
-      <h3 ref={heading} tabIndex={-1} className="text-base font-semibold break-words outline-none!">
+      <h3 ref={heading} tabIndex={-1} className="text-base font-semibold wrap-anywhere outline-none!">
         {title}
       </h3>
       {children}
@@ -235,5 +255,11 @@ function VideoFacts({ video }: { video: LinkVideo }) {
     video.estimated_bytes &&
       t('links.size', { size: formatBytes(video.estimated_bytes, language) }),
   ].filter(Boolean)
-  return <p className="-mt-3 break-words text-muted">{facts.join(' · ')}</p>
+  return (
+    <div className="-mt-3 grid grid-cols-1 gap-1 text-muted">
+      <p className="wrap-anywhere">{facts.join(' · ')}</p>
+      {!video.duration_s && <p>{t('links.length_unknown')}</p>}
+      {!video.estimated_bytes && <p>{t('links.size_unknown')}</p>}
+    </div>
+  )
 }

@@ -27,7 +27,8 @@ export interface FeedVideo {
   mark: Mark | null
   url: string
 }
-export type VideoDetails = FeedVideo & { embed_url: string }
+/** `credit` is what a Creative Commons licence asks for, exactly as it will be stored. */
+export type VideoDetails = FeedVideo & { embed_url: string; credit: string | null }
 export type Mark = 'seen' | 'saved' | 'hidden'
 
 export type SourceKind = 'popular' | 'topic' | 'channel'

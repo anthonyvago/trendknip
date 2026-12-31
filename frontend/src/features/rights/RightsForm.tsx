@@ -17,6 +17,8 @@ type Props = {
   onConfirmed: (source: Source) => Promise<void> | void
   /** Shown right above the button. */
   children?: ReactNode
+  /** Goes with the choice "permission". The user can change it in the project. */
+  suggestedCredit?: string
 } & (
   | { source: Source; video?: undefined }
   | { video: NewVideo; source?: Source }
@@ -72,7 +74,7 @@ function Option({
  * Asks why the user may use a video, and stores the answer with the source.
  * Without an answer no analysis starts (SPECIFICATION.md, 3.3).
  */
-export function RightsForm({ source, video, onConfirmed, children }: Props) {
+export function RightsForm({ source, video, onConfirmed, children, suggestedCredit }: Props) {
   const { t } = useI18n()
   const name = useId()
   const { choice, note, change } = useRightsDraft(video?.draftId ?? source!.id, {
@@ -87,16 +89,20 @@ export function RightsForm({ source, video, onConfirmed, children }: Props) {
   )
   const site = video?.site ?? 'YouTube'
   const mayUseCreativeCommons =
-    video?.creativeCommons || source?.rights?.basis === 'creative_commons'
-  const attribution = video
-    ? [`"${video.title}"`, video.maker, video.url, 'CC BY'].filter(Boolean).join(' | ')
-    : source.rights?.attribution
+    Boolean(video?.credit) || source?.rights?.basis === 'creative_commons'
+  const attribution =
+    choice === 'creative_commons'
+      ? (video?.credit ?? source?.rights?.attribution)
+      : choice === 'permission' && suggestedCredit
   const ready =
     choice !== null && choice !== 'none' && (choice !== 'permission' || note.trim() !== '')
 
   const confirm = useMutation({
     mutationFn: async (basis: Basis) => {
-      const answer = basis === 'permission' ? { basis, note: note.trim() } : { basis }
+      const answer =
+        basis === 'permission'
+          ? { basis, note: note.trim(), ...(suggestedCredit && { attribution: suggestedCredit }) }
+          : { basis }
       await onConfirmed(
         video
           ? await video.createSource(answer)
@@ -110,8 +116,8 @@ export function RightsForm({ source, video, onConfirmed, children }: Props) {
   }
 
   return (
-    <form onSubmit={submit} onFocus={onFocus} className="grid gap-4">
-      <fieldset className="grid gap-2" disabled={confirm.isPending}>
+    <form onSubmit={submit} onFocus={onFocus} className="grid grid-cols-1 gap-4">
+      <fieldset className="grid min-w-0 grid-cols-1 gap-2" disabled={confirm.isPending}>
         <legend className="mb-2 text-sm font-medium">{t('rights.question')}</legend>
         {choices.map((option) => {
           const unavailable = option === 'creative_commons' && !mayUseCreativeCommons
@@ -146,11 +152,19 @@ export function RightsForm({ source, video, onConfirmed, children }: Props) {
           )}
         </Field>
       )}
-      {choice === 'creative_commons' && attribution && (
-        <div className="grid gap-1 text-xs text-muted">
+      {attribution && (
+        <div className="grid grid-cols-1 gap-1 text-xs text-muted">
           <p>{t('rights.attribution')}</p>
-          <p className="rounded-tk bg-bg px-2.5 py-2 break-words text-text">{attribution}</p>
-          <p>{t('rights.attribution.limits', { site })}</p>
+          <p className="rounded-tk bg-bg px-2.5 py-2 wrap-anywhere text-text">
+            {attribution}
+          </p>
+          {choice === 'permission' && <p>{t('rights.attribution.change')}</p>}
+          {choice === 'creative_commons' && (
+            <>
+              {video?.shareAlike && <p>{t('rights.share_alike')}</p>}
+              <p>{t('rights.attribution.limits', { site })}</p>
+            </>
+          )}
         </div>
       )}
       {choice === 'none' ? (

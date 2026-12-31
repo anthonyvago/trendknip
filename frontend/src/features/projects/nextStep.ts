@@ -24,6 +24,7 @@ const STEPS: Record<string, NextStep> = {
   no_clips: { settings: 'clips' },
   media_missing: { otherFile: true, noRetry: true },
   file_required: { noRetry: true },
+  license_changed: { noRetry: true },
   file_mismatch: { noRetry: true },
   confirm_large: { noRetry: true },
 }

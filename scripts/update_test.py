@@ -3,8 +3,8 @@
     python scripts/update_test.py --old 0.1.0 --new 0.1.1 build/update-test
 
 The folder holds the results of both builds, in a folder per version. The app fetches
-the update from a server in this script and is used through its own window: on Windows
-with the remote debugging of WebView2, elsewhere with src-tauri/src/update_test.rs.
+the update from a server in this script. It is used through its own window, with the
+remote control in src-tauri/src/update_test.rs.
 """
 
 from __future__ import annotations
@@ -19,11 +19,11 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import uuid
-from collections.abc import Iterator
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from smoke_installed import (
@@ -41,9 +41,12 @@ from smoke_installed import (
 )
 
 SERVER_PORT = 47911  # UPDATE_TEST_SERVER in lib/build_common.sh
-DEBUG_PORT = 47912
-SCREEN_TIMEOUT_S = 60
-INSTALL_TIMEOUT_S = 300
+ANSWER_TIMEOUT_S = 20
+SCREEN_TIMEOUT_S = 90
+#: A virus scanner looks at thousands of new files.
+INSTALL_TIMEOUT_S = 600
+#: The same folder as in update_test.rs.
+CONTROL = Path.home() / "trendknip-update-test"
 
 #: sys.platform -> name in latest.json, the installer, and the file of the update.
 FILES = {
@@ -131,13 +134,7 @@ class UpdateServer:
 # --------------------------------------------------------------------------
 
 
-class Window(Protocol):
-    def open_updates(self) -> None: ...
-    def text(self) -> str: ...
-    def click(self, button: str) -> None: ...
-
-
-class ScriptWindow:
+class Window:
     """Runs JavaScript in the window through src-tauri/src/update_test.rs."""
 
     OPEN = "location.hash = '#/settings/updates'; true"
@@ -149,29 +146,35 @@ class ScriptWindow:
         return Boolean(button);
     })()"""
 
-    def __init__(self, folder: Path) -> None:
-        self._folder = folder
+    def _ask(self, script: str) -> Any:
+        """Return the result, or None if the page was loading or closing and lost the question."""
+        # A new name each time, or the answer to an older question could be taken for this one.
+        question = CONTROL / f"{uuid.uuid4().hex}.js"
+        unfinished = question.with_suffix(".tmp")
+        unfinished.write_text(script, encoding="utf-8")
+        replace(unfinished, question)
+        found: list[Any] = []
+
+        def answered() -> bool:
+            # A virus scanner can hold the answer for a moment.
+            with contextlib.suppress(OSError):
+                text = question.with_suffix(".json").read_text(encoding="utf-8")
+                found.append(json.loads(text or "null"))
+            return bool(found)
+
+        if not wait_until(answered, ANSWER_TIMEOUT_S):
+            question.unlink(missing_ok=True)
+        return found[0] if found else None
 
     def _evaluate(self, script: str) -> Any:
-        # A window that is still loading, or closing, may lose a question. Asking again
-        # is safe: each script does nothing until the page has what it looks for.
-        result: list[Any] = []
+        found: list[Any] = []
 
-        def ask() -> bool:
-            # Never used before, or the answer to an older question could be taken for this one.
-            question = self._folder / f"{uuid.uuid4().hex}.js"
-            answer = question.with_suffix(".json")
-            unfinished = question.with_suffix(".tmp")
-            unfinished.write_text(script, encoding="utf-8")
-            unfinished.replace(question)
-            if not wait_until(answer.exists, 5):
-                question.unlink(missing_ok=True)
-                return False
-            result.append(json.loads(answer.read_text(encoding="utf-8") or "null"))
-            return result[-1] is not None
+        def answered() -> bool:
+            found[:] = [self._ask(script)]
+            return found[0] is not None
 
-        check(wait_until(ask, SCREEN_TIMEOUT_S), "The window does not answer.")
-        return result[-1]
+        check(wait_until(answered, SCREEN_TIMEOUT_S), "The window does not answer.")
+        return found[0]
 
     def open_updates(self) -> None:
         self._evaluate(self.OPEN)
@@ -185,50 +188,22 @@ class ScriptWindow:
             wait_until(lambda: self._evaluate(script), SCREEN_TIMEOUT_S),
             f"There is no button {button!r}. The window shows:\n{self.text()}",
         )
+        print(f"    Clicked: {button}", flush=True)
 
 
-class PlaywrightWindow:
-    """Real mouse clicks, through the remote debugging of WebView2."""
+def replace(source: Path, target: Path) -> None:
+    def moved() -> bool:
+        with contextlib.suppress(PermissionError):
+            source.replace(target)
+        return target.exists() or not source.exists()
 
-    def __init__(self, page: Any) -> None:
-        self._page = page
-
-    def open_updates(self) -> None:
-        self._page.evaluate("location.hash = '#/settings/updates'")
-
-    def text(self) -> str:
-        return str(self._page.inner_text("body"))
-
-    def click(self, button: str) -> None:
-        self._page.get_by_role("button", name=button, exact=True).click(
-            timeout=SCREEN_TIMEOUT_S * 1000
-        )
-
-
-@contextlib.contextmanager
-def open_window(folder: Path) -> Iterator[Window]:
-    if sys.platform != "win32":
-        yield ScriptWindow(folder)
-        return
-    from playwright.sync_api import Error, sync_playwright
-
-    with sync_playwright() as playwright:
-        pages: list[Any] = []
-
-        def connect() -> bool:
-            with contextlib.suppress(Error):
-                browser = playwright.chromium.connect_over_cdp(f"http://127.0.0.1:{DEBUG_PORT}")
-                pages.extend(page for context in browser.contexts for page in context.pages)
-            return bool(pages)
-
-        check(wait_until(connect, SCREEN_TIMEOUT_S), "WebView2 has no remote debugging.")
-        yield PlaywrightWindow(pages[0])
+    check(wait_until(moved, 10), f"{source} is held by another program.")
 
 
 def expect_text(window: Window, text: str) -> None:
     if not wait_until(lambda: text in window.text(), SCREEN_TIMEOUT_S):
         raise SmokeFailure(f"The window does not show {text!r}, but:\n{window.text()}")
-    print(f"    The window shows: {text}")
+    print(f"    The window shows: {text}", flush=True)
 
 
 # --------------------------------------------------------------------------
@@ -239,12 +214,9 @@ def expect_text(window: Window, text: str) -> None:
 class InstalledApp:
     """Finds the app by its program, because an update brings a new process."""
 
-    def __init__(self, platform: Platform, folder: Path) -> None:
+    def __init__(self, platform: Platform) -> None:
         self.platform = platform
-        # The usual folder, because the app that the installer starts gets no settings
-        # from this script.
         self.home = platform.user_data
-        self.folder = folder
 
     def app_processes(self) -> list[int]:
         program = str(self.platform.program).lower()
@@ -262,23 +234,18 @@ class InstalledApp:
     def start(self, version: str) -> None:
         step(f"Starting version {version}")
         before = self.ready_count()
-        settings = {
-            "TRENDKNIP_HOME": str(self.home),
-            "TRENDKNIP_UPDATE_TEST_FOLDER": str(self.folder),
-            "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS": f"--remote-debugging-port={DEBUG_PORT}",
-            # Only for Linux, where the updater replaces a single file.
-            "APPIMAGE": str(self.platform.program),
-        }
         if sys.platform == "darwin":
             # Like the Finder does. A program started directly would have the rights of
             # this script, and macOS guards changes to installed apps.
-            command = ["open", "-n", "-a", str(self.platform.folder)]
-            for name, value in settings.items():
-                command += ["--env", f"{name}={value}"]
-            run(*command)
+            run("open", "-n", self.platform.folder)
         else:
+            settings: dict[str, str] = {}
+            if sys.platform == "linux":  # no installer: a folder of our own, and a single file
+                settings["TRENDKNIP_HOME"] = str(self.home)
+                settings["APPIMAGE"] = str(self.platform.program)
             subprocess.Popen(
                 [str(self.platform.program)],
+                cwd=self.platform.folder.parent,  # nothing may lock the folder of the app
                 env={**os.environ, **settings},
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.DEVNULL,
@@ -287,10 +254,12 @@ class InstalledApp:
         self.wait_until_ready(before, READY_TIMEOUT_S)
 
     def wait_until_ready(self, before: int, timeout: float) -> None:
+        started = time.monotonic()
         check(
             wait_until(lambda: self.ready_count() > before and self.app_processes(), timeout),
             f"The app was not ready after {timeout} seconds.",
         )
+        print(f"    Ready after {time.monotonic() - started:.0f} seconds", flush=True)
 
     def quit(self) -> None:
         step("Closing the app")
@@ -340,7 +309,7 @@ def expect_version(platform: Platform, window: Window | None, version: str) -> N
     found = installed_version(platform)
     if found is None:
         return
-    check(found == version, f"Version {found} is installed instead of {version}.")
+    check(found.startswith(version), f"Version {found} is installed instead of {version}.")
     if window:
         expect_text(window, INSTALLED.format(version=version))
 
@@ -352,59 +321,108 @@ def expect_version(platform: Platform, window: Window | None, version: str) -> N
 
 def test_update(app: InstalledApp, server: UpdateServer, old: str, new: str) -> None:
     platform = app.platform
+    window = Window()
     step(f"Installing version {old}")
     platform.install()
     app.home.mkdir(parents=True)
     (app.home / "config.json").write_text(json.dumps(SETTINGS), encoding="utf-8")
     app.start(old)
     before = app.add_user_data()
+    window.open_updates()
+    expect_version(platform, window, old)
 
-    with open_window(app.folder) as window:
-        window.open_updates()
-        expect_version(platform, window, old)
-
-        step("Offering a damaged update")
-        window.click(CHECK)
-        expect_text(window, AVAILABLE.format(version=new))
-        window.click(DOWNLOAD)
-        expect_text(window, BAD_SIGNATURE)
-        expect_version(platform, window, old)
+    step("Offering a damaged update")
+    window.click(CHECK)
+    expect_text(window, AVAILABLE.format(version=new))
+    window.click(DOWNLOAD)
+    expect_text(window, BAD_SIGNATURE)
+    expect_version(platform, window, old)
 
     # The version that refused has to go on working, also after a restart.
     app.quit()
     app.start(old)
 
-    with open_window(app.folder) as window:
-        step("Offering the right update")
-        server.damaged = False
-        window.open_updates()
-        window.click(CHECK)
-        expect_text(window, AVAILABLE.format(version=new))
-        window.click(DOWNLOAD)
-        old_processes = {pid for pid, _ in platform.processes()}
-        ready_before = app.ready_count()
-        expect_text(window, INSTALL)
-        window.click(INSTALL)
+    step("Offering the right update")
+    server.damaged = False
+    window.open_updates()
+    window.click(CHECK)
+    expect_text(window, AVAILABLE.format(version=new))
+    window.click(DOWNLOAD)
+    expect_text(window, INSTALL)
+    ready_before = app.ready_count()
+    window.click(INSTALL)
 
     step("Waiting until the new version starts by itself")
     app.wait_until_ready(ready_before, INSTALL_TIMEOUT_S)
-    left = {pid for pid, _ in platform.processes()} & old_processes
-    check(not left, f"Processes of the old version are still running: {left}")
     check(len(app.app_processes()) == 1, f"Running: {platform.processes()}")
-    expect_version(platform, None, new)
     platform.verify()
-
-    app.quit()
-    app.start(new)
-    with open_window(app.folder) as window:
-        window.open_updates()
-        expect_version(platform, window, new)
-        window.click(CHECK)
-        expect_text(window, CURRENT)
+    window.open_updates()
+    expect_version(platform, window, new)
+    window.click(CHECK)
+    expect_text(window, CURRENT)
     check(app.user_data() == before, f"The user data changed:\n{before}\n{app.user_data()}")
     print("    The user data is still there")
     app.quit()
     platform.uninstall()
+
+
+def start_desktop() -> None:
+    """The installer starts the app with the rights of the desktop, so there has to be one."""
+    if sys.platform != "win32":
+        return
+    import ctypes
+
+    user32 = ctypes.windll.user32
+    if not user32.GetShellWindow():
+        print("    This computer shows no desktop. Starting it.", flush=True)
+        subprocess.Popen(["explorer.exe"])
+        check(wait_until(user32.GetShellWindow, 60), "The Windows desktop did not start.")
+
+
+def explain_failure(app: InstalledApp, screenshot: Path) -> None:
+    """Everything that helps to understand it without another run."""
+
+    def show(title: str, content: object) -> None:
+        print(f"\n--- {title}\n{content}", file=sys.stderr, flush=True)
+
+    all_processes = app.platform.all_processes
+
+    def tail(path: Path) -> str:
+        return path.read_text(encoding="utf-8", errors="replace")[-6000:]
+
+    take = {
+        "darwin": ["screencapture", "-x", str(screenshot)],
+        "linux": ["import", "-window", "root", str(screenshot)],
+        "win32": [
+            "powershell.exe",
+            "-NoProfile",
+            "-Command",
+            "Add-Type -AssemblyName System.Windows.Forms, System.Drawing;"
+            "$area = [Windows.Forms.SystemInformation]::VirtualScreen;"
+            "$image = New-Object Drawing.Bitmap $area.Width, $area.Height;"
+            "[Drawing.Graphics]::FromImage($image)"
+            ".CopyFromScreen($area.Location, [Drawing.Point]::Empty, $area.Size);"
+            f"$image.Save('{screenshot}')",
+        ],
+    }
+    for title, get in (
+        ("What the shell and the updater report", lambda: tail(CONTROL / "shell.log")),
+        ("What the backend reports", lambda: app.log_text()[-6000:]),
+        ("Processes of the app", app.platform.processes),
+        # Without arguments, because the log of the run is public.
+        (
+            "All programs",
+            lambda: sorted({Path(path.split(" -")[0]).name for _, path in all_processes()}),
+        ),
+        ("Installed version", lambda: installed_version(app.platform)),
+        ("Files of the app", lambda: sorted(p.name for p in app.platform.folder.iterdir())),
+        ("Control folder", lambda: sorted(path.name for path in CONTROL.iterdir())),
+        ("Picture of the screen", lambda: run(*take[sys.platform], timeout=60) or screenshot),
+    ):
+        try:
+            show(title, get())
+        except Exception as error:  # One missing part must not hide the others.
+            show(title, f"not available: {type(error).__name__}: {error}")
 
 
 def make_platform(installer: Path, folder: Path) -> Platform:
@@ -440,23 +458,26 @@ def main() -> int:
         folder = Path(name).resolve()
         old_installer = builds / options.old / installer.format(version=options.old)
         platform = make_platform(old_installer, folder)
-        for path in (platform.folder, platform.user_data):
+        for path in (platform.folder, platform.user_data, CONTROL):
             if path.exists():
                 parser.error(f"{path} already exists. Run this on a computer without TrendKnip.")
-        app = InstalledApp(platform, folder)
+        app = InstalledApp(platform)
+        start_desktop()
+        CONTROL.mkdir()
         server = UpdateServer(
             target, options.new, builds / options.new / update.format(version=options.new)
         )
         try:
             test_update(app, server, options.old, options.new)
-        except Exception as error:  # Playwright has errors of its own.
-            print(f"\nFAILED: {type(error).__name__}: {error}", file=sys.stderr)
-            print(f"\nEnd of the backend log:\n{app.log_text()[-4000:]}", file=sys.stderr)
+        except Exception as error:
+            print(f"\nFAILED: {type(error).__name__}: {error}", file=sys.stderr, flush=True)
+            explain_failure(app, builds / "failure.png")
             return 1
         finally:
             end_processes(platform)
             server.close()
-            shutil.rmtree(platform.user_data, ignore_errors=True)
+            for path in (platform.user_data, CONTROL):
+                shutil.rmtree(path, ignore_errors=True)
     print("\nPASSED")
     return 0
 

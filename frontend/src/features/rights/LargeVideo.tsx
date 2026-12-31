@@ -32,11 +32,14 @@ export function LargeVideo({
       }
     >
       <p>
-        {t('rights.large.text', {
-          duration: formatDuration(estimate.duration_s),
-          size: formatBytes(estimate.estimated_bytes, language),
-          free: formatBytes(estimate.free_bytes, language),
-        })}
+        {[
+          estimate.duration_s && t('rights.large.duration', { duration: formatDuration(estimate.duration_s) }),
+          estimate.estimated_bytes &&
+            t('rights.large.size', { size: formatBytes(estimate.estimated_bytes, language) }),
+          t('rights.large.text', { free: formatBytes(estimate.free_bytes, language) }),
+        ]
+          .filter(Boolean)
+          .join(' ')}
       </p>
       <ErrorNote error={error} />
     </Dialog>

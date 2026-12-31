@@ -13,7 +13,7 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Res
 from fastapi.responses import HTMLResponse
 from pydantic import AwareDatetime, BaseModel, Field
 
-from .. import config
+from .. import config, rights
 from ..db import feed_store
 from ..db.feed_store import FeedItem, FeedQuery, FeedSource, View
 from ..discover import embed, planning
@@ -133,7 +133,10 @@ def get_video(video_id: VideoId, request: Request) -> dict[str, Any]:
     if item is None:
         raise api_error(404, "video_not_found", "This video is not in the feed.")
     path = f"/media/embed/{video_id}"
-    return _video_out(item) | {"embed_url": request.app.state.security.sign(path)}
+    return _video_out(item) | {
+        "embed_url": request.app.state.security.sign(path),
+        "credit": rights.credit_for(rights.known_video(None, video_id)),
+    }
 
 
 @router.get("/media/embed/{video_id}")

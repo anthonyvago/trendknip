@@ -10,6 +10,8 @@ const links: Record<keyof typeof nl, string> = {
   'links.cancel': 'Cancel',
   'links.other': 'Use another link',
   'links.size': 'about {size}',
+  'links.length_unknown': 'Length unknown.',
+  'links.size_unknown': 'Size unknown. The app asks again if it becomes very large.',
   'links.module_off':
     'To get a video from a link, the import module must be on. It is still off. Your link is kept.',
   'links.terms_elsewhere':

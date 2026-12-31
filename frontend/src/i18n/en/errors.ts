@@ -84,13 +84,13 @@ const errors: Record<keyof typeof nl, string> = {
   'error.job_active':
     'This analysis is still running. Wait until it is done, or stop it first.',
   'error.busy':
-    'This is in use right now. Wait until the analysis is done and try again.',
+    'This is in use right now, by an analysis or an update. Wait a moment and try again.',
   'error.rights_required': 'First choose which right you have to use this video.',
   'error.file_required': 'This video has no file yet. Choose a file on your computer.',
   'error.confirm_large': 'This is a large video. Confirm that you want to get it.',
   'error.note_required': 'Describe how the maker gave permission.',
   'error.license_not_cc':
-    'YouTube reports no Creative Commons licence for this video. Choose another right.',
+    'The website reports no Creative Commons licence for this video. Choose another right.',
   'error.file_present': 'This video already has a file.',
   'error.file_mismatch':
     'This file has a different length than the video your clips come from. Choose the original file.',
@@ -180,6 +180,12 @@ const errors: Record<keyof typeof nl, string> = {
     'The app cannot find a video on this page. Check the link, or choose a file on your computer.',
   'error.link_is_playlist':
     'This link belongs to a list or channel. Open one video and copy that link.',
+  'error.link_busy':
+    'Another link is already being looked up. Wait a moment and try again.',
+  'error.site_unreachable':
+    'This website cannot be reached. Check the link and your internet connection.',
+  'error.license_changed':
+    'The website now names another licence than when you looked up the link. Choose again which right you have.',
   'error.link_expired':
     'This was looked up too long ago. Choose “Use another link” and look up the video again.',
   'error.site_refused':

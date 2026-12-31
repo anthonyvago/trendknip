@@ -53,8 +53,9 @@ class KnownVideo:
 
 @dataclass(frozen=True)
 class Estimate:
-    duration_s: float
-    estimated_bytes: int
+    #: None when the website does not say.
+    duration_s: float | None
+    estimated_bytes: int | None
     free_bytes: int
     needs_confirmation: bool
 
@@ -184,6 +185,25 @@ def _one_line(attribution: str) -> str:
     return " ".join(attribution.translate({ord("<"): None, ord(">"): None}).split())
 
 
+def credit_for(video: KnownVideo | None) -> str | None:
+    """The credit as it is stored when the user chooses Creative Commons."""
+    return _one_line(_attribution(video)) if video and video.license else None
+
+
+def depends_on_website_licence(source: Source) -> bool:
+    """Whether the page has to show the licence again, right before the download.
+
+    For a video of the feed, the answer of YouTube itself counts and has its own check.
+    """
+    chosen = rights_store.get(source.id)
+    if chosen is None or chosen.basis != "creative_commons":
+        return False
+    if source.video_id is None:
+        return True
+    link = links_store.find(source.url) if source.url else None
+    return bool(link and link.license and _from_feed(source.video_id) is None)
+
+
 def _attribution(video: KnownVideo) -> str:
     parts = (f'"{video.title}"', video.channel, video.url, video.license)
     return " | ".join(part for part in parts if part)
@@ -199,11 +219,13 @@ def video_url(video_id: str) -> str:
 
 
 def estimate_source(source: Source) -> Estimate:
-    present = source.file_state == "present"
+    if source.file_state == "present":
+        return _estimate(source.duration_s, 0, confirmed=True)
+    link = links_store.find(source.url) if source.url else None
     return _estimate(
         source.duration_s,
-        bytes_per_s=0 if present else NOMINAL_BYTES_PER_S,
-        confirmed=present or rights_store.is_large_confirmed(source.id),
+        link.estimated_bytes if link else None,
+        confirmed=rights_store.is_large_confirmed(source.id),
     )
 
 
@@ -214,16 +236,16 @@ def estimate_video(video_id: str) -> Estimate:
     return _estimate(video.duration_s)
 
 
-def _estimate(
-    duration_s: float, *, bytes_per_s: int = NOMINAL_BYTES_PER_S, confirmed: bool = False
-) -> Estimate:
+def _estimate(duration_s: float, size: int | None = None, *, confirmed: bool = False) -> Estimate:
     """Calculated here without asking YouTube, so it may be shown before any click."""
-    size = int(duration_s * bytes_per_s)
+    if size is None:
+        size = int(duration_s * NOMINAL_BYTES_PER_S) or None
     return Estimate(
-        duration_s=duration_s,
+        duration_s=duration_s or None,
         estimated_bytes=size,
         free_bytes=shutil.disk_usage(paths.ensure_layout()).free,
-        needs_confirmation=not confirmed and (duration_s > LARGE_DURATION_S or size > LARGE_BYTES),
+        needs_confirmation=not confirmed
+        and (duration_s > LARGE_DURATION_S or (size or 0) > LARGE_BYTES),
     )
 
 
@@ -271,7 +293,7 @@ def check_start(source: Source, *, confirm_large: bool = False) -> None:
     if confirm_large:
         rights_store.confirm_large(source.id)
     estimate = estimate_source(source)
-    if estimate.free_bytes < estimate.estimated_bytes:
+    if estimate.free_bytes < (estimate.estimated_bytes or 0):
         raise RightsError("disk_full", "Not enough free disk space.", asdict(estimate))
     if estimate.needs_confirmation:
         raise RightsError("confirm_large", "This is a large video.", asdict(estimate))
