@@ -14,6 +14,11 @@ source "$ROOT/scripts/pins.env"
 export -n TAURI_SIGNING_PRIVATE_KEY TAURI_SIGNING_PRIVATE_KEY_PASSWORD
 export -n APPLE_SIGNING_IDENTITY APPLE_API_KEY APPLE_API_ISSUER APPLE_API_KEY_PATH
 
+# scripts/test_update.sh sets this for a build that updates itself from a test server.
+UPDATE_TEST="${TRENDKNIP_UPDATE_TEST:-}"
+UPDATE_TEST_NOTICE="built for scripts/test_update.sh and may not be released" # update_test.rs
+UPDATE_TEST_SERVER="http://127.0.0.1:47911"
+
 step() { echo "==> $*"; }
 
 fail() {
@@ -26,6 +31,38 @@ run_python() { uv run --quiet --no-project --python "${PYTHON_VERSION%.*}" "$@";
 
 tauri() { npx --yes "@tauri-apps/cli@$TAURI_CLI_VERSION" "$@"; }
 
+# Arguments of "tauri build", one per line.
+build_options() {
+  echo "--ci"
+  if [ -n "$UPDATE_TEST" ]; then
+    printf '%s\n' --config update-test.conf.json
+    # Windows has remote debugging, so there the real program is tested.
+    if [ "$(uname -s)" = Darwin ]; then printf '%s\n' --features update-test; fi
+  fi
+}
+
+contains() { LC_ALL=C grep -aqF -- "$2" "$1"; }
+
+# Look inside the finished program: nothing of the update test may be in a normal
+# build, and the address and key for updates have to be the ones of this build.
+check_program() {
+  local program="$1" url key
+  url="$(printf '%s' "${TRENDKNIP_UPDATE_URL:-}" | tr -d '\r\n')"
+  key="$(printf '%s' "${TRENDKNIP_UPDATE_PUBKEY:-}" | tr -d '\r\n')"
+  if [ -z "$UPDATE_TEST" ]; then
+    ! contains "$program" "$UPDATE_TEST_NOTICE" || fail "The program contains the remote control of the update test."
+    ! contains "$program" "$UPDATE_TEST_SERVER" || fail "The program contains the address of the update test."
+  elif [ "$(uname -s)" != Darwin ] || contains "$program" "$UPDATE_TEST_NOTICE"; then
+    echo "    This build is only for the update test."
+  else
+    fail "The remote control of the update test is missing, so its check would not work either."
+  fi
+  if [ -n "$url" ] && [ -n "$key" ]; then
+    contains "$program" "$url" || fail "The program does not contain $url."
+    contains "$program" "$key" || fail "The program does not contain the public key for updates."
+  fi
+}
+
 prepare_build() {
   local tool
   for tool in uv npm npx cargo; do
@@ -37,6 +74,10 @@ prepare_build() {
     echo "    TRENDKNIP_UPDATE_URL or TRENDKNIP_UPDATE_PUBKEY is not set:"
     echo "    this build reports that updates are not configured."
   fi
+  case "$UPDATE_TEST/${TRENDKNIP_UPDATE_URL:-}" in
+    / | /https://* | 1/"$UPDATE_TEST_SERVER"/*) ;;
+    *) fail "TRENDKNIP_UPDATE_URL has to start with https://." ;;
+  esac
 
   rm -rf "$ARTIFACTS"
   mkdir -p "$ARTIFACTS"

@@ -11,6 +11,10 @@ publish = false
 name = "trendknip_lib"
 crate-type = ["rlib"]
 
+[features]
+# Only for scripts/test_update.sh. The build scripts refuse it in any other build.
+update-test = []
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 

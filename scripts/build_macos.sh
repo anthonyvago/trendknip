@@ -81,9 +81,11 @@ prepare_build
 step "Building the app"
 bundles="$ROOT/src-tauri/target/release/bundle/macos"
 rm -rf "$bundles"
-(cd "$ROOT/src-tauri" && tauri build --ci --bundles app)
+# shellcheck disable=SC2046  # one option per word
+(cd "$ROOT/src-tauri" && tauri build --bundles app $(build_options))
 app="$bundles/TrendKnip.app"
 [ -d "$app" ] || fail "Tauri did not create $app"
+check_program "$app/Contents/MacOS/trendknip"
 
 step "Adding the runtime"
 mkdir -p "$app/Contents/Resources/resources"

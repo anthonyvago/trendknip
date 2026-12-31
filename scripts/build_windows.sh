@@ -16,7 +16,9 @@ prepare_build
 step "Building the app and the installer"
 bundles="$ROOT/src-tauri/target/release/bundle/nsis"
 rm -rf "$bundles"
-(cd "$ROOT/src-tauri" && tauri build --ci --bundles nsis)
+# shellcheck disable=SC2046  # one option per word
+(cd "$ROOT/src-tauri" && tauri build --bundles nsis $(build_options))
+check_program "$ROOT/src-tauri/target/release/trendknip.exe"
 
 name="TrendKnip_${VERSION}_x64-setup.exe"
 [ -f "$bundles/$name" ] || fail "Tauri did not create $name"
