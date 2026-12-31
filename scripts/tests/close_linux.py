@@ -7,7 +7,7 @@ installed backend says that an export runs for as long as a file exists.
 
 from __future__ import annotations
 
-import os
+import shutil
 import sys
 import tempfile
 import time
@@ -16,7 +16,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from shell_linux import LinuxDevelopmentBuild
 from smoke_installed import Smoke, SmokeFailure, check, run, step, wait_until
-from update_test import ScriptWindow
+from update_test import CONTROL, Window
 
 #: ANSWER_TIMEOUT in close.rs.
 ANSWER_TIMEOUT_S = 5
@@ -36,7 +36,7 @@ WORK["export"] = lambda: (_paths.root() / "working").exists()
 
 
 class Session(Smoke):
-    def __init__(self, platform: LinuxDevelopmentBuild, home: Path, window: ScriptWindow) -> None:
+    def __init__(self, platform: LinuxDevelopmentBuild, home: Path, window: Window) -> None:
         super().__init__(platform, home)
         self.window = window
         self.working = home / "working"
@@ -120,11 +120,11 @@ def main() -> int:
     program = Path(sys.argv[1]).resolve()
     with tempfile.TemporaryDirectory(prefix="trendknip-close-") as folder:
         root = Path(folder).resolve()
-        scripts = root / "scripts"
-        scripts.mkdir()
-        os.environ["TRENDKNIP_UPDATE_TEST_FOLDER"] = str(scripts)
+        # Where the program looks for scripts, see src-tauri/src/update_test.rs.
+        shutil.rmtree(CONTROL, ignore_errors=True)
+        CONTROL.mkdir()
         platform = LinuxDevelopmentBuild(program, root / "app")
-        session = Session(platform, root / "home", ScriptWindow(scripts))
+        session = Session(platform, root / "home", Window())
         try:
             platform.install()
             activity = platform.resources / "backend/trendknip/activity.py"
@@ -135,6 +135,7 @@ def main() -> int:
             return 1
         finally:
             session.clean_up()
+            shutil.rmtree(CONTROL, ignore_errors=True)
     print("\nThe app asks before it closes, and always closes in the end.")
     return 0
 
