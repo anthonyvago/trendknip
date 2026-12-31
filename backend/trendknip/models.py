@@ -58,8 +58,10 @@ class ModelFile:
 @dataclass(frozen=True)
 class ModelSpec:
     id: str
-    kind: Literal["speech", "face"]
+    kind: Literal["speech", "face", "voice"]
     files: tuple[ModelFile, ...]
+    #: For a voice: what the user may do with it, and who made it.
+    licence: str = ""
 
     @property
     def size_bytes(self) -> int:
@@ -224,7 +226,13 @@ FACE_LANDMARKER = ModelSpec(
     ),
 )
 
-MODELS: dict[str, ModelSpec] = {spec.id: spec for spec in (*SPEECH_MODELS, FACE_LANDMARKER)}
+#: Voices that read out a story, see ``trendknip.create.voices``. None is chosen yet, so
+#: the voices of the system are the only ones.
+VOICE_MODELS: tuple[ModelSpec, ...] = ()
+
+MODELS: dict[str, ModelSpec] = {
+    spec.id: spec for spec in (*SPEECH_MODELS, FACE_LANDMARKER, *VOICE_MODELS)
+}
 
 
 def is_installed(model_id: str) -> bool:
