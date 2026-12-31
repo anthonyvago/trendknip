@@ -130,7 +130,8 @@ it.each([
   expect(bridge.installUpdate).not.toHaveBeenCalled()
 })
 
-it('updates yt-dlp by itself', async () => {
+it('updates yt-dlp by itself, also when the clock stands still', async () => {
+  vi.spyOn(Date, 'now').mockReturnValue(Date.now())
   start({ auto_download: true }, true)
   await waitFor(() => expect(posted()).toEqual([{ action: 'check' }, { action: 'update' }]))
 })
