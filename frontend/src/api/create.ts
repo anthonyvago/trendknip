@@ -1,4 +1,5 @@
 /** Videos from a prompt. See "Videos from a prompt" in docs/API.md. */
+import type { Character, Look } from './look'
 import type { Model } from './models'
 
 export type CreateLanguage = 'en' | 'nl'
@@ -18,6 +19,12 @@ export interface CreationOptions {
   /** Sources that may be used, the most wanted first. */
   pictures: string[]
   sound: 'none' | 'soft'
+  /** Null: the app chooses, another one for every video. */
+  look: Look | null
+  /** At most four, the main character first. Empty: the app chooses. */
+  characters: Character[]
+  /** Ids of what the look was made from. */
+  inspirations: string[]
 }
 
 export interface Picture {

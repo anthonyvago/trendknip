@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, Field
 
 from ..db.models import new_id, utcnow
+from .look import MAX_CHARACTERS, Character, Look, Part
 
 Language = Literal["en", "nl"]
 CreationStatus = Literal["working", "asks", "done", "cancelled"]
@@ -22,10 +23,6 @@ MAX_PROMPT = 2000
 
 #: The source of pictures that always works.
 DRAWN = "drawn"
-
-
-class Part(BaseModel):
-    model_config = ConfigDict(extra="forbid")
 
 
 class Plan(Part):
@@ -56,6 +53,12 @@ class Options(Part):
     #: Sources that may be used, the most wanted first.
     pictures: list[str] = Field(default=[DRAWN], max_length=10)
     sound: Literal["none", "soft"] = "none"
+    #: None: the app chooses, another one for every video.
+    look: Look | None = None
+    #: The first one is the main character. Empty: the app chooses.
+    characters: list[Character] = Field(default=[], max_length=MAX_CHARACTERS)
+    #: Ids of what the look was made from.
+    inspirations: list[str] = Field(default=[], max_length=10)
 
 
 class Picture(Part):

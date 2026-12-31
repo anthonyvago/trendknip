@@ -766,6 +766,13 @@ The user types what they want, such as "5 short videos based on Roblox stories, 
 - Nothing sexual, no violence that is shown, no real private persons, nothing dangerous to copy. The app checks this with rules, and the question to the AI says it. Neither is perfect, so the user reads the story before posting; the screen says that once.
 - YouTube wants a mark at realistic pictures or sound that were made or changed, and not at animation or what is clearly unreal [46]. Its rules for earning money leave out videos that are mass-produced or nearly the same [47]. The app explains both in plain words with a link, and prepares the choice at posting.
 
+### 8.9 Inspiration, looks, and characters
+
+Under the prompt the user can give examples: links, videos, pictures, and texts. The app makes a **look** of them: colours, light, kinds of places, camera, pace, place of the captions, and tone. If there are people in the example, it also proposes figures with clothes in the same colours. The user sees all of it as a card and can change every part, save it under **My looks**, and use it again.
+
+- **It is a look, not a copy.** A look has only words from fixed lists, colours, numbers, and one sentence. No picture, sound, name, logo, or text of the example gets into a video.
+- **Characters** are figures the user puts together: skin, hair or something on the head, face, clothes, backpack, and colours. Saved under **My characters**, one keeps its appearance in every video. The shapes are fixed and generic, so a known character cannot be copied.
+
 ---
 
 ## 9. Publishing through Postiz
