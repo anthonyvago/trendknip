@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 from .. import rights
 from ..db import rights_store, store
 from ..db.models import Source
-from ..db.rights_store import Basis
+from ..db.rights_store import Basis, Contribution
 from ..importers import ImportFailed, ImportRequest, run_import
 from .claims import claim_source
 from .errors import api_error
@@ -37,6 +37,7 @@ STATUS = {
 class ChoiceIn(BaseModel):
     basis: Basis
     note: str | None = Field(default=None, max_length=2000)
+    contribution: list[Contribution] | None = Field(default=None, max_length=3)
 
 
 class RightsIn(ChoiceIn):
@@ -78,7 +79,12 @@ async def put_rights(source_id: str, payload: RightsIn) -> SourceOut:
     source = await _get_source(source_id)
     try:
         await asyncio.to_thread(
-            rights.choose, source, payload.basis, payload.note, payload.attribution
+            rights.choose,
+            source,
+            payload.basis,
+            payload.note,
+            payload.attribution,
+            payload.contribution,
         )
     except rights.RightsError as exc:
         raise refused(exc) from exc
@@ -89,7 +95,11 @@ async def put_rights(source_id: str, payload: RightsIn) -> SourceOut:
 async def source_for_video(video_id: str, payload: ChoiceIn) -> SourceOut:
     try:
         source = await asyncio.to_thread(
-            rights.source_for_video, video_id, payload.basis, payload.note
+            rights.source_for_video,
+            video_id,
+            payload.basis,
+            payload.note,
+            payload.contribution,
         )
     except rights.RightsError as exc:
         raise refused(exc) from exc

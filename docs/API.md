@@ -25,7 +25,8 @@ interface Settings {
   active_provider: 'quick' | 'anthropic' | 'openai' | 'gemini' | 'ollama'   // 'quick' = without AI
   providers: Record<string, { model: string; base_url: string | null }>
   whisper: { model: string; language: string; use_gpu: boolean; use_apple_gpu: boolean; compute_type: string }
-  clips: { min_duration_s: number; max_duration_s: number; max_clips: number; extra_instructions: string }
+  clips: { min_duration_s: number; max_duration_s: number; max_clips: number; extra_instructions: string
+           channel_topic: string }
   export: { ratio: Ratio; caption_style: string; pauses: PauseStrength; loudness_lufs: number; prefer_hardware_encoder: boolean
             crf: number; write_srt: boolean; directory: string | null; filename_pattern: string }
   branding: { logo: { id: string; width: number; height: number } | null   // read only, see "Your own look"
@@ -187,8 +188,10 @@ Job error codes: `rights_required`, `bad_subtitles`, `no_speech`, `no_clips`, `m
 interface FeedVideo { video_id: string; title: string; channel_id: string; channel_title: string; thumbnail_url: string
   published_at: string; duration_s: number; view_count: number | null; license: 'youtube' | 'creativeCommon'
   live_state: 'none' | 'live' | 'upcoming'; language: string | null; is_new: boolean
-  mark: 'seen' | 'saved' | 'hidden' | null; url: string }
+  mark: 'seen' | 'saved' | 'hidden' | null; url: string
+  clip_count: number }
 interface FeedSource { id: string; kind: 'popular' | 'topic' | 'channel'; label: string; enabled: boolean
+  own: boolean                                       // the channel of the user
   params: { region?: string; category_id?: string; query?: string; channel_id?: string }
   last_synced_at: string | null; last_error: string | null }   // last_error: an error code
 interface HiddenChannel { channel_id: string; channel_title: string | null }   // null: title older than 30 days
@@ -199,10 +202,10 @@ source without `region` follows `settings.discover.region`, and answers carry th
 
 | Route | Purpose |
 |---|---|
-| `GET /discover/feed?source&region&category&days&min_duration_s&language&license&view&cursor&limit&as_of` → `{items: FeedVideo[], next_cursor, total}` | `source`: a `FeedSource.id`. `days`: published in the last n days. `min_duration_s` replaces the setting `hide_shorter_than_s`. `language`: `nl` also matches `nl-NL`; videos without a known language drop out. `region`: the country of the source; leaves out followed channels. `view`: `default` (without hidden videos and channels), `saved`, `hidden`. The last two ignore `source` and `region`, and what the settings hide. `as_of` (time) keeps the list still while reading. `422 bad_cursor` |
+| `GET /discover/feed?source&region&category&days&min_duration_s&language&license&view&cursor&limit&as_of` → `{items: FeedVideo[], next_cursor, total}` | `source`: a `FeedSource.id`. `days`: published in the last n days. `min_duration_s` replaces the setting `hide_shorter_than_s`. `language`: `nl` also matches `nl-NL`; videos without a known language drop out. `region`: the country of the source; leaves out followed channels. `view`: `mine` (channels with `own`: videos without clips first, then the newest), `default` (without hidden videos and channels, and without the user's own channels unless `source` names one), `saved`, `hidden`. The last two ignore `source` and `region`, and what the settings hide. `as_of` (time) keeps the list still while reading. `422 bad_cursor` |
 | `GET /discover/status?since&source&region&category&days&min_duration_s&language&license` → `{has_key, syncing, last_synced_at, last_error, next_sync_at, new_count}` | `new_count`: videos in the default view, with the same filters as the feed, first seen after `since`. `quota_exceeded` disappears by itself when the quota starts again, and `next_sync_at` is that moment. `last_error`: `offline`, `quota_exceeded`, `key_invalid`, `api_not_enabled`, `youtube_error` |
 | `POST /discover/sync` → `202` | `409 key_missing`, `429 quota_exceeded` |
-| `GET, POST /discover/sources`, `PATCH, DELETE /discover/sources/{id}` | `POST {kind, label?, params}` → `201`. A source that is already there comes back instead: `200` when it was on (nothing is fetched), `201` when it was paused and goes on again. YouTube decides the label of a channel. `PATCH`: any of `label`, `enabled`, `params`. Adding, resuming, or changing `params` starts a sync of that source. Other `params` empty the list at once. No region equals the region of the settings. `422 too_many_topics {max, suggested_interval: number \| null}`, `422 invalid_source`, `404 source_not_found`, `404 channel_not_found` (accepts a channel ID, @handle, or URL in `params.channel_id`), `chart_not_found` as `last_error`. Adding a channel asks YouTube, see the errors below |
+| `GET, POST /discover/sources`, `PATCH, DELETE /discover/sources/{id}` | `POST {kind, label?, params, own?}` → `201`. A source that is already there comes back instead: `200` when it was on (nothing is fetched), `201` when it was paused and goes on again. YouTube decides the label of a channel. `PATCH`: any of `label`, `enabled`, `params`, `own`. Adding, resuming, or changing `params` starts a sync of that source. Other `params` empty the list at once. No region equals the region of the settings. `422 too_many_topics {max, suggested_interval: number \| null}`, `422 invalid_source`, `404 source_not_found`, `404 channel_not_found` (accepts a channel ID, @handle, or URL in `params.channel_id`), `chart_not_found` as `last_error`. Adding a channel asks YouTube, see the errors below |
 | `PUT /discover/videos/{id}/mark` `{state \| null}`, `POST /discover/seen` `{video_ids}` | `204`. Taking a mark away with `null` leaves the video seen |
 | `GET /discover/videos/{id}` → `FeedVideo & {embed_url, credit}` | `credit`: string or null, exactly as it is stored when the user chooses Creative Commons. `embed_url`: signed local page around the official player. `404 video_not_found` |
 | `PUT, DELETE /discover/hidden-channels/{channel_id}`, `GET /discover/hidden-channels` → `HiddenChannel[]` | `PUT` and `DELETE` have no body |
@@ -221,15 +224,17 @@ change of the region or of the YouTube key, the interface calls `POST /discover/
 ## From trend to clip (phase 4)
 
 ```ts
-interface Rights { basis: 'own' | 'permission' | 'creative_commons'; note: string; attribution: string; confirmed_at: string }
+interface Rights { basis: 'own' | 'permission' | 'creative_commons'; note: string; attribution: string; confirmed_at: string
+  // What the user adds to a video of someone else. null: did not say, []: nothing yet
+  contribution: ('voice' | 'intro' | 'own_material')[] | null }
 interface ImportEstimate { duration_s: number | null; estimated_bytes: number | null   // null: the website does not say
   free_bytes: number; needs_confirmation: boolean }
 ```
 
 | Route | Purpose |
 |---|---|
-| `PUT /sources/{id}/rights` `{basis, note?, attribution?}` → `Source` | `422 note_required` (permission), `422 license_not_cc`. Leaving out `note` or `attribution` keeps the earlier text while `basis` stays the same. `<` and `>` disappear from the attribution, because YouTube refuses them. For Creative Commons the attribution is always the one the app fills in |
-| `POST /discover/videos/{id}/source` `{basis, note?}` → `Source` | Create or reuse the source of a feed video, rights included. The same errors, and `404 video_not_found` |
+| `PUT /sources/{id}/rights` `{basis, note?, attribution?, contribution?}` → `Source` | `422 note_required` (permission), `422 license_not_cc`. Leaving out `note` or `attribution` keeps the earlier text while `basis` stays the same. `<` and `>` disappear from the attribution, because YouTube refuses them. For Creative Commons the attribution is always the one the app fills in |
+| `POST /discover/videos/{id}/source` `{basis, note?, contribution?}` → `Source` | Create or reuse the source of a feed video, rights included. The same errors, and `404 video_not_found` |
 | `GET /discover/videos/{id}/import-estimate`, `GET /sources/{id}/import-estimate` → `ImportEstimate` | Calculated from the duration, without contacting YouTube, so it may be shown before any click. Show the size as "about" |
 | `POST /sources/{id}/file` `{path}` → `Source` | Choose a file for a source that has none. Rights and video details stay. The errors of `/sources/import`, `409 file_present`, `409 busy` while a job uses the source, `422 file_mismatch` when there are clips and the length differs. Continue with `POST /jobs/{id}/retry` |
 | `POST /jobs` | Adds `409 rights_required` (local files too), `409 file_required` (no file, and the module is off or it is a file of the user), `422 license_not_cc` (chosen as Creative Commons, but YouTube now reports another licence and there is no file yet), `409 confirm_large` and `507 disk_full` (both with the fields of `ImportEstimate`), `409 busy` while a file is being attached |
@@ -248,7 +253,7 @@ interface CheckedLink { link_id: string; url: string; site: string; title: strin
 | Route | Purpose |
 |---|---|
 | `POST /links/check` `{url}` → `CheckedLink` | Look up a link, only after a click. Can take a minute. `url` in the answer is the permanent address, or the pasted one when the website names none. Closing the connection stops the lookup. Without `https://`, or with `http://`, the app uses `https`. A YouTube video that the feed knows gives an answer without contacting YouTube |
-| `POST /links/{link_id}/source` `{basis, note?}` → `Source` | Create or reuse the source, rights included. `422 note_required`, `422 license_not_cc`, `404 link_expired`: look it up again |
+| `POST /links/{link_id}/source` `{basis, note?, contribution?}` → `Source` | Create or reuse the source, rights included. `422 note_required`, `422 license_not_cc`, `404 link_expired`: look it up again |
 
 Errors of `check`: `409 module_off`, `409 link_busy` (another link is being looked up), `409 busy` (yt-dlp is being updated), `422 bad_link` (no usable public `https` address), `422 link_not_supported`, `422 link_is_playlist`, `503 site_unreachable` (the website does not exist or gives no answer), `503 offline` (no network), and with `422` `no_audio` and the refusals below. For another website than YouTube, `site_refused` takes the place of `youtube_refused`, in jobs as well.
 

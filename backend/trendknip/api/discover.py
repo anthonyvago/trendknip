@@ -60,6 +60,7 @@ def _video_out(item: FeedItem) -> dict[str, Any]:
     return video | {
         "is_new": item.mark is None,
         "mark": item.mark,
+        "clip_count": item.clip_count,
         "url": f"https://www.youtube.com/watch?v={item.video.video_id}",
     }
 
@@ -100,7 +101,7 @@ def _query(filters: dict[str, Any], as_of: datetime, view: View = "default") -> 
     # What the user saved or hid on purpose is always shown there.
     hidden: dict[str, Any] = (
         {"min_duration_s": discover.hide_shorter_than_s, "hide_live": discover.hide_live}
-        if view == "default"
+        if view in ("default", "mine")
         else {}
     )
     return FeedQuery(as_of=as_of, default_region=discover.region, view=view, **hidden | filters)
@@ -194,21 +195,36 @@ class SourceIn(BaseModel):
     kind: Literal["popular", "topic", "channel"]
     label: str = Field(default="", max_length=100)
     params: SourceParams = Field(default_factory=SourceParams)
+    #: This channel is of the user.
+    own: bool = False
 
 
 class SourcePatch(BaseModel):
     label: str | None = Field(default=None, max_length=100)
     enabled: bool | None = None
     params: SourceParams | None = None
+    own: bool | None = None
+
+
+def _public_params(source: FeedSource, region: str) -> dict[str, str]:
+    if source.kind == "channel":
+        return {"channel_id": source.params["channel_id"]}
+    return {"region": region} | source.params
+
+
+def _set_own(source: FeedSource, own: bool) -> None:
+    if source.kind == "channel":
+        source.params = {"channel_id": source.params["channel_id"]} | ({"own": "1"} if own else {})
 
 
 def _source_out(source: FeedSource, region: str) -> dict[str, Any]:
-    params = source.params if source.kind == "channel" else {"region": region} | source.params
+    params = _public_params(source, region)
     return {
         "id": source.id,
         "kind": source.kind,
         "label": source.label,
         "enabled": source.enabled,
+        "own": "own" in source.params,
         "params": params,
         "last_synced_at": source.last_synced_at,
         "last_error": feed_service.current_error(source),
@@ -252,7 +268,7 @@ def _enable(source: FeedSource) -> bool:
 
 def _identity(source: FeedSource, region: str) -> dict[str, str]:
     """What makes two sources the same. Without a region, a source follows the settings."""
-    params = source.params if source.kind == "channel" else {"region": region} | source.params
+    params = _public_params(source, region)
     return {"kind": source.kind} | {name: value.casefold() for name, value in params.items()}
 
 
@@ -262,6 +278,9 @@ def _add(source: FeedSource) -> tuple[FeedSource, bool]:
     region = config.load().discover.region
     for existing in feed_store.list_sources():
         if _identity(existing, region) == _identity(source, region):
+            if "own" in source.params:
+                _set_own(existing, True)
+                feed_store.update_source(existing)
             return existing, _enable(existing)
     _check_topics(source)
     return feed_store.add_source(source, planning.now_utc()), True
@@ -281,6 +300,7 @@ async def post_source(payload: SourceIn, response: Response) -> dict[str, Any]:
         except YouTubeError as exc:
             raise _youtube_error(exc) from exc
         source = FeedSource("channel", channel.title, {"channel_id": channel.channel_id})
+        _set_own(source, payload.own)
     else:
         params = _clean_params(payload.kind, payload.params)
         source = FeedSource(payload.kind, payload.label.strip() or params.get("query", ""), params)
@@ -303,12 +323,15 @@ def _apply(source_id: str, payload: SourcePatch) -> tuple[FeedSource, bool]:
             source.params = _clean_params(source.kind, payload.params)
         if payload.label is not None:
             source.label = payload.label.strip() or source.params.get("query", "")
+    changed = before != (source.enabled, source.params)
+    if payload.own is not None:
+        _set_own(source, payload.own)
     if payload.enabled:
-        _enable(source)
+        changed |= _enable(source)
     elif payload.enabled is False:
         source.enabled = False
     feed_store.update_source(source)
-    return source, source.enabled and before != (source.enabled, source.params)
+    return source, source.enabled and changed
 
 
 @router.patch("/api/discover/sources/{source_id}")

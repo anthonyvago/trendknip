@@ -109,6 +109,8 @@ This is a technical translation of the terms, not legal advice.
 
 **Design consequence:** the app encourages the user's own contribution. For material from others, the publishing screen shows the question "What do you add yourself?" and a field for the credit.
 
+The app therefore puts the user's own channel first: the view **My videos**, with the videos that have no clips yet on top. Popular videos and topics are **Ideas** to react to. Whoever uses a video of someone else is asked once what they add: their voice, an introduction, or their own footage or opinion. The answer comes back as a reminder in the editor and as the first text for the question in the publishing screen. The app gives no score and never promises that a clip will do well.
+
 ### 3.3 Rights choice per video
 
 Without a rights choice, no analysis starts. The choice is stored with the source, with its date.
@@ -353,6 +355,7 @@ If the quota is used up, the app tries that source again as soon as the quota st
 
 ### 6.4 Filters and actions
 
+- **Views:** My videos (channels the user marked as their own), Ideas (everything else), Saved, and Hidden. The app opens with My videos once there is an own channel.
 - **Order:** that of YouTube, without our own score. Several sources are merged in turn: first the number 1 of every source, then all numbers 2, with **Popular** first. If a video is in several lists, the best position counts. Everything comes from YouTube, because search results may not be mixed with those of others [6].
 - **Filters:** source, country, category, period, minimum duration, language and licence ("Only Creative Commons")
 - **Hidden by default:** live streams, scheduled broadcasts and videos shorter than 3 minutes `[inference]`
@@ -717,7 +720,7 @@ A call takes at most 30 seconds in total, or 60 when creating a post. Uploading 
 
 | Screen | Content |
 |---|---|
-| First start | Language, privacy and terms, YouTube key, AI method, download model. Every step can be skipped, except the agreement. |
+| First start | Language, privacy and terms, YouTube key, your channel (own channel and what it is about), AI method, download model. Every step can be skipped, except the agreement. |
 | Discover | Feed, filters, managing topics, status of the synchronisation |
 | Video detail | Player, data, rights choice, source, "Find highlights" |
 | Projects | All videos with progress and results |

@@ -87,7 +87,11 @@ async def check_link(payload: LinkIn, request: Request) -> Any:
 async def source_for_link(link_id: str, payload: ChoiceIn) -> SourceOut:
     try:
         source = await asyncio.to_thread(
-            rights.source_for_link, link_id, payload.basis, payload.note
+            rights.source_for_link,
+            link_id,
+            payload.basis,
+            payload.note,
+            payload.contribution,
         )
     except rights.RightsError as exc:
         raise refused(exc) from exc

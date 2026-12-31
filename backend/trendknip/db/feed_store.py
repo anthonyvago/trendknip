@@ -31,7 +31,7 @@ CLOCK_TOLERANCE = timedelta(days=1)
 
 SourceKind = Literal["popular", "topic", "channel"]
 MarkState = Literal["seen", "saved", "hidden"]
-View = Literal["default", "saved", "hidden"]
+View = Literal["default", "saved", "hidden", "mine"]
 Bucket = Literal["search", "general"]
 
 
@@ -80,6 +80,8 @@ class FeedVideo:
 class FeedItem:
     video: FeedVideo
     mark: MarkState | None
+    #: Clips the user already made of it.
+    clip_count: int = 0
     sort_key: str = ""
 
 
@@ -183,10 +185,12 @@ def region_changed() -> None:
 def update_source(source: FeedSource) -> None:
     """Save what the user can change: label, parameters, and on or off.
 
-    With other parameters the old list no longer belongs to this source.
+    With other parameters the old list no longer belongs to this source. Whose
+    channel it is changes nothing about the list.
     """
+    same = "json_remove(params_json, '$.own') = json_remove(?, '$.own')"
     with connection() as conn:
-        _forget_lists(conn, "id = ? AND params_json <> ?", source.id, json.dumps(source.params))
+        _forget_lists(conn, f"id = ? AND NOT {same}", source.id, json.dumps(source.params))
         conn.execute(
             "UPDATE feed_sources SET label = ?, params_json = ?, enabled = ? WHERE id = ?",
             (source.label, json.dumps(source.params), source.enabled, source.id),
@@ -356,14 +360,14 @@ _VIDEO_FIELDS = [column.name for column in fields(FeedVideo)]
 
 def _item(row: sqlite3.Row, sort_key: str = "") -> FeedItem:
     video = FeedVideo(**{name: row[name] for name in _VIDEO_FIELDS})
-    return FeedItem(video=video, mark=row["mark"], sort_key=sort_key)
+    return FeedItem(video, row["mark"], row["clip_count"], sort_key)
 
 
 def get_item(video_id: str, now: datetime | None = None) -> FeedItem | None:
     fresh, limits = _fresh(now or datetime.now(UTC))
     with connection() as conn:
         row = conn.execute(
-            "SELECT v.*, m.state AS mark FROM feed_videos v"  # noqa: S608
+            f"SELECT v.*, m.state AS mark, {_CLIPS} AS clip_count FROM feed_videos v"  # noqa: S608
             f" LEFT JOIN feed_marks m USING (video_id) WHERE v.video_id = :id AND {fresh}",
             limits | {"id": video_id},
         ).fetchone()
@@ -380,12 +384,13 @@ def get_video(video_id: str) -> FeedVideo | None:
 # The feed
 # --------------------------------------------------------------------------
 
+#: A channel the user marked as their own.
+OWN = "(json_extract(s.params_json, '$.own') IS NOT NULL)"
+
 #: The order of YouTube. Lists of several sources are zipped together: first the
 #: number one of every source, then every number two. A video in more than one list
 #: gets its best place.
-_LISTS = """
-    SELECT v.*, m.state AS mark, min(printf('%05d %d %s %s',
-        i.position, s.kind <> 'popular', s.created_at, s.id)) AS sort_key
+_FROM_LISTS = """
     FROM (
         SELECT feed_source_id, max(synced_at) AS synced_at FROM feed_items
         WHERE synced_at <= :as_of GROUP BY feed_source_id
@@ -397,6 +402,19 @@ _LISTS = """
     WHERE coalesce(m.state, '') <> 'hidden'
       AND v.channel_id NOT IN (SELECT channel_id FROM feed_hidden_channels)
 """
+_LISTS = f"""
+    SELECT v.*, m.state AS mark, min(printf('%05d %d %s %s',
+        i.position, s.kind <> 'popular', s.created_at, s.id)) AS sort_key
+{_FROM_LISTS}"""
+_CLIPS = """
+    (SELECT count(*) FROM sources JOIN jobs ON jobs.source_id = sources.id
+        JOIN clips ON clips.job_id = jobs.id WHERE sources.video_id = v.video_id)
+"""
+#: Videos without clips first, and of those the newest.
+_MINE = f"""
+    SELECT v.*, m.state AS mark,
+        ({_CLIPS} = 0) || ' ' || v.published_at || ' ' || v.video_id AS sort_key
+{_FROM_LISTS}"""
 _MARKED = """
     SELECT v.*, m.state AS mark, m.updated_at || ' ' || v.video_id AS sort_key
     FROM feed_marks m JOIN feed_videos v USING (video_id)
@@ -416,9 +434,13 @@ def _select(query: FeedQuery, now: datetime) -> tuple[str, dict[str, Any]]:
         conditions.append(condition)
         values.update(extra)
 
+    if query.view == "mine":
+        where(OWN)
     if query.view == "default":
         if query.source:
             where("s.id = :source", source=query.source)
+        else:  # the user's own videos are not ideas from others
+            where(f"NOT {OWN}")
         if query.region:
             where(
                 "s.kind <> 'channel'"
@@ -443,8 +465,8 @@ def _select(query: FeedQuery, now: datetime) -> tuple[str, dict[str, Any]]:
     if query.license:
         where("v.license = :license", license=query.license)
 
-    base = _LISTS if query.view == "default" else _MARKED
-    grouping = " GROUP BY v.video_id" if query.view == "default" else ""
+    base = {"default": _LISTS, "mine": _MINE}.get(query.view, _MARKED)
+    grouping = " GROUP BY v.video_id" if query.view in ("default", "mine") else ""
     return f"{base} AND {' AND '.join(conditions)}{grouping}", values
 
 
@@ -454,7 +476,10 @@ def feed(
     """One page of the feed after ``after`` (a sort key), and the total number."""
     select, values = _select(query, now)
     direction, compare = ("ASC", ">") if query.view == "default" else ("DESC", "<")
-    page = f"SELECT * FROM feed WHERE :after IS NULL OR sort_key {compare} :after"  # noqa: S608
+    page = f"""
+        SELECT v.*, {_CLIPS} AS clip_count FROM feed v
+        WHERE :after IS NULL OR sort_key {compare} :after
+    """  # noqa: S608
     with connection() as conn:
         total = conn.execute(f"SELECT count(*) FROM ({select})", values).fetchone()[0]  # noqa: S608
         rows = conn.execute(
