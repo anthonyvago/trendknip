@@ -16,6 +16,7 @@ import { useI18n } from '../../i18n'
 import { CaptionSettings } from './CaptionSettings'
 import { Analyses } from '../projects/Analyses'
 import { Credit } from '../projects/Credit'
+import { BatchExport } from './BatchExport'
 import { ClipActions } from './ClipActions'
 import { ClipList } from './ClipList'
 import { saveStatus, type EditState } from './edits'
@@ -31,6 +32,7 @@ import { Timeline } from './Timeline'
 import { TitleField } from './TitleField'
 import { Transcript } from './Transcript'
 import { Transport } from './Transport'
+import { useSelection } from './useSelection'
 import { useEditor, useReloadAfterExport, useShortcuts } from './useEditor'
 import { captionWords, moveEdge, timesOf, wordAt, type Range } from './words'
 
@@ -47,8 +49,8 @@ export function Editor({ job }: { job: Job }) {
 
   const clip = clips.find(({ id }) => id === params.get('clip')) ?? clips[0]
   const select = (id: string) => setParams({ clip: id }, { replace: true })
-  const showChanged = (id: string | null) => {
-    if (id && id !== clip?.id) select(id)
+  const showChanged = (ids: string[] | null) => {
+    if (ids && clip && !ids.includes(clip.id)) select(ids[0]!)
   }
 
   return (
@@ -149,7 +151,7 @@ function ClipEditor({
   state: EditState
   playback: Playback
   onSelect: (id: string) => void
-  onChanged: (id: string | null) => void
+  onChanged: (ids: string[] | null) => void
   onHelp: () => void
 }) {
   const { t } = useI18n()
@@ -194,6 +196,14 @@ function ClipEditor({
     playback.seek(store.getState().clips.find(({ id }) => id === clip.id)?.start_s ?? 0)
   }, [playback, store, clip.id])
 
+  const selection = useSelection(clips, clip.id, onSelect)
+  /** The clips that are selected together, or else the one that is open. */
+  const decide = (status: 'kept' | 'discarded') => {
+    if (!selection.ids.size) return edit({ status })
+    store.setStatus([...selection.ids], status)
+    selection.clear()
+  }
+
   const neighbour = (step: number) => {
     const next = clips[clips.findIndex(({ id }) => id === clip.id) + step]
     if (next) onSelect(next.id)
@@ -213,8 +223,12 @@ function ClipEditor({
     nextClip: () => neighbour(1),
     setStart: () => trimHere('start'),
     setEnd: () => trimHere('end'),
-    approve: () => edit({ status: 'kept' }),
-    reject: () => edit({ status: 'discarded' }),
+    selectUp: () => selection.extendBy(-1),
+    selectDown: () => selection.extendBy(1),
+    selectAll: selection.all,
+    clearSelection: selection.clear,
+    approve: () => decide('kept'),
+    reject: () => decide('discarded'),
     undo: () => onChanged(store.undo()),
     redo: () => onChanged(store.redo()),
     help: onHelp,
@@ -229,7 +243,20 @@ function ClipEditor({
   return (
     <div className="grid min-h-0 grid-cols-[12rem_minmax(0,1fr)_17.5rem] max-[44rem]:block max-[44rem]:overflow-y-auto xl:grid-cols-[15rem_minmax(0,1fr)_23rem]">
       <div className="flex min-h-0 flex-col border-r border-line max-[44rem]:max-h-60 max-[44rem]:border-r-0 max-[44rem]:border-b">
-        <ClipList clips={listed} selectedId={clip.id} onSelect={onSelect} />
+        <ClipList
+          clips={listed}
+          selectedId={clip.id}
+          onSelect={onSelect}
+          selection={selection}
+          onDecide={decide}
+        />
+        <BatchExport
+          jobId={job.id}
+          clips={clips}
+          saveFirst={store.saveNow}
+          canExport={hasFile}
+          className="max-h-72 shrink-0 overflow-y-auto border-t border-line px-4 py-3"
+        />
         {job.source && (
           <Credit
             source={job.source}

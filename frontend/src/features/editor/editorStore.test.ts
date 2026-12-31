@@ -63,7 +63,7 @@ describe('EditorStore', () => {
     const { store, patch } = setUp()
     store.edit('a', { title: 'Een' })
     await store.saveNow()
-    expect(store.undo()).toBe('a')
+    expect(store.undo()).toEqual(['a'])
     await store.saveNow()
     expect(patch.mock.lastCall).toEqual(['a', { title: 'Titel' }])
   })

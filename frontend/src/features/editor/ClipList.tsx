@@ -2,8 +2,10 @@ import { useEffect, useRef } from 'react'
 
 import type { Clip, ClipStatus } from '../../api/clips'
 import { formatDuration } from '../../app/format'
+import { Button } from '../../components/ui'
 import { useI18n } from '../../i18n'
 import { reasonText } from './reason'
+import type { ClipSelection } from './useSelection'
 
 const STATUS_COLOR: Record<ClipStatus, string> = {
   candidate: 'text-muted',
@@ -16,10 +18,14 @@ export function ClipList({
   clips,
   selectedId,
   onSelect,
+  selection,
+  onDecide,
 }: {
   clips: Clip[]
   selectedId: string
   onSelect: (id: string) => void
+  selection: ClipSelection
+  onDecide: (status: 'kept' | 'discarded') => void
 }) {
   const { t } = useI18n()
   const list = useRef<HTMLOListElement>(null)
@@ -43,6 +49,19 @@ export function ClipList({
             </span>
           )}
         </h2>
+        {/* Always there, so a screen reader hears how many clips are selected. */}
+        <p role="status" className="text-xs text-muted">
+          {selection.ids.size > 0 && t('editor.selected', { count: selection.ids.size })}
+        </p>
+        {selection.ids.size > 0 && (
+          <div className="mt-2 flex flex-wrap gap-1.5 text-xs">
+            <Button onClick={() => onDecide('kept')}>{t('editor.selected.approve')}</Button>
+            <Button onClick={() => onDecide('discarded')}>{t('editor.selected.reject')}</Button>
+            <Button variant="quiet" onClick={selection.clear}>
+              {t('editor.selected.clear')}
+            </Button>
+          </div>
+        )}
         {quick && <p className="mt-1.5 text-xs text-muted">{t('editor.quick.help')}</p>}
       </header>
       <ol ref={list} className="overflow-y-auto p-2" aria-label={t('editor.clips')}>
@@ -50,11 +69,22 @@ export function ClipList({
           const selected = clip.id === selectedId
           const reason = reasonText(clip.reason, t)
           return (
-            <li key={clip.id}>
+            <li key={clip.id} className="relative">
+              <input
+                type="checkbox"
+                aria-label={t('editor.select', { title: clip.title })}
+                checked={selection.ids.has(clip.id)}
+                onChange={() => selection.toggle(clip.id)}
+                className="absolute top-9 left-2.5 size-4 cursor-pointer accent-accent"
+              />
               <button
                 type="button"
                 aria-current={selected}
-                onClick={() => onSelect(clip.id)}
+                onClick={(event) => {
+                  if (event.shiftKey) selection.extendTo(clip.id)
+                  else if (event.ctrlKey || event.metaKey) selection.add(clip.id)
+                  else onSelect(clip.id)
+                }}
                 className={`grid w-full grid-cols-[1.75rem_minmax(0,1fr)] gap-x-2 rounded-tk border px-2 py-2.5 text-left text-sm outline-offset-[-2px] ${
                   selected
                     ? 'border-line bg-surface'

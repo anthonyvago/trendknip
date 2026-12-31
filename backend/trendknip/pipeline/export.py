@@ -213,8 +213,12 @@ def _prepare_directory(directory: Path) -> None:
         ) from exc
 
 
+def expected_bytes(duration_s: float) -> int:
+    return round(duration_s * BYTES_PER_SECOND)
+
+
 def _check_space(request: ExportRequest, work_dir: Path) -> None:
-    needed = request.duration_s * BYTES_PER_SECOND
+    needed = expected_bytes(request.duration_s)
     if any(shutil.disk_usage(place).free < needed for place in (work_dir, request.directory)):
         raise ExportError("disk_full", "There is not enough free disk space for this clip.")
 

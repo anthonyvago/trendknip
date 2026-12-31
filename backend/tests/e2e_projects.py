@@ -21,10 +21,10 @@ from fastapi import APIRouter
 from trendknip import config, db, models, paths
 from trendknip.api import api_router
 from trendknip.db import rights_store, store
-from trendknip.db.models import Clip, Job, Source, new_id
+from trendknip.db.models import Clip, ClipEdit, Framing, Job, Source, new_id
 from trendknip.db.rights_store import Rights
 from trendknip.errors import JobCancelled, JobError
-from trendknip.pipeline import framing, transcribe
+from trendknip.pipeline import export, framing, transcribe
 from trendknip.pipeline.reframe.croppath import (
     CropKeyframe,
     CropPath,
@@ -243,6 +243,27 @@ def add_archive(payload: dict[str, int]) -> None:
         store.replace_clips(name, [replace(clip, status="kept")])
 
 
+@router.post("/batch", status_code=204)
+def add_batch() -> None:
+    """Four new clips. Exporting the third one fails, see ``_failing_export``."""
+    video = paths.root() / "e2e" / "video.mp4"
+    source = Source("archive-batch", "upload", str(video), "Vier clips", file_state="present")
+    store.create_source(source)
+    store.create_job(Job("archive-batch", source.id, status="done"))
+    _transcript().save(JobWorkspace("archive-batch").transcript)
+    starts = [1.0, 2.0, 3.0, 4.0]
+    store.replace_clips(
+        "archive-batch",
+        [
+            Clip(f"batch{rank}", "archive-batch", start, start + 2, rank=rank, title=f"Deel {rank}")
+            for rank, start in enumerate(starts, 1)
+        ],
+    )
+    for rank in range(1, len(starts) + 1):
+        edit = ClipEdit(f"batch{rank}", framing=Framing("center"))
+        store.upsert_clip_edit(edit)
+
+
 @router.delete("", status_code=204)
 def remove_archive() -> None:
     for source in store.list_sources():
@@ -250,7 +271,19 @@ def remove_archive() -> None:
             store.delete_source(source.id)
 
 
+def _failing_export() -> None:
+    export_clip = export.export_clip
+
+    def fail_sometimes(request: export.ExportRequest, **options: Any) -> Path:
+        if request.name.startswith("Deel 3"):
+            raise export.ExportError("ffmpeg_failed", "This clip always fails.")
+        return export_clip(request, **options)
+
+    export.export_clip = fail_sometimes
+
+
 def install() -> None:
+    _failing_export()
     api_router.include_router(router)
     models.ensure = lambda *_args, **_kwargs: paths.models_dir()
     transcribe.transcribe = _fake_transcribe  # type: ignore[assignment]

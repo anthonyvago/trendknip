@@ -71,6 +71,8 @@ const errors: Record<keyof typeof nl, string> = {
     'The AI model gave no usable answer. Try again or choose another model.',
   'error.media_missing':
     'The video file cannot be found anymore. Add the video again.',
+  'error.batch_disk_full':
+    'There is not enough space for all these clips. Free up some space, or export them one by one.',
   'error.disk_full':
     'Your disk is full. Free up some space and try again.',
   'error.ffmpeg_failed':

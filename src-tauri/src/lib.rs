@@ -1,6 +1,9 @@
 //! The desktop shell: the window, the system tray, the backend process, and app updates.
 
 mod backend;
+mod close;
+#[cfg(target_os = "macos")]
+mod menu;
 mod process_tree;
 mod tray;
 #[cfg(feature = "update-test")]
@@ -101,6 +104,7 @@ fn show_main_window(app: &AppHandle) {
         let _ = window.unminimize();
         let _ = window.show();
         let _ = window.set_focus();
+        tray::window_shown(app);
     }
 }
 
@@ -116,17 +120,21 @@ pub fn run() {
         .manage(Backend::default())
         .manage(updates::Pending::default())
         .manage(tray::BackgroundMode::default())
-        .on_window_event(tray::on_window_event)
+        .manage(close::Question::default())
+        .on_window_event(close::on_window_event)
         .invoke_handler(tauri::generate_handler![
             backend_status,
             backend_restart,
             tray::set_background_mode,
+            close::close_answer,
             open_postiz,
             updates::update_check,
             updates::update_download,
             updates::update_install,
         ])
         .setup(|app| {
+            #[cfg(target_os = "macos")]
+            menu::set(app.handle())?;
             create_main_window(app.handle())?;
             #[cfg(feature = "update-test")]
             update_test::start(app.handle());

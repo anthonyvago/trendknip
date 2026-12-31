@@ -140,6 +140,18 @@ Updated with every phase. The build plan is in [SPECIFICATION.md, chapter 14](..
 
 **Not tested:** macOS and Windows. Nobody has followed the manual on a real computer yet, and no lawyer has read the privacy policy.
 
+## After phase 7: several clips at once, and closing safely
+
+Branch `claude/batch-export`.
+
+**Done**
+
+- Exporting all approved clips of a project, with one progress bar, one cancel button, and a summary
+- Approving or rejecting several clips together, as one step to undo
+- A question before the app closes while something is running, with going on in the background
+
+**Not tested:** the question on macOS and Windows, Cmd+Q, and quitting from the icon. See 2.13 to 2.16 in the [test plan](TESTPLAN.md).
+
 ## What the owner has to do
 
 **Now**

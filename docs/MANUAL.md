@@ -128,6 +128,16 @@ YouTube allows 100 searches a day. With an update every 3 hours, 10 topics fit. 
 
 Turn on **Stay active in the background** under **Settings** → **Trends**. If you then close the window, TrendKnip keeps running. You see an icon at the top in the menu bar (Mac) or at the bottom right in the system tray (Windows). Click it, on Windows with the right mouse button, and choose **Open TrendKnip** or **Quit TrendKnip**.
 
+### Closing the app while it is working
+
+If you close TrendKnip during an analysis, an export, a download, or while a post is being sent, the app asks what you want:
+
+- **Keep working in the background**: the window disappears and the icon stays. The app closes by itself when everything is done.
+- **Close anyway**: an analysis goes on by itself when you open the app again. An export stops, and you have to start it again yourself.
+- **Cancel**: nothing changes.
+
+The app cannot ask this when you shut down the computer, or when you choose Quit from the icon in the Dock on a Mac.
+
 ## Making a clip from your own video
 
 ![The window in which you say why you may use a video](images/rights.png)
@@ -209,6 +219,8 @@ Open your project. The clips are on the left, the best first. The number is a sc
 
 Click **Approve** if you want to use a clip, or **Reject** if you do not. You can only export after approving.
 
+To decide about several clips at once, tick the boxes in the list, or hold Shift and click the last one. Then click **Approve selection** or **Reject selection**. With the keyboard you use Shift and the arrow keys, and then A or X. **Undo** takes back all of them together.
+
 ### Changing the start and end
 
 Drag the handles at the ends of the clip, below the video. Or click a word in the **Transcript** and choose **Start here** or **End here**.
@@ -263,6 +275,10 @@ Click the curved arrows at the top to undo something or to do it again. The app 
 Under **Export options** you choose another folder. Turn on **Also make a subtitle file** there if you need the captions separately too. More choices, such as the file name and the sound level, are under **Settings** → **Exporting**.
 
 If you change the clip later, click **Export again**. The old file stays.
+
+### All approved clips at once
+
+Click the button "Export all approved clips" below the list. The number shows how many clips it will export. Clips that you exported before and did not change are skipped. If one clip fails, the others go on. **Cancel all** stops everything that is not ready yet.
 
 ## Posting a clip through Postiz
 

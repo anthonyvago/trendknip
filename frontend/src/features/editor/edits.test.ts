@@ -8,6 +8,7 @@ import {
   saved,
   saveStatus,
   savingFailed,
+  setStatus,
   startSaving,
   undo,
   withEdits,
@@ -31,7 +32,7 @@ describe('undo and redo', () => {
     state = edit(state, 'b', { title: 'Nieuw' }, { now: 1 })
 
     const first = undo(state)!
-    expect(first.clipId).toBe('b')
+    expect(first.clipIds).toEqual(['b'])
     expect(clipOf(first.state, 'b').title).toBe('Titel')
     expect(clipOf(first.state, 'a').status).toBe('kept')
 
@@ -43,6 +44,27 @@ describe('undo and redo', () => {
     expect(clipOf(again, 'a').status).toBe('kept')
     expect(clipOf(again, 'b').title).toBe('Nieuw')
     expect(redo(again)).toBeNull()
+  })
+
+  it('approves several clips as one step, and leaves exported clips alone', () => {
+    const three = receive(emptyState, [
+      makeClip('a'),
+      makeClip('b', { status: 'discarded' }),
+      makeClip('c', { status: 'exported' }),
+    ])
+    const approved = setStatus(three, ['a', 'b', 'c'], 'kept', 0)
+    expect(approved.unsaved).toEqual({ a: { status: 'kept' }, b: { status: 'kept' } })
+    expect(approved.past).toHaveLength(1)
+
+    const undone = undo(approved)!
+    expect(undone.clipIds).toEqual(['a', 'b'])
+    expect(clipOf(undone.state, 'a').status).toBe('candidate')
+    expect(clipOf(undone.state, 'b').status).toBe('discarded')
+    expect(clipOf(redo(undone.state)!.state, 'b').status).toBe('kept')
+
+    expect(setStatus(approved, ['a', 'b'], 'kept', 1)).toBe(approved)
+    // A clip that is gone does not take the step of the others along.
+    expect(undo(receive(approved, [makeClip('a')]))!.clipIds).toEqual(['a'])
   })
 
   it('forgets what was undone after a new edit', () => {
@@ -88,7 +110,7 @@ describe('saving', () => {
     state = edit(state, 'b', { title: 'Weg' }, { now: 1 })
     state = receive(state, [makeClip('a', { score: 12 })])
     expect(clipOf(state, 'a')).toMatchObject({ title: 'Nieuw', score: 12 })
-    expect(state.past.map((step) => step.clipId)).toEqual(['a'])
+    expect(state.past.flatMap((step) => step.changes.map((one) => one.clipId))).toEqual(['a'])
     expect(state.unsaved.b).toBeUndefined()
   })
 })

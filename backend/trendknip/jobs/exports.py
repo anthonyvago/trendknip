@@ -65,6 +65,8 @@ class ExportTask:
     export: Export | None = None
     #: Part of sending a post, which reports on its own.
     for_post: bool = False
+    #: Exports the user started together, see ``jobs.batches``.
+    batch: str | None = None
     cancel_requested: threading.Event = field(default_factory=threading.Event)
     ended: threading.Event = field(default_factory=threading.Event)
 
@@ -96,7 +98,7 @@ class ExportQueue:
 
     # -- control -----------------------------------------------------------
 
-    def submit(self, clip: Clip, *, for_post: bool = False) -> ExportTask:
+    def submit(self, clip: Clip, *, for_post: bool = False, batch: str | None = None) -> ExportTask:
         """Queue an export of the clip as it is saved now.
 
         Asking twice for the same thing gives the task that is already waiting.
@@ -106,10 +108,11 @@ class ExportQueue:
             for task in self._tasks.values():
                 if task.status in ACTIVE and task.order == order:
                     task.for_post = task.for_post and for_post
+                    task.batch = batch or task.batch
                     return task
             if self._executor is None:
                 raise RuntimeError("The export queue is not running.")
-            task = ExportTask(order, for_post=for_post)
+            task = ExportTask(order, for_post=for_post, batch=batch)
             self._tasks[task.id] = task
             self._forget_old()
             self._executor.submit(self._run, task)
@@ -136,7 +139,11 @@ class ExportQueue:
         return any(t.status in ACTIVE and t.order.source.id == source_id for t in self.tasks())
 
     def _forget_old(self) -> None:
-        finished = [t.id for t in self._tasks.values() if t.status not in ACTIVE]
+        # A batch that is still going counts what it has finished.
+        going = {t.batch for t in self._tasks.values() if t.status in ACTIVE and t.batch}
+        finished = [
+            t.id for t in self._tasks.values() if t.status not in ACTIVE and t.batch not in going
+        ]
         for task_id in finished[:-KEEP_FINISHED]:
             del self._tasks[task_id]
 

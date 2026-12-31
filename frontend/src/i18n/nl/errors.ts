@@ -75,6 +75,8 @@ const errors = {
     'Het AI-model gaf geen bruikbaar antwoord. Probeer het opnieuw of kies een ander model.',
   'error.media_missing':
     'Het videobestand is niet meer te vinden. Voeg de video opnieuw toe.',
+  'error.batch_disk_full':
+    'Er is niet genoeg ruimte voor al deze clips. Maak ruimte vrij, of exporteer ze een voor een.',
   'error.disk_full':
     'Je schijf is vol. Maak ruimte vrij en probeer het opnieuw.',
   'error.ffmpeg_failed':

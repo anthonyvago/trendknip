@@ -96,6 +96,7 @@ class ExportTaskOut(BaseModel):
     clip_title: str
     job_id: str
     for_post: bool
+    batch: str | None
     status: str
     progress: float
     error_code: str | None
@@ -109,11 +110,18 @@ class ExportTaskOut(BaseModel):
             clip_title=task.order.clip.title,
             job_id=task.order.clip.job_id,
             for_post=task.for_post,
+            batch=task.batch,
             status=task.status,
             progress=round(task.progress, 3),
             error_code=task.error_code,
             export=ExportOut.of(task.export, is_current=_shows_clip(task)) if task.export else None,
         )
+
+
+class BatchOut(BaseModel):
+    tasks: list[ExportTaskOut]
+    #: Approved clips that already have a file that matches.
+    skipped: int
 
 
 Ratio = Literal["9:16", "1:1", "16:9"]

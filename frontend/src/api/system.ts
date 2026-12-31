@@ -5,6 +5,8 @@ export interface Health {
   version: string
   /** An analysis, export, or download runs. An app update would end it. */
   busy: boolean
+  /** What runs, as in docs/API.md. A newer backend may know more kinds. */
+  work: string[]
 }
 
 export interface SystemReport {
@@ -19,5 +21,6 @@ export interface SystemReport {
   compute_type: string
 }
 
-export const getHealth = () => request<Health>('GET', '/api/health')
+export const getHealth = ({ signal }: { signal?: AbortSignal } = {}) =>
+  request<Health>('GET', '/api/health', undefined, signal)
 export const getSystem = () => request<SystemReport>('GET', '/api/system')
