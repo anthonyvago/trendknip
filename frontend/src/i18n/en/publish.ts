@@ -380,10 +380,17 @@ const publish = {
     'Clips that you exported, or published on YouTube through Postiz, appear here.',
   'publish.learn.title': 'What your own clips show',
   'publish.learn.wait':
-    'Too little to say anything yet. The app compares from {enough} clips with figures. There are {filled} now.',
+    'Too little to say anything yet. The app compares for the first time at {enough} clips with a percentage, and then after every {step} more. There are {filled} now.',
   'publish.learn.caution':
-    'This only compares your own clips on this channel. It does not say what causes a difference, and with so few clips chance can give a difference too. A percentage here is the middle value of a group.',
-  'publish.learn.too_few': 'Too little to say. There are too few clips of one of the two kinds.',
+    'This only compares your own clips on this channel, as they were when you exported them. It does not say what causes a difference. A percentage here is the middle value of a group.',
+  'publish.learn.chance':
+    'The app is strict: it only calls a big difference clear. Even if nothing makes a difference, about 2 of 100 channels with 100 clips will see one at some point, by our estimate. No clear difference does not mean that there is no difference.',
+  'publish.learn.again':
+    'The app compares again after every {step} clips, not after every clip. If you keep looking, chance shows you a difference sooner or later. You now have {filled} clips with a percentage.',
+  'publish.learn.older':
+    'Note: {group} are mostly the older ones. So the difference can also come from something else that changed since then, such as your channel or the app.',
+  'publish.learn.too_few':
+    'Too little to say. There are too few clips of one of the two kinds, or the app does not know it of enough clips.',
   'publish.learn.unclear': 'No clear difference ({first}% and {second}%).',
   'publish.learn.viewed_percent':
     '{group} were viewed instead of swiped away more often: {better}% against {worse}%.',
@@ -397,9 +404,9 @@ const publish = {
   'publish.learn.text': 'Text on screen at the start',
   'publish.learn.text.first': 'Clips with text on screen',
   'publish.learn.text.second': 'Clips without text on screen',
-  'publish.learn.pauses': 'Pauses removed',
-  'publish.learn.pauses.first': 'Clips without pauses',
-  'publish.learn.pauses.second': 'Clips with pauses',
+  'publish.learn.pauses': 'Pauses cut out',
+  'publish.learn.pauses.first': 'Clips with pauses cut out',
+  'publish.learn.pauses.second': 'Clips that kept their pauses',
   'publish.learn.length': 'Length',
   'publish.learn.length.first': 'Clips shorter than {split} seconds',
   'publish.learn.length.second': 'Clips of {split} seconds or longer',

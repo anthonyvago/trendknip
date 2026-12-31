@@ -500,8 +500,8 @@ def create_export(export: Export) -> Export:
         conn.execute(
             """
             INSERT INTO exports (id, clip_id, path, ratio, style, size_bytes, created_at,
-                                 fingerprint)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                                 fingerprint, traits_json)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 export.id,
@@ -512,6 +512,7 @@ def create_export(export: Export) -> Export:
                 export.size_bytes,
                 export.created_at,
                 export.fingerprint,
+                json.dumps(asdict(export.traits) if export.traits else {}),
             ),
         )
     return export

@@ -7,7 +7,7 @@ import sqlite3
 from dataclasses import asdict, dataclass
 
 from . import connection
-from .models import utcnow
+from .models import Traits, utcnow
 
 
 @dataclass(frozen=True)
@@ -21,32 +21,18 @@ class Figures:
 
 
 @dataclass(frozen=True)
-class Traits:
-    """What could make a difference, and can be chosen in the app."""
-
-    #: None with an introduction: the clip then opens with the user, whom nobody judged.
-    opens_with_question: bool | None
-    #: Without filler, silence, or anything else the app warns about.
-    opens_well: bool | None
-    duration_s: float
-    without_pauses: bool
-    text_on_screen: bool
-    #: None for a clip the user marked: nobody judged it.
-    score: int | None
-    #: An introduction or a comment of the user. None for figures from before that existed.
-    own_voice: bool | None = None
-
-
-@dataclass(frozen=True)
 class Result:
     clip_id: str
     channel_id: str
     figures: Figures
+    #: Of the export that was published, for as far as they are known.
     traits: Traits
 
 
-def save(clip_id: str, channel_id: str, figures: Figures, traits: Traits) -> None:
-    """Store the figures. The traits stay as they were the first time."""
+def save(
+    clip_id: str, channel_id: str, figures: Figures, traits: Traits, *, new_traits: bool
+) -> None:
+    """Store the figures. Without ``new_traits``, traits that are known already stay."""
     with connection() as conn:
         conn.execute(
             """
@@ -57,12 +43,15 @@ def save(clip_id: str, channel_id: str, figures: Figures, traits: Traits) -> Non
             ON CONFLICT (clip_id, channel_id) DO UPDATE SET
                 views = excluded.views, engaged_views = excluded.engaged_views,
                 viewed_percent = excluded.viewed_percent,
-                average_percent = excluded.average_percent, updated_at = excluded.updated_at
+                average_percent = excluded.average_percent, updated_at = excluded.updated_at,
+                traits_json = CASE WHEN :new_traits OR traits_json = '{}'
+                                   THEN excluded.traits_json ELSE traits_json END
             """,
             {
                 "clip_id": clip_id,
                 "channel_id": channel_id,
                 "traits": json.dumps(asdict(traits)),
+                "new_traits": new_traits,
                 "now": utcnow(),
                 **asdict(figures),
             },
@@ -77,8 +66,9 @@ def delete(clip_id: str, channel_id: str) -> None:
 
 
 def list_all() -> list[Result]:
+    """In the order in which the clips first got figures."""
     with connection() as conn:
-        rows = conn.execute("SELECT * FROM clip_results").fetchall()
+        rows = conn.execute("SELECT * FROM clip_results ORDER BY rowid").fetchall()
     return [_from_row(row) for row in rows]
 
 

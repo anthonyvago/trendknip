@@ -28,6 +28,7 @@ from ..pipeline.branding import TITLE_START_S, Branding, Logo, LogoLook
 from ..pipeline.captions import CaptionStyle, get_style
 from ..pipeline.framing import RATIOS, crop_path_for, framing_used
 from ..pipeline.transcript import Transcript
+from . import traits
 
 log = logging.getLogger(__name__)
 
@@ -344,6 +345,7 @@ def _render(task: ExportTask, work_dir: Path) -> Export:
             order.settings.loudness_lufs,
             order.branding,
         ),
+        traits=traits.of_export(clip, edit, order.branding),
     )
     store.create_export(record)
     _mark_exported(order)

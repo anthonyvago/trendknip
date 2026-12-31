@@ -825,7 +825,7 @@ test('offers the titles of the clip', async ({ page }) => {
 test('keeps figures from YouTube Studio, and compares only when there are enough', async ({
   page,
 }) => {
-  await api(page, 'POST', '/test/publish/many', { clips: 10 })
+  await api(page, 'POST', '/test/publish/many', { clips: 20 })
   await page.goto('/#/publish?view=results')
   const learned = page.getByRole('region', { name: 'Wat je eigen clips laten zien' })
   await expect(learned).toContainText('Nu zijn het er 0.')
@@ -838,13 +838,16 @@ test('keeps figures from YouTube Studio, and compares only when there are enough
   await expect(viewed(1)).toHaveAttribute('aria-invalid', 'true')
   await viewed(1).fill('61,5%')
   await page.keyboard.press('Enter')
-  for (let number = 2; number <= 10; number++) {
+  for (let number = 2; number <= 20; number++) {
     await page.keyboard.type(String(60 + number))
     await page.keyboard.press('Enter')
   }
+  await expect(learned).toContainText(
+    'Clips met een score van 9,5 of hoger werden vaker bekeken in plaats van weggeswipet: 75,5% tegenover 65,5%.',
+  )
   await expect(learned).toContainText('Te weinig om iets te zeggen.')
   await expect(learned).toContainText('Dit vergelijkt alleen je eigen clips')
   await page.reload()
   await expect(viewed(1)).toHaveValue('61,5')
-  await expect(viewed(10)).toHaveValue('70')
+  await expect(viewed(20)).toHaveValue('80')
 })

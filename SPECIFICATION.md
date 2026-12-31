@@ -809,10 +809,23 @@ Under **Publish**, **Results**, the user fills in what YouTube Studio shows per 
 
 **Why by hand:** the percentages are not in the public data of the YouTube Data API. They need the YouTube Analytics API and a login with Google `[inference]`. The public views and likes could be fetched with the user's key, but API data may not be used "to create new or derived data or metrics" (III.E.4.h) and must be refreshed or deleted within 30 days [6]. Comparing them with a score of our own is what that rule forbids `[inference]`. So nothing is fetched.
 
-**Comparison:** per channel, and only between the user's own clips, on seven traits: opening with a question, an opening without a warning of the app, text on screen, the user's own voice, pauses removed, length, and the score of the app. The app stores the traits when the figures are first filled in, because a clip can change later. A clip that the user marked has no score, so it does not count for that one. With an introduction the clip opens with the user, whom the app does not judge, so it does not count for the two about the opening.
+**Comparison:** per channel, and only between the user's own clips, on seven traits: opening with a question, an opening without a warning of the app, text on screen, the user's own voice, pauses cut out, length, and the score of the app.
 
-- Fewer than 10 clips with the figure, or fewer than 4 in one of the two groups: "too little to say".
-- The groups are compared by rank (Mann-Whitney U test), so one clip that did very well does not decide. The app only calls a difference clear if chance gives one like it in at most 2 of 100 cases.
+**What people saw:** the traits are stored with every export, because a clip can change after publishing. The figures of a post belong to the export that was sent. For a clip uploaded by hand the app takes the latest export before the figures were first filled in. An export of an older version has no traits. If the clip did not change since, the app takes them from the clip. Otherwise only the score is certain, and the rest does not count.
+
+A clip does not count for a trait that says nothing about it:
+
+- a clip that the user marked has no score;
+- with an introduction the clip opens with the user, whom the app does not judge;
+- "pauses cut out" is about what happened, not about the setting. A clip without any pause does not count, and a clip in which nothing was cut counts as one that kept its pauses.
+
+**Against wrong conclusions:**
+
+- Fewer than 20 clips with the figure, or fewer than 6 in one of the two groups: "too little to say".
+- The app compares at 20, 30, 40 ... clips and uses the clips that got figures first. In between nothing changes when a clip is added, because looking again and again finds a difference by chance sooner or later.
+- The groups are compared by rank (Mann-Whitney U test), so one clip that did very well does not decide. The app calls a difference clear at p <= 0.001. This is strict because seven traits at many moments are many chances.
+- Simulated with traits that make no difference: 2% of the channels ever see a clear difference by 100 clips, and 4 to 5% by 200 clips `[inference]`. The price is that the app misses small differences, and it says so. Figures that the user changes later were not simulated.
+- If one group is older in at least 75% of all pairs, the app says that something else may have changed in the meantime. That happens for example when a new version cuts pauses by itself.
 - The app always says that this does not show a cause. It never predicts how a clip will do.
 
 ---
@@ -1018,6 +1031,7 @@ ALTER TABLE clip_edits ADD COLUMN kept_pauses_json TEXT NOT NULL DEFAULT '[]';  
 ALTER TABLE clips ADD COLUMN clear_captions INTEGER NOT NULL DEFAULT 0;         -- captions keep out of the covered areas, see 8.2
 ALTER TABLE clip_edits ADD COLUMN cut_fillers INTEGER NOT NULL DEFAULT 0;       -- filler words are cut out, see 8.4
 ALTER TABLE clip_edits ADD COLUMN kept_fillers_json TEXT NOT NULL DEFAULT '[]'; -- exceptions, by the first word of each
+ALTER TABLE exports ADD COLUMN traits_json TEXT NOT NULL DEFAULT '{}';         -- what the clip was like, see 9.7; '{}' is not known
 
 CREATE TABLE quota_usage (
   day_pacific TEXT NOT NULL,
@@ -1031,7 +1045,7 @@ CREATE TABLE clip_results (              -- typed in by the user, see 9.7
   clip_id TEXT NOT NULL REFERENCES clips(id) ON DELETE CASCADE,
   channel_id TEXT NOT NULL,           -- channel in Postiz, empty for a clip uploaded by hand
   views INTEGER, engaged_views INTEGER, viewed_percent REAL, average_percent REAL,
-  traits_json TEXT NOT NULL,          -- the clip as it was when the figures were first filled in
+  traits_json TEXT NOT NULL,          -- what the published export was like, as far as known; copied from exports
   updated_at TEXT NOT NULL,
   PRIMARY KEY (clip_id, channel_id)
 );

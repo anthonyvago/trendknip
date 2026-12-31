@@ -449,7 +449,9 @@ Is the clip from a video on your own channel? In YouTube Studio, open the Short 
 
 Under **Publish**, click **Results** and fill in what YouTube Studio shows for each clip. The screen explains where to find the figures. Fill in what you know. Enter takes you to the next clip.
 
-From 10 clips with figures, the app compares your own clips, for example those that open with a question and those that do not. It often says that there is too little to say, or no clear difference. A difference does not prove a cause.
+From 20 clips with figures, the app compares your own clips, for example those that open with a question and those that do not. It looks at each clip as it was when you exported it, also if you changed it later. After that it compares again with every 10 clips more.
+
+The app is strict, because chance also gives differences. It often says that there is too little to say, or no clear difference. There can still be a small one. A clear difference does not prove a cause either.
 
 The figures stay on your computer.
 
