@@ -27,6 +27,8 @@ export function Analyses({ job, className = '' }: { job: Job; className?: string
   const state = ({ status, clip_count }: Job) =>
     status === 'done' ? t('projects.clips', { count: clip_count }) : t(`projects.state.${status}`)
 
+  // A video from a prompt has no highlights to look for.
+  if (job.source?.type === 'made') return null
   if (all.length < 2 && job.status !== 'done') return null
   return (
     <section aria-label={t('projects.analyses')} className={`grid gap-2 text-xs ${className}`}>

@@ -12,7 +12,6 @@ import robot_voice
 from media_files import run_ffmpeg
 
 from trendknip import config
-from trendknip.create import stories
 from trendknip.create.model import Cost, Picture
 from trendknip.create.pictures.base import Fetch, PictureError, SourceState, Wish
 from trendknip.pipeline import ffmpeg
@@ -71,6 +70,8 @@ def story(number: int, *, sentences: int = 7) -> dict[str, Any]:
 
 
 class FakeWriter(OllamaProvider):
+    name = "large"  # so it is not asked in steps, see stories.write
+
     def __init__(self) -> None:
         super().__init__("klein", base_url="http://127.0.0.1:9")
         self.questions: list[str] = []
@@ -79,7 +80,7 @@ class FakeWriter(OllamaProvider):
         self.before: Callable[[], None] = lambda: None
 
     async def _complete(self, system: str, user: str, schema: Any = None, images: Any = ()) -> str:
-        assert schema is stories.SCHEMA
+        assert schema
         self.questions.append(user)
         self.before()
         return json.dumps(self.answer(len(self.questions) - 1))

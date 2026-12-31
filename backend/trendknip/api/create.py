@@ -32,7 +32,7 @@ from ..create.model import (
 )
 from ..create.pictures.registry import sources
 from ..create.shows import Shows
-from ..create.understand import understand
+from ..create.understand import language_of, understand
 from ..create.unsuitable import is_unsuitable
 from ..create.voices import registry as voices
 from ..create.voices.base import VoiceError
@@ -84,6 +84,7 @@ class StoryOut(BaseModel):
     hero: str
     place: str
     ending: str
+    to_check: bool
     scenes: list[SceneOut]
 
 
@@ -145,7 +146,7 @@ def _video_out(creation: Creation, video: Video, security: Security) -> VideoOut
         preview = PreviewOut(url=url, start_s=clip.found_start_s, end_s=clip.found_end_s)
     story = None
     if video.story:
-        given = video.story.model_dump(exclude={"scenes", "own"})
+        given = video.story.model_dump(exclude={"scenes", "own", "plot"})
         story = StoryOut(**given, scenes=[_scene_out(creation, video, s, security) for s in scenes])
     return VideoOut(
         **video.model_dump(exclude={"creation_id", "story", "wish"}),
@@ -327,6 +328,9 @@ def _start(payload: CreateIn) -> Creation:
         given = [plan.story]
     if given:
         plan.count = len(given)
+        if "language" not in plan.said and plan.language == understand(prompt).language:
+            # Nobody chose one, and the stories can be in another language than the prompt.
+            plan.language = language_of(" ".join(given)) or plan.language
     else:
         _check_writer(settings)
     options = payload.options or _defaults(settings, plan)

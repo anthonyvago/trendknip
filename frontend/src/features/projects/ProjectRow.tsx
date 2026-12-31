@@ -88,7 +88,8 @@ export function ProjectRow({
             {t('projects.help')}
           </Link>
         )}
-        {job?.status === 'done' && (
+        {/* A video from a prompt has no highlights to look for. */}
+        {job?.status === 'done' && source.type !== 'made' && (
           <Button
             variant="quiet"
             onClick={onAgain}

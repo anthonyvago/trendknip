@@ -561,6 +561,15 @@ class TestRefusing:
         done = finished(client, create(client, "", stories=own))
         assert [video["status"] for video in done["videos"]] == ["done", "done"]
 
+    def test_an_own_story_decides_the_language(
+        self, client: TestClient, writer: FakeWriter
+    ) -> None:
+        dutch = "Lina zag een deur die er gisteren nog niet was. Ze klopte en er klopte iets terug."
+        told = create(client, "a video about a door", stories=[dutch])
+        assert told["plan"]["language"] == "nl"
+        chosen = create(client, "a video in English about a door", stories=[dutch])
+        assert chosen["plan"]["language"] == "en"
+
     def test_a_server_elsewhere_needs_a_notice(
         self, client: TestClient, writer: FakeWriter
     ) -> None:

@@ -106,6 +106,10 @@ class Story(Part):
     hero: str = ""
     place: str = ""
     ending: str = ""
+    #: The one of the app that it was told by, so the next videos get another.
+    plot: str = ""
+    #: It says that something is true, and a small model can be wrong.
+    to_check: bool = False
     #: Written or changed by the user, so the app does not write it again by itself.
     own: bool = False
     scenes: list[Scene] = Field(min_length=1, max_length=MAX_SCENES)

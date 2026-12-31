@@ -79,6 +79,8 @@ export interface Story {
   place: string
   /** Gives the point away. */
   ending: string
+  /** Tips, facts, or history, which an AI can have wrong. */
+  to_check: boolean
   scenes: Scene[]
 }
 
