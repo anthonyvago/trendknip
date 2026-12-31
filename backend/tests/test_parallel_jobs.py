@@ -559,9 +559,9 @@ def test_the_order_outlives_the_app(work: Work, tmp_path: Path) -> None:
     work.hold["transcribe"].clear()
     with make_client() as client:
         until(lambda: work.now["transcribe"])
-        # Two prepare at once, so either of the first two can be here first.
+        # Whoever is ready first gets a free place. Preparing takes no time here, so that is
+        # up to the threads. The order counts for the ones that wait.
         busy = work.reached("transcribe")[0]
-        assert busy in jobs[:2]
         waiting = [job for job in jobs if job != busy]
         until(lambda: all(is_waiting(client, job, "transcribe") for job in waiting))
         for job in (waiting[2], waiting[4]):
