@@ -4,7 +4,7 @@ const rights: Record<keyof typeof nl, string> = {
   'rights.title': 'Make clips from this video',
   'rights.question': 'Why may you use this video?',
   'rights.own': 'It is my own video',
-  'rights.own.help': 'You made it yourself.',
+  'rights.own.help': 'Only if you made it yourself.',
   'rights.own.channel': 'This video is on your channel {channel}.',
   'rights.contribution': 'What do you add yourself?',
   'rights.contribution.voice': 'My own voice',
@@ -18,13 +18,13 @@ const rights: Record<keyof typeof nl, string> = {
   'rights.contribution.reminder.none':
     'Video of someone else. You add nothing yourself yet. The app asks about it when you post.',
   'rights.permission': 'I have permission',
-  'rights.permission.help': 'From the maker. Write down what shows this.',
+  'rights.permission.help': 'Only if the maker said yes. Write down what shows this.',
   'rights.creative_commons': 'The video is Creative Commons',
   'rights.creative_commons.help': 'You may reuse it if you name the source.',
   'rights.creative_commons.unavailable':
     'According to {site}, this video does not have that licence.',
   'rights.none': 'No right, or I do not know',
-  'rights.none.help': 'You cannot make clips in that case.',
+  'rights.none.help': 'Feel free to choose this. You then see what you can do.',
   'rights.note': 'What shows the permission?',
   'rights.note.example': 'For example: email of 12 December',
   'rights.note.help': 'Needed to continue. This does not appear in your post.',
@@ -35,7 +35,9 @@ const rights: Record<keyof typeof nl, string> = {
   'rights.attribution.limits':
     'The licence covers reuse of the video, not downloading it from {site}.',
   'rights.blocked':
-    'Without a right or permission the app does not look for highlights. Ask the maker for permission, or filter Discover on “Only Creative Commons”.',
+    'The app makes no clips from this video, unless the maker agrees. This is possible:',
+  'rights.blocked.mine': 'My own videos',
+  'rights.blocked.creative_commons': 'Creative Commons videos',
   'rights.people': 'Can people be recognised in the video? You may need their consent too.',
   'rights.start': 'Find highlights',
   'rights.starting': 'One moment…',
@@ -56,7 +58,7 @@ const rights: Record<keyof typeof nl, string> = {
   'rights.estimate':
     'The app first gets the video: {duration}, about {size}. You have {free} free.',
   'rights.import_off':
-    'Next, you choose the file of this video yourself. The app gets nothing from YouTube, because the import module is off.',
+    'Next, you choose the file yourself: your own original, or what the maker gave you. The app gets nothing itself, because the import module is off.',
   'rights.import_settings': 'About the import module',
   'rights.large': 'Get a large video',
   'rights.large.duration': 'This video lasts {duration}.',
@@ -65,8 +67,15 @@ const rights: Record<keyof typeof nl, string> = {
   'rights.large.confirm': 'Get it anyway',
   'rights.large.cancel': 'Cancel',
   'rights.large.view': 'See the size',
-  'rights.file':
-    'Choose the file of this video on your computer. Your choice and the details of the video are saved.',
+  'rights.file': 'Which file do you need?',
+  'rights.file.own':
+    'The original file of your own video, for example from your camera or your editing program. You do not have to get the video from the internet.',
+  'rights.file.permission':
+    'The file the maker gave you. If you do not have it yet, ask the maker for it. You do not have to get the video from the internet.',
+  'rights.file.creative_commons':
+    'The file the maker gave you. If you do not have it yet, ask the maker for it.',
+  'rights.file.saved': 'Your choice and the details of the video are saved.',
+  'rights.file.fetching_off': 'The app does not fetch videos itself, because that is off.',
   'rights.file.choose': 'Choose file',
   'rights.contribution.to_voice': 'Add your voice',
 }

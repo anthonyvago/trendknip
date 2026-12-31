@@ -437,6 +437,8 @@ The user can paste a link to a video on YouTube or on another website that yt-dl
 - The self-test of a new yt-dlp version also proves the rules for links.
 - **Storage:** the app forgets a link that led to nothing after a day. For a project it keeps the title, link, rights and credit. It forgets the name of the maker and other details after 30 days, as with data from YouTube.
 
+**When the module is off**, the app asks for the file. It says which file it means: the original of the user, or what the maker gave. It says that fetching is off, with a link to the setting, and does not recommend turning it on. The user can go back to the rights choice.
+
 **When YouTube refuses**
 
 The base code reports that in 2026 YouTube blocks most anonymous downloads with a bot check [2]. So count on this happening regularly.

@@ -3,6 +3,8 @@ import { createLinkSource, type LinkVideo } from '../../api/links'
 import type { Source } from '../../api/projects'
 import { createVideoSource, type RightsChoice } from '../../api/rights'
 
+export const IMPORT_SETTINGS = '/settings/imports'
+
 /** For the address of a video: the user already asked for clips, so go to the question. */
 export const MAKE_CLIPS = { makeClips: true }
 
