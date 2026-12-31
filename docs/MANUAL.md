@@ -101,7 +101,7 @@ Share your key with nobody, not even when you ask for help. If you did share it,
 
 ## Finding a video
 
-![The Discover screen with video cards, topics, and filters](images/discover.png)
+![The Discover screen with your own videos, each with a button to make clips](images/discover.png)
 
 Open **Discover**. It has four lists: **My videos**, **Ideas**, **Saved**, and **Hidden**.
 
@@ -240,7 +240,7 @@ TrendKnip looks for the position of faces on your own computer, to keep people i
 
 ## Choosing and editing clips
 
-![The screen for editing clips, with the clips on the left, the video in the middle, and the transcript on the right](images/edit.png)
+![The screen for editing clips, with the clips on the left, the video in the middle, and the transcript and the choices on the right](images/edit.png)
 
 Open your project. The clips are on the left, the best first. The number is a score from 0 to 100. If you chose **Without AI**, the score is about the opening sentence, where the subject ends, and words that often matter. The app does not understand the content then. So always watch and listen yourself.
 
@@ -289,6 +289,8 @@ Your own voice makes a clip more than a copy of someone else's video. Under **Yo
 
 - **Before the clip**: an introduction. The first picture of the clip stands still while you speak.
 - **Over the clip**: a comment. It starts where the preview stands, so first go to the right place. The sound of the clip goes down while you speak.
+
+![The section for your own voice, with an introduction that is already there and the place to record a comment](images/voice.png)
 
 1. Type what you want to say under **Text to read out**. You can also leave this empty.
 2. Click **Record**. The first time, a Mac asks whether TrendKnip can use the microphone. Allow it.
@@ -411,7 +413,7 @@ Postiz is a separate service that posts to your channels, such as YouTube, TikTo
 
 ### Preparing a post
 
-![The Publish screen, with clips, channels, and what will happen](images/publish.png)
+![The Publish screen, with two clips, channels, and on the right when each clip goes online](images/publish.png)
 
 1. Open **Publish** and choose one or more approved clips.
 2. Under **Channels**, choose where they go.
