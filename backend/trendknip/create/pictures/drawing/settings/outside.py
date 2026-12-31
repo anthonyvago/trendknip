@@ -8,9 +8,9 @@ import numpy as np
 import skia
 
 from ..base import Setting
-from ..figures import WHITE, cloud, house, outfit, person, tree
+from ..figures import WHITE, cloud, house, person, tree
 from ..look import HEIGHT, WIDTH, colour, mix, rgb, sky
-from ..world import Boxes, Camera, Light, draw, shadow, shine_at
+from ..world import Boxes, Light, draw, shadow, shine_at
 
 
 class Street(Setting):
@@ -31,7 +31,7 @@ class Street(Setting):
         for i in range(int(end / 2) + 5):
             z = -8 + i * 2.0
             for x in (-1.5, -0.5, 0.5, 1.5):
-                b.add((x, -0.05, z), (1.0, 0.1, 2.0), night * 0.85 + 0.03)
+                b.add((x, -0.05, z), (1.0, 0.1, 2.0), night * 0.85 + 0.03, flat=True)
             if i % 2:
                 b.add((0, 0.005, z), (0.12, 0.01, 1.1), rgb("ffe9a8"), shine=0.5)
             for side in (-1, 1):
@@ -85,7 +85,7 @@ class Street(Setting):
             b.add((side * 1.5, 3.33, z), (0.34, 0.07, 0.2), rgb("fff0cf"), shine=1)
             self.lamps.append((side * 1.5, z))
         self.static = b.frozen()
-        self.who = outfit(self.cast)
+        self.who = self.cast.next()
         self.cars = [
             (
                 float(rng.random() * end),
@@ -99,7 +99,7 @@ class Street(Setting):
     def draw(self, canvas: Any, t: float) -> None:
         look = self.look
         z = t * self.speed
-        camera = Camera.towards(
+        camera = self.camera(
             (0.5 * np.sin(t * 0.3), 2.0, z - 4.2),
             (0.3 * np.sin(t * 0.2), 2.15, z + 6),
             0.8,
@@ -185,7 +185,7 @@ class Forest(Setting):
                 if self.details.snow and not road:
                     value = rgb("eef4fb")
                 rise = 0 if road else 0.08 + 0.12 * rng.random() + 0.06 * max(0, abs(x) - 3)
-                b.add((x, rise / 2 - 0.1, z), (1, rise + 0.2, 1), value)
+                b.add((x, rise / 2 - 0.1, z), (1, rise + 0.2, 1), value, flat=road)
                 if not road and rng.random() < 0.09:
                     h = 0.1 + rng.random() * 0.2
                     b.add(
@@ -208,7 +208,7 @@ class Forest(Setting):
                     (x - side * 0.6, 0.8 + rng.random() * 1.2, z - 0.8, rng.random() * 9)
                 )
         self.static = b.frozen()
-        self.who = outfit(self.cast)
+        self.who = self.cast.next()
         self.dust = rng.random((46, 4))
         self.flakes = rng.random((130, 4))
 
@@ -219,7 +219,7 @@ class Forest(Setting):
         look = self.look
         z = t * self.speed
         x = self.path(z)
-        camera = Camera.towards((self.path(z - 3.8) + 0.3 * np.sin(t * 0.3), 2.15, z - 3.9),
+        camera = self.camera((self.path(z - 3.8) + 0.3 * np.sin(t * 0.3), 2.15, z - 3.9),
                                 (x * 0.6 + self.path(z + 5) * 0.4, 1.35, z + 3), 0.84)  # fmt: skip
         sky(canvas, look, camera.horizon + 80)
         shine_at(canvas, camera, (6, 13, z + 60), 34, look.sun, 0.55)
@@ -309,9 +309,9 @@ class Meeting(Setting):
                 scale=1.2,
             )
         self.static = b.frozen()
-        self.people = [outfit(self.cast)]
+        self.people = [self.cast.next()]
         for _ in range(max(2, min(4, self.details.people)) - 1):
-            self.people.append(outfit(self.cast, self.people[-1]))
+            self.people.append(self.cast.next())
         self.side = float(rng.choice((-1, 1)))
         self.turns = rng.uniform(1.6, 3.0)
         self.drops = rng.random((150, 4))
@@ -319,7 +319,7 @@ class Meeting(Setting):
     def draw(self, canvas: Any, t: float) -> None:
         look = self.look
         part = t / max(self.duration_s, 5)
-        camera = Camera.towards(
+        camera = self.camera(
             (self.side * (1.7 - 2.4 * part), 1.55, -3.5 + 0.5 * part), (0, 1.42, 1), 0.92
         )
         sky(canvas, look, camera.horizon + 60)

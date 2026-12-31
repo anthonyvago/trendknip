@@ -7,9 +7,9 @@ from typing import Any
 import numpy as np
 
 from ..base import Setting
-from ..figures import cloud, house, outfit, person, tree
+from ..figures import cloud, house, person, tree
 from ..look import mix, rgb, sky
-from ..world import Boxes, Camera, Light, draw, shine_at
+from ..world import Boxes, Light, draw, shine_at
 
 SIZE = 46
 
@@ -37,6 +37,11 @@ class Town(Setting):
         water = height < 0.1
         self.night = night
         static = Boxes()
+        # A side can only be seen next to something lower.
+        tops = np.where(water, -0.1, height)
+        edge = np.pad(tops, 1, constant_values=-9)
+        beside = (edge[:-2, 1:-1], edge[2:, 1:-1], edge[1:-1, :-2], edge[1:-1, 2:])
+        hidden = np.minimum.reduce(beside) >= tops
         sand, snow, deep = rgb("ecd9a0"), rgb("f4f8ff"), mix(rgb("3aa6d8"), look.sky_top, 0.35)
         for i in range(SIZE):
             for k in range(SIZE):
@@ -44,7 +49,10 @@ class Town(Setting):
                 place = (i - SIZE / 2, k - SIZE / 2)
                 if water[i, k]:
                     static.add(
-                        (place[0], -0.35, place[1]), (1, 0.5, 1), deep * (1 + 0.05 * rng.random())
+                        (place[0], -0.35, place[1]),
+                        (1, 0.5, 1),
+                        deep * (1 + 0.05 * rng.random()),
+                        flat=bool(hidden[i, k]),
                     )
                     continue
                 if self.details.snow or h > 3.4:
@@ -53,7 +61,12 @@ class Town(Setting):
                     top = sand
                 else:
                     top = mix(look.ground, look.ground2, float(rng.random()) * 0.6 + 0.1 * h)
-                static.add((place[0], h / 2 - 0.25, place[1]), (1, h + 0.5, 1), top)
+                static.add(
+                    (place[0], h / 2 - 0.25, place[1]),
+                    (1, h + 0.5, 1),
+                    top,
+                    flat=bool(hidden[i, k]),
+                )
         taken: list[tuple[float, float]] = []
 
         def free(limit: float, reach: float) -> tuple[float, float, float] | None:
@@ -89,7 +102,7 @@ class Town(Setting):
         self.walkers = []
         for _ in range(4):
             if spot := free(9, 1.2):
-                self.walkers.append((outfit(self.cast), spot, rng.random() * 6))
+                self.walkers.append((self.cast.next(), spot, rng.random() * 6))
         self.clouds = [(cloud(rng), rng.random(3), 0.7 + rng.random() * 0.6) for _ in range(5)]
         self.start = rng.random() * 6.28
         self.way = float(rng.choice((-1, 1)))
@@ -100,7 +113,7 @@ class Town(Setting):
         part = t / max(self.duration_s, 6)
         far = 21 - 5 * part
         eye = (np.cos(angle) * far, 12.5 - 2.5 * part, np.sin(angle) * far)
-        camera = Camera.towards(eye, (0, 1.4, 0), 0.95)
+        camera = self.camera(eye, (0, 1.4, 0), 0.95)
         sky(canvas, look, max(200.0, camera.horizon + 260))
         moving = Boxes()
         for who, (x, y, z), phase in self.walkers:

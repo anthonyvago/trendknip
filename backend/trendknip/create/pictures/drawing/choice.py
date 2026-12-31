@@ -101,18 +101,21 @@ def mood_of(wish: Wish) -> str:
     best = max(scores, key=lambda mood: scores[mood])
     if scores[best]:
         return best
+    if wish.look:
+        return wish.look.mood
     moods = list(_FEELINGS)
     return moods[number_of("mood", wish.seed) % len(moods)]
 
 
 def details_of(wish: Wish, thing: str | None = None) -> Details:
     seen, said = _words(wish.text), _words(wish.spoken)
+    weather = wish.look.weather if wish.look else "clear"
     return Details(
         people=3 if _count(seen, _MANY) else 2 if _count(seen, _TWO) else 1,
         thing=thing or thing_of(seen, said),
         night=bool(_count(seen, _NIGHT)),
-        rain=bool(_count(seen, _RAIN)),
-        snow=bool(_count(seen, _SNOW)),
+        rain=bool(_count(seen, _RAIN)) or weather == "rain",
+        snow=bool(_count(seen, _SNOW)) or weather == "snow",
         sad=mood_of(wish) == "sad",
     )
 
@@ -126,9 +129,14 @@ def thing_of(seen: Sequence[str], said: Sequence[str]) -> str:
 def ranked(wish: Wish) -> list[str]:
     """Everything the app can draw, the best for this scene first."""
     seen, said = _words(wish.text), _words(wish.spoken)
-    scores = {name: 3 * _count(seen, s) + _count(said, s) for name, s in _PLACES.items()}
+    scores: dict[str, float] = {
+        name: 3 * _count(seen, s) + _count(said, s) for name, s in _PLACES.items()
+    }
     things = _THINGS[thing_of(seen, said)]
     scores["thing"] = 3 * _count(seen, things) + _count(said, things)
+    # What the scene shows goes first, then the places of the look, then the mood.
+    for rank, place in enumerate(wish.look.places if wish.look else ()):
+        scores[place] += 2 - 0.2 * rank
     fitting = _BY_MOOD[mood_of(wish)]
     rng = np.random.default_rng(number_of("choice", wish.seed, wish.scene))
     luck = dict(zip(scores, rng.random(len(scores)).tolist(), strict=True))

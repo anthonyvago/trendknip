@@ -2,19 +2,25 @@
 
 from __future__ import annotations
 
+import itertools
 import subprocess
 import sys
 from dataclasses import asdict, replace
 from pathlib import Path
+from typing import get_args
 
 import numpy as np
 import pytest
+import skia
 
+from trendknip.create.look import Camera, Character, Face, Head, Look, Palette
 from trendknip.create.model import Picture
+from trendknip.create.pictures import drawn
 from trendknip.create.pictures.base import Fetch, PictureError, Wish
 from trendknip.create.pictures.drawing.choice import NAMES, mood_of
 from trendknip.create.pictures.drawing.details import Details
 from trendknip.create.pictures.drawing.painter import Page, make_setting
+from trendknip.create.pictures.drawing.portrait import portrait
 from trendknip.create.pictures.drawing.settings import SETTINGS
 from trendknip.create.pictures.drawn import Drawn
 from trendknip.pipeline import ffmpeg
@@ -146,6 +152,77 @@ def test_an_unknown_name(tmp_path: Path) -> None:
 
     with pytest.raises(PictureError):
         Drawn().fetch(unknown, WISH, Fetch(tmp_path, "scene"))
+
+
+LOOK = Look(
+    palette=Palette(
+        sky="#2b1055", horizon="#ff7eb3", ground="#3d2c8d", light="#ffd580", accents=["#00f5d4"]
+    ),
+    light="night",
+    mood="tense",
+    places=["sea", "town"],
+    camera=Camera(height="high", distance="far", pace=1.5),
+)
+
+
+def test_a_look_decides_what_the_story_leaves_open() -> None:
+    plain = replace(WISH, text="", spoken="", look=LOOK)
+    first = Drawn().find(plain, [])
+    second = Drawn().find(replace(plain, scene=1), [first] if first else [])
+    asked = Drawn().find(replace(plain, text="a computer in a bedroom"), [])
+
+    assert [p.ref for p in (first, second, asked) if p] == ["sea#0", "town#0", "room#0"]
+    assert mood_of(plain) == "tense"
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_every_setting_takes_a_look_and_characters(name: str) -> None:
+    who = Character(head="curly", face="glasses", jacket="#ff0000").model_dump()
+    request = {"setting": name, "variant": "0", "mood": "tense", "duration_s": 4.0, "seed": 7}
+    request |= {"scene": 0, "details": asdict(Details()), "look": LOOK.model_dump(), "cast": [who]}
+
+    chosen = Page().paint(make_setting(request), 1.0)
+
+    assert chosen[..., :3].std() > 10
+    assert difference(chosen, picture(name, mood="tense")) > 3
+
+
+@pytest.mark.parametrize("head", get_args(Head))
+def test_portrait(head: Head) -> None:
+    png = portrait(Character(head=head, jacket="#00ff00"))
+
+    image = skia.Image.MakeFromEncoded(skia.Data.MakeWithCopy(png)).toarray()
+    assert image.shape == (600, 400, 4)
+    assert image[0, 0, 3] == 0, "the background is not clear"
+    assert (image[..., 3] == 255).mean() > 0.1
+    green = (image[..., 1] > 90) & (image[..., 0] < 60) & (image[..., 2] < 60)
+    assert green.mean() > 0.02
+
+
+def test_portraits_differ() -> None:
+    faces = [portrait(Character(face=face)) for face in get_args(Face)]
+    heads = [portrait(Character(head=head)) for head in get_args(Head)]
+
+    assert len(set(faces)) == len(faces)
+    assert len(set(heads)) == len(heads)
+
+
+def test_several_painters_make_one_film(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(drawn, "WORKERS", 3)
+    monkeypatch.setattr(drawn, "LEAST_FRAMES", 5)
+
+    file = Drawn().fetch(
+        Picture(source="drawn", ref="map#0", kind="video"), WISH, Fetch(tmp_path, "scene")
+    )
+
+    frames = [
+        f for _, f in ffmpeg.read_frames(file, start_s=0, end_s=2, fps=30, width=54, height=96)
+    ]
+    assert len(frames) == 31
+    # No picture twice or missing where the parts meet.
+    steps = [difference(a, b) for a, b in itertools.pairwise(frames)]
+    assert max(steps) < 6 * (sum(steps) / len(steps))
+    assert [f.name for f in tmp_path.iterdir()] == ["scene.mp4"]
 
 
 def test_the_server_does_not_load_the_drawing_library() -> None:

@@ -8,7 +8,7 @@ import numpy as np
 import skia
 
 from ..base import Setting
-from ..figures import WHITE, outfit, person
+from ..figures import WHITE, person
 from ..look import HEIGHT, WIDTH, colour, mix, rgb
 from ..world import Boxes, Camera, Light, draw, shine_at, turn
 
@@ -98,7 +98,7 @@ class Room(Setting):
         self.behind = (floor_and_walls.frozen(), rug.frozen())
         self.static = b.frozen()
         self.back = accents[3 % len(accents)] * 0.8
-        self.who = outfit(self.cast)
+        self.who = self.cast.next()
         self.side = float(rng.choice((-1, 1)))
         self.game = [look.accents[int(i)] for i in rng.integers(0, len(look.accents), 40)]
         self.bumps = rng.random(40)
@@ -187,7 +187,7 @@ class Corridor(Setting):
             b.add((0, 3.37, z + 1.5), (0.95, 0.08, 0.3), rgb("ffeecb"), shine=1)
             self.lamps.append((z + 1.5, float(rng.random())))
         self.static = b.frozen()
-        self.who = outfit(self.cast)
+        self.who = self.cast.next()
         self.speed = 1.05
 
     def draw(self, canvas: Any, t: float) -> None:
