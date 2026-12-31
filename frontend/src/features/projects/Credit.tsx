@@ -65,6 +65,7 @@ function CreditForm({
   const [text, setText] = useState(rights.attribution)
   const save = useMutation({
     mutationFn: async () => {
+      if (rights.basis === 'made') return
       await saveRights(sourceId, { basis: rights.basis, attribution: text.trim() })
       await refresh()
     },
