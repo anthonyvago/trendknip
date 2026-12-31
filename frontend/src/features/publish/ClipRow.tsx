@@ -1,13 +1,13 @@
 import { Link } from 'react-router-dom'
 
 import { reveal } from '../../api/bridge'
-import { mediaUrl } from '../../api/client'
 import { isRendering, useExportClip, useExportTasks } from '../../api/clips'
 import type { ApprovedClip } from '../../api/publish'
 import { formatDuration } from '../../app/format'
 import { Button } from '../../components/ui'
 import { useI18n } from '../../i18n'
 import { useReloadAfterExport } from '../editor/useEditor'
+import { Thumbnail } from '../projects/Thumbnail'
 import { usePublishErrorText } from './parts'
 
 /** Save the clip as a file, or find the file that is already there. For the grid of a row. */
@@ -86,9 +86,7 @@ export function ClipRow({
   const details = (
     <>
       <span className="grid h-12 w-20 shrink-0 place-items-center overflow-hidden rounded-tk bg-bg">
-        {clip.thumbnail_url && (
-          <img src={mediaUrl(clip.thumbnail_url)} alt="" className="size-full object-cover" />
-        )}
+        <Thumbnail path={clip.thumbnail_url} />
       </span>
       <span className="min-w-0">
         <span className="line-clamp-2 text-sm font-medium break-words">{clip.title}</span>

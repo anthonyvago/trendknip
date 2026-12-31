@@ -851,3 +851,16 @@ test('keeps figures from YouTube Studio, and compares only when there are enough
   await expect(viewed(1)).toHaveValue('61,5')
   await expect(viewed(20)).toHaveValue('80')
 })
+
+test('shows no broken picture when the picture of a video is gone', async ({ page }) => {
+  await page.route(/\/media\/thumbnail/, (route) => route.fulfill({ status: 404 }))
+  await page.route('**/api/jobs', async (route) => {
+    const jobs = (await (await route.fetch()).json()) as object[]
+    await route.fulfill({ json: jobs.map((job) => ({ ...job, thumbnail_url: '/media/thumbnail/gone' })) })
+  })
+  const asked = page.waitForResponse(/\/media\/thumbnail/)
+  await open(page, 'publish-bench')
+  await asked
+  await expect(page.getByRole('checkbox', { name: /goede werkbank/ })).toBeVisible()
+  await expect(page.getByRole('main').locator('img')).toHaveCount(0)
+})
