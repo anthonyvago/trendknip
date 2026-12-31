@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import ipaddress
 import re
 import shutil
 from dataclasses import dataclass
@@ -15,12 +14,14 @@ from .db.links_store import Link
 from .db.models import new_id
 from .errors import JobError
 from .importers.ytdlp_engine import WorkerError, looking_up, run_worker
+from .importers.ytdlp_worker import is_public
 from .pipeline.captions import clean_text
 from .updates import ytdlp as versions
 
 MAX_URL = 2000
 MAX_TEXT = 300
-TIMEOUT_S = 90
+#: How long a lookup waits for an earlier one that was just cancelled.
+WAIT_S = 2
 
 VIDEO_ID = re.compile(r"[A-Za-z0-9_-]{11}")
 _YOUTUBE_HOSTS = {"youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com"}
@@ -76,7 +77,7 @@ def site_name(address: Address | Link) -> str:
 
 def _may_be_public(host: str) -> bool:
     try:
-        return ipaddress.ip_address(host.strip("[]")).is_global
+        return is_public(host.strip("[]"))
     except ValueError:
         name, _, ending = host.rpartition(".")
         # An ending in digits is an IP address in some old notation.
@@ -123,21 +124,29 @@ async def check(text: str) -> Link:
     return await asyncio.to_thread(links_store.save, link)
 
 
+async def _claim() -> None:
+    for _ in range(WAIT_S * 10):
+        if looking_up.acquire(blocking=False):
+            return
+        if versions.is_working():
+            raise LinkError("busy", "yt-dlp is being updated.")
+        await asyncio.sleep(0.1)
+    raise LinkError("link_busy", "Another link is being looked up.")
+
+
 async def _ask(address: Address) -> Link:
-    if not looking_up.acquire(blocking=False):
-        raise LinkError("busy", "Another link is being looked up, or yt-dlp is being updated.")
+    await _claim()
     folder = paths.job_work_dir(new_id())  # after a crash, the clean-up of jobs finds it
     try:
         folder.mkdir(parents=True)
-        async with asyncio.timeout(TIMEOUT_S):
-            answer = await run_worker(
-                "look_up",
-                folder,
-                library=await asyncio.to_thread(versions.library),
-                url=address.url,
-                website=address.video_id is None,
-                video_id=address.video_id,
-            )
+        answer = await run_worker(
+            "look_up",
+            folder,
+            library=await asyncio.to_thread(versions.library),
+            url=address.url,
+            website=address.video_id is None,
+            video_id=address.video_id,
+        )
     except WorkerError as exc:
         raise LinkError(exc.code, "yt-dlp could not look up this link.") from None
     except TimeoutError:
@@ -152,7 +161,7 @@ async def _ask(address: Address) -> Link:
         channel=_text(answer.get("channel")),
         duration_s=_number(answer.get("duration_s")),
         estimated_bytes=int(_number(answer.get("estimated_bytes")) or 0) or None,
-        license=licence_name(answer.get("license")),
+        license=answer.get("license"),
     )
 
 
@@ -172,22 +181,3 @@ def _text(value: object) -> str | None:
 def _number(value: object) -> float | None:
     usable = isinstance(value, int | float) and 0 < value < 1e15
     return float(value) if usable else None  # type: ignore[arg-type]
-
-
-def licence_name(text: object) -> str | None:
-    """The name for the credit, when this licence allows clips to be made and sold.
-
-    Websites write it in many ways: a sentence, an address, or only "by-sa". What is
-    not certain counts as no licence, and then the user needs permission.
-    """
-    if not isinstance(text, str):
-        return None
-    words = re.sub(r"[-_/.]+", " ", text.lower())
-    if re.search(r"\b(?:nc|nd)\b|non ?commercial|no ?deriv", words):
-        return None
-    if re.search(r"\bcc ?0\b|\bcc zero\b|publicdomain zero", words):
-        return "CC0"
-    named = re.search(r"creative ?commons|\bcc by\b|^by(?: sa)?(?: \d.*)?$", words)
-    if not named or not re.search(r"\bby\b|attribution", words):
-        return None
-    return "CC BY-SA" if re.search(r"\bsa\b|share ?alike", words) else "CC BY"

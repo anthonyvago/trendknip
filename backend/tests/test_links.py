@@ -5,11 +5,13 @@ The real yt-dlp only meets servers on this computer. Nothing here uses the inter
 
 from __future__ import annotations
 
+import contextlib
 import http.server
 import json
 import subprocess
 import sys
 import threading
+import time
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -17,10 +19,11 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 from helpers import add_feed_video, enable_youtube_import, make_client
-from media_files import make_video, run_ffmpeg
+from media_files import make_audio, make_video, run_ffmpeg
 
 from trendknip import app as app_module
 from trendknip import links, paths, rights
+from trendknip.api import links as links_api
 from trendknip.db import connection, feed_store, links_store, rights_store, store
 from trendknip.db.links_store import Link
 from trendknip.db.models import Job, Source, new_id
@@ -111,24 +114,56 @@ class TestAddress:
     [
         ("Creative Commons Attribution license (reuse allowed)", "CC BY"),
         ("https://creativecommons.org/licenses/by/4.0/", "CC BY"),
-        ("Creative Commons Attribution-ShareAlike 3.0", "CC BY-SA"),
-        ("by-sa", "CC BY-SA"),
+        ("http://creativecommons.org/licenses/by/3.0/nl/", "CC BY"),
+        ("https://creativecommons.org/licenses/by/4.0/deed.en", "CC BY"),
+        ("Creative Commons Attribution 4.0 International", "CC BY"),
+        ("Creative Commons Attribution 3.0", "CC BY"),
+        ("CC BY 4.0", "CC BY"),
         ("by", "CC BY"),
+        ("Creative Commons Attribution-ShareAlike 3.0", "CC BY-SA"),
+        ("Creative Commons Attribution-Share Alike 4.0", "CC BY-SA"),
+        ("https://creativecommons.org/licenses/by-sa/4.0/", "CC BY-SA"),
+        ("CC-BY-SA 4.0", "CC BY-SA"),
+        ("by-sa", "CC BY-SA"),
         ("https://creativecommons.org/publicdomain/zero/1.0/", "CC0"),
-        ("by-nc", None),
-        ("by-nd", None),
-        ("CC BY-NC-SA 4.0", None),
+        ("CC0", "CC0"),
+        ("CC0 1.0 Universal", "CC0"),
+        # Not for clips that can earn money, in every way we met.
+        *((text, None) for text in ("by-nc", "by-nd", "CC BY-NC-SA 4.0", "CC BY-NC 4.0 NL")),
         ("Creative Commons Attribution-NonCommercial", None),
-        ("Creative Commons Attribution-NoDerivatives", None),
+        ("Creative Commons Attribution - Non-Commercial 4.0", None),
+        ("Creative Commons Attribution, not for commercial use", None),
+        ("Creative Commons Attribution, no derivative works", None),
+        ("https://creativecommons.org/licenses/by-nc-nd/4.0/", None),
+        ("https://creativecommons.org.evil.example/licenses/by/4.0/", None),
+        ("Not licensed under Creative Commons Attribution", None),
+        ("CC BY 4.0, except for the music", None),
+        ("CC BY or CC BY-NC", None),
         ("Standard YouTube License", None),
         ("Written by me", None),
         ("Creative Commons", None),
+        ("", None),
         (None, None),
         (5, None),
     ],
 )
 def test_licence(text: object, name: str | None) -> None:
-    assert links.licence_name(text) == name
+    assert ytdlp_worker.licence_name(text) == name
+
+
+@pytest.mark.parametrize(
+    ("info", "maker"),
+    [
+        ({"uploader": "someone@example.com", "creator": "Jane Film"}, "Jane Film"),
+        ({"uploader": "Uploader", "creators": ["Jane Film", "John"]}, "Jane Film"),
+        ({"uploader": "Uploader", "artist": "Jane Film"}, "Jane Film"),
+        ({"uploader": "someone@example.com"}, None),
+        ({"uploader": "Uploader", "channel": "Channel"}, "Channel"),
+        ({"uploader": " ", "creator": 5}, None),
+    ],
+)
+def test_maker(info: dict[str, object], maker: str | None) -> None:
+    assert ytdlp_worker.maker_of(info, {"website": True}) == maker
 
 
 # --------------------------------------------------------------------------
@@ -181,6 +216,7 @@ class TestCheck:
             "estimated_bytes": 330_000_000,
             "thumbnail": None,
             "license": None,
+            "credit": None,
             "is_youtube": False,
             "project_job_id": None,
         }
@@ -202,7 +238,7 @@ class TestCheck:
         answer = check(client, f"https://youtu.be/{VIDEO}").json()
 
         assert calls.read_text() == ""
-        assert (answer["title"], answer["license"]) == ("From the feed", "creativeCommon")
+        assert (answer["title"], answer["license"]) == ("From the feed", "CC BY")
         assert answer["estimated_bytes"] == 300_000_000
 
     @pytest.mark.parametrize(
@@ -212,6 +248,8 @@ class TestCheck:
             (f"{SITE}/refused", 422, "site_refused"),
             (f"{SITE}/unsupported", 422, "link_not_supported"),
             (f"{SITE}/gone", 422, "video_unavailable"),
+            (f"{SITE}/silent", 422, "no_audio"),
+            (f"{SITE}/unreachable", 503, "site_unreachable"),
             ("https://videos.example.com/list/1", 422, "link_is_playlist"),
             ("https://youtu.be/bot-check-1", 422, "youtube_refused"),
             ("https://youtu.be/private-001", 422, "video_private"),
@@ -236,12 +274,53 @@ class TestCheck:
         assert (response.status_code, code(response)) == (409, "module_off")
         assert calls.read_text() == ""
 
-    def test_one_at_a_time_and_not_during_an_update(self, client: TestClient) -> None:
+    def test_unknown_length_and_size(self, client: TestClient) -> None:
+        link = check(client, f"{SITE}/unknown-size").json()
+        source = choose(client, link["link_id"]).json()
+        estimate = client.get(f"/api/sources/{source['id']}/import-estimate").json()
+
+        for answer in (link, estimate):
+            assert (answer["duration_s"], answer["estimated_bytes"]) == (None, None)
+        assert estimate["needs_confirmation"] is False
+
+    def test_long_and_strange_texts(self, client: TestClient) -> None:
+        link = check(client, f"{SITE}/long-title").json()
+
+        assert len(link["title"]) == links.MAX_TEXT
+        assert links._text("a\u202egnp.exe\u2066 b") == "a gnp.exe b"
+
+    async def test_cancelling_stops_the_lookup(self, client: TestClient) -> None:
+        class Browser:
+            def __init__(self, gone: bool) -> None:
+                self.gone = gone
+
+            async def is_disconnected(self) -> bool:
+                return self.gone
+
+        async def look_up(page: str, *, gone: bool):
+            return await links_api.check_link(links_api.LinkIn(url=f"{SITE}/{page}"), Browser(gone))
+
+        begin = time.monotonic()
+        cancelled = await look_up("slow", gone=True)
+        again = await look_up("interview", gone=False)
+
+        assert cancelled.status_code == 499
+        assert again.title == "Interview about old clocks"
+        assert time.monotonic() - begin < 8
+        assert not ytdlp_engine.looking_up.locked()
+
+    def test_one_at_a_time_and_not_during_an_update(
+        self, client: TestClient, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         with ytdlp_engine.looking_up:
             busy = check(client, f"{SITE}/interview")
             update = client.post("/api/updates/ytdlp", json={"action": "update"})
 
-        assert (busy.status_code, code(busy)) == (409, "busy")
+            monkeypatch.setattr(ytdlp, "is_working", lambda: True)
+            updating = check(client, f"{SITE}/interview")
+
+        assert (busy.status_code, code(busy)) == (409, "link_busy")
+        assert (updating.status_code, code(updating)) == (409, "busy")
         assert (update.status_code, code(update)) == (409, "busy")
         assert not ytdlp_engine.in_use.locked()
 
@@ -294,10 +373,11 @@ class TestChoice:
 
     def test_creative_commons_of_a_website(self, client: TestClient) -> None:
         link = check(client, f"{SITE}/free").json()
-        assert link["license"] == "creativeCommon"
+        assert link["license"] == "CC BY-SA"
 
         source = choose(client, link["link_id"], "creative_commons").json()
 
+        assert source["rights"]["attribution"] == link["credit"]
         assert source["rights"]["attribution"] == (
             f'"Interview about old clocks" | Example Studio | {SITE}/free | CC BY-SA'
         )
@@ -403,6 +483,7 @@ class TestKeeping:
             for address in ("169.254.169.254", "100.64.0.1", "0.0.0.0", "224.0.0.1")
         ),
         *((address, False) for address in ("::1", "::", "fe80::1%eth0", "fd00::1", "ff02::1")),
+        *((address, False) for address in ("fec0::1", "::127.0.0.1", "::ffff:0:127.0.0.1")),
         # The same IPv4 addresses inside IPv6.
         *((address, False) for address in ("::ffff:127.0.0.1", "64:ff9b::a00:1", "2002:7f00:1::")),
         ("::ffff:8.8.8.8", True),
@@ -460,11 +541,33 @@ class Website(http.server.SimpleHTTPRequestHandler):
             "/inside": f'<video src="{inside}/clip.mp4"></video>',
             "/youtube": '<iframe src="https://www.youtube.com/embed/good-video1"></iframe>',
             "/text": "<p>Only words</p>",
+            "/titled": f'<h1>x</h1><video src="/clip.mp4"></video>{"<p>word</p>" * 10}',
+            "/formats": '<video><source src="/large.ogv"><source src="/clip.mp4"></video>',
+            "/huge-page": "<p>word</p>" * 3_000_000,
         }
         if self.path == "/redirect":
             self.send_response(302)
             self.send_header("Location", f"{inside}/clip.mp4")
             self.end_headers()
+        elif self.path == "/moved":
+            self.send_response(302)
+            self.send_header("Location", "/clip.mp4")
+            self.end_headers()
+        elif self.path == "/slow":
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.end_headers()
+            for _ in range(100):
+                self.wfile.write(b"<p>")
+                self.wfile.flush()
+                time.sleep(0.2)
+        elif self.path == "/endless.mp4":
+            self.send_response(200)
+            self.send_header("Content-Type", "video/mp4")
+            self.end_headers()
+            with contextlib.suppress(OSError):
+                while True:
+                    self.wfile.write(bytes(100_000))
         elif self.path in ("/login", "/busy"):
             self.send_error(401 if self.path == "/login" else 429)
         elif page := pages.get(self.path):
@@ -532,6 +635,95 @@ class TestRealYtDlp:
         assert (result.width, result.height) == (320, 180)
         assert asked <= 3
 
+    @pytest.mark.parametrize(
+        ("name", "codecs"),
+        [
+            ("old.webm", ("libvpx", "libvorbis")),
+            ("old.ogv", ("libtheora", "libvorbis")),
+            ("old.flv", ("flv", "aac")),
+            ("old.avi", ("wmv2", "libmp3lame")),
+        ],
+    )
+    async def test_a_codec_that_does_not_fit_in_mp4(
+        self, name: str, codecs: tuple[str, str]
+    ) -> None:
+        picture, sound = codecs
+        run_ffmpeg(
+            *("-i", str(self.folder / "clip.mp4"), "-c:v", picture, "-c:a", sound),
+            *("-ar", "44100", str(self.folder / name)),
+        )
+
+        result = await self.fetch(f"/{name}")
+
+        assert (result.file_state, result.width) == ("present", 320)
+
+    async def test_mp4_comes_before_an_unknown_kind_of_video(self) -> None:
+        make_video(self.folder / "large.mp4", size="640x360", duration_s=4)
+        run_ffmpeg(
+            *("-i", str(self.folder / "large.mp4"), "-c:v", "libtheora", "-c:a", "libvorbis"),
+            str(self.folder / "large.ogv"),
+        )
+
+        result = await self.fetch("/formats")
+
+        assert Path(result.path).suffix == ".mp4"
+        assert not any(path == "/large.ogv" for _, path in Website.requests)
+
+    async def test_sound_without_picture(self) -> None:
+        make_audio(self.folder / "talk.mp3")
+
+        result = await self.fetch("/talk.mp3")
+
+        assert (result.has_video, result.has_audio) == (False, True)
+
+    async def test_picture_without_sound(self) -> None:
+        run_ffmpeg("-i", str(self.folder / "clip.mp4"), "-an", str(self.folder / "silent.mp4"))
+
+        with pytest.raises(ImportFailed) as error:
+            await self.fetch("/silent.mp4")
+
+        assert error.value.code == "no_audio"
+
+    @pytest.mark.parametrize(("free", "code"), [(10**12, "confirm_large"), (10**8, "disk_full")])
+    async def test_a_size_nobody_tells_is_guarded(
+        self, monkeypatch: pytest.MonkeyPatch, free: int, code: str
+    ) -> None:
+        monkeypatch.setattr(rights, "LARGE_BYTES", 5_000_000)
+        monkeypatch.setenv("TEST_FREE_BYTES", str(free))
+
+        with pytest.raises(ImportFailed) as error:
+            await self.fetch("/endless.mp4")
+
+        assert error.value.code == code
+        if code == "confirm_large":
+            source = rights_store.find_by_url(f"{self.base}/endless.mp4")
+            estimate = rights.estimate_source(source)
+            assert estimate.needs_confirmation
+            assert estimate.estimated_bytes > 5_000_000
+
+    async def test_a_redirect_keeps_the_pasted_address(self) -> None:
+        assert (await self.look_up("/moved")).url == f"{self.base}/moved"
+
+    async def test_the_title_is_that_of_the_page(self) -> None:
+        assert (await self.look_up("/titled")).title == "A page"
+
+    async def test_a_page_that_never_ends(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        with pytest.raises(LinkError) as error:
+            await self.look_up("/huge-page")
+        assert error.value.code == "link_not_supported"
+
+        monkeypatch.setattr(ytdlp_engine, "DETAILS_TIMEOUT_S", 3)
+        begin = time.monotonic()
+        with pytest.raises(ImportFailed):
+            await self.fetch("/slow")
+        assert time.monotonic() - begin < 10
+
+    async def test_a_name_that_does_not_exist(self) -> None:
+        with pytest.raises(LinkError) as error:
+            await links._ask(Address("https://name-that-does-not-exist.invalid/a.mp4"))
+
+        assert error.value.code in ("site_unreachable", "offline")
+
     async def test_a_stream_in_pieces_needs_no_other_program(self) -> None:
         run_ffmpeg(
             *("-i", str(self.folder / "clip.mp4"), "-c", "copy", "-hls_time", "1"),
@@ -597,11 +789,11 @@ class TestRealYtDlp:
 
         assert self.asked_inside() == []
 
-    async def test_no_internet(self, monkeypatch: pytest.MonkeyPatch) -> None:
+    async def test_nobody_answers(self) -> None:
         with pytest.raises(LinkError) as error:
             await links._ask(Address("http://127.0.0.1:9/clip.mp4"))
 
-        assert error.value.code == "offline"
+        assert error.value.code == "site_unreachable"
 
 
 def test_deno_gets_no_network() -> None:
@@ -652,11 +844,21 @@ print(json.dumps(w.website_problem({{"folder": {str(tmp_path)!r}, "ffmpeg_dir": 
             assert problem.startswith(expected)
 
 
-def test_a_job_that_the_website_refuses_later(trendknip_home: Path, calls: Path) -> None:
+@pytest.mark.parametrize(
+    ("page", "basis", "expected"),
+    [
+        ("late-refusal", "own", "site_refused"),
+        ("license-changed", "creative_commons", "license_changed"),
+        ("unknown-size", "own", "confirm_large"),
+    ],
+)
+def test_a_job_that_stops_at_the_download(
+    trendknip_home: Path, calls: Path, page: str, basis: str, expected: str
+) -> None:
     with make_client() as client:
         enable_youtube_import()
-        link = check(client, f"{SITE}/late-refusal").json()
-        source = choose(client, link["link_id"]).json()
+        link = check(client, f"{SITE}/{page}").json()
+        source = choose(client, link["link_id"], basis).json()
         job = client.post("/api/jobs", json={"source_id": source["id"]}).json()
         for _ in range(200):
             job = client.get(f"/api/jobs/{job['id']}").json()
@@ -664,8 +866,13 @@ def test_a_job_that_the_website_refuses_later(trendknip_home: Path, calls: Path)
                 break
             threading.Event().wait(0.05)
 
-    assert job["error_code"] == "site_refused"
-    assert job["source"]["rights"]["basis"] == "own"
+        if expected == "confirm_large":
+            refused = client.post("/api/jobs", json={"source_id": source["id"]})
+            assert code(refused) == "confirm_large"
+            assert refused.json()["detail"]["estimated_bytes"] == 6 * 10**9
+
+    assert job["error_code"] == expected
+    assert job["source"]["rights"]["basis"] == basis
 
 
 def test_job_stage_for_a_link(initialised_db: int) -> None:

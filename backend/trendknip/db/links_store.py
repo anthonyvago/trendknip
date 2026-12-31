@@ -50,6 +50,12 @@ def save(link: Link) -> Link:
     return saved
 
 
+def set_size(url: str, size: int) -> None:
+    """What a download found out, when the website had not told."""
+    with connection() as conn:
+        conn.execute("UPDATE links SET estimated_bytes = ? WHERE url = ?", (size, url))
+
+
 def get(link_id: str) -> Link | None:
     return _one("id", link_id)
 
