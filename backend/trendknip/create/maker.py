@@ -46,6 +46,8 @@ from .voices.base import VoiceError
 
 log = logging.getLogger(__name__)
 
+#: How many prompts back a plot does not come again, as long as there are others.
+RECENT = 20
 POLL_S = 0.3
 #: How many videos may ask one AI service at once, next to the projects.
 ASK_AT_ONCE = 3
@@ -292,8 +294,19 @@ class Maker:
     ) -> None:
         self._step(video, "story")
         provider, need = _writer()
+        earlier = [
+            other.story.plot
+            for made in reversed(creation_store.list_all(RECENT))
+            for other in made.videos
+            if other.story and other.story.plot
+        ]
         order = stories.order_for(
-            creation, video.position, wish=wish or video.wish, stretch=stretch
+            creation,
+            video.position,
+            wish=wish or video.wish,
+            stretch=stretch,
+            before=video.story,
+            used=earlier,
         )
         with self._enter(creation, video, need):
             story = _until(

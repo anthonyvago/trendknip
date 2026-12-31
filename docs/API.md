@@ -507,6 +507,7 @@ interface CreationVideo { id: string; position: number            // from 1
 
 interface Story { title: string; description: string; hashtags: string[]
   hero: string; place: string; ending: string    // what the app compares the videos by; ending is a spoiler
+  to_check: boolean                        // tips, facts, or history: the user has to check it
   scenes: Scene[] }
 interface Scene { id: string; text: string        // what is said, 1..300 characters
   wish: string                             // what the picture should show, in English, 0..300

@@ -137,6 +137,8 @@ const create = {
     'De app heeft het verhaal bedacht. Lees het na, en breng het niet als waar gebeurd.',
   'create.posting.altered.no':
     'YouTube vraagt bij het plaatsen of beeld of geluid echt lijkt, maar is gemaakt of veranderd. Bij deze getekende beelden is het antwoord nee.',
+  'create.posting.check':
+    'Een AI schreef deze feiten en kan het mis hebben. Controleer ze allemaal voordat je plaatst.',
   'create.posting.altered.yes':
     'YouTube vraagt bij het plaatsen of beeld of geluid echt lijkt, maar is gemaakt of veranderd. Hier zit beeld van een AI in, dus kies ja.',
   'create.posting.many':

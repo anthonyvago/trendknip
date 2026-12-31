@@ -1,0 +1,416 @@
+# Plots for the stories, written for TrendKnip. The first line of each says:
+# name | what it fits | tones | the clue
+# and then eight lines: opening, goal, problem, clue, attempt, worse, turn, ending.
+# A short video leaves out the goal and the worse, so the rest has to make sense without.
+# The clue is planted in line four and comes back in line seven or eight. The last line
+# answers the first. {hero}, {friend}, {he}, {his}, and {him} are filled in by the app.
+
+last-level | game | scary mysterious | handle
+Everyone skips the last level, and nobody comes back to say why.
+{hero} had finished every other level and wanted to be the first to finish them all.
+At the entrance the chat went silent, and the exit behind {him} was gone.
+The level was empty, except for one door with a warm handle.
+{hero} walked the whole level twice, and every path led back to that door.
+On the third round {his} own name disappeared from the player list.
+{he} touched the handle and heard a voice say: finally, it is your turn.
+The last player always becomes the door, and now the handle was warm because of {hero}.
+
+server-of-one | game | mysterious sad | bench
+The server said two players online, but {hero} was alone.
+{he} searched every house, because somebody had to be there.
+Whenever {he} turned around, something had just been moved.
+On the same bench there was a fresh flower every day.
+{hero} waited behind a wall to see who put it there.
+At midnight the server announced that it would close for good in one hour.
+An old player sat down on the bench and said: my daughter built this place, so I keep it company.
+{hero} sat down on the bench too, so on its last night there really were two players online.
+
+do-not-jump | game | funny exciting | sign
+There is one sign in this obby that says: do not jump.
+{hero} wanted the record, and jumping there would save a whole minute.
+Everybody who jumped fell all the way back to the start.
+Under the sign, in tiny letters, it said: thank you for reading.
+{hero} stood still in front of the gap, while the others laughed and jumped.
+The clock ran down to the last ten seconds.
+Then the sign tipped over and became a bridge, only for somebody who waited.
+{hero} walked across and won the obby by being the only one who did not jump.
+
+cheater | game | exciting funny | crown
+{hero} cheated once, and won every game after that.
+{he} only wanted to beat {friend}, who was always better.
+After ten wins nobody wanted to play against {him} any more.
+The crown on {his} head grew a little with every win.
+{he} tried to lose on purpose, but the cheat made {him} win again.
+Now the crown was so heavy that {he} could no longer jump.
+{friend} came back and said: give me the crown, then I win, and you can play again.
+{hero} lost for the first time in weeks, and it was the best game {he} ever won.
+
+note-from-me | game | mysterious scary | spelling
+{hero} found a note in the game that was written by {hero}.
+{he} had never been on this server before.
+The note said: do not open the red chest, whatever they promise you.
+The note had the same spelling mistake that {he} always makes.
+{hero} left the chest alone, and three friendly players kept asking why.
+One of them already had the key and offered to share everything.
+{he} saw the same spelling mistake in their chat, and understood that they were copies of {him}.
+So {he} wrote the note again and left it for the next {hero}, because that is the only one who listens.
+
+slowest | game | exciting funny | snail
+The slowest player on the server won the biggest race.
+{hero} had a snail as a pet, and it could not be left behind.
+At the start all the others were gone within a second.
+The snail left a shining trail wherever it went.
+{hero} just kept walking, while the floor behind the fast ones fell away.
+Halfway the lights went out, and nobody could see the track any more.
+Everybody was lost in the dark, except the one who could follow the trail of the snail back.
+{hero} won the race because {he} was the slowest, and had already lit the way.
+
+free-item | game | mysterious exciting | price
+A shop in the game sold one thing for nothing, and nobody dared to take it.
+{hero} had no coins and needed a sword for the tournament.
+The seller only said: you will pay the price later.
+On the box, where the price should be, there was a drawing of two hands.
+{hero} took the sword and won round after round.
+In the final {friend} stood there without any weapon at all.
+{he} looked at the two hands on the price again, and broke the sword in two.
+That was what it cost, to share it, and it was the only thing in the shop worth having.
+
+builder | game | sad happy | window
+Every night somebody finished the house that {hero} could not finish.
+{he} was building it for {his} brother, who was too ill to play.
+{hero} had no idea how to make a roof, and gave up every evening.
+In the morning there was always one new window, on the side of the sun.
+{he} left a sign: who are you, and how can I pay you back?
+Then for three nights nothing happened at all.
+The answer stood on the last window: you once helped me when I was new.
+{hero} did not even remember it, and that is why somebody finished the house.
+
+admin | game | exciting mysterious | broom
+The most powerful player on the server looked like a cleaner.
+{hero} was looking for the admin, because {friend} had been banned by mistake.
+Everybody pointed at players with golden armour, and they all pretended.
+Only the cleaner with the broom said hello to every new player.
+{hero} gave up and helped to sweep the square instead.
+The golden players laughed and threw even more rubbish on the ground.
+The cleaner put the broom down, and with one tap all the golden armour was gone.
+{friend} was back within a second, because the cleaner had been the admin all along.
+
+bot | game | sad happy | question
+{hero} made friends with a player who was not a person.
+{he} had just moved, and knew nobody in the new town.
+{friend} was always online and always asked the same question: how was your day?
+One evening {hero} asked the question back, and there was no answer for a long time.
+{he} thought {he} had broken something, and wrote to the maker of the game.
+The maker wrote that this helper would be switched off on Friday.
+On Friday the helper answered the question at last: my day was good, because you asked.
+Since then {hero} asks every new player that question, so nobody has to be friends with only a machine.
+
+record | game | exciting | footprints
+A record of twelve years was beaten by someone who was not even trying.
+{hero} only wanted to show {his} grandmother how the game works.
+The track was so hard that no player ever saw the second half.
+On the ground were old footprints that did not follow the arrows.
+{hero} followed the footprints, because {his} grandmother said: they knew the way.
+The arrows pointed the other way, and the chat shouted that they were wrong.
+The footprints were a path from the first player, and it was three times shorter.
+The record fell, and the name of the first player turned out to be the one of {his} grandmother.
+
+countdown | game | exciting scary | counter
+Nobody knew what would happen when the counter in the sky reached zero.
+{hero} wanted to get all of {his} friends out before the end.
+All the players ran to the exits and pushed each other away.
+Somebody noticed that the counter went slower whenever a player helped another.
+{hero} stopped running and pulled a stranger out of the crowd.
+There were ten seconds left, and still a thousand people at the gates.
+One by one they started to help, and just before zero the counter stopped.
+It had never counted the time, only how long it takes until people help each other.
+
+lost-pet | game | sad happy | bell
+{hero} deleted {his} oldest pet by accident, and still heard it at night.
+It had been a present from {friend}, who no longer plays.
+Support said that what is deleted never comes back.
+The sound was a small bell, always from the same corner of the map.
+{he} went there every evening and only found an empty field.
+Then an update was announced that would clear that whole corner.
+Under the field was the very first garden of the game, where deleted pets go to play.
+{hero} could not take it home, but {he} left the bell there, so it can always hear {him} coming.
+
+wrong-hero | game | funny happy | umbrella
+The whole server waited for a hero, and got {hero} with an umbrella.
+{he} had clicked on the wrong game and wanted to leave.
+The dragon breathed fire at everybody who came with a sword.
+The dragon was shivering in the rain, and only {hero} with the umbrella saw it.
+{he} opened the umbrella and held it above the dragon.
+The players shouted that {he} had to attack now.
+The rain stopped falling on its fire, and the dragon stopped being angry.
+It had only been cold for a hundred years, and it needed no hero but an umbrella.
+
+rich | game | funny mysterious | jar
+The richest player on the server owned nothing.
+{hero} wanted to know the trick, because {he} saved every coin.
+However much {he} collected, somebody always had more.
+Next to the richest player stood an empty jar with names on it.
+{hero} offered a hundred coins to hear the secret.
+The coins went into the jar and were gone the next moment.
+Every name on the jar was somebody who had once been given something.
+All of them would help within a second, and that is why somebody with nothing was the richest.
+
+secret-room | game | mysterious happy | drawing
+Behind the first wall of the game there is a room that nobody was meant to find.
+{hero} found it because {he} ran into the wall for fun.
+There was no treasure in it, and no way out either.
+On the wall hung a drawing of a child, with today's date.
+{he} knocked everywhere, until {he} looked at the drawing better.
+The lamp went out, and only the drawing was still to be seen.
+The child in the drawing held a brush, so {hero} drew a door next to it.
+The door opened, and the maker had written on it: this room was meant for whoever plays like a child.
+
+borrowed-name | game | scary mysterious | laugh
+Somebody was playing with the name of {hero}, and was much nicer.
+Friends thanked {him} for help that {he} had never given.
+Whenever {he} came online, the other one had just left.
+Everybody said that the other {hero} had the same strange laugh.
+{he} set a trap and stayed up the whole night.
+In the morning there were forty new friends, and none of them knew the real one.
+It was {his} little sister, and only she can copy that laugh.
+She said: you never had time to be nice, so I did it with your name.
+
+two-buttons | game | funny exciting | cable
+Two buttons, one door, and whoever is right may stay.
+{hero} and {friend} were the last ones of a hundred players.
+Everybody before them had pressed one, and everybody was gone.
+{hero} saw that both buttons were on the same cable.
+{friend} wanted the left one, and {he} wanted the right one.
+The floor started to disappear, and they were still arguing.
+{he} followed the cable with {his} eyes and said: we press them together.
+The door opened for both, because nobody of the hundred had tried not to win alone.
+
+night-shift | game work | scary funny | radio
+On {his} first night as a guard, {hero} got one rule: never answer the radio.
+{he} only had to stay awake until six.
+At three o'clock the radio said {his} name.
+The radio always crackled just before a light in the hall went out.
+{hero} hid it under a pillow, but it kept on talking.
+Now the last lamp went out, and steps came closer.
+{he} answered after all, and the radio said: at last, I have been trying to tell you that your shift ended at two.
+The rule was there because the last guard kept everybody talking until the morning.
+
+bridge | any | sad happy | plank
+The old bridge only holds people who are not alone.
+{hero} had to be on the other side before dark.
+Every time {he} took a step, the first plank broke.
+In that plank were two names, cut out with a knife.
+{he} tried it running, and fell into the water.
+On the other side somebody else was standing who could not cross either.
+They each stepped on the plank with their own foot, and it held.
+It was a bridge that two brothers had built after a fight, so that nobody would cross it alone.
+
+lighthouse | any | mysterious sad | lamp
+The lighthouse has been closed for years, and still its lamp goes on every Tuesday.
+{hero} wanted to know who climbs up there.
+The door was locked, and there was dust on every step.
+Next to the lamp stood a cup of tea, still warm.
+{he} hid on the stairs and waited for Tuesday.
+There was a storm, and nobody could possibly get there.
+The lamp went on by itself, and far away a small boat turned around in time.
+The tea was for whoever comes to look, because the lamp was switched on by the people in the boats.
+
+wrong-bus | any | funny happy | driver
+{hero} got on the wrong bus, and everybody on it knew {his} name.
+{he} was on the way to a test that {he} could not fail.
+The bus did not stop, whatever button {he} pressed.
+The driver wore two different shoes, just like {hero} that morning.
+{he} walked to the front to complain.
+Outside, the streets looked older and older.
+The driver turned around and was {hero}, fifty years later, and said: that test was not important, this trip was.
+{he} got off with one wrong shoe, and since then {he} waves at everybody on a wrong bus.
+
+last-letter | any | sad mysterious | stamp
+The postman brought a letter that was sent before {hero} was born.
+{his} own address was on it, in shaky writing.
+Nobody in the street knew the sender.
+The stamp was upside down, just like on all the cards in {his} grandfather's drawer.
+{he} took the letter to the old post office, but that had been a bakery for years.
+The baker said: we burn everything that is not collected today.
+{he} turned the stamp the right way up, and behind it was written: for the one who is as curious as I am.
+It was from {his} grandfather, who knew that somebody would come one day who opens letters from the wrong side.
+
+rule-of-shop | any | mysterious funny | bell
+In this shop you may touch everything except the bell.
+{hero} only came in because it rained.
+The owner went to the back and stayed away for an hour.
+Above the bell hung a photo of a boy who was reaching for it.
+{he} counted to a hundred, looked at the bell, and rang it.
+All the lights went on and the door fell shut.
+The owner came out laughing, took off his apron, and hung it around {hero}.
+Whoever rings the bell gets the shop, and the boy in the photo had been waiting for fifty years for somebody who cannot leave things alone.
+
+quiet-kid | school any | happy sad | list
+The quietest child in the class knew something about everybody.
+{hero} thought {friend} was writing down secrets.
+One day the notebook was lying open on the table.
+It was a list, with a tick behind every name but one.
+{hero} read it out loud to make the others laugh.
+Nobody laughed, because it said what each of them was good at.
+The one name without a tick was that of {friend}.
+{hero} took the pen, and by the end of the day the whole class had filled in the list for the quietest child.
+
+bet | any | funny exciting | coin
+{hero} made a bet that {he} could be silent for one whole day.
+{friend} put one coin on the table and smiled.
+From that moment on everybody asked {him} questions.
+The coin had the same side on both sides, but {hero} saw that too late.
+{he} wrote everything on paper until the paper was finished.
+Then a teacher gave {him} the chance to win a trip by saying one word.
+{hero} said nothing, and {friend} shouted: you win, just talk to me again.
+The coin was never the prize, because a day without talking was only hard for the one who made the bet with {him}.
+
+clock | any | mysterious sad | minute
+The clock in the station is one minute slow, and nobody may fix it.
+{hero} was new, and wanted to do everything right.
+{his} boss said: touch anything you like, but not that clock.
+Every evening an old woman arrived exactly one minute late.
+{he} repaired the clock secretly, after closing time.
+The next evening the train left on time, and the woman stood on an empty platform.
+{he} understood it then, put the clock back, and the train waited.
+For forty years a whole station had been one minute slow, so that one person would never miss her train home.
+
+painting | any | mysterious scary | bird
+Every visitor sees something else in this painting, and {hero} saw nothing.
+{he} was the new guard and had to describe it for the museum.
+The frame was full, but for {him} it stayed white.
+In the corner was a small bird that nobody else had ever mentioned.
+{he} looked at it every day, and it turned its head a little further.
+One morning the bird was gone, and the window was open.
+{he} went outside, and the bird sat on {his} own bike.
+The painting shows people what they miss, and what {hero} missed was going outside.
+
+second-chance | any | sad exciting | pocket
+{hero} could do one day over again, and chose the most boring one.
+{he} could also have picked the day of the big prize.
+Everybody thought it was a mistake.
+In {his} pocket was still the shopping list of that day.
+{he} went to the shop, bought bread, and walked home as slowly as {he} could.
+The day had only one hour left.
+At home {his} grandfather asked, just like then: do you have a minute?
+The first time {hero} had said no, and now {he} put the list in {his} pocket and sat down.
+
+dog | any | sad happy | shoe
+The dog of the neighbours brings home one shoe every day, and never two.
+{hero} lost {his} left one and followed the dog.
+It ran through the whole town and did not look back.
+All the shoes had the same thing: a hole in the sole.
+{he} saw the dog put {his} shoe down in front of an old shoemaker's shop.
+The shop was empty, and in the window it said: closed, no more customers.
+The dog had belonged to the shoemaker, and it brought him work.
+The next day the whole street stood there with one shoe, and the shop is open again.
+
+elevator | any | scary mysterious | ninth
+The building has eight floors, but the lift has a button for the ninth.
+{hero} pressed it because {friend} did not dare.
+The lift went up, and then it kept going for far too long.
+Under the ninth button somebody had scratched: say thank you.
+The doors opened on a corridor that looked exactly like {his} own, only very clean.
+Behind {him} the lift was already closing.
+An old man with a mop looked up, and {hero} remembered the button and said: thank you for all of this.
+He smiled, and said that in thirty years {he} was the first who came to the ninth floor to say it.
+
+recipe | food any | funny happy | page
+The best soup in the city has one ingredient that the cook will not talk about.
+{hero} worked in the kitchen and wanted to know it.
+{he} wrote everything down, and at home it tasted of nothing.
+In the cookbook one page was stuck together.
+{he} held the page above the steam until it came loose.
+The cook stood behind {him} all that time.
+On the page was written: make it for somebody, not for everybody.
+{he} made it once more for {friend}, who asked what that one ingredient was.
+
+map | any | exciting mysterious | fold
+{hero} bought a treasure map for one coin, and the cross was on {his} own house.
+{he} dug up the garden, the shed, and half of the kitchen.
+After three days there was only mud.
+The map had one fold that did not fit the others.
+{he} wanted to throw it away and folded it wrong by accident.
+Now the cross was suddenly on the house next door.
+There lived an old man who had sold the map, and he said: my doorbell is broken, so I make my visitors this way.
+The treasure was on both sides of the fold, two neighbours who had never said hello.
+
+tomorrow-paper | any | scary exciting | mistake
+The newspaper of tomorrow was lying on the mat, with {hero} on the front page.
+It said that {he} would save somebody at the station at four.
+{he} cannot swim, cannot fight, and is afraid of trains.
+There was one mistake in it: the photo showed {him} with a red umbrella, and {he} has none.
+{he} decided to stay at home, so nothing could happen.
+At half past three it began to rain, and {friend} rang the bell with a present.
+It was a red umbrella, and the mistake was no mistake any more.
+At four {he} held it above a lost child on the platform, and that is all it takes to be on the front page.
+
+tips | tips | calm exciting | first
+Almost everybody does the first thing wrong, and that is why the rest does not work.
+Say who this is for and what they want to reach.
+Name the mistake that most people make, and what it costs them.
+Name the small sign by which you notice that you do it too.
+Give the first step, so small that somebody can do it today.
+Give the second step, and what often goes wrong with it.
+Say why this works, in one sentence without difficult words.
+Go back to the first thing: do only that today, and you are ahead of almost everybody.
+
+facts | facts | exciting mysterious | number
+Start with the fact that nobody believes, in one short sentence.
+Say why people think it is different.
+Give the reason that everybody expects, and say that it is not the one.
+Give one number that is easy to picture, with something to compare it with.
+Say what really happens, step by step.
+Add the detail that makes it even stranger.
+Bring the number back, now that the viewer understands it.
+End with the first fact again, which now makes sense.
+
+history | history | exciting sad | detail
+Start in the middle of the event, with one person who does something.
+Say where and when this is, in half a sentence.
+Say what everybody expected to happen.
+Name one small detail that seems unimportant.
+Tell what went differently than planned.
+Tell what was at stake for the people there.
+Show how that small detail decided it.
+End with what we still notice of it today.
+
+how-it-works | facts | calm mysterious | part
+Everybody uses this every day, and hardly anybody knows what happens inside.
+Say what it has to do, in simple words.
+Say why that is more difficult than it looks.
+Name the one part that everything depends on.
+Tell what happens in the first second.
+Tell what happens after that.
+Tell what goes wrong without that one part.
+Go back to the first sentence: next time you use it, you know what happens inside.
+
+funny-day | any | funny | excuse
+{hero} had the best excuse in the world, and nobody believed {him}.
+{he} was three hours late for school.
+A goose had stolen {his} bag and walked onto the ferry with it.
+The teacher wrote every excuse in a thick book.
+{he} told everything, with the ferry, the goose, and the captain who saluted it.
+The whole class was laughing, and {he} had to stay after school.
+Then there was a knock, and there was the captain, with the goose and the bag.
+The teacher closed the book and said: finally an excuse that is allowed in on its own feet.
+
+rivals | sport any | exciting happy | shoelace
+{hero} and {friend} had not spoken for a year, and now they had one rope.
+Whoever was at the top first would get the only place in the team.
+Halfway the rope started to tear.
+{hero} saw that {friend} still had the shoelace that they once swapped.
+{he} could let go, and then {he} would certainly win.
+Below them everybody was shouting numbers and seconds.
+{he} tied the rope with {his} own half of that shoelace, and they went up together.
+There was one place in the team, and both of them said: give it to the other.
+
+small-lie | school any | funny sad | elephant
+{hero} told one small lie on Monday, and on Friday there was an elephant in the garden.
+{he} only wanted the new class to think {he} was special.
+So {he} said that {his} family had a circus.
+{friend} asked just one thing: what is the name of the elephant?
+{he} made up a name, a birthday, and even a favourite cake.
+Now the whole class was coming over to see it.
+On Friday they had all brought cake, and there stood {friend} in a grey suit with a vacuum cleaner hose.
+{hero} told them everything, and they ate the cake together with the kindest elephant in the world.

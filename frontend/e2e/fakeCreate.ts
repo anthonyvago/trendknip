@@ -93,6 +93,7 @@ export function makeStory(index: number): Story {
     hero: 'Zip',
     place: 'toren',
     ending: 'Hij was het zelf.',
+    to_check: false,
     scenes: texts.map((text, scene) => ({
       id: `scene-${index}-${scene}`,
       text,

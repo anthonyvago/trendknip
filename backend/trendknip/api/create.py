@@ -84,6 +84,7 @@ class StoryOut(BaseModel):
     hero: str
     place: str
     ending: str
+    to_check: bool
     scenes: list[SceneOut]
 
 
@@ -145,7 +146,7 @@ def _video_out(creation: Creation, video: Video, security: Security) -> VideoOut
         preview = PreviewOut(url=url, start_s=clip.found_start_s, end_s=clip.found_end_s)
     story = None
     if video.story:
-        given = video.story.model_dump(exclude={"scenes", "own"})
+        given = video.story.model_dump(exclude={"scenes", "own", "plot"})
         story = StoryOut(**given, scenes=[_scene_out(creation, video, s, security) for s in scenes])
     return VideoOut(
         **video.model_dump(exclude={"creation_id", "story", "wish"}),

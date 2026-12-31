@@ -156,7 +156,12 @@ export function CreationView({
         </ul>
       )}
       <ErrorNote error={action.error} />
-      {done > 0 && <BeforePosting disclose={videos.some((video) => video.disclose)} />}
+      {videos.some((video) => video.story?.to_check) && (
+        <p className="text-sm">{t('create.posting.check')}</p>
+      )}
+      {done > 0 && (
+        <BeforePosting disclose={videos.some((video) => video.disclose)} />
+      )}
       {!busy && (
         <div className="flex flex-wrap gap-2">
           {prompt && videos.length < MAX_VIDEOS && (

@@ -136,6 +136,8 @@ const create: Record<keyof typeof nl, string> = {
     'The app made up the story. Read it first, and do not present it as something that really happened.',
   'create.posting.altered.no':
     'When you post, YouTube asks whether realistic pictures or sound were made or changed. For these drawn pictures, the answer is no.',
+  'create.posting.check':
+    'An AI wrote these facts and can be wrong. Check every one of them before you post.',
   'create.posting.altered.yes':
     'When you post, YouTube asks whether realistic pictures or sound were made or changed. There are AI pictures in here, so choose yes.',
   'create.posting.many':

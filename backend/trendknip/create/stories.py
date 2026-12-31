@@ -14,10 +14,11 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from ..db.models import new_id
 from ..pipeline.captions import clean_text
 from ..pipeline.texts import clean_hashtags, whole_phrase
 from ..providers.base import LANGUAGES, BadAnswer, LLMProvider, load_prompt, without_tags
-from . import shows, steps
+from . import plots, shows, steps
 from .model import DRAWN, MAX_SCENE_TEXT, MAX_SCENES, Creation, Plan, Scene, Story
 from .understand import language_of
 from .unsuitable import claims_truth, is_unsuitable
@@ -55,13 +56,6 @@ KINDS = (
     "a place where something is different every time you come back",
     "somebody who is not who they say they are, with a good reason",
     "a race against time in which the slowest one wins",
-)
-
-#: Then there is no story to tell in steps.
-_FACTS = re.compile(
-    r"\b(?:facts?|tips?|explain\w*|explanation|how to|feit(?:en|jes)?|weetjes|uitleg\w*|"
-    r"leg uit|hoe je)\b",
-    re.IGNORECASE,
 )
 
 _STRING = {"type": "string"}
@@ -117,12 +111,17 @@ class Order:
     stretch: float = 1.0
     #: A source of pictures that goes by the free words was chosen.
     describes: bool = False
-    #: Of this video, for what the app picks.
-    seed: str = ""
+    #: For a small model. None when the user says what happens.
+    plot: plots.Plot | None = None
+    cast: plots.Cast = plots.Cast("Mila", "Finn")
 
     @property
     def words(self) -> int:
         return round(self.plan.seconds * WORDS_PER_S * self.stretch)
+
+    @property
+    def is_game(self) -> bool:
+        return plots.kind_of(self.plan, self.prompt) == "game"
 
     @property
     def scenes(self) -> int:
@@ -131,20 +130,40 @@ class Order:
         return max(4, min(MAX_SCENES - 2, round(self.plan.seconds / shot_s)))
 
 
-def order_for(creation: Creation, position: int, *, wish: str = "", stretch: float = 1.0) -> Order:
-    options = creation.options
+def order_for(
+    creation: Creation,
+    position: int,
+    *,
+    wish: str = "",
+    stretch: float = 1.0,
+    before: Story | None = None,
+    used: Sequence[str] = (),
+) -> Order:
+    """``before`` is the same story with another length. ``used`` are the plots of earlier
+    videos, the latest one last."""
+    options, plan = creation.options, creation.plan
+    others = [v.story for v in creation.videos if v.story and v.position != position]
+    names = [character.name for character in options.characters if character.name]
+    seed = new_id()
+    tone = (options.look.tone if options.look else None) or plan.tone
+    plot = plots.named(before.plot) if before else None
+    if plot is None:
+        taken = [*used, *(story.plot for story in others)]
+        plot = plots.pick(plan, creation.prompt, seed, tone=tone, used=taken)
+    kept = [before.hero] if before and before.hero and not names else []
     return Order(
         prompt=creation.prompt,
-        plan=creation.plan,
+        plan=plan,
         kind=kind_for(creation.id, position),
-        others=[v.story for v in creation.videos if v.story and v.position != position],
+        others=others,
         wish=wish,
-        tone=(options.look.tone if options.look else None) or creation.plan.tone,
-        names=[character.name for character in options.characters if character.name],
+        tone=tone,
+        names=names,
         shot_s=options.look.shot_s if options.look else None,
-        seed=f"{creation.id} {position}",
         describes=bool(set(options.pictures) - {DRAWN, "own"}),
         stretch=stretch,
+        plot=plot,
+        cast=plots.cast_for(seed, kept or names, {_name(story.hero) for story in others}),
     )
 
 
@@ -160,26 +179,55 @@ async def write(provider: LLMProvider, order: Order) -> Story:
 
     Raises :class:`Refused` when none of them can be used, or the error of the provider.
     """
-    by_steps = provider.name == "ollama" and not _FACTS.search(order.prompt)
+    by_steps = provider.name == "ollama"
     system = load_prompt(STEPS_PROMPT_VERSION if by_steps else PROMPT_VERSION)
     question = question_for(order, by_steps=by_steps)
     schema = steps.schema_for(order.scenes, order.words) if by_steps else SCHEMA
+
+    def understood(answer: Any) -> Story:
+        return read(steps.as_answer(answer, order.cast) if by_steps else answer)
+
     refused: Refused | None = None
+    usable: Story | None = None
     for _ in range(ATTEMPTS):
         again = question
         if refused:
             again += f"\n\nYour last story could not be used: {refused}. Write a new one."
-        story = await provider.ask(system, again, schema, _read_steps if by_steps else read)
+        story = await provider.ask(system, again, schema, understood)
+        if by_steps and order.plot:
+            story.plot = order.plot.id
+        story.to_check = plots.kind_of(order.plan, order.prompt) in plots.TRUE
         try:
             check(story, order)
         except Refused as reason:
             refused = reason
-        else:
-            if by_steps and order.describes:
-                await _describe(provider, story)
-            return story
-    assert refused
-    raise refused
+            continue
+        if by_steps and (fault := _fault(story, order)):
+            refused, usable = Refused("story_unusable", fault), story
+            continue
+        break
+    else:
+        # These rules can be wrong, and a story that is less good is better than none.
+        if usable is None:
+            assert refused
+            raise refused
+        story = usable
+    if by_steps and order.describes:
+        await _describe(provider, story)
+    return story
+
+
+def _fault(story: Story, order: Order) -> str | None:
+    texts = [scene.text for scene in story.scenes]
+    language = order.plan.language
+    if any(language_of(text) not in (language, None) for text in (story.title, story.description)):
+        return f"the title and the description have to be in {LANGUAGES[language]} too"
+    subject = order.plan.subject
+    if order.plot and not order.is_game and language_of(subject) in (language, None):
+        about, told = _telling(subject), _telling(f"{story.title} {story.text}")
+        if about and not {word[:5] for word in about} & {word[:5] for word in told}:
+            return "it has nothing of the subject of the request in it"
+    return steps.faults(texts, order.plot, game=order.is_game, english=language == "en")
 
 
 async def _describe(provider: LLMProvider, story: Story) -> None:
@@ -193,29 +241,37 @@ async def _describe(provider: LLMProvider, story: Story) -> None:
         scene.wish = _line(wish, 200) or scene.wish
 
 
-def _read_steps(answer: Any) -> Story:
-    return read(steps.as_answer(answer))
-
-
 def question_for(order: Order, *, by_steps: bool = False) -> str:
     language = LANGUAGES[order.plan.language]
     parts = [f"<request>\n{without_tags(order.prompt)}\n</request>"]
     if order.plan.count > 1:
         parts.append("Write only one of the videos.")
-    parts.append(f"If the request leaves the story to you, make it this kind: {order.kind}.")
     if by_steps:
         parts.append(
-            steps.question_for(order.scenes, order.words, order.plan.language, seed=order.seed)
+            steps.question_for(
+                order.scenes,
+                order.words,
+                plot=order.plot,
+                cast=order.cast,
+                game=order.is_game,
+                language=language,
+            )
         )
     else:
+        parts.append(f"If the request leaves the story to you, make it this kind: {order.kind}.")
         parts.append(f"Write {order.scenes} scenes, together about {order.words} words.")
+        if order.plot:
+            parts.append(_examples(order))
+        if names := without_tags(", ".join(order.names)):
+            parts.append(f"The main character and the others are called: {names}.")
     if order.tone:
         parts.append(f"The tone is {order.tone}.")
-    if names := without_tags(", ".join(order.names)):
-        parts.append(f"The main character and the others are called: {names}.")
     if wish := without_tags(order.wish).strip():
         parts.append(f"<wish>\n{wish}\n</wish>")
-    if order.others:
+    if order.others and by_steps:
+        used = "; ".join(story.place for story in order.others)
+        parts.append(f"Choose another place than the other videos: {without_tags(used)}")
+    elif order.others:
         used = "\n".join(f"- {s.hero}; {s.place}; {s.ending}" for s in order.others)
         parts.append(
             "The other videos already use this. Choose another main character, another "
@@ -225,6 +281,17 @@ def question_for(order: Order, *, by_steps: bool = False) -> str:
     english = "place" if by_steps else "picture"
     parts.append(f'Write everything in {language}, and only "{english}" in English.')
     return "\n\n".join(parts)
+
+
+def _examples(order: Order) -> str:
+    """How good it has to be, for a model that can think of a plot itself."""
+    assert order.plot
+    told = "\n".join(f"- {order.cast.fill(line)}" for line in order.plot.lines.values())
+    return (
+        "This is how a good one is built: the opening raises a question, something is at "
+        "stake, a small thing from the beginning turns out to matter, and the last sentence "
+        f"answers the first. Make your own and do not use this one:\n{told}"
+    )
 
 
 # --------------------------------------------------------------------------
