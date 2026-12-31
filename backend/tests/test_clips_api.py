@@ -17,7 +17,7 @@ from helpers import make_client
 from media_files import frame_at, make_video, write_voice
 
 from trendknip import app as app_module
-from trendknip import config, paths
+from trendknip import config, own_clips, paths
 from trendknip.db import store
 from trendknip.db.models import Clip, ClipEdit, Export, Framing, Job, new_id
 from trendknip.jobs.exports import MediaMissing, fingerprint, is_current, render_clip
@@ -636,3 +636,59 @@ class TestExport:
         assert time.monotonic() - started < 5
         assert list(paths.exports_dir().iterdir()) == []
         client.__enter__()
+
+
+class TestOwnClip:
+    """A part that the user marks in the transcript."""
+
+    @pytest.fixture
+    def job(self, clip: str) -> str:
+        found = store.get_clip(clip)
+        assert found
+        return found.job_id
+
+    def create(self, client: TestClient, job: str, first: int, last: int):
+        body = {"start_word": first, "end_word": last}
+        return client.post(f"/api/jobs/{job}/clips", json=body)
+
+    def test_shows_the_whole_transcript(self, client: TestClient, job: str) -> None:
+        words = client.get(f"/api/jobs/{job}/words").json()
+        assert [word["text"] for word in words] == TEXTS
+        assert client.get("/api/jobs/nope/words").status_code == 404
+
+    def test_makes_a_clip_after_the_others(self, client: TestClient, job: str) -> None:
+        response = self.create(client, job, 1, 4)
+        assert response.status_code == 201
+        own = response.json()
+        assert (own["start_word"], own["end_word"], own["rank"]) == (1, 4, 2)
+        assert (own["provider"], own["status"]) == ("own", "candidate")
+        assert own["title"] == "is een heel korte"
+        # The settings of the analysis count here too.
+        assert own["ratio"] == "1:1"
+        clips = client.get(f"/api/jobs/{job}/clips").json()
+        assert [other["id"] for other in clips][-1] == own["id"]
+        # It can be edited like any other.
+        patched = client.patch(f"/api/clips/{own['id']}", json={"start_word": 2})
+        assert patched.json()["start_word"] == 2
+
+    def test_refuses_an_impossible_part(self, client: TestClient, job: str) -> None:
+        for first, last in ((4, 1), (0, 12), (99, 100)):
+            response = self.create(client, job, first, last)
+            assert response.json()["detail"]["code"] == "bad_range"
+
+    def test_helps_when_the_search_found_nothing(self, client: TestClient, job: str) -> None:
+        store.replace_clips(job, [])
+        store.update_job(job, status="failed", error_code="no_clips")
+        assert self.create(client, job, 0, 11).status_code == 201
+        after = client.get(f"/api/jobs/{job}").json()
+        assert (after["status"], after["error_code"], after["clip_count"]) == ("done", None, 1)
+
+    def test_not_while_the_search_is_going_on(self, client: TestClient, job: str) -> None:
+        store.update_job(job, status="running")
+        assert self.create(client, job, 0, 3).json()["detail"]["code"] == "job_not_done"
+
+    def test_a_long_first_sentence_becomes_a_title_of_whole_words(self) -> None:
+        text = "Dit is een zin die echt veel te lang is om helemaal in een titel te passen."
+        words = [Word(word, i, i + 0.8) for i, word in enumerate(text.split())]
+        title = own_clips._title(Transcript(words=words), 0, len(words) - 1)
+        assert title == "Dit is een zin die echt veel te lang is om helemaal in een"

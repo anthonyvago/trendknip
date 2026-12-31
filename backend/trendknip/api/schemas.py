@@ -213,6 +213,15 @@ class ClipOut(BaseModel):
         )
 
 
+class WordRangeIn(BaseModel):
+    """The first and the last word, both included."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    start_word: int = Field(ge=0)
+    end_word: int = Field(ge=0)
+
+
 class ClipPatchIn(BaseModel):
     """Fields left out stay the same. Only ``caption_position`` and ``logo`` can be
     set to null."""

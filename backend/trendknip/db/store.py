@@ -326,6 +326,28 @@ def replace_clips(job_id: str, clips: list[Clip]) -> list[Clip]:
     return clips
 
 
+def add_clip(clip: Clip) -> Clip:
+    """Add one clip after the others of its job. The rest of its fields keep their defaults."""
+    with connection() as conn:
+        conn.execute(
+            """
+            INSERT INTO clips (id, job_id, start_s, end_s, start_word, end_word, title,
+                               provider, created_at, found_start_s, found_end_s,
+                               found_start_word, found_end_word, rank)
+            SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+                   COALESCE(MAX(rank), 0) + 1 FROM clips WHERE job_id = ?
+            """,
+            (
+                *(clip.id, clip.job_id, clip.start_s, clip.end_s, clip.start_word),
+                *(clip.end_word, clip.title, clip.provider, clip.created_at),
+                *(clip.found_start_s, clip.found_end_s),
+                *(clip.found_start_word, clip.found_end_word, clip.job_id),
+            ),
+        )
+        row = conn.execute("SELECT * FROM clips WHERE id = ?", (clip.id,)).fetchone()
+    return Clip.from_row(row)
+
+
 def get_clip(clip_id: str) -> Clip | None:
     with connection() as conn:
         row = conn.execute("SELECT * FROM clips WHERE id = ?", (clip_id,)).fetchone()
