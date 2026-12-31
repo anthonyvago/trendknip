@@ -548,7 +548,9 @@ class TestControl:
         busy, job_id = (start(client, new_file(tmp_path)) for _ in range(2))
         until(lambda: is_waiting(client, job_id, "transcribe"))
         for _ in range(5):
-            assert client.post(f"/api/jobs/{job_id}/cancel").json()["status"] == "cancelled"
+            # Over at once while it waits, or a moment later when it was just preparing.
+            assert client.post(f"/api/jobs/{job_id}/cancel").status_code == 200
+            until(lambda: state(client, job_id)["status"] == "cancelled")
             assert client.post(f"/api/jobs/{job_id}/retry").status_code == 200
         work.hold["transcribe"].set()
         assert [job["status"] for job in finish(client, busy, job_id)] == ["done", "done"]
