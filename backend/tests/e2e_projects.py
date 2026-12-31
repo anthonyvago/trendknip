@@ -314,6 +314,7 @@ def add_story() -> None:
     failed = {"status": "failed", "error_code": "no_clips", "current_stage": "highlights"}
     empty = _add_project(EMPTY_TITLE, 27, video, "quick", progress=0.6, **failed)
     transcript.save(JobWorkspace(empty.id).transcript)
+    rights_store.save(empty.source_id, Rights("own"))
 
 
 @router.delete("", status_code=204)

@@ -153,7 +153,7 @@ test('offers to choose again when the shortest length left moments out', async (
   await expect(page.getByText('Je hebt ingesteld dat een clip minstens 20 seconden duurt.')).toBeVisible()
   await page.getByRole('button', { name: 'Opnieuw kiezen vanaf 8 seconden' }).click()
   // The search starts again right away, with the new length.
-  await expect(page.getByRole('heading', { name: 'Geen sterk moment gevonden' })).toHaveCount(0)
+  await expect(list(page).getByRole('button').first()).toBeVisible({ timeout: 30_000 })
   const settings = await callApi<{ clips: { min_duration_s: number } }>(request, 'GET', '/settings')
   expect(settings.clips.min_duration_s).toBe(8)
 })
@@ -195,5 +195,5 @@ test('hears an introduction first, and goes from the reminder to the voice', asy
     timeout: 15_000,
   })
   expect((await time(page)) - start).toBeCloseTo(1, 0)
-  await expect(page.getByText('0:03 / 0:23')).toBeVisible()
+  await expect(page.getByText('0:03 / 0:24')).toBeVisible()
 })

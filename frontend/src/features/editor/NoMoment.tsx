@@ -38,12 +38,11 @@ export function NoMoment({ job }: { job: Job }) {
             <p>{t('editor.empty.long', { seconds: shortest })}</p>
             <Button
               busy={update.isPending || flow.resume.isPending}
-              // Both mutations keep their error, which shows below.
+              // Both mutations keep their error, which shows below, also when this has gone.
               onClick={() => void searchShorter().catch(() => undefined)}
             >
               {t('editor.empty.search_shorter', { seconds: SHORTEST_S })}
             </Button>
-            <ErrorNote error={update.error ?? flow.resume.error} />
           </div>
         )}
         <Button variant="primary" onClick={() => setOpen('own')}>
@@ -56,6 +55,7 @@ export function NoMoment({ job }: { job: Job }) {
           {t('editor.empty.shorter')}
         </Link>
       </EmptyState>
+      <ErrorNote error={update.error ?? flow.resume.error} />
       <PendingDialogs flow={flow} />
       {open === 'own' && <OwnClip job={job} onClose={() => setOpen(null)} />}
       {open === 'again' && job.source && (
