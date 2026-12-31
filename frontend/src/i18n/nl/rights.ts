@@ -1,3 +1,46 @@
-const rights = {}
+const rights = {
+  'rights.title': 'Clips maken van deze video',
+  'rights.question': 'Waarom mag je deze video gebruiken?',
+  'rights.own': 'Het is mijn eigen video',
+  'rights.own.help': 'Je hebt hem zelf gemaakt.',
+  'rights.permission': 'Ik heb toestemming',
+  'rights.permission.help': 'Van de maker. Schrijf erbij waar dat uit blijkt.',
+  'rights.creative_commons': 'De video is Creative Commons',
+  'rights.creative_commons.help': 'Hergebruik mag, met bronvermelding.',
+  'rights.creative_commons.unavailable':
+    'Volgens YouTube heeft deze video die licentie niet.',
+  'rights.none': 'Geen recht, of ik weet het niet',
+  'rights.none.help': 'Dan kun je geen clips maken.',
+  'rights.note': 'Waar blijkt de toestemming uit?',
+  'rights.note.example': 'Bijvoorbeeld: mail van 12 december',
+  'rights.note.help': 'Nodig om verder te gaan. Dit komt niet in je post.',
+  'rights.attribution': 'Deze bronvermelding komt straks bij je clips:',
+  'rights.attribution.limits':
+    'De licentie gaat over hergebruik van de video, niet over downloaden van YouTube.',
+  'rights.blocked':
+    'Zonder recht of toestemming zoekt de app geen highlights. Vraag de maker om toestemming, of filter in Ontdekken op “Alleen Creative Commons”.',
+  'rights.people':
+    'Staan er mensen herkenbaar in beeld? Dan kan ook hun toestemming nodig zijn.',
+  'rights.start': 'Highlights zoeken',
+  'rights.starting': 'Even geduld…',
+  'rights.live': 'Deze uitzending is nog niet afgelopen. Daarna kun je er clips van maken.',
+  'rights.project': 'Je hebt al een project van deze video.',
+  'rights.project.open': 'Project openen',
+
+  'rights.estimate':
+    'De app haalt eerst de video op: {duration}, ongeveer {size}. Je hebt {free} vrij.',
+  'rights.import_off':
+    'Hierna kies je zelf het bestand van deze video. De app haalt niets op van YouTube, want de importmodule staat uit.',
+  'rights.import_settings': 'Over de importmodule',
+  'rights.large': 'Grote video ophalen',
+  'rights.large.text':
+    'Deze video duurt {duration} en is ongeveer {size} groot. Je hebt {free} vrij. Ophalen en verwerken kan lang duren.',
+  'rights.large.confirm': 'Toch ophalen',
+  'rights.large.cancel': 'Annuleren',
+  'rights.large.view': 'Grootte bekijken',
+  'rights.file':
+    'Kies het bestand van deze video op je computer. Je keuze en de gegevens van de video zijn bewaard.',
+  'rights.file.choose': 'Bestand kiezen',
+}
 
 export default rights

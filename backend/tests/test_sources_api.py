@@ -7,6 +7,7 @@ import threading
 import time
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -479,6 +480,28 @@ class TestPlayer:
         assert picture.headers["content-type"] == "image/jpeg"
         assert picture.content.startswith(b"\xff\xd8")
         assert client.get(sign(f"/media/thumbnail/{sound.id}")).status_code == 404
+
+    def test_the_thumbnail_outlives_the_video(self, client: TestClient, video: Path) -> None:
+        sign = client.app.state.security.sign
+        job = self.job_of(client, video)
+        source = store.get_source(job.source_id)
+        Path(source.path).unlink()
+        store.update_source(replace(source, file_state="removed"))
+
+        url = client.get(f"/api/jobs/{job.id}").json()["thumbnail_url"]
+
+        assert client.get(url).status_code == 200
+        assert client.get(sign(f"/media/source/{job.id}")).status_code == 404
+
+    def test_never_serves_a_picture_from_outside_the_media_folder(
+        self, client: TestClient, tmp_path: Path
+    ) -> None:
+        (tmp_path / "thumbnail.jpg").write_bytes(b"private")
+        source = store.create_source(
+            Source(id=new_id(), type="upload", path=str(tmp_path / "a.mp4"), has_video=True)
+        )
+        url = client.app.state.security.sign(f"/media/thumbnail/{source.id}")
+        assert client.get(url).status_code == 404
 
 
 class TestPreviewArguments:

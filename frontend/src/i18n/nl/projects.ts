@@ -65,6 +65,17 @@ const projects = {
   'projects.resume': 'Verdergaan',
   'projects.settings': 'Naar instellingen',
   'projects.other': 'Andere video kiezen',
+  'projects.file_removed': 'Videobestand opgeruimd',
+  'projects.credit': 'Bronvermelding',
+  'projects.credit.none': 'Nog niet ingevuld.',
+  'projects.credit.add': 'Invullen',
+  'projects.credit.change': 'Wijzigen',
+  'projects.credit.label': 'Naam of link van de maker',
+  'projects.credit.help': 'Dit komt bij de tekst van je post.',
+  'projects.credit.example': 'Bijvoorbeeld: Video van Groen Dichtbij',
+  'projects.credit.save': 'Opslaan',
+  'projects.credit.cancel': 'Annuleren',
+  'projects.credit.permission': 'Toestemming: {note}',
 }
 
 export default projects

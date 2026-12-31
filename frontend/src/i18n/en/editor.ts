@@ -101,6 +101,10 @@ const editor: Record<keyof typeof nl, string> = {
   'editor.shortcut.undo': 'Undo',
   'editor.shortcut.redo': 'Redo',
   'editor.shortcut.help': 'Show this list',
+  'editor.missing.title': 'The video file was cleaned up',
+  'editor.missing.text':
+    'Your clips and texts are kept. Choose the file again to watch and export them.',
+  'editor.export.no_file': 'You can export again once you have chosen the video file.',
 }
 
 export default editor

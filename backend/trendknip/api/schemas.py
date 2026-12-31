@@ -11,7 +11,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from ..db import models
+from ..db import models, rights_store
 from ..jobs.exports import ExportTask
 
 
@@ -42,11 +42,11 @@ class SourceOut(BaseModel):
     file_state: str
     size_bytes: int
     created_at: str
-    rights: None = None  # phase 4
+    rights: rights_store.Rights | None
 
     @classmethod
     def of(cls, source: models.Source) -> SourceOut:
-        return cls.model_validate(source)
+        return cls.model_validate({**vars(source), "rights": rights_store.get(source.id)})
 
 
 class TranscriptWordOut(BaseModel):

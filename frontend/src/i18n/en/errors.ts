@@ -23,7 +23,7 @@ const errors: Record<keyof typeof nl, string> = {
     'This many topics do not fit within the daily number of searches. Pause a topic or update less often.',
   'error.invalid_source': 'Enter a search term of one or more words.',
   'error.source_not_found': 'This item no longer exists. Open the screen again.',
-  'error.video_not_found': 'This video is no longer in your list.',
+  'error.video_not_found': 'This video is no longer in the feed. Refresh the feed and try again.',
   'error.bad_cursor': 'The list has changed in the meantime. Choose “All” to load it again.',
   'error.invalid_request':
     'The app could not process this. Check what you entered and try again.',
@@ -82,6 +82,38 @@ const errors: Record<keyof typeof nl, string> = {
     'This analysis is still running. Wait until it is done, or stop it first.',
   'error.busy':
     'This is in use right now. Wait until the analysis is done and try again.',
+  'error.rights_required': 'First choose which right you have to use this video.',
+  'error.file_required': 'This video has no file yet. Choose a file on your computer.',
+  'error.confirm_large': 'This is a large video. Confirm that you want to get it.',
+  'error.note_required': 'Describe how the maker gave permission.',
+  'error.license_not_cc':
+    'YouTube reports no Creative Commons licence for this video. Choose another right.',
+  'error.file_present': 'This video already has a file.',
+  'error.file_mismatch':
+    'This file has a different length than the video your clips come from. Choose the original file.',
+  'error.youtube_refused': 'YouTube does not release this video. Choose a file on your computer.',
+  'error.video_private': 'This is a private video. Choose a file on your computer.',
+  'error.video_members_only':
+    'This video is only for members of the channel. Choose a file on your computer.',
+  'error.video_unavailable':
+    'This video is not available. It may have been removed or blocked in your country. Choose a file on your computer.',
+  'error.video_drm': 'This video is protected against copying. Choose a file on your computer.',
+  'error.video_age_restricted':
+    'This video has an age limit, so the app cannot get it. Choose a file on your computer.',
+  'error.video_is_live':
+    'This broadcast is still going or has yet to start. Try again when it is over, or choose a file.',
+  'error.download_failed':
+    'Getting the video did not work. Check your internet connection and try again, or choose a file.',
+  'error.update_failed':
+    'The update did not work. The version you had stays in use. Try again later.',
+  'error.update_bad_hash': 'The download was damaged and is not installed. Try again.',
+  'error.update_test_failed':
+    'The new version does not work well on this computer. The version you had stays in use.',
+  'error.no_previous_version': 'There is no previous version to go back to.',
+  'error.video_paid':
+    'This video needs a payment or YouTube Premium. Choose a file on your computer.',
+  'error.video_content_warning':
+    'YouTube asks for a confirmation first because of the content of this video. The app does not give it for you. Choose a file on your computer.',
   'error.crashed':
     'The app stopped twice during this analysis. Choose a smaller speech model or turn off the graphics card in Settings, and try again.',
   'error.ai_model_unusable':

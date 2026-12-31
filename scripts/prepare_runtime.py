@@ -213,6 +213,10 @@ def check_backend(python: Path) -> None:
         " for module in pkgutil.walk_packages(trendknip.__path__, 'trendknip.')];"
         "from trendknip.pipeline.engines.faster_whisper import import_whisper;"
         "import_whisper();"
+        # Optional parts of the import: a missing one would only show with a real video.
+        "import subprocess, yt_dlp, yt_dlp_ejs;"
+        "from deno import find_deno_bin;"
+        "subprocess.run([find_deno_bin(), '--version'], check=True);"
         "print('OK', trendknip.__version__)"
     )
     subprocess.run(

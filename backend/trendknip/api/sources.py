@@ -20,6 +20,7 @@ from ..importers.files import check_space, check_suffix, staging_folder
 from ..importers.subtitles import BadSubtitles, store_subtitles
 from ..jobs.exports import exports
 from ..jobs.previews import previews
+from .claims import claim_source
 from .errors import api_error
 from .schemas import PathIn, SourceOut
 from .uploads import receive_file
@@ -99,7 +100,9 @@ async def attach_subtitles(source_id: str, payload: PathIn) -> SourceOut:
 @router.delete("/{source_id}", status_code=204)
 async def delete_source(source_id: str) -> None:
     """Remove a source with everything made from it, except exported files."""
-    await asyncio.to_thread(_delete, await _get(source_id))
+    source = await _get(source_id)
+    with claim_source(source_id):
+        await asyncio.to_thread(_delete, source)
 
 
 def _delete(source: Source) -> None:

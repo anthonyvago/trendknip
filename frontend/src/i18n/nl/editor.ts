@@ -99,6 +99,10 @@ const editor = {
   'editor.shortcut.undo': 'Ongedaan maken',
   'editor.shortcut.redo': 'Opnieuw uitvoeren',
   'editor.shortcut.help': 'Deze lijst tonen',
+  'editor.missing.title': 'Het videobestand is opgeruimd',
+  'editor.missing.text':
+    'Je clips en teksten zijn bewaard. Kies het bestand opnieuw om ze te bekijken en te exporteren.',
+  'editor.export.no_file': 'Exporteren kan weer zodra je het videobestand hebt gekozen.',
 }
 
 export default editor

@@ -23,7 +23,7 @@ export function ProjectRow({
   const cancel = useCancelJob()
 
   return (
-    <li className="relative grid grid-cols-[9rem_minmax(0,1fr)_auto] items-center gap-5 rounded-tk border border-line bg-surface p-3 pr-4">
+    <li className="relative grid grid-cols-[9rem_minmax(0,1fr)_auto] items-center gap-5 rounded-tk border border-line bg-surface p-3 pr-4 max-[44rem]:grid-cols-[6rem_minmax(0,1fr)] max-[44rem]:gap-3">
       <div className="relative aspect-video overflow-hidden rounded-tk bg-bg">
         {job?.thumbnail_url && (
           <img src={mediaUrl(job.thumbnail_url)} alt="" className="size-full object-cover" />
@@ -48,7 +48,7 @@ export function ProjectRow({
           {job ? <JobStatus job={job} /> : <p className="text-muted">{t('projects.new')}</p>}
         </div>
       </div>
-      <div className="relative flex items-center gap-1">
+      <div className="relative flex items-center justify-end gap-1 max-[44rem]:col-span-2">
         {!job && (
           <Button variant="primary" onClick={onStart}>
             {t('projects.start')}
@@ -92,7 +92,14 @@ function JobStatus({ job }: { job: Job }) {
     )
   }
   if (job.status === 'done') {
-    return <p className="text-good">{t('projects.clips', { count: job.clip_count })}</p>
+    return (
+      <p className="flex flex-wrap gap-x-3">
+        <span className="text-good">{t('projects.clips', { count: job.clip_count })}</span>
+        {job.source?.file_state === 'removed' && (
+          <span className="text-muted">{t('projects.file_removed')}</span>
+        )}
+      </p>
+    )
   }
   if (job.status === 'failed') {
     return <p className="line-clamp-2 text-bad">{text(job.error_code)}</p>

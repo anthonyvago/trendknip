@@ -105,6 +105,9 @@ FFmpeg and ffprobe run as separate programs. The builds contain libx264 and are 
 under GPL-3.0. See `scripts/licenses/`. The installer also carries the licence text of
 every Python package in `resources/licenses/python-packages.txt`.
 
+yt-dlp is used as a Python package. Its ready-made programs are GPL-3.0 and are not used.
+`mutagen`, a GPL package yt-dlp can use for thumbnails in audio files, is left out.
+
 ## 4. Main dependencies
 
 Exact versions are in `backend/uv.lock` `frontend/package-lock.json`, and
@@ -118,6 +121,8 @@ Exact versions are in `backend/uv.lock` `frontend/package-lock.json`, and
 | ONNX Runtime | MIT | Runs the face models and finds speech. Its usage reports are switched off |
 | MediaPipe Face Landmarker models (Google) | Apache-2.0 | Face landmarks, downloaded by the app and converted to ONNX on the computer of the user. MediaPipe itself is not shipped |
 | pysubs2, fontTools | MIT | Subtitles |
+| yt-dlp, yt-dlp-ejs | Unlicense (yt-dlp-ejs also contains MIT and ISC code) | Optional import of a video |
+| Deno | MIT | JavaScript runtime for yt-dlp, a separate program |
 | React, Vite, Tailwind CSS, TanStack Query | MIT | Interface |
 | Tauri and plugins | MIT or Apache-2.0 | Desktop shell |
 | python-build-standalone | MPL-2.0 (build), PSF-2.0 (Python) | Bundled Python |

@@ -4,6 +4,8 @@ export interface NextStep {
   settings?: 'ai' | 'transcription' | 'clips'
   /** Another try with this video will not help. */
   otherFile?: boolean
+  /** Another try gives the same answer until something else changes. */
+  noRetry?: boolean
 }
 
 const STEPS: Record<string, NextStep> = {
@@ -20,7 +22,10 @@ const STEPS: Record<string, NextStep> = {
   model_download_failed: { settings: 'transcription' },
   no_speech: { settings: 'transcription', otherFile: true },
   no_clips: { settings: 'clips' },
-  media_missing: { otherFile: true },
+  media_missing: { otherFile: true, noRetry: true },
+  file_required: { noRetry: true },
+  file_mismatch: { noRetry: true },
+  confirm_large: { noRetry: true },
 }
 
 export const nextStep = (errorCode: string | null): NextStep => STEPS[errorCode ?? ''] ?? {}

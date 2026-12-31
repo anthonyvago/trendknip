@@ -2,10 +2,13 @@ import { readFileSync } from 'node:fs'
 
 import { expect, test, type Page } from '@playwright/test'
 
+import { projectSources, saveSettings, setKey, startJob } from './backend'
 import { chooseFile, filePath, openProject } from './helpers'
 
 /** A real import and analysis, on a computer that may be busy. */
 const ANALYSIS_MS = 40_000
+
+const chooseOwn = (page: Page) => page.getByLabel('Het is mijn eigen video').check()
 
 const row = (page: Page, title: string) => page.getByRole('listitem').filter({ hasText: title })
 
@@ -18,6 +21,9 @@ test('takes a video from file to clips', async ({ page }) => {
   chooseFile(page, 'gesprek.srt')
   await dialog.getByRole('button', { name: 'Bestand kiezen' }).click()
   await expect(dialog.getByText('Transcriberen is niet nodig')).toBeVisible()
+  await expect(dialog.getByRole('button', { name: 'Highlights zoeken' })).toBeDisabled()
+  await expect(dialog.getByLabel('De video is Creative Commons')).toHaveCount(0)
+  await chooseOwn(page)
   await dialog.getByRole('button', { name: 'Highlights zoeken' }).click()
 
   await expect(page.getByRole('progressbar')).toBeVisible()
@@ -61,6 +67,7 @@ test('explains a failure and continues where it stopped', async ({ page }) => {
   await page.goto('/#/projects')
   chooseFile(page, 'no-speech.mp4')
   await page.getByRole('button', { name: 'Video toevoegen' }).click()
+  await chooseOwn(page)
   await page.getByRole('dialog').getByRole('button', { name: 'Highlights zoeken' }).click()
 
   await expect(page.getByRole('alert')).toBeVisible({ timeout: ANALYSIS_MS })
@@ -83,6 +90,7 @@ test('cancels and resumes an analysis', async ({ page }) => {
   await page.goto('/#/projects')
   chooseFile(page, 'Lang verhaal.mp4')
   await page.getByRole('button', { name: 'Video toevoegen' }).click()
+  await chooseOwn(page)
   await page.getByRole('dialog').getByRole('button', { name: 'Highlights zoeken' }).click()
   await page.getByRole('button', { name: 'Annuleren' }).click()
   await expect(page.getByText('Je hebt het zoeken geannuleerd')).toBeVisible({
@@ -124,11 +132,8 @@ test('says what to do when there is nothing yet', async ({ page }) => {
 })
 
 test('asks before the text of a video goes to an AI service', async ({ page, request }) => {
-  const backend = `http://127.0.0.1:${8737 + Number(process.env.TK_PORT_OFFSET ?? 0)}/api`
-  const headers = { 'X-TrendKnip-Token': 'dev-token-not-secret' }
-  const put = (path: string, data: object) => request.put(`${backend}${path}`, { headers, data })
-  await put('/settings/secrets/anthropic', { value: 'good-key' })
-  await put('/settings', {
+  await setKey(request, 'anthropic', 'good-key')
+  await saveSettings(request, {
     active_provider: 'anthropic',
     providers: { anthropic: { model: 'm' } },
     general: { ai_notice_accepted: [] },
@@ -140,6 +145,7 @@ test('asks before the text of a video goes to an AI service', async ({ page, req
     const start = page
       .getByRole('dialog', { name: 'Lang verhaal' })
       .getByRole('button', { name: 'Highlights zoeken' })
+    await chooseOwn(page)
     await start.click()
 
     const notice = page.getByRole('dialog', { name: 'De tekst van je video gaat naar buiten' })
@@ -153,6 +159,56 @@ test('asks before the text of a video goes to an AI service', async ({ page, req
       timeout: ANALYSIS_MS,
     })
   } finally {
-    await put('/settings', { active_provider: 'quick' })
+    await saveSettings(request, { active_provider: 'quick' })
+    await setKey(request, 'anthropic', null)
   }
+})
+
+test('asks for the rights of a project that has none, also through the API', async ({
+  page,
+  request,
+}) => {
+  const title = 'Lezing over luisteren'
+  const source = (await projectSources(request)).find((item) => item.title === title)!
+  const refused = await startJob(request, source.id)
+  expect(refused.status()).toBe(409)
+  expect(await refused.json()).toMatchObject({ detail: { code: 'rights_required' } })
+
+  await openProject(page, title)
+  await page.getByRole('button', { name: 'Opnieuw proberen' }).click()
+  const dialog = page.getByRole('dialog')
+  await chooseOwn(page)
+  await dialog.getByRole('button', { name: 'Highlights zoeken' }).click()
+  await expect(page.getByRole('region', { name: 'Transcript' })).toBeVisible({
+    timeout: ANALYSIS_MS,
+  })
+})
+
+test('keeps clips without their video, and works again with the file', async ({ page }) => {
+  await page.goto('/#/projects')
+  await expect(row(page, 'Gesprek met de boswachter')).toContainText('Videobestand opgeruimd')
+  await openProject(page, 'Gesprek met de boswachter')
+  const missing = page.getByRole('region', { name: 'Het videobestand is opgeruimd' })
+  await expect(missing).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Bronvermelding' })).toContainText(
+    'Boswachter Noor',
+  )
+  await expect(page.getByRole('region', { name: 'Transcript' })).toContainText('vijftig')
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Goedkeuren' }).click()
+  await expect(page.getByRole('button', { name: 'Clip exporteren' })).toBeDisabled()
+
+  chooseFile(page, 'Te kort.mp4')
+  await missing.getByRole('button', { name: 'Bestand kiezen' }).click()
+  await expect(missing.getByRole('alert')).toContainText('andere lengte')
+
+  chooseFile(page, 'Eerste gesprek.mp4')
+  await missing.getByRole('button', { name: 'Bestand kiezen' }).click()
+  await expect(page.getByRole('region', { name: 'Voorbeeld van de clip' })).toBeVisible()
+  const exportButton = page.getByRole('button', { name: 'Clip exporteren' })
+  await expect(exportButton).toBeEnabled()
+  // What was changed without the video is saved like anything else.
+  await expect(page.getByText('Opgeslagen', { exact: true })).toBeVisible()
+  await page.reload()
+  await expect(exportButton).toBeEnabled()
 })

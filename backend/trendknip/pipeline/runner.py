@@ -20,12 +20,13 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
-from .. import files, models, paths
+from .. import files, models, paths, rights
 from ..config import ExportSettings, Settings
 from ..db import store
 from ..db.models import Clip, Framing, Job, Source
 from ..db.models import Transcript as TranscriptRow
 from ..errors import JobCancelled, JobError
+from ..importers import ImportRequest, run_import
 from ..providers import build_provider, detection_config
 from . import Stage, captions, ffmpeg, framing, highlights, prepare, quick, transcribe
 from .prepare import Silence
@@ -43,6 +44,9 @@ STAGE_WEIGHTS: dict[Stage, float] = {
     Stage.CAPTIONS: 0.02,
 }
 
+#: Share of the bar for a download, for a source without a file.
+DOWNLOAD_WEIGHT = 0.2
+
 #: How often a cancellation is checked while waiting for a provider.
 _POLL_S = 0.25
 
@@ -59,6 +63,13 @@ class ProgressEvent:
 
 
 ProgressHandler = Callable[[ProgressEvent], None]
+
+
+def _weights(*, download: bool) -> dict[Stage, float]:
+    if not download:
+        return STAGE_WEIGHTS
+    rest = {stage: weight * (1 - DOWNLOAD_WEIGHT) for stage, weight in STAGE_WEIGHTS.items()}
+    return {Stage.DOWNLOAD: DOWNLOAD_WEIGHT, **rest}
 
 
 class JobWorkspace:
@@ -104,6 +115,7 @@ class PipelineRunner:
         self.on_progress = on_progress
         self.cancelled = cancelled
         self.workspace = JobWorkspace(job.id)
+        self._weights = _weights(download=source.file_state != "present")
         self._current = Stage.PREPARE
         self._completed_weight = 0.0
         self._overall = 0.0
@@ -115,7 +127,10 @@ class PipelineRunner:
         """
         files.remove_temporary(self.workspace.root)
         try:
-            # Phase 4 puts a download stage in front, for sources without a file.
+            # The API asks the same before it creates a job. This is the last gate.
+            rights.check_rights(self.source)
+            if self.source.file_state != "present":
+                self._stage(Stage.DOWNLOAD, self._download)
             silences = self._stage(Stage.PREPARE, self._prepare)
             transcript = self._stage(Stage.TRANSCRIBE, self._transcribe)
             clips = self._stage(
@@ -134,7 +149,7 @@ class PipelineRunner:
         self._current = stage
         self._report(0.0)
         result = work()
-        self._completed_weight += STAGE_WEIGHTS[stage]
+        self._completed_weight += self._weights[stage]
         self._emit(1.0, self._completed_weight)
         return result
 
@@ -144,7 +159,7 @@ class PipelineRunner:
 
     def _report(self, fraction: float, detail: str | None = None) -> None:
         fraction = max(0.0, min(1.0, fraction))
-        overall = self._completed_weight + STAGE_WEIGHTS[self._current] * fraction
+        overall = self._completed_weight + self._weights[self._current] * fraction
         self._emit(fraction, overall, detail)
 
     def _emit(self, fraction: float, overall: float, detail: str | None = None) -> None:
@@ -158,6 +173,11 @@ class PipelineRunner:
             self.on_progress(ProgressEvent(self._current, fraction, self._overall, detail))
 
     # -- stages ------------------------------------------------------------
+
+    def _download(self) -> None:
+        rights.check_download(self.source)
+        download = run_import(ImportRequest(source=self.source), self._report)
+        self.source = asyncio.run(self._until_cancelled(download))
 
     def _reuse[T](self, artifact: Path, load: Callable[[Path], T]) -> T | None:
         """Load what an earlier run left behind, or None when that has to be made again.

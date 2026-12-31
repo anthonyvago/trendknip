@@ -1,0 +1,162 @@
+import { useMutation } from '@tanstack/react-query'
+import { useId, useState, type FormEvent, type ReactNode } from 'react'
+
+import type { FeedVideo } from '../../api/discover'
+import type { Source } from '../../api/projects'
+import { createVideoSource, saveRights, type Basis } from '../../api/rights'
+import { Button, ErrorNote, Field, TextInput } from '../../components/ui'
+import { useI18n } from '../../i18n'
+
+type Choice = Basis | 'none'
+const CHOICES: Choice[] = ['own', 'permission', 'creative_commons', 'none']
+
+type Props = {
+  /** Continue with the source, for example by starting the analysis. The button stays busy until then. */
+  onConfirmed: (source: Source) => Promise<void> | void
+  /** Shown right above the button. */
+  children?: ReactNode
+} & (
+  | { source: Source; video?: undefined }
+  /** A video from the feed. It becomes a source once the user has made the choice. */
+  | { video: FeedVideo; source?: Source }
+)
+
+function Option({
+  choice,
+  selected,
+  disabled,
+  help,
+  name,
+  onSelect,
+}: {
+  choice: Choice
+  selected: boolean
+  disabled: boolean
+  help: string
+  name: string
+  onSelect: () => void
+}) {
+  const { t } = useI18n()
+  const id = `${name}-${choice}`
+  return (
+    <div
+      className={`relative grid grid-cols-[auto_minmax(0,1fr)] gap-x-2.5 rounded-tk border px-3 py-2 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent ${
+        selected ? 'border-accent' : disabled ? 'border-line' : 'border-line hover:border-muted'
+      }`}
+    >
+      <input
+        id={id}
+        type="radio"
+        name={name}
+        checked={selected}
+        disabled={disabled}
+        aria-describedby={`${id}-help`}
+        onChange={onSelect}
+        className="relative z-10 mt-1 self-start accent-accent outline-none"
+      />
+      <label
+        htmlFor={id}
+        className={`text-sm font-medium after:absolute after:inset-0 ${disabled ? 'text-muted' : 'cursor-pointer'}`}
+      >
+        {t(`rights.${choice}`)}
+      </label>
+      <p id={`${id}-help`} className="col-start-2 text-xs text-muted">
+        {help}
+      </p>
+    </div>
+  )
+}
+
+/**
+ * Asks why the user may use a video, and stores the answer with the source.
+ * Without an answer no analysis starts (SPECIFICATION.md, 3.3).
+ */
+export function RightsForm({ source, video, onConfirmed, children }: Props) {
+  const { t } = useI18n()
+  const name = useId()
+  const [choice, setChoice] = useState<Choice | null>(source?.rights?.basis ?? null)
+  const [note, setNote] = useState(source?.rights?.note ?? '')
+
+  // Only YouTube can tell that a video has this licence, so not for a local file.
+  const choices = CHOICES.filter(
+    (option) => option !== 'creative_commons' || video !== undefined || source.video_id !== null,
+  )
+  const mayUseCreativeCommons =
+    video?.license === 'creativeCommon' || source?.rights?.basis === 'creative_commons'
+  const attribution = video
+    ? `"${video.title}" | ${video.channel_title} | ${video.url} | CC BY`
+    : source.rights?.attribution
+  const ready =
+    choice !== null && choice !== 'none' && (choice !== 'permission' || note.trim() !== '')
+
+  const confirm = useMutation({
+    mutationFn: async (basis: Basis) => {
+      const answer = basis === 'permission' ? { basis, note: note.trim() } : { basis }
+      await onConfirmed(
+        video
+          ? await createVideoSource(video.video_id, answer)
+          : await saveRights(source.id, answer),
+      )
+    },
+  })
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    if (ready) confirm.mutate(choice)
+  }
+
+  return (
+    <form onSubmit={submit} className="grid gap-4">
+      <fieldset className="grid gap-2" disabled={confirm.isPending}>
+        <legend className="mb-2 text-sm font-medium">{t('rights.question')}</legend>
+        {choices.map((option) => {
+          const unavailable = option === 'creative_commons' && !mayUseCreativeCommons
+          return (
+            <Option
+              key={option}
+              choice={option}
+              name={name}
+              selected={choice === option}
+              disabled={unavailable}
+              help={t(unavailable ? 'rights.creative_commons.unavailable' : `rights.${option}.help`)}
+              onSelect={() => setChoice(option)}
+            />
+          )
+        })}
+      </fieldset>
+
+      {choice === 'permission' && (
+        <Field label={t('rights.note')} help={t('rights.note.help')}>
+          {(props) => (
+            <TextInput
+              {...props}
+              required
+              value={note}
+              placeholder={t('rights.note.example')}
+              onChange={(event) => setNote(event.target.value)}
+            />
+          )}
+        </Field>
+      )}
+      {choice === 'creative_commons' && attribution && (
+        <div className="grid gap-1 text-xs text-muted">
+          <p>{t('rights.attribution')}</p>
+          <p className="rounded-tk bg-bg px-2.5 py-2 break-words text-text">{attribution}</p>
+          <p>{t('rights.attribution.limits')}</p>
+        </div>
+      )}
+      {choice === 'none' ? (
+        <p role="status" className="text-sm">
+          {t('rights.blocked')}
+        </p>
+      ) : (
+        children
+      )}
+
+      <ErrorNote error={confirm.error} />
+      <Button type="submit" variant="primary" disabled={!ready} busy={confirm.isPending}>
+        {t(confirm.isPending ? 'rights.starting' : 'rights.start')}
+      </Button>
+      {choice !== 'none' && <p className="text-xs text-muted">{t('rights.people')}</p>}
+    </form>
+  )
+}

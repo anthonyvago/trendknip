@@ -10,10 +10,13 @@ const YOUTUBE_KEY = 'AIza-interface-tests'
 export const saveSettings = (request: APIRequestContext, data: object) =>
   request.put(`${url}/settings`, { headers, data })
 
-export const setYoutubeKey = (request: APIRequestContext, value: string | null = YOUTUBE_KEY) =>
+export const setKey = (request: APIRequestContext, name: string, value: string | null) =>
   value === null
-    ? request.delete(`${url}/settings/secrets/youtube_api_key`, { headers })
-    : request.put(`${url}/settings/secrets/youtube_api_key`, { headers, data: { value } })
+    ? request.delete(`${url}/settings/secrets/${name}`, { headers })
+    : request.put(`${url}/settings/secrets/${name}`, { headers, data: { value } })
+
+export const setYoutubeKey = (request: APIRequestContext, value: string | null = YOUTUBE_KEY) =>
+  setKey(request, 'youtube_api_key', value)
 
 export const deleteModel = (request: APIRequestContext, id: string) =>
   request.delete(`${url}/models/${id}`, { headers })
@@ -23,3 +26,9 @@ export const addTopic = (request: APIRequestContext, query: string) =>
 
 export const deleteSource = (request: APIRequestContext, id: string) =>
   request.delete(`${url}/discover/sources/${id}`, { headers })
+
+export const projectSources = async (request: APIRequestContext) =>
+  (await (await request.get(`${url}/sources`, { headers })).json()) as { id: string; title: string }[]
+
+export const startJob = (request: APIRequestContext, sourceId: string) =>
+  request.post(`${url}/jobs`, { headers, data: { source_id: sourceId } })

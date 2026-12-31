@@ -20,7 +20,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from .. import paths
-from .migrations import base, clips, crashes, discover, exports, original_cut
+from .migrations import base, clips, crashes, discover, exports, original_cut, rights
 
 log = logging.getLogger(__name__)
 
@@ -32,6 +32,7 @@ MIGRATIONS: list[str] = [
     exports.SQL,
     crashes.SQL,
     discover.SQL,
+    rights.SQL,
     original_cut.SQL,
 ]
 
