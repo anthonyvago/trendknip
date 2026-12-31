@@ -1257,6 +1257,7 @@ version = "0.1.1"
 source = { editable = "." }
 dependencies = [
     { name = "anthropic" },
+    { name = "certifi" },
     { name = "ctranslate2" },
     { name = "fastapi" },
     { name = "faster-whisper" },
@@ -1293,6 +1294,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "anthropic", specifier = ">=0.40" },
+    { name = "certifi", specifier = ">=2024.8" },
     { name = "ctranslate2", specifier = ">=4.5" },
     { name = "fastapi", specifier = ">=0.115" },
     { name = "faster-whisper", specifier = ">=1.1" },

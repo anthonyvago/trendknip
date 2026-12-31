@@ -281,8 +281,6 @@ const errors: Record<keyof typeof nl, string> = {
     'This picture cannot be read. Choose another one.',
   'error.picture_too_large':
     'This picture is too large. Choose one of at most 40 MB and 50 million pixels.',
-  'error.no_picture':
-    'There is only sound in here. Choose a video with a picture.',
   'error.unreadable_text':
     'This text cannot be read. Save it as plain text and try again.',
   'error.link_no_preview':
