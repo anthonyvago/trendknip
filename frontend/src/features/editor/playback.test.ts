@@ -60,3 +60,35 @@ it('jumps over every cut once and stops at the end', () => {
   expect(playback.playing).toBe(false)
   expect(playback.time).toBe(6)
 })
+
+it('plays only a part, and forgets that when the user goes elsewhere', () => {
+  const video = new FakeVideo()
+  const playback = new Playback()
+  playback.attach(video as unknown as HTMLVideoElement)
+  playback.setTimeline({ start: 0, end: 20, cuts: [{ start_s: 6, end_s: 8 }] })
+  const run = () => {
+    for (let i = 0; i < 400 && frame; i++) {
+      video.position += 0.1
+      const next = frame
+      frame = null
+      next()
+    }
+  }
+
+  playback.playPart(5, 9)
+  run()
+  expect(playback.time).toBe(9)
+  expect(video.jumps).toContain(8)
+
+  playback.play()
+  run()
+  expect(playback.time).toBe(20)
+
+  playback.playPart(17, 20)
+  playback.seek(3)
+  run()
+  expect(playback.time).toBe(20)
+  // The last seconds can be played again right after they ended.
+  playback.playPart(17, 20)
+  expect(playback.time).toBeCloseTo(17)
+})

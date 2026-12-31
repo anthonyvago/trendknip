@@ -19,6 +19,8 @@ export class Playback {
   private video: HTMLVideoElement | null = null
   private request = 0
   private volume = 1
+  /** Where to stop when only a part is played. */
+  private until: number | null = null
   private watchers = new Set<() => void>()
 
   subscribe = (onChange: () => void) => {
@@ -49,16 +51,31 @@ export class Playback {
   }
 
   seek = (time: number) => {
+    this.until = null
+    this.jump(time)
+  }
+
+  private jump(time: number) {
     this.time = Math.max(0, time)
     if (this.video) this.video.currentTime = this.time
     this.notify()
+  }
+
+  /** Play from one moment to another, and stop there. */
+  playPart = (from: number, to: number) => {
+    this.pause()
+    this.seek(from)
+    this.until = to
+    this.play()
   }
 
   toggle = () => (this.playing ? this.pause() : this.play())
 
   play = () => {
     if (!this.video) return
-    if (Math.abs(this.time - this.timeline.end) < END_MARGIN_S) this.seek(this.timeline.start)
+    if (Math.abs(this.time - this.timeline.end) < END_MARGIN_S && this.until === null) {
+      this.seek(this.timeline.start)
+    }
     void this.video.play().catch(() => this.pause())
     this.playing = true
     this.notify()
@@ -69,6 +86,7 @@ export class Playback {
     cancelAnimationFrame(this.request)
     this.video?.pause()
     this.playing = false
+    this.until = null
     this.notify()
   }
 
@@ -77,18 +95,19 @@ export class Playback {
     const before = this.time
     // Right after a seek the element can still report the old position.
     if (!this.video.seeking) this.time = this.video.currentTime
-    const { end, cuts } = this.timeline
+    const { cuts } = this.timeline
+    const end = this.until ?? this.timeline.end
     const skip = cuts.find(
       (cut) => this.time >= cut.start_s && this.time < cut.end_s - SKIP_MARGIN_S,
     )
     // Someone who starts after the end wants to hear what comes next.
     if (before < end && this.time >= end) {
-      this.seek(end)
+      this.jump(end)
       this.pause()
     } else if (this.video.ended) {
       this.pause()
     } else {
-      if (skip) this.seek(skip.end_s)
+      if (skip) this.jump(skip.end_s)
       else this.notify()
       this.request = requestAnimationFrame(this.tick)
     }

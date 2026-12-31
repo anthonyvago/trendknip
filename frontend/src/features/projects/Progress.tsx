@@ -13,6 +13,7 @@ import {
 import { useFocusAfterChange } from '../../app/useFocusAfterChange'
 import { Button, Dialog, ErrorNote, PageHeader, ProgressBar } from '../../components/ui'
 import { useI18n, type MessageKey } from '../../i18n'
+import { NoMoment } from '../editor/NoMoment'
 import { ImportProblem, isImportProblem } from '../rights/ImportProblem'
 import { PendingDialogs } from '../rights/PendingDialogs'
 import { RightsForm } from '../rights/RightsForm'
@@ -123,7 +124,10 @@ function Problem({ job, source, flow }: { job: Job; source: Source; flow: Analys
       {needsFile ? (
         <ImportProblem source={source} code={code} flow={flow} />
       ) : (
-        job.status === 'failed' && (
+        job.status === 'failed' &&
+        (code === 'no_clips' ? (
+          <NoMoment job={job} />
+        ) : (
           <ErrorNote error={code ?? 'internal'}>
             {job.error_code === 'license_changed' && (
               <Button variant="primary" onClick={() => setChoosing(true)}>
@@ -141,12 +145,12 @@ function Problem({ job, source, flow }: { job: Job; source: Source; flow: Analys
               </Link>
             )}
           </ErrorNote>
-        )
+        ))
       )}
       {pending?.step !== 'confirm' && !needsRights && <ErrorNote error={resume.error} />}
       {!step.noRetry && (
         <Button
-          variant={needsFile ? 'secondary' : 'primary'}
+          variant={needsFile || code === 'no_clips' ? 'secondary' : 'primary'}
           className="justify-self-start"
           busy={resume.isPending}
           onClick={() => resume.mutate({ source, confirmLarge: false })}

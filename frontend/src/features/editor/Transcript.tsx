@@ -12,7 +12,7 @@ import type { Clip, TranscriptWord } from '../../api/clips'
 import { Button } from '../../components/ui'
 import { useI18n } from '../../i18n'
 import { usePlayback, type Playback } from './playback'
-import { correctWord, moveEdge, paragraphs, textOf, wordAt, type Range } from './words'
+import { correctWord, paragraphs, textOf, wordAt, type Range } from './words'
 
 const STEPS: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -8, ArrowDown: 8 }
 
@@ -25,14 +25,22 @@ export const Transcript = memo(function Transcript({
   range,
   edits,
   onEdits,
-  onTrim,
+  onEdge,
+  goTo = null,
+  free = false,
 }: {
   playback: Playback
   words: readonly TranscriptWord[]
   range: Range
   edits: WordEdits
-  onEdits: (edits: WordEdits) => void
-  onTrim: (range: Range) => void
+  /** Without this the words cannot be corrected. */
+  onEdits?: (edits: WordEdits) => void
+  /** The clip starts or ends at the word with this index. */
+  onEdge: (edge: 'start' | 'end', index: number) => void
+  /** Choose the word at this position and show it. A new object every time. */
+  goTo?: { position: number } | null
+  /** An edge may also go past the other one. */
+  free?: boolean
 }) {
   const { t } = useI18n()
   const text = useRef<HTMLDivElement>(null)
@@ -54,11 +62,23 @@ export const Transcript = memo(function Transcript({
     if (focus) text.current?.querySelector<HTMLElement>(`[data-at="${position}"]`)?.focus()
   }
 
+  const go = useRef(select)
+  useEffect(() => {
+    go.current = select
+  })
+  useEffect(() => {
+    if (!goTo) return
+    go.current(goTo.position)
+    text.current
+      ?.querySelector(`[data-at="${goTo.position}"]`)
+      ?.scrollIntoView({ block: 'center' })
+  }, [goTo])
+
   const finishEditing = (value: string | null, step = 0) => {
     if (editing === null) return
     const current = words[editing]!
     if (value !== null && value.trim() !== textOf(current, edits)) {
-      onEdits(correctWord(edits, current, value))
+      onEdits?.(correctWord(edits, current, value))
     }
     const next = editing + step
     if (step && words[next]) {
@@ -93,7 +113,7 @@ export const Transcript = memo(function Transcript({
           const position = positionOf(event)
           if (position !== null) select(position)
         }}
-        onDoubleClick={(event) => setEditing(positionOf(event))}
+        onDoubleClick={(event) => onEdits && setEditing(positionOf(event))}
         onKeyDown={(event) => {
           const position = positionOf(event)
           if (position === null) return
@@ -101,7 +121,7 @@ export const Transcript = memo(function Transcript({
           if (step) {
             event.preventDefault()
             select(Math.min(words.length - 1, Math.max(0, position + step)), true)
-          } else if (event.key === 'Enter' || event.key === 'F2') {
+          } else if (onEdits && (event.key === 'Enter' || event.key === 'F2')) {
             event.preventDefault()
             setSelected(position)
             setEditing(position)
@@ -131,26 +151,34 @@ export const Transcript = memo(function Transcript({
         })}
       </div>
       <div className="flex flex-wrap items-center gap-1.5 px-4 py-2.5">
-        <Button disabled={!word} className="btn-small" onClick={() => setEditing(selected)}>
-          {t('editor.word.correct')}
-        </Button>
+        {onEdits && (
+          <Button disabled={!word} className="btn-small" onClick={() => setEditing(selected)}>
+            {t('editor.word.correct')}
+          </Button>
+        )}
         <Button
-          disabled={!word || word.index > range.end_word}
+          disabled={!word || (!free && word.index > range.end_word)}
           className="btn-small"
-          onClick={() => onTrim(moveEdge(range, 'start', word!.index))}
+          onClick={() => onEdge('start', word!.index)}
         >
           {t('editor.word.start')}
         </Button>
         <Button
-          disabled={!word || word.index < range.start_word}
+          disabled={!word || (!free && word.index < range.start_word)}
           className="btn-small"
-          onClick={() => onTrim(moveEdge(range, 'end', word!.index))}
+          onClick={() => onEdge('end', word!.index)}
         >
           {t('editor.word.end')}
         </Button>
         {(!word || editing !== null) && (
           <p className="w-full text-xs text-muted">
-            {t(editing === null ? 'editor.word.help' : 'editor.word.editing')}
+            {t(
+              editing !== null
+                ? 'editor.word.editing'
+                : onEdits
+                  ? 'editor.word.help'
+                  : 'editor.own.word_help',
+            )}
           </p>
         )}
       </div>

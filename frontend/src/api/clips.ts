@@ -49,6 +49,22 @@ export interface Clip {
   /** Pauses that stay after all, by the index of the word after each. */
   kept_pauses: number[]
   exports: Export[]
+  /** Suggestions, at most three. */
+  titles: string[]
+  /** A short text for the screen, or empty. */
+  opening_text: string
+  /** For the saved start of the clip. */
+  opening: Opening
+  /** The last word of the sentence that is the point. */
+  payoff_word: number | null
+}
+
+export type OpeningWarning = 'filler' | 'silence' | 'unclear' | 'slow'
+
+export interface Opening {
+  text: string
+  warnings: OpeningWarning[]
+  better_start_word: number | null
 }
 
 export interface TitleCard {
@@ -219,6 +235,28 @@ export const useClipWords = ({ id, start_word, end_word }: SavedRange) =>
     staleTime: Infinity,
     placeholderData: (previous, query) => (query?.queryKey[1] === id ? previous : undefined),
   })
+
+/** The whole transcript, for choosing a part by hand. */
+export const useJobWords = (jobId: string) =>
+  useQuery({
+    queryKey: ['words', 'job', jobId],
+    queryFn: () => request<TranscriptWord[]>('GET', `/api/jobs/${jobId}/words`),
+    staleTime: Infinity,
+  })
+
+/** Make a clip of a part the user chose. */
+export function useCreateClip(jobId: string) {
+  const queries = useQueryClient()
+  return useMutation({
+    mutationFn: (range: Pick<Clip, 'start_word' | 'end_word'>) =>
+      request<Clip>('POST', `/api/jobs/${jobId}/clips`, range),
+    onSuccess: () =>
+      Promise.all(
+        // The job as well: a search that found nothing counts as finished now.
+        [clipsKey(jobId), ['jobs']].map((queryKey) => queries.invalidateQueries({ queryKey })),
+      ),
+  })
+}
 
 /** Every pause in the video, whatever the clip, so trimming needs no new list. */
 export const usePauses = (jobId: string) =>

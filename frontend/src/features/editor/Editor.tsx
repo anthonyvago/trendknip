@@ -12,7 +12,7 @@ import {
 } from '../../api/clips'
 import { mediaUrl } from '../../api/client'
 import type { Job } from '../../api/projects'
-import { Button, EmptyState, ErrorNote, ProgressBar } from '../../components/ui'
+import { Button, ErrorNote, ProgressBar } from '../../components/ui'
 import { useI18n } from '../../i18n'
 import { BrandingSettings } from './branding/BrandingSettings'
 import { CaptionSettings } from './CaptionSettings'
@@ -31,9 +31,13 @@ import { removedPauses } from './pauses'
 import { PauseSettings } from './PauseSettings'
 import { Playback } from './playback'
 import { MissingVideo } from './MissingVideo'
+import { NoMoment } from './NoMoment'
+import { OpeningCheck } from './OpeningCheck'
+import { OwnClip } from './OwnClip'
 import { Player } from './Player'
 import { ShortcutHelp } from './ShortcutHelp'
 import { Timeline } from './Timeline'
+import { TitleChoice } from './TitleChoice'
 import { TitleField } from './TitleField'
 import { Transcript } from './Transcript'
 import { Transport } from './Transport'
@@ -113,12 +117,10 @@ export function Editor({ job }: { job: Job }) {
             <Button onClick={() => void loaded.refetch()}>{t('projects.reload')}</Button>
           </ErrorNote>
           {loaded.data?.length === 0 && (
-            <EmptyState title={t('editor.empty.title')} text={t('editor.empty.text')}>
+            <div className="mx-auto grid max-w-2xl gap-6">
+              <NoMoment job={job} />
               <Analyses job={job} />
-              <Link to="/settings/clips" className="btn btn-secondary">
-                {t('projects.settings')}
-              </Link>
-            </EmptyState>
+            </div>
           )}
         </div>
       )}
@@ -161,6 +163,7 @@ function ClipEditor({
   onHelp: () => void
 }) {
   const { t } = useI18n()
+  const [own, setOwn] = useState(false)
   const styles = useCaptionStyles()
   const transcript = useClipWords(saved)
   const words = transcript.data ?? NO_WORDS
@@ -202,6 +205,10 @@ function ClipEditor({
   )
   const setWordEdits = useCallback((word_edits: Clip['word_edits']) => edit({ word_edits }), [edit])
   const trim = useCallback((next: Range) => edit({ ...next }), [edit])
+  const moveTo = useCallback(
+    (edge: 'start' | 'end', word: number) => trim(moveEdge(range, edge, word)),
+    [trim, range],
+  )
 
   useEffect(() => playback.setTimeline(timeline), [playback, timeline])
   // Another clip starts at its beginning. A trim of the same clip leaves the position alone.
@@ -264,6 +271,12 @@ function ClipEditor({
           selection={selection}
           onDecide={decide}
         />
+        <div className="shrink-0 border-t border-line px-4 py-3">
+          <Button className="btn-small" onClick={() => setOwn(true)}>
+            {t('editor.own')}
+          </Button>
+          {own && <OwnClip job={job} onClose={() => setOwn(false)} />}
+        </div>
         <BatchExport
           jobId={job.id}
           clips={clips}
@@ -345,8 +358,20 @@ function ClipEditor({
             range={range}
             edits={clip.word_edits}
             onEdits={setWordEdits}
-            onTrim={trim}
+            onEdge={moveTo}
           />
+          <OpeningCheck
+            clip={clip}
+            isSaved={clip.start_word === saved.start_word}
+            words={words}
+            spoken={spoken}
+            timeline={timeline}
+            playback={playback}
+            onStart={(word) => moveTo('start', word)}
+            onEnd={(word) => moveTo('end', word)}
+            onTitleCard={(title_card) => edit({ title_card })}
+          />
+          <TitleChoice clip={clip} words={words} onTitle={(title) => edit({ title })} />
           <CaptionSettings
             styles={styles.data ?? []}
             styleId={clip.caption_style}

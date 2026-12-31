@@ -4,6 +4,7 @@ import type { Clip, ClipStatus } from '../../api/clips'
 import { formatDuration } from '../../app/format'
 import { Button } from '../../components/ui'
 import { useI18n } from '../../i18n'
+import { ratingOf } from './opening'
 import { reasonText } from './reason'
 import type { ClipSelection } from './useSelection'
 
@@ -87,6 +88,7 @@ export function ClipList({
       <ol ref={list} className="overflow-y-auto p-2" aria-label={t('editor.clips')}>
         {clips.map((clip) => {
           const selected = clip.id === selectedId
+          const rating = ratingOf(clip)
           const reason = reasonText(clip.reason, t)
           return (
             <li key={clip.id} className="relative">
@@ -118,15 +120,20 @@ export function ClipList({
               >
                 <span
                   className="font-display text-base leading-5 font-bold tabular-nums"
-                  aria-label={t('editor.score', { score: clip.score })}
+                  aria-label={
+                    rating === 'own' ? undefined : t('editor.score', { score: clip.score })
+                  }
                 >
-                  {clip.score}
+                  {rating === 'own' ? '' : clip.score}
                 </span>
                 <span className="min-w-0">
                   <span className={`font-medium ${selected ? '' : 'line-clamp-2'}`}>
                     {clip.title}
                   </span>
-                  <span className="mt-1 flex justify-between gap-2 text-xs text-muted">
+                  <span className="mt-1 flex flex-wrap justify-between gap-x-2 text-xs text-muted">
+                    <span className={`w-full ${rating === 'strong' ? 'font-medium text-text' : ''}`}>
+                      {t(`editor.rating.${rating}`)}
+                    </span>
                     <span className="tabular-nums">{formatDuration(clip.duration_s)}</span>
                     {clip.status === 'exported' && !clip.exports[0]?.is_current ? (
                       <span>{t('editor.status.changed')}</span>

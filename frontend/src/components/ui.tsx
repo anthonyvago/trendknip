@@ -225,11 +225,13 @@ export function Dialog({
   onClose,
   children,
   footer,
+  wide = false,
 }: {
   title: string
   onClose: () => void
   children: ReactNode
   footer?: ReactNode
+  wide?: boolean
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
@@ -256,7 +258,9 @@ export function Dialog({
         event.preventDefault()
         onClose()
       }}
-      className="m-auto w-full max-w-lg rounded-tk border border-line bg-surface p-6 text-text backdrop:bg-bg/80"
+      className={`m-auto w-full rounded-tk border border-line bg-surface p-6 text-text backdrop:bg-bg/80 ${
+        wide ? 'max-w-4xl' : 'max-w-lg'
+      }`}
     >
       <h2 id={titleId} className="font-display text-lg font-semibold">
         {title}
