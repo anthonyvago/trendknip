@@ -147,6 +147,7 @@ Exact versions are in `backend/uv.lock`, `frontend/package-lock.json`, and
 | ONNX Runtime | MIT | Runs the face models and finds speech. Its usage reports are switched off |
 | MediaPipe Face Landmarker models (Google) | Apache-2.0 | Face landmarks, downloaded by the app and converted to ONNX on the computer of the user. MediaPipe itself is not shipped |
 | pysubs2, fontTools | MIT | Subtitles |
+| certifi (Mozilla) | MPL-2.0 | The list of trusted certificates for secure connections, unchanged |
 | skia-python, with Skia (Google) | BSD-3-Clause | Draws the pictures of videos from a prompt. Holds FreeType (FreeType Project License), HarfBuzz and Expat (MIT), ICU (Unicode), libjpeg-turbo (IJG, BSD-3-Clause, zlib), libpng, zlib, libwebp (BSD-3-Clause), and Wuffs (Apache-2.0 or MIT). On macOS also Adobe's DNG SDK (its own licence) and Piex (Apache-2.0), which the app does not use. The texts are in `scripts/license_texts_python/skia-python.txt` |
 | yt-dlp, yt-dlp-ejs | Unlicense (yt-dlp-ejs also contains MIT and ISC code) | Optional import of a video |
 | Deno | MIT | JavaScript runtime for yt-dlp, a separate program |
