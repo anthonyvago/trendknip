@@ -85,6 +85,8 @@ const publish = {
   'publish.others.question': 'What do you add yourself?',
   'publish.others.why':
     'YouTube and Facebook give less reach to channels that mostly repost videos from others. Reused videos can also cost your whole channel its income. A clear contribution of your own helps, but is no guarantee.',
+  'publish.others.planned': 'When you chose the video, you said: {adds}.',
+  'publish.others.planned.use': 'Use this',
   'publish.others.help':
     'For example an explanation, criticism, or a reaction. Your answer is not part of the post.',
   'publish.others.applies': 'This is about: {clips}',

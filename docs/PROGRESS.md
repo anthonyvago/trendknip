@@ -210,7 +210,7 @@ Branch `claude/better-openings`.
   - process a Dutch video of your own, and judge the transcript, the clips, and the framing
   - remove the pauses from a clip of your own, and judge whether it sounds natural
   - set your logo, export all approved clips of a project, and look at one on your phone
-  - make a YouTube key, watch for a few days whether the feed updates itself, and try the player
+  - make a YouTube key with the steps in the app, add your own channel under **My videos**, watch for a few days whether the feed updates itself, and try the player
   - fetch a YouTube video of your own, or use **Choose file** if YouTube refuses
   - fill in the figures of a few Shorts under **Results**, and check whether YouTube Studio looks as described
   - connect a Postiz account, send a draft, and then post something only you can see. Check the price of Postiz first.

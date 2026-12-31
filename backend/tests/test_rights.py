@@ -70,6 +70,21 @@ class TestChoice:
         store.create_job(Job(id=new_id(), source_id=source["id"], status="failed"))
         assert [item["id"] for item in client.get("/api/sources").json()] == [source["id"]]
 
+    def test_what_the_user_adds(self, client: TestClient) -> None:
+        add_feed_video(VIDEO)
+        answer = {"basis": "permission", "note": "Mail", "contribution": ["voice", "intro"]}
+        source = client.post(f"/api/discover/videos/{VIDEO}/source", json=answer).json()
+        assert source["rights"]["contribution"] == ["voice", "intro"]
+
+        url = f"/api/sources/{source['id']}/rights"
+        credit = client.put(url, json={"basis": "permission", "attribution": "Jip"}).json()
+        assert credit["rights"]["contribution"] == ["voice", "intro"]
+        nothing = client.put(url, json={"basis": "permission", "contribution": []}).json()
+        assert nothing["rights"]["contribution"] == []
+        assert client.put(url, json={"basis": "own"}).json()["rights"]["contribution"] is None
+        wrong = {"basis": "permission", "contribution": ["fame"]}
+        assert client.put(url, json=wrong).status_code == 422
+
     def test_unknown_video(self, client: TestClient) -> None:
         response = choose(client)
 

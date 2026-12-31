@@ -222,6 +222,20 @@ test('fills in the credit that was agreed with the maker', async ({ page }) => {
   expect((await inPostiz(page)).posts[0]!.text).toContain('Stoel van Jan de Boer')
 })
 
+test('reminds of what the user wanted to add, and leaves the answer to them', async ({ page }) => {
+  await page.goto('/#/projects/publish-permission')
+  await expect(page.getByText('Wat je zelf zou toevoegen: je eigen stem.')).toBeVisible()
+  await page.goto('/#/projects/publish-own')
+  await expect(page.getByRole('heading', { name: 'Werkbank bouwen, deel 1' })).toBeVisible()
+  await expect(page.getByText('Video van een ander.')).toHaveCount(0)
+
+  await open(page, 'publish-chair', 'Mijn bedrijf')
+  const answer = page.getByLabel('Wat voeg je zelf toe?')
+  await expect(answer).toHaveValue('')
+  await page.getByRole('button', { name: 'Dit overnemen' }).click()
+  await expect(answer).toHaveValue('je eigen stem')
+})
+
 test('starts from a clip in the editor', async ({ page }) => {
   await page.goto('/#/projects/publish-cc')
   await page.getByRole('main').getByRole('link', { name: 'Publiceren' }).click()

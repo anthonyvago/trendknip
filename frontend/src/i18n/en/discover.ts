@@ -11,9 +11,24 @@ const discover: Record<keyof typeof nl, string> = {
   'discover.count.one': '1 video',
 
   'discover.view': 'List',
-  'discover.view.default': 'Overview',
+  'discover.view.mine': 'My videos',
+  'discover.view.default': 'Ideas',
   'discover.view.saved': 'Saved',
   'discover.view.hidden': 'Hidden',
+
+  'discover.original':
+    'Since 1 October 2026, YouTube gives less reach to channels that mainly repost videos of others. Your own videos, or your own voice added, do better.',
+  'discover.original.link': 'What YouTube says',
+  'discover.own_channel': 'Your own channel',
+  'discover.own_channel.add': 'Show my videos',
+  'discover.mark_own': 'Is mine',
+  'discover.mark_own.on': 'Mine ✓',
+  'discover.mark_own_name': '{name} is my own channel',
+  'discover.clips': '{count} clips made',
+  'discover.clips.one': '1 clip made',
+  'discover.clips.none': 'No clips yet',
+  'discover.make_clips': 'Make clips',
+  'discover.make_clips_name': 'Make clips from {title}',
 
   'discover.sync': 'Update now',
   'discover.syncing': 'Updating…',
@@ -73,13 +88,22 @@ const discover: Record<keyof typeof nl, string> = {
   'discover.unfollowed': 'You no longer follow {channel}.',
   'discover.hidden': 'This video is hidden.',
   'discover.channel_hidden': 'You no longer see videos from {channel}.',
-  'discover.restored': 'This video is back in your overview.',
+  'discover.restored': 'This video is back in your list.',
   'discover.undo': 'Undo',
 
-  'discover.empty.key': 'See what is popular on YouTube right now',
+  'discover.empty.key': 'Look for ideas on YouTube',
   'discover.empty.key.text':
     'This needs a free YouTube key. We explain step by step how to make one. You can make clips from your own videos without it.',
   'discover.own_file': 'Use your own video',
+  'discover.empty.mine': 'Start with your own videos',
+  'discover.empty.mine.text':
+    'Add your channel. You then see your long videos, with the ones that have no clips yet at the top.',
+  'discover.empty.mine.other': 'Or start without a channel:',
+  'discover.empty.mine.no_key':
+    'Choose a file on your computer or paste a link. With a free YouTube key you also see all long videos of your channel here.',
+  'discover.empty.mine.none': 'No long videos found',
+  'discover.empty.mine.none.text':
+    'The app leaves out short videos and livestreams. You change that under Settings, Trends.',
   'discover.empty.saved': 'Nothing saved yet',
   'discover.empty.saved.text':
     'Found a video you want to come back to? Click the bookmark below the thumbnail.',

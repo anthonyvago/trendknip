@@ -86,6 +86,8 @@ const publish = {
   'publish.others.question': 'Wat voeg je zelf toe?',
   'publish.others.why':
     'YouTube en Facebook geven kanalen die vooral video’s van anderen herplaatsen minder bereik. Hergebruikte video’s kunnen ook inkomsten kosten voor je hele kanaal. Een duidelijke eigen inbreng helpt, maar geeft geen garantie.',
+  'publish.others.planned': 'Bij het kiezen van de video zei je: {adds}.',
+  'publish.others.planned.use': 'Dit overnemen',
   'publish.others.help':
     'Bijvoorbeeld uitleg, kritiek of een reactie. Je antwoord komt niet in het bericht.',
   'publish.others.applies': 'Dit gaat over: {clips}',

@@ -18,6 +18,7 @@
         { "url": "https://www.instagram.com/*" },
         { "url": "https://www.facebook.com/*" },
         { "url": "https://www.linkedin.com/*" },
+        { "url": "https://support.google.com/youtube/*" },
         { "url": "https://policies.google.com/*" },
         { "url": "https://console.cloud.google.com/*" },
         { "url": "https://platform.claude.com/*" },

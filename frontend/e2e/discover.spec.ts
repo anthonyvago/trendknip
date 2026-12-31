@@ -229,7 +229,7 @@ test('says what to do without a key', async ({ page }) => {
   await patchStatus(page, { has_key: false, last_synced_at: null })
   await emptyFeed(page)
   await page.goto('/')
-  await expect(page.getByRole('heading', { name: 'Zie wat er nu populair is' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Zoek ideeën op YouTube' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'YouTube-sleutel instellen' })).toBeVisible()
 })
 

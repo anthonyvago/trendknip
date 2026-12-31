@@ -29,7 +29,7 @@ fake = FakePostiz()
 
 OWN = rights()
 CREATIVE_COMMONS = rights("creative_commons", "Bron: Open Atelier, CC BY")
-PERMISSION = replace(rights("permission"), note="Mail van 12 mei")
+PERMISSION = replace(rights("permission"), note="Mail van 12 mei", contribution=["voice"])
 
 
 @dataclass(frozen=True)

@@ -13,7 +13,7 @@ from . import config, paths
 from .db import feed_store, links_store, rights_store
 from .db.links_store import Link
 from .db.models import Source, new_id
-from .db.rights_store import Basis, Rights
+from .db.rights_store import Basis, Contribution, Rights
 from .errors import JobError
 
 LARGE_DURATION_S = 3 * 60 * 60
@@ -66,42 +66,58 @@ class Estimate:
 
 
 def choose(
-    source: Source, basis: Basis, note: str | None = None, attribution: str | None = None
+    source: Source,
+    basis: Basis,
+    note: str | None = None,
+    attribution: str | None = None,
+    contribution: list[Contribution] | None = None,
 ) -> Rights:
     """Check and store the choice for an existing source.
 
-    None leaves a text as it was, as long as the basis stays the same.
+    None leaves a text or answer as it was, as long as the basis stays the same.
     """
     video = known_video(source.url, source.video_id)
     if video and not video.license and source.file_state == "present":
         # The licence at the moment of the download counts, also when it changed since.
         video = None
-    rights = _checked(basis, note, attribution, video, rights_store.get(source.id))
+    rights = _checked(basis, note, attribution, contribution, video, rights_store.get(source.id))
     rights_store.save(source.id, rights)
     return rights
 
 
-def source_for_video(video_id: str, basis: Basis, note: str | None = None) -> Source:
+def source_for_video(
+    video_id: str,
+    basis: Basis,
+    note: str | None = None,
+    contribution: list[Contribution] | None = None,
+) -> Source:
     """Create or reuse the source of a feed video, with the rights choice."""
     video = _from_feed(video_id)
     if video is None:
         raise RightsError("video_not_found", "This video is no longer in the feed.")
-    return _source_for(video, basis, note)
+    return _source_for(video, basis, note, contribution)
 
 
-def source_for_link(link_id: str, basis: Basis, note: str | None = None) -> Source:
+def source_for_link(
+    link_id: str,
+    basis: Basis,
+    note: str | None = None,
+    contribution: list[Contribution] | None = None,
+) -> Source:
     """The same for a link the user pasted and looked up."""
     link = links_store.get(link_id)
     video = known_video(link.url, link.video_id) if link else None
     if video is None:
         raise RightsError("link_expired", "Look up this link again.")
-    return _source_for(video, basis, note)
+    return _source_for(video, basis, note, contribution)
 
 
-def _source_for(video: KnownVideo, basis: Basis, note: str | None) -> Source:
+def _source_for(
+    video: KnownVideo, basis: Basis, note: str | None, contribution: list[Contribution] | None
+) -> Source:
     existing = rights_store.find_by_url(video.url)
     earlier = rights_store.get(existing.id) if existing else None
-    rights = _checked(basis, note, None, video, earlier)
+    rights = _checked(basis, note, None, contribution, video, earlier)
     source = rights_store.find_or_create(
         Source(
             id=new_id(),
@@ -160,6 +176,7 @@ def _checked(
     basis: Basis,
     note: str | None,
     attribution: str | None,
+    contribution: list[Contribution] | None,
     video: KnownVideo | None,
     earlier: Rights | None,
 ) -> Rights:
@@ -177,7 +194,15 @@ def _checked(
             attribution = same.attribution
         else:
             raise RightsError("license_not_cc", "The website reports no Creative Commons licence.")
-    return Rights(basis=basis, note=note, attribution=_one_line(attribution))
+    if contribution is None and same:
+        contribution = same.contribution
+    return Rights(
+        basis=basis,
+        note=note,
+        attribution=_one_line(attribution),
+        # A question about videos of others only.
+        contribution=None if basis == "own" else contribution,
+    )
 
 
 def _one_line(attribution: str) -> str:

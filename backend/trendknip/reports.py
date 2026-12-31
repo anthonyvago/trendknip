@@ -93,7 +93,8 @@ QUOTE_WORDS = 4
 def _private_texts() -> set[str]:
     """Titles, names, and other text of the user, in lower case."""
     texts = {item["name"] for folder in (themes, styles) for item in folder.all()}
-    texts.add(config.load().clips.extra_instructions)
+    clips = config.load().clips
+    texts |= {clips.extra_instructions, clips.channel_topic}
     with db.connection() as conn:
         tables = [
             row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")

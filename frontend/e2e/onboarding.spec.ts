@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext } from '@playwright/test'
 
-import { deleteModel, saveSettings, setYoutubeKey } from './backend'
+import { deleteModel, deleteOwnChannels, saveSettings, setYoutubeKey } from './backend'
 
 // The app follows the language of the system until the user chooses one.
 test.use({ locale: 'nl-NL' })
@@ -18,6 +18,8 @@ test.afterAll(async ({ request }) => {
   await setGeneral(request, '2026-12-30T12:00:00Z', true)
   await setYoutubeKey(request)
   await deleteModel(request, 'small')
+  await deleteOwnChannels(request)
+  await saveSettings(request, { clips: { channel_topic: '' } })
 })
 
 test('goes from language to the app, and only consent is required', async ({ page }) => {
@@ -44,8 +46,14 @@ test('goes from language to the app, and only consent is required', async ({ pag
   await expect(page.getByRole('checkbox')).toBeChecked()
   await agree.click()
 
-  await expect(page.getByRole('heading', { name: 'Zie wat er populair is op YouTube' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Je eigen video’s en ideeën van YouTube' })).toBeVisible()
   await page.getByRole('button', { name: 'Nu overslaan' }).click()
+  // The channel is optional, and its topic is saved for later.
+  await expect(page.getByRole('heading', { name: 'Vertel iets over je kanaal' })).toBeVisible()
+  await expect(page.getByText('Zonder YouTube-sleutel kies je straks een bestand')).toBeVisible()
+  await page.getByLabel('Waar gaat je kanaal over?').fill('Tuinieren voor beginners')
+  await page.keyboard.press('Enter')
+  await page.getByRole('button', { name: 'Volgende' }).click()
   await expect(page.getByRole('radio', { name: 'Zonder AI' })).toBeChecked()
   await page.getByRole('button', { name: 'Volgende' }).click()
   await page.getByRole('button', { name: 'Nu overslaan' }).click()
@@ -66,6 +74,13 @@ test('saves a pasted key when moving on, and downloads the model in the backgrou
   await page.getByRole('button', { name: 'Akkoord en verder' }).click()
   await page.locator('input[type=password]').fill('AIza-good-key')
   await page.getByRole('button', { name: 'Nu overslaan' }).click()
+  await page.getByLabel('Je eigen kanaal').fill('@bestaatniet')
+  await page.getByRole('button', { name: 'Mijn video’s tonen' }).click()
+  await expect(page.getByRole('alert')).toBeVisible()
+  await page.getByLabel('Je eigen kanaal').fill('@groendichtbij')
+  await page.getByRole('button', { name: 'Mijn video’s tonen' }).click()
+  await expect(page.getByText('Toegevoegd: Groen Dichtbij.')).toBeVisible()
+  await page.getByRole('button', { name: 'Volgende' }).click()
   await page.getByRole('button', { name: 'Volgende' }).click()
   await page.getByRole('button', { name: 'Normaal downloaden' }).click()
   await page.getByRole('button', { name: 'Volgende' }).click()
@@ -73,7 +88,7 @@ test('saves a pasted key when moving on, and downloads the model in the backgrou
   await expect(page.getByText('Staat op je computer')).toBeVisible()
 
   // Back to the start and the consent is still there.
-  for (let step = 0; step < 4; step++) await page.getByRole('button', { name: 'Terug' }).click()
+  for (let step = 0; step < 5; step++) await page.getByRole('button', { name: 'Terug' }).click()
   await expect(page.getByText('Je bent akkoord gegaan op')).toBeVisible()
 })
 
@@ -89,7 +104,7 @@ test('tests the key by itself, and never calls a refused key set up', async ({ p
   // It does not stand in the way.
   const next = page.getByRole('button', { name: /Volgende|Nu overslaan/ })
   const toSummary = async () => {
-    for (let step = 0; step < 3; step++) await next.click()
+    for (let step = 0; step < 4; step++) await next.click()
     await expect(page.getByRole('heading', { name: 'Je kunt beginnen' })).toBeVisible()
   }
   await toSummary()
@@ -103,7 +118,7 @@ test('tests the key by itself, and never calls a refused key set up', async ({ p
       json: { ok: false, code: 'offline' },
     }),
   )
-  for (let step = 0; step < 3; step++) await page.getByRole('button', { name: 'Terug' }).click()
+  for (let step = 0; step < 4; step++) await page.getByRole('button', { name: 'Terug' }).click()
   await page.getByRole('button', { name: 'Vervangen' }).click()
   await field.fill('AIza-good-key')
   await page.keyboard.press('Enter')

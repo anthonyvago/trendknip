@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useLayoutEffect, useState, type RefObject } from 'react'
 
-import { DISCOVER, type FeedFilters, type FeedStatus } from '../../api/discover'
+import { DISCOVER, type FeedFilters, type FeedStatus, type FeedView } from '../../api/discover'
 
 interface Session {
   filters: FeedFilters
@@ -45,9 +45,9 @@ export function useShowChanges(status: FeedStatus | undefined, showNew: () => vo
   }, [status, showNew])
 }
 
-export function useFeedSession() {
+export function useFeedSession(view: FeedView) {
   const queries = useQueryClient()
-  const [session, setSession] = useState(() => remembered ?? start({ view: 'default' }))
+  const [session, setSession] = useState(() => remembered ?? start({ view }))
   useEffect(() => {
     remembered = session
     const renew = () => {

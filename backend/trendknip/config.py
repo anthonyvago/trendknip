@@ -83,6 +83,8 @@ class ClipSettings(BaseModel):
     max_clips: int = Field(default=10, ge=1, le=50)
     #: Extra wishes for the AI, such as "mostly funny moments".
     extra_instructions: str = Field(default="", max_length=1000)
+    #: What the channel of the user is about, as context for choosing moments.
+    channel_topic: str = Field(default="", max_length=200)
 
 
 class ExportSettings(BaseModel):

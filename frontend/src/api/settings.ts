@@ -25,6 +25,7 @@ export interface Settings {
     max_duration_s: number
     max_clips: number
     extra_instructions: string
+    channel_topic: string
   }
   export: {
     ratio: Ratio

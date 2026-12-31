@@ -10,21 +10,77 @@ import {
   type FeedView,
 } from '../api/discover'
 import { formatNumber } from '../app/format'
+import { OriginalNote } from '../components/OriginalNote'
 import { Button, EmptyState, ErrorNote } from '../components/ui'
 import { Feed, FeedSkeleton } from '../features/discover/Feed'
 import { KEY_SETTINGS, SyncProblem, syncProblem, SyncStatus } from '../features/discover/FeedStatus'
 import { activeFilters, FilterBar, SourceChips } from '../features/discover/Filters'
 import { ManageSources } from '../features/discover/ManageSources'
 import { NoticeBar } from '../features/discover/NoticeBar'
+import { OwnChannelForm } from '../features/discover/OwnChannel'
 import { Segmented } from '../features/discover/Segmented'
 import { useFeedSession, useRememberedScroll, useShowChanges } from '../features/discover/session'
+import { useOwnChannels } from '../features/discover/sources'
 import { useVideoActions } from '../features/discover/useVideoActions'
 import { LinkDialog } from '../features/links/LinkDialog'
 import { useLinkDialog } from '../features/links/useLinkDialog'
 import { ADD_VIDEO } from '../features/projects/useAddVideos'
 import { useI18n } from '../i18n'
 
-const VIEWS: FeedView[] = ['default', 'saved', 'hidden']
+const VIEWS: FeedView[] = ['mine', 'default', 'saved', 'hidden']
+
+/** The ways to start with a video of your own that need no key. */
+function OwnVideoButtons({ onLink }: { onLink: () => void }) {
+  const { t } = useI18n()
+  const navigate = useNavigate()
+  return (
+    <>
+      <Button onClick={() => navigate('/projects', { state: ADD_VIDEO })}>
+        {t('discover.own_file')}
+      </Button>
+      <Button onClick={onLink}>{t('links.paste')}</Button>
+    </>
+  )
+}
+
+function EmptyMine({
+  hasKey,
+  onSync,
+  onLink,
+}: {
+  hasKey: boolean
+  onSync: () => void
+  onLink: () => void
+}) {
+  const { t } = useI18n()
+  const navigate = useNavigate()
+  const hasChannel = useOwnChannels().length > 0
+  if (!hasKey) {
+    return (
+      <EmptyState title={t('discover.empty.mine')} text={t('discover.empty.mine.no_key')}>
+        <OwnVideoButtons onLink={onLink} />
+        <Button onClick={() => navigate(KEY_SETTINGS)}>{t('discover.key_settings')}</Button>
+      </EmptyState>
+    )
+  }
+  if (!hasChannel) {
+    return (
+      <EmptyState title={t('discover.empty.mine')} text={t('discover.empty.mine.text')}>
+        <OwnChannelForm />
+        <p className="w-full text-sm text-muted">{t('discover.empty.mine.other')}</p>
+        <OwnVideoButtons onLink={onLink} />
+      </EmptyState>
+    )
+  }
+  return (
+    <EmptyState title={t('discover.empty.mine.none')} text={t('discover.empty.mine.none.text')}>
+      <Button variant="primary" onClick={onSync}>
+        {t('discover.sync')}
+      </Button>
+      <OwnVideoButtons onLink={onLink} />
+    </EmptyState>
+  )
+}
 
 /** Tells what to do when there is nothing to show. */
 function EmptyFeed({
@@ -46,7 +102,10 @@ function EmptyFeed({
 }) {
   const { t } = useI18n()
   const navigate = useNavigate()
-  if (view !== 'default' && !filtered) {
+  if (view === 'mine' && !filtered) {
+    return <EmptyMine hasKey={hasKey} onSync={onSync} onLink={onLink} />
+  }
+  if (view !== 'default' && view !== 'mine' && !filtered) {
     return (
       <EmptyState
         title={t(`discover.empty.${view}`)}
@@ -60,8 +119,7 @@ function EmptyFeed({
         <Button variant="primary" onClick={() => navigate(KEY_SETTINGS)}>
           {t('discover.key_settings')}
         </Button>
-        <Button onClick={() => navigate('/projects', { state: ADD_VIDEO })}>{t('discover.own_file')}</Button>
-        <Button onClick={onLink}>{t('links.paste')}</Button>
+        <OwnVideoButtons onLink={onLink} />
       </EmptyState>
     )
   }
@@ -84,10 +142,24 @@ function EmptyFeed({
   )
 }
 
+/** Opens with the user's own videos once there is a channel for them. */
 export function Discover() {
+  const sources = useFeedSources()
+  if (sources.isPending) {
+    return (
+      <div className="px-6 pt-6">
+        <FeedSkeleton />
+      </div>
+    )
+  }
+  const own = sources.data?.some(({ own, enabled }) => own && enabled)
+  return <Screen startView={own ? 'mine' : 'default'} />
+}
+
+function Screen({ startView }: { startView: FeedView }) {
   const { t, language } = useI18n()
   const screen = useRef<HTMLDivElement>(null)
-  const { filters, asOf, setFilters, replaceFilters, showNew } = useFeedSession()
+  const { filters, asOf, setFilters, replaceFilters, showNew } = useFeedSession(startView)
   const feed = useFeed(filters, asOf)
   const status = useFeedStatus(filters, asOf).data
   const sync = useSync()
@@ -107,7 +179,7 @@ export function Discover() {
   }, [feed.data])
 
   const total = feed.data?.pages[0]?.total ?? 0
-  const newCount = filters.view === 'default' ? (status?.new_count ?? 0) : 0
+  const newCount = ['mine', 'default'].includes(filters.view) ? (status?.new_count ?? 0) : 0
   const problem = syncProblem(status, sync)
   const filtered = activeFilters(filters).length > 0
 
@@ -119,6 +191,7 @@ export function Discover() {
 
   // The source was paused or deleted in the meantime.
   const sources = useFeedSources().data
+  const hasOwnChannel = useOwnChannels().length > 0
   const sourceGone =
     filters.source !== undefined &&
     sources?.some(({ id, enabled }) => enabled && id === filters.source) === false
@@ -154,6 +227,7 @@ export function Discover() {
       </header>
 
       <div className="mt-4 grid grid-cols-1 gap-3">
+        {filters.view === 'default' && <OriginalNote />}
         {filters.view === 'default' && (
           <SourceChips
             selected={filters.source}
@@ -161,11 +235,13 @@ export function Discover() {
             onManage={() => setManaging(true)}
           />
         )}
-        <FilterBar
-          filters={filters}
-          setFilters={setFilters}
-          onClear={() => replaceFilters({ view: filters.view, source: filters.source })}
-        />
+        {(filters.view !== 'mine' || hasOwnChannel) && (
+          <FilterBar
+            filters={filters}
+            setFilters={setFilters}
+            onClear={() => replaceFilters({ view: filters.view, source: filters.source })}
+          />
+        )}
       </div>
 
       {/* Floats over the list, so its arrival moves nothing. */}

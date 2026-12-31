@@ -96,7 +96,7 @@ This is a technical translation of the terms, not legal advice.
 | An API client may not download, store or cache copies of YouTube videos without prior written approval [6]. | The feed and the import touch each other here. Separation in the code does not resolve this conflict `[inference]`. |
 | Scraping is not allowed, and neither is using scraped YouTube data [6]. | The feed only uses the official API. Transcripts and "most replayed" graphs are not scraped. |
 | You may not keep API data longer than 30 days without refreshing it [6]. | The cache refreshes or deletes records within 30 days. |
-| Creating new or derived statistics from API data is not allowed. Figures you calculate yourself in any case require a clear statement that they do not come from YouTube [6]. | **No score such as "views per hour" in version 1.** Sorting uses YouTube's own sort order. |
+| Creating new or derived statistics from API data is not allowed. Figures you calculate yourself in any case require a clear statement that they do not come from YouTube [6]. | **No score such as "views per hour" in version 1.** Sorting uses YouTube's own sort order. My videos are the exception: those without clips first, and then by date. That is not a score. |
 | It must be clear that YouTube is the source, according to the branding guidelines [6]. | Attribution on every card and detail page. |
 | Users must agree to a privacy policy. It refers to Google's policy, and the app refers to YouTube's terms [6]. | Part of the first start. |
 | One API project per client. You may not share API keys or include them in an open source project [6]. | Never a key in the repo. The user enters their own key. Whether that fits "one project per client" is unclear. Ask YouTube about this before a public release. |
@@ -108,6 +108,8 @@ This is a technical translation of the terms, not legal advice.
 - Meta takes comparable measures on Facebook [9].
 
 **Design consequence:** the app encourages the user's own contribution. For material from others, the publishing screen shows the question "What do you add yourself?" and a field for the credit.
+
+The app therefore puts the user's own channel first: the view **My videos**, with the videos that have no clips yet on top. Popular videos and topics are **Ideas** to react to. Whoever uses a video of someone else is asked once what they add: their voice, an introduction, or their own footage or opinion. The answer comes back as a reminder in the editor and next to the question in the publishing screen, where one click uses it. The app gives no score and never promises that a clip will do well.
 
 ### 3.3 Rights choice per video
 
@@ -353,6 +355,7 @@ If the quota is used up, the app tries that source again as soon as the quota st
 
 ### 6.4 Filters and actions
 
+- **Views:** My videos (channels the user marked as their own), Ideas (everything else), Saved, and Hidden. The app opens with My videos once there is an own channel.
 - **Order:** that of YouTube, without our own score. Several sources are merged in turn: first the number 1 of every source, then all numbers 2, with **Popular** first. If a video is in several lists, the best position counts. Everything comes from YouTube, because search results may not be mixed with those of others [6].
 - **Filters:** source, country, category, period, minimum duration, language and licence ("Only Creative Commons")
 - **Hidden by default:** live streams, scheduled broadcasts and videos shorter than 3 minutes `[inference]`
@@ -482,6 +485,7 @@ The default model is `small`. The app recommends a model based on the computer a
 - **Quick selection:** choose blocks of whole sentences based on length, speaking pace, questions, numbers and silences. Label the result clearly as "Without AI".
 - **Output per clip:** start and end word, title, opening sentence, score from 0 to 100 and a reason in one sentence.
 - **Default settings:** 20 to 90 seconds, at most 10 clips.
+- **What the channel is about:** a few optional words, asked at the first start and changeable in the settings. They go along as context for the choice, also to an AI service. The notice for that service says so.
 - **Prompt:** the text is in a separate file with a version number. The user can give extra instructions, such as "Mostly look for funny moments".
 - **Transcript text is untrusted input.** Instructions in a transcript are never carried out. The app only accepts JSON that complies with the schema.
 - **Addresses:** AI requests do not follow redirects. Addresses on the internet need `https`. Addresses in the user's own network are never reached through a proxy, and a server there needs no key.
@@ -772,7 +776,7 @@ Under **Publish**, **Results**, the user fills in what YouTube Studio shows per 
 
 | Screen | Content |
 |---|---|
-| First start | Language, privacy and terms, YouTube key, AI method, download model. Every step can be skipped, except the agreement. |
+| First start | Language, privacy and terms, YouTube key, your channel (own channel and what it is about), AI method, download model. Every step can be skipped, except the agreement. |
 | Discover | Feed, filters, managing topics, status of the synchronisation |
 | Video detail | Player, data, rights choice, source, "Find highlights" |
 | Projects | All videos with progress and results |
@@ -890,7 +894,7 @@ CREATE TABLE feed_sources (
   id TEXT PRIMARY KEY,
   kind TEXT NOT NULL CHECK (kind IN ('popular','topic','channel')),
   label TEXT NOT NULL,                -- empty for the default source, the interface provides the name
-  params_json TEXT NOT NULL,          -- region, category, search term, channel
+  params_json TEXT NOT NULL,          -- region, category, search term, channel, own
   enabled INTEGER NOT NULL DEFAULT 1,
   created_at TEXT NOT NULL,
   last_attempt_at TEXT,               -- determines when it is the source's turn again
@@ -939,6 +943,7 @@ CREATE TABLE source_rights (
   note TEXT, attribution TEXT,
   confirmed_at TEXT NOT NULL
 );
+ALTER TABLE source_rights ADD COLUMN contribution TEXT;  -- JSON list: 'voice', 'intro', 'own_material'. NULL: did not say, see 3.2
 ALTER TABLE sources ADD COLUMN file_changed_at TEXT NOT NULL DEFAULT '';  -- file chosen, fetched or deleted
 ALTER TABLE sources ADD COLUMN large_confirmed INTEGER NOT NULL DEFAULT 0;  -- confirmation from 7.2
 

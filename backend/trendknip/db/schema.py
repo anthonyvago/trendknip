@@ -24,6 +24,7 @@ from .migrations import (
     branding,
     clip_texts,
     clips,
+    contribution,
     crashes,
     discover,
     exports,
@@ -53,6 +54,7 @@ MIGRATIONS: list[str] = [
     branding.SQL,
     clip_texts.SQL,
     results.SQL,
+    contribution.SQL,
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)

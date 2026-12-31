@@ -102,6 +102,8 @@ Do 1.13 and 1.14 last.
 | 3.9 | Turn off the internet and open Discover. | The last list stays visible, with its time and a clear message. | `discover.spec.ts` | | |
 | 3.10 | Old data disappears after 30 days. | Cannot be tested by hand without waiting a month. Check that the automatic test is green. | `test_discover_sync.py`, `test_retention.py` | n/a | n/a |
 | 3.11 | Under **Settings** → **Trends**, turn on **Stay active in the background** and close the window. Open the app through the icon and then choose **Quit TrendKnip**. | The app keeps running, comes back, and stops completely. Check the stopping as in 1.6. | Only the switch: `settings.spec.ts` | | |
+| 3.12 | In Discover, click **My videos** and add your own channel. Click **Make clips** below a video. | Your long videos appear, the ones without clips first. The question of rights opens with **It is my own video** at the top, not chosen yet. | `own-content.spec.ts`, `test_discover_api.py` | | |
+| 3.13 | Make a YouTube key with only the steps in the app. | Google's form fits the description, and the key works. | None | | |
 
 ## Phase 4: from trend to clip
 
@@ -115,6 +117,7 @@ Do 1.13 and 1.14 last.
 | 4.6 | Take another YouTube video of your own. Make the choice of rights and click **Find highlights** once. | The video is fetched and there are clips, or YouTube refuses (see 4.7). | With an imitated download: `test_youtube_import.py` | | |
 | 4.7 | Does YouTube refuse? Click **Choose file**. If YouTube does not refuse, turn off the internet while fetching. | The reason is clear. After choosing, the same job goes on. Your choice and the details are still there. | `test_youtube_import.py`, `ImportProblem.test.tsx` | | |
 | 4.8 | Cancel a running download. | The download stops. No half file or process stays behind. | `test_youtube_import.py` | | |
+| 4.9 | Choose **I have permission** and answer **What do you add yourself?** | The answer shows above the editor, and next to the same question when you post. | `own-content.spec.ts`, `publish.spec.ts` | | |
 
 Only do 4.6 if you accept the risk of decision B1 in [DECISIONS.md](DECISIONS.md). The module conflicts with the terms of YouTube, also for your own videos.
 
