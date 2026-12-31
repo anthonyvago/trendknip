@@ -11,7 +11,7 @@ import logging
 import time
 from collections.abc import Collection, Mapping
 from pathlib import Path
-from typing import Any
+from typing import Any, NoReturn
 from urllib.parse import urlsplit
 
 import httpx
@@ -60,6 +60,49 @@ def get_json(address: str, *, params: Mapping[str, str | int], headers: Mapping[
         raise PictureError("offline", "The website cannot be reached.", final=True) from None
     except ValueError as exc:
         raise PictureError("picture_failed", "The answer cannot be read.") from exc
+
+
+#: Making a picture can take two minutes.
+SLOW = httpx.Timeout(200, connect=10)
+MAX_PICTURE_ANSWER = 40_000_000
+
+
+def post_json(address: str, content: dict[str, Any], *, headers: Mapping[str, str]) -> Any:
+    """Ask an AI service for something. Never tried twice: it could be paid for twice."""
+    try:
+        with (
+            client(SLOW) as http,
+            http.stream("POST", address, json=content, headers=dict(headers)) as answer,
+        ):
+            if answer.status_code != 200:
+                _refuse(answer.status_code, _read(answer, MAX_ANSWER))
+            return json.loads(_read(answer, MAX_PICTURE_ANSWER))
+    except httpx.ConnectError:
+        raise PictureError("offline", "The service cannot be reached.", final=True) from None
+    except httpx.HTTPError as exc:
+        log.warning("No answer from %s: %s", urlsplit(address).hostname, type(exc).__name__)
+        raise PictureError("ai_unreachable", "The service gave no answer.") from None
+    except ValueError as exc:
+        raise PictureError("ai_bad_answer", "The answer cannot be read.") from exc
+
+
+def _refuse(status: int, body: bytes) -> NoReturn:
+    text = body[:4000].decode("utf-8", "replace").lower()
+    if status in (401, 403) or "api_key_invalid" in text:
+        if "verif" in text:
+            raise PictureError("ai_image_unverified", "The account is not verified.", final=True)
+        raise PictureError("ai_bad_key", "The service refuses the key.", final=True)
+    if status in (402, 429):
+        raise PictureError("ai_rate_limited", "The limit or credit is used up.", final=True)
+    if status == 404:
+        raise PictureError("ai_model_missing", "The service has no such model.", final=True)
+    if status == 400 and any(
+        word in text for word in ("moderation", "safety", "policy", "blocked")
+    ):
+        raise PictureError("picture_refused", "The service will not make this picture.")
+    if status >= 500 or 300 <= status < 400:
+        raise PictureError("ai_unreachable", f"The service answered {status}.")
+    raise PictureError("ai_bad_answer", f"The service refused the request ({status}).")
 
 
 def _check(answer: httpx.Response) -> None:

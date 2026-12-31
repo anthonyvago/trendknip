@@ -9,15 +9,22 @@ const key = (id: string) => ['create', 'inspiration', id]
 /** A link, the path of a file on this computer, or a picture without a path, such as a screenshot. */
 export type Example = { url: string } | { path: string } | { file: File }
 
-/** Start reading an example. `picturesToAi` is the answer of the user, once it was asked. */
-export function addInspiration(example: Example, picturesToAi: boolean | null) {
-  const answer = picturesToAi === null ? {} : { pictures_to_ai: picturesToAi }
+/**
+ * The app knows something about how this example looks. Of a YouTube video by somebody
+ * else it does not: the rules of YouTube leave only the player.
+ */
+export const isUsable = ({ status, limited, thumbnails }: Inspiration) =>
+  status === 'ready' && (!limited || thumbnails.length > 0)
+
+/** Start reading an example. `withoutAi`: no AI may see its pictures. */
+export function addInspiration(example: Example, withoutAi: boolean) {
+  const answer = withoutAi ? { pictures_to_ai: false } : {}
   if (!('file' in example)) {
     return request<Inspiration>('POST', '/api/create/inspiration', { ...example, ...answer })
   }
   const form = new FormData()
   form.append('file', example.file, example.file.name || 'screenshot.png')
-  const query = picturesToAi === null ? '' : `?pictures_to_ai=${picturesToAi}`
+  const query = withoutAi ? '?pictures_to_ai=false' : ''
   return request<Inspiration>('POST', `/api/create/inspiration/upload${query}`, form)
 }
 

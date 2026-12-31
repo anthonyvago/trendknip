@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 import numpy as np
@@ -31,20 +31,33 @@ class Outfit:
     head: str
     face: str = "plain"
     size: float = 1.0
+    #: What the story makes them feel: a mood, "surprised", "plain", or nothing special.
+    feeling: str = ""
 
 
 class Cast:
     """Who plays in a video: the characters of the user first, then new people."""
 
-    def __init__(self, rng: np.random.Generator, characters: Sequence[dict[str, Any]] = ()) -> None:
+    def __init__(
+        self,
+        rng: np.random.Generator,
+        characters: Sequence[dict[str, Any]] = (),
+        feeling: str = "",
+        colours: Sequence[Rgb] = (),
+    ) -> None:
+        """``colours`` of the look that the user chose, for the clothes of new people."""
+        self._colours = colours
+        self._feeling = feeling
         self._rng = rng
         self._chosen = [_dressed(character) for character in characters]
         self._before: Outfit | None = None
 
     def next(self) -> Outfit:
-        who = self._chosen.pop(0) if self._chosen else outfit(self._rng, self._before)
+        who = (
+            self._chosen.pop(0) if self._chosen else outfit(self._rng, self._before, self._colours)
+        )
         self._before = who
-        return who
+        return replace(who, feeling=self._feeling)
 
 
 def _dressed(character: dict[str, Any]) -> Outfit:
@@ -66,9 +79,14 @@ HEADS = ("short", "long", "curly", "ponytail", "cap", "beanie", "hood")
 FACES = ("plain", "smile", "smile", "glasses", "freckles")
 
 
-def outfit(rng: np.random.Generator, used: Outfit | None = None) -> Outfit:
+def outfit(
+    rng: np.random.Generator, used: Outfit | None = None, chosen: Sequence[Rgb] = ()
+) -> Outfit:
     """Clothes for one person, clearly different from those of ``used``."""
+    # A look can have a single colour, so lighter and darker ones of it count as well.
     colours = [rgb(text) for text in JACKETS]
+    if chosen:
+        colours = [*chosen, *(mix(c, WHITE, 0.45) for c in chosen), *(c * 0.6 for c in chosen)]
     colours = [c for c in colours if used is None or not np.array_equal(c, used.jacket)]
     first, second = (colours[i] for i in rng.permutation(len(colours))[:2])
     styles = [s for s in HEADS if used is None or s != used.head]
@@ -113,6 +131,28 @@ def person(who: Outfit, pose: str, t: float, *, mouth: bool = False) -> Boxes:
     elif pose == "cheer":
         arms, bob = [-2.8 + 0.25 * np.sin(t * 9)] * 2, abs(np.sin(t * 5)) * 0.16
         spread = 0.25
+    elif pose == "look":
+        lean, arms = 0.2 + 0.05 * np.sin(t * 1.8), [0.15, -0.35]
+    elif pose == "amazed":
+        lean, spread = -0.08, 0.35 + 0.05 * np.sin(t * 7)
+        arms, bob = [-0.35, -0.35], 0.02 * abs(np.sin(t * 7))
+    elif pose == "reach":
+        lean, arms = 0.16, [0.1, -1.45 + 0.08 * np.sin(t * 6)]
+    elif pose == "point":
+        lean, arms, spread = 0.04, [0.05, -1.62 + 0.1 * np.sin(t * 5)], 0.08
+    elif pose == "bend":
+        lean, arms, legs = 0.85, [-1.25, -1.25], [-0.25, 0.1]
+    elif pose == "hold":
+        arms, spread, bob = [-2.95, -2.95], -0.12, 0.03 * abs(np.sin(t * 5))
+    elif pose == "stop":
+        lean, arms, legs, spread = -0.2, [-0.7, -0.5], [-0.55, 0.35], 0.75
+    elif pose == "fall":
+        arms = [-2.4 + 0.7 * np.sin(t * 15), -2.4 + 0.7 * np.sin(t * 15 + 2)]
+        legs, spread = [0.7 * np.sin(t * 13), -0.7 * np.sin(t * 13)], 0.6
+    elif pose == "lie":
+        arms, legs, spread = [-2.7, -2.4], [0.1, -0.15], 0.3
+    elif pose == "sit_sad":
+        legs, arms, bob, lean = [-1.45, -1.2], [-0.75, -0.75], -0.4, 0.2
     elif pose == "sad":
         arms, lean, bob = [0.1, 0.1], 0.14, 0.008 * np.sin(t * 1.5)
     else:
@@ -143,25 +183,27 @@ def person(who: Outfit, pose: str, t: float, *, mouth: bool = False) -> Boxes:
     if who.bag is not None and pose != "sit":
         b.add((0, hip + 0.32, -0.23), (0.36, 0.42, 0.18), who.bag, rotation=body, around=foot)
         b.add((0, hip + 0.24, -0.34), (0.24, 0.2, 0.06), who.bag * 0.85, rotation=body, around=foot)
+    # Leaning takes the shoulders and the head along.
+    moved = (np.array((0, 0.5, 0)) @ body.T) - np.array((0, 0.5, 0))
     for side, angle in zip((-1, 1), arms, strict=True):
-        joint = (side * 0.31, shoulder, lean * 0.45)
+        joint = np.array((side * 0.31, shoulder, 0)) + moved
         around = turn(0, angle, side * spread)
-        b.add(
-            (side * 0.31, shoulder - 0.17, lean * 0.45),
-            (0.155, 0.4, 0.2),
-            who.jacket * 0.92,
-            rotation=around,
-            around=joint,
-        )
-        b.add(
-            (side * 0.31, shoulder - 0.42, lean * 0.45),
-            (0.14, 0.13, 0.17),
-            who.skin,
-            rotation=around,
-            around=joint,
-        )
+        upper, hand = joint - (0, 0.17, 0), joint - (0, 0.42, 0)
+        b.add(upper, (0.155, 0.4, 0.2), who.jacket * 0.92, rotation=around, around=joint)
+        b.add(hand, (0.14, 0.13, 0.17), who.skin, rotation=around, around=joint, shine=0.2)
     # A large head reads well on a small screen.
-    nod = {"sad": 0.25, "talk": 0.13 * np.sin(t * 5.2), "stand": 0.09 * max(0.0, np.sin(t * 2.6))}
+    nod = {
+        "sad": 0.25,
+        "sit_sad": 0.3,
+        "look": 0.08,
+        "bend": -0.2,
+        "hold": -0.3,
+        "stop": 0.1,
+        "point": 0,
+        "amazed": -0.32,
+        "talk": 0.13 * np.sin(t * 5.2),
+        "stand": 0.09 * max(0.0, np.sin(t * 2.6)),
+    }
     aside = 0.2 * np.sin(t * 2.3) if pose == "talk" else 0.06 * np.sin(t * 1.3)
     head = body @ turn(aside, nod.get(pose, -lean * 0.6))
     y = hip + 0.83
@@ -172,11 +214,21 @@ def person(who: Outfit, pose: str, t: float, *, mouth: bool = False) -> Boxes:
         x = side * 0.125
         parts.append(((x, y, 0.272), (0.12, 0.13 * opened, 0.02), WHITE, 0.15, 0.75))
         parts.append(((x, y - 0.005, 0.28), (0.07, 0.1 * opened, 0.02), BLACK, 0.17, 0))
-    parts += _face(who, y, abs(np.sin(t * 13)) if mouth else 0.0)
+    parts += _face(
+        who, y, abs(np.sin(t * 13)) if mouth else 0.0, sad=pose in ("sad", "sit_sad", "lie")
+    )
     parts += _head(who, y)
     for centre, size, value, lift, shine in parts:
-        neck = (0, hip + 0.56, 0)
-        b.add(centre, size, value, rotation=head, around=neck, lift=lift, shine=shine)
+        neck = np.array((0, hip + 0.56, 0)) + moved * 1.1
+        b.add(
+            np.asarray(centre) + moved * 1.1,
+            size,
+            value,
+            rotation=head,
+            around=neck,
+            lift=lift,
+            shine=shine,
+        )
     if who.size == 1:
         return b
     sized = Boxes()
@@ -190,17 +242,48 @@ _Part = tuple[Any, Any, Rgb, float, float]
 FACE_LIGHT = 0.45
 
 
-def _face(who: Outfit, y: float, talking: float) -> list[_Part]:
+#: Mouth: corners up or down, and how far it is open. Brows: how high the inner and the
+#: outer end are.
+_LOOKS: dict[str, tuple[int, float, tuple[float, float]]] = {
+    "plain": (0, 0.0, (0.0, 0.0)),
+    "calm": (0, 0.0, (0.0, 0.0)),
+    "happy": (1, 0.0, (0.015, 0.01)),
+    "exciting": (1, 0.05, (0.03, 0.03)),
+    "tense": (-1, 0.045, (0.045, -0.005)),
+    "sad": (-1, 0.0, (0.045, -0.015)),
+    "mysterious": (0, 0.0, (0.0, 0.03)),
+    "surprised": (0, 0.09, (0.05, 0.05)),
+}
+
+
+def _face(who: Outfit, y: float, talking: float, *, sad: bool) -> list[_Part]:
+    feeling = "sad" if sad else who.feeling or ("happy" if who.face == "smile" else "plain")
+    corners, opened, (inner, outer) = _LOOKS.get(feeling, _LOOKS["plain"])
     dark = float(who.skin @ np.array((0.3, 0.59, 0.11))) < 0.42
     lips = rgb("e08a80") if dark else rgb("9c3f3f")
     parts: list[_Part] = [
-        ((0, y - 0.15, 0.275), (0.13, 0.03 + 0.06 * talking, 0.02), lips, 0.16, 0.4)
+        (
+            (0, y - 0.15, 0.275),
+            (0.13 - 0.5 * opened, 0.03 + max(opened, 0.06 * talking), 0.02),
+            lips,
+            0.16,
+            0.4,
+        )
     ]
-    if who.face == "smile":
+    if corners:
+        height = y - 0.15 + 0.02 * corners
         parts += [
-            ((s * 0.08, y - 0.13, 0.275), (0.035, 0.04, 0.02), lips, 0.16, 0.4) for s in (-1, 1)
+            ((s * 0.08, height, 0.275), (0.035, 0.04, 0.02), lips, 0.16, 0.4) for s in (-1, 1)
         ]
-    elif who.face == "glasses":
+    if feeling not in ("plain", "calm"):
+        # Two steps make a slant. On dark skin they are lighter than the hair can be.
+        brow = mix(who.skin, WHITE, 0.45) if dark else who.hair * 0.8
+        for s in (-1, 1):
+            for x, up in ((0.09, inner), (0.16, outer)):
+                parts.append(
+                    ((s * x, y + 0.105 + up, 0.275), (0.075, 0.026, 0.02), brow, 0.17, 0.3)
+                )
+    if who.face == "glasses":
         frame = rgb("30303c")
         for s in (-1, 1):
             x = s * 0.125

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Any
 
 import numpy as np
@@ -9,8 +10,8 @@ import skia
 
 from ..base import Setting
 from ..figures import WHITE, birds, cloud, house, person, tree
-from ..look import HEIGHT, WIDTH, colour, mix, rgb, sky
-from ..world import Boxes, Camera, Light, draw, shadow, shine_at
+from ..look import HEIGHT, WIDTH, colour, mix, rgb, sky, smooth
+from ..world import Boxes, Camera, Light, draw, shadow, shine_at, turn
 
 
 class Street(Setting):
@@ -100,7 +101,6 @@ class Street(Setting):
         self.drops = rng.random((150, 4))
 
     def draw(self, canvas: Any, t: float) -> None:
-        look = self.look
         z = t * self.speed
         camera = self.camera(
             (0.5 * np.sin(t * 0.3), 2.0, z - 4.2),
@@ -108,11 +108,16 @@ class Street(Setting):
             0.8,
             0.012 * np.sin(t * 0.5),
         )
+        b = Boxes()
+        b.add_group(person(self.who, "walk", t * 1.15), (2.35 * self.walk, 0.16, z + 2.2))
+        self.backdrop(canvas, camera, t, b)
+
+    def backdrop(self, canvas: Any, camera: Camera, t: float, b: Boxes) -> None:
+        look = self.look
+        z = float(camera.position[2]) + 4.2
         dark = type(look)(**{**look.__dict__, "sun": look.sun * 0.25, "sky_top": mix(look.sky_top, rgb("0a0d22"), 0.5),
                              "ambient": mix(look.ambient, rgb("6068a0"), 0.4), "haze": mix(look.sky_low, look.sky_top, 0.45)})  # fmt: skip
         sky(canvas, dark, camera.horizon + 60)
-        b = Boxes()
-        b.add_group(person(self.who, "walk", t * 1.15), (2.35 * self.walk, 0.16, z + 2.2))
         lights = []
         for place, side, value in self.cars:
             # On the right of the road, and away from the camera in the other lane.
@@ -219,19 +224,24 @@ class Forest(Setting):
         return 0.9 * float(np.sin(z * 0.16 + self.bend))
 
     def draw(self, canvas: Any, t: float) -> None:
-        look = self.look
         z = t * self.speed
         x = self.path(z)
         camera = self.camera((self.path(z - 3.8) + 0.3 * np.sin(t * 0.3), 2.15, z - 3.9),
                                 (x * 0.6 + self.path(z + 5) * 0.4, 1.35, z + 3), 0.84)  # fmt: skip
-        sky(canvas, look, camera.horizon + 80)
-        shine_at(canvas, camera, (6, 13, z + 60), 34, look.sun, 0.55)
         b = Boxes()
         b.add_group(
             person(self.who, "walk", t),
             (x, 0.02, z),
             float(np.arctan2(self.path(z + 0.5) - x, 0.5)),
         )
+        self.backdrop(canvas, camera, t, b)
+
+    def backdrop(self, canvas: Any, camera: Camera, t: float, b: Boxes) -> None:
+        look = self.look
+        z = float(camera.position[2]) + 3.9
+        x = self.path(z)
+        sky(canvas, look, camera.horizon + 80)
+        shine_at(canvas, camera, (6, 13, z + 60), 34, look.sun, 0.55)
         birds(b, (x - 1.2, 1.4, z + 5), t)
         for ex, ey, ez, luck in self.eyes:
             if (t * 0.5 + luck) % 3 > 0.25 and z + 1 < ez < z + 22:
@@ -325,7 +335,6 @@ class Meeting(Setting):
         self.drops = rng.random((150, 4))
 
     def draw(self, canvas: Any, t: float) -> None:
-        look = self.look
         count = len(self.people)
         length = max(self.duration_s, 0.1) / self.shots
         shot = min(int(t / length), self.shots - 1)
@@ -333,19 +342,31 @@ class Meeting(Setting):
         gap = 0.92 if count == 2 else 0.78
         places = [((i - (count - 1) / 2) * gap, 0.35 * (0 < i < count - 1)) for i in range(count)]
         camera = self._view_of(shot, t / length - shot, places[speaker])
-        sky(canvas, look, camera.horizon + 60)
-        shine_at(canvas, camera, (self.side * 9, 17, 50), 32, look.sun, 0.5)
-        b, sky_life = Boxes(), Boxes()
+        b = Boxes()
         for i, (who, (x, z)) in enumerate(zip(self.people, places, strict=True)):
             # Towards the one who speaks, and half towards the viewer.
             other = places[speaker][0] if i != speaker else places[(speaker + 1) % count][0]
             facing = np.pi - 0.62 * np.sign(other - x)
             pose = "talk" if i == speaker else ("sad" if self.details.sad else "stand")
             b.add_group(person(who, pose, t + i, mouth=i == speaker), (x, 0, z), facing)
+        self.backdrop(canvas, camera, t, b, [(x, z) for x, z in places])
+
+    def backdrop(
+        self,
+        canvas: Any,
+        camera: Camera,
+        t: float,
+        b: Boxes,
+        feet: Sequence[tuple[float, float]] = (),
+    ) -> None:
+        look = self.look
+        sky(canvas, look, camera.horizon + 60)
+        shine_at(canvas, camera, (self.side * 9, 17, 50), 32, look.sun, 0.5)
+        sky_life = Boxes()
         birds(sky_life, (-2.5 * self.side, 2.6, 8), t)
         light = Light((-0.45, 0.6, -0.8), 9, 40)
         draw(canvas, camera, self.static + sky_life.frozen(), look, light)
-        for x, z in places:
+        for x, z in feet:
             shadow(canvas, camera, (x, 0.01, z), 0.42)
         draw(canvas, camera, b.frozen(), look, light)
         if self.details.rain:
@@ -364,3 +385,95 @@ class Meeting(Setting):
         x, z = speaker
         eye = (x * 0.4 + side * 0.25, 1.5, z - 1.95 + 0.12 * part)
         return self.camera(eye, (x * 0.9, 1.22, z), 0.92)
+
+
+class Tower(Setting):
+    name = "tower"
+    description = "a figure climbs the steps around a high tower of blocks, with a door at the foot"
+
+    STEP = 0.26
+    RISE = 0.34
+    REACH = 2.95
+
+    def prepare(self) -> None:
+        rng, look = self.rng, self.look
+        night = self.details.night or look.dark
+        b = Boxes()
+        first, second = (look.accents[i] for i in rng.permutation(len(look.accents))[:2])
+        door = rgb(self.details.colour) if self.details.colour else look.accents[-1]
+        for i in range(-11, 12):
+            for k in range(-14, 16):
+                value = mix(look.ground, look.ground2, float(rng.random()))
+                b.add((i, -0.1, k), (1, 0.2, 1), value, flat=True)
+        for floor in range(16):
+            y = floor * 1.5
+            value = mix(first if floor % 2 else second, WHITE, 0.12) * (0.8 if night else 1.0)
+            b.add((0, y + 0.72, 0), (3.6, 1.44, 3.6), value)
+            b.add((0, y + 1.47, 0), (3.85, 0.12, 3.85), value * 0.75, lift=0.3)
+            for side in range(4):
+                turned = turn(side * np.pi / 2)
+                for x in (-1.05, 0, 1.05):
+                    if floor == 0 and side == 0 and x == 0:
+                        continue
+                    lit = rng.random() < (0.22 if night else 0.0)
+                    glass = rgb("ffd98a") if lit else mix(look.sky_top, rgb("20263c"), 0.55)
+                    b.add((x, y + 0.8, -1.82), (0.55, 0.7, 0.06), glass, rotation=turned,
+                          around=(0, y, 0), shine=0.9 if lit else 0.1, lift=0.6)  # fmt: skip
+        b.add((0, 0.72, -1.84), (1.06, 1.46, 0.08), door * 0.6, lift=0.7)
+        b.add((0, 0.7, -1.88), (0.88, 1.36, 0.08), door, shine=0.35, lift=0.8)
+        b.add((0.3, 0.68, -1.95), (0.1, 0.1, 0.06), rgb("ffd23f"), shine=0.6, lift=0.9)
+        for n in range(self.first_step, 80):
+            value = look.accents[n % len(look.accents)]
+            b.add(self.step(n), (0.95, 0.16, 0.95), value, rotation=turn(-n * self.STEP))
+        for _ in range(26):
+            x, z = rng.uniform(-11, 11), rng.uniform(-4, 15)
+            if np.hypot(x, z) > 5.5:
+                b.add_group(tree(rng, look, "pine"), (x, 0, z), scale=1 + rng.random())
+        for _ in range(9):
+            way, far = rng.uniform(0, 6.28), rng.uniform(9, 18)
+            place = (np.cos(way) * far, rng.uniform(5, 16), 4 + abs(np.sin(way)) * far)
+            b.add_group(cloud(rng), place)
+        self.static = b.frozen()
+        self.who = self.cast.next()
+        self.first = int(rng.integers(0, 3))
+        self.drops = rng.random((150, 4))
+
+    #: The lowest steps would stand in front of the door.
+    first_step = 0
+
+    def step(self, n: float) -> tuple[float, float, float]:
+        way = n * self.STEP - 2.0
+        return (
+            self.REACH * float(np.cos(way)),
+            0.25 + n * self.RISE,
+            self.REACH * float(np.sin(way)),
+        )
+
+    def draw(self, canvas: Any, t: float) -> None:
+        # From one step to the next, with a little rest on each.
+        climbed = self.first + t * 2.6
+        whole = np.floor(climbed)
+        hop = smooth((climbed - whole) * 1.5)
+        x, y, z = self.step(whole + hop)
+        air = 4 * hop * (1 - hop) * 0.45
+        # The camera goes around with the figure, a little behind.
+        seen = float(np.arctan2(z, x)) - 0.5
+        eye = (np.cos(seen) * 6.4, y + 2.0, np.sin(seen) * 6.4)
+        camera = self.camera(eye, (x * 0.6, y + 0.85, z * 0.6), 0.95)
+        b = Boxes()
+        ahead = self.step(whole + hop + 0.2)
+        facing = float(np.arctan2(ahead[0] - x, ahead[2] - z))
+        pose = "jump" if 0.05 < hop < 0.95 else "stand"
+        b.add_group(person(self.who, pose, t), (x, y + 0.08 + air, z), facing)
+        self.backdrop(canvas, camera, t, b)
+
+    def backdrop(self, canvas: Any, camera: Camera, t: float, b: Boxes) -> None:
+        look = self.look
+        sky(canvas, look, max(500.0, camera.horizon + 150))
+        shine_at(canvas, camera, (14, 26, 60), 40, look.sun, 0.5)
+        birds(b, (2.5, 1.5, 3.5), t)
+        draw(canvas, camera, self.static + b.frozen(), look, Light((-0.5, 0.6, -0.6), 14, 44))
+        if self.details.rain:
+            rain(canvas, self.drops, t, mix(look.sky_low, WHITE, 0.5))
+        if self.details.snow:
+            snow(canvas, self.drops, t)
