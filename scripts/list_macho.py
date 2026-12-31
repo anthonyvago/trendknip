@@ -17,6 +17,10 @@ from pathlib import Path
 
 MACHO_64 = 0xFEEDFACF
 FAT = 0xCAFEBABE
+ARM64 = 0x0100000C
+#: Load commands that hold the minimum version.
+BUILD_VERSION = 0x32
+VERSION_MIN_MACOS = 0x24
 #: Values of ``filetype`` in the header. Object files (1) need no signature.
 KINDS = {2: "program", 6: "library", 8: "library"}
 
@@ -38,6 +42,34 @@ def kind(path: Path) -> str | None:
                 return None
         magic, _, _, filetype = struct.unpack("<IIII", header[:16])
     return KINDS.get(filetype) if magic == MACHO_64 else None
+
+
+def minimum_macos(path: Path) -> tuple[int, int] | None:
+    """The oldest macOS that an Apple Silicon file says it runs on.
+
+    The names of Python packages say this too, but not always truthfully.
+    """
+    content = path.read_bytes()
+    offset = 0
+    if struct.unpack_from(">I", content)[0] == FAT:
+        for index in range(struct.unpack_from(">I", content, 4)[0]):
+            cpu, _, start = struct.unpack_from(">III", content, 8 + 20 * index)
+            if cpu == ARM64:
+                offset = start
+    if struct.unpack_from("<I", content, offset)[0] != MACHO_64:
+        return None
+
+    commands = struct.unpack_from("<I", content, offset + 16)[0]
+    position = offset + 32
+    for _ in range(commands):
+        command, size = struct.unpack_from("<II", content, position)
+        if command in (BUILD_VERSION, VERSION_MIN_MACOS):
+            # The first has the platform in between.
+            start = position + (12 if command == BUILD_VERSION else 8)
+            version = struct.unpack_from("<I", content, start)[0]
+            return version >> 16, version >> 8 & 0xFF
+        position += size
+    return None
 
 
 def find(folder: Path, wanted: str) -> Iterator[Path]:

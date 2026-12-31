@@ -140,11 +140,11 @@ Een Creative Commons-licentie regelt het hergebruik van de video. Ze geeft geen 
 
 | Systeem | Versie 1 | Reden |
 |---|---|---|
-| macOS op Apple Silicon | Ja, vanaf macOS 13 `[inference]` | MediaPipe levert een versie voor macOS arm64 vanaf 11.0 [12] |
-| macOS op Intel | Nee | MediaPipe 1.5.0 heeft geen versie voor Intel-Macs [12] |
+| macOS op Apple Silicon | Ja, vanaf macOS 14 | ONNX Runtime 1.32 en NumPy 2.6 vragen macOS 14 [12]. Oudere versies krijgen geen beveiligingsupdates `[inference]`. De bouw controleert dit |
+| macOS op Intel | Nee | ONNX Runtime 1.32 heeft geen versie voor Intel-Macs [12] |
 | Windows 11, x64 | Ja | |
 | Windows 10 22H2, x64 | Ja | WebView2 zit in Windows 10 vanaf de update van april 2018 [13] |
-| Windows op ARM | Nee, later onderzoeken | MediaPipe is er wel voor [12], de rest van de keten is niet nagekeken |
+| Windows op ARM | Nee, later onderzoeken | ONNX Runtime is er wel voor [12], de rest van de keten is niet nagekeken |
 
 Windows 10 krijgt sinds 14 oktober 2025 geen gewone ondersteuning meer. Consumenten die zich aanmelden, krijgen beveiligingsupdates tot 12 oktober 2027 [14]. **Heroverweeg Windows 10-ondersteuning op die datum.**
 
@@ -233,7 +233,7 @@ Standaard-runners zijn gratis voor openbare repo's. In een privérepo kost macOS
 | Backend | Python 3.12, FastAPI | De AI- en videobibliotheken zijn er in Python. Rust zou alles opnieuw vragen. |
 | Database | SQLite in WAL-modus | Een databaseserver is onnodig voor één gebruiker |
 | Transcriptie | faster-whisper | Zie 7.3 voor snelheid op de Mac |
-| Kadrering | MediaPipe FaceLandmarker en de beeldwisselherkenning van FFmpeg | MediaPipe zit in de basiscode. PySceneDetect vond bij onze tests geen beeldwissels, en FFmpeg geeft het exacte tijdstip |
+| Kadrering | De gezichtsmodellen van MediaPipe in ONNX Runtime, en de beeldwisselherkenning van FFmpeg | MediaPipe zelf meldt elk gebruik aan Google en heeft geen uitschakelaar, dus de app levert het niet mee. ONNX Runtime zit er al in voor spraak. PySceneDetect vond bij onze tests geen beeldwissels, en FFmpeg geeft het exacte tijdstip |
 | Voortgang | Server-Sent Events | WebSockets zijn hier niet nodig |
 
 Python blijft op 3.12, omdat de basiscode `>=3.11,<3.13` eist [2].
@@ -841,7 +841,8 @@ Een website in de browser van de gebruiker kan proberen de lokale server aan te 
 
 ### 13.3 Privacy
 
-- Geen telemetrie. "Foutrapport maken" slaat een bestand op dat de gebruiker zelf kan bekijken en versturen.
+- Geen telemetrie, ook niet van meegeleverde bibliotheken. ONNX Runtime meldt gebruik aan Microsoft, tenzij `ORT_DISABLE_TELEMETRY` aanstaat. De app zet dat aan vóór elke start. Een test bewaakt dat transcriberen en kadreren geen enkele verbinding maken.
+- "Foutrapport maken" slaat een bestand op dat de gebruiker zelf kan bekijken en versturen.
 - Vóór het eerste gebruik van een AI-dienst meldt de app dat transcripttekst naar die dienst gaat.
 - "Alle YouTube-gegevens wissen" verwijdert de feed, de cache, bewaarde en verborgen video's en gevolgde kanalen. Eigen onderwerpen en projecten blijven. Daarna vult de feed zich pas weer bij de volgende synchronisatie.
 - Bij video's van herkenbare personen herinnert de app eraan dat toestemming nodig kan zijn.
@@ -954,7 +955,7 @@ Geraadpleegd op 30 december 2026, tenzij anders vermeld. Enkele pagina's kwamen 
 9. TechCrunch: [Meta en niet-originele content](https://techcrunch.com/2025/07/14/following-youtube-meta-announces-crackdown-on-unoriginal-facebook-content)
 10. [gitroomhq/postiz-app](https://github.com/gitroomhq/postiz-app), licentie en broncode, commit `ac644b1`
 11. [yt-dlp README](https://github.com/yt-dlp/yt-dlp)
-12. PyPI: [mediapipe](https://pypi.org/project/mediapipe/)
+12. PyPI: [onnxruntime](https://pypi.org/project/onnxruntime/) en [numpy](https://pypi.org/project/numpy/)
 13. Tauri: [Windows Installer](https://v2.tauri.app/distribute/windows-installer/)
 14. BleepingComputer: [Windows 10 ESU tot oktober 2027](https://www.bleepingcomputer.com/news/microsoft/microsoft-quietly-extends-free-windows-10-esu-support-to-october-2027/amp/)
 15. Tauri-melding [#15134](https://github.com/tauri-apps/tauri/issues/15134)
