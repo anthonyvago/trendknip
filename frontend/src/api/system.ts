@@ -1,3 +1,5 @@
+import { useQuery } from '@tanstack/react-query'
+
 import { request } from './client'
 
 export interface Health {
@@ -24,3 +26,7 @@ export interface SystemReport {
 export const getHealth = ({ signal }: { signal?: AbortSignal } = {}) =>
   request<Health>('GET', '/api/health', undefined, signal)
 export const getSystem = () => request<SystemReport>('GET', '/api/system')
+
+/** The version of the app. Undefined until the backend answers. */
+export const useVersion = () =>
+  useQuery({ queryKey: ['health'], queryFn: getHealth, select: ({ version }) => version }).data

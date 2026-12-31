@@ -544,13 +544,17 @@ Turn off **Logo in every clip** if you only want the logo in some clips. Clips y
 
 ## Updating TrendKnip
 
-The app looks for a new version when it starts and then once a day. If there is one, you see **Update** next to Settings.
+At the bottom of the menu you see which version you have. Click it to open **Settings** → **Updates**.
 
-1. Go to **Settings** → **Updates**.
-2. Click **Download update**.
-3. Click **Install and restart**.
+The app looks for a new version when it starts and then once a day. If there is one, a button with the new version appears in the top right corner of every screen.
 
-If a job is still running, install the update once it is done. Your projects are kept.
+1. Click the button, for example "Download update 0.1.2". A window opens and the download starts. You also see what is new.
+2. Click **Close** if you want to go on working. The download goes on, and the button in the corner shows how far it is. **Cancel download** stops it.
+3. When the download is done, click **Install update**. TrendKnip closes, installs the update, and opens again. Click **Later** if it does not suit you now. The button stays.
+
+If TrendKnip is still busy, it says with what. Click **Install when finished** if the update may be installed right after that. Your projects are kept.
+
+Do you want to look yourself? Click **Look for updates** under **Settings** → **Updates**.
 
 If you see **Updates are not set up in this version.**, you get a new version as a file. Install it over the old one. On a Mac, quit TrendKnip first and choose to replace it when you drag.
 

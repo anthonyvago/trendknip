@@ -134,6 +134,7 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(Backend::default())
         .manage(updates::Pending::default())
+        .manage(updates::Download::default())
         .manage(tray::BackgroundMode::default())
         .manage(close::Question::default())
         .on_window_event(close::on_window_event)
@@ -145,6 +146,7 @@ pub fn run() {
             open_postiz,
             updates::update_check,
             updates::update_download,
+            updates::update_cancel,
             updates::update_install,
         ])
         .setup(|app| {

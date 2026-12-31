@@ -171,7 +171,7 @@ export function PlanPanel({
 
   // The button stays in view, also when the plan is longer than the window.
   return (
-    <Card className="flex max-h-[calc(100vh-7.5rem)] flex-col max-[56rem]:max-h-none !p-0">
+    <Card className="flex max-h-[calc(100vh-7.5rem-var(--update-bar))] flex-col max-[56rem]:max-h-none !p-0">
       <div className="grid min-h-0 grid-cols-1 gap-5 overflow-y-auto p-5">
         <h2 className="font-display text-lg font-semibold">{t('publish.plan.title')}</h2>
         <fieldset className="grid gap-3">

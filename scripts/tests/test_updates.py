@@ -142,7 +142,7 @@ class UpdateTest(unittest.TestCase):
     def test_looks_for_texts_that_are_in_the_interface(self):
         folder = ROOT / "frontend" / "src" / "i18n" / "en"
         texts = "\n".join(path.read_text(encoding="utf-8") for path in folder.glob("*.ts"))
-        for name in "INSTALLED CHECK CURRENT AVAILABLE DOWNLOAD BAD_SIGNATURE INSTALL".split():
+        for name in "INSTALLED CHECK CURRENT AVAILABLE DOWNLOAD BAD_SIGNATURE CLOSE READY INSTALL UPDATED CONTINUE".split():
             self.assertRegex(texts, f"'{re.escape(getattr(update_test, name))}")
 
     def test_the_server_is_the_one_in_the_test_build(self):

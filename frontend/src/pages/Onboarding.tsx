@@ -63,7 +63,7 @@ function Wizard() {
         : t(skippable ? 'onboarding.skip' : 'onboarding.next')
 
   return (
-    <div className="grid h-screen grid-cols-[15rem_minmax(0,1fr)]">
+    <div className="grid h-full grid-cols-[15rem_minmax(0,1fr)]">
       <aside className="border-r border-line bg-surface p-6">
         <p className="font-display text-lg font-bold">{t('app.name')}</p>
         <ol className="mt-10 grid gap-4" aria-label={t('onboarding.steps')}>
