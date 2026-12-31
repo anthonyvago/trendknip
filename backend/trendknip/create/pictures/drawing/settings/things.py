@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import Any
 
 import numpy as np
@@ -147,6 +147,137 @@ def _letter(b: Boxes, value: Rgb, t: float) -> None:
     b.add((0, 0.6, -0.08), (0.26, 0.26, 0.04), rgb("d7263d"), lift=0.2)
 
 
+def _sign(b: Boxes, value: Rgb, t: float) -> None:
+    wood = mix(value, rgb("95613a"), 0.5)
+    b.add((0, 0.6, 0.05), (0.2, 1.3, 0.16), wood * 0.75)
+    b.add((0, 1.45, 0), (1.8, 0.95, 0.14), wood)
+    b.add((0, 1.45, -0.08), (1.62, 0.78, 0.02), rgb("fff3dc"), lift=0.15, shine=0.35)
+
+
+def _button(b: Boxes, value: Rgb, t: float) -> None:
+    b.add((0, 0.35, 0), (0.9, 0.7, 0.9), rgb("d9dbe6"))
+    b.add((0, 0.72, 0), (1.0, 0.08, 1.0), rgb("a9adc0"), lift=0.05)
+    press = 0.1 * (0.5 < (t * 0.8) % 1 < 0.62)
+    b.add((0, 0.86 - press, 0), (0.62, 0.22, 0.62), value, shine=0.45, lift=0.1)
+
+
+def _light(b: Boxes, value: Rgb, t: float) -> None:
+    dark = rgb("33364a")
+    b.add((0, 0.06, 0), (0.5, 0.12, 0.5), dark)
+    b.add((0, 1.3, 0), (0.12, 2.5, 0.12), dark)
+    b.add((0, 2.62, 0), (0.42, 0.44, 0.42), mix(rgb("ffe9b0"), value, 0.25), shine=1)
+    b.add((0, 2.88, 0), (0.56, 0.1, 0.56), dark, lift=0.05)
+
+
+def _flag(b: Boxes, value: Rgb, t: float) -> None:
+    b.add((-0.7, 1.3, 0), (0.1, 2.6, 0.1), rgb("e9e2d5"))
+    for column in range(7):
+        wave = 0.09 * np.sin(t * 5 - column * 0.8) * (column + 1) / 4
+        for row in range(4):
+            light = (row + column) % 2
+            b.add((-0.55 + column * 0.22, 2.38 - row * 0.22, wave), (0.22, 0.22, 0.05),
+                  WHITE if light else mix(BLACK, value, 0.25), shine=0.15)  # fmt: skip
+
+
+def _portal(b: Boxes, value: Rgb, t: float) -> None:
+    for i in range(18):
+        angle = i / 18 * 2 * np.pi + t * 0.4
+        spot = (0.78 * np.cos(angle), 1.2 + 1.1 * np.sin(angle), 0)
+        b.add(
+            spot,
+            (0.26, 0.26, 0.26),
+            value * (0.75 + 0.25 * (i % 2)),
+            rotation=turn(0, 0, angle),
+            shine=0.5,
+        )
+    for i in range(5):
+        size = 1 - i * 0.19
+        inside = mix(value, WHITE, 0.25 + 0.16 * i)
+        turned = turn(0, 0, t * (0.9 + 0.3 * i))
+        b.add(
+            (0, 1.2, 0.05 - i * 0.012),
+            (1.15 * size, 1.15 * size, 0.01),
+            inside,
+            rotation=turned,
+            shine=1,
+            lift=-0.3 + 0.05 * i,
+        )
+
+
+def _clock(b: Boxes, value: Rgb, t: float) -> None:
+    b.add((0, 1.0, 0), (1.5, 1.5, 0.24), value)
+    b.add((0, 1.0, -0.13), (1.26, 1.26, 0.02), WHITE, lift=0.1, shine=0.4)
+    for i in range(12):
+        way = i * np.pi / 6
+        b.add(
+            (0.52 * np.sin(way), 1.0 + 0.52 * np.cos(way), -0.15),
+            (0.07, 0.07, 0.01),
+            BLACK,
+            lift=0.2,
+        )
+    for speed, long, wide in ((2.4, 0.46, 0.06), (0.2, 0.3, 0.09)):
+        turned = turn(0, 0, -t * speed - 0.7)
+        b.add(
+            (0, 1.0 + long / 2, -0.17),
+            (wide, long, 0.01),
+            BLACK,
+            rotation=turned,
+            around=(0, 1.0, -0.17),
+            lift=0.3,
+        )
+    for s in (-1, 1):
+        b.add((s * 0.5, 0.14, 0), (0.18, 0.3, 0.2), value * 0.7)
+
+
+def _crown(b: Boxes, value: Rgb, t: float) -> None:
+    b.add((0, 0.3, 0), (1.2, 0.32, 1.2), GOLD, shine=0.2)
+    for x, z in (
+        (-0.5, -0.5),
+        (0, -0.5),
+        (0.5, -0.5),
+        (-0.5, 0.5),
+        (0, 0.5),
+        (0.5, 0.5),
+        (-0.5, 0),
+        (0.5, 0),
+    ):
+        high = 0.55 if x == 0 or z == 0 else 0.4
+        b.add((x, 0.45 + high / 2, z), (0.2, high, 0.2), GOLD * 1.05, shine=0.25)
+        b.add((x, 0.5 + high, z), (0.16, 0.16, 0.16), value, shine=0.5)
+
+
+def _wall(b: Boxes, value: Rgb, t: float) -> None:
+    for row in range(6):
+        for i in range(5):
+            x = -1.0 + i * 0.5 + (0.12 if row % 2 else -0.12)
+            shade = value * (0.8 + 0.07 * ((row * 5 + i * 3) % 4))
+            b.add((x, 0.2 + row * 0.38, 0), (0.48, 0.36, 0.4), shade)
+
+
+def _gap(b: Boxes, value: Rgb, t: float) -> None:
+    """A hole in the floor. Drawn flat, with a glow deep inside."""
+    b.add((0, 0.012, 0), (1.5, 0.01, 2.2), rgb("1a1426"), flat=True, lift=-2)
+    b.add((0, 0.014, 0.12), (1.2, 0.01, 1.7), rgb("0a0712"), flat=True, lift=-1.9)
+    for s in (-1, 1):
+        b.add((s * 0.78, 0.03, 0), (0.1, 0.08, 2.3), rgb("ffd23f"), lift=-1.5)
+
+
+def _fire(b: Boxes, value: Rgb, t: float) -> None:
+    for i in range(4):
+        b.add((0, 0.1, 0), (0.95, 0.16, 0.18), rgb("6b4226"), rotation=turn(i * np.pi / 4))
+    for i in range(12):
+        up = (t * (1.1 + 0.1 * (i % 3)) + i / 12) % 1
+        size = 0.42 * (1 - up) + 0.05
+        spot = (0.2 * np.sin(i * 2.4) * (1 - up), 0.2 + up * 1.15, 0.2 * np.cos(i * 2.4) * (1 - up))
+        b.add(
+            spot,
+            (size, size, size),
+            mix(rgb("ffe27a"), rgb("ff5a2b"), up),
+            rotation=turn(i + t * 2),
+            shine=1,
+        )
+
+
 THINGS: dict[str, Callable[[Boxes, Rgb, float], None]] = {
     "chest": _chest,
     "key": _key,
@@ -157,12 +288,31 @@ THINGS: dict[str, Callable[[Boxes, Rgb, float], None]] = {
     "heart": _heart,
     "coins": _coins,
     "letter": _letter,
+    "sign": _sign,
+    "button": _button,
+    "light": _light,
+    "flag": _flag,
+    "portal": _portal,
+    "clock": _clock,
+    "crown": _crown,
+    "wall": _wall,
+    "gap": _gap,
+    "fire": _fire,
 }
 
 
+#: These stand on the ground. The others float a little.
+STANDING = (_chest, _door, _coins, _sign, _button, _light, _flag, _portal, _wall, _gap, _fire)
+
+#: The top of what the thing stands on.
+FLOOR = -0.1
+
+
 class Thing(Setting):
+    #: More room for people next to the thing.
+    wider = 0.0
     name = "thing"
-    description = "one thing large in the light: a chest, key, trophy, phone, gift, door, heart, coins or letter"
+    description = "one thing large in the light: a chest, key, trophy, phone, gift, door, sign or something else"
 
     def prepare(self) -> None:
         rng, look = self.rng, self.look
@@ -171,22 +321,50 @@ class Thing(Setting):
         self.make = THINGS[wanted if wanted in THINGS else names[int(rng.integers(len(names)))]]
         self.value = look.accents[int(rng.integers(len(look.accents)))]
         # These have a front that should stay in view.
-        self.still = self.make in (_chest, _phone, _door, _letter)
+        self.still = self.make in (
+            _chest,
+            _phone,
+            _door,
+            _letter,
+            _sign,
+            _light,
+            _flag,
+            _portal,
+            _clock,
+            _wall,
+            _gap,
+        )
         b = Boxes()
         for i, (size, height) in enumerate(((3.6, 0.2), (2.9, 0.22), (2.3, 0.24))):
-            b.add((0, -0.66 + i * 0.22, 0), (size, height, size), mix(look.ground, WHITE, 0.08 * i))
+            wide = size + self.wider
+            value = mix(look.ground, WHITE, 0.08 * i)
+            b.add((0, -0.66 + i * 0.22, 0), (wide, height, size), value)
         self.base = b.frozen()
         self.blocks = [(rng.uniform(-6, 6), rng.uniform(-3, 7), rng.uniform(3, 11), rng.uniform(0.25, 0.8),
                         look.accents[int(rng.integers(len(look.accents)))], rng.uniform(0, 6)) for _ in range(34)]  # fmt: skip
         self.sparks = rng.random((36, 4))
 
     def draw(self, canvas: Any, t: float) -> None:
-        look = self.look
         part = t / max(self.duration_s, 4)
-        sky(canvas, look, HEIGHT * 1.05)
-        self._rays(canvas, t)
         eye = (0.9 * np.sin(t * 0.32 - 0.5), 1.75, -5.4 + 1.2 * part)
         camera = Camera.towards(eye, (0, 0.72, 0), 1.0)
+        place = Boxes()
+        group = Boxes()
+        self.make(group, self.value, t)
+        hover = 0.0 if self.make in STANDING else 0.16 + 0.07 * np.sin(t * 2)
+        spin = 0.32 * np.sin(t * 0.9) if self.still else t * 0.9
+        # Falls down and bounces.
+        fall = max(0.0, 1 - t / 0.35) ** 2 * 3 + 0.35 * abs(np.sin(t * 9)) * max(0.0, 0.8 - t)
+        place.add_group(group, (0, FLOOR + hover + fall, 0), spin, 1.15)
+        self.backdrop(canvas, camera, t, place, [(0, 0, 0.95)])
+
+    def backdrop(
+        self, canvas: Any, camera: Camera, t: float, b: Boxes,
+        feet: Sequence[tuple[float, float, float]] = (),
+    ) -> None:  # fmt: skip
+        look = self.look
+        sky(canvas, look, HEIGHT * 1.05)
+        self._rays(canvas, t)
         far = Boxes()
         for x, y, z, size, value, luck in self.blocks:
             far.add((x, y + 0.3 * np.sin(t * 0.8 + luck), z), (size, size, size), mix(value, look.haze, 0.25),
@@ -195,14 +373,8 @@ class Thing(Setting):
         draw(canvas, camera, far.frozen(), look, light)
         glow(canvas, WIDTH / 2, HEIGHT * 0.36, 820, mix(look.sun, self.value, 0.3), 0.5)
         draw(canvas, camera, self.base, look, light)
-        shadow(canvas, camera, (0, 0.02, 0), 0.95, 0.4)
-        b, group = Boxes(), Boxes()
-        self.make(group, self.value, t)
-        hover = 0.0 if self.make in (_chest, _door, _coins) else 0.16 + 0.07 * np.sin(t * 2)
-        spin = 0.32 * np.sin(t * 0.9) if self.still else t * 0.9
-        # Falls down and bounces.
-        fall = max(0.0, 1 - t / 0.35) ** 2 * 3 + 0.35 * abs(np.sin(t * 9)) * max(0.0, 0.8 - t)
-        b.add_group(group, (0, 0.02 + hover + fall, 0), spin, 1.15)
+        for x, z, size in feet:
+            shadow(canvas, camera, (x, FLOOR + 0.01, z), size, 0.4)
         draw(canvas, camera, b.frozen(), look, light)
         paint = skia.Paint(AntiAlias=True, BlendMode=skia.BlendMode.kPlus)
         for a, c, speed, size in self.sparks:
@@ -260,6 +432,19 @@ class Space(Setting):
 
     def draw(self, canvas: Any, t: float) -> None:
         look = self.look
+        self.backdrop_sky(canvas, t)
+        camera = Camera((0, 0, -7))
+        rocks = Boxes()
+        for rx, ry, rz, large, spin in self.rocks:
+            away = float((rz - t * 5) % 60 - 4)
+            if np.hypot(rx, ry) > 2.8:
+                rocks.add((rx, ry, away), (large, large * 0.8, large), mix(rgb("8d86a8"), look.haze, 0.3),
+                      rotation=turn(spin + t * 0.6, spin + t * 0.4))  # fmt: skip
+        draw(canvas, camera, rocks.frozen(), look, Light((-0.6 * self.side, 0.6, -0.5), 20, 55))
+        self._rocket(canvas, camera, t)
+
+    def backdrop_sky(self, canvas: Any, t: float) -> None:
+        """Stars and the planet, without the rocket."""
         canvas.clear(colour(self.deep))
         for x, y, radius, value in self.clouds:
             glow(canvas, x + 30 * np.sin(t * 0.1 + x), y, radius, value, 0.24)
@@ -293,15 +478,6 @@ class Space(Setting):
             250 + 70 * part,
             t,
         )
-        camera = Camera((0, 0, -7))
-        rocks = Boxes()
-        for rx, ry, rz, large, spin in self.rocks:
-            away = float((rz - t * 5) % 60 - 4)
-            if np.hypot(rx, ry) > 2.8:
-                rocks.add((rx, ry, away), (large, large * 0.8, large), mix(rgb("8d86a8"), look.haze, 0.3),
-                      rotation=turn(spin + t * 0.6, spin + t * 0.4))  # fmt: skip
-        draw(canvas, camera, rocks.frozen(), look, Light((-0.6 * self.side, 0.6, -0.5), 20, 55))
-        self._rocket(canvas, camera, t)
 
     def _planet(self, canvas: Any, x: float, y: float, r: float, t: float) -> None:
         first, second, ring = self.planet

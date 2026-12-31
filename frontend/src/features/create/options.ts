@@ -45,6 +45,7 @@ const FIRST_SETTINGS: Settings['create'] = {
   speed: 1,
   own_voice: false,
   pictures: [DRAWN],
+  image_service: null,
   sound: 'soft',
 }
 export const createSettings = (settings: Settings | undefined) => settings?.create ?? FIRST_SETTINGS

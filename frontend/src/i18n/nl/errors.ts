@@ -256,6 +256,13 @@ const errors = {
     'De stem staat nog niet op je computer. Probeer het opnieuw, dan downloadt de app hem.',
   'error.voice_failed':
     'Het voorlezen is mislukt. Probeer het opnieuw, of kies een andere stem.',
+  'error.footage_missing': 'Je hebt nog geen video’s toegevoegd, of ze zijn er niet meer.',
+  'error.footage_too_short': 'Deze video is korter dan 3 seconden. Kies een langere.',
+  'error.too_much_footage': 'De lijst is vol. Haal er eerst een video af.',
+  'error.no_picture': 'Dit bestand heeft alleen geluid. Kies een video.',
+  'error.ai_image_no_key': 'Hiervoor is een sleutel van OpenAI of Google nodig, waarbij je per plaatje betaalt.',
+  'error.ai_image_unverified': 'OpenAI wil je account controleren voordat het plaatjes maakt. Dat doe je op hun website.',
+  'error.picture_refused': 'De dienst wil dit plaatje niet maken. Pas de beschrijving aan.',
   'error.voice_none':
     'Deze computer heeft geen stem voor deze taal. Voeg er een toe in de instellingen van je systeem, of lees het verhaal zelf voor.',
   'error.story_too_long':
@@ -278,6 +285,20 @@ const errors = {
     'Dit beeld is er niet meer. Kies een ander.',
   'error.picture_source_missing':
     'Deze bron van beeld kan nu niet worden gebruikt. Kijk bij Instellingen, Video’s uit een opdracht.',
+  'error.unsupported_example':
+    'Dit soort bestand werkt niet als voorbeeld. Kies een video, een plaatje of een tekst.',
+  'error.unreadable_picture':
+    'Dit plaatje kan niet worden gelezen. Kies een ander.',
+  'error.picture_too_large':
+    'Dit plaatje is te groot. Kies er een van hoogstens 40 MB en 50 miljoen beeldpunten.',
+  'error.no_picture':
+    'Hier zit alleen geluid in. Kies een video met beeld.',
+  'error.unreadable_text':
+    'Deze tekst kan niet worden gelezen. Bewaar hem als gewone tekst en probeer het opnieuw.',
+  'error.link_no_preview':
+    'Deze pagina laat niets zien wat de app kan gebruiken. Maak een schermafbeelding en plak die hier.',
+  'error.too_many_saved':
+    'Er is geen plaats meer. Je kunt er hoogstens 200 bewaren.',
 }
 
 export default errors

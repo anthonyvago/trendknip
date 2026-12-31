@@ -23,13 +23,11 @@ from ...pipeline.colour import OUTPUT_ARGS
 from ...pipeline.encoders import SOFTWARE
 from ..model import DRAWN, Cost, Picture
 from .base import Fetch, PictureError, SourceState, Wish
-from .drawing.choice import NAMES, details_of, mood_of, ranked
+from .drawing.choice import NAMES, details_of, mood_of, setting_of, shows_of
 from .drawing.details import FPS
 
 #: Better than the export needs, because the picture is encoded again later.
 QUALITY = 17
-#: How many pictures before this one should look different.
-APART = 4
 #: Processes that draw one scene together. Half the processor stays free for other work.
 WORKERS = max(1, min(4, (os.cpu_count() or 2) // 2))
 #: Starting a process takes as long as drawing some pictures.
@@ -48,26 +46,31 @@ class Drawn:
         return None
 
     def find(self, wish: Wish, used: Sequence[Picture]) -> Picture | None:
-        """``ref`` is the name of a setting and the number of the variant."""
-        drawn = [picture.ref for picture in used if picture.source == self.id]
-        recent = {ref.partition("#")[0] for ref in drawn[-APART:]}
-        names = ranked(wish)
-        # What fits second best is better than the same picture once more.
-        name = next((n for n in names if n not in recent), names[0])
-        variant = sum(ref.partition("#")[0] == name for ref in drawn)
-        while f"{name}#{variant}" in drawn:
+        """``ref`` is the name of a setting and the number of the variant.
+
+        A story that stays in one place gives the same setting again. The next variant then
+        looks different, and what people do there comes from the words.
+        """
+        shows = shows_of(wish)
+        name = setting_of(shows)
+        if details_of(wish, shows).amazed:
+            name = f"stage:{shows.place}"  # with a face that can be seen
+        taken = {picture.ref for picture in used if picture.source == self.id}
+        variant = 0
+        while f"{name}#{variant}" in taken:
             variant += 1
         return Picture(source=self.id, ref=f"{name}#{variant}", kind="video")
 
     def fetch(self, picture: Picture, wish: Wish, to: Fetch) -> Path:
         name, _, variant = picture.ref.partition("#")
-        if name not in NAMES:
+        if name.partition(":")[0] not in NAMES:
             raise PictureError("picture_failed", "The app cannot draw this.")
+        shows = shows_of(wish)
         frames = max(1, round(wish.duration_s * FPS) + 1)
         request: dict[str, object] = {
             "setting": name,
             "variant": variant,
-            "details": asdict(details_of(wish)),
+            "details": asdict(details_of(wish, shows)),
             "mood": mood_of(wish),
             "look": wish.look.model_dump() if wish.look else None,
             "cast": [character.model_dump() for character in wish.cast],

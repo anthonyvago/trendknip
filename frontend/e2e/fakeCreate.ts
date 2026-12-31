@@ -100,6 +100,7 @@ export function makeStory(index: number): Story {
       shows: null,
       start_s: null,
       end_s: null,
+    shows: null,
       picture: {
         source: 'drawn',
         ref: `${index}-${scene}`,
@@ -246,6 +247,7 @@ export async function fakeCreate(page: Page): Promise<FakeCreate> {
         const added: Inspiration = {
           id: `inspiration-${fake.inspirations.length + 1}`,
           kind: url ? 'link' : 'picture',
+          embed_url: null,
           name: url ? 'Bouwen in een blokkenwereld' : file.split('/').at(-1) || 'screenshot.png',
           url,
           status: 'reading',

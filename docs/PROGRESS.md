@@ -280,7 +280,7 @@ The app promises nothing about results. It builds on what YouTube itself says, a
 ## Videos from a prompt: the screen
 
 - One field, how the app understood it, and the videos while they are made. Inspiration, looks, and characters. Settings for the voice and the pictures
-- Tested on Linux with imitated answers. Still to do: run it against the real routes, and on macOS and Windows
+- Tested on Linux, with imitated answers and with the real routes up to the voice. Not yet with a real AI and a computer voice, nor on macOS and Windows
 
 ## Videos from a prompt: inspiration
 

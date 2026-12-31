@@ -56,9 +56,9 @@ const create = {
   'create.source.own.help':
     'Voor een game werken je eigen opnames het best. Beeld en logo’s van de maker gebruikt de app niet.',
   'create.source.pexels': 'Pexels',
-  'create.source.pexels.help': 'Gratis foto’s en video’s van anderen.',
+  'create.source.pexels.help': 'Gratis video’s van anderen.',
   'create.source.pixabay': 'Pixabay',
-  'create.source.pixabay.help': 'Gratis foto’s en video’s van anderen.',
+  'create.source.pixabay.help': 'Gratis video’s van anderen.',
   'create.source.ai_image': 'Plaatjes van een AI',
   'create.source.ai_image.help': 'Een plaatje per zin, dat langzaam beweegt.',
   'create.source.ai_video': 'Video van een AI',
@@ -177,9 +177,12 @@ const create = {
   'create.inspiration.choose': 'Bestanden kiezen',
   'create.inspiration.files': 'Video, plaatjes en tekst',
   'create.inspiration.drop': 'Laat los om als voorbeeld te gebruiken',
-  'create.inspiration.reading': 'De app bekijkt dit…',
+  'create.inspiration.reading':
+    'De app bekijkt dit. Met een AI op je eigen computer kan dat een paar minuten duren.',
   'create.inspiration.limited':
-    'Alleen de titel en de plaatjes zijn gebruikt, niet de video zelf. Met een schermafbeelding ziet de app meer.',
+    'Alleen het voorbeeldplaatje van deze pagina is gebruikt. Met een schermafbeelding ziet de app meer.',
+  'create.inspiration.youtube':
+    'YouTube staat niet toe dat de app deze video bekijkt. Speel hem hieronder af, maak een schermafbeelding en plak die hier. Een eigen opname werkt ook.',
   'create.inspiration.remove_name': '{name} weghalen',
   'create.inspiration.ai.title': 'Mag een AI je voorbeelden zien?',
   'create.inspiration.ai.text':

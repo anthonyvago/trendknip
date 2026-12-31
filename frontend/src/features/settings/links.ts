@@ -17,4 +17,6 @@ export const LINKS = {
   ollamaModels: 'https://ollama.com/search',
   youtubeStudio: 'https://studio.youtube.com/',
   postiz: 'https://platform.postiz.com/settings',
+  pexelsKey: 'https://www.pexels.com/api/',
+  pixabayKey: 'https://pixabay.com/api/docs/',
 } as const

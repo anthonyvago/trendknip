@@ -36,6 +36,10 @@ export function PictureSources({
   ]
   const chosen = order.filter((id) => id !== DRAWN && value.includes(id))
   const store = (sources: string[]) => onChange([...sources, DRAWN])
+  // What the user made themselves fits best, so it goes first.
+  const use = (id: string) => {
+    if (!value.includes(id)) store(id === 'own' ? [id, ...chosen] : [...chosen, id])
+  }
   const moveUp = (id: string) => {
     const place = chosen.indexOf(id)
     const moved = [...chosen]
@@ -93,7 +97,7 @@ export function PictureSources({
                   </button>
                 )}
               </div>
-              {Own && <Own />}
+              {Own && <Own onReady={() => use(id)} />}
             </li>
           )
         })}
