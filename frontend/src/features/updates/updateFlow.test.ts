@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { canCheck, isDue, reduce, type Action, type Phase } from './appUpdate'
+import { canCheck, isDue, reduce, type Action, type Phase } from './updateFlow'
 
 const update = { version: '1.1.0', notes: null, date: null }
 const run = (...actions: Action[]) => actions.reduce<Phase>(reduce, { name: 'idle' })

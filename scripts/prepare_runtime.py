@@ -189,12 +189,12 @@ def copy_licenses(python: Path) -> None:
         shutil.copy(ROOT / name, folder)
     shutil.copytree(ROOT / "scripts" / "licenses", folder, dirs_exist_ok=True)
     listing = subprocess.run(
-        [str(python), "-I", str(ROOT / "scripts" / "list_licenses.py")],
+        # An option, because -I ignores PYTHONUTF8. Windows would use an old encoding.
+        [str(python), "-I", "-X", "utf8", str(ROOT / "scripts" / "list_licenses.py")],
         check=True,
         capture_output=True,
         text=True,
         encoding="utf-8",
-        env={**os.environ, "PYTHONUTF8": "1"},
     ).stdout
     (folder / "python-packages.txt").write_text(listing, encoding="utf-8")
 

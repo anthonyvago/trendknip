@@ -322,6 +322,20 @@ class TestStatus:
         fake.interfere = lambda *_: error(403, "accessNotConfigured", "SERVICE_DISABLED")
         assert sync(client)["last_error"] == "api_not_enabled"
 
+    def test_a_sync_that_ends_while_the_status_is_made(
+        self, client: TestClient, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        running = [True]
+        read = feed_store.list_sources
+
+        def ends_meanwhile(**options: Any) -> Any:
+            running[0] = False
+            return read(**options)
+
+        monkeypatch.setattr(type(feed_service), "syncing", property(lambda _: running[0]))
+        monkeypatch.setattr(feed_store, "list_sources", ends_meanwhile)
+        assert client.get(f"{DISCOVER}/status").json()["syncing"] is True
+
     def test_a_used_up_quota_is_over_the_next_day(
         self, client: TestClient, fake: FakeYouTube, monkeypatch: pytest.MonkeyPatch
     ) -> None:

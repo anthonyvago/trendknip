@@ -14,7 +14,7 @@ import {
 import { checkForUpdate, downloadUpdate, installUpdate, type AvailableUpdate } from '../../api/bridge'
 import { useSettings, type Settings } from '../../api/settings'
 import { isWorking, runYtdlp, useWorkWatch, useYtdlp, YTDLP } from '../../api/updates'
-import { canCheck, isDue, reduce, type Phase } from './appUpdate'
+import { canCheck, isDue, reduce, type Phase } from './updateFlow'
 
 interface AppUpdates {
   phase: Phase
