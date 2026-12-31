@@ -155,6 +155,9 @@ impl Runtime {
             // Files written next to the program would break the macOS signature
             // and stay behind after uninstalling on Windows.
             .env("PYTHONDONTWRITEBYTECODE", "1")
+            // The backend sets this itself as well (trendknip/privacy.py). ONNX Runtime
+            // reports to Microsoft without it.
+            .env("ORT_DISABLE_TELEMETRY", "1")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null());

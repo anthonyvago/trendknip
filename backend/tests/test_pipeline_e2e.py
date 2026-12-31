@@ -1,4 +1,4 @@
-"""From a spoken video to ranked clips: real server, ffmpeg, Whisper, and MediaPipe.
+"""From a spoken video to ranked clips: real server, ffmpeg, Whisper, and face models.
 
 The speech comes from espeak-ng, so the test needs no media in the repository. It
 downloads the smallest speech model once and keeps it in the temporary directory
@@ -10,7 +10,6 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
-import tempfile
 import time
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -20,13 +19,10 @@ from typing import Any
 import pytest
 from backend_process import Backend
 
-from trendknip import models, paths
 from trendknip.pipeline import ffmpeg
 from trendknip.pipeline.transcript import Transcript
 
 pytestmark = [pytest.mark.slow, pytest.mark.models, pytest.mark.e2e]
-
-MODEL_CACHE = Path(tempfile.gettempdir()) / "trendknip-test-models"
 
 SPEECH = """
 The garden was quiet this morning. We walked along the river and looked at the boats.
@@ -60,18 +56,6 @@ class Result:
     @property
     def transcript(self) -> Transcript:
         return Transcript.load(self.home / "work" / self.job["id"] / "transcript.json")
-
-
-@pytest.fixture(scope="module")
-def cached_models() -> Path:
-    with pytest.MonkeyPatch.context() as patch:
-        patch.setenv(paths.ENV_HOME, str(MODEL_CACHE))
-        try:
-            models.ensure("tiny")
-            models.ensure("face_landmarker")
-        except models.ModelDownloadError as exc:
-            pytest.skip(f"The models cannot be downloaded: {exc}")
-        return paths.models_dir()
 
 
 @pytest.fixture(scope="module")
@@ -111,7 +95,7 @@ def result(cached_models: Path, video: Path, tmp_path_factory: pytest.TempPathFa
         backend.api("PUT", "/settings", json=settings)
         job_id = backend.analyse(backend.upload(video))
         for name, data in follow(backend, job_id):
-            assert name in ("snapshot", "progress"), data
+            assert name in ("snapshot", "progress", "heartbeat"), data
             if data.get("stage") == "reframe":
                 break
         backend.kill()
