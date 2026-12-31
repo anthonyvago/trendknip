@@ -600,9 +600,10 @@ interface Character { id: string; name: string   // name: what the user calls it
   size: number }                           // 0.8..1.15
 interface Inspiration { id: string; kind: 'link' | 'video' | 'picture' | 'text'; name: string; url: string | null
   status: 'reading' | 'ready' | 'failed'; error_code: string | null
-  limited: boolean                         // only the title and the pictures of a link were used, not the video itself
+  limited: boolean                         // of a link only the preview of the page was used, and of a YouTube video nothing
   seen_by_ai: boolean                      // an AI that can see looked at it as well
-  thumbnails: string[] }                   // signed: small copies of what was looked at
+  thumbnails: string[]                     // signed: small copies of what was looked at
+  embed_url: string | null }               // signed: the official player, for a video of YouTube
 ```
 
 | Route | Purpose |
@@ -614,5 +615,11 @@ interface Inspiration { id: string; kind: 'link' | 'video' | 'picture' | 'text';
 | `POST /create/figure` `Character` → PNG with a clear background | For the live figure in the editor, drawn by the code that draws the videos |
 | `GET, POST /create/looks`, `PUT, DELETE /create/looks/{id}` | "My looks" |
 | `GET, POST /create/characters`, `PUT, DELETE /create/characters/{id}` | "My characters" |
+
+A YouTube link of somebody else is `ready` at once, with `limited: true` and no thumbnails: ask for a screenshot or a recording. A link to a video that is in the app with a choice of rights is read completely.
+
+Errors of the two `POST` routes: `404 file_missing`, `422 bad_link`, `unsupported_example`, `unreadable_text`, `507 disk_full`. `POST /create/look`: `409 not_ready` while one is still being read. An example that `failed` has one of `unreadable_media`, `unreadable_picture`, `picture_too_large` (over 40 MB or 50 million pixels), `no_picture` (sound only), `unreadable_text`, `link_no_preview` (the page offers nothing), `link_not_supported`, `bad_link`, `site_refused`, `video_unavailable`, `site_unreachable`, or `internal`. `422 too_many_saved`: at most 200 looks and 200 characters.
+
+Agreeing to pictures: add the `server` of the `409` to `general.ai_pictures_accepted` in the settings.
 
 `POST /create` takes the look, characters, and inspirations in `options`. They are copied, so changing "my look" later changes no video.

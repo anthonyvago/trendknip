@@ -39,6 +39,8 @@ log = logging.getLogger(__name__)
 SHOWN = 4
 SHOWN_SIDE = 320
 MAX_NAME = 200
+#: A small model on a slow computer can need minutes. After this the measured look is used.
+LOOKING_S = 600
 #: An example that no creation uses may still be in a prompt that is being written.
 KEEP_UNUSED = timedelta(days=1)
 
@@ -287,7 +289,8 @@ async def _look_with_ai(found: Finding, seen: frames.Seen) -> tuple[Finding, boo
         if not await provider.can_see():
             return found, False
         picture = await run_in(_pool, lambda: frames.jpeg(frames.sheet(seen.pictures)))
-        return finding.with_sight(found, await sight.ask(provider, picture)), True
-    except (ProviderError, subprocess.SubprocessError, OSError) as exc:
+        async with asyncio.timeout(LOOKING_S):
+            return finding.with_sight(found, await sight.ask(provider, picture)), True
+    except (TimeoutError, ProviderError, subprocess.SubprocessError, OSError) as exc:
         log.warning("No AI looked at an example (%s).", describe(exc))
         return found, False

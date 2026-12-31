@@ -16,13 +16,15 @@ import pytest
 from fake_http import FakeService, Reply, Request, serve
 from fastapi.testclient import TestClient
 from helpers import make_client
-from media_files import run_ffmpeg
+from media_files import make_video, run_ffmpeg
 
 from trendknip import config, paths
 from trendknip.create.inspiration import captions, finding, frames, reader, sight, words
 from trendknip.create.inspiration.measure import measure
 from trendknip.create.look import Character, Look
 from trendknip.create.model import Creation, Options, Plan
+from trendknip.create.pictures.base import Fetch, Wish
+from trendknip.create.pictures.drawn import Drawn
 from trendknip.db import connection, creation_store
 from trendknip.importers import ytdlp_engine, ytdlp_worker
 from trendknip.providers.base import BadAnswer
@@ -357,6 +359,46 @@ class TestFiles:
         assert left == [200, 404, 200]
         assert not lost.exists()
         assert timedelta(hours=12) < reader.KEEP_UNUSED
+
+
+def likeness(one: np.ndarray, other: np.ndarray) -> float:
+    """1 for the same picture, whatever its size, light, or contrast, and about 0 for another."""
+
+    def small(picture: np.ndarray) -> np.ndarray:
+        rows = np.linspace(0, len(picture) - 1, 64).astype(int)
+        columns = np.linspace(0, picture.shape[1] - 1, 36).astype(int)
+        grey = picture[rows][:, columns].mean(axis=2)
+        return (grey - grey.mean()) / (grey.std() + 1e-6)
+
+    return float((small(one) * small(other)).mean())
+
+
+def test_no_picture_of_the_example_gets_into_the_video(client: TestClient, tmp_path: Path) -> None:
+    example = make_video(tmp_path / "example.mp4", size="720x1280", duration_s=2)
+    item = add(client, path=str(example))
+    shown = frames.open_video(example).pictures
+    made = client.post("/api/create/look", json={"inspirations": [item["id"]]}).json()
+    # The look is all that goes on. Nothing of the example can be needed any more.
+    example.unlink()
+    client.delete(f"/api/create/inspiration/{item['id']}")
+
+    wish = Wish(
+        "a boy walks home",
+        "a story",
+        0.4,
+        "He walked.",
+        video=0,
+        scene=0,
+        seed=7,
+        look=Look.model_validate(made["look"]),
+    )
+    source = Drawn()
+    drawn = source.find(wish, [])
+    assert drawn
+    result = frames.open_video(source.fetch(drawn, wish, Fetch(tmp_path, "scene"))).pictures
+
+    assert likeness(shown[0], shown[0][::2, ::2] // 2 + 60) > 0.9, "this would not notice a copy"
+    assert max(likeness(a, b) for a in shown for b in result) < 0.5
 
 
 # --------------------------------------------------------------------------

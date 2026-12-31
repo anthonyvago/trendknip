@@ -23,6 +23,8 @@ dependencies = [
   "pydantic>=2.9",
   "keyring>=25.4",
   "httpx>=0.27",
+  # The Python of a Mac app knows no certificates by itself.
+  "certifi>=2024.8",
   # Windows has no time zone data of its own.
   "tzdata>=2025.2",
   "faster-whisper>=1.1",
