@@ -13,6 +13,7 @@ const STEPS: Record<string, NextStep> = {
   ai_bad_key: { settings: 'ai' },
   ai_rate_limited: { settings: 'ai' },
   ai_unreachable: { settings: 'ai' },
+  ai_ollama_unreachable: { settings: 'ai' },
   ai_model_missing: { settings: 'ai' },
   ai_model_unusable: { settings: 'ai' },
   ai_model_slow: { settings: 'ai' },

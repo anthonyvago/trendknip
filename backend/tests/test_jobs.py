@@ -900,3 +900,12 @@ def test_the_key_never_reaches_the_job(
     assert "sk-secret-value" not in json.dumps(job)
     stored = store.get_job(job["id"])
     assert stored is not None and "sk-secret-value" not in json.dumps(stored.settings)
+
+
+def test_one_analysis_can_do_without_the_ai(idle_client: TestClient, tmp_path: Path) -> None:
+    """The chosen AI has no key, no model, and no agreement, and stays chosen."""
+    idle_client.put("/api/settings", json={"active_provider": "anthropic"})
+    body = {"source_id": add_source(tmp_path).id, "without_ai": True}
+    response = idle_client.post("/api/jobs", json=body)
+    assert (response.status_code, response.json()["provider"]) == (201, "quick")
+    assert idle_client.get("/api/settings").json()["active_provider"] == "anthropic"

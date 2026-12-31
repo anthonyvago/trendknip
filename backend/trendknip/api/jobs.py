@@ -33,6 +33,8 @@ class JobCreateIn(BaseModel):
     source_id: str
     #: The user agreed to import an unusually large video.
     confirm_large: bool = False
+    #: Choose moments without AI, for this analysis only.
+    without_ai: bool = False
 
 
 class JobOut(BaseModel):
@@ -99,12 +101,14 @@ async def _respond(job_id: str, request: Request) -> JobOut:
     return await asyncio.to_thread(read)
 
 
-def _settings_to_start() -> Settings:
+def _settings_to_start(*, without_ai: bool = False) -> Settings:
     """The current settings, or a 409 when an analysis with them cannot succeed.
 
     Without this check a missing key would only show after minutes of transcribing.
     """
     settings = load_settings()
+    if without_ai:
+        settings.active_provider = "quick"
     provider = settings.active_provider
     if needs_notice(settings):
         raise api_error(
@@ -127,7 +131,7 @@ async def create_job(payload: JobCreateIn, request: Request) -> JobOut:
     """Queue an analysis. The job keeps its own copy of the settings."""
 
     def create() -> str:
-        settings = _settings_to_start()
+        settings = _settings_to_start(without_ai=payload.without_ai)
         job = Job(
             id=new_id(),
             source_id=payload.source_id,
