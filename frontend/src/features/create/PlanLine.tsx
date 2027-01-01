@@ -1,9 +1,8 @@
 import { useState } from 'react'
 
-import type { CreateLanguage, CreationOptions, Plan } from '../../api/create'
+import type { CreateLanguage, CreationOptions, Plan, Understood } from '../../api/create'
 import { Button, Dialog } from '../../components/ui'
 import { useI18n } from '../../i18n'
-import { VoiceCount } from '../voices/VoiceCount'
 import { VoiceDialog } from '../voices/VoiceDialog'
 import { VoicePicker } from '../voices/VoicePicker'
 import { PictureSources, useSourceName } from './PictureSources'
@@ -46,7 +45,7 @@ function Part({
 export function PlanLine({
   plan,
   options,
-  voices,
+  recommended,
   onPlan,
   onOptions,
   pictures,
@@ -54,7 +53,8 @@ export function PlanLine({
 }: {
   plan: Plan
   options: CreationOptions
-  voices: { id: string; name: string }[]
+  /** The voice that fits the prompt. */
+  recommended: Understood['voice'] | undefined
   onPlan: (part: PlanPart, value: Plan[PlanPart]) => void
   onOptions: (change: Partial<CreationOptions>) => void
   /** The sources that this video gets. Empty: there is none yet. */
@@ -68,7 +68,6 @@ export function PlanLine({
   const [listening, setListening] = useState(false)
   const { voice, sound } = options
   const style = styleOf(plan, options.pictures)
-  const spoken = voice.kind === 'computer' ? voices.find(({ id }) => id === voice.id) : undefined
   const speed = voice.kind === 'computer' ? voice.speed : 1
 
   return (
@@ -125,7 +124,13 @@ export function PlanLine({
         >
           {voice.kind === 'own'
             ? t('create.voice.own')
-            : t('create.voice', { name: spoken?.name ?? voice.name ?? t('voices.system') })}
+            : voice.id
+              ? t('create.voice', { name: voice.name || t('voices.system') })
+              : recommended?.varied
+                ? t('create.voice.varied')
+                : recommended
+                  ? t('create.voice.recommended', { name: recommended.name })
+                  : t('create.voice.auto')}
         </button>
         <Part
           label={t('create.plan.style')}
@@ -157,7 +162,6 @@ export function PlanLine({
           onChange={(value) => onOptions({ sound: value as CreationOptions['sound'] })}
         />
       </div>
-      <VoiceCount />
       {listening && (
         <VoiceDialog
           title={t('voices.choose')}
@@ -172,6 +176,16 @@ export function PlanLine({
               >
                 {t('create.voice.own')}
               </Button>
+              {(voice.kind === 'own' || voice.id) && (
+                <Button
+                  onClick={() => {
+                    onOptions({ voice: { kind: 'computer', id: '', name: '', speed } })
+                    setListening(false)
+                  }}
+                >
+                  {t('create.voice.auto')}
+                </Button>
+              )}
               <Button variant="primary" onClick={() => setListening(false)}>
                 {t('create.done')}
               </Button>
@@ -180,7 +194,8 @@ export function PlanLine({
         >
           <VoicePicker
             language={plan.language}
-            value={voice.kind === 'computer' ? voice.id : null}
+            value={voice.kind === 'computer' ? voice.id || (recommended?.id ?? null) : null}
+            recommended={recommended?.id}
             onChange={({ id, name }) => onOptions({ voice: { kind: 'computer', id, name, speed } })}
           />
         </VoiceDialog>

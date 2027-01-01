@@ -25,8 +25,9 @@ from ..jobs.exports import exports
 from ..pipeline import editing, ffmpeg, prepare
 from ..pipeline.transcript import Segment, Transcript, Word
 from . import assemble
-from .model import Creation, Story, Video
+from .model import AnyVoice, ComputerVoice, Creation, Language, Story, Video
 from .speech import FPS, RATE, Spoken
+from .voices.local import set_of
 
 log = logging.getLogger(__name__)
 
@@ -167,6 +168,23 @@ def _publish(
             store.upsert_clip_edit(_first_look(creation, clip.id))
     _remove_older(source, file)
     return clip.id
+
+
+#: The rules of one set ask that viewers can read who speaks.
+_MADE_BY_AI = {
+    "en": "The voice in this video was made by a computer (AI).",
+    "nl": "De stem in deze video is gemaakt door een computer (AI).",
+}
+
+
+def describe_voice(description: str, voice: AnyVoice, language: Language) -> str:
+    """The description for viewers, with a line about the voice when its rules ask for one."""
+    for line in _MADE_BY_AI.values():
+        description = description.replace(line, "").strip()
+    one = set_of(voice.id) if isinstance(voice, ComputerVoice) else None
+    if one and one.needs_terms:
+        return f"{description}\n\n{_MADE_BY_AI[language]}".strip()
+    return description
 
 
 def _says_the_same(transcript: Transcript, earlier: Clip, clip: Clip) -> bool:

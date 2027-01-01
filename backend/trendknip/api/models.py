@@ -107,6 +107,7 @@ async def download_model(model_id: str) -> ModelOut:
 
     def start() -> ModelOut:
         if not models.is_installed(model_id):
+            _check_agreed(spec)
             models.start_download(model_id)
         return _model_out(spec, _recommended_model())
 
@@ -129,6 +130,15 @@ async def delete_model(model_id: str) -> None:
         models.remove(model_id)
 
     await asyncio.to_thread(remove)
+
+
+def _check_agreed(spec: models.ModelSpec) -> None:
+    """A set of voices can have rules that the user has to see, see ``POST /create/voice-sets``."""
+    one = next((one for one in SETS if one.model_id == spec.id), None)
+    if one and one.id not in config.load().create.voice_sets:
+        raise api_error(
+            409, "voice_download_required", "The user has to say yes first.", sets=[one.id]
+        )
 
 
 def _stop_voices(model_id: str) -> None:

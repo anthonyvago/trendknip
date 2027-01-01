@@ -310,6 +310,9 @@ const settings: Record<keyof typeof nl, string> = {
   "settings.model.large-v3-turbo": "Extra large, faster",
   "settings.model.large-v3-turbo.help":
     "Almost as accurate as the largest model, but faster.",
+  "settings.model.voices-kitten": "Kitten, 16 voices",
+  "settings.model.voices-supertonic": "Supertonic, 20 voices",
+  "settings.model.voices-pokka": "Pokka, 12 voices",
   "settings.model.face_landmarker": "Finding faces",
   "settings.model.size": "{size} to download.",
   "settings.model.installed": "On your computer ({size}).",

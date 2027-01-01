@@ -5,6 +5,8 @@ export const STEPS = ['story', 'voice', 'pictures', 'video'] as const
 /** How far a video is, over all its steps together. */
 export function progressOf({ step, step_done, step_of }: CreationVideo): number {
   if (!step) return 0
+  // The voice is on its way, which its own text says with a percentage.
+  if (step === 'download') return STEPS.indexOf('voice') / STEPS.length
   const inStep = step_of ? Math.min(1, step_done / step_of) : 0
   return (STEPS.indexOf(step) + inStep) / STEPS.length
 }

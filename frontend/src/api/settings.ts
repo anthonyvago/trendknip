@@ -62,7 +62,6 @@ export interface Settings {
     speed: number
     own_voice: boolean
     /** How many voices to choose from, 1 to 100. */
-    voice_count: number
     favourite_voices: string[]
     pictures: string[]
     sound: 'none' | 'soft'

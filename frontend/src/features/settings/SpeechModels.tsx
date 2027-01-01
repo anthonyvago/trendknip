@@ -10,6 +10,8 @@ import {
 import { formatBytes } from '../../app/format'
 import { Button, Dialog, ErrorNote, ProgressBar, useErrorText } from '../../components/ui'
 import { hasMessage, useI18n } from '../../i18n'
+import { DownloadAll } from '../voices/SetNote'
+import { useVoiceSets } from '../voices/settings'
 import { More } from './fields'
 import { NextSpeech } from './NextAnalysis'
 import { useSave } from './save'
@@ -76,6 +78,24 @@ export function FaceModels() {
         <ModelRow key={model.id} model={model} />
       ))}
     </ul>
+  )
+}
+
+/** The sets of voices that are there. What is missing comes in one click, with its rules. */
+export function VoiceSets() {
+  const models = useModels().data?.filter((model) => model.kind === 'voice') ?? []
+  const { sets } = useVoiceSets('en')
+  return (
+    <>
+      <ul className="grid gap-2">
+        {models
+          .filter((model) => model.installed || isDownloading(model))
+          .map((model) => (
+            <ModelRow key={model.id} model={model} />
+          ))}
+      </ul>
+      <DownloadAll sets={sets} />
+    </>
   )
 }
 

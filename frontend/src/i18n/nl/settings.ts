@@ -312,6 +312,9 @@ const settings = {
   "settings.model.large-v3-turbo": "Heel groot, versneld",
   "settings.model.large-v3-turbo.help":
     "Bijna zo nauwkeurig als het grootste model, maar sneller.",
+  "settings.model.voices-kitten": "Kitten, 16 stemmen",
+  "settings.model.voices-supertonic": "Supertonic, 20 stemmen",
+  "settings.model.voices-pokka": "Pokka, 12 stemmen",
   "settings.model.face_landmarker": "Gezichten vinden",
   "settings.model.size": "{size} om te downloaden.",
   "settings.model.installed": "Staat op je computer ({size}).",

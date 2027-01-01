@@ -360,12 +360,11 @@ class Smoke:
                 except urllib.error.HTTPError as error:
                     raise SmokeFailure(f"{method} {path}: {error.read().decode()}") from None
 
-            voices = ask("GET", "/create/choices")["voices"]
+            voices = ask("GET", "/create/voices?language=en")["voices"]
             print(f"    Voices: {[voice['name'] for voice in voices]}")
+            check(any(v["source"] == "system" for v in voices), "The system has no voice.")
 
-            def make(prompt: str, pictures: str, **others: object) -> None:
-                creation = ask("POST", "/create", {"prompt": prompt, **others})
-
+            def result(creation: dict[str, Any]) -> dict[str, Any]:
                 def finished() -> bool:
                     nonlocal creation
                     creation = ask("GET", f"/create/{creation['id']}")
@@ -374,6 +373,14 @@ class Smoke:
                 check(wait_until(finished, VIDEO_TIMEOUT_S), f"The video is not done: {creation}")
                 (video,) = creation["videos"]
                 check(video["status"] == "done", f"The video failed: {video['error_code']}")
+                return creation
+
+            def make(prompt: str, pictures: str, **others: object) -> dict[str, Any]:
+                # The first one also downloads the recommended voice, 98 MB.
+                wish = {"prompt": prompt, "confirm_download": True, **others}
+                creation = result(ask("POST", "/create", wish))
+                (video,) = creation["videos"]
+                check(video["voice"]["source"] == "kitten", f"The voice is {video['voice']}.")
                 (clip,) = ask("GET", f"/jobs/{creation['job_id']}/clips")
                 seconds = clip["end_s"] - clip["start_s"]
                 print(f"    {video['story']['title']!r}, {seconds:.1f} seconds")
@@ -382,8 +389,22 @@ class Smoke:
                 print(f"    Pictures: {used}")
                 check(pictures in used, f"Expected pictures of {pictures}.")
                 check(pictures == "drawn" or "drawn" not in used, "An ad became a drawing.")
+                return creation
 
-            make(STORY_PROMPT, "drawn")
+            def seen(creation: dict[str, Any]) -> list[tuple[str, str]]:
+                scenes = creation["videos"][0]["story"]["scenes"]
+                return [(scene["text"], scene["picture"]["ref"]) for scene in scenes]
+
+            story = make(STORY_PROMPT, "drawn")
+            for source in ("kitten", "system"):
+                now = story["videos"][0]["voice"]["id"]
+                other = next(v for v in voices if v["source"] == source and v["id"] != now)
+                begun = time.monotonic()
+                path = f"/create/{story['id']}/videos/{story['videos'][0]['id']}/speak"
+                spoken = result(ask("POST", path, {"voice": {"id": other["id"]}}))
+                print(f"    {other['name']} after {time.monotonic() - begun:.1f} seconds")
+                check(seen(spoken) == seen(story), "Another voice changed the story.")
+                story = spoken
             # An ad needs real pictures, and here the only ones are those of the user.
             footage = self.home / "footage.mp4"
             ffmpeg = resources / "ffmpeg" / ("ffmpeg.exe" if sys.platform == "win32" else "ffmpeg")

@@ -12,7 +12,7 @@ import pytest
 
 from trendknip.create import speech
 from trendknip.create.voices import registry, system
-from trendknip.create.voices.base import Voice, VoiceError
+from trendknip.create.voices.base import VoiceError
 from trendknip.pipeline import ffmpeg
 from trendknip.pipeline.transcript import Word
 
@@ -71,7 +71,7 @@ def test_a_voice_that_fails() -> None:
 
 @pytest.mark.skipif(sys.platform == "linux", reason="Linux has no voice of its own.")
 def test_the_real_voice_of_this_system(tmp_path: Path) -> None:
-    found = registry.find("", "en")
+    found = registry.find(registry.FIRST_OF_SYSTEM, "en")
     assert found, "This system has no English voice."
     engine, voice = found
 
@@ -82,20 +82,11 @@ def test_the_real_voice_of_this_system(tmp_path: Path) -> None:
     assert info.duration_s > 1
 
 
-def test_the_first_voice_when_the_chosen_one_is_gone(monkeypatch: pytest.MonkeyPatch) -> None:
-    class Two:
-        id = "two"
-
-        def voices(self) -> list[Voice]:
-            return [Voice("two:a", "A", "en"), Voice("two:b", "B", "en"), Voice("two:c", "C", "nl")]
-
-    monkeypatch.setattr(registry, "ENGINES", [Two()])
-    chosen = [registry.find(name, "en") for name in ("two:b", "two:gone", "two:c", "")]
-    assert [found[1].name for found in chosen if found] == ["B", "A", "A", "A"]
-
-
 class TestPace:
-    sounds = [np.zeros((round(s * speech.RATE), 2), np.float32) for s in (3.35, 4.35, 2.35)]
+    sounds = [
+        speech.SceneSound(np.zeros((round(s * speech.RATE), 2), np.float32))
+        for s in (3.35, 4.35, 2.35)
+    ]
 
     def test_the_length_that_was_asked(self) -> None:
         natural = speech.natural_length(self.sounds)

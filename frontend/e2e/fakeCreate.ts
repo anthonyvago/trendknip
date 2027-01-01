@@ -11,7 +11,7 @@ import type {
   Story,
 } from '../src/api/create'
 import type { Character, Inspiration, Look } from '../src/api/look'
-import type { Voice, VoiceList } from '../src/api/voices'
+import type { Voice, VoiceSet } from '../src/api/voices'
 import { filePath } from './helpers'
 
 /**
@@ -31,7 +31,7 @@ const plan: Plan = {
 }
 
 const options: CreationOptions = {
-  voice: { kind: 'computer', id: 'nl-fien', speed: 1 },
+  voice: { kind: 'computer', id: '', speed: 1 },
   pictures: ['drawn'],
   sound: 'soft',
   look: null,
@@ -130,7 +130,8 @@ export const makeVideo = (index: number, part: Partial<CreationVideo> = {}): Cre
   error_code: null,
   outdated: false,
   disclose: false,
-  voice: { id: 'nl-fien', name: 'Fien', source: 'system' },
+  voice: { id: 'kitten:nl/sanne', name: 'Sanne', source: 'kitten' },
+  recommended_voice: 'kitten:nl/sanne',
   can_undo_voice: false,
   story: null,
   clip_id: null,
@@ -168,12 +169,6 @@ export const choices: CreateChoices = {
     error_code: null,
     notice: false,
   },
-  voices: [
-    { id: 'en-emma', name: 'Emma', language: 'en', gender: 'f', sample_url: '/media/fake/emma.wav' },
-    { id: 'nl-fien', name: 'Fien', language: 'nl', gender: 'f', sample_url: '/media/fake/fien.wav' },
-    { id: 'nl-daan', name: 'Daan', language: 'nl', gender: 'm', sample_url: '/media/fake/daan.wav' },
-  ],
-  voice_model: null,
   pictures: [
     { id: 'drawn', ready: true, error_code: null, needs_key: false, online: false },
     { id: 'own', ready: true, error_code: null, needs_key: false, online: false },
@@ -186,26 +181,41 @@ const picture = (shade: number) =>
 const figure = ({ jacket, trousers, skin, hair_colour, bag }: Character) =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="400">${bag ? `<rect x="36" y="130" width="128" height="110" fill="${bag}"/>` : ''}<rect x="60" y="40" width="80" height="80" fill="${skin}"/><rect x="56" y="24" width="88" height="30" fill="${hair_colour}"/><rect x="50" y="122" width="100" height="120" fill="${jacket}"/><rect x="54" y="242" width="92" height="120" fill="${trousers}"/></svg>`
 
-/** The voices of the computer. */
-const voiceList = (language: 'en' | 'nl', limit: number): VoiceList => {
-  const own = choices.voices
-    .filter((voice) => voice.language === language)
-    .map(({ id, name, gender, sample_url }): Voice => ({
-      ...{ id, name, gender, sample_url: sample_url ?? '', language, source: 'system', age: '' },
-      ...{ description: '', accent: '', styles: [] },
-    }))
-  return {
-    voices: own.slice(0, limit),
-    total: own.length,
-    sources: [{ id: 'system', ready: true, error_code: null, count: own.length }],
-  }
+const voice = (id: string, name: string, gender: 'f' | 'm', ...styles: string[]): Voice => {
+  const [source, place = ''] = id.split(':') as [Voice['source'], string]
+  const language = place.startsWith('nl') ? 'nl' : 'en'
+  const accent = place.includes('en-gb') ? 'british' : ''
+  return { id, source, name, language, gender, accent, styles, sample_url: '/media/fake/fien.wav' }
 }
+
+const VOICES = [
+  voice('kitten:nl/sanne', 'Sanne', 'f', 'friendly', 'clear'),
+  voice('kitten:nl/daan', 'Daan', 'm', 'lively', 'friendly'),
+  voice('kitten:nl/fenna', 'Fenna', 'f', 'lively', 'clear'),
+  voice('kitten:nl/bram', 'Bram', 'm', 'deep', 'calm'),
+  voice('supertonic:nl/F1', 'Nora', 'f', 'clear', 'calm'),
+  voice('supertonic:nl/M2', 'Victor', 'm', 'deep', 'serious'),
+  voice('pokka:nl/nl', 'Ruben', 'm', 'deep', 'calm'),
+  voice('system:nl-fien', 'Fien', 'f'),
+  voice('kitten:en/danny', 'Danny', 'm', 'friendly', 'lively'),
+  voice('kitten:en/grace', 'Grace', 'f', 'warm', 'calm'),
+  voice('pokka:en/en-gb-f', 'Poppy', 'f', 'clear'),
+]
+
+const SETS: VoiceSet[] = [
+  { ...{ id: 'kitten', model_id: 'voices-kitten', size_bytes: 97_503_803 }, installed: false, needs_terms: false },
+  { ...{ id: 'supertonic', model_id: 'voices-supertonic', size_bytes: 401_291_751 }, installed: false, needs_terms: true },
+  { ...{ id: 'pokka', model_id: 'voices-pokka', size_bytes: 491_665_876 }, installed: false, needs_terms: false },
+]
 
 export interface FakeCreate {
   choices: CreateChoices
   creations: Creation[]
   plan: Plan
   inspirations: Inspiration[]
+  sets: VoiceSet[]
+  /** Voices that have read the story. */
+  ready: string[]
   /** What the screen sent, such as `POST /create`. */
   calls: { call: string; body: unknown }[]
   /** Answers one call in another way. */
@@ -220,6 +230,8 @@ export async function fakeCreate(page: Page): Promise<FakeCreate> {
     creations: [],
     plan: { ...plan },
     inspirations: [],
+    sets: structuredClone(SETS),
+    ready: [],
     calls: [],
     answer: (call, reply) => void special.set(call, reply),
   }
@@ -253,12 +265,30 @@ export async function fakeCreate(page: Page): Promise<FakeCreate> {
     }
     if (path === '/create/choices') return reply(route, fake.choices)
     if (path === '/create/voices') {
-      const query = new URL(request.url()).searchParams
-      const language = query.get('language') as 'en' | 'nl'
-      return reply(route, voiceList(language, Number(query.get('limit'))))
+      const language = new URL(request.url()).searchParams.get('language')
+      return reply(route, {
+        voices: VOICES.filter((one) => one.language === language),
+        sets: fake.sets,
+      })
+    }
+    if (path === '/create/voice-sets') {
+      const { ids } = body as { ids: string[] }
+      fake.sets = fake.sets.map((set) => ({ ...set, installed: set.installed || ids.includes(set.id) }))
+      return reply(route, fake.sets, 202)
+    }
+    if (path.endsWith('/readings')) return reply(route, { ready: fake.ready })
+    if (path.endsWith('/sample')) {
+      return route.fulfill({ contentType: 'audio/wav', body: '', headers: { 'Access-Control-Allow-Origin': '*' } })
     }
     if (path === '/create/footage') return reply(route, [])
-    if (path === '/create/understand') return reply(route, fake.plan)
+    if (path === '/create/understand') {
+      const { language, count } = fake.plan
+      const fitting = VOICES.find((one) => one.language === language)!
+      return reply(route, {
+        ...fake.plan,
+        voice: { id: fitting.id, name: fitting.name, varied: count > 1 },
+      })
+    }
     if (path === '/create/figure') {
       const headers = { 'Access-Control-Allow-Origin': '*' }
       const drawn = figure(body as unknown as Character)

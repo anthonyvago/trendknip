@@ -117,12 +117,11 @@ class Readings:
             for video in reversed(creation.videos)
             if video.status == "done" and video.story
         ]
-        if self._first:
+        if first := self._first:  # which can change while this goes on
             for creation, video in finished:
-                if video.id == self._first[0]:
-                    for voice, engine in _in_order(creation, video):
-                        if voice.id == self._first[1]:
-                            yield creation, video, voice, engine
+                for voice, engine in _in_order(creation, video):
+                    if (video.id, voice.id) == first:
+                        yield creation, video, voice, engine
         used = 0
         for creation, video in finished:
             folder = folder_of(creation, video)

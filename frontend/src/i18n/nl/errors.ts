@@ -259,8 +259,7 @@ const errors = {
   'error.pictures_missing':
     'Er is nog geen bron met echt beeld. Koppel Pixabay, dat gratis is, bij Instellingen, Video’s uit een opdracht, en probeer het opnieuw. Of vraag om een getekende video.',
   'error.picture_none': 'Hiervoor is geen echt beeld gevonden. Beschrijf in een paar Engelse woorden wat er te zien moet zijn.',
-  'error.voice_none':
-    'Deze computer heeft geen stem voor deze taal. Voeg er op Windows een toe bij Instellingen, Tijd en taal, Spraak. Op een Mac: Systeeminstellingen, Toegankelijkheid. Of kies je eigen stem en lees het verhaal zelf voor.',
+  'error.voice_download_required': 'De stem moet eerst worden gedownload.',
   'error.story_too_long':
     'Deze tekst is te lang voor één video. Maak hem korter, of verdeel hem over meer video’s.',
   'error.story_missing':

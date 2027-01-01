@@ -3,9 +3,10 @@ import { Link } from 'react-router-dom'
 
 import { mediaUrl } from '../../api/client'
 import { useVideoActions, type Creation, type CreationVideo } from '../../api/create'
-import { Button, ErrorNote, ProgressBar, useErrorText } from '../../components/ui'
+import { Button, ProgressBar, useErrorText } from '../../components/ui'
 import { useI18n } from '../../i18n'
 import { useReturnState } from '../settings/returnTo'
+import { VoiceErrorNote } from '../voices/SetNote'
 import { UndoVoice, VoiceChange } from '../voices/VoiceChange'
 import { OwnVoice } from './OwnVoice'
 import { PartPlayer } from './PartPlayer'
@@ -16,6 +17,7 @@ function useStepText() {
   const { t } = useI18n()
   return ({ status, step, step_done, step_of, waits }: CreationVideo) => {
     if (status === 'waiting' || waits || !step) return t('create.step.waiting')
+    if (step === 'download') return t('create.step.download', { percent: step_done })
     const text = t(`create.step.${step}`)
     // Counts sentences. Writing a story and joining a video have no such parts to name.
     return step_of && (step === 'voice' || step === 'pictures')
@@ -27,7 +29,7 @@ function useStepText() {
 /** The four steps next to each other, for a video that has the screen to itself. */
 function Steps({ video }: { video: CreationVideo }) {
   const { t } = useI18n()
-  const current = video.step ? STEPS.indexOf(video.step) : -1
+  const current = video.step ? STEPS.indexOf(video.step === 'download' ? 'voice' : video.step) : -1
   return (
     <ol className="flex flex-wrap gap-x-5 gap-y-1 text-[0.8125rem]">
       {STEPS.map((step, index) => (
@@ -138,7 +140,10 @@ export function VideoCard({
             {errorText(error_code ?? 'internal')}
           </p>
         )}
-        <ErrorNote error={actions.make.error ?? actions.cancel.error} />
+        <VoiceErrorNote
+          error={actions.make.error ?? actions.cancel.error}
+          retry={() => actions.make.mutate(undefined)}
+        />
         <div className={buttons}>
           {status === 'needs_voice' && story && (
             <Button variant="primary" onClick={() => setOpen('voice')}>

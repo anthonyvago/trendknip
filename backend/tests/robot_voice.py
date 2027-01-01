@@ -39,4 +39,10 @@ class Robot:
 def use(monkeypatch: pytest.MonkeyPatch) -> Robot:
     robot = Robot()
     monkeypatch.setattr(registry, "ENGINES", [robot])
+
+    def recommended(language: Language, *_: object, **__: object) -> Voice:
+        return next(voice for voice in robot.voices() if voice.language == language)
+
+    for place in ("trendknip.create.maker", "trendknip.api.create"):
+        monkeypatch.setattr(f"{place}.recommended", recommended)
     return robot

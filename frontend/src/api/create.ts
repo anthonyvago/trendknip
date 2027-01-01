@@ -3,7 +3,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { request } from './client'
 import type { Character, Look } from './look'
-import type { Model } from './models'
 
 export type CreateLanguage = 'en' | 'nl'
 
@@ -29,12 +28,12 @@ export interface Understood extends Plan {
   longest_s: number | null
   /** What an ad or invitation still needs from the user. */
   missing: ('name' | 'what' | 'when')[]
-  /** Sorts the list of voices. */
-  voice_tone: string
+  /** The voice that fits. `varied`: the other videos of this prompt get other ones. */
+  voice: { id: string; name: string; varied: boolean }
 }
 
 export interface CreationOptions {
-  /** `name` is only for showing. */
+  /** `name` is only for showing. Without an id it is the voice that fits the prompt. */
   voice: { kind: 'computer'; id: string; name?: string; speed: number } | { kind: 'own' }
   /** Sources that may be used, the most wanted first. */
   pictures: string[]
@@ -107,7 +106,7 @@ export interface CreationVideo {
   /** From 1. */
   position: number
   status: 'waiting' | 'working' | 'needs_voice' | 'done' | 'failed' | 'cancelled'
-  step: '' | 'story' | 'voice' | 'pictures' | 'video'
+  step: '' | 'download' | 'story' | 'voice' | 'pictures' | 'video'
   step_done: number
   /** 0 when it is not known. */
   step_of: number
@@ -118,6 +117,8 @@ export interface CreationVideo {
   preview: { url: string; start_s: number; end_s: number } | null
   /** Who tells the story now. Null: the user. */
   voice: { id: string; name: string; source: string } | null
+  /** The id of the voice that fits the prompt, whatever the user chose. */
+  recommended_voice: string
   /** The voice before this one is still there. */
   can_undo_voice: boolean
   /** What to answer when YouTube asks about altered or synthetic content. */
@@ -150,15 +151,6 @@ export interface CreateChoices {
     /** The user was not told yet that text goes to this server. */
     notice: boolean
   }
-  voices: {
-    id: string
-    name: string
-    language: CreateLanguage
-    gender: 'f' | 'm' | ''
-    sample_url: string | null
-  }[]
-  /** To download first. */
-  voice_model: Model | null
   pictures: {
     id: string
     ready: boolean

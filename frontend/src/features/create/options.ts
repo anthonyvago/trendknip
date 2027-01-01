@@ -1,13 +1,11 @@
 import type { CreateChoices, CreateLanguage, CreationOptions, Plan } from '../../api/create'
 import type { Settings } from '../../api/settings'
+import type { Voice } from '../../api/voices'
 
 /** Always works, without a key and without internet. */
 export const DRAWN = 'drawn'
 
-type SomeVoice = Pick<CreateChoices['voices'][number], 'id' | 'name'>
-
-export const voicesOf = (choices: CreateChoices | undefined, language: CreateLanguage) =>
-  choices?.voices.filter((voice) => voice.language === language) ?? []
+type SomeVoice = Pick<Voice, 'id' | 'name'>
 
 /** What the settings say, for a video in this language. */
 export function defaultOptions(
@@ -16,10 +14,12 @@ export function defaultOptions(
   language: CreateLanguage,
 ): CreationOptions {
   const wanted = settings.voices[language]
-  const { id, name } = voices.find((voice) => voice.id === wanted) ?? voices[0] ?? {}
+  // Without a name: the one that the app recommends for the prompt.
+  const { id, name } = voices.find((voice) => voice.id === wanted) ?? { id: '', name: '' }
   return {
-    voice:
-      settings.own_voice || !id ? { kind: 'own' } : { kind: 'computer', id, name, speed: settings.speed },
+    voice: settings.own_voice
+      ? { kind: 'own' }
+      : { kind: 'computer', id, name, speed: settings.speed },
     pictures: settings.pictures.length ? settings.pictures : [DRAWN],
     sound: settings.sound,
     look: null,
@@ -63,6 +63,7 @@ export function effectiveOptions(
   const fits =
     voice &&
     (voice.kind === 'own' ||
+      voice.id === '' ||
       voices.some((available) => available.id === voice.id))
   return { ...defaults, ...others, ...(fits && { voice }) }
 }
@@ -71,7 +72,6 @@ const FIRST_SETTINGS: Settings['create'] = {
   voices: { en: null, nl: null },
   speed: 1,
   own_voice: false,
-  voice_count: 10,
   favourite_voices: [],
   pictures: [DRAWN],
   sound: 'soft',

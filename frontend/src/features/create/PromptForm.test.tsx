@@ -32,16 +32,16 @@ function show(prompt: string, style: Plan['style'], pexels: boolean) {
       }
       if (path === '/create/choices') return Response.json({ ...known, pictures })
       if (path === '/create/understand') {
-        return Response.json({ ...plan, stories: 20, longest_s: null, missing: [], voice_tone: '' })
+        return Response.json({ ...plan, stories: 20, longest_s: null, missing: [], voice: { id: 'kitten:en/danny', name: 'Danny', varied: false } })
       }
-      if (path === '/create/voices') return Response.json({ voices: [], total: 0, sources: [] })
+      if (path === '/create/voices') return Response.json({ voices: [], sets: [] })
       if (path === '/settings') {
         return Response.json({
           general: { ai_notice_accepted: [], ai_pictures_accepted: [] },
           keys_present: {},
           key_servers: {},
           create: {
-            ...{ voices: { en: null, nl: null }, speed: 1, own_voice: false, voice_count: 10 },
+            ...{ voices: { en: null, nl: null }, speed: 1, own_voice: false },
             ...{ favourite_voices: [], pictures: ['drawn'], sound: 'none' },
           },
         })

@@ -1,11 +1,13 @@
 import { useState } from 'react'
 
 import type { Creation, CreationVideo } from '../../api/create'
-import { firstSentence, useSpeak, type Voice } from '../../api/voices'
-import { Button, ErrorNote } from '../../components/ui'
+import { useSpeak, type Voice } from '../../api/voices'
+import { Button } from '../../components/ui'
 import { useI18n } from '../../i18n'
+import { useVoiceSets } from './settings'
+import { DownloadNote, VoiceErrorNote } from './SetNote'
 import { VoiceDialog } from './VoiceDialog'
-import { VoicePicker } from './VoicePicker'
+import { StoryVoicePicker } from './VoicePicker'
 
 /**
  * Another voice for a video that is there already. Closes once the work has begun: the
@@ -28,8 +30,15 @@ export function VoiceChange({
   const { voice: wish } = creation.options
   const speed = wish.kind === 'computer' ? wish.speed : 1
 
+  const { missingFor } = useVoiceSets(creation.plan.language)
+  const missing = missingFor(chosen?.id)
+
   const use = () => {
-    if (chosen) speak.mutate({ voice: { id: chosen.id, speed }, all }, { onSuccess: onClose })
+    if (!chosen) return
+    speak.mutate(
+      { voice: { id: chosen.id, speed }, all, confirm_download: missing !== undefined },
+      { onSuccess: onClose },
+    )
   }
 
   return (
@@ -50,14 +59,15 @@ export function VoiceChange({
         </>
       }
     >
-      <p className="text-muted">
-        {now ? t('voices.now', { name: now.name || t('voices.system') }) : t('voices.now.own')}
-      </p>
-      <VoicePicker
+      {!now && <p className="text-muted">{t('voices.now.own')}</p>}
+      <StoryVoicePicker
+        creationId={creation.id}
+        videoId={video.id}
         language={creation.plan.language}
         value={chosen?.id ?? now?.id ?? null}
         onChange={setChosen}
-        ownSentence={(voice) => firstSentence(creation.id, video.id, voice.id)}
+        now={now?.id}
+        recommended={video.recommended_voice}
       />
       {creation.videos.length > 1 && (
         <label className="flex cursor-pointer items-center gap-2">
@@ -70,7 +80,8 @@ export function VoiceChange({
           {t('voices.all', { count: creation.videos.length })}
         </label>
       )}
-      <ErrorNote error={speak.error} />
+      <DownloadNote set={missing} />
+      <VoiceErrorNote error={speak.error} retry={use} />
     </VoiceDialog>
   )
 }
@@ -85,7 +96,7 @@ export function UndoVoice({ creation, video }: { creation: Creation; video: Crea
       <Button busy={undo.isPending} onClick={() => undo.mutate()}>
         {t('voices.undo')}
       </Button>
-      <ErrorNote error={undo.error} />
+      <VoiceErrorNote error={undo.error} retry={() => undo.mutate()} />
     </>
   )
 }

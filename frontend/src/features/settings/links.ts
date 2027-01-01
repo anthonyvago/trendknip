@@ -14,5 +14,6 @@ export const LINKS = {
   ollamaModels: 'https://ollama.com/search',
   youtubeStudio: 'https://studio.youtube.com/',
   pexelsKey: 'https://www.pexels.com/api/',
+  supertonicLicence: 'https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE',
   pixabayKey: 'https://pixabay.com/api/docs/',
 } as const

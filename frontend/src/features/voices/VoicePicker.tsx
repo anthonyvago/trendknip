@@ -1,243 +1,204 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useState } from 'react'
 
 import { mediaUrl } from '../../api/client'
 import type { CreateLanguage } from '../../api/create'
-import type { Voice } from '../../api/voices'
+import { hearStory, useReadings, useVoices, type Voice } from '../../api/voices'
 import { Button, ErrorNote, TextInput } from '../../components/ui'
 import { hasMessage, useI18n } from '../../i18n'
 import { Icon } from '../editor/icons'
 import { playVoice, stopVoice, usePlaying } from './player'
-import { useVoiceList, useVoiceSettings } from './settings'
-import { VoiceCount } from './VoiceCount'
+import { DownloadAll } from './SetNote'
+import { groupOf, GROUPS, useFavourites, useVoiceSets } from './settings'
 
 const NONE: Voice[] = []
-const PAUSE_MS = 250
+const MARK = 'shrink-0 rounded-tk border px-1.5 py-0.5 text-xs'
 
-function useVoiceText() {
+function useDescription() {
   const { t } = useI18n()
   const word = (kind: 'style' | 'accent', text: string) => {
-    const key = `voices.${kind}.${text.toLowerCase()}`
+    const key = `voices.${kind}.${text}`
     return hasMessage(key) ? t(key) : text
   }
-  return {
-    source: ({ source }: Voice) => t(`voices.source.${source}`),
-    style: (text: string) => word('style', text),
-    /** "Warm, young, American", or else what its maker says. */
-    describe: ({ styles, age, accent, description }: Voice) => {
-      const text = [
-        ...styles.slice(0, 2).map((style) => word('style', style)),
-        age && t(`voices.age.${age}`),
-        accent && word('accent', accent),
-      ]
-        .filter(Boolean)
-        .join(', ')
-      return text ? text.charAt(0).toUpperCase() + text.slice(1) : description
-    },
+  /** "Warm, calm, British". */
+  return ({ styles, accent, gender }: Voice) => {
+    const text = [
+      ...styles.slice(0, 2).map((style) => word('style', style)),
+      accent && word('accent', accent),
+      !styles.length && gender && t(`voices.gender.${gender}`),
+    ]
+      .filter(Boolean)
+      .join(', ')
+    return text.charAt(0).toUpperCase() + text.slice(1)
   }
 }
 
-function Filter({
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  label: string
-  value: string
-  options: { value: string; label: string }[]
-  onChange: (value: string) => void
-}) {
-  if (options.length < 2 && !value) return null
-  return (
-    <select
-      aria-label={label}
-      value={value}
-      onChange={(event) => onChange(event.target.value)}
-      className="h-9 max-w-36 cursor-pointer rounded-tk border border-line bg-bg px-2 text-[0.8125rem]"
-    >
-      <option value="">{label}</option>
-      {options.map((option) => (
-        <option key={option.value} value={option.value}>
-          {option.label}
-        </option>
-      ))}
-    </select>
-  )
-}
-
-/** Every voice for a language, to hear, to find, and to choose. */
-export function VoicePicker({
-  language,
-  value,
-  onChange,
-  ownSentence,
-}: {
+interface Props {
   language: CreateLanguage
   value: string | null
   onChange: (voice: Voice) => void
-  /** Makes the first sentence of the user's own story. */
-  ownSentence?: (voice: Voice) => Promise<string>
+  /** The one that fits the prompt. */
+  recommended?: string
+  /** The one in the video as it is. */
+  now?: string
+}
+
+/** Every voice for a language, to hear, to find, and to choose. */
+export function VoicePicker(props: Props) {
+  return <List {...props} ready={null} hear={null} />
+}
+
+/** For a finished video: every voice reads the story of the user. */
+export function StoryVoicePicker({
+  creationId,
+  videoId,
+  ...props
+}: Props & { creationId: string; videoId: string }) {
+  const ready = useReadings(creationId, videoId).data?.ready ?? []
+  return <List {...props} ready={ready} hear={(id) => hearStory(creationId, videoId, id)} />
+}
+
+function List({
+  language,
+  value,
+  onChange,
+  recommended,
+  now,
+  ready,
+  hear,
+}: Props & {
+  ready: string[] | null
+  hear: ((voiceId: string) => Promise<string>) | null
 }) {
   const { t } = useI18n()
-  const text = useVoiceText()
+  const describe = useDescription()
   const playing = usePlaying()
-  const { favourites, toggleFavourite } = useVoiceSettings()
-  const [typed, setTyped] = useState('')
+  const { favourites, toggleFavourite } = useFavourites()
+  const { data, error, isPending, refetch } = useVoices(language)
+  const { sets, missingFor } = useVoiceSets(language)
   const [search, setSearch] = useState('')
-  const [gender, setGender] = useState('')
-  const [style, setStyle] = useState('')
-  const [source, setSource] = useState('')
   const [problem, setProblem] = useState<unknown>(null)
-  useEffect(() => {
-    const timer = setTimeout(() => setSearch(typed.trim()), PAUSE_MS)
-    return () => clearTimeout(timer)
-  }, [typed])
+  const voices = data?.voices ?? NONE
 
-  const { voices = NONE, total, many, error, isPending, refetch } = useVoiceList(language, {
-    search,
-    gender,
+  const words = search.toLowerCase().split(/\s+/).filter(Boolean)
+  const shown = voices.filter((voice) => {
+    const gender = voice.gender && t(`voices.gender.${voice.gender}`)
+    // "man" is in "woman", so a word counts from its start.
+    const found = `${voice.name} ${describe(voice)} ${gender}`.toLowerCase().split(/[\s,]+/)
+    return words.every((word) => found.some((part) => part.startsWith(word)))
   })
-  const shown = useMemo(() => {
-    const found = voices.filter(
-      (voice) => (!style || voice.styles.includes(style)) && (!source || voice.source === source),
-    )
-    const isFavourite = ({ id }: Voice) => favourites.includes(id)
-    return [...found.filter(isFavourite), ...found.filter((voice) => !isFavourite(voice))]
-  }, [voices, style, source, favourites])
+  const first = [now, recommended]
+  const groups = GROUPS.map((group) => ({
+    group,
+    voices: shown
+      .filter((voice) => groupOf(voice, first, favourites) === group)
+      .sort((a, b) => (group === 'now' ? first.indexOf(a.id) - first.indexOf(b.id) : 0)),
+  })).filter((group) => group.voices.length > 0)
 
-  const toggle = (key: string, find: () => string | Promise<string>) => {
+  const play = (voice: Voice) => {
     setProblem(null)
-    if (playing === key) return stopVoice()
-    playVoice(key, find).catch(setProblem)
+    if (playing === voice.id) return stopVoice()
+    const canRead = hear && (ready?.includes(voice.id) || !missingFor(voice.id))
+    playVoice(voice.id, () => (canRead ? hear(voice.id) : mediaUrl(voice.sample_url))).catch(
+      setProblem,
+    )
   }
-  const hear = (voice: Voice) =>
-    toggle(voice.id, () => mediaUrl(voice.sample_url))
-  const styles = [...new Set(voices.flatMap((voice) => voice.styles))].sort()
-  const sources = [...new Map(voices.map((voice) => [voice.source, voice])).values()]
 
   return (
     <div className="grid grid-cols-1 gap-3">
-      {!isPending && !error && (
-        <p className="text-sm text-muted">{t(voices.length || many ? 'voices.intro' : 'voices.none')}</p>
-      )}
-      {many && (
-        <div className="flex flex-wrap items-center gap-2">
-          <TextInput
-            type="search"
-            aria-label={t('voices.search')}
-            placeholder={t('voices.search')}
-            className="max-w-56 min-w-32 flex-1"
-            value={typed}
-            onChange={(event) => setTyped(event.target.value)}
-          />
-          <Filter
-            label={t('voices.gender')}
-            value={gender}
-            options={(['f', 'm'] as const).map((id) => ({
-              value: id,
-              label: t(`voices.gender.${id}`),
-            }))}
-            onChange={setGender}
-          />
-          <Filter
-            label={t('voices.style')}
-            value={style}
-            options={styles.map((id) => ({ value: id, label: text.style(id) }))}
-            onChange={setStyle}
-          />
-          <Filter
-            label={t('voices.source')}
-            value={source}
-            options={sources.map((voice) => ({ value: voice.source, label: text.source(voice) }))}
-            onChange={setSource}
-          />
-        </div>
-      )}
+      <p className="text-sm text-muted">{t(hear ? 'voices.intro.story' : 'voices.intro')}</p>
+      <TextInput
+        type="search"
+        aria-label={t('voices.search')}
+        placeholder={t('voices.search')}
+        value={search}
+        onChange={(event) => setSearch(event.target.value)}
+      />
       <ErrorNote error={problem ?? error}>
         {error !== null && (
           <Button onClick={() => void refetch()}>{t('create.writer.again')}</Button>
         )}
       </ErrorNote>
-      <ul aria-label={t('voices')} className="grid max-h-80 gap-1 overflow-y-auto pr-1">
-        {shown.map((voice) => {
-          const { id, name } = voice
-          const favourite = favourites.includes(id)
-          const own = `own-${id}`
-          return (
-            <li
-              key={id}
-              className={`flex flex-wrap items-center gap-x-1 rounded-tk border px-2 py-1 [contain-intrinsic-size:auto_3rem] [content-visibility:auto] ${
-                id === value ? 'border-accent' : 'border-transparent hover:border-line'
-              }`}
-            >
-              <Button
-                variant="quiet"
-                className="size-9 shrink-0 p-0!"
-                aria-label={
-                  playing === id
-                    ? t('create.listen.stop', { name })
-                    : t('create.listen.name', { name })
-                }
-                onClick={() => hear(voice)}
-              >
-                <Icon name={playing === id ? 'pause' : 'play'} />
-              </Button>
-              <label className="flex min-w-32 flex-1 cursor-pointer items-center gap-2.5 py-1">
-                <input
-                  type="radio"
-                  name={`voice-${language}`}
-                  checked={id === value}
-                  onChange={() => onChange(voice)}
-                  onKeyDown={(event) => {
-                    // The arrows choose; the space bar lets the chosen one speak.
-                    if (event.key !== ' ' || id !== value) return
-                    event.preventDefault()
-                    hear(voice)
-                  }}
-                  className="shrink-0 accent-accent"
-                />
-                <span className="grid min-w-0">
-                  <span className="truncate text-sm font-medium">{name}</span>
-                  <span className="truncate text-xs text-muted">{text.describe(voice)}</span>
-                </span>
-              </label>
-              {ownSentence && (
-                <Button
-                  variant="quiet"
-                  className="shrink-0 px-2 text-xs"
-                  aria-label={t('voices.own_sentence_name', { name })}
-                  onClick={() => toggle(own, () => ownSentence(voice))}
-                >
-                  {t(playing === own ? 'voices.stop' : 'voices.own_sentence')}
-                </Button>
-              )}
-              <span className="shrink-0 text-xs text-muted">
-                {text.source(voice)}
-              </span>
-              <Button
-                variant="quiet"
-                className="size-9 shrink-0 p-0! text-base"
-                aria-pressed={favourite}
-                aria-label={t('voices.favourite', { name })}
-                onClick={() => toggleFavourite(id)}
-              >
-                {favourite ? '★' : '☆'}
-              </Button>
-            </li>
-          )
-        })}
-      </ul>
-      {!isPending && !shown.length && (voices.length > 0 || search || gender) && (
-        <p role="status" className="text-sm text-muted">
-          {t('voices.nothing')}
-        </p>
-      )}
-      {many && (
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <VoiceCount />
-          <p className="text-xs text-muted">{t('voices.shown', { count: shown.length, total })}</p>
-        </div>
-      )}
+      <div
+        role="radiogroup"
+        aria-label={t('voices')}
+        className="grid max-h-[22rem] content-start gap-3 overflow-y-auto pr-1"
+      >
+        {groups.map(({ group, voices: some }) => (
+          <section key={group} aria-label={t(`voices.group.${group}`)} className="grid gap-0.5">
+            <h3 className="px-2 text-xs font-medium text-muted">{t(`voices.group.${group}`)}</h3>
+            <ul className="grid gap-0.5">
+              {some.map((voice) => {
+                const { id, name } = voice
+                const favourite = favourites.includes(id)
+                return (
+                  <li
+                    key={id}
+                    className={`flex flex-wrap items-center gap-x-2 rounded-tk border px-2 py-0.5 ${
+                      id === value ? 'border-accent' : 'border-transparent hover:border-line'
+                    }`}
+                  >
+                    <Button
+                      variant="quiet"
+                      className="size-9 shrink-0 p-0!"
+                      aria-label={t(playing === id ? 'create.listen.stop' : 'create.listen.name', {
+                        name,
+                      })}
+                      onClick={() => play(voice)}
+                    >
+                      <Icon name={playing === id ? 'pause' : 'play'} />
+                    </Button>
+                    <label className="flex min-w-32 flex-1 cursor-pointer items-center gap-2.5 py-1">
+                      <input
+                        type="radio"
+                        name={`voice-${language}`}
+                        checked={id === value}
+                        onChange={() => onChange(voice)}
+                        onKeyDown={(event) => {
+                          // The arrows choose; the space bar lets the chosen one speak.
+                          if (event.key !== ' ' || id !== value) return
+                          event.preventDefault()
+                          play(voice)
+                        }}
+                        className="shrink-0 accent-accent"
+                      />
+                      <span className="grid min-w-0">
+                        <span className="truncate text-sm font-medium">{name}</span>
+                        <span className="truncate text-xs text-muted">{describe(voice)}</span>
+                      </span>
+                    </label>
+                    {id === now && <span className={`${MARK} border-line`}>{t('voices.in_use')}</span>}
+                    {id === recommended && (
+                      <span className={`${MARK} border-accent`}>{t('voices.recommended')}</span>
+                    )}
+                    {ready?.includes(id) ? (
+                      <span className="shrink-0 text-xs text-muted">{t('voices.ready')}</span>
+                    ) : (
+                      missingFor(id) && (
+                        <span className="shrink-0 text-xs text-muted">{t('voices.sample')}</span>
+                      )
+                    )}
+                    <Button
+                      variant="quiet"
+                      className="size-9 shrink-0 p-0! text-base"
+                      aria-pressed={favourite}
+                      aria-label={t('voices.favourite', { name })}
+                      onClick={() => toggleFavourite(id)}
+                    >
+                      {favourite ? '★' : '☆'}
+                    </Button>
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
+        ))}
+        {!isPending && !error && !shown.length && (
+          <p role="status" className="px-2 text-sm text-muted">
+            {t('voices.nothing')}
+          </p>
+        )}
+      </div>
+      <DownloadAll sets={sets} />
     </div>
   )
 }

@@ -15,7 +15,11 @@ from trendknip import disk, models
 from trendknip.errors import JobCancelled, Space
 from trendknip.models import ModelDownloadError, ModelFile, ModelSpec
 
-CONTENT = {"config.json": b"{}", "model.bin": bytes(range(256)) * 20_000}
+CONTENT = {
+    "config.json": b"{}",
+    "voices/list/one.json": b"[1]",
+    "model.bin": bytes(range(256)) * 20_000,
+}
 
 
 def answer(request: Request) -> Reply:
@@ -53,12 +57,14 @@ def service(trendknip_home: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[U
 
 
 def installed_files() -> dict[str, bytes]:
-    return {path.name: path.read_bytes() for path in models.model_path("test").iterdir()}
+    folder = models.model_path("test")
+    found = [path for path in folder.rglob("*") if path.is_file()]
+    return {path.relative_to(folder).as_posix(): path.read_bytes() for path in found}
 
 
 def slowly(request: Request) -> Reply:
     """Send the large file for as long as the client listens."""
-    if request.path == "/config.json":
+    if request.path != "/model.bin":
         return answer(request)
 
     def pieces() -> Iterator[bytes]:
@@ -81,7 +87,7 @@ def test_download(service: Use) -> None:
     assert models.current_download("test") is None
 
     models.ensure("test")
-    assert len(fake.requests) == 2, "an installed model must not be fetched again"
+    assert len(fake.requests) == 3, "an installed model must not be fetched again"
 
 
 def test_a_changed_file_is_refused(service: Use) -> None:
@@ -168,7 +174,7 @@ def test_a_job_joins_a_download_and_does_not_stop_it(service: Use) -> None:
     assert not download.cancel.is_set()
     models.ensure("test")
     assert installed_files() == CONTENT
-    assert len(fake.requests) == 2
+    assert len(fake.requests) == 3
 
 
 def test_remove_stops_a_download_and_cleans_up(service: Use) -> None:

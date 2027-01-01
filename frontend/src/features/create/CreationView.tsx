@@ -9,6 +9,7 @@ import { useI18n } from '../../i18n'
 import { LinkButton, More } from '../settings/fields'
 import { LINKS } from '../settings/links'
 import { VideoCard } from './VideoCard'
+import { VoiceErrorNote } from '../voices/SetNote'
 
 const MAX_VIDEOS = 10
 
@@ -161,7 +162,7 @@ export function CreationView({
           ))}
         </ul>
       )}
-      <ErrorNote error={action.error} />
+      <VoiceErrorNote error={action.error} retry={() => action.mutate(action.variables ?? 'resume')} />
       {videos.some((video) => video.story?.to_check) && (
         <p className="text-sm">{t('create.posting.check')}</p>
       )}

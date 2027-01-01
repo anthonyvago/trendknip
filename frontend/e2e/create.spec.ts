@@ -32,6 +32,8 @@ test('one sentence and one click make one video, which fills while it is made', 
   await page.keyboard.type('Een Roblox-video, ongeveer 20 seconden, verzin zelf iets')
   await expect(understood(page)).toContainText('Zelf bedacht verhaal over: Roblox')
   await expect(understood(page).getByLabel('Lengte')).toHaveValue('20')
+  await expect(understood(page)).toContainText('Stem: Sanne (aanbevolen)')
+  await expect(page.getByText(/^Eerst downloadt de app de stem, één keer \(98\s?MB\)\.$/)).toBeVisible()
   await page.keyboard.press('Control+Enter')
 
   // The plan has nothing that the user did not say. The voice is the one on the screen.
@@ -39,7 +41,8 @@ test('one sentence and one click make one video, which fills while it is made', 
     {
       prompt: 'Een Roblox-video, ongeveer 20 seconden, verzin zelf iets',
       plan: {},
-      options: { voice: { kind: 'computer', name: 'Fien' } },
+      options: { voice: { kind: 'computer', id: '' } },
+      confirm_download: true,
     },
   ])
   await expect(field(page)).toHaveValue('')
@@ -76,10 +79,12 @@ test('every part of what the app understood can be changed in place', async ({ p
   await line.getByLabel('Aantal').selectOption('3')
   await expect(page.getByRole('button', { name: '3 video’s maken' })).toBeVisible()
   await line.getByLabel('Taal').selectOption('en')
-  await line.getByRole('button', { name: 'Stem: Emma' }).click()
+  await line.getByRole('button', { name: 'Stem die bij de video past' }).click()
   const voices = page.getByRole('dialog', { name: 'Kies een stem' })
-  await expect(voices.getByRole('button', { name: 'Luisteren naar Emma' })).toBeEnabled()
-  await expect(voices).toContainText('Dit zijn de stemmen van je computer.')
+  await expect(voices.getByRole('button', { name: 'Luisteren naar Danny' })).toBeEnabled()
+  await voices.getByRole('searchbox').fill('vrouw brits')
+  await expect(voices.getByRole('radio')).toHaveCount(1)
+  await voices.getByRole('radio', { name: /^Poppy/ }).check()
   await voices.getByRole('button', { name: 'Klaar' }).click()
   await line.getByRole('button', { name: /^Beeld kiezen/ }).click()
   const dialog = page.getByRole('dialog')
@@ -91,7 +96,7 @@ test('every part of what the app understood can be changed in place', async ({ p
   await expect.poll(() => sent('POST /create')).toMatchObject([
     {
       plan: { count: 3, language: 'en' },
-      options: { voice: { id: 'en-emma' }, pictures: ['own', 'drawn'] },
+      options: { voice: { id: 'pokka:en/en-gb-f' }, pictures: ['own', 'drawn'] },
     },
   ])
 })

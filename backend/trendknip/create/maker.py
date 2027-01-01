@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any
 
 from .. import addresses, config, files, models
-from ..db import creation_store, reset_connections
+from ..db import creation_store, reset_connections, store
 from ..db.models import new_id
 from ..errors import JobCancelled, JobError, is_disk_full
 from ..jobs import lanes
@@ -379,6 +379,14 @@ class Maker:
             self._step(video, "video", total - 1, total)
             picture = assemble.join(pieces, folder / "picture.mp4", cancelled=stopped)
             clip_id = project.add(creation.id, video, story, picture, spoken, cancelled=stopped)
+        if clip := store.get_clip(clip_id):
+            text = project.describe_voice(
+                clip.description, voice_of(creation, video), creation.plan.language
+            )
+            if text != clip.description:
+                store.describe_clip(
+                    clip_id, title=clip.title, description=text, hashtags=clip.hashtags
+                )
         creation_store.update_video(
             video.id,
             status="done",

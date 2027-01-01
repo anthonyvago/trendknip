@@ -11,7 +11,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from .. import config, files, models, paths
+from .. import files, models, paths
 from ..create import readings, speech
 from ..create.maker import maker
 from ..create.model import ComputerVoice, Creation, Language, Video
@@ -21,7 +21,7 @@ from ..create.voices.local import SETS, LocalVoices, set_of
 from ..security import Security
 from ..threads import run_in
 from ..threads import voices as voice_threads
-from .create import CreationOut, _change, _get, _video, accept_sets, need_voices
+from .create import CreationOut, _change, _get, _video, accept_sets, need_voices, remember_voice
 from .errors import api_error
 
 router = APIRouter(prefix="/api/create", tags=["create"])
@@ -191,23 +191,10 @@ async def speak(creation_id: str, video_id: str, payload: SpeakIn, request: Requ
         _check_free(chosen)
         voice = _computer_voice(payload.voice, creation.plan.language)
         need_voices(creation, chosen, voice=voice, confirmed=payload.confirm_download)
-        _remember(voice.id)
+        remember_voice(voice.id)
         maker.speak(creation, chosen, voice)
 
     return await _change(creation_id, request, change)
-
-
-def _remember(voice_id: str) -> None:
-    """What the user chose goes first in the list from now on."""
-
-    def add(settings: config.Settings) -> config.Settings:
-        known = settings.create.favourite_voices
-        if voice_id not in known:
-            settings.create.favourite_voices = [voice_id, *known][:100]
-        return settings
-
-    if voice_id not in config.load().create.favourite_voices:
-        config.update(add)
 
 
 def _check_free(chosen: list[Video]) -> None:

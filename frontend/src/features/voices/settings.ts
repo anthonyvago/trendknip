@@ -1,19 +1,15 @@
 import type { CreateLanguage } from '../../api/create'
+import { isDownloading, useModels } from '../../api/models'
 import { useSettings, useUpdateSettings } from '../../api/settings'
-import { useVoices } from '../../api/voices'
+import { useVoices, type Voice, type VoiceSet } from '../../api/voices'
 
-export const DEFAULT_COUNT = 10
-export const MOST_VOICES = 100
 const NONE: string[] = []
 
-/** How many voices the user wants to choose from, and their favourites. */
-export function useVoiceSettings() {
-  const create = useSettings().data?.create
+/** The voices that the user marked or used. */
+export function useFavourites() {
   const { mutate } = useUpdateSettings()
-  const favourites = create?.favourite_voices ?? NONE
+  const favourites = useSettings().data?.create?.favourite_voices ?? NONE
   return {
-    count: create?.voice_count ?? DEFAULT_COUNT,
-    setCount: (voice_count: number) => mutate({ create: { voice_count } }),
     favourites,
     toggleFavourite: (id: string) =>
       mutate({
@@ -26,18 +22,44 @@ export function useVoiceSettings() {
   }
 }
 
-/**
- * The voices to choose from. Only with more than ten, which is `many`, does the number that
- * the user wants to see count, and is there something to search.
- */
-export function useVoiceList(
-  language: CreateLanguage,
-  filter: { search: string; gender: string },
-) {
-  const { count } = useVoiceSettings()
-  const limit = Math.max(count, DEFAULT_COUNT)
-  const many = (useVoices(language, limit).data?.total ?? 0) > DEFAULT_COUNT
-  const { data, error, isPending, refetch } = useVoices(language, limit, filter)
-  const voices = many ? data?.voices.slice(0, count) : data?.voices
-  return { voices, total: data?.total ?? 0, many, error, isPending, refetch }
+export interface KnownSet extends VoiceSet {
+  /** From 0 to 1, while it is being downloaded. */
+  progress: number | null
+  error_code: string | null
+}
+
+/** The sets with how far their download is. */
+export function useVoiceSets(language: CreateLanguage) {
+  const list = useVoices(language).data
+  const models = useModels().data
+  const sets: KnownSet[] = (list?.sets ?? []).map((set) => {
+    const model = models?.find(({ id }) => id === set.model_id)
+    return {
+      ...set,
+      installed: model?.installed ?? set.installed,
+      progress: model && isDownloading(model) ? (model.download?.progress ?? 0) : null,
+      error_code: model?.download?.error_code ?? null,
+    }
+  })
+  return {
+    sets,
+    /** What has to be downloaded before this voice can speak. */
+    missingFor: (voiceId: string | undefined) => {
+      const source = voiceId?.split(':')[0]
+      const set = sets.find(({ id }) => id === source)
+      return set && !set.installed ? set : undefined
+    },
+  }
+}
+
+/** The groups of the list, in order. Every voice is in one of them. */
+export const GROUPS = ['now', 'favourites', 'f', 'm', 'british', 'australian', 'system'] as const
+export type Group = (typeof GROUPS)[number]
+
+export function groupOf(voice: Voice, first: (string | undefined)[], favourites: string[]): Group {
+  if (first.includes(voice.id)) return 'now'
+  if (favourites.includes(voice.id)) return 'favourites'
+  if (voice.source === 'system') return 'system'
+  if (voice.accent === 'british' || voice.accent === 'australian') return voice.accent
+  return voice.gender === 'm' ? 'm' : 'f'
 }

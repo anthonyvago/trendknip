@@ -7,9 +7,10 @@ import {
   type Story,
   type useVideoActions,
 } from '../../api/create'
-import { Button, Dialog, ErrorNote, Field, TextInput, useErrorText } from '../../components/ui'
+import { Button, Dialog, Field, TextInput, useErrorText } from '../../components/ui'
 import { useI18n } from '../../i18n'
 import { More } from '../settings/fields'
+import { VoiceErrorNote } from '../voices/SetNote'
 import { useSourceName } from './PictureSources'
 import { draftOf, storyChange, type SceneDraft } from './storyChange'
 
@@ -220,7 +221,14 @@ export function StoryEditor({
           {t('create.story.rewrite.go')}
         </Button>
       </More>
-      <ErrorNote error={change.error ?? make.error ?? rewrite.error ?? picture.error} />
+      <VoiceErrorNote
+        error={change.error ?? make.error ?? rewrite.error ?? picture.error}
+        retry={() =>
+          rewrite.error
+            ? rewrite.mutate(wish.trim(), { onSuccess: onClose })
+            : make.mutate(undefined, { onSuccess: onClose })
+        }
+      />
     </Dialog>
   )
 }

@@ -365,6 +365,8 @@ def _start(payload: CreateIn) -> Creation:
         for number in range(plan.count)
     ]
     need_voices(creation, creation.videos, confirmed=payload.confirm_download)
+    if isinstance(options.voice, ComputerVoice) and options.voice.id:
+        remember_voice(options.voice.id)
     creation_store.add(creation)
     maker.run(creation.id)
     return creation
@@ -376,10 +378,12 @@ def need_voices(
     *,
     voice: ComputerVoice | None = None,
     confirmed: bool = False,
+    new_story: bool = False,
 ) -> None:
     """Nothing is downloaded before the user said yes to it, and to the rules that come along.
 
-    ``voice``: instead of the one that the videos have.
+    ``voice``: instead of the one that the videos have. What a voice said before needs no set,
+    unless there comes a ``new_story``.
     """
     missing = []
     for video in videos:
@@ -388,7 +392,7 @@ def need_voices(
         if one is None or one in missing or one.is_installed():
             continue
         assert isinstance(wanted, ComputerVoice)
-        if not readings.is_ready(creation, video, wanted.id):
+        if new_story or not readings.is_ready(creation, video, wanted.id):
             missing.append(one)
     if confirmed:
         accept_sets([one.id for one in missing])
@@ -462,6 +466,8 @@ def _check_writer(settings: config.Settings) -> None:
 def _defaults(settings: config.Settings, plan: Plan) -> Options:
     chosen = settings.create
     voice = getattr(chosen.voices, plan.language) or ""
+    if voice and voices.find(voice, plan.language) is None:
+        voice = ""  # one of the system that the user removed
     return Options(
         voice=OwnVoice(kind="own")
         if chosen.own_voice
@@ -524,6 +530,18 @@ async def resume(creation_id: str, request: Request) -> CreationOut:
         maker.run(creation.id)
 
     return await _change(creation_id, request, go_on)
+
+
+def remember_voice(voice_id: str) -> None:
+    """What the user chose goes first in the list from now on."""
+
+    def add(settings: config.Settings) -> config.Settings:
+        known = settings.create.favourite_voices
+        settings.create.favourite_voices = [voice_id, *(v for v in known if v != voice_id)][:100]
+        return settings
+
+    if voice_id not in config.load().create.favourite_voices:
+        config.update(add)
 
 
 def _again(video: Video) -> None:
@@ -599,7 +617,7 @@ async def rewrite(
         if is_unsuitable(payload.wish):
             raise api_error(422, "prompt_unsuitable", "The app does not make this.")
         _check_more(creation, wish=payload.wish.strip())
-        need_voices(creation, [video])
+        need_voices(creation, [video], new_story=True)
         creation_store.forget_story(video.id, payload.wish.strip())
         _again(video)
         maker.run(creation.id)
@@ -632,11 +650,11 @@ async def change_video(
     creation_id: str, video_id: str, payload: VideoIn, request: Request
 ) -> CreationOut:
     return await _change(
-        creation_id, request, lambda creation: _change_video(_video(creation, video_id), payload)
+        creation_id, request, lambda c: _change_video(c, _video(c, video_id), payload)
     )
 
 
-def _change_video(video: Video, payload: VideoIn) -> None:
+def _change_video(creation: Creation, video: Video, payload: VideoIn) -> None:
     if video.story is None:
         raise api_error(409, "story_missing", "The story is not written yet.")
     before = video.story
@@ -662,7 +680,12 @@ def _change_video(video: Video, payload: VideoIn) -> None:
     clip = store.get_clip(video.clip_id) if video.clip_id else None
     if clip and clip.title == before.title:  # the user did not give the clip another one
         store.describe_clip(
-            clip.id, title=story.title, description=story.description, hashtags=story.hashtags
+            clip.id,
+            title=story.title,
+            description=project.describe_voice(
+                story.description, voice_of(creation, video), creation.plan.language
+            ),
+            hashtags=story.hashtags,
         )
 
 
