@@ -40,7 +40,7 @@ test('from a prompt, an example, an own story, and an own voice to a finished vi
     .fill('Er klopte iemand op de deur van de vuurtoren. Maar er was geen boot.')
   await page.getByRole('button', { name: 'Stem die bij de video past' }).click()
   const voices = page.getByRole('dialog', { name: 'Kies een stem' })
-  await expect(voices.getByRole('radio')).toHaveCount(16)
+  await expect(voices.getByRole('radio', { name: /^Sanne/ })).toBeVisible()
   await voices.getByRole('button', { name: 'Ik spreek zelf in' }).click()
   await page.getByRole('button', { name: 'Video maken', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Je stem opnemen' })).toBeVisible({ timeout: 20_000 })

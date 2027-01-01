@@ -27,6 +27,11 @@ REAL = os.environ.get("TRENDKNIP_VOICE_SETS", "")
 
 
 class TestTheList:
+    @pytest.fixture(autouse=True)
+    def without_the_voices_of_this_computer(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Windows and macOS have some of their own."""
+        monkeypatch.setattr(registry, "ENGINES", list(local.SETS))
+
     def test_every_voice(self) -> None:
         assert [len(registry.voices(language)) for language in ("en", "nl")] == [32, 16]  # type: ignore[arg-type]
         ids = [voice.id for voice in registry.voices()]
