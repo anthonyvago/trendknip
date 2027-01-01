@@ -1,14 +1,14 @@
 import { useState } from 'react'
 
-import type { CreateChoices, CreateLanguage, CreationOptions, Plan } from '../../api/create'
+import type { CreateLanguage, CreationOptions, Plan } from '../../api/create'
 import { Button, Dialog } from '../../components/ui'
 import { useI18n } from '../../i18n'
-import { ListenButton } from './ListenButton'
-import { voicesOf } from './options'
+import { VoiceCount } from '../voices/VoiceCount'
+import { VoiceDialog } from '../voices/VoiceDialog'
+import { VoicePicker } from '../voices/VoicePicker'
 import { PictureSources, useSourceName } from './PictureSources'
 import { COUNTS, lengthsWith, type PlanPart } from './plan'
 
-const OWN_VOICE = 'own'
 const LANGUAGES: CreateLanguage[] = ['en', 'nl']
 const LOOK =
   'cursor-pointer rounded-tk border border-line bg-surface px-2 py-1 font-medium hover:border-muted'
@@ -45,14 +45,14 @@ function Part({
 export function PlanLine({
   plan,
   options,
-  choices,
+  voices,
   onPlan,
   onOptions,
   ownStories,
 }: {
   plan: Plan
   options: CreationOptions
-  choices: CreateChoices | undefined
+  voices: { id: string; name: string }[]
   onPlan: (part: PlanPart, value: Plan[PlanPart]) => void
   onOptions: (change: Partial<CreationOptions>) => void
   /** The user writes the stories, so their number and length follow from those. */
@@ -61,7 +61,7 @@ export function PlanLine({
   const { t } = useI18n()
   const sourceName = useSourceName()
   const [choosing, setChoosing] = useState(false)
-  const voices = voicesOf(choices, plan.language)
+  const [listening, setListening] = useState(false)
   const { voice, pictures, sound } = options
   const spoken = voice.kind === 'computer' ? voices.find(({ id }) => id === voice.id) : undefined
   const speed = voice.kind === 'computer' ? voice.speed : 1
@@ -113,22 +113,13 @@ export function PlanLine({
           options={LANGUAGES.map((value) => ({ value, label: t(`create.language.${value}`) }))}
           onChange={(value) => onPlan('language', value as CreateLanguage)}
         />
-        <span className="inline-flex items-center">
-          <Part
-            label={t('create.plan.voice')}
-            value={voice.kind === 'own' ? OWN_VOICE : voice.id}
-            options={[
-              ...voices.map(({ id, name }) => ({ value: id, label: t('create.voice', { name }) })),
-              { value: OWN_VOICE, label: t('create.voice.own') },
-            ]}
-            onChange={(id) =>
-              onOptions({
-                voice: id === OWN_VOICE ? { kind: 'own' } : { kind: 'computer', id, speed },
-              })
-            }
-          />
-          {spoken?.sample_url && <ListenButton name={spoken.name} url={spoken.sample_url} />}
-        </span>
+        <button
+          type="button"
+          onClick={() => setListening(true)}
+          className={`max-w-64 truncate ${LOOK}`}
+        >
+          {spoken ? t('create.voice', { name: spoken.name }) : t('create.voice.own')}
+        </button>
         <button
           type="button"
           aria-label={t('create.plan.pictures_name', {
@@ -150,6 +141,34 @@ export function PlanLine({
           onChange={(value) => onOptions({ sound: value as CreationOptions['sound'] })}
         />
       </div>
+      <VoiceCount />
+      {listening && (
+        <VoiceDialog
+          title={t('voices.choose')}
+          onClose={() => setListening(false)}
+          footer={
+            <>
+              <Button
+                onClick={() => {
+                  onOptions({ voice: { kind: 'own' } })
+                  setListening(false)
+                }}
+              >
+                {t('create.voice.own')}
+              </Button>
+              <Button variant="primary" onClick={() => setListening(false)}>
+                {t('create.done')}
+              </Button>
+            </>
+          }
+        >
+          <VoicePicker
+            language={plan.language}
+            value={spoken?.id ?? null}
+            onChange={({ id }) => onOptions({ voice: { kind: 'computer', id, speed } })}
+          />
+        </VoiceDialog>
+      )}
       {choosing && (
         <Dialog
           title={t('create.pictures.title')}

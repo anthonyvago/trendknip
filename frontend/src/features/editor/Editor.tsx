@@ -57,6 +57,7 @@ import { useSelection } from './useSelection'
 import { usePlacedCaptions } from './usePlacedCaptions'
 import { useEditor, useReloadAfterExport, useShortcuts } from './useEditor'
 import { VoiceLane } from './voice/VoiceLane'
+import { MadeVoiceSection } from '../voices/MadeVoiceSection'
 import { VoiceSettings } from './voice/VoiceSettings'
 import { introLength, placeVoice, withVoice } from './voice/layout'
 import { captionWords, moveEdge, timesOf, wordAt, type Range } from './words'
@@ -535,6 +536,7 @@ function ClipEditor({
             onEnd={(word) => moveTo('end', word)}
             onTitleCard={(title_card) => edit({ title_card })}
           />
+          {job.provider === 'made' && <MadeVoiceSection jobId={job.id} clip={clip} />}
           <VoiceSettings
             key={`voice-${clip.id}`}
             jobId={job.id}

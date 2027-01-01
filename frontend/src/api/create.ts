@@ -105,6 +105,10 @@ export interface CreationVideo {
   error_code: string | null
   /** The file of the project and the part of this video. */
   preview: { url: string; start_s: number; end_s: number } | null
+  /** Who tells the story now. Null: the user. */
+  voice: { id: string; name: string; source: string } | null
+  /** The voice before this one is still there. */
+  can_undo_voice: boolean
   /** What to answer when YouTube asks about altered or synthetic content. */
   disclose: boolean
   /** Changed since it was made. */
@@ -117,7 +121,13 @@ export interface Cost {
   currency: string
   amount: number
   exact: boolean
-  items: { source: string; count: number; amount: number }[]
+  items: {
+    source: string
+    count: number
+    amount: number
+    /** Absent in an older answer: pictures. */
+    unit?: 'pictures' | 'characters'
+  }[]
 }
 
 export interface Creation {

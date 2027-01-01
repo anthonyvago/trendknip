@@ -10,6 +10,7 @@ export type SecretName =
   | 'anthropic'
   | 'openai'
   | 'gemini'
+  | 'elevenlabs_api_key'
   | 'youtube_api_key'
   | 'postiz_api_key'
   | 'pexels_api_key'
@@ -64,6 +65,9 @@ export interface Settings {
     voices: { en: string | null; nl: string | null }
     speed: number
     own_voice: boolean
+    /** How many voices to choose from, 1 to 100. */
+    voice_count: number
+    favourite_voices: string[]
     pictures: string[]
     /** Null: the cheapest one with a key. */
     image_service: 'openai' | 'gemini' | null

@@ -13,6 +13,7 @@ import customise from './customise'
 import voice from './voice'
 import create from './create'
 import pictures from './pictures'
+import voices from './voices'
 import errors from './errors'
 
 const nl = {
@@ -30,6 +31,7 @@ const nl = {
   ...voice,
   ...create,
   ...pictures,
+  ...voices,
   ...errors,
 }
 

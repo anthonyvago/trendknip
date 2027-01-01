@@ -8,6 +8,7 @@ export function CostQuestion({ creationId, cost }: { creationId: string; cost: C
   const { t, language } = useI18n()
   const sourceName = useSourceName()
   const answer = useAnswerCost(creationId)
+  const isSpeech = cost.items.every(({ unit }) => unit === 'characters')
   const money = (amount: number) =>
     amount.toLocaleString(language, { style: 'currency', currency: cost.currency })
   return (
@@ -16,12 +17,26 @@ export function CostQuestion({ creationId, cost }: { creationId: string; cost: C
       className="grid gap-3 rounded-tk border border-accent bg-surface px-4 py-3 text-sm"
     >
       <p className="font-medium">
-        {t(cost.exact ? 'create.cost.exact' : 'create.cost.about', { amount: money(cost.amount) })}
+        {isSpeech
+          ? t('voices.cost', { amount: money(cost.amount) })
+          : t(cost.exact ? 'create.cost.exact' : 'create.cost.about', {
+              amount: money(cost.amount),
+            })}
       </p>
       <ul className="grid gap-1 text-muted">
-        {cost.items.map(({ source, count, amount }) => (
-          <li key={source}>
-            {t('create.cost.item', { count, source: sourceName(source), amount: money(amount) })}
+        {cost.items.map(({ source, count, amount, unit }) => (
+          <li key={`${source}-${unit}`}>
+            {unit === 'characters'
+              ? t('voices.cost.item', {
+                  count,
+                  name: source === 'elevenlabs' ? 'ElevenLabs' : 'Google',
+                  amount: money(amount),
+                })
+              : t('create.cost.item', {
+                  count,
+                  source: sourceName(source),
+                  amount: money(amount),
+                })}
           </li>
         ))}
       </ul>
@@ -32,7 +47,7 @@ export function CostQuestion({ creationId, cost }: { creationId: string; cost: C
           {t('create.cost.yes', { amount: money(cost.amount) })}
         </Button>
         <Button busy={answer.isPending} onClick={() => answer.mutate(false)}>
-          {t('create.cost.no')}
+          {t(isSpeech ? 'voices.cost.no' : 'create.cost.no')}
         </Button>
       </div>
     </section>
