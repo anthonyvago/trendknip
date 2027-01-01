@@ -84,6 +84,8 @@ const errors: Record<keyof typeof nl, string> = {
   'error.batch_disk_full.space':
     'Not enough space for all these clips. Needed: {needed}. Free: {free}. Free up some space, or export them one by one.',
   'error.disk_full.storage': 'Look at storage',
+  'error.create_failed':
+    'The app could not put this video together. Your story is safe. Try again. If it keeps happening, make an error report.',
   'error.export_failed':
     'This clip could not be exported. Your video and your edits are safe. Try again. If it keeps happening, make an error report.',
   'error.ffmpeg_failed':

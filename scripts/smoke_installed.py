@@ -20,9 +20,12 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.error
+import urllib.request
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 #: Longer than the app itself waits for the backend (backend.rs).
 READY_TIMEOUT_S = 120
@@ -30,6 +33,9 @@ READY_GOAL_S = 10  # SPECIFICATION.md, 13.4
 QUIT_TIMEOUT_S = 30
 UNINSTALL_TIMEOUT_S = 120
 DATABASE = "trendknip.db"
+#: Needs no AI, because the app has stories of its own for it.
+VIDEO_PROMPT = "I want a Roblox video, come up with a story yourself, about 20 seconds"
+VIDEO_TIMEOUT_S = 900
 #: Named in THIRD_PARTY_NOTICES.md.
 LICENSE_FILES = (
     "LICENSE",
@@ -300,6 +306,74 @@ class Smoke:
             f"Expected the app and its backend in {self.platform.folder}, found: {found}",
         )
 
+    def make_video(self) -> None:
+        """A video from a prompt: the voice, the drawing, and joining, with what is installed.
+
+        The app does this through its window. Here the same backend is asked directly, started
+        the way ``backend.rs`` does it.
+        """
+        step("Making a video from a prompt")
+        resources = self.platform.resources
+        python = resources / (
+            "python/python.exe" if sys.platform == "win32" else "python/bin/python3"
+        )
+        outside = ("PYTHONHOME", "PYTHONPATH")
+        environment = {key: value for key, value in os.environ.items() if key not in outside}
+        environment |= {
+            "TRENDKNIP_HOME": str(self.home),
+            "TRENDKNIP_FFMPEG_DIR": str(resources / "ffmpeg"),
+            "PYTHONNOUSERSITE": "1",
+            "PYTHONUTF8": "1",
+            "PYTHONDONTWRITEBYTECODE": "1",
+        }
+        backend = subprocess.Popen(
+            [str(python), "-m", "trendknip.server"],
+            cwd=resources / "backend",
+            env=environment,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+        )
+        try:
+            assert backend.stdin and backend.stdout
+            token = "smoke" * 12
+            backend.stdin.write(json.dumps({"token": token}).encode() + b"\n")
+            backend.stdin.flush()
+            port = json.loads(backend.stdout.readline().decode().partition(" ")[2])["port"]
+
+            def ask(method: str, path: str, body: object = None) -> Any:
+                request = urllib.request.Request(
+                    f"http://127.0.0.1:{port}/api{path}",
+                    method=method,
+                    data=None if body is None else json.dumps(body).encode(),
+                    headers={"X-TrendKnip-Token": token, "Content-Type": "application/json"},
+                )
+                try:
+                    with urllib.request.urlopen(request, timeout=60) as answer:
+                        return json.load(answer)
+                except urllib.error.HTTPError as error:
+                    raise SmokeFailure(f"{method} {path}: {error.read().decode()}") from None
+
+            voices = ask("GET", "/create/choices")["voices"]
+            print(f"    Voices: {[voice['name'] for voice in voices]}")
+            creation = ask("POST", "/create", {"prompt": VIDEO_PROMPT})
+
+            def finished() -> bool:
+                nonlocal creation
+                creation = ask("GET", f"/create/{creation['id']}")
+                return creation["status"] != "working"
+
+            check(wait_until(finished, VIDEO_TIMEOUT_S), f"The video is not done: {creation}")
+            (video,) = creation["videos"]
+            check(video["status"] == "done", f"The video failed: {video['error_code']}")
+            (clip,) = ask("GET", f"/jobs/{creation['job_id']}/clips")
+            seconds = clip["end_s"] - clip["start_s"]
+            print(f"    {video['story']['title']!r}, {seconds:.1f} seconds")
+            check(15 <= seconds <= 26, "That is not about 20 seconds.")
+        finally:
+            backend.kill()
+            backend.wait()
+
     def quit(self) -> None:
         step("Closing the app normally")
         assert self.app is not None
@@ -390,6 +464,7 @@ class Smoke:
 
         self.start()
         self.quit()
+        self.make_video()
         self.start()
         self.kill()
         # Files written next to the program break the macOS signature and stay

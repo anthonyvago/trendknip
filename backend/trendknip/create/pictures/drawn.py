@@ -18,6 +18,8 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Literal
 
+import trendknip
+
 from ...pipeline import ffmpeg
 from ...pipeline.colour import OUTPUT_ARGS
 from ...pipeline.encoders import SOFTWARE
@@ -125,6 +127,13 @@ def _output(name: str) -> list[str]:
     ]
 
 
+#: The installed app has this package in a folder that an isolated Python does not search.
+_START = (
+    "import sys; sys.path.insert(0, sys.argv[1]);"
+    "from trendknip.create.pictures.drawing.painter import main; main()"
+)
+
+
 class _Painter:
     """One process that draws, see drawing/painter.py."""
 
@@ -132,7 +141,7 @@ class _Painter:
         self.done = 0
         self._errors: list[str] = []
         self._command = [sys.executable, "-I", "-B", "-X", "utf8"]
-        self._command += ["-m", "trendknip.create.pictures.drawing.painter"]
+        self._command += ["-c", _START, str(Path(trendknip.__file__).parents[1])]
         self._process = subprocess.Popen(
             self._command,
             stdin=subprocess.PIPE,

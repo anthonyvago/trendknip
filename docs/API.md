@@ -553,7 +553,7 @@ interface CreateChoices {
 | `DELETE /create/footage/{id}` | Forgets it. The file of the user stays |
 | `POST /create/{id}/videos/{video}/scenes/{scene}/picture` `{source, ref, from_s?}` or `{source}` or `{}` | Chooses a picture, asks a source for another one, or lets the app pick again. `404 picture_missing`, `409 picture_source_missing` |
 
-Error codes of a video: `story_too_alike`, `story_unusable`, `story_unsuitable` (after three attempts), the `ai_` codes of a job, `voice_model_missing`, `model_download_failed`, `voice_failed`, `picture_failed`, `picture_missing`, `stock_no_key` (a stock site without its key), `ffmpeg_failed`, `disk_full`, `internal`.
+Error codes of a video: `story_too_alike`, `story_unusable`, `story_unsuitable` (after three attempts), the `ai_` codes of a job, `voice_model_missing`, `model_download_failed`, `voice_failed`, `create_failed` (drawing or joining went wrong), `picture_failed`, `picture_missing`, `stock_no_key` (a stock site without its key), `ffmpeg_failed`, `disk_full`, `internal`.
 
 `settings.create` = `{ voices: { en: string | null; nl: string | null }, speed: number, own_voice: boolean, pictures: string[], image_service: 'openai' | 'gemini' | null, sound: 'none' | 'soft' }`: what a new creation uses when the user chooses nothing else. A voice that is null is the first one of that language.
 
