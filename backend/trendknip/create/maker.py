@@ -450,7 +450,14 @@ class Maker:
             self._ask_about_costs(creation.id)
         # A finished video keeps its story when the voice changes, and speech that is paid for
         # is not thrown away for a few seconds.
-        keeps_story = video.story.own or is_paid or video.clip_id is not None
+        # After a yes for its pictures, another story would have other ones to pay for.
+        keeps_story = (
+            video.story.own
+            or is_paid
+            or video.clip_id is not None
+            or any(creation.allowed.values())
+            or any(scene.picture for scene in video.story.scenes)
+        )
         for attempt in (1, 2):
             scenes = video.story.scenes
             sounds = speech.say_scenes(

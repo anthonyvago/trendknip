@@ -925,6 +925,8 @@ class TestRealPictures:
         post(client, asks, "cost", accepted=True)
         done = finished(client, asks)
         assert done["videos"][0]["error_code"] == "ai_unreachable"
+        texts = [[x["text"] for x in c["videos"][0]["story"]["scenes"]] for c in (asks, done)]
+        assert texts[0] == texts[1], "another story than the one that was agreed to"
         assert paid.requests == 1
 
         post(client, done, "resume")
