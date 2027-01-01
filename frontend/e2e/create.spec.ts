@@ -155,24 +155,6 @@ test('one of five that fails does not stop the others, and each can be changed',
   await expect.poll(() => sent('POST /create/creation-1/cancel')).toHaveLength(1)
 })
 
-test('spends nothing before the user agreed', async ({ page }) => {
-  fake.creations = [
-    makeCreation({
-      status: 'asks',
-      cost: { currency: 'USD', amount: 1.2, exact: false, items: [{ source: 'ai_image', count: 30, amount: 1.2 }] },
-      videos: [makeVideo(0, { story: makeStory(0) })],
-    }),
-  ]
-  await page.goto('/#/create')
-  const question = page.getByRole('region', { name: 'Kosten' })
-  await expect(question).toContainText(/ongeveer US\$\s1,20/)
-  await expect(question).toContainText('30 beelden van Plaatjes van een AI')
-  await expect(page.getByRole('article')).toContainText('Wacht op je antwoord over de kosten')
-  expect(fake.calls).toEqual([])
-  await question.getByRole('button', { name: 'Verder zonder betaald beeld' }).click()
-  await expect.poll(() => sent('POST /create/creation-1/cost')).toEqual([{ accepted: false }])
-})
-
 test('makes a look from an example, which the user can change and use again', async ({ page }) => {
   await page.goto('/#/create')
   await page.getByText('Inspiratie').click()
@@ -223,14 +205,14 @@ test('makes a look from an example, which the user can change and use again', as
 test('asks before an AI on another computer sees a picture', async ({ page }) => {
   fake.answer('POST /create/inspiration', {
     status: 409,
-    json: { detail: { code: 'ai_notice_required', message: '', provider: 'openai', server: 'https://api.openai.com', about: 'pictures' } },
+    json: { detail: { code: 'ai_notice_required', message: '', provider: 'gemini', server: 'https://generativelanguage.googleapis.com', about: 'pictures' } },
   })
   await page.goto('/#/create')
   await page.getByText('Inspiratie').click()
   page.once('dialog', (dialog) => void dialog.accept(filePath('kamer.png')))
   await page.getByRole('button', { name: 'Bestanden kiezen' }).click()
   const question = page.getByRole('dialog', { name: 'Mag een AI je voorbeelden zien?' })
-  await expect(question).toContainText('https://api.openai.com')
+  await expect(question).toContainText('https://generativelanguage.googleapis.com')
   await question.getByRole('button', { name: 'Nee, zonder AI' }).click()
   await expect.poll(() => sent('POST /create/inspiration').at(-1)).toMatchObject({ pictures_to_ai: false })
 })

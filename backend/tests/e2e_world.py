@@ -3,7 +3,7 @@
 ``install()`` replaces only what needs a key, the internet, or a lot of time:
 
 - The AI services and Ollama are a local server that speaks their protocols. A key
-  with "wrong" in it is refused, and a key with "limit" has no credit left. Every
+  with "wrong" in it is refused, and a key with "limit" has used up its limit. Every
   analysis gets clips spread over the video. Ollama cannot fetch ``bestaat-niet``.
 - Speech and face models are small files with real checksums, a thousand times
   smaller than the originals. The real downloader fetches them, a little slowly.
@@ -163,7 +163,7 @@ def _send_file(request: Request) -> Reply:
 # AI services
 # --------------------------------------------------------------------------
 
-_CLOUD_MODELS = ("voorbeeld-groot", "voorbeeld-snel")
+_CLOUD_MODELS = config.FREE_GEMINI_MODELS
 _ollama_models = ["klein:1b"]
 
 #: Words per clip: around forty seconds of the scripted speech.
@@ -212,56 +212,6 @@ def _refusal(request: Request) -> Reply | None:
     return Reply(status, body, {"x-should-retry": "false"})
 
 
-def _anthropic(request: Request) -> Reply:
-    if refusal := _refusal(request):
-        return refusal
-    if request.method == "GET":
-        listed = [
-            {
-                "type": "model",
-                "id": name,
-                "display_name": name.replace("-", " ").capitalize(),
-                "created_at": "2026-01-01T00:00:00Z",
-                "lifecycle": "active",
-                "capabilities": None,
-            }
-            for name in _CLOUD_MODELS
-        ]
-        return Reply(body={"data": listed, "has_more": False})
-    text = _clips(request.body["messages"][0]["content"])
-    return Reply(
-        body={
-            "id": "msg_1",
-            "type": "message",
-            "role": "assistant",
-            "model": request.body["model"],
-            "content": [{"type": "text", "text": text}],
-            "stop_reason": "end_turn",
-            "stop_sequence": None,
-            "usage": {"input_tokens": 1, "output_tokens": 1},
-        }
-    )
-
-
-def _openai(request: Request) -> Reply:
-    if refusal := _refusal(request):
-        return refusal
-    if request.method == "GET":
-        listed = [{"id": name, "object": "model"} for name in _CLOUD_MODELS]
-        return Reply(body={"object": "list", "data": listed})
-    text = _clips(request.body["messages"][-1]["content"])
-    message = {"role": "assistant", "content": text, "refusal": None}
-    return Reply(
-        body={
-            "id": "c",
-            "object": "chat.completion",
-            "created": 1,
-            "model": request.body["model"],
-            "choices": [{"index": 0, "message": message, "finish_reason": "stop"}],
-        }
-    )
-
-
 def _gemini(request: Request) -> Reply:
     if refusal := _refusal(request):
         return refusal
@@ -308,8 +258,6 @@ def _pull(model: str) -> Iterator[bytes]:
 
 _SERVICES: dict[str, Callable[[Request], Reply]] = {
     "files": _send_file,
-    "anthropic": _anthropic,
-    "openai": _openai,
     "gemini": _gemini,
     "ollama": _ollama,
 }
@@ -326,8 +274,6 @@ def install() -> None:
     urls = {name: server.__enter__().url for name, server in _servers.items()}
     # Unlike an address in the settings, this leaves them cloud services for the rest of
     # the app.
-    config.DEFAULT_ADDRESSES["anthropic"] = f"{urls['anthropic']}/anthropic"
-    config.DEFAULT_ADDRESSES["openai"] = f"{urls['openai']}/openai/v1"
     config.DEFAULT_ADDRESSES["gemini"] = f"{urls['gemini']}/gemini"
     settings = config.load()
     settings.provider("ollama").base_url = f"{urls['ollama']}/ollama"

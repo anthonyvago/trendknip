@@ -23,7 +23,6 @@ _QUICK = httpx.Timeout(20, connect=10)
 #: Speaking a long sentence.
 _SLOW = httpx.Timeout(120, connect=10)
 _MAX_ANSWER = 40_000_000
-_MAX_SAMPLE = 10_000_000
 
 
 def key_of(secret: str) -> str | None:
@@ -42,7 +41,7 @@ def ask(
     params: Mapping[str, str | int] | None = None,
     content: dict[str, Any] | None = None,
 ) -> Any:
-    """Never tried twice: speech could be paid for twice."""
+    """Never tried twice by itself: the free limit is small."""
     host = urlsplit(address).hostname
     try:
         with (
@@ -65,15 +64,11 @@ def ask(
 
 def _refuse(status: int, body: bytes) -> NoReturn:
     text = body[:4000].decode("utf-8", "replace").lower()
-    if any(w in text for w in ("subscription_required", "voice_access_denied", "free users")):
-        raise VoiceError("The plan does not include this voice.", "voice_not_in_plan")
-    if any(w in text for w in ("voice_limit_reached", "voice_limit_exceeded", "voice slots")):
-        raise VoiceError("All places for voices are taken.", "voice_places_full")
-    if status in (402, 429) or "quota" in text or "insufficient_credits" in text:
-        raise VoiceError("The credit or limit is used up.", "voice_limit")
+    if status in (402, 429) or "quota" in text:
+        raise VoiceError("The free limit is used up.", "voice_limit")
     if status in (401, 403) or "api_key_invalid" in text:
         raise VoiceError("The service refuses the key.", "voice_key_invalid")
-    if status == 404 or "voice_not_found" in text:
+    if status == 404:
         raise VoiceError("The service has no such voice.", "voice_missing")
     if any(word in text for word in ("safety", "policy", "moderation", "blocked")):
         raise VoiceError("The service will not read this out.", "voice_refused")
@@ -101,20 +96,3 @@ def keep(encoded: Any, target: Path) -> None:
     except (binascii.Error, ValueError, TypeError, ffmpeg.FFmpegError) as exc:
         raise VoiceError("There is no sound in the answer.") from exc
     raise VoiceError("There is no sound in the answer.")
-
-
-def sample(address: str, hosts: frozenset[str], target: Path) -> None:
-    """Fetch a free sample. The service names the address, so only its own servers count."""
-    parts = urlsplit(address)
-    if parts.scheme != "https" or parts.hostname not in hosts or parts.port not in (None, 443):
-        raise VoiceError("The sample is at an unknown address.", "voice_missing")
-    try:
-        with (
-            httpx.Client(timeout=_QUICK, follow_redirects=False) as http,
-            http.stream("GET", address) as answer,
-        ):
-            if answer.status_code != 200:
-                raise VoiceError("There is no sample.", "voice_missing")
-            target.write_bytes(_read(answer, _MAX_SAMPLE))
-    except httpx.HTTPError:
-        raise VoiceError("The sample cannot be reached.", "voice_offline") from None

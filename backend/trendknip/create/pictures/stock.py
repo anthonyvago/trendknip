@@ -22,7 +22,7 @@ from ... import config, files, paths
 from ...importers.base import ImportFailed
 from ...pipeline.captions import clean_text
 from .. import footage
-from ..model import Cost, Picture
+from ..model import Picture
 from .base import Fetch, PictureError, SourceState, Wish
 from .web import download, get_json, is_allowed
 
@@ -88,9 +88,6 @@ class Stock(ABC):
             return SourceState(False, "keyring_unavailable", needs_key=True, online=True)
         code = None if present else "stock_no_key"
         return SourceState(present, code, needs_key=True, online=True)
-
-    def estimate(self, wishes: Sequence[Wish]) -> Cost | None:
-        return None
 
     def find(self, wish: Wish, used: Sequence[Picture]) -> Picture | None:
         query = search_words(wish.text)

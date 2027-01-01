@@ -70,7 +70,7 @@ def order(**changes: Any) -> stories.Order:
 
 
 class Scripted(LLMProvider):
-    name = "openai"
+    name = "gemini"
 
     def __init__(self, *answers: Any) -> None:
         super().__init__("m", api_key="k")

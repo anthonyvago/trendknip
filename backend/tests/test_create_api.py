@@ -21,10 +21,10 @@ from trendknip import config, paths
 from trendknip.api.create import SAMPLES
 from trendknip.create import assemble
 from trendknip.create.maker import maker
-from trendknip.create.model import Picture
-from trendknip.create.pictures.base import Fetch, PictureError, SourceState, Wish
+from trendknip.create.model import ComputerVoice, Picture
+from trendknip.create.pictures.base import PictureError, SourceState, Wish
 from trendknip.create.voices.base import ServiceState, Voice, VoiceError, Wanted
-from trendknip.db import store
+from trendknip.db import creation_store, store
 from trendknip.jobs.exports import render_clip
 from trendknip.pipeline import encoders, ffmpeg
 from trendknip.providers.base import ProviderError
@@ -342,160 +342,10 @@ class TestOwnVoice:
         assert all(a[1] == b[0] and a[1] > a[0] for a, b in zip(times, times[1:], strict=False))
 
 
-class TestCosts:
-    @pytest.fixture
-    def paid(self) -> FakePictures:
-        return FakePictures("ai_image", costs=True, synthetic=True)
-
-    @pytest.fixture
-    def pictures(self) -> FakePictures:
-        return FakePictures()
-
-    def start(
-        self, client: TestClient, monkeypatch: pytest.MonkeyPatch, *sources: FakePictures
-    ) -> dict[str, Any]:
-        install(monkeypatch, *sources)
-        creation = create(client, options={"pictures": ["ai_image"]})
-        return wait(client, creation, lambda c: c["status"] == "asks")
-
-    def test_nothing_is_bought_without_an_answer(
-        self,
-        client: TestClient,
-        monkeypatch: pytest.MonkeyPatch,
-        paid: FakePictures,
-        pictures: FakePictures,
-    ) -> None:
-        asks = self.start(client, monkeypatch, paid, pictures)
-        assert asks["cost"]["amount"] == pytest.approx(0.7)
-        assert paid.requests == 0
-
-        post(client, asks, "cost", accepted=False)
-        done = finished(client, asks)
-
-        assert done["options"]["pictures"] == ["drawn"]
-        assert paid.requests == 0
-        assert done["videos"][0]["disclose"] is False
-
-    def test_a_yes_counts_for_what_it_named(
-        self,
-        client: TestClient,
-        monkeypatch: pytest.MonkeyPatch,
-        paid: FakePictures,
-        pictures: FakePictures,
-    ) -> None:
-        asks = self.start(client, monkeypatch, paid, pictures)
-        assert asks["cost"]["items"] == [
-            {
-                "source": "ai_image",
-                "count": 7,
-                "unit": "pictures",
-                "amount": pytest.approx(0.7),
-            }
-        ]
-        post(client, asks, "cost", accepted=True)
-        done = finished(client, asks)
-        assert paid.requests == 7
-        assert done["videos"][0]["disclose"] is True
-        video = done["videos"][0]
-
-        # Making it again needs no new picture, so nothing is asked.
-        post(client, done, f"videos/{video['id']}/make")
-        assert finished(client, done)["status"] == "done"
-
-        for ask, count in (
-            ("videos", 7),  # one more video
-            (f"videos/{video['id']}/rewrite", 7),
-        ):
-            assert post(client, done, ask).status_code == 200
-            again = wait(client, done, lambda c: c["status"] == "asks")
-            assert again["cost"]["items"][0]["count"] == count
-            assert paid.requests == 7
-            post(client, done, "cancel")
-
-        self.finish_everything(client, done)
-        story = client.get(f"/api/create/{done['id']}").json()["videos"][0]["story"]
-        path = f"videos/{video['id']}/scenes/{story['scenes'][0]['id']}/picture"
-        before = paid.requests
-        assert before == 21
-        assert post(client, done, path, source="ai_image").status_code == 200
-        one = wait(client, done, lambda c: c["status"] == "asks")
-        assert one["cost"]["items"][0]["count"] == 1
-        assert paid.requests == before
-        post(client, done, "cost", accepted=True)
-        finished(client, done)
-        assert paid.requests == before + 1
-
-    def finish_everything(self, client: TestClient, creation: dict[str, Any]) -> None:
-        post(client, creation, "resume")
-        wait(client, creation, lambda c: c["status"] == "asks")
-        post(client, creation, "cost", accepted=True)
-        assert finished(client, creation)["status"] == "done"
-
-    def test_a_request_that_fails_is_used_up(
-        self,
-        client: TestClient,
-        monkeypatch: pytest.MonkeyPatch,
-        paid: FakePictures,
-        pictures: FakePictures,
-    ) -> None:
-        paid.fails = PictureError("ai_unreachable", "no")
-        asks = self.start(client, monkeypatch, paid, pictures)
-        post(client, asks, "cost", accepted=True)
-        done = finished(client, asks)
-        assert paid.requests == 7
-        assert len(pictures.wishes) == 7
-        video = done["videos"][0]
-        scene = video["story"]["scenes"][0]["id"]
-
-        # A paid picture that the user chose themselves is not replaced by a drawn one.
-        post(client, done, f"videos/{video['id']}/scenes/{scene}/picture", source="ai_image")
-        wait(client, done, lambda c: c["status"] == "asks")
-        post(client, done, "cost", accepted=True)
-        failed = finished(client, done)["videos"][0]
-        assert (failed["status"], failed["error_code"]) == ("failed", "ai_unreachable")
-        assert paid.requests == 8
-
-        post(client, done, f"videos/{video['id']}/make")
-        wait(client, done, lambda c: c["status"] == "asks")
-        assert paid.requests == 8
-        # Saying no gives that scene a free picture.
-        post(client, done, "cost", accepted=False)
-        assert finished(client, done)["videos"][0]["status"] == "done"
-        assert paid.requests == 8
-
-    def test_a_restart_does_not_forget_what_was_accepted_or_not(
-        self,
-        client: TestClient,
-        monkeypatch: pytest.MonkeyPatch,
-        paid: FakePictures,
-        pictures: FakePictures,
-    ) -> None:
-        asks = self.start(client, monkeypatch, paid, pictures)
-        maker.stop()
-        maker.start()
-        assert client.get(f"/api/create/{asks['id']}").json()["status"] == "asks"
-
-        paid.wait = threading.Event()
-        post(client, asks, "cost", accepted=True)
-        wait(client, asks, lambda c: paid.requests == 2)
-        stopping = threading.Thread(target=maker.stop)
-        stopping.start()
-        paid.wait.set()
-        stopping.join()
-        maker.start()
-
-        # The one that was cut off had been sent, so one more has to be agreed to.
-        after = wait(client, asks, lambda c: c["status"] != "working")
-        assert paid.requests <= 7
-        if after["status"] == "asks":
-            assert after["cost"]["items"][0]["count"] == 1
-
-
-class PaidVoice:
-    """A company that reads out, and counts what it would send a bill for."""
+class CompanyVoice:
+    """A service that reads out, and counts what goes there."""
 
     id = "gemini"
-    price_per_1000 = 0.03
 
     def __init__(self, robot: Robot) -> None:
         self.robot = robot
@@ -511,22 +361,27 @@ class PaidVoice:
     def say(self, text: str, voice: Voice, target: Path, cancelled: Callable[[], bool]) -> None:
         self.characters += len(text)
         if self.fails:
-            raise VoiceError("no", "voice_offline")
+            raise VoiceError("no", "voice_limit")
         self.robot.say(text, voice, target, cancelled)
+
+
+def agree(client: TestClient) -> None:
+    server = config.DEFAULT_ADDRESSES["gemini"]
+    client.put("/api/settings", json={"general": {"ai_notice_accepted": [server]}})
 
 
 class TestAnotherVoice:
     @pytest.fixture
-    def company(self, robot: Robot, monkeypatch: pytest.MonkeyPatch) -> PaidVoice:
-        company = PaidVoice(robot)
+    def company(self, robot: Robot, monkeypatch: pytest.MonkeyPatch) -> CompanyVoice:
+        company = CompanyVoice(robot)
         monkeypatch.setattr("trendknip.create.voices.registry.SERVICES", [company])
         return company
 
-    def test_everything_but_the_voice_stays_and_a_yes_covers_it(
+    def test_everything_but_the_voice_stays(
         self,
         client: TestClient,
         writer: FakeWriter,
-        company: PaidVoice,
+        company: CompanyVoice,
         pictures: FakePictures,
     ) -> None:
         done = finished(client, create(client, options={"voice": {"kind": "computer"}}))
@@ -539,16 +394,15 @@ class TestAnotherVoice:
         drawn = len(pictures.wishes)
         speak = f"videos/{video['id']}/speak"
 
-        assert post(client, done, speak, voice={"id": "gemini:Kore"}).status_code == 200
-        asks = wait(client, done, lambda c: c["status"] == "asks")
-
-        length = sum(len(s["text"]) for s in video["story"]["scenes"])
-        (item,) = asks["cost"]["items"]
-        assert (item["source"], item["unit"], item["count"]) == ("gemini", "characters", length)
+        # The story goes to a company, so the user hears that first.
+        refused = post(client, done, speak, voice={"id": "gemini:Kore"})
+        assert error_of(refused) == (409, "ai_notice_required")
         assert company.characters == 0
+        agree(client)
+        assert post(client, done, speak, voice={"id": "gemini:Kore"}).status_code == 200
 
-        post(client, done, "cost", accepted=True)
         spoken = finished(client, done)["videos"][0]
+        length = sum(len(s["text"]) for s in video["story"]["scenes"])
         assert company.characters == length
         assert spoken["voice"]["id"] == "gemini:Kore"
         assert spoken["story"]["title"] == video["story"]["title"]
@@ -558,62 +412,86 @@ class TestAnotherVoice:
         assert after["word_edits"] == {str(after["start_word"] + 1): "HEARD"}
         assert after["start_word"] > clip["start_word"]
 
-        # Back and forth is free: everything that was said is still there.
+        # Back and forth asks nothing: everything that was said is still there.
         for voice in ("system", "gemini"):
             assert post(client, done, f"{speak}/undo").status_code == 200
             back = finished(client, done)["videos"][0]
             assert back["voice"]["source"] == voice
         assert company.characters == length
 
-    def test_the_first_choice_asks_and_a_no_takes_that_of_the_computer(
-        self, client: TestClient, writer: FakeWriter, company: PaidVoice
+    def test_the_first_choice_sounds_human_after_the_notice(
+        self, client: TestClient, writer: FakeWriter, company: CompanyVoice
     ) -> None:
-        asks = wait(client, create(client), lambda c: c["status"] == "asks")
-        assert asks["options"]["voice"]["id"] == "gemini:Kore"
-        post(client, asks, "cost", accepted=False)
-        done = finished(client, asks)
-        assert (done["status"], done["videos"][0]["voice"]["source"]) == ("done", "system")
-        assert company.characters == 0
+        refused = client.post("/api/create", json={"prompt": ONE})
+        assert error_of(refused) == (409, "ai_notice_required")
+        assert refused.json()["detail"]["provider"] == "gemini"
+        agree(client)
+        done = finished(client, create(client))
+        assert done["videos"][0]["voice"]["id"] == "gemini:Kore"
 
-    def test_no_goes_back_and_a_failure_is_used_up(
-        self, client: TestClient, writer: FakeWriter, company: PaidVoice
+    def test_the_limit_is_reached(
+        self, client: TestClient, writer: FakeWriter, company: CompanyVoice
     ) -> None:
         done = finished(client, create(client, options={"voice": {"kind": "computer"}}))
-        video = done["videos"][0]
-        speak = f"videos/{video['id']}/speak"
-        post(client, done, speak, voice={"id": "gemini:Kore"})
-        wait(client, done, lambda c: c["status"] == "asks")
-        post(client, done, "cost", accepted=False)
-        kept = finished(client, done)["videos"][0]
-        assert (kept["status"], kept["voice"]["source"]) == ("done", "system")
-        assert company.characters == 0
-
+        speak = f"videos/{done['videos'][0]['id']}/speak"
+        agree(client)
         company.fails = True
         post(client, done, speak, voice={"id": "gemini:Kore"})
-        wait(client, done, lambda c: c["status"] == "asks")
-        post(client, done, "cost", accepted=True)
-        failed = finished(client, done)["videos"][0]
-        assert failed["error_code"] == "voice_offline"
-        asked = company.characters
-        post(client, done, f"videos/{video['id']}/make")
-        wait(client, done, lambda c: c["status"] == "asks")
-        assert company.characters == asked
+        assert finished(client, done)["videos"][0]["error_code"] == "voice_limit"
+        # The voice from before still works.
+        post(client, done, f"{speak}/undo")
+        back = finished(client, done)["videos"][0]
+        assert (back["status"], back["voice"]["source"]) == ("done", "system")
 
-    def test_a_sample_that_costs_money_needs_a_yes(
-        self, client: TestClient, company: PaidVoice
-    ) -> None:
+    def test_a_sample_of_every_voice(self, client: TestClient, company: CompanyVoice) -> None:
         listed = client.get("/api/create/voices?language=en").json()
-        paid = next(voice for voice in listed["voices"] if voice["paid"])
-        assert (paid["sample_url"], paid["sample_cost"]) == (None, 0.002)
-        assert client.get("/media/create/sample/en/gemini:Kore").status_code != 200
-        sample = {"voice_id": "gemini:Kore", "language": "en"}
-        response = client.post("/api/create/voices/sample", json=sample)
-        assert error_of(response) == (409, "costs_money")
-        assert company.characters == 0
+        voice = next(voice for voice in listed["voices"] if voice["source"] == "gemini")
         for _ in range(2):
-            response = client.post("/api/create/voices/sample", json={**sample, "accepted": True})
-            assert client.get(response.json()["sample_url"]).status_code == 200
+            assert client.get(voice["sample_url"]).status_code == 200
         assert company.characters == len(SAMPLES["en"])
+
+
+class TestMadeWithAnOlderVersion:
+    """Finished videos with a voice or pictures of a service that the app no longer uses."""
+
+    @pytest.fixture
+    def old(self, client: TestClient, writer: FakeWriter) -> dict[str, Any]:
+        done = finished(client, create(client))
+        video = creation_store.get(done["id"]).videos[0]
+        for scene in video.story.scenes[:3]:
+            scene.picture.source = "ai_video" if scene.picture.ref == "1" else "ai_image"
+            scene.picture.synthetic = True
+        voice = ComputerVoice(id="elevenlabs:abcdefgh12345678", name="Noa")
+        creation_store.update_video(video.id, story=video.story)
+        creation_store.set_voices(video.id, voice, video.voice_before)
+        return client.get(f"/api/create/{done['id']}").json()
+
+    def test_it_opens_and_exports(self, client: TestClient, old: dict[str, Any]) -> None:
+        video = old["videos"][0]
+        assert (video["status"], video["voice"]["name"]) == ("done", "Noa")
+        assert video["disclose"]
+        for scene in video["story"]["scenes"]:
+            assert client.get(scene["picture"]["thumbnail_url"]).status_code == 200
+        assert client.get(video["preview"]["url"]).status_code == 200
+        assert Path(render_clip(video["clip_id"]).path).stat().st_size > 1000
+
+    def test_it_can_get_another_voice(
+        self, client: TestClient, old: dict[str, Any], pictures: FakePictures
+    ) -> None:
+        drawn = len(pictures.wishes)
+        here = client.get("/api/create/voices?language=en").json()["voices"][0]["id"]
+        speak = f"videos/{old['videos'][0]['id']}/speak"
+        assert post(client, old, speak, voice={"id": here}).status_code == 200
+        (video,) = finished(client, old)["videos"]
+        assert (video["status"], video["voice"]["id"]) == ("done", here)
+        assert len(pictures.wishes) == drawn
+
+    def test_another_story_gets_a_voice_that_is_there(
+        self, client: TestClient, old: dict[str, Any]
+    ) -> None:
+        post(client, old, f"videos/{old['videos'][0]['id']}/rewrite")
+        (video,) = finished(client, old)["videos"]
+        assert (video["status"], video["voice"]["source"]) == ("done", "system")
 
 
 class TestStopping:
@@ -880,68 +758,6 @@ class TestRealPictures:
         drawn = self.use(monkeypatch, shelf)
         (video,) = finished(client, create(client, AD))["videos"]
         assert (video["status"], video["error_code"]) == ("failed", "stock_key_invalid")
-        assert drawn.requests == 0
-
-    def test_video_of_an_ai_asks_first_and_shows_what_was_refused(
-        self, client: TestClient, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        paid = Shelf(name="ai_video", costs=True, synthetic=True)
-        drawn = self.use(monkeypatch, paid)
-        options = {"voice": {"kind": "computer"}, "pictures": ["ai_video", "drawn"]}
-
-        asks = finished(client, create(client, AD, options=options))
-        assert asks["status"] == "asks"
-        assert paid.requests == 0
-        count = asks["cost"]["items"][0]["count"]
-        assert count == len(asks["videos"][0]["story"]["scenes"])
-
-        fetch = paid.fetch
-
-        def refuse_the_second(picture: Picture, wish: Wish, to: Fetch) -> Path:
-            if wish.scene == 1:
-                paid.requests += 1
-                raise PictureError("picture_refused", "No.")
-            return fetch(picture, wish, to)
-
-        monkeypatch.setattr(paid, "fetch", refuse_the_second)
-        post(client, asks, "cost", accepted=True)
-        (video,) = finished(client, asks)["videos"]
-
-        assert video["status"] == "done", video["error_code"]
-        assert video["disclose"]
-        assert paid.requests == count
-        second = video["story"]["scenes"][1]["picture"]
-        assert (second["source"], second["error_code"]) == ("card", "picture_refused")
-        assert drawn.requests == 0
-
-    def test_a_failed_request_is_not_repeated(
-        self, client: TestClient, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        paid = Shelf(name="ai_video", costs=True, synthetic=True)
-        self.use(monkeypatch, paid)
-        options = {"voice": {"kind": "computer"}, "pictures": ["ai_video"]}
-        asks = finished(client, create(client, AD, options=options))
-        paid.fails = PictureError("ai_unreachable", "No answer.")
-        post(client, asks, "cost", accepted=True)
-        done = finished(client, asks)
-        assert done["videos"][0]["error_code"] == "ai_unreachable"
-        texts = [[x["text"] for x in c["videos"][0]["story"]["scenes"]] for c in (asks, done)]
-        assert texts[0] == texts[1], "another story than the one that was agreed to"
-        assert paid.requests == 1
-
-        post(client, done, "resume")
-        assert finished(client, done)["status"] == "asks"
-        assert paid.requests == 1
-
-    def test_a_no_does_not_make_it_drawn(
-        self, client: TestClient, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        drawn = self.use(monkeypatch, Shelf(name="ai_video", costs=True, synthetic=True))
-        options = {"voice": {"kind": "computer"}, "pictures": ["ai_video"]}
-        asks = finished(client, create(client, AD, options=options))
-        post(client, asks, "cost", accepted=False)
-        (video,) = finished(client, asks)["videos"]
-        assert (video["status"], video["error_code"]) == ("failed", "pictures_missing")
         assert drawn.requests == 0
 
     def test_the_text_over_a_picture_can_be_changed(

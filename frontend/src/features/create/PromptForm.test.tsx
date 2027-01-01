@@ -14,13 +14,13 @@ const AD =
 const GAME = 'a viral Roblox video with a story you come up with'
 
 const source = (id: string, ready = true): CreateChoices['pictures'][number] => ({
-  ...{ id, ready, error_code: null, needs_key: false, costs: false, online: false, synthetic: false },
+  ...{ id, ready, error_code: null, needs_key: false, online: false },
 })
 
 /** The settings are those of a new user, so they say `pictures: ["drawn"]`. */
 function show(prompt: string, style: Plan['style'], pexels: boolean) {
   const sent: { plan: Partial<Plan>; options: { pictures: string[] } }[] = []
-  const pictures = [source('drawn'), source('own', false), source('pexels', pexels), source('ai_image', false), source('ai_video', false)]
+  const pictures = [source('drawn'), source('own', false), source('pexels', pexels)]
   const plan = { ...makeCreation().plan, subject: prompt, style, language: 'en' }
   vi.stubGlobal(
     'fetch',
@@ -42,7 +42,7 @@ function show(prompt: string, style: Plan['style'], pexels: boolean) {
           key_servers: {},
           create: {
             ...{ voices: { en: null, nl: null }, speed: 1, own_voice: false, voice_count: 10 },
-            ...{ favourite_voices: [], pictures: ['drawn'], image_service: null, sound: 'none' },
+            ...{ favourite_voices: [], pictures: ['drawn'], sound: 'none' },
           },
         })
       }
@@ -112,10 +112,10 @@ describe('the style of a prompt', () => {
     expect(sent[0]).toMatchObject({ plan: { style: 'drawn' }, options: { pictures: ['drawn'] } })
   })
 
-  it('keeps footage of the user and what they pay for, in the style that fits', () => {
-    const sources = ['drawn', 'own', 'pexels', 'pixabay', 'ai_video'].map((id) => source(id))
-    expect(picturesFor('drawn', ['own', 'pexels', 'ai_video', 'drawn'], sources)).toEqual(['own', 'drawn'])
-    expect(picturesFor('realistic', ['ai_video', 'drawn'], sources)).toEqual(['ai_video'])
+  it('keeps footage of the user in the style that fits', () => {
+    const sources = ['drawn', 'own', 'pexels', 'pixabay'].map((id) => source(id))
+    expect(picturesFor('drawn', ['own', 'pexels', 'drawn'], sources)).toEqual(['own', 'drawn'])
+    expect(picturesFor('realistic', ['own', 'drawn'], sources)).toEqual(['own'])
     expect(picturesFor('realistic', ['drawn'], sources)).toEqual(['pixabay', 'pexels'])
     expect(picturesFor('', ['pexels', 'drawn'], sources)).toEqual(['pexels', 'drawn'])
   })

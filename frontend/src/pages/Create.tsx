@@ -15,9 +15,9 @@ export function Create() {
   const [opened, setOpened] = useState<string[]>([])
   /** The one the user just asked for, to bring into view. */
   const [started, setStarted] = useState<string | null>(null)
-  // The newest one is open, and any that is still busy or asks something.
+  // The newest one is open, and any that is still busy.
   const isOpen = ({ id, status }: Creation, index: number) =>
-    index === 0 || status === 'working' || status === 'asks' || opened.includes(id)
+    index === 0 || status === 'working' || opened.includes(id)
   const earlier = all.filter((creation, index) => !isOpen(creation, index))
 
   return (

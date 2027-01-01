@@ -7,7 +7,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Literal
 
-from ..model import Cost, Picture
+from ..model import Picture
 from .base import Fetch, SourceState, Wish
 from .titles import colours_for, title_card
 
@@ -22,9 +22,6 @@ class Card:
 
     def state(self) -> SourceState:
         return SourceState(ready=True)
-
-    def estimate(self, wishes: Sequence[Wish]) -> Cost | None:
-        return None
 
     def find(self, wish: Wish, used: Sequence[Picture]) -> Picture | None:
         return Picture(source=self.id, ref=str(wish.scene), kind="image")

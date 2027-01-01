@@ -87,7 +87,7 @@ async def _status(name: str, settings: config.Settings) -> ProviderOut:
 
 @router.get("/providers")
 async def providers() -> list[ProviderOut]:
-    """Ask every provider with a key for its models. That costs no tokens."""
+    """Ask every provider with a key for its models. That does not use up a free limit."""
     settings = await asyncio.to_thread(config.load)
     return list(await asyncio.gather(*(_status(name, settings) for name in PROVIDER_NAMES)))
 

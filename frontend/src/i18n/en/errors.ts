@@ -62,7 +62,7 @@ const errors: Record<keyof typeof nl, string> = {
   'error.ai_bad_key':
     'The AI service does not accept your key. Check the key in Settings.',
   'error.ai_rate_limited':
-    'Your limit or credit at the AI service is used up. Wait a moment, add credit, or choose another method.',
+    'Google’s free limit is used up for now. Try again in a few minutes. If that does not help, it starts again around 9 in the morning Dutch time.',
   'error.ai_unreachable':
     'The AI service cannot be reached. Check your internet connection and try again.',
   'error.ai_ollama_unreachable':
@@ -148,13 +148,9 @@ const errors: Record<keyof typeof nl, string> = {
     'This address is not valid. It starts with https:// and holds no name or password.',
   'error.https_required':
     'This address starts with http, so your key would be readable on the internet. Use an address that starts with https.',
-  'error.no_subscription':
-    'Postiz knows your key, but your account has no subscription. Check this in Postiz.',
   'error.postiz_error': 'Postiz has a problem. Try again later.',
   'error.postiz_refused':
-    'Postiz refuses this post. Check the text and the settings of the channel.',
-  'error.plan_limit':
-    'Your Postiz plan does not allow more posts this month. See in Postiz what you can do.',
+    'Postiz refuses this post. Check the text and the settings of the channel, and look in Postiz whether it takes more posts.',
   'error.rate_limited':
     'Postiz only takes a limited number of posts per hour. Try again later. Your video will not have to be uploaded again.',
   'error.platform_failed': 'The platform refused this post. Change it or try again.',
@@ -260,21 +256,15 @@ const errors: Record<keyof typeof nl, string> = {
   'error.footage_too_short': 'This video is shorter than 3 seconds. Choose a longer one.',
   'error.too_much_footage': 'The list is full. Remove a video first.',
   'error.no_picture': 'This file only has sound. Choose a video.',
-  'error.ai_image_no_key': 'This needs a key of OpenAI or Google, for which you pay per picture.',
-  'error.ai_video_no_key': 'This needs a key for Google Gemini, for which you pay per second of video.',
   'error.pictures_missing':
     'There is no source of real pictures yet. Connect Pixabay, which is free, at Settings, Videos from a prompt, and try again. Or ask for a drawn video.',
   'error.picture_none': 'No real picture was found for this. Describe in a few English words what should be seen.',
-  'error.ai_image_unverified': 'OpenAI wants to verify your account before it makes pictures. You do that on its website.',
-  'error.picture_refused': 'The service does not want to make this picture. Change the description.',
   'error.voice_none':
     'This computer has no voice for this language. On Windows, add one in Settings under Time & language, Speech. On a Mac: System Settings, Accessibility, Read & Speak. Or choose your own voice and read the story yourself.',
   'error.story_too_long':
     'This text is too long for one video. Make it shorter, or spread it over more videos.',
   'error.story_missing':
     'There is no story yet. Wait for it, or write it yourself.',
-  'error.cost_not_accepted':
-    'This costs money and you have not agreed to that yet. Try again, and the app asks you first.',
   'error.too_many_videos':
     'At most ten videos fit together. Start a new prompt for more.',
   'error.stock_no_key':
@@ -283,28 +273,16 @@ const errors: Record<keyof typeof nl, string> = {
     'Pexels or Pixabay does not accept the key. Check it under Settings, Videos from a prompt.',
   'error.stock_limit':
     'Pexels or Pixabay gives no more videos for now. Try again in an hour, or choose another source.',
-  'error.voice_real_person':
-    'The app does not copy the voice of a real person. Describe how the voice sounds instead: age, accent, pace, and mood.',
-  'error.voice_description_unsuitable':
-    'The app does not make this voice. Describe one that is suitable for everyone.',
-  'error.voice_description_length':
-    'Describe the voice in one to three sentences, of 20 to 500 characters.',
-  'error.voice_places_full':
-    'Your plan at ElevenLabs has no place for another voice. Delete one you do not use, or take a larger plan there. The voices you heard stay here for 90 days.',
   'error.voice_no_key':
-    'This voice needs your own key. Add it under Settings, Videos from a prompt.',
+    'This voice needs your own key for Google Gemini. Add it under Settings, Videos from a prompt.',
   'error.voice_key_invalid':
     'The service of this voice does not accept the key, or the key may not read out text. Check it in Settings.',
   'error.voice_limit':
-    'Your credit or limit at the service of this voice is used up. Choose another voice, or try again later.',
-  'error.voice_not_in_plan':
-    'Your plan at the service of this voice does not include it. Choose another voice, or a larger plan at that service.',
+    'Google’s free limit is used up for now. Try again in a few minutes. If that does not help, it starts again around 9 in the morning Dutch time. Or choose another voice.',
   'error.voice_refused':
     'The service would not read out this text. Change the sentence, or choose another voice.',
   'error.voice_offline':
     'The service of this voice cannot be reached. Check your internet connection and try again.',
-  'error.costs_money':
-    'This voice costs money. Agree to the costs first.',
   'error.video_busy':
     'This video is being made. Wait until it is done.',
   'error.picture_failed':

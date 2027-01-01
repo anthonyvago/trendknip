@@ -7,7 +7,7 @@ import shutil
 import tempfile
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, NoReturn
 
 from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse
@@ -34,7 +34,6 @@ from ..create.pictures.registry import sources
 from ..create.shows import Shows
 from ..create.understand import language_of, understand
 from ..create.unsuitable import is_unsuitable
-from ..create.voices import describe
 from ..create.voices import registry as voices
 from ..create.voices.base import VoiceError
 from ..db import creation_store, store
@@ -128,7 +127,6 @@ class CreationOut(BaseModel):
     plan: Plan
     options: Options
     status: str
-    cost: Any
     job_id: str | None
     created_at: str
     videos: list[VideoOut]
@@ -142,7 +140,6 @@ def _out(creation: Creation, request: Request) -> CreationOut:
         plan=creation.plan,
         options=creation.options,
         status=creation.status,
-        cost=creation.cost,
         job_id=creation.job_id,
         created_at=creation.created_at,
         videos=[_video_out(creation, video, security) for video in creation.videos],
@@ -217,9 +214,7 @@ class PictureSourceOut(BaseModel):
     ready: bool
     error_code: str | None
     needs_key: bool
-    costs: bool
     online: bool
-    synthetic: bool
 
 
 class ChoicesOut(BaseModel):
@@ -350,7 +345,7 @@ async def understand_prompt(payload: PromptIn) -> UnderstoodOut:
             **plan.model_dump(),
             stories=stories.count_told(plan, payload.prompt),
             longest_s=longest,
-            voice_tone=describe.tone_for(plan, plots.kind_of(plan, payload.prompt)),
+            voice_tone=voices.tone_for(plan, plots.kind_of(plan, payload.prompt)),
             missing=[*facts.missing(plan.kind, plan.facts)] if plan.facts else [],
         )
 
@@ -386,6 +381,9 @@ def _start(payload: CreateIn) -> Creation:
         _check_writer(settings)
     options = payload.options or _defaults(settings, plan)
     if isinstance(options.voice, ComputerVoice):
+        if voices.is_gone(options.voice.id):
+            options.voice = ComputerVoice(speed=options.voice.speed)
+        check_notice(settings, options.voice.id)
         try:
             found = voices.find(options.voice.id, plan.language)
         except VoiceError as exc:
@@ -449,13 +447,24 @@ def _check_writer(settings: config.Settings) -> None:
     if writer.error_code:
         raise api_error(409, writer.error_code, "No AI can write.", provider=writer.provider)
     if writer.notice:
-        raise api_error(
-            409,
-            "ai_notice_required",
-            "The user has not been told that text goes to this service.",
-            provider=writer.provider,
-            server=writer.server,
-        )
+        _ask_notice(writer.provider, writer.server)
+
+
+def check_notice(settings: config.Settings, voice_id: str) -> None:
+    """A voice of a service gets the sentences of the story."""
+    service = voices.service_of(voice_id)
+    if service and needs_notice(settings, service.id):
+        _ask_notice(service.id, settings.receiver(service.id))
+
+
+def _ask_notice(provider: str, server: str | None) -> NoReturn:
+    raise api_error(
+        409,
+        "ai_notice_required",
+        "The user has not been told that text goes to this service.",
+        provider=provider,
+        server=server,
+    )
 
 
 def _defaults(settings: config.Settings, plan: Plan) -> Options:
@@ -463,7 +472,7 @@ def _defaults(settings: config.Settings, plan: Plan) -> Options:
     voice = getattr(chosen.voices, plan.language) or ""
     name = ""
     if not voice and not chosen.own_voice:
-        tone = describe.tone_for(plan, plots.kind_of(plan, plan.subject))
+        tone = voices.tone_for(plan, plots.kind_of(plan, plan.subject))
         if best := voices.natural(plan.language, tone, chosen.favourite_voices):
             voice, name = best.id, best.name[:80]
     return Options(
@@ -511,20 +520,6 @@ async def _change(
 @router.get("/api/create/{creation_id}")
 async def get_creation(creation_id: str, request: Request) -> CreationOut:
     return await _change(creation_id, request)
-
-
-class CostIn(BaseModel):
-    accepted: bool
-
-
-@router.post("/api/create/{creation_id}/cost")
-async def answer_cost(creation_id: str, payload: CostIn, request: Request) -> CreationOut:
-    def answer(creation: Creation) -> None:
-        if creation.status != "asks":
-            return
-        maker.answer_cost(creation, accepted=payload.accepted)
-
-    return await _change(creation_id, request, answer)
 
 
 @router.post("/api/create/{creation_id}/cancel")

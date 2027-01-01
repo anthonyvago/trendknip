@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import threading
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any, Literal
@@ -12,9 +11,8 @@ import robot_voice
 from media_files import run_ffmpeg
 
 from trendknip import config
-from trendknip.create.model import Cost, Picture
+from trendknip.create.model import Picture
 from trendknip.create.pictures.base import Fetch, PictureError, SourceState, Wish
-from trendknip.pipeline import ffmpeg
 from trendknip.providers.ollama_provider import OllamaProvider
 
 NAMES = ("Lina", "Tom", "Ada", "Finn", "Ruth", "Omar", "Ivy", "Hugo", "Nora", "Wes", "Zoe", "Bo")
@@ -89,22 +87,16 @@ class FakeWriter(OllamaProvider):
 class FakePictures:
     kind: Literal["image", "video", "both"] = "video"
 
-    def __init__(self, name: str = "drawn", *, costs: bool = False, synthetic: bool = False):
+    def __init__(self, name: str = "drawn"):
         self.id = name
-        self._state = SourceState(ready=True, costs=costs, synthetic=synthetic)
+        self._state = SourceState(ready=True)
         self.wishes: list[Wish] = []
         self.fails: PictureError | None = None
-        #: What a paid service would write on the bill.
         self.requests = 0
-        #: The second request waits for this.
-        self.wait: threading.Event | None = None
         self._found = 0
 
     def state(self) -> SourceState:
         return self._state
-
-    def estimate(self, wishes: Sequence[Wish]) -> Cost | None:
-        return Cost(currency="USD", amount=0.1 * len(wishes)) if self._state.costs else None
 
     def find(self, wish: Wish, used: Sequence[Picture]) -> Picture | None:
         self._found += 1
@@ -112,10 +104,6 @@ class FakePictures:
 
     def fetch(self, picture: Picture, wish: Wish, to: Fetch) -> Path:
         self.requests += 1
-        if self.wait and self.requests == 2:
-            self.wait.wait(20)
-            if to.cancelled():
-                raise ffmpeg.Cancelled("Cancelled.")
         if self.fails:
             raise self.fails
         self.wishes.append(wish)

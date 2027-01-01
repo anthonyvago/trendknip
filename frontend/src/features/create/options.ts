@@ -10,7 +10,7 @@ export const voicesOf = (choices: CreateChoices | undefined, language: CreateLan
   choices?.voices.filter((voice) => voice.language === language) ?? []
 
 /** A voice of this computer. Those of a service speak every language. */
-const isHere = (id: string) => !/^(?:elevenlabs|gemini):/.test(id)
+const isHere = (id: string) => !/^gemini:/.test(id)
 
 /** What the settings say, for a video in this language. */
 export function defaultOptions(
@@ -36,8 +36,6 @@ export function defaultOptions(
 
 /** Websites with real videos. Free, so a key is enough to use them. */
 const STOCK = ['pixabay', 'pexels']
-/** Nothing of these is drawn. */
-const ONLY_REAL = [...STOCK, 'ai_video']
 
 /** What a prompt without a word about it gets: what the settings put first. */
 export const styleOf = (plan: Plan, pictures: string[]): 'realistic' | 'drawn' =>
@@ -54,7 +52,7 @@ export function picturesFor(
   sources: CreateChoices['pictures'],
 ): string[] {
   const chosen = pictures.filter((id) => id !== DRAWN)
-  if (style === 'drawn') return [...chosen.filter((id) => !ONLY_REAL.includes(id)), DRAWN]
+  if (style === 'drawn') return [...chosen.filter((id) => !STOCK.includes(id)), DRAWN]
   if (style !== 'realistic') return pictures
   const ready = (ids: string[]) => ids.filter((id) => sources.find((s) => s.id === id)?.ready)
   const usable = ready(chosen)
@@ -83,7 +81,6 @@ const FIRST_SETTINGS: Settings['create'] = {
   voice_count: 10,
   favourite_voices: [],
   pictures: [DRAWN],
-  image_service: null,
   sound: 'soft',
 }
 export const createSettings = (settings: Settings | undefined) => settings?.create ?? FIRST_SETTINGS

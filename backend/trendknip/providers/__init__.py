@@ -1,8 +1,7 @@
 """LLM providers for highlight detection.
 
-Four adapters behind one interface. ``openai`` is the widest of them: because
-its base URL is configurable, it also serves OpenRouter, Groq, DeepSeek,
-Together, and any local OpenAI-compatible server.
+Two adapters behind one interface, both free: Ollama on a computer of the user, and the
+models of Google Gemini that have a free tier.
 """
 
 from __future__ import annotations
@@ -36,16 +35,8 @@ __all__ = [
 
 
 def _provider_class(name: str) -> type[LLMProvider]:
-    # Imported on first use: together the SDKs take seconds to load, and most
+    # Imported on first use: the SDK of Google takes seconds to load, and most
     # starts of the app do not need them.
-    if name == "anthropic":
-        from .anthropic_provider import AnthropicProvider
-
-        return AnthropicProvider
-    if name == "openai":
-        from .openai_provider import OpenAIProvider
-
-        return OpenAIProvider
     if name == "gemini":
         from .gemini_provider import GeminiProvider
 

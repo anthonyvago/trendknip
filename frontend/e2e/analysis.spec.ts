@@ -69,8 +69,8 @@ test('an analysis runs from video to clips, with and without AI', async ({ reque
   const quick = await finish(request, (await (await start(request, id)).json()) as Job)
   expect(quick).toMatchObject({ status: 'done', error_code: null, provider: 'quick' })
 
-  for (const provider of ['anthropic', 'openai', 'gemini', 'ollama']) {
-    await put(request, { active_provider: provider, providers: { [provider]: { model: 'm' } } })
+  for (const provider of ['gemini', 'ollama']) {
+    await put(request, { active_provider: provider, providers: { [provider]: { model: provider === 'gemini' ? 'gemini-3.8-flash' : 'm' } } })
     if (provider !== 'ollama') {
       const refused = await start(request, id)
       expect(refused.status()).toBe(409)
@@ -96,10 +96,10 @@ test.afterAll(async ({ request }) => {
     active_provider: 'quick',
     general: { ai_notice_accepted: [] },
     providers: Object.fromEntries(
-      ['anthropic', 'openai', 'gemini', 'ollama'].map((name) => [name, { model: '' }]),
+      ['gemini', 'ollama'].map((name) => [name, { model: '' }]),
     ),
   })
-  for (const name of ['anthropic', 'openai', 'gemini']) {
+  for (const name of ['gemini']) {
     await request.delete(`${backend}/api/settings/secrets/${name}`, { headers })
   }
   await request.delete(`${backend}/api/models/small`, { headers })

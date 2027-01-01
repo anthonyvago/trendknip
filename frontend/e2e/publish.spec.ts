@@ -751,12 +751,10 @@ test('leads from a draft to Postiz, and never shows it as planned', async ({ pag
   await open(page, 'publish-bench', 'Mijn bedrijf')
   await page.getByRole('button', { name: 'Concept klaarzetten' }).click()
   await expect(status(page, 'Mijn bedrijf')).toHaveText('Concept')
-  await page.context().route('https://platform.postiz.com/**', (route) =>
-    route.fulfill({ body: 'ok' }),
-  )
+  await page.context().route('**/launches', (route) => route.fulfill({ body: 'ok' }))
   const opened = page.waitForEvent('popup')
   await page.getByRole('button', { name: 'Postiz openen' }).click()
-  await expect(await opened).toHaveURL('https://platform.postiz.com/launches')
+  await expect(await opened).toHaveURL(/^http:\/\/127\.0\.0\.1:\d+\/launches$/)
 
   await showInCalendar(page)
   await expect(calendarDay(page)).toContainText('Concept')

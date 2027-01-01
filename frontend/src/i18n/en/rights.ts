@@ -46,8 +46,6 @@ const rights: Record<keyof typeof nl, string> = {
   'rights.method.network':
     'The text of the video goes to {service} and stays within your own network.',
   'rights.method.sends': 'The text of the video goes to {service}. Picture and sound do not.',
-  'rights.method.cost':
-    'This costs money: {service} charges it to your own account. A longer video costs more.',
   'rights.method.change': 'Choose another way',
   'rights.ai.fix': 'Fix this',
   'rights.ai.without': 'This time without AI',

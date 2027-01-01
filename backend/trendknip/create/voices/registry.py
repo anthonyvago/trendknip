@@ -6,10 +6,9 @@ import logging
 from collections.abc import Collection, Sequence
 from dataclasses import replace
 
-from ...db import made_voice_store
-from ..model import Language
+from ... import config
+from ..model import Language, Plan
 from .base import ServiceState, Voice, VoiceEngine, VoiceError, VoiceService, Wanted
-from .elevenlabs import ElevenLabs
 from .gemini import Gemini
 from .system import SystemVoices
 
@@ -17,8 +16,8 @@ log = logging.getLogger(__name__)
 
 #: On this computer, and free. The app only takes one of these by itself.
 ENGINES: list[VoiceEngine] = [SystemVoices()]
-#: The most human ones first. The user chooses these, and pays.
-SERVICES: list[VoiceService] = [ElevenLabs(), Gemini()]
+#: They sound human, need a free key, and get the text.
+SERVICES: list[VoiceService] = [Gemini()]
 
 
 def voices(language: Language | None = None) -> list[Voice]:
@@ -28,6 +27,11 @@ def voices(language: Language | None = None) -> list[Voice]:
         for voice in engine.voices()
         if language in (None, voice.language)
     ]
+
+
+def is_gone(voice_id: str) -> bool:
+    """A video that has this voice keeps it, and no new sentence can be said with it."""
+    return config.OLD_VOICE.match(voice_id) is not None
 
 
 def service_of(voice_id: str) -> VoiceService | None:
@@ -66,7 +70,6 @@ def search(wanted: Wanted) -> tuple[list[Voice], dict[str, ServiceState]]:
                 log.warning("No list of voices from %s (%s).", service.id, exc.code)
                 state = replace(state, ready=False, error_code=exc.code)
         states[service.id] = state
-    found = _made(wanted, states) + found
     here = [
         voice
         for voice in voices(wanted.language)
@@ -78,20 +81,6 @@ def search(wanted: Wanted) -> tuple[list[Voice], dict[str, ServiceState]]:
     if not states["system"].ready:
         states["system"] = ServiceState(False, "voice_none")
     return found + here, states
-
-
-def _made(wanted: Wanted, states: dict[str, ServiceState]) -> list[Voice]:
-    """Those that the user described, when their service can be used."""
-    if wanted.gender or wanted.age:
-        return []  # nobody knows these of a description
-    return [
-        Voice(made.voice_id, made.name, wanted.language, description=made.description, is_made=True)
-        for made in made_voice_store.list_all()
-        if made.language == wanted.language
-        and wanted.search.lower() in f"{made.name} {made.description}".lower()
-        and (state := states.get(made.voice_id.partition(":")[0])) is not None
-        and state.ready
-    ]
 
 
 #: Words of the makers that fit a tone.
@@ -115,12 +104,9 @@ def varied(
     fitting = set(f"{_TONES.get(tone, '')} {_ALWAYS}".split())
     ranks = {voice.id: rank for rank, voice in enumerate(found)}
 
-    def is_first(voice: Voice) -> bool:
-        return voice.is_made or voice.id in favourites
-
     left = sorted(found, key=lambda voice: voice.id not in favourites)
-    chosen = [voice for voice in left if is_first(voice)][:count]
-    left = [voice for voice in left if not is_first(voice)]
+    chosen = [voice for voice in left if voice.id in favourites][:count]
+    left = [voice for voice in left if voice.id not in favourites]
     seen: dict[tuple[str, str], int] = {}
 
     def note(voice: Voice) -> None:
@@ -145,9 +131,16 @@ def varied(
     return chosen
 
 
+def tone_for(plan: Plan, kind: str) -> str:
+    """What the list of voices is sorted for. ``kind`` is that of the plot."""
+    if plan.kind != "story":
+        return "warm"
+    return plan.tone or ("factual" if kind in ("tips", "facts", "history") else "")
+
+
 def natural(language: Language, tone: str, favourites: Collection[str]) -> Voice | None:
     """The voice that the app proposes when the user chose none: one of a service, when there
-    is one. It costs money, so the app asks before it speaks."""
+    is one. The user first hears which text goes where."""
     if not any(service.state().ready for service in SERVICES):
         return None
     found, _ = search(Wanted(language))

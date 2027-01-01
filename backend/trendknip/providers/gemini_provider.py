@@ -1,4 +1,4 @@
-"""Google Gemini provider."""
+"""Google Gemini provider. Only the models with a free tier, see ``config``."""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ import httpx2
 from google import genai
 from google.genai import errors, types
 
+from ..config import FREE_GEMINI_MODELS
 from .base import ANSWER_SCHEMA, BadAnswer, LLMProvider, ModelChoice, ProviderError, is_redirect
 
 #: The SDK counts in milliseconds and has no limit of its own.
@@ -47,6 +48,11 @@ class GeminiProvider(LLMProvider):
             async with client.aio as calls:
                 yield calls
 
+    def check_ready(self) -> None:
+        super().check_ready()
+        if self.model not in FREE_GEMINI_MODELS:
+            raise ProviderError("ai_model_missing", "This model is not free.")
+
     async def _complete(
         self,
         system: str,
@@ -82,12 +88,15 @@ class GeminiProvider(LLMProvider):
     async def _list_models(self) -> list[ModelChoice]:
         try:
             async with self._client(LIST_TIMEOUT_MS) as client:
-                return [
+                found = [
                     ModelChoice(name, model.display_name or name)
                     async for model in await client.models.list()
                     if (name := (model.name or "").removeprefix("models/"))
                     and "generateContent" in (model.supported_actions or [])
+                    # The others could lead to a bill.
+                    and name in FREE_GEMINI_MODELS
                 ]
+                return sorted(found, key=lambda model: FREE_GEMINI_MODELS.index(model.id))
         except (errors.APIError, *_NETWORK_ERRORS) as exc:
             raise _translate(exc) from exc
 

@@ -32,7 +32,7 @@ from trendknip.jobs.events import Event, EventBroker
 from trendknip.pipeline import captions, ffmpeg, framing, prepare, transcribe
 from trendknip.pipeline.transcript import Transcript
 from trendknip.providers import ClipCandidate
-from trendknip.providers.anthropic_provider import AnthropicProvider
+from trendknip.providers.gemini_provider import GeminiProvider
 from trendknip.providers.ollama_provider import OllamaProvider
 
 SECRET_WORDS = "geheime woorden"
@@ -107,19 +107,22 @@ def waits_for_speech(client: TestClient, job_id: str) -> None:
     raise AssertionError(job)
 
 
+FREE = config.FREE_GEMINI_MODELS[0]
+
+
 def finish(client: TestClient, source: Source) -> dict[str, Any]:
     return wait_for(client, start(client, source), "done", "failed", "cancelled")
 
 
-def use_anthropic(client: TestClient, *, model: str, key: str | None, accepted: bool) -> None:
+def use_gemini(client: TestClient, *, model: str, key: str | None, accepted: bool) -> None:
     if key:
-        client.put("/api/settings/secrets/anthropic", json={"value": key})
+        client.put("/api/settings/secrets/gemini", json={"value": key})
     client.put(
         "/api/settings",
         json={
-            "active_provider": "anthropic",
-            "providers": {"anthropic": {"model": model}},
-            "general": {"ai_notice_accepted": ["anthropic"] if accepted else []},
+            "active_provider": "gemini",
+            "providers": {"gemini": {"model": model}},
+            "general": {"ai_notice_accepted": ["gemini"] if accepted else []},
         },
     )
 
@@ -240,11 +243,11 @@ class TestFailures:
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         def remove_key(*_: Any, **__: Any) -> Transcript:
-            client.delete("/api/settings/secrets/anthropic")
+            client.delete("/api/settings/secrets/gemini")
             return spoken()
 
         monkeypatch.setattr(transcribe, "transcribe", remove_key)
-        use_anthropic(client, model="m", key="sk-test", accepted=True)
+        use_gemini(client, model=FREE, key="sk-test", accepted=True)
         assert finish(client, add_source(tmp_path))["error_code"] == "ai_no_key"
 
     def test_an_unreachable_provider_is_not_called_no_clips(
@@ -274,7 +277,7 @@ class TestBeforeTheStart:
         assert store.list_jobs() == []
         return response.json()["detail"]
 
-    @pytest.mark.parametrize("provider", ["anthropic", "openai", "gemini"])
+    @pytest.mark.parametrize("provider", ["gemini"])
     def test_a_cloud_service_needs_the_notice(
         self, idle_client: TestClient, tmp_path: Path, provider: str
     ) -> None:
@@ -283,16 +286,6 @@ class TestBeforeTheStart:
         assert (detail["code"], detail["provider"]) == ("ai_notice_required", provider)
         assert detail["server"] == addresses.origin(config.DEFAULT_ADDRESSES[provider])
 
-    def test_the_notice_counts_for_one_service(
-        self, idle_client: TestClient, tmp_path: Path, fake_keyring
-    ) -> None:
-        use_anthropic(idle_client, model="m", key="k", accepted=True)
-        start(idle_client, add_source(tmp_path))
-        idle_client.put("/api/settings", json={"active_provider": "gemini"})
-        response = idle_client.post("/api/jobs", json={"source_id": add_source(tmp_path).id})
-        assert response.json()["detail"]["code"] == "ai_notice_required"
-
-    @pytest.mark.parametrize("provider", ["ollama", "openai"])
     @pytest.mark.parametrize(
         ("address", "here"),
         [
@@ -311,26 +304,24 @@ class TestBeforeTheStart:
         self,
         idle_client: TestClient,
         tmp_path: Path,
-        fake_keyring,
-        provider: str,
         address: str,
         here: bool,
     ) -> None:
-        idle_client.put("/api/settings/secrets/openai", json={"value": "k"})
-        chosen = {provider: {"model": "m", "base_url": address}}
+        provider = "ollama"
+        chosen = {provider: {"model": FREE, "base_url": address}}
         idle_client.put("/api/settings", json={"active_provider": provider, "providers": chosen})
         response = idle_client.post("/api/jobs", json={"source_id": add_source(tmp_path).id})
         assert response.status_code == (201 if here else 409), response.text
 
-    @pytest.mark.parametrize("name", ["openai", "ollama"])
+    @pytest.mark.parametrize("name", ["gemini", "ollama"])
     def test_the_notice_counts_for_one_server(
         self, idle_client: TestClient, tmp_path: Path, fake_keyring, name: str
     ) -> None:
         def use(address: str) -> dict[str, Any]:
-            chosen = {name: {"model": "m", "base_url": address}}
+            chosen = {name: {"model": FREE, "base_url": address}}
             change = {"active_provider": name, "providers": chosen}
             idle_client.put("/api/settings", json=change)
-            idle_client.put("/api/settings/secrets/openai", json={"value": "k"})
+            idle_client.put("/api/settings/secrets/gemini", json={"value": "k"})
             settings: dict[str, Any] = idle_client.get("/api/settings").json()
             return settings["ai_receivers"][name]
 
@@ -355,18 +346,18 @@ class TestBeforeTheStart:
         self, idle_client: TestClient, tmp_path: Path, fake_keyring
     ) -> None:
         old = config.load().model_dump(mode="json")
-        old["general"]["ai_notice_accepted"] = ["openai"]
-        old["providers"]["openai"] = {"model": "m", "base_url": "https://ai.example/v1"}
-        old["active_provider"] = "openai"
+        old["general"]["ai_notice_accepted"] = ["gemini"]
+        old["providers"]["gemini"] = {"model": FREE, "base_url": "https://ai.example/v1"}
+        old["active_provider"] = "gemini"
         paths.config_path().write_text(json.dumps(old))
 
         def receiver() -> dict[str, Any]:
             settings: dict[str, Any] = idle_client.get("/api/settings").json()
-            return settings["ai_receivers"]["openai"]
+            return settings["ai_receivers"]["gemini"]
 
         assert receiver() == {"server": "https://ai.example", "needs_notice": False}
         for address in ("https://other.example/v1", None):
-            chosen = {"openai": {"base_url": address}}
+            chosen = {"gemini": {"base_url": address}}
             idle_client.put("/api/settings", json={"providers": chosen})
             assert receiver()["needs_notice"] is True
 
@@ -376,7 +367,7 @@ class TestBeforeTheStart:
     def test_missing_ai_settings(
         self, idle_client: TestClient, tmp_path: Path, fake_keyring, key: str | None, code: str
     ) -> None:
-        use_anthropic(idle_client, model="", key=key, accepted=True)
+        use_gemini(idle_client, model="", key=key, accepted=True)
         assert self.refusal(idle_client, tmp_path)["code"] == code
 
     def test_an_ollama_model_in_the_cloud(self, idle_client: TestClient, tmp_path: Path) -> None:
@@ -389,15 +380,15 @@ class TestBeforeTheStart:
     ) -> None:
         job_id = start(idle_client, add_source(tmp_path))
         store.update_job(job_id, status="failed", error_code="internal")
-        use_anthropic(idle_client, model="m", key="k", accepted=False)
+        use_gemini(idle_client, model=FREE, key="k", accepted=False)
         response = idle_client.post(f"/api/jobs/{job_id}/retry")
         assert response.status_code == 409
         assert response.json()["detail"]["code"] == "ai_notice_required"
         assert idle_client.get(f"/api/jobs/{job_id}").json()["status"] == "failed"
 
-        use_anthropic(idle_client, model="m", key="k", accepted=True)
+        use_gemini(idle_client, model=FREE, key="k", accepted=True)
         retried = idle_client.post(f"/api/jobs/{job_id}/retry").json()
-        assert (retried["status"], retried["provider"]) == ("queued", "anthropic")
+        assert (retried["status"], retried["provider"]) == ("queued", "gemini")
 
 
 class TestAnotherAnalysis:
@@ -666,7 +657,7 @@ class TestCancel:
         monkeypatch.setattr(OllamaProvider, "_complete", think)
         client.put(
             "/api/settings",
-            json={"active_provider": "ollama", "providers": {"ollama": {"model": "m"}}},
+            json={"active_provider": "ollama", "providers": {"ollama": {"model": FREE}}},
         )
         job_id = start(client, add_source(tmp_path))
         while not asked:
@@ -717,7 +708,7 @@ class TestCancel:
         monkeypatch.setattr(transcribe, "transcribe", lambda *_, **__: Transcript(words=long))
         client.put(
             "/api/settings",
-            json={"active_provider": "ollama", "providers": {"ollama": {"model": "m"}}},
+            json={"active_provider": "ollama", "providers": {"ollama": {"model": FREE}}},
         )
         job_id = start(client, add_source(tmp_path, duration_s=750.0))
         while len(asked) < 2:
@@ -890,12 +881,12 @@ class TestRoutes:
 def test_the_key_never_reaches_the_job(
     client: TestClient, tmp_path: Path, fake_keyring, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    async def fail(self: AnthropicProvider, system: str, user: str) -> str:
+    async def fail(self: GeminiProvider, system: str, user: str) -> str:
         assert self.api_key == "sk-secret-value"
         raise RuntimeError(self.api_key)
 
-    monkeypatch.setattr(AnthropicProvider, "_complete", fail)
-    use_anthropic(client, model="m", key="sk-secret-value", accepted=True)
+    monkeypatch.setattr(GeminiProvider, "_complete", fail)
+    use_gemini(client, model=FREE, key="sk-secret-value", accepted=True)
     job = finish(client, add_source(tmp_path))
     assert job["error_code"] == "ai_bad_answer"
     assert "sk-secret-value" not in json.dumps(job)
@@ -905,8 +896,8 @@ def test_the_key_never_reaches_the_job(
 
 def test_one_analysis_can_do_without_the_ai(idle_client: TestClient, tmp_path: Path) -> None:
     """The chosen AI has no key, no model, and no agreement, and stays chosen."""
-    idle_client.put("/api/settings", json={"active_provider": "anthropic"})
+    idle_client.put("/api/settings", json={"active_provider": "gemini"})
     body = {"source_id": add_source(tmp_path).id, "without_ai": True}
     response = idle_client.post("/api/jobs", json=body)
     assert (response.status_code, response.json()["provider"]) == (201, "quick")
-    assert idle_client.get("/api/settings").json()["active_provider"] == "anthropic"
+    assert idle_client.get("/api/settings").json()["active_provider"] == "gemini"

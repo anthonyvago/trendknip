@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Literal, Protocol
 
 from ..look import Character, Look
-from ..model import Cost, Picture
+from ..model import Picture
 from ..shows import Shows
 
 
@@ -36,11 +36,8 @@ class SourceState:
     ready: bool
     error_code: str | None = None
     needs_key: bool = False
-    costs: bool = False
     #: Whether something of the story leaves the computer.
     online: bool = False
-    #: Whether an AI makes the pictures, so they can look real and are not.
-    synthetic: bool = False
 
 
 @dataclass(frozen=True)
@@ -92,15 +89,8 @@ class PictureSource(Protocol):
 
     def state(self) -> SourceState: ...
 
-    def estimate(self, wishes: Sequence[Wish]) -> Cost | None:
-        """What these pictures cost at most. None when it is free."""
-        ...
-
     def find(self, wish: Wish, used: Sequence[Picture]) -> Picture | None:
-        """Choose something that fits, and not one of ``used``. None when there is nothing.
-
-        Costs no money: what does, happens in :meth:`fetch`.
-        """
+        """Choose something that fits, and not one of ``used``. None when there is nothing."""
         ...
 
     def fetch(self, picture: Picture, wish: Wish, to: Fetch) -> Path:

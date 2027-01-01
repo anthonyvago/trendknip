@@ -37,10 +37,6 @@ class Voice:
     accent: str = ""
     #: English words such as warm, calm, and lively.
     styles: tuple[str, ...] = ()
-    #: Where a free sample is. Only for the app, which fetches it when the user listens.
-    sample: str = ""
-    #: From a description of the user.
-    is_made: bool = False
 
 
 class VoiceEngine(Protocol):
@@ -71,22 +67,18 @@ class ServiceState:
     ready: bool
     #: Why it is not ready, or what went wrong with the list.
     error_code: str | None = None
-    #: What the key of the user is for. Empty when that is not known.
-    plan: Literal["free", "paid", ""] = ""
 
 
 class VoiceService(Protocol):
-    """A company that reads out a text, with the key of the user. This costs money, so nothing
-    but ``maker`` and the sample that the user pays for may call ``say``."""
+    """A company that reads out a text, with a key of the user that is free. What it may have
+    is the text that the user was told about."""
 
     id: str
-    #: US dollars for 1000 characters, about.
-    price_per_1000: float
 
     def state(self) -> ServiceState: ...
 
     def find(self, wanted: Wanted) -> list[Voice]:
-        """The ready-made voices for this, the best known first. Costs nothing."""
+        """The ready-made voices for this, the best known first."""
         ...
 
     def say(self, text: str, voice: Voice, target: Path, cancelled: Callable[[], bool]) -> None: ...

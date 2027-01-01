@@ -1,6 +1,8 @@
-"""The ready-made voices of Google Gemini, with the key of the user.
+"""The ready-made voices of Google Gemini, with the free key of the user.
 
-https://aistudio.google.com/docs/speech-generation, read on 31 December 2026.
+https://aistudio.google.com/docs/speech-generation. That the model below has a free tier is at
+https://aistudio.google.com/docs/pricing, both read on 1 January 2027. Never use another model
+here without looking that up.
 """
 
 from __future__ import annotations
@@ -31,9 +33,6 @@ Pulcherrima f forward|Rasalgethi m informative|Alnilam m firm|Schedar m even
 
 class Gemini:
     id = "gemini"
-    #: 18 dollars for a million pieces of sound from 1 January 2027, 25 pieces a second, and
-    #: about 15 characters a second.
-    price_per_1000 = 0.03
 
     def state(self) -> ServiceState:
         try:

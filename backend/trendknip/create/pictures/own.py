@@ -12,7 +12,7 @@ from ...db import footage_store
 from ...db.footage_store import Footage
 from ...importers.base import ImportFailed
 from .. import footage as library
-from ..model import Cost, Picture
+from ..model import Picture
 from .base import Fetch, PictureError, SourceState, Wish
 
 #: The start and end of a recording are often a menu or a loading screen.
@@ -32,9 +32,6 @@ class OwnFootage:
         if any(Path(f.path).is_file() for f in footage_store.list_all()):
             return SourceState(ready=True)
         return SourceState(ready=False, error_code="footage_missing")
-
-    def estimate(self, wishes: Sequence[Wish]) -> Cost | None:
-        return None
 
     def find(self, wish: Wish, used: Sequence[Picture]) -> Picture | None:
         """A part that is in none of ``used``, and if possible in no earlier video either.

@@ -261,7 +261,7 @@ class LLMProvider(ABC):
 
     @abstractmethod
     async def _list_models(self) -> list[ModelChoice]:
-        """Ask the provider which models it offers. Must not cost tokens."""
+        """Ask the provider which models it offers. Must not use up the free limit."""
 
     # -- shared behaviour --------------------------------------------------
 
@@ -289,7 +289,7 @@ class LLMProvider(ABC):
 
     def request_ids(self, window: TranscriptWindow, config: DetectionConfig) -> list[str]:
         """The same for the same question to the same model: first of this version, and
-        then of older ones, whose answers were paid for and can still be used."""
+        then of older ones, whose answers can still be used."""
         return [
             self._request_id(load_prompt(version), self._question(window, config, version))
             for version in (self.prompt_version, *self.old_prompt_versions)

@@ -262,7 +262,6 @@ export function PromptForm({
           pictures={pictures}
           voices={voices}
           ownStories={stories !== null}
-          about={{ prompt: asked }}
           onPlan={(part, value) =>
             change((current) => ({
               plan: { ...current.plan, [part]: { value, instead: read[part] } },

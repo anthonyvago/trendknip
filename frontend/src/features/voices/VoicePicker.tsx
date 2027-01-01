@@ -2,23 +2,21 @@ import { useEffect, useMemo, useState } from 'react'
 
 import { mediaUrl } from '../../api/client'
 import type { CreateLanguage } from '../../api/create'
-import { useMakeSample, useVoices, type Voice, type VoiceFor } from '../../api/voices'
+import { useVoices, type Voice } from '../../api/voices'
 import { Button, ErrorNote, TextInput } from '../../components/ui'
 import { hasMessage, useI18n } from '../../i18n'
 import { Icon } from '../editor/icons'
-import { DescribeVoice } from './DescribeVoice'
-import { MadeVoices } from './MadeVoices'
+import { AiNotice, noticeFor } from '../settings/AiNotice'
 import { playVoice, stopVoice, usePlaying } from './player'
 import { useVoiceSettings } from './settings'
 import { VoiceCount } from './VoiceCount'
 import { VoiceKeys } from './VoiceKeys'
 
 const NONE: Voice[] = []
-const NO_PROMPT: VoiceFor = {}
 const PAUSE_MS = 250
 
 function useVoiceText() {
-  const { t, language } = useI18n()
+  const { t } = useI18n()
   const word = (kind: 'style' | 'accent', text: string) => {
     const key = `voices.${kind}.${text.toLowerCase()}`
     return hasMessage(key) ? t(key) : text
@@ -37,8 +35,6 @@ function useVoiceText() {
         .join(', ')
       return text ? text.charAt(0).toUpperCase() + text.slice(1) : description
     },
-    money: (amount: number) =>
-      amount.toLocaleString(language, { style: 'currency', currency: 'USD' }),
   }
 }
 
@@ -77,20 +73,16 @@ export function VoicePicker({
   value,
   onChange,
   ownSentence,
-  about = NO_PROMPT,
 }: {
   language: CreateLanguage
   value: string | null
   onChange: (voice: Voice) => void
-  /** Makes the first sentence of the user's own story, for a voice that is free. */
+  /** Makes the first sentence of the user's own story. */
   ownSentence?: (voice: Voice) => Promise<string>
-  /** What the voice is for, so the description that is proposed fits. */
-  about?: VoiceFor
 }) {
   const { t } = useI18n()
   const text = useVoiceText()
   const playing = usePlaying()
-  const makeSample = useMakeSample()
   const { count, favourites, toggleFavourite } = useVoiceSettings()
   const [typed, setTyped] = useState('')
   const [search, setSearch] = useState('')
@@ -120,24 +112,14 @@ export function VoicePicker({
     if (playing === key) return stopVoice()
     playVoice(key, find).catch(setProblem)
   }
-  const canHear = ({ sample_url, sample_cost }: Voice) => sample_url !== null || sample_cost !== null
   const hear = (voice: Voice) =>
-    toggle(voice.id, () =>
-      voice.sample_url ? mediaUrl(voice.sample_url) : makeSample(voice),
-    )
+    toggle(voice.id, () => mediaUrl(voice.sample_url))
+  const notice = noticeFor(problem)
   const styles = [...new Set(voices.flatMap((voice) => voice.styles))].sort()
   const sources = [...new Map(voices.map((voice) => [voice.source, voice])).values()]
 
   return (
     <div className="grid grid-cols-1 gap-3">
-      <details className="rounded-tk border border-line bg-surface px-3 py-2">
-        <summary className="cursor-pointer rounded-tk text-sm font-medium">
-          {t('voices.describe')}
-        </summary>
-        <div className="pt-3">
-          <DescribeVoice language={language} about={about} onChosen={onChange} />
-        </div>
-      </details>
       {data && !human.length && (
         <div className="grid grid-cols-1 gap-3 rounded-tk border border-accent p-3 text-sm">
           <p>{t(voices.length || search ? 'voices.only_system' : 'voices.none')}</p>
@@ -175,17 +157,24 @@ export function VoicePicker({
           onChange={setSource}
         />
       </div>
-      <ErrorNote error={problem ?? error}>
+      {notice && (
+        <AiNotice
+          provider={notice}
+          about="prompt"
+          onAccepted={() => setProblem(null)}
+          onCancel={() => setProblem(null)}
+        />
+      )}
+      <ErrorNote error={notice ? error : (problem ?? error)}>
         {error !== null && (
           <Button onClick={() => void refetch()}>{t('create.writer.again')}</Button>
         )}
       </ErrorNote>
       <ul aria-label={t('voices')} className="grid max-h-80 gap-1 overflow-y-auto pr-1">
         {shown.map((voice) => {
-          const { id, name, paid, sample_url, sample_cost } = voice
+          const { id, name } = voice
           const favourite = favourites.includes(id)
           const own = `own-${id}`
-          const cost = !sample_url && sample_cost !== null ? text.money(sample_cost) : null
           return (
             <li
               key={id}
@@ -195,19 +184,15 @@ export function VoicePicker({
             >
               <Button
                 variant="quiet"
-                className={`h-9 shrink-0 ${cost ? 'px-2 text-xs' : 'w-9 p-0!'}`}
-                disabled={!canHear(voice)}
+                className="size-9 shrink-0 p-0!"
                 aria-label={
                   playing === id
                     ? t('create.listen.stop', { name })
-                    : cost
-                      ? t('voices.listen_cost', { name, cost })
-                      : t('create.listen.name', { name })
+                    : t('create.listen.name', { name })
                 }
                 onClick={() => hear(voice)}
               >
                 <Icon name={playing === id ? 'pause' : 'play'} />
-                {cost && playing !== id && cost}
               </Button>
               <label className="flex min-w-32 flex-1 cursor-pointer items-center gap-2.5 py-1">
                 <input
@@ -216,8 +201,8 @@ export function VoicePicker({
                   checked={id === value}
                   onChange={() => onChange(voice)}
                   onKeyDown={(event) => {
-                    // The arrows choose; the space bar lets the chosen one speak, when that is free.
-                    if (event.key !== ' ' || id !== value || !sample_url) return
+                    // The arrows choose; the space bar lets the chosen one speak.
+                    if (event.key !== ' ' || id !== value) return
                     event.preventDefault()
                     hear(voice)
                   }}
@@ -228,7 +213,7 @@ export function VoicePicker({
                   <span className="truncate text-xs text-muted">{text.describe(voice)}</span>
                 </span>
               </label>
-              {ownSentence && !paid && (
+              {ownSentence && (
                 <Button
                   variant="quiet"
                   className="shrink-0 px-2 text-xs"
@@ -239,8 +224,7 @@ export function VoicePicker({
                 </Button>
               )}
               <span className="shrink-0 text-xs text-muted">
-                {voice.made && `${t('voices.made.one')} · `}
-                {text.source(voice)} · {t(paid ? 'voices.paid' : 'voices.free')}
+                {text.source(voice)}
               </span>
               <Button
                 variant="quiet"
@@ -260,16 +244,12 @@ export function VoicePicker({
           {t('voices.nothing')}
         </p>
       )}
-      {human.some(({ id, plan }) => id === 'elevenlabs' && plan === 'free') && (
-        <p className="text-xs text-muted">{t('voices.elevenlabs.free_plan')}</p>
-      )}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <VoiceCount />
         <p className="text-xs text-muted">
           {t('voices.shown', { count: shown.length, total: data?.total ?? 0 })}
         </p>
       </div>
-      <MadeVoices />
       {human.length > 0 && (
         <details>
           <summary className="w-fit cursor-pointer rounded-tk text-sm font-medium text-muted hover:text-text">

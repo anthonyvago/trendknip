@@ -28,7 +28,7 @@
 !macroend
 
 ; The template only deletes the data of the window. The names of the keys come from
-; SECRET_NAMES in backend/trendknip/config.py; keyring stores the newest one as
+; SECRET_NAMES and OLD_SECRET_NAMES in backend/trendknip/config.py; keyring stores the newest one as
 ; "TrendKnip" and the others as "name@TrendKnip". 1 is CRED_TYPE_GENERIC.
 !macro TRENDKNIP_DELETE_KEY TARGET
   System::Call 'advapi32::CredDeleteW(w "${TARGET}", i 1, i 0)'

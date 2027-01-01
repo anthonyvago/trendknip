@@ -13,15 +13,13 @@ const receiver = (server: string, needs_notice: boolean) => ({ server, needs_not
 /** `told`: the services that need no notice any more. */
 const settings = (told: string[] = [], address: string | null = null) =>
   ({
-    general: { ai_notice_accepted: ['https://api.anthropic.com'] },
+    general: { ai_notice_accepted: ['https://elders.example'] },
     providers: {
-      anthropic: { model: 'a', base_url: null },
-      openai: { model: 'a', base_url: address },
+      ollama: { model: 'a', base_url: address },
       gemini: { model: 'a', base_url: null },
     },
     ai_receivers: {
-      anthropic: receiver('https://api.anthropic.com', !told.includes('anthropic')),
-      openai: receiver(address ?? 'https://api.openai.com', !told.includes('openai')),
+      ollama: receiver(address ?? 'http://localhost:11434', !told.includes('ollama')),
       gemini: receiver('https://gemini.example', !told.includes('gemini')),
     },
   }) as unknown as Settings
@@ -29,8 +27,8 @@ const settings = (told: string[] = [], address: string | null = null) =>
 describe('needsNotice', () => {
   it('follows the backend, and never asks without AI', () => {
     expect(needsNotice(settings(), 'quick')).toBe(false)
-    expect(needsNotice(settings(['openai']), 'openai')).toBe(false)
-    expect(needsNotice(settings(['openai']), 'anthropic')).toBe(true)
+    expect(needsNotice(settings(['ollama']), 'ollama')).toBe(false)
+    expect(needsNotice(settings(['ollama']), 'gemini')).toBe(true)
   })
 
   it('recognises the answer of the backend', () => {
@@ -44,16 +42,16 @@ describe('needsNotice', () => {
 describe('findProblem', () => {
   const provider = (detail_code: string, ids: string[] = []) =>
     ({ detail_code, models: ids.map((id) => ({ id, name: id })) }) as never
-  const known = settings(['anthropic'])
+  const known = settings(['gemini'])
 
   it('says what keeps the chosen AI from working', () => {
-    expect(findProblem(settings(), 'anthropic', 'a', provider('ok', ['a']))).toBe('notice')
-    expect(findProblem(known, 'anthropic', 'a', provider('bad_key'))).toBe('bad_key')
-    expect(findProblem(known, 'anthropic', '', provider('ok', ['a']))).toBe('no_model')
-    expect(findProblem(known, 'anthropic', 'gone', provider('ok', ['a']))).toBe('model_gone')
-    expect(findProblem(known, 'anthropic', 'a', provider('ok', ['a']))).toBeNull()
+    expect(findProblem(settings(), 'gemini', 'a', provider('ok', ['a']))).toBe('notice')
+    expect(findProblem(known, 'gemini', 'a', provider('bad_key'))).toBe('bad_key')
+    expect(findProblem(known, 'gemini', '', provider('ok', ['a']))).toBe('no_model')
+    expect(findProblem(known, 'gemini', 'gone', provider('ok', ['a']))).toBe('model_gone')
+    expect(findProblem(known, 'gemini', 'a', provider('ok', ['a']))).toBeNull()
     // The list is still on its way.
-    expect(findProblem(known, 'anthropic', 'a', undefined)).toBeNull()
+    expect(findProblem(known, 'gemini', 'a', undefined)).toBeNull()
   })
 })
 
@@ -96,19 +94,18 @@ describe('AiNotice', () => {
     await waitFor(() => expect(onAccepted).toHaveBeenCalledOnce())
     const put = fetchMock.mock.calls.find(([, options]) => options.method === 'PUT')
     expect(JSON.parse(String(put?.[1].body))).toEqual({
-      general: { ai_notice_accepted: ['https://api.anthropic.com', 'https://gemini.example'] },
+      general: { ai_notice_accepted: ['https://elders.example', 'https://gemini.example'] },
     })
   })
 
   it.each<[AiService, string | null, string, boolean]>([
     ['gemini', null, 'naar Google (gemini.example).', true],
-    ['openai', null, 'naar OpenAI (api.openai.com).', true],
-    ['openai', 'https://openrouter.example', 'naar openrouter.example.', true],
-    ['openai', 'http://nas.local:1234', 'naar nas.local:1234.', false],
-  ])('names who receives the text: %s at %s', (provider, address, named, paid) => {
+    ['ollama', 'https://ollama.example', 'naar ollama.example.', false],
+    ['ollama', 'http://nas.local:1234', 'naar nas.local:1234.', false],
+  ])('names who receives the text: %s at %s', (provider, address, named, google) => {
     show(vi.fn(), () => Response.json({}), { provider, address })
     expect(screen.getByText(new RegExp(named.replace(/[.()]/g, '\\$&')))).toBeTruthy()
-    expect(screen.queryByText(/rekent kosten/) !== null).toBe(paid)
+    expect(screen.queryByText(/^Google heeft een eigen privacybeleid/) !== null).toBe(google)
   })
 
   it('does not go on when storing fails', async () => {

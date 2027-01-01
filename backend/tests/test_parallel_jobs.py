@@ -21,7 +21,7 @@ from fastapi.testclient import TestClient
 from helpers import add_feed_video, enable_youtube_import, make_client
 from spoken import strong_words
 
-from trendknip import activity, links, models, paths, rights
+from trendknip import activity, config, links, models, paths, rights
 from trendknip.addresses import origin
 from trendknip.db import connection, links_store, store
 from trendknip.db.models import Job, Source, new_id
@@ -34,8 +34,8 @@ from trendknip.pipeline import ffmpeg, framing, framing_turns, prepare, transcri
 from trendknip.pipeline.reframe import CropPath
 from trendknip.pipeline.runner import JobWorkspace, PipelineRunner
 from trendknip.pipeline.transcript import Transcript
+from trendknip.providers.gemini_provider import GeminiProvider
 from trendknip.providers.ollama_provider import OllamaProvider
-from trendknip.providers.openai_provider import OpenAIProvider
 
 #: How long the replaced steps take, in seconds.
 SLOW = {"download": 0.6, "prepare": 0.2, "transcribe": 0.5, "ai": 0.6, "reframe": 0.2}
@@ -141,7 +141,7 @@ def work(initialised_db: int, monkeypatch: pytest.MonkeyPatch) -> Work:
     monkeypatch.setattr(framing, "crop_path_for", crop)
     monkeypatch.setattr(models, "ensure", lambda model_id, **_: Path(model_id))
     monkeypatch.setattr(OllamaProvider, "_complete", answer)
-    monkeypatch.setattr(OpenAIProvider, "_complete", answer)
+    monkeypatch.setattr(GeminiProvider, "_complete", answer)
     return work
 
 
@@ -234,12 +234,12 @@ def use_ai(client: TestClient, provider: str, address: str) -> None:
         "/api/settings",
         json={
             "active_provider": provider,
-            "providers": {provider: {"model": "m", "base_url": address}},
+            "providers": {provider: {"model": config.FREE_GEMINI_MODELS[0], "base_url": address}},
             "general": {"ai_notice_accepted": [origin(address)]},
         },
     )
-    if provider == "openai":
-        client.put("/api/settings/secrets/openai", json={"value": "k"})
+    if provider == "gemini":
+        client.put("/api/settings/secrets/gemini", json={"value": "k"})
 
 
 class TestOverlap:
@@ -285,7 +285,7 @@ class TestOverlap:
         # First come, first served, in every lane.
         assert work.reached("transcribe") == [first, *others]
 
-    @pytest.mark.parametrize("provider", ["quick", "openai"])
+    @pytest.mark.parametrize("provider", ["quick", "gemini"])
     def test_the_first_video_is_ready_before_the_last_is_written_out(
         self,
         client: TestClient,
@@ -294,8 +294,8 @@ class TestOverlap:
         tmp_path: Path,
         provider: str,
     ) -> None:
-        if provider == "openai":
-            use_ai(client, "openai", "https://ai.example.com/v1")
+        if provider == "gemini":
+            use_ai(client, "gemini", "https://ai.example.com/v1")
         work.seconds = {**SLOW, "transcribe": 0.4, "ai": 0.1}
         jobs = [start(client, new_file(tmp_path)) for _ in range(4)]
         finish(client, *jobs)
@@ -457,8 +457,8 @@ class TestAI:
         [
             ("ollama", "http://127.0.0.1:11434", False, 1),
             ("ollama", "http://192.168.1.20:11434", True, 1),
-            ("openai", "http://192.168.1.20:1234/v1", True, 1),
-            ("openai", "https://ai.example.com/v1", True, 3),
+            ("gemini", "http://192.168.1.20:1234/v1", True, 1),
+            ("gemini", "https://ai.example.com/v1", True, 3),
         ],
     )
     def test_who_shares_what(

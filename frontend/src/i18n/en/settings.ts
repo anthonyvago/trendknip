@@ -194,29 +194,29 @@ const settings: Record<keyof typeof nl, string> = {
     "Counted from the last time you used the video. A video stays as long as you have not exported a clip from it.",
 
   // AI
+  "settings.old_keys":
+    "Keys that the app no longer uses",
+  "settings.old_keys.help":
+    "They are still in the safe of your computer. Nothing uses them, so you can remove them.",
+  "settings.old_keys.remove":
+    "Remove",
+  "settings.old_keys.remove_name":
+    "Remove the key for {name}",
   "settings.ai.method": "Way to choose highlights",
   "settings.ai.quick": "Without AI",
   "settings.ai.quick.help":
     "Free and ready right away. Looks at pace, questions, and silences. Nothing leaves your computer.",
-  "settings.ai.anthropic": "Claude by Anthropic",
-  "settings.ai.anthropic.help":
-    "Understands the content well. You pay Anthropic per use and send along the text of the video.",
-  "settings.ai.openai": "OpenAI or a similar service",
-  "settings.ai.openai.help":
-    "Understands the content well. You pay the service per use and send along the text of the video.",
   "settings.ai.gemini": "Gemini by Google",
   "settings.ai.gemini.help":
-    "Understands the content well. Use goes through your Google account. You send along the text of the video.",
-  "settings.ai.service.anthropic": "Anthropic",
-  "settings.ai.service.openai": "OpenAI",
+    "Understands the content well. You need a key for it, which is free. You send along the text of the video.",
   "settings.ai.service.gemini": "Google",
   "settings.ai.notice.title": "The text of your video leaves your computer",
   "settings.ai.notice.text":
     "With every analysis, the app sends what is said in the video, as text, to {service}. What your channel is about and your wishes for clips go along too, if you filled them in. Picture and sound stay on your computer.",
   "settings.ai.notice.people":
     "If people in the video say something personal or confidential, ask first whether this is allowed.",
-  "settings.ai.notice.cost":
-    "The service charges your own account and has its own privacy policy.",
+  "settings.ai.notice.google":
+    "Google has its own privacy policy, and uses the text to improve its products.",
   "settings.ai.notice.accept": "Understood, use this AI",
   "settings.ai.key": "Key of the service",
   "settings.ai.key.open": "Create a key on the website",
@@ -228,17 +228,14 @@ const settings: Record<keyof typeof nl, string> = {
   "settings.ai.status.unreachable":
     "The service cannot be reached. Check your internet connection and the address.",
   "settings.ai.status.no_models":
-    "The service answers, but offers no models. Check your account or the address.",
+    "The service answers, but offers no model that the app may use. Check your key.",
   "settings.ai.status.rate_limited":
-    "The service is too busy, or your credit has run out. Check your account or try again later.",
+    "Google's free limit is used up for now. Try again in a few minutes. If that does not help, it starts again around 9 in the morning Dutch time.",
   "settings.ai.status.error":
     "The service gave an unexpected answer. Try again later.",
   "settings.ai.model": "Model",
   "settings.ai.model.choose": "Choose a model",
   "settings.ai.model.help": "This list comes straight from the provider.",
-  "settings.ai.address.openai": "Use another service",
-  "settings.ai.address.openai.help":
-    "For services that work like OpenAI. Leave empty for OpenAI itself.",
   "settings.ollama.get": "Get Ollama",
   "settings.ai.ollama": "Your own AI, at home (Ollama)",
   "settings.ai.ollama.help":
@@ -286,8 +283,6 @@ const settings: Record<keyof typeof nl, string> = {
   "settings.ollama.stop": "Stop download",
   "settings.ollama.failed":
     "{model} was not downloaded. Check the name and your internet connection.",
-  "settings.ai.key.not_needed":
-    "This service runs on your own computer, so it does not need a key.",
 
   // What the next analysis uses
   "settings.next.quick": "The next analysis chooses highlights without AI.",
@@ -305,7 +300,7 @@ const settings: Record<keyof typeof nl, string> = {
   "settings.next.problem.no_models": "There is no model to use yet.",
   "settings.next.problem.unreachable": "The chosen AI cannot be reached.",
   "settings.next.problem.rate_limited":
-    "The service is too busy, or your credit has run out.",
+    "Google's free limit is used up for now. Try again in a few minutes. If that does not help, it starts again around 9 in the morning Dutch time.",
   "settings.next.problem.error": "The service gave an unexpected answer.",
   "settings.next.speech": "The next analysis uses the speech model {name}.",
   "settings.next.speech_download":
@@ -452,25 +447,20 @@ const settings: Record<keyof typeof nl, string> = {
 
   // Postiz
   "settings.postiz.where": "Where does your Postiz run?",
-  "settings.postiz.intro": "Postiz is a separate service with its own account.",
-  "settings.postiz.cloud": "Postiz Cloud",
-  "settings.postiz.cloud.help":
-    "The easiest way to start. Check the price on the Postiz website first.",
-  "settings.postiz.own": "Own server",
-  "settings.postiz.own.help":
-    "Only if you or someone else installed Postiz yourselves.",
+  "settings.postiz.intro":
+    "Postiz posts your clips for you. The app works with Postiz on a server of your own, or of someone you know. Without it you post by hand.",
   "settings.postiz.address.help":
     "Usually the address of your Postiz with /api at the end.",
-  "settings.postiz.tiktok": "Good to know with your own server",
+  "settings.postiz.tiktok":
+    "Good to know",
   "settings.postiz.tiktok.text":
     "For TikTok you need your own TikTok app. Until TikTok has reviewed it, only you can see your posts. At most 5 people can then post per 24 hours, and their accounts have to be private.",
   "settings.postiz.youtube.text":
-    "For YouTube you need your own project at Google. With Postiz Cloud you need none of this.",
+    "For YouTube you need your own project at Google.",
   "settings.postiz.connect": "Connect",
   "settings.postiz.key": "Postiz key",
   "settings.postiz.key.help":
     "You find it in Postiz under Settings, Developers, Public API.",
-  "settings.postiz.open": "Open Postiz",
   "settings.postiz.test": "Test connection",
   "settings.postiz.test.ok": "The connection works.",
   "settings.postiz.test.key_missing": "There is no key yet. Paste it above.",

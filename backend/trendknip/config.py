@@ -14,6 +14,7 @@ import contextlib
 import json
 import logging
 import os
+import re
 import stat
 import threading
 from collections.abc import Callable
@@ -31,10 +32,10 @@ log = logging.getLogger(__name__)
 KEYRING_SERVICE = "TrendKnip"
 
 #: "quick" selects highlights without AI (SPECIFICATION.md, 7.4).
-ProviderName = Literal["quick", "anthropic", "openai", "gemini", "ollama"]
+ProviderName = Literal["quick", "gemini", "ollama"]
 
 #: Providers that authenticate with an API key. Ollama runs locally and needs none.
-KEYED_PROVIDERS: tuple[str, ...] = ("anthropic", "openai", "gemini")
+KEYED_PROVIDERS: tuple[str, ...] = ("gemini",)
 
 AI_PROVIDERS: tuple[str, ...] = (*KEYED_PROVIDERS, "ollama")
 
@@ -42,21 +43,28 @@ AI_PROVIDERS: tuple[str, ...] = (*KEYED_PROVIDERS, "ollama")
 SECRET_NAMES: tuple[str, ...] = (
     *KEYED_PROVIDERS,
     *("youtube_api_key", "postiz_api_key", "pexels_api_key", "pixabay_api_key"),
-    "elevenlabs_api_key",
+)
+
+#: Of services that the app used before. Nothing reads what is in them: the user can see that
+#: they are there, and remove them.
+OLD_SECRET_NAMES: tuple[str, ...] = ("anthropic", "openai", "elevenlabs_api_key")
+
+#: The models of Gemini that Google offers on its free tier, for text and for pictures as a
+#: question, the best first. https://aistudio.google.com/docs/pricing, read on 1 January 2027.
+#: The app uses no other model, because that could lead to a bill.
+FREE_GEMINI_MODELS: tuple[str, ...] = (
+    *("gemini-3.8-flash", "gemini-3.6-flash", "gemini-3-flash-preview"),
+    *("gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-2.5-flash-lite"),
 )
 
 
 #: Where each service is, unless the user fills in another address.
 DEFAULT_ADDRESSES: dict[str, str] = {
-    "anthropic": "https://api.anthropic.com",
-    "openai": "https://api.openai.com/v1",
     "gemini": "https://generativelanguage.googleapis.com",
     "ollama": "http://localhost:11434",
     "youtube_api_key": "https://youtube.googleapis.com/youtube/v3",
-    "postiz_api_key": "https://api.postiz.com/public/v1",
     "pexels_api_key": "https://api.pexels.com",
     "pixabay_api_key": "https://pixabay.com",
-    "elevenlabs_api_key": "https://api.elevenlabs.io",
 }
 
 
@@ -64,9 +72,7 @@ class ProviderSettings(BaseModel):
     """Per-provider configuration. The API key itself is never stored here."""
 
     model: str = ""
-    #: Only meaningful for the OpenAI-compatible provider. Pointing this at
-    #: OpenRouter, Groq, DeepSeek, or a local LM Studio server is the supported
-    #: way to use any other vendor.
+    #: Where Ollama is, when that is another computer.
     base_url: str | None = None
 
 
@@ -165,7 +171,6 @@ class ImportSettings(BaseModel):
 
 
 class PublishSettings(BaseModel):
-    postiz_mode: Literal["cloud", "self_hosted"] = "cloud"
     postiz_url: str = ""
 
 
@@ -195,8 +200,6 @@ class CreateSettings(BaseModel):
     own_voice: bool = False
     #: Sources of pictures, the most wanted first.
     pictures: list[str] = Field(default_factory=lambda: ["drawn"], max_length=10)
-    #: Who makes AI pictures. None is the cheapest one there is a key for.
-    image_service: Literal["openai", "gemini"] | None = None
     sound: Literal["none", "soft"] = "none"
 
 
@@ -219,9 +222,6 @@ class Settings(BaseModel):
     active_provider: ProviderName = "quick"
     providers: dict[str, ProviderSettings] = Field(
         default_factory=lambda: {
-            # No model names in code: the app asks the provider for its list (7.4).
-            "anthropic": ProviderSettings(),
-            "openai": ProviderSettings(),
             "gemini": ProviderSettings(),
             "ollama": ProviderSettings(base_url=DEFAULT_ADDRESSES["ollama"]),
         }
@@ -271,7 +271,7 @@ class Settings(BaseModel):
         ``secret`` is the name of a key or of an AI provider. None when the address is
         not filled in yet.
         """
-        if secret == "postiz_api_key" and self.publish.postiz_mode == "self_hosted":  # noqa: S105
+        if secret == "postiz_api_key":  # noqa: S105
             url = self.publish.postiz_url.strip()
             return with_scheme(url) if url else None
         custom = self.provider(secret).base_url if secret in AI_PROVIDERS else None
@@ -318,6 +318,7 @@ def _parse(content: bytes) -> tuple[Settings, list[str]]:
         return Settings(), ["everything"]
 
     _forget_old_defaults(raw)
+    _forget_old_services(raw)
     _keep_old_folder(raw)
     problems: list[str] = []
     while True:
@@ -346,6 +347,46 @@ def _forget_old_defaults(raw: Any) -> None:
     clips = raw.get("clips")
     if isinstance(clips, dict) and clips.get("min_duration_s") == 20:
         del clips["min_duration_s"]
+
+
+def _forget_old_services(raw: Any) -> None:
+    """A choice for a service that the app no longer uses becomes the free one."""
+    if not isinstance(raw, dict):
+        return
+    if raw.get("active_provider") in ("anthropic", "openai"):
+        raw["active_provider"] = "quick"
+    providers = raw.get("providers")
+    if isinstance(providers, dict):
+        for name in ("anthropic", "openai"):
+            providers.pop(name, None)
+        gemini = providers.get("gemini")
+        if isinstance(gemini, dict) and gemini.get("model") not in (*FREE_GEMINI_MODELS, "", None):
+            gemini["model"] = FREE_GEMINI_MODELS[0]
+    publish = raw.get("publish")
+    if isinstance(publish, dict) and publish.pop("postiz_mode", None) == "cloud":
+        # It was not in use, and the key that is stored is not for this address.
+        publish.pop("postiz_url", None)
+    create = raw.get("create")
+    if not isinstance(create, dict):
+        return
+    create.pop("image_service", None)
+    chosen = create.get("voices")
+    if isinstance(chosen, dict):
+        for language, voice in chosen.items():
+            if isinstance(voice, str) and OLD_VOICE.match(voice):
+                chosen[language] = None
+    favourites = create.get("favourite_voices")
+    if isinstance(favourites, list):
+        create["favourite_voices"] = [v for v in favourites if not OLD_VOICE.match(str(v))]
+    pictures = create.get("pictures")
+    if isinstance(pictures, list) and {"ai_image", "ai_video"} & set(map(str, pictures)):
+        # Whoever wanted pictures that look real gets the free ones, or the question for a key.
+        kept = [name for name in pictures if name not in ("ai_image", "ai_video")]
+        create["pictures"] = kept if set(kept) - {"drawn"} else ["pixabay", *kept]
+
+
+#: A service that is gone, and voices that Google made from a description.
+OLD_VOICE = re.compile(r"elevenlabs:|gemini:(?:voices/)?voice_")
 
 
 def _keep_old_folder(raw: Any) -> None:
@@ -462,7 +503,7 @@ def get_secret(name: str, address: str | None = None) -> str | None:
     """
     found = _stored(name)
     try:
-        server = origin(address or DEFAULT_ADDRESSES[name])
+        server = origin(address or DEFAULT_ADDRESSES.get(name, ""))
     except AddressError:
         return None
     return found[1] if found and found[0] == server else None
@@ -476,7 +517,34 @@ def secret_origin(name: str) -> str | None:
 
 def secret_values() -> list[str]:
     """Every stored key, for removing them from a text."""
-    return [found[1] for name in SECRET_NAMES if (found := _stored(name))]
+    old = [value.rpartition(" ")[2] for value in _old_secrets().values()]
+    return [found[1] for name in SECRET_NAMES if (found := _stored(name))] + old
+
+
+#: Before, the key of Postiz could be for the service of Postiz itself.
+_OLD_POSTIZ = ("https://api.postiz.com ", f"{_NOWHERE} ")
+
+
+def old_secrets() -> list[str]:
+    """The names of the keys that are stored and that the app no longer uses."""
+    return list(_old_secrets())
+
+
+def _old_secrets() -> dict[str, str]:
+    kr = _keyring()
+    if kr is None:
+        return {}
+    found = {}
+    for name in (*OLD_SECRET_NAMES, "postiz_api_key"):
+        try:
+            value = _read_keyring(kr, name)
+        except SecretStorageError as exc:
+            log.warning("%s: %s", name, exc)
+            continue
+        # That of an own server is still used.
+        if value and (name in OLD_SECRET_NAMES or value.startswith(_OLD_POSTIZ)):
+            found[name] = value
+    return found
 
 
 def _stored(name: str) -> tuple[str, str] | None:
@@ -484,7 +552,8 @@ def _stored(name: str) -> tuple[str, str] | None:
     _check_name(name)
     # For development. Without a server in front it is for the service itself.
     if override := os.environ.get(f"TRENDKNIP_SECRET_{name.upper()}"):
-        return _unpack(override) or (origin(DEFAULT_ADDRESSES[name]), override)
+        server = DEFAULT_ADDRESSES.get(name) or load().address_for(name) or _NOWHERE
+        return _unpack(override) or (origin(server), override)
     try:
         return bind_secret(name)
     except SecretStorageError as exc:
@@ -505,7 +574,7 @@ def bind_secret(name: str) -> tuple[str, str] | None:
     if found := _unpack(raw):
         return found
     with _file_lock:  # so the address cannot change in between
-        address = load().address_for(name) or DEFAULT_ADDRESSES[name]
+        address = load().address_for(name) or DEFAULT_ADDRESSES.get(name, "")
         try:
             server = origin(address)
         except AddressError:
@@ -525,7 +594,7 @@ def set_secret(name: str, value: str, address: str | None = None) -> None:
     kr = _keyring()
     if kr is None:
         raise SecretStorageError("No OS keyring is available on this computer.")
-    _write_keyring(kr, name, origin(address or DEFAULT_ADDRESSES[name]), value)
+    _write_keyring(kr, name, origin(address or DEFAULT_ADDRESSES.get(name, "")), value)
 
 
 def delete_secret(name: str) -> None:
@@ -533,7 +602,8 @@ def delete_secret(name: str) -> None:
 
     Raises :class:`SecretStorageError` when the key may still be there.
     """
-    _check_name(name)
+    if name not in OLD_SECRET_NAMES:
+        _check_name(name)
     kr = _keyring()
     if kr is None:
         raise SecretStorageError("No OS keyring is available on this computer.")

@@ -261,18 +261,6 @@ export function LookEditor({
             onChange={(captions) => change({ captions })}
           />
         </div>
-        <Field label={t('create.look.words')} help={t('create.look.words.help')}>
-          {(props) => (
-            <textarea
-              {...props}
-              rows={2}
-              maxLength={400}
-              value={draft.words}
-              onChange={(event) => change({ words: event.target.value })}
-              className="input resize-y"
-            />
-          )}
-        </Field>
       </More>
       <ErrorNote error={save.error} />
     </Dialog>

@@ -5,26 +5,18 @@ import type { ProviderName } from '../../api/settings'
 import { Button, ErrorNote, Field, Select } from '../../components/ui'
 import { hasMessage, useI18n, type MessageKey } from '../../i18n'
 import { AiNotice, needsNotice, type AiService } from './AiNotice'
-import { Choices, LinkButton, More, TextSetting, type Choice } from './fields'
+import { Choices, LinkButton, type Choice } from './fields'
 import { LINKS } from './links'
 import { NextAi } from './NextAnalysis'
 import { OllamaDownload } from './OllamaDownload'
+import { OldKeys } from './OldKeys'
 import { OllamaPlace } from './OllamaPlace'
 import { useSave } from './save'
 import { SecretField } from './SecretField'
-import { checkAddress } from './validate'
 
-type CloudProvider = Extract<ProviderName, 'anthropic' | 'openai' | 'gemini'>
+const METHODS: ProviderName[] = ['quick', 'ollama', 'gemini']
 
-const METHODS: ProviderName[] = ['quick', 'ollama', 'anthropic', 'openai', 'gemini']
-const KEY_PAGES: Record<CloudProvider, string> = {
-  anthropic: LINKS.anthropicKeys,
-  openai: LINKS.openaiKeys,
-  gemini: LINKS.geminiKeys,
-}
-const isCloud = (name: ProviderName): name is CloudProvider => name in KEY_PAGES
-
-/** How highlights are chosen: without AI, on this computer, or with a service. */
+/** How highlights are chosen: without AI, on this computer, or with Google. */
 export function AiMethod() {
   const { t } = useI18n()
   const { settings, save } = useSave()
@@ -45,6 +37,7 @@ export function AiMethod() {
   return (
     <>
       <NextAi />
+      <OldKeys />
       <Choices
         label={t('settings.ai.method')}
         value={settings.active_provider}
@@ -75,24 +68,20 @@ function ProviderSetup({ name }: { name: Exclude<ProviderName, 'quick'> }) {
 
   return (
     <>
-      {isCloud(name) && (
+      {name === 'gemini' && (
         <div className="grid gap-3">
           <SecretField
             name={name}
             label={t('settings.ai.key')}
             onChange={() => void refresh()}
           />
-          {!settings.keys_present[name] &&
-            (provider?.requires_key === false ? (
-              <p className="text-sm text-muted">{t('settings.ai.key.not_needed')}</p>
-            ) : (
-              // Another service has its own page for keys, which we do not know.
-              !saved.base_url && (
-                <div>
-                  <LinkButton href={KEY_PAGES[name]}>{t('settings.ai.key.open')}</LinkButton>
-                </div>
-              )
-            ))}
+          {!settings.keys_present[name] && (
+            <div>
+              <LinkButton href={LINKS.geminiKeys}>{t('settings.ai.key.open')}</LinkButton>
+            </div>
+          )}
+          <p className="text-sm">{t('gemini.no_billing')}</p>
+          <p className="text-xs text-muted">{t('gemini.limit')}</p>
         </div>
       )}
 
@@ -125,21 +114,6 @@ function ProviderSetup({ name }: { name: Exclude<ProviderName, 'quick'> }) {
             if (!saved.model) save({ providers: { ollama: { model } } })
           }}
         />
-      )}
-
-      {name === 'openai' && (
-        <More label={t('settings.ai.address.openai')}>
-          <TextSetting
-            label={t('settings.address')}
-            help={t('settings.ai.address.openai.help')}
-            value={saved.base_url ?? ''}
-            // Empty means OpenAI itself.
-            check={(text) => (text ? checkAddress(text) : null)}
-            onSave={(address) => save({ providers: { openai: { base_url: address || null } } })}
-            inputMode="url"
-            spellCheck={false}
-          />
-        </More>
       )}
     </>
   )

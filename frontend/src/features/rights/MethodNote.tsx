@@ -6,11 +6,7 @@ import { useReturnState } from '../settings/returnTo'
 import { isOwnNetwork, isThisComputer } from '../settings/validate'
 import { AiProblem } from './AiProblem'
 
-const COMPANY: Partial<Record<ProviderName, string>> = {
-  anthropic: 'Anthropic',
-  openai: 'OpenAI',
-  gemini: 'Google',
-}
+const COMPANY: Partial<Record<ProviderName, string>> = { gemini: 'Google' }
 
 /** Where the text of a video goes: a company or an address, or null when it stays here. */
 function destination({ providers }: Settings, method: ProviderName) {
@@ -55,10 +51,7 @@ export function MethodNote({
         ) : isOwnNetwork(address) ? (
           <p>{t('rights.method.network', { service })}</p>
         ) : (
-          <>
-            <p>{t('rights.method.sends', { service })}</p>
-            {method !== 'ollama' && <p>{t('rights.method.cost', { service })}</p>}
-          </>
+          <p>{t('rights.method.sends', { service })}</p>
         )}
         {withoutAi && (
           <button

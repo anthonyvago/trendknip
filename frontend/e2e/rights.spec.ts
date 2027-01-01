@@ -205,7 +205,7 @@ test('a download can be cancelled, and the project stays', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Verdergaan' })).toBeEnabled()
 })
 
-test('says where the text goes before the click, and what costs money', async ({
+test('says where the text goes before the click', async ({
   page,
   request,
 }) => {
@@ -213,13 +213,12 @@ test('says where the text goes before the click, and what costs money', async ({
   await expect(page.getByText('Alles blijft op deze computer.')).toBeVisible()
   try {
     await saveSettings(request, {
-      active_provider: 'anthropic',
-      providers: { anthropic: { model: 'model-x' } },
+      active_provider: 'gemini',
+      providers: { gemini: { model: 'gemini-3.8-flash' } },
     })
     await page.reload()
-    await expect(page.getByText('Claude van Anthropic (model-x)')).toBeVisible()
-    await expect(page.getByText('De tekst van de video gaat naar Anthropic.')).toBeVisible()
-    await expect(page.getByText(/^Dit kost geld/)).toBeVisible()
+    await expect(page.getByText('Gemini van Google (gemini-3.8-flash)')).toBeVisible()
+    await expect(page.getByText('De tekst van de video gaat naar Google.')).toBeVisible()
     await page.getByRole('link', { name: 'Andere manier kiezen' }).click()
     await expect(page).toHaveURL(/settings\/ai$/)
   } finally {
@@ -257,11 +256,11 @@ test('without an AI key it offers both ways out, and leaves no empty project', a
   request,
 }) => {
   const before = (await projectSources(request)).length
-  await setKey(request, 'anthropic', null)
+  await setKey(request, 'gemini', null)
   await saveSettings(request, {
-    active_provider: 'anthropic',
-    providers: { anthropic: { model: 'model-x' } },
-    general: { ai_notice_accepted: ['anthropic'] },
+    active_provider: 'gemini',
+    providers: { gemini: { model: 'gemini-3.8-flash' } },
+    general: { ai_notice_accepted: ['gemini'] },
   })
   try {
     await startOwn(page, 'Growing vegetables')

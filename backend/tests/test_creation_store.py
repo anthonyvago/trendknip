@@ -6,7 +6,7 @@ import sqlite3
 
 import pytest
 
-from trendknip.create.model import Cost, Creation, Picture, Plan, Scene, Story, Video
+from trendknip.create.model import Creation, Picture, Plan, Scene, Story, Video
 from trendknip.db import connection, creation_store, rights_store, schema, store
 from trendknip.db.migrations import creations
 from trendknip.db.models import Job, Source, new_id
@@ -30,16 +30,15 @@ def test_everything_comes_back(initialised_db: int) -> None:
     creation_store.update_video(
         creation.videos[1].id, story=story, status="working", step="voice", step_of=3, outdated=True
     )
-    creation_store.update(creation.id, status="asks", cost=Cost(currency="USD", amount=0.4))
+    creation_store.update(creation.id, status="cancelled")
 
     found = creation_store.get(creation.id)
     assert found
-    assert found.cost and found.cost.amount == 0.4
+    assert found.status == "cancelled"
     video = found.videos[1]
     assert (video.story, video.step, video.outdated) == (story, "voice", True)
     assert creation_store.get_video(video.id) == video
-    creation_store.update(creation.id, cost=None)
-    assert creation_store.list_all()[0].cost is None
+    assert creation_store.list_all()[0] == found
 
     creation_store.delete(creation.id)
     assert creation_store.get_video(video.id) is None

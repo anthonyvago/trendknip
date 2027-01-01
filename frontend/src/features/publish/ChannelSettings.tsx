@@ -1,4 +1,3 @@
-import { useSettings } from '../../api/settings'
 import type { Channel, ChannelSettings as Values, Problem } from '../../api/publish'
 import { Select, Toggle } from '../../components/ui'
 import { useI18n, type MessageKey } from '../../i18n'
@@ -71,7 +70,6 @@ function Toggles({
 
 function TikTokSettings(props: Props) {
   const { t } = useI18n()
-  const selfHosted = useSettings().data?.publish.postiz_mode === 'self_hosted'
   const direct = props.values.content_posting_method === 'DIRECT_POST'
   return (
     <>
@@ -118,11 +116,9 @@ function TikTokSettings(props: Props) {
         </>
       )}
       <p className="text-xs text-muted min-[1100px]:col-span-2">
-        {selfHosted && (
-          <strong className="font-semibold text-text">
-            {t('publish.tiktok.own_app.self_hosted')}{' '}
-          </strong>
-        )}
+        <strong className="font-semibold text-text">
+          {t('publish.tiktok.own_app.self_hosted')}{' '}
+        </strong>
         {t('publish.tiktok.own_app')}
       </p>
     </>

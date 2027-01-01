@@ -11,7 +11,7 @@ import type {
   Story,
 } from '../src/api/create'
 import type { Character, Inspiration, Look } from '../src/api/look'
-import type { Voice, VoiceDesign, VoiceList } from '../src/api/voices'
+import type { Voice, VoiceList } from '../src/api/voices'
 import { filePath } from './helpers'
 
 /**
@@ -153,7 +153,6 @@ export const makeCreation = (part: Partial<Creation> = {}): Creation => ({
   plan,
   options,
   status: 'working',
-  cost: null,
   job_id: null,
   created_at: '2026-12-31T18:00:00Z',
   videos: [makeVideo(0)],
@@ -172,15 +171,13 @@ export const choices: CreateChoices = {
   voices: [
     { id: 'en-emma', name: 'Emma', language: 'en', gender: 'f', sample_url: '/media/fake/emma.wav' },
     { id: 'nl-fien', name: 'Fien', language: 'nl', gender: 'f', sample_url: '/media/fake/fien.wav' },
-    { id: 'nl-daan', name: 'Daan', language: 'nl', gender: 'm', sample_url: null },
+    { id: 'nl-daan', name: 'Daan', language: 'nl', gender: 'm', sample_url: '/media/fake/daan.wav' },
   ],
   voice_model: null,
   pictures: [
-    { id: 'drawn', ready: true, error_code: null, needs_key: false, costs: false, online: false, synthetic: false },
-    { id: 'own', ready: true, error_code: null, needs_key: false, costs: false, online: false, synthetic: false },
-    { id: 'pexels', ready: false, error_code: 'key_missing', needs_key: true, costs: false, online: true, synthetic: false },
-    { id: 'ai_image', ready: true, error_code: null, needs_key: true, costs: true, online: true, synthetic: true },
-    { id: 'ai_video', ready: false, error_code: 'ai_video_no_key', needs_key: true, costs: true, online: true, synthetic: true },
+    { id: 'drawn', ready: true, error_code: null, needs_key: false, online: false },
+    { id: 'own', ready: true, error_code: null, needs_key: false, online: false },
+    { id: 'pexels', ready: false, error_code: 'key_missing', needs_key: true, online: true },
   ],
 }
 
@@ -195,50 +192,28 @@ const voiceList = (language: 'en' | 'nl', limit: number, human: boolean): VoiceL
   const own = choices.voices
     .filter((voice) => voice.language === language)
     .map(({ id, name, gender, sample_url }): Voice => ({
-      ...{ id, name, gender, sample_url, language, source: 'system', paid: false, age: '' },
-      ...{ description: '', accent: '', styles: [], price_per_1000: null, sample_cost: null },
+      ...{ id, name, gender, sample_url: sample_url ?? '', language, source: 'system', age: '' },
+      ...{ description: '', accent: '', styles: [] },
     }))
   const others = Array.from({ length: human ? 60 : 0 }, (_, index): Voice => ({
-    ...{ id: `human-${index}`, name: `Stem ${index + 1}`, language, paid: true, description: '' },
-    source: index % 3 ? 'elevenlabs' : 'gemini',
+    ...{ id: `human-${index}`, name: `Stem ${index + 1}`, language, description: '' },
+    source: 'gemini',
     gender: index % 2 ? 'm' : 'f',
     age: index % 4 ? 'young' : 'middle',
     accent: index % 5 ? 'american' : 'british',
     styles: [STYLES[index % STYLES.length]!],
-    price_per_1000: 0.08,
-    sample_url: index % 3 ? '/media/fake/stem.wav' : null,
-    sample_cost: index % 3 ? null : 0.01,
+    sample_url: '/media/fake/stem.wav',
   }))
-  const source = { error_code: null, needs_key: true, costs: true, plan: '' as const }
+  const source = { error_code: null, needs_key: true }
   return {
     voices: [...others, ...own].slice(0, limit),
     total: others.length + own.length,
     sources: [
-      { ...source, id: 'elevenlabs', ready: human, count: 40, plan: human ? 'free' : '' },
-      { ...source, id: 'gemini', ready: human, count: 20 },
-      { ...source, id: 'system', ready: true, count: own.length, needs_key: false, costs: false },
+      { ...source, id: 'gemini', ready: human, count: 60 },
+      { ...source, id: 'system', ready: true, count: own.length, needs_key: false },
     ],
   }
 }
-
-/** What the field for describing a voice starts with. */
-const voiceDesign = (ready: boolean): VoiceDesign => ({
-  description: 'Een vriendelijke, heldere stem van een jonge vrouw',
-  text: 'Je kent dat gevoel. Je foto was mooi, tot je hem zag.',
-  services: [
-    {
-      id: 'elevenlabs',
-      ready,
-      error_code: ready ? null : 'voice_no_key',
-      previews: 3,
-      cost: 0.01,
-      knows_price: true,
-      says_text: true,
-      plan: ready ? 'free' : '',
-      places: ready ? { used: 1, total: 3 } : null,
-    },
-  ],
-})
 
 export interface FakeCreate {
   /** A service with human voices is connected. */
@@ -299,16 +274,7 @@ export async function fakeCreate(page: Page): Promise<FakeCreate> {
       const language = query.get('language') as 'en' | 'nl'
       return reply(route, voiceList(language, Number(query.get('limit')), fake.humanVoices))
     }
-    if (path === '/create/voices/made' || path === '/create/footage') return reply(route, [])
-    if (path === '/create/voices/design/start') {
-      return reply(route, voiceDesign(fake.humanVoices))
-    }
-    if (path === '/create/voices/design') {
-      return reply(
-        route,
-        [1, 2, 3].map((number) => ({ id: `new-${number}`, sample_url: `/media/fake/${number}.mp4` })),
-      )
-    }
+    if (path === '/create/footage') return reply(route, [])
     if (path === '/create/understand') return reply(route, fake.plan)
     if (path === '/create/figure') {
       const headers = { 'Access-Control-Allow-Origin': '*' }

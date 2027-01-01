@@ -66,7 +66,7 @@ const errors = {
   'error.ai_bad_key':
     'De AI-dienst accepteert je sleutel niet. Controleer de sleutel bij Instellingen.',
   'error.ai_rate_limited':
-    'Je limiet of tegoed bij de AI-dienst is op. Wacht even, vul je tegoed aan of kies een andere methode.',
+    'De gratis limiet van Google is nu op. Probeer het over een paar minuten opnieuw. Helpt dat niet, dan begint hij rond 9 uur ’s ochtends Nederlandse tijd opnieuw.',
   'error.ai_unreachable':
     'De AI-dienst is niet bereikbaar. Controleer je internetverbinding en probeer het opnieuw.',
   'error.ai_ollama_unreachable':
@@ -154,13 +154,9 @@ const errors = {
     'Dit adres klopt niet. Een adres begint met https:// en bevat geen naam of wachtwoord.',
   'error.https_required':
     'Dit adres begint met http, waardoor je sleutel leesbaar over internet gaat. Gebruik een adres dat met https begint.',
-  'error.no_subscription':
-    'Postiz kent je sleutel, maar je account heeft geen abonnement. Controleer dat in Postiz.',
   'error.postiz_error': 'Postiz heeft een storing. Probeer het later opnieuw.',
   'error.postiz_refused':
-    'Postiz weigert dit bericht. Controleer de tekst en de instellingen van het kanaal.',
-  'error.plan_limit':
-    'Je Postiz-abonnement staat deze maand niet meer berichten toe. Kijk in Postiz wat je kunt doen.',
+    'Postiz weigert dit bericht. Controleer de tekst en de instellingen van het kanaal, en kijk in Postiz of er nog berichten bij kunnen.',
   'error.rate_limited':
     'Postiz neemt maar een beperkt aantal berichten per uur aan. Probeer het later opnieuw. Je video hoeft dan niet nog eens geüpload te worden.',
   'error.platform_failed':
@@ -270,21 +266,15 @@ const errors = {
   'error.footage_too_short': 'Deze video is korter dan 3 seconden. Kies een langere.',
   'error.too_much_footage': 'De lijst is vol. Haal er eerst een video af.',
   'error.no_picture': 'Dit bestand heeft alleen geluid. Kies een video.',
-  'error.ai_image_no_key': 'Hiervoor is een sleutel van OpenAI of Google nodig, waarbij je per plaatje betaalt.',
-  'error.ai_video_no_key': 'Hiervoor is een sleutel voor Google Gemini nodig, waarbij je per seconde video betaalt.',
   'error.pictures_missing':
     'Er is nog geen bron met echt beeld. Koppel Pixabay, dat gratis is, bij Instellingen, Video’s uit een opdracht, en probeer het opnieuw. Of vraag om een getekende video.',
   'error.picture_none': 'Hiervoor is geen echt beeld gevonden. Beschrijf in een paar Engelse woorden wat er te zien moet zijn.',
-  'error.ai_image_unverified': 'OpenAI wil je account controleren voordat het plaatjes maakt. Dat doe je op hun website.',
-  'error.picture_refused': 'De dienst wil dit plaatje niet maken. Pas de beschrijving aan.',
   'error.voice_none':
     'Deze computer heeft geen stem voor deze taal. Voeg er op Windows een toe bij Instellingen, Tijd en taal, Spraak. Op een Mac: Systeeminstellingen, Toegankelijkheid. Of kies je eigen stem en lees het verhaal zelf voor.',
   'error.story_too_long':
     'Deze tekst is te lang voor één video. Maak hem korter, of verdeel hem over meer video’s.',
   'error.story_missing':
     'Er is nog geen verhaal. Wacht erop, of schrijf het zelf.',
-  'error.cost_not_accepted':
-    'Dit kost geld en daar ging je nog niet mee akkoord. Probeer het opnieuw, dan vraagt de app het eerst.',
   'error.too_many_videos':
     'Er passen hooguit tien video’s bij elkaar. Begin een nieuwe opdracht voor meer.',
   'error.stock_no_key':
@@ -293,28 +283,16 @@ const errors = {
     'Pexels of Pixabay accepteert de sleutel niet. Controleer hem bij Instellingen, Video’s uit een opdracht.',
   'error.stock_limit':
     'Pexels of Pixabay geeft nu geen video’s meer. Probeer het over een uur opnieuw, of kies een andere bron.',
-  'error.voice_real_person':
-    'De app doet geen stem van een echt persoon na. Beschrijf liever hoe de stem klinkt: leeftijd, accent, tempo en sfeer.',
-  'error.voice_description_unsuitable':
-    'Deze stem maakt de app niet. Beschrijf een stem die voor iedereen geschikt is.',
-  'error.voice_description_length':
-    'Beschrijf de stem in één tot drie zinnen, van 20 tot 500 tekens.',
-  'error.voice_places_full':
-    'Je abonnement bij ElevenLabs heeft geen plek voor nog een stem. Verwijder er een die je niet gebruikt, of neem daar een groter abonnement. De stemmen die je hoorde, blijven hier 90 dagen staan.',
   'error.voice_no_key':
-    'Voor deze stem heb je een eigen sleutel nodig. Vul hem in bij Instellingen, Video’s uit een opdracht.',
+    'Voor deze stem heb je een eigen sleutel voor Google Gemini nodig. Vul hem in bij Instellingen, Video’s uit een opdracht.',
   'error.voice_key_invalid':
     'De dienst van deze stem accepteert de sleutel niet, of de sleutel mag geen tekst voorlezen. Controleer hem bij Instellingen.',
   'error.voice_limit':
-    'Je tegoed of limiet bij de dienst van deze stem is op. Kies een andere stem, of probeer het later opnieuw.',
-  'error.voice_not_in_plan':
-    'Deze stem zit niet in je abonnement bij die dienst. Kies een andere stem, of daar een groter abonnement.',
+    'De gratis limiet van Google is nu op. Probeer het over een paar minuten opnieuw. Helpt dat niet, dan begint hij rond 9 uur ’s ochtends Nederlandse tijd opnieuw. Of kies een andere stem.',
   'error.voice_refused':
     'De dienst wilde deze tekst niet voorlezen. Verander de zin, of kies een andere stem.',
   'error.voice_offline':
     'De dienst van deze stem is niet bereikbaar. Controleer je internetverbinding en probeer het opnieuw.',
-  'error.costs_money':
-    'Deze stem kost geld. Ga eerst akkoord met de kosten.',
   'error.video_busy':
     'Deze video wordt gemaakt. Wacht tot hij klaar is.',
   'error.picture_failed':

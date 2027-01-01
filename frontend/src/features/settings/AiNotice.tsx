@@ -2,7 +2,6 @@ import { ApiError } from '../../api/client'
 import { useSettings, useUpdateSettings, type ProviderName, type Settings } from '../../api/settings'
 import { Button, Dialog, ErrorNote } from '../../components/ui'
 import { useI18n } from '../../i18n'
-import { isOwnNetwork } from './validate'
 
 export type AiService = Exclude<ProviderName, 'quick'>
 
@@ -41,8 +40,7 @@ export function AiNotice({
   const server = settings?.ai_receivers[provider].server ?? ''
   const host = server && new URL(server).host
   const custom = provider === 'ollama' || Boolean(settings?.providers[provider]?.base_url)
-  const service = custom ? host : `${t(`settings.ai.service.${provider}`)} (${host})`
-  const paid = provider !== 'ollama' && !(custom && isOwnNetwork(server))
+  const service = custom ? host : `${t('settings.ai.service.gemini')} (${host})`
   const update = useUpdateSettings()
   const accept = () =>
     update.mutate(
@@ -65,7 +63,7 @@ export function AiNotice({
     >
       <p>{t(about === 'video' ? 'settings.ai.notice.text' : 'create.notice.text', { service })}</p>
       <p>{t('settings.ai.notice.people')}</p>
-      {paid && <p className="text-muted">{t('settings.ai.notice.cost')}</p>}
+      {provider === 'gemini' && <p className="text-muted">{t('settings.ai.notice.google')}</p>}
       <ErrorNote error={update.error} />
     </Dialog>
   )

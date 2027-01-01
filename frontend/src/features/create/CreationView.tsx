@@ -8,7 +8,6 @@ import { Button, Dialog, ErrorNote, ProgressBar, useErrorText } from '../../comp
 import { useI18n } from '../../i18n'
 import { LinkButton, More } from '../settings/fields'
 import { LINKS } from '../settings/links'
-import { CostQuestion } from './CostQuestion'
 import { VideoCard } from './VideoCard'
 
 const MAX_VIDEOS = 10
@@ -83,7 +82,7 @@ export function CreationView({
   isNew?: boolean
 }) {
   const { t, language } = useI18n()
-  const { id, prompt, plan, status, cost, job_id, videos } = creation
+  const { id, prompt, plan, status, job_id, videos } = creation
   const action = useCreationAction(id)
   const remove = useDeleteCreation()
   const [deleting, setDeleting] = useState(false)
@@ -91,7 +90,7 @@ export function CreationView({
   useEffect(() => {
     if (isNew) section.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })
   }, [isNew])
-  const busy = status === 'working' || status === 'asks'
+  const busy = status === 'working'
   const done = videos.filter((video) => video.status === 'done').length
   const only = videos.length === 1 ? videos[0]! : null
   const title = prompt || t('create.own_stories.short')
@@ -146,7 +145,6 @@ export function CreationView({
           </div>
         )}
       </header>
-      {status === 'asks' && cost && <CostQuestion creationId={id} cost={cost} />}
       {only ? (
         <VideoCard large creation={creation} video={only}>
           {canExport && <ExportAll single jobId={job_id} />}

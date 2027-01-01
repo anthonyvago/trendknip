@@ -49,7 +49,7 @@ Updated with every phase. The build plan is in [SPECIFICATION.md, chapter 14](..
 
 - Adding a video with a button or by dragging, optionally with an `.srt` file
 - Analysis in steps: prepare, transcribe, highlights, framing, captions. After a crash or quitting it goes on at the last finished step.
-- Highlights without AI, or with Ollama, Anthropic, Gemini, or a service that works like OpenAI
+- Highlights without AI, or with Ollama or Gemini
 - Editor with a ranked list, live preview, trimming by word, captions, frame, undo, and automatic saving
 - Export in 9:16, 1:1, and 16:9, at -14 LUFS, with safe file names
 - First start and settings, in Dutch and English
@@ -295,11 +295,13 @@ The app promises nothing about results. It builds on what YouTube itself says, a
 - **Settings** recommends the model "Extra large, faster" on a computer with 16 GB and 8 processor threads
 - **Not tested:** an NVIDIA card, Windows, and the graphics chip of a Mac. The trial of that chip is done once more, because the processor became faster.
 
-## Videos from a prompt: describing a voice
+## Only what is free
 
-- The user describes a voice, hears what ElevenLabs or Google makes of it, and keeps one. Made voices can be renamed and deleted
-- A natural voice is the first choice as soon as a service is connected
-- Tested with imitated services. Still to do by the owner: try it with a real key
+- Out of the app, with their screens, texts, and packages: Anthropic, OpenAI and services like it, ElevenLabs, voices from a description, pictures and video made by an AI, Postiz Cloud, and everything that asked for a yes to costs
+- Google Gemini only with models that have a free tier, for text and for thirty voices. See [what of Google is free](DECISIONS.md#what-of-google-is-free)
+- Settings and videos of earlier versions still load. Old keys are shown with a button to remove them
+- **Open for the owner:** the terms of Google about its free tier in Europe, see the same page
+- **Not tested:** a real key of Google, and an update from an installed version on Windows and macOS
 
 ## Videos from a prompt: ads
 
@@ -308,14 +310,13 @@ The app promises nothing about results. It builds on what YouTube itself says, a
 
 ## Videos from a prompt: voices that sound human
 
-- Voices of ElevenLabs and Google Gemini with the user's own key, 1 to 100 to choose from, and another voice after the video was made, with undo
-- Tested on Linux with imitated services. Still to do by the owner: try both with a real key, on Windows
+- Voices of Google Gemini with the user's own key, 1 to 100 to choose from, and another voice after the video was made, with undo
+- Tested on Linux with imitated services. Still to do by the owner: try it with a real key, on Windows
 
 ## Videos from a prompt: from prompt to clips
 
 - The app understands the prompt by rules, in English and Dutch, tells one of its own 37 stories or lets the AI of the user write one, reads it out, finds a picture per scene, and puts it together as a normal project. The user can also type or paste the stories
 - The voice is that of macOS or Windows, or the user's own. A voice that the app downloads has a place in the code and is not chosen yet. See [the voice](DECISIONS.md#the-voice-for-videos-from-a-prompt)
-- Paid pictures need a yes, and a yes counts for the number that the question named
 - Tested on Linux with a robot voice, which is not in the app. Not tested: the voices of macOS and Windows, real cloud services, and how a viewer likes the result
 
 ## Videos from a prompt: the screen
@@ -326,10 +327,10 @@ The app promises nothing about results. It builds on what YouTube itself says, a
 ## Videos from a prompt: the pictures
 
 - Drawn by the app: 16 places, 25 things, and people who do what the text says, in the colours of the mood or the look
-- The user's own footage, free videos of Pexels and Pixabay, and AI pictures of OpenAI or Google with the user's own key
+- The user's own footage, and free videos of Pexels and Pixabay with the user's own key
 - Tested on Linux. The websites and AI services only as imitations, because we have no keys. Not tested: drawing on macOS and Windows, and whether a real story fits its pictures often enough
-- Realistic or drawn follows from the prompt: an ad shows real people and real things, and never becomes a drawing by itself. AI video of Google is a source too
-- To test by the owner: an ad with a real key of Pexels, whether the clips fit the words, and AI video with a real key (about $2 to $3 per video)
+- Realistic or drawn follows from the prompt: an ad shows real people and real things, and never becomes a drawing by itself.
+- To test by the owner: an ad with a real key of Pexels, and whether the clips fit the words
 - AI pictures made on the computer itself are left out, see [the decision](DECISIONS.md#pictures-for-videos-from-a-prompt)
 
 ## Videos from a prompt: inspiration
@@ -353,7 +354,7 @@ The app promises nothing about results. It builds on what YouTube itself says, a
   - make a YouTube key with the steps in the app, add your own channel under **My videos**, watch for a few days whether the feed updates itself, and try the player
   - fetch a YouTube video of your own, or use **Choose file** if YouTube refuses
   - fill in the figures of a few Shorts under **Results**, and check whether YouTube Studio looks as described
-  - connect a Postiz account, send a draft, and then post something only you can see. Check the price of Postiz first.
+  - if you have a Postiz server: connect it, send a draft, and then post something only you can see.
   - make an own theme and caption style, and see whether the colour picker opens
 - [ ] Have someone without technical knowledge follow the manual
 

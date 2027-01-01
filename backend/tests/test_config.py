@@ -20,7 +20,7 @@ def test_defaults_load_without_a_config_file() -> None:
     assert settings.active_provider == "quick"
     assert settings.whisper.model == "small"
     assert settings.export.loudness_lufs == -14.0
-    assert set(settings.providers) == {"anthropic", "openai", "gemini", "ollama"}
+    assert set(settings.providers) == {"gemini", "ollama"}
 
 
 def test_settings_round_trip() -> None:
@@ -65,7 +65,7 @@ def test_one_bad_value_costs_only_that_value() -> None:
     raw = saved.model_dump(mode="json")
     raw["updates"]["channel"] = "nightly"  # from a later version of the app
     raw["clips"]["max_clips"] = "many"
-    raw["general"]["ai_notice_accepted"] = ["openai", 5, "gemini", None]
+    raw["general"]["ai_notice_accepted"] = ["ollama", 5, "gemini", None]
     raw["active_provider"] = "skynet"
     raw["discover"] = "everything"
     backup = write(json.dumps(raw))
@@ -74,7 +74,7 @@ def test_one_bad_value_costs_only_that_value() -> None:
 
     assert settings.general.onboarding_done is True
     assert settings.general.ai_notice_accepted == [
-        "https://api.openai.com",
+        "http://localhost:11434",
         "https://generativelanguage.googleapis.com",
     ]
     assert settings.whisper.model == "medium"
@@ -141,7 +141,7 @@ def test_provider_returns_active_by_default() -> None:
     settings.active_provider = "gemini"
 
     assert settings.provider().model == settings.providers["gemini"].model
-    assert settings.provider("openai").model == ""
+    assert settings.provider("ollama").model == ""
 
 
 def test_unknown_provider_key_is_created_on_demand() -> None:
@@ -162,33 +162,33 @@ def test_save_is_atomic_leaving_no_temp_file() -> None:
 
 class TestSecrets:
     def test_secret_round_trip_via_keyring(self, fake_keyring) -> None:
-        config.set_secret("anthropic", "sk-ant-test")
+        config.set_secret("gemini", "sk-ant-test")
 
-        assert config.get_secret("anthropic") == "sk-ant-test"
+        assert config.get_secret("gemini") == "sk-ant-test"
 
     def test_keyring_storage_never_touches_config_file(self, fake_keyring) -> None:
-        config.set_secret("anthropic", "sk-ant-test")
+        config.set_secret("gemini", "sk-ant-test")
         config.save(config.load())
 
         raw = paths.config_path().read_text(encoding="utf-8")
         assert "sk-ant-test" not in raw
 
     def test_missing_secret_returns_none(self, fake_keyring) -> None:
-        assert config.get_secret("openai") is None
+        assert config.get_secret("gemini") is None
 
     def test_delete_removes_the_secret(self, fake_keyring) -> None:
-        config.set_secret("openai", "sk-openai-test")
-        config.delete_secret("openai")
+        config.set_secret("gemini", "sk-openai-test")
+        config.delete_secret("gemini")
 
-        assert config.get_secret("openai") is None
+        assert config.get_secret("gemini") is None
 
     def test_environment_variable_overrides_stored_secret(
         self, fake_keyring, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        config.set_secret("anthropic", "from-keyring")
-        monkeypatch.setenv("TRENDKNIP_SECRET_ANTHROPIC", "from-env")
+        config.set_secret("gemini", "from-keyring")
+        monkeypatch.setenv("TRENDKNIP_SECRET_GEMINI", "from-env")
 
-        assert config.get_secret("anthropic") == "from-env"
+        assert config.get_secret("gemini") == "from-env"
 
 
 class TestSecretsWithoutKeyring:
@@ -196,12 +196,12 @@ class TestSecretsWithoutKeyring:
 
     def test_set_raises_and_writes_nothing(self, no_keyring) -> None:
         with pytest.raises(config.SecretStorageError):
-            config.set_secret("anthropic", "sk-plaintext")
+            config.set_secret("gemini", "sk-plaintext")
         config.save(config.load())
         assert "sk-plaintext" not in paths.config_path().read_text(encoding="utf-8")
 
     def test_get_returns_none(self, no_keyring) -> None:
-        assert config.get_secret("anthropic") is None
+        assert config.get_secret("gemini") is None
 
     def test_a_broken_keyring_raises_on_write(self, failing_keyring) -> None:
         with pytest.raises(config.SecretStorageError) as caught:
@@ -235,7 +235,8 @@ def test_the_windows_uninstaller_knows_every_key() -> None:
     hooks = Path(__file__).parents[2] / "src-tauri" / "windows" / "hooks.nsh"
     listed = re.findall(r'TRENDKNIP_DELETE_KEY "(.*?)"', hooks.read_text(encoding="utf-8"))
     service = config.KEYRING_SERVICE
-    assert set(listed) == {service, *(f"{name}@{service}" for name in config.SECRET_NAMES)}
+    names = (*config.SECRET_NAMES, *config.OLD_SECRET_NAMES)
+    assert set(listed) == {service, *(f"{name}@{service}" for name in names)}
 
 
 @pytest.mark.parametrize(

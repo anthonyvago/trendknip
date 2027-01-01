@@ -12,7 +12,7 @@ from .look import MAX_CHARACTERS, Character, Look, Part
 from .shows import Shows
 
 Language = Literal["en", "nl"]
-CreationStatus = Literal["working", "asks", "done", "cancelled"]
+CreationStatus = Literal["working", "done", "cancelled"]
 VideoStatus = Literal["waiting", "working", "needs_voice", "done", "failed", "cancelled"]
 Tone = Literal["", "funny", "scary", "exciting", "sad", "calm"]
 Step = Literal["", "story", "voice", "pictures", "video"]
@@ -138,21 +138,6 @@ class Story(Part):
         return " ".join(scene.text for scene in self.scenes)
 
 
-class CostItem(Part):
-    source: str
-    count: int
-    unit: Literal["pictures", "characters"] = "pictures"
-    amount: float
-
-
-class Cost(Part):
-    currency: str
-    amount: float
-    #: False when it is an estimate.
-    exact: bool = False
-    items: list[CostItem] = []
-
-
 class Video(BaseModel):
     id: str = Field(default_factory=new_id)
     creation_id: str
@@ -179,9 +164,6 @@ class Creation(BaseModel):
     plan: Plan
     options: Options = Field(default_factory=Options)
     status: CreationStatus = "working"
-    cost: Cost | None = None
-    #: Per source, how many paid pictures or characters the user agreed to and are not used yet.
-    allowed: dict[str, int] = {}
     job_id: str | None = None
     created_at: str = Field(default_factory=utcnow)
     videos: list[Video] = []

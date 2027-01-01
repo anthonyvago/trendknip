@@ -4,12 +4,13 @@ import type { Creation, CreationVideo } from '../../api/create'
 import { firstSentence, useSpeak, type Voice } from '../../api/voices'
 import { Button, ErrorNote } from '../../components/ui'
 import { useI18n } from '../../i18n'
+import { AiNotice, noticeFor } from '../settings/AiNotice'
 import { VoiceDialog } from './VoiceDialog'
 import { VoicePicker } from './VoicePicker'
 
 /**
  * Another voice for a video that is there already. Closes once the work has begun: the
- * screen below shows the costs to agree with, or how far it is.
+ * screen below shows how far it is.
  */
 export function VoiceChange({
   creation,
@@ -28,6 +29,11 @@ export function VoiceChange({
   const { voice: wish } = creation.options
   const speed = wish.kind === 'computer' ? wish.speed : 1
 
+  const notice = noticeFor(speak.error)
+  const use = () => {
+    if (chosen) speak.mutate({ voice: { id: chosen.id, speed }, all }, { onSuccess: onClose })
+  }
+
   return (
     <VoiceDialog
       title={t('voices.choose')}
@@ -39,10 +45,7 @@ export function VoiceChange({
             variant="primary"
             disabled={!chosen || (chosen.id === now?.id && !all)}
             busy={speak.isPending}
-            onClick={() =>
-              chosen &&
-              speak.mutate({ voice: { id: chosen.id, speed }, all }, { onSuccess: onClose })
-            }
+            onClick={use}
           >
             {t('voices.use')}
           </Button>
@@ -56,7 +59,6 @@ export function VoiceChange({
         language={creation.plan.language}
         value={chosen?.id ?? now?.id ?? null}
         onChange={setChosen}
-        about={{ creation_id: creation.id, video_id: video.id }}
         ownSentence={(voice) => firstSentence(creation.id, video.id, voice.id)}
       />
       {creation.videos.length > 1 && (
@@ -70,8 +72,16 @@ export function VoiceChange({
           {t('voices.all', { count: creation.videos.length })}
         </label>
       )}
-      {chosen?.paid && <p className="text-xs text-muted">{t('voices.paid.help')}</p>}
-      <ErrorNote error={speak.error} />
+      {notice ? (
+        <AiNotice
+          provider={notice}
+          about="prompt"
+          onAccepted={use}
+          onCancel={() => speak.reset()}
+        />
+      ) : (
+        <ErrorNote error={speak.error} />
+      )}
     </VoiceDialog>
   )
 }

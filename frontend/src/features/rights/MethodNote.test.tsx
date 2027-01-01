@@ -49,24 +49,19 @@ describe('MethodNote', () => {
     ['quick', null],
     ['ollama', null],
     ['ollama', 'http://localhost:11434'],
-    ['openai', 'http://127.0.0.1:1234/v1'],
   ])('says that everything stays here: %s at %s', async (provider, address) => {
     const text = await noteFor(provider, address)
     expect(text).toContain('Alles blijft op deze computer.')
-    expect(text).not.toContain('Dit kost geld')
   })
 
   it.each([
-    ['anthropic', null, 'Anthropic'],
     ['gemini', null, 'Google'],
-    ['openai', null, 'OpenAI'],
-    ['openai', 'https://ai.example.com/v1', 'ai.example.com'],
-  ])('says where the text goes and that it costs money: %s at %s', async (...row) => {
+    ['ollama', 'https://ai.example.com', 'ai.example.com'],
+  ])('says where the text goes: %s at %s', async (...row) => {
     const [provider, address, service] = row
     const text = await noteFor(provider, address)
     expect(text).toContain('(model-x)')
     expect(text).toContain(`De tekst van de video gaat naar ${service}.`)
-    expect(text).toContain(`${service} rekent het af op je eigen account`)
   })
 
   it('does not promise that text stays on this computer when it goes to another one', async () => {

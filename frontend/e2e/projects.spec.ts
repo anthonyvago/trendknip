@@ -254,10 +254,10 @@ test('says what to do when there is nothing yet', async ({ page }) => {
 })
 
 test('asks before the text of a video goes to an AI service', async ({ page, request }) => {
-  await setKey(request, 'anthropic', 'good-key')
+  await setKey(request, 'gemini', 'good-key')
   await saveSettings(request, {
-    active_provider: 'anthropic',
-    providers: { anthropic: { model: 'm' } },
+    active_provider: 'gemini',
+    providers: { gemini: { model: 'gemini-3.8-flash' } },
     general: { ai_notice_accepted: [] },
   })
   try {
@@ -282,7 +282,7 @@ test('asks before the text of a video goes to an AI service', async ({ page, req
     })
   } finally {
     await saveSettings(request, { active_provider: 'quick' })
-    await setKey(request, 'anthropic', null)
+    await setKey(request, 'gemini', null)
   }
 })
 

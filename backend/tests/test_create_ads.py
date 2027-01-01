@@ -7,11 +7,12 @@ from typing import Any
 
 import pytest
 
+from trendknip.config import FREE_GEMINI_MODELS
 from trendknip.create import ads, facts, stories
 from trendknip.create.model import Creation, Video
 from trendknip.create.understand import understand
 from trendknip.providers.base import ModelChoice
-from trendknip.providers.openai_provider import OpenAIProvider
+from trendknip.providers.gemini_provider import GeminiProvider
 
 #: Prompt, name, and words that have to be in the text.
 PROMPTS = [
@@ -157,9 +158,9 @@ GOOD = [
 ]
 
 
-class Large(OpenAIProvider):
+class Large(GeminiProvider):
     def __init__(self, *answers: list[str]) -> None:
-        super().__init__("large", api_key="k")
+        super().__init__(FREE_GEMINI_MODELS[0], api_key="k")
         self.answers, self.asked = list(answers), list[str]()
 
     async def _complete(self, system: str, user: str, schema: Any = None, images: Any = ()) -> str:

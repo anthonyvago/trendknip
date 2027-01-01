@@ -25,7 +25,7 @@ from ..pipeline.transcript import Word
 from ..recordings import without_silence
 from .model import Scene
 from .stories import sentences_of
-from .voices.base import Voice, VoiceEngine, VoiceError
+from .voices.base import Voice, VoiceEngine, VoiceError, VoiceService
 
 log = logging.getLogger(__name__)
 
@@ -67,13 +67,13 @@ class Spoken:
 
 
 def sound_file(folder: Path, voice_id: str, text: str) -> Path:
-    """Where the sound of a scene is kept, so nothing is made or paid twice."""
+    """Where the sound of a scene is kept, so nothing is made twice."""
     name = hashlib.sha256(f"{voice_id}\n{text}".encode()).hexdigest()[:24]
     return folder / f"voice-{name}.wav"
 
 
 def say_scenes(
-    engine: VoiceEngine,
+    engine: VoiceEngine | VoiceService,
     voice: Voice,
     scenes: Sequence[Scene],
     folder: Path,

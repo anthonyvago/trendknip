@@ -11,8 +11,8 @@ import { useStartAnalysis } from './useStartAnalysis'
 
 const settings = {
   general: { ai_notice_accepted: [] },
-  providers: { anthropic: { model: '', base_url: null } },
-  ai_receivers: { anthropic: { server: 'https://api.anthropic.com', needs_notice: true } },
+  providers: { gemini: { model: '', base_url: null } },
+  ai_receivers: { gemini: { server: 'https://generativelanguage.googleapis.com', needs_notice: true } },
 }
 
 const source = makeSource({ type: 'youtube', video_id: 'v1', file_state: 'pending' })
@@ -104,7 +104,7 @@ describe('ImportProblem', () => {
     let accepted = false
     const onStarted = setup('youtube_refused', (path) =>
       path.endsWith('/retry') && !accepted
-        ? refuse('ai_notice_required', { provider: 'anthropic' })
+        ? refuse('ai_notice_required', { provider: 'gemini' })
         : undefined,
     )
     await click('Bestand kiezen')

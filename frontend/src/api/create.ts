@@ -128,27 +128,12 @@ export interface CreationVideo {
   clip_id: string | null
 }
 
-export interface Cost {
-  currency: string
-  amount: number
-  exact: boolean
-  items: {
-    source: string
-    count: number
-    amount: number
-    /** Absent in an older answer: pictures. */
-    unit?: 'pictures' | 'characters'
-  }[]
-}
-
 export interface Creation {
   id: string
   prompt: string
   plan: Plan
   options: CreationOptions
-  /** `asks` waits for the answer about the costs. */
-  status: 'working' | 'asks' | 'done' | 'cancelled'
-  cost: Cost | null
+  status: 'working' | 'done' | 'cancelled'
   /** The project, from the first finished video on. */
   job_id: string | null
   created_at: string
@@ -179,10 +164,8 @@ export interface CreateChoices {
     ready: boolean
     error_code: string | null
     needs_key: boolean
-    costs: boolean
     online: boolean
     /** An AI makes them. */
-    synthetic: boolean
   }[]
 }
 
@@ -260,10 +243,6 @@ export const useCreationAction = (id: string) =>
   )
 export const useDeleteCreation = () =>
   useCreateMutation((id: string) => request<void>('DELETE', `/api/create/${id}`))
-export const useAnswerCost = (id: string) =>
-  useCreateMutation((accepted: boolean) =>
-    request<Creation>('POST', `/api/create/${id}/cost`, { accepted }),
-  )
 
 /** Everything that can be done with one video of a creation. */
 export function useVideoActions(creationId: string, videoId: string) {

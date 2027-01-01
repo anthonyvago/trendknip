@@ -1,6 +1,6 @@
 """The source that always works: pictures that the app draws itself.
 
-No key, no internet, no costs, and nothing of anybody else in the picture.
+No key, no internet, and nothing of anybody else in the picture.
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ import trendknip
 from ...pipeline import ffmpeg
 from ...pipeline.colour import OUTPUT_ARGS
 from ...pipeline.encoders import SOFTWARE
-from ..model import DRAWN, Cost, Picture
+from ..model import DRAWN, Picture
 from .base import Fetch, PictureError, SourceState, Wish
 from .drawing.choice import NAMES, details_of, setting_of, shows_of, video_mood
 from .drawing.details import FPS
@@ -43,9 +43,6 @@ class Drawn:
 
     def state(self) -> SourceState:
         return SourceState(ready=True)
-
-    def estimate(self, wishes: Sequence[Wish]) -> Cost | None:
-        return None
 
     def find(self, wish: Wish, used: Sequence[Picture]) -> Picture | None:
         """``ref`` is the name of a setting and the number of the variant.

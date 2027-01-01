@@ -6,8 +6,7 @@ import { Button } from '../../components/ui'
 import { useI18n } from '../../i18n'
 
 /** The calendar of Postiz. It has no address for the editor of one post. */
-export function postizCalendar({ postiz_mode: mode, postiz_url: address }: Settings['publish']) {
-  if (mode === 'cloud') return 'https://platform.postiz.com/launches'
+export function postizCalendar({ postiz_url: address }: Settings['publish']) {
   try {
     return `${new URL(address).origin}/launches`
   } catch {

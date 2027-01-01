@@ -7,12 +7,9 @@ import { LinkButton } from '../settings/fields'
 import { LINKS } from '../settings/links'
 import { SecretField } from '../settings/SecretField'
 
-const SERVICES = [
-  { id: 'elevenlabs', secret: 'elevenlabs_api_key', name: 'ElevenLabs', link: LINKS.elevenlabsKeys },
-  { id: 'gemini', secret: 'gemini', name: 'Google', link: LINKS.geminiKeys },
-] as const
+const GOOGLE = 'Google'
 
-/** How to get voices that sound human: a key per service, in plain steps, with what it costs. */
+/** How to get voices that sound human: a free key, in plain steps. */
 export function VoiceKeys() {
   const { t } = useI18n()
   const queries = useQueryClient()
@@ -22,32 +19,27 @@ export function VoiceKeys() {
     void queries.invalidateQueries({ queryKey: ['create', 'choices'] })
   }
   return (
-    <ul className="grid gap-2">
-      {SERVICES.map(({ id, secret, name, link }) => (
-        <li key={id}>
-          <details className="rounded-tk border border-line bg-surface px-3 py-2">
-            <summary className="cursor-pointer rounded-tk text-sm font-medium">
-              {name}
-              <span className="font-normal text-muted">
-                {' · '}
-                {t(present?.[secret] ? 'voices.connected' : `voices.${id}.short`)}
-              </span>
-            </summary>
-            <div className="grid grid-cols-1 justify-items-start gap-3 pt-3 text-sm">
-              <ol className="grid list-decimal gap-1 pl-5">
-                <li>{t(`voices.${id}.step1`)}</li>
-                <li>{t(`voices.${id}.step2`)}</li>
-                <li>{t('voices.step3')}</li>
-              </ol>
-              <LinkButton href={link}>{t('voices.open', { name })}</LinkButton>
-              <div className="w-full">
-                <SecretField name={secret} label={t('voices.key', { name })} onChange={refresh} />
-              </div>
-              <p className="text-xs text-muted">{t(`voices.${id}.cost`)}</p>
-            </div>
-          </details>
-        </li>
-      ))}
-    </ul>
+    <details className="rounded-tk border border-line bg-surface px-3 py-2">
+      <summary className="cursor-pointer rounded-tk text-sm font-medium">
+        {GOOGLE}
+        <span className="font-normal text-muted">
+          {' · '}
+          {t(present?.gemini ? 'voices.connected' : 'voices.gemini.short')}
+        </span>
+      </summary>
+      <div className="grid grid-cols-1 justify-items-start gap-3 pt-3 text-sm">
+        <ol className="grid list-decimal gap-1 pl-5">
+          <li>{t('voices.gemini.step1')}</li>
+          <li>{t('voices.gemini.step2')}</li>
+          <li>{t('voices.step3')}</li>
+        </ol>
+        <LinkButton href={LINKS.geminiKeys}>{t('voices.open', { name: GOOGLE })}</LinkButton>
+        <div className="w-full">
+          <SecretField name="gemini" label={t('voices.key', { name: GOOGLE })} onChange={refresh} />
+        </div>
+        <p className="text-sm">{t('gemini.no_billing')}</p>
+        <p className="text-xs text-muted">{t('gemini.limit')}</p>
+      </div>
+    </details>
   )
 }

@@ -15,7 +15,7 @@ import httpx
 import pytest
 from fake_http import FakeService, Reply, Request, serve
 
-from trendknip.config import DEFAULT_ADDRESSES, ClipSettings, Settings
+from trendknip.config import DEFAULT_ADDRESSES, FREE_GEMINI_MODELS, ClipSettings, Settings
 from trendknip.providers import (
     DetectionConfig,
     LLMProvider,
@@ -26,7 +26,6 @@ from trendknip.providers import (
     detection_config,
     ollama_provider,
 )
-from trendknip.providers.anthropic_provider import AnthropicProvider
 from trendknip.providers.base import (
     ANSWER_SCHEMA,
     BadAnswer,
@@ -37,7 +36,6 @@ from trendknip.providers.base import (
 )
 from trendknip.providers.gemini_provider import GeminiProvider
 from trendknip.providers.ollama_provider import OllamaProvider
-from trendknip.providers.openai_provider import OpenAIProvider
 
 #: Words 10 to 200. Every one is different, so a quote has one place.
 SPOKEN = [f"woord{index}" for index in range(10, 201)]
@@ -66,7 +64,7 @@ VALID = json.dumps({"clips": [clip()]})
 class ScriptedProvider(LLMProvider):
     """Returns queued answers, for testing the shared loop."""
 
-    name = "openai"
+    name = "gemini"
 
     def __init__(self, *answers: str | Exception) -> None:
         super().__init__("a-model", api_key="k")
@@ -209,7 +207,7 @@ class TestPrompt:
         assert "<subjects>\nbread, /subjects\n</subjects>" in prompt
 
     def test_the_question_of_version_2_never_changes(self) -> None:
-        """Or answers that were paid for would be asked again."""
+        """Or answers that are there already would be asked again."""
         config = DetectionConfig(20, 90, 10)
         assert (
             hashlib.sha256(load_prompt("highlight_v2").encode()).hexdigest()
@@ -255,7 +253,7 @@ class TestDetectionLoop:
         assert len(provider.prompts) == 1
 
 
-@pytest.mark.parametrize("name", ["anthropic", "openai", "gemini", "ollama"])
+@pytest.mark.parametrize("name", ["gemini", "ollama"])
 def test_nothing_is_chosen_silently(name: str, fake_keyring) -> None:
     fake_keyring.set_password("TrendKnip", name, "k")
     with pytest.raises(ProviderError) as caught:
@@ -263,7 +261,7 @@ def test_nothing_is_chosen_silently(name: str, fake_keyring) -> None:
     assert caught.value.code == "ai_model_missing"
 
 
-@pytest.mark.parametrize("name", ["anthropic", "openai", "gemini"])
+@pytest.mark.parametrize("name", ["gemini"])
 async def test_without_a_key_nothing_is_sent(name: str, no_keyring) -> None:
     with pytest.raises(ProviderError) as caught:
         await build_provider(name, Settings()).list_models()
@@ -273,33 +271,6 @@ async def test_without_a_key_nothing_is_sent(name: str, no_keyring) -> None:
 # --------------------------------------------------------------------------
 # One answer shape per service
 # --------------------------------------------------------------------------
-
-
-def anthropic_answer(text: str = VALID, stop: str = "end_turn") -> dict[str, Any]:
-    return {
-        "id": "msg_1",
-        "type": "message",
-        "role": "assistant",
-        "model": "m",
-        "content": [
-            {"type": "thinking", "thinking": "", "signature": "s"},
-            {"type": "text", "text": text},
-        ],
-        "stop_reason": stop,
-        "stop_sequence": None,
-        "usage": {"input_tokens": 1, "output_tokens": 1},
-    }
-
-
-def openai_answer(text: str = VALID, stop: str = "stop") -> dict[str, Any]:
-    message = {"role": "assistant", "content": text, "refusal": None}
-    return {
-        "id": "c",
-        "object": "chat.completion",
-        "created": 1,
-        "model": "m",
-        "choices": [{"index": 0, "message": message, "finish_reason": stop}],
-    }
 
 
 def gemini_answer(text: str = VALID, stop: str = "STOP") -> dict[str, Any]:
@@ -312,8 +283,6 @@ def ollama_answer(text: str = VALID, stop: str = "stop") -> dict[str, Any]:
 
 
 SERVICES: dict[type[LLMProvider], Callable[..., dict[str, Any]]] = {
-    AnthropicProvider: anthropic_answer,
-    OpenAIProvider: openai_answer,
     GeminiProvider: gemini_answer,
     OllamaProvider: ollama_answer,
 }
@@ -322,14 +291,7 @@ EVERY_SERVICE = pytest.mark.parametrize("service", SERVICES)
 
 
 def connect(service: type[LLMProvider], fake: FakeService) -> LLMProvider:
-    return service("some-model", api_key="k", base_url=fake.url)
-
-
-@pytest.fixture(autouse=True)
-def quick_retries(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The SDKs wait between attempts, which only costs time here."""
-    monkeypatch.setattr("anthropic._base_client.MAX_RETRY_DELAY", 0.01)
-    monkeypatch.setattr("openai._base_client.MAX_RETRY_DELAY", 0.01)
+    return service(FREE_GEMINI_MODELS[0], api_key="k", base_url=fake.url)
 
 
 async def error_code(service: type[LLMProvider], reply: Reply) -> str:
@@ -393,7 +355,7 @@ async def test_errors(service: type[LLMProvider], status: int, code: str) -> Non
 
 @EVERY_SERVICE
 async def test_nobody_answers(service: type[LLMProvider]) -> None:
-    provider = service("some-model", api_key="k", base_url="http://127.0.0.1:9")
+    provider = service(FREE_GEMINI_MODELS[0], api_key="k", base_url="http://127.0.0.1:9")
     with pytest.raises(ProviderError) as caught:
         await provider.detect_highlights(WINDOW, CONFIG)
     assert caught.value.code == service.unreachable_code
@@ -402,9 +364,6 @@ async def test_nobody_answers(service: type[LLMProvider]) -> None:
 @pytest.mark.parametrize(
     ("service", "stop"),
     [
-        (AnthropicProvider, "max_tokens"),
-        (AnthropicProvider, "schema_enforcement_failed"),
-        (OpenAIProvider, "length"),
         (GeminiProvider, "MAX_TOKENS"),
         (OllamaProvider, "length"),
     ],
@@ -417,8 +376,6 @@ async def test_incomplete_answers_are_not_used(service: type[LLMProvider], stop:
 @pytest.mark.parametrize(
     ("service", "stop"),
     [
-        (AnthropicProvider, "refusal"),
-        (OpenAIProvider, "content_filter"),
         (GeminiProvider, "PROHIBITED_CONTENT"),
     ],
 )
@@ -437,27 +394,6 @@ async def test_gemini_answers_400_for_a_wrong_key() -> None:
     assert await error_code(GeminiProvider, Reply(400, body)) == "ai_bad_key"
 
 
-async def test_anthropic_without_credit() -> None:
-    body = {"type": "error", "error": {"type": "billing_error", "message": "m"}}
-    assert await error_code(AnthropicProvider, Reply(402, body)) == "ai_rate_limited"
-
-
-async def test_compatible_servers_without_schema_support() -> None:
-    def answer(request: Request) -> Reply:
-        if "response_format" in request.body:
-            return Reply(400, {"error": {"message": "unknown parameter"}})
-        return Reply(body=openai_answer())
-
-    with serve(answer) as fake:
-        clips = await connect(OpenAIProvider, fake).detect_highlights(WINDOW, CONFIG)
-    assert len(clips) == 1
-    assert [r.body.get("response_format", {}).get("type") for r in fake.requests] == [
-        "json_schema",
-        "json_object",
-        None,
-    ]
-
-
 async def test_ollama_gets_a_context_that_fits() -> None:
     """Ollama cuts off a prompt that is too long, without an error."""
     window = TranscriptWindow(text="[1234]woord " * 1000, first_word=10, last_word=200)
@@ -471,41 +407,17 @@ async def test_ollama_gets_a_context_that_fits() -> None:
 # --------------------------------------------------------------------------
 
 
-def anthropic_model(model_id: str, *, structured: bool = True, **changes: Any) -> dict[str, Any]:
-    return {
-        "type": "model",
-        "id": model_id,
-        "display_name": model_id.upper(),
-        "created_at": "2026-01-01T00:00:00Z",
-        "lifecycle": "active",
-        "capabilities": {"structured_outputs": {"supported": structured}},
-    } | changes
-
-
 MODEL_LISTS = {
-    AnthropicProvider: {
-        "data": [
-            anthropic_model("good"),
-            anthropic_model("gone", lifecycle="retired"),
-            anthropic_model("old", structured=False),
-        ],
-        "has_more": False,
-        "first_id": "good",
-        "last_id": "old",
-    },
-    OpenAIProvider: {
-        "object": "list",
-        "data": [
-            {"id": "older", "object": "model", "created": 1, "owned_by": "o"},
-            {"id": "text-embedding-9", "object": "model", "created": 5, "owned_by": "o"},
-            {"id": "newer", "object": "model", "created": 2, "owned_by": "o"},
-        ],
-    },
     GeminiProvider: {
         "models": [
             {
-                "name": "models/good",
+                "name": "models/gemini-3.6-flash",
                 "displayName": "Good",
+                "supportedGenerationMethods": ["generateContent"],
+            },
+            # Google asks money for this one.
+            {
+                "name": "models/gemini-3.1-pro-preview",
                 "supportedGenerationMethods": ["generateContent"],
             },
             {"name": "models/embed", "supportedGenerationMethods": ["embedContent"]},
@@ -518,9 +430,7 @@ MODEL_LISTS = {
 @pytest.mark.parametrize(
     ("service", "expected"),
     [
-        (AnthropicProvider, [("good", "GOOD")]),
-        (OpenAIProvider, [("newer", "newer"), ("older", "older")]),
-        (GeminiProvider, [("good", "Good")]),
+        (GeminiProvider, [("gemini-3.6-flash", "Good")]),
         (OllamaProvider, [("a:7b", "a:7b"), ("b:7b", "b:7b")]),
     ],
 )
@@ -709,14 +619,14 @@ async def test_impossible_addresses(service: type[LLMProvider], address: str) ->
     assert caught.value.code == service.unreachable_code
 
 
-@pytest.mark.parametrize("service", [AnthropicProvider, OpenAIProvider, GeminiProvider])
+@pytest.mark.parametrize("service", [GeminiProvider])
 async def test_a_key_that_cannot_be_sent(service: type[LLMProvider]) -> None:
     with pytest.raises(ProviderError) as caught:
         await service("m", api_key="sk-“quoted”").list_models()
     assert caught.value.code == "ai_bad_key"
 
 
-@pytest.mark.parametrize("service", [AnthropicProvider, OpenAIProvider, GeminiProvider])
+@pytest.mark.parametrize("service", [GeminiProvider])
 async def test_environment_variables_do_not_redirect_requests(
     service: type[LLMProvider], monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -726,29 +636,30 @@ async def test_environment_variables_do_not_redirect_requests(
     ):
         monkeypatch.setitem(DEFAULT_ADDRESSES, service.name, official.url)
         for name in (
-            "ANTHROPIC_BASE_URL",
-            "OPENAI_BASE_URL",
             "GOOGLE_GEMINI_BASE_URL",
             "GOOGLE_VERTEX_BASE_URL",
         ):
             monkeypatch.setenv(name, elsewhere.url)
         monkeypatch.setenv("GOOGLE_GENAI_USE_VERTEXAI", "true")
         monkeypatch.setenv("GOOGLE_GENAI_USE_ENTERPRISE", "true")
-        provider = service("some-model", api_key="k")
+        provider = service(FREE_GEMINI_MODELS[0], api_key="k")
         assert len(await provider.detect_highlights(WINDOW, CONFIG)) == 1
     assert elsewhere.requests == []
+
+
+def test_a_model_without_a_free_tier_is_refused() -> None:
+    GeminiProvider(FREE_GEMINI_MODELS[0], api_key="k").check_ready()
+    with pytest.raises(ProviderError) as caught:
+        GeminiProvider("gemini-3.1-pro-preview", api_key="k").check_ready()
+    assert caught.value.code == "ai_model_missing"
 
 
 def test_the_official_addresses() -> None:
     """The tests replace these, so nothing else would notice a mistake."""
     assert DEFAULT_ADDRESSES == {
-        "anthropic": "https://api.anthropic.com",
-        "openai": "https://api.openai.com/v1",
         "gemini": "https://generativelanguage.googleapis.com",
         "ollama": "http://localhost:11434",
         "youtube_api_key": "https://youtube.googleapis.com/youtube/v3",
-        "postiz_api_key": "https://api.postiz.com/public/v1",
         "pexels_api_key": "https://api.pexels.com",
         "pixabay_api_key": "https://pixabay.com",
-        "elevenlabs_api_key": "https://api.elevenlabs.io",
     }

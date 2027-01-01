@@ -194,29 +194,29 @@ const settings = {
     "Geteld vanaf de laatste keer dat je de video gebruikte. Zolang je er geen clip van hebt geëxporteerd, blijft de video staan.",
 
   // AI
+  "settings.old_keys":
+    "Sleutels die de app niet meer gebruikt",
+  "settings.old_keys.help":
+    "Ze staan nog in de kluis van je computer. Niets gebruikt ze, dus je kunt ze verwijderen.",
+  "settings.old_keys.remove":
+    "Verwijderen",
+  "settings.old_keys.remove_name":
+    "Sleutel voor {name} verwijderen",
   "settings.ai.method": "Manier om highlights te kiezen",
   "settings.ai.quick": "Zonder AI",
   "settings.ai.quick.help":
     "Gratis en meteen klaar. Kijkt naar spreektempo, vragen en stiltes. Er gaat niets naar buiten.",
-  "settings.ai.anthropic": "Claude van Anthropic",
-  "settings.ai.anthropic.help":
-    "Begrijpt de inhoud goed. Je betaalt Anthropic per gebruik en stuurt de tekst van de video mee.",
-  "settings.ai.openai": "OpenAI of een vergelijkbare dienst",
-  "settings.ai.openai.help":
-    "Begrijpt de inhoud goed. Je betaalt de dienst per gebruik en stuurt de tekst van de video mee.",
   "settings.ai.gemini": "Gemini van Google",
   "settings.ai.gemini.help":
-    "Begrijpt de inhoud goed. Gebruik gaat via je Google-account. Je stuurt de tekst van de video mee.",
-  "settings.ai.service.anthropic": "Anthropic",
-  "settings.ai.service.openai": "OpenAI",
+    "Begrijpt de inhoud goed. Je hebt er een sleutel voor nodig, en die is gratis. Je stuurt de tekst van de video mee.",
   "settings.ai.service.gemini": "Google",
   "settings.ai.notice.title": "De tekst van je video gaat naar buiten",
   "settings.ai.notice.text":
     "Bij elke analyse stuurt de app wat er in de video wordt gezegd, als tekst, naar {service}. Ook waar je kanaal over gaat en je wensen voor clips gaan mee, als je die hebt ingevuld. Beeld en geluid blijven op je computer.",
   "settings.ai.notice.people":
     "Zeggen mensen in de video iets persoonlijks of vertrouwelijks, vraag dan eerst of dit mag.",
-  "settings.ai.notice.cost":
-    "De dienst rekent kosten via je eigen account en heeft een eigen privacybeleid.",
+  "settings.ai.notice.google":
+    "Google heeft een eigen privacybeleid, en gebruikt de tekst om zijn producten te verbeteren.",
   "settings.ai.notice.accept": "Begrepen, deze AI gebruiken",
   "settings.ai.key": "Sleutel van de dienst",
   "settings.ai.key.open": "Sleutel aanmaken op de website",
@@ -228,17 +228,14 @@ const settings = {
   "settings.ai.status.unreachable":
     "De dienst is niet bereikbaar. Controleer je internetverbinding en het adres.",
   "settings.ai.status.no_models":
-    "De dienst antwoordt, maar biedt geen modellen aan. Controleer je account of het adres.",
+    "De dienst antwoordt, maar biedt geen model aan dat de app mag gebruiken. Controleer je sleutel.",
   "settings.ai.status.rate_limited":
-    "De dienst is even te druk, of je tegoed is op. Controleer je account of probeer het later opnieuw.",
+    "De gratis limiet van Google is nu op. Probeer het over een paar minuten opnieuw. Helpt dat niet, dan begint hij rond 9 uur ’s ochtends Nederlandse tijd opnieuw.",
   "settings.ai.status.error":
     "De dienst gaf een onverwacht antwoord. Probeer het later opnieuw.",
   "settings.ai.model": "Model",
   "settings.ai.model.choose": "Kies een model",
   "settings.ai.model.help": "Deze lijst komt rechtstreeks van de aanbieder.",
-  "settings.ai.address.openai": "Een andere dienst gebruiken",
-  "settings.ai.address.openai.help":
-    "Voor diensten die werken zoals OpenAI. Laat leeg voor OpenAI zelf.",
   "settings.ollama.get": "Ollama downloaden",
   "settings.ai.ollama": "Je eigen AI, thuis (Ollama)",
   "settings.ai.ollama.help":
@@ -287,8 +284,6 @@ const settings = {
   "settings.ollama.stop": "Download stoppen",
   "settings.ollama.failed":
     "{model} is niet gedownload. Controleer de naam en je internetverbinding.",
-  "settings.ai.key.not_needed":
-    "Deze dienst staat op je eigen computer, dus een sleutel is niet nodig.",
 
   // What the next analysis uses
   "settings.next.quick": "De volgende analyse kiest highlights zonder AI.",
@@ -306,7 +301,7 @@ const settings = {
   "settings.next.problem.no_models": "Er is nog geen model om te gebruiken.",
   "settings.next.problem.unreachable": "De gekozen AI is niet bereikbaar.",
   "settings.next.problem.rate_limited":
-    "De dienst is te druk, of je tegoed is op.",
+    "De gratis limiet van Google is nu op. Probeer het over een paar minuten opnieuw. Helpt dat niet, dan begint hij rond 9 uur ’s ochtends Nederlandse tijd opnieuw.",
   "settings.next.problem.error": "De dienst gaf een onverwacht antwoord.",
   "settings.next.speech":
     "De volgende analyse gebruikt het spraakmodel {name}.",
@@ -453,25 +448,20 @@ const settings = {
 
   // Postiz
   "settings.postiz.where": "Waar draait je Postiz?",
-  "settings.postiz.intro": "Postiz is een aparte dienst met een eigen account.",
-  "settings.postiz.cloud": "Postiz Cloud",
-  "settings.postiz.cloud.help":
-    "Het makkelijkst om mee te beginnen. Bekijk vooraf de prijs op de website van Postiz.",
-  "settings.postiz.own": "Eigen server",
-  "settings.postiz.own.help":
-    "Alleen als jij of iemand anders Postiz zelf heeft geïnstalleerd.",
+  "settings.postiz.intro":
+    "Postiz plaatst je clips voor je. De app werkt met Postiz op een eigen server, of die van iemand die je kent. Zonder Postiz plaats je met de hand.",
   "settings.postiz.address.help":
     "Meestal het adres van je Postiz met /api erachter.",
-  "settings.postiz.tiktok": "Let op bij een eigen server",
+  "settings.postiz.tiktok":
+    "Goed om te weten",
   "settings.postiz.tiktok.text":
     "Voor TikTok heb je een eigen TikTok-app nodig. Zolang TikTok die niet heeft gecontroleerd, zijn je berichten alleen voor jezelf zichtbaar. Er kunnen dan hooguit 5 mensen per 24 uur plaatsen, en hun account moet op privé staan.",
   "settings.postiz.youtube.text":
-    "Voor YouTube heb je een eigen project bij Google nodig. Met Postiz Cloud is dit allemaal niet nodig.",
+    "Voor YouTube heb je een eigen project bij Google nodig.",
   "settings.postiz.connect": "Verbinden",
   "settings.postiz.key": "Sleutel van Postiz",
   "settings.postiz.key.help":
     "Je vindt hem in Postiz onder Settings, Developers, Public API.",
-  "settings.postiz.open": "Postiz openen",
   "settings.postiz.test": "Verbinding testen",
   "settings.postiz.test.ok": "De verbinding werkt.",
   "settings.postiz.test.key_missing":

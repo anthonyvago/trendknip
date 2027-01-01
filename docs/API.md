@@ -20,9 +20,9 @@ not fit the quota at a new `discover.interval_hours`.
 ```ts
 interface Settings {
   general: { language: 'nl' | 'en' | null; terms_accepted_at: string | null; onboarding_done: boolean
-             ai_notice_accepted: string[]    // servers, such as https://api.openai.com
+             ai_notice_accepted: string[]    // servers, such as https://generativelanguage.googleapis.com
              run_in_background: boolean }
-  active_provider: 'quick' | 'anthropic' | 'openai' | 'gemini' | 'ollama'   // 'quick' = without AI
+  active_provider: 'quick' | 'gemini' | 'ollama'   // 'quick' = without AI
   providers: Record<string, { model: string; base_url: string | null }>
   whisper: { model: string; language: string; use_gpu: boolean; use_apple_gpu: boolean; compute_type: string }
   clips: { min_duration_s: number; max_duration_s: number; max_clips: number; extra_instructions: string
@@ -36,23 +36,24 @@ interface Settings {
             logo_corner: 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right' }
   discover: { region: string; interval_hours: 2 | 3 | 4 | 6; hide_live: boolean; hide_shorter_than_s: number }
   imports: { youtube_enabled: boolean; youtube_consent_at: string | null; delete_sources_after_days: number | null }
-  publish: { postiz_mode: 'cloud' | 'self_hosted'; postiz_url: string }
+  publish: { postiz_url: string }
   appearance: { follow_system: boolean; theme: string; light_theme: string; dark_theme: string }
   updates: { auto_check: boolean; auto_download: boolean; channel: 'stable' | 'beta' }
   keys_present: Record<SecretName, boolean>      // read only: a key for key_servers.current is stored
   key_servers: Record<SecretName, { current: string | null; stored: string | null }>   // read only
-  ai_receivers: Record<'anthropic' | 'openai' | 'gemini' | 'ollama',                   // read only
+  ai_receivers: Record<'gemini' | 'ollama',   // read only
                        { server: string | null; needs_notice: boolean }>
+  old_keys: string[]                             // read only: stored keys of services that the app no longer uses
 }
-type SecretName = 'anthropic' | 'openai' | 'gemini' | 'youtube_api_key' | 'postiz_api_key'
+type SecretName = 'gemini' | 'youtube_api_key' | 'postiz_api_key' | 'pexels_api_key' | 'pixabay_api_key'
 ```
 
 | Route | Purpose |
 |---|---|
-| `PUT /settings/secrets/{name}` `{value, server?}` | Store a key in the OS keyring, for the server the settings point to now. `server` is the one the user saw (`key_servers.current`); `409 address_changed` if it is another one by now. `422 address_missing` for an own Postiz server without an address, `503 keyring_unavailable`, `422 invalid_key` for characters that no key has. |
-| `DELETE /settings/secrets/{name}` | Remove a key, whatever server it is for. `503 keyring_unavailable` when it may still be there |
+| `PUT /settings/secrets/{name}` `{value, server?}` | Store a key in the OS keyring, for the server the settings point to now. `server` is the one the user saw (`key_servers.current`); `409 address_changed` if it is another one by now. `422 address_missing` for Postiz without an address, `503 keyring_unavailable`, `422 invalid_key` for characters that no key has. |
+| `DELETE /settings/secrets/{name}` | Remove a key, whatever server it is for. Also one of `old_keys`; such a name can only be removed. `503 keyring_unavailable` when it may still be there |
 
-**A key belongs to one server**: the scheme, host, and port it was entered for, such as `https://api.openai.com`. The app never sends it to another one. When the address changes, `keys_present` becomes false, `key_servers.stored` still names the server of the stored key, and the user is asked for a new key. Going back to the old address makes the stored key work again. A new key replaces the stored one. Keys stored by an older version belong to the address in the settings at that moment, or else to the service itself.
+**A key belongs to one server**: the scheme, host, and port it was entered for, such as `https://generativelanguage.googleapis.com`. The app never sends it to another one. When the address changes, `keys_present` becomes false, `key_servers.stored` still names the server of the stored key, and the user is asked for a new key. Going back to the old address makes the stored key work again. A new key replaces the stored one. Keys stored by an older version belong to the address in the settings at that moment, or else to the service itself.
 
 **Addresses** in `providers.*.base_url` and `publish.postiz_url` are checked when they change: `422 bad_address {fields}` for anything but http or https, for a name or password in the address, and for IP addresses in another notation, `422 https_required {fields}` for http outside the user's own network. `503 keyring_unavailable` when an old key cannot be tied to its server first. An address without a scheme gets https.
 
@@ -168,11 +169,11 @@ How captions are drawn, in the preview and in the export (`H` is the frame heigh
 | `POST /sources/{id}/subtitles` `{path}` | Attach an `.srt`; transcription is skipped. `422 bad_subtitles` |
 | `GET /sources`, `GET /sources/{id}`, `DELETE /sources/{id}` | Lists are complete, newest first. `GET /sources` leaves out videos from the feed whose analysis was never started. `DELETE` removes the media, jobs, and clips, never exported files or posts. `409 busy` while a job runs |
 | `GET /sources/{id}/posts` → `Publication[]` | Posts with clips of this source that still wait in Postiz: drafts, posts on their way there, and scheduled posts whose moment has not passed |
-| `POST /jobs` `{source_id, confirm_large?, without_ai?}` → `201 Job` | Start the analysis with the current settings. The job keeps its own copy of them. `without_ai` chooses moments without AI for this job only. A source can have several jobs; each has its own clips, and an earlier one never changes. The transcript of an earlier job is used again when the speech model, the language, and the file are the same. `404 source_not_found`. `409 ai_notice_required` `{provider, server}`: text would go to a server that is not in `general.ai_notice_accepted`; show `AiNotice` and start again. Another address is another server, also in the own network. Only an Ollama or OpenAI-compatible server on this computer needs no notice. Older versions stored the name of the provider; that counts for the address in the settings at that moment. `409 ai_no_key` and `409 ai_model_missing` `{provider}`: the chosen AI is not set up |
+| `POST /jobs` `{source_id, confirm_large?, without_ai?}` → `201 Job` | Start the analysis with the current settings. The job keeps its own copy of them. `without_ai` chooses moments without AI for this job only. A source can have several jobs; each has its own clips, and an earlier one never changes. The transcript of an earlier job is used again when the speech model, the language, and the file are the same. `404 source_not_found`. `409 ai_notice_required` `{provider, server}`: text would go to a server that is not in `general.ai_notice_accepted`; show `AiNotice` and start again. Another address is another server, also in the own network. Only a server on this computer needs no notice. Older versions stored the name of the provider; that counts for the address in the settings at that moment. `409 ai_no_key` and `409 ai_model_missing` `{provider}`: the chosen AI is not set up |
 | `GET /jobs`, `GET /jobs/{id}` | All jobs, newest first. Several can be `running`. A job is `queued` whenever it waits for its turn, also halfway: `current_stage` is then the step it waits for, and `progress` what is done. `paused_until`: a website refused another download, and this one is tried after that moment. `is_first`: the user put it before the others, also after a restart |
 | `POST /jobs/{id}/first` → `Job` | Let a waiting job go before all others in every lane. What is running goes on. `409 job_not_waiting` |
 | `GET /jobs/{id}/events` | SSE: `snapshot` (Job), `progress` `{stage, stage_progress, overall, detail, seconds_left, thinking}`, `waiting` `{stage}` (waits for its turn to do this step), `done`, `failed` `{error_code, error}`, `cancelled`, `heartbeat`. `detail`: `model_download` while the speech model is fetched, `thinking` while an AI works, else null. `seconds_left`: for this step, null until that can be said honestly. `thinking`, every 3 seconds: `{part, parts, seconds, model, server}`, with how long the AI has been busy with this part. The stream ends after `done`, `failed`, `cancelled`, or the snapshot of a job that has ended |
-| `POST /jobs/{id}/cancel`, `POST /jobs/{id}/retry` | A running job answers `running` until it has stopped, then the `cancelled` event follows. A waiting job is `cancelled` at once. Retry resumes at the stage that stopped. Parts of the text that an AI service already judged are not sent, or paid for, again. While there are no clips yet it takes over the current settings, because a missing key or model is fixed there; then the same `409` answers as for a start apply. `409 job_not_active`, `409 job_active` |
+| `POST /jobs/{id}/cancel`, `POST /jobs/{id}/retry` | A running job answers `running` until it has stopped, then the `cancelled` event follows. A waiting job is `cancelled` at once. Retry resumes at the stage that stopped. Parts of the text that an AI service already judged are not sent again. While there are no clips yet it takes over the current settings, because a missing key or model is fixed there; then the same `409` answers as for a start apply. `409 job_not_active`, `409 job_active` |
 | `GET /jobs/{id}/clips` | Ranked |
 | `GET /jobs/{id}/media` → `{video_url \| null, progress \| null}` | Signed path for the player. Not every webview plays mkv, webm, HEVC, or 10-bit video, so those get a copy in H.264 of at most 720p. `video_url` is null while it is being made: ask again. Because of that copy, place the crop with fractions of `source_width` and `source_height`. `404 media_missing` |
 | `/media/source/{id}`, `/media/thumbnail/{id}` | Signed. The id of a job or a source. Supports ranges. `404 media_missing`, `409 not_ready` while a playable copy is being made |
@@ -320,7 +321,7 @@ interface PublishItem { clip_id: string; integration_id: string
 
 | Route | Purpose |
 |---|---|
-| `POST /publish/test` → `{ok, code}` | `ok`, `key_missing` (also when the stored key is for another server), `key_invalid`, `no_subscription`, `unreachable`, `bad_address`, `https_required`, `postiz_error` |
+| `POST /publish/test` → `{ok, code}` | `ok`, `key_missing` (also when the stored key is for another server), `key_invalid`, `unreachable`, `bad_address`, `https_required`, `postiz_error` |
 | `GET /publish/channels` → `Channel[]` | Same codes as errors: `502` for `unreachable` and `postiz_error`, `422` for `bad_address` and `https_required`, otherwise `409` |
 | `POST /publish/suggest` `{clip_id, provider}` → `{title, content, hashtags, attribution}` | `content` ends with `attribution` when the rights require it, and does not contain the hashtags. `hashtags`: `string[]`, with `#` |
 | `POST /publish/validate` and `POST /publish` `{mode, scheduled_at?, confirmed?, own_contribution?, items: PublishItem[]}` | `validate` → `{problems: {index, field, code, limit?}[]}`. `publish` → `202 Publication[]`; `422 validation_failed {problems}`, `409 not_confirmed` for `now` |
@@ -359,7 +360,7 @@ Required settings, for drafts too. The backend adds `__type` and the title:
 
 A problem with `scheduled_at` has the index of the item when that item has its own moment.
 
-Error codes of a failed publication: `unknown_outcome` (the post may exist or be online; `error` can be empty), `interrupted` (the app closed before it was sent), `rate_limited`, `plan_limit`, `postiz_refused`, `platform_failed`, `remote_missing` (deleted in Postiz), `export_changed`, `not_exported`, those of an export task, `file_too_large`, `date_in_past`, `internal`, and the connection codes above. A post with mode `now` stays `scheduled` until a refresh sees that the platform published it. A draft that the user plans in Postiz becomes `scheduled`, with that moment.
+Error codes of a failed publication: `unknown_outcome` (the post may exist or be online; `error` can be empty), `interrupted` (the app closed before it was sent), `rate_limited`, `postiz_refused`, `platform_failed`, `remote_missing` (deleted in Postiz), `export_changed`, `not_exported`, those of an export task, `file_too_large`, `date_in_past`, `internal`, and the connection codes above. A post with mode `now` stays `scheduled` until a refresh sees that the platform published it. A draft that the user plans in Postiz becomes `scheduled`, with that moment.
 
 ### Posting without Postiz
 
@@ -490,12 +491,10 @@ interface CreationOptions {
   characters: Character[]                  // 0..4, the main character first. Empty: the app chooses
   inspirations: string[] }                 // what the look was made from, see "Looks"
 
-type CreationStatus = 'working' | 'asks' | 'done' | 'cancelled'      // asks: waits for the answer about the costs
+type CreationStatus = 'working' | 'done' | 'cancelled'
 interface Creation { id: string; prompt: string; plan: Plan; options: CreationOptions; status: CreationStatus
-  cost: Cost | null                        // with 'asks'
   job_id: string | null                    // the project, from the first finished video on
   created_at: string; videos: CreationVideo[] }
-interface Cost { currency: string; amount: number; exact: boolean; items: { source: string; count: number; amount: number }[] }
 
 interface CreationVideo { id: string; position: number            // from 1
   status: 'waiting' | 'working' | 'needs_voice' | 'done' | 'failed' | 'cancelled'
@@ -524,7 +523,7 @@ interface Shows { place: string; things: { kind: string; colour: string | null; 
 interface Picture { source: string; ref: string   // ref: what the source itself knows it by
   kind: 'image' | 'video'; from_s: number  // video: where the used part starts
   credit: string                           // maker and link, when the terms of the source ask for it
-  synthetic: boolean                       // made by an AI
+  synthetic: boolean                       // made by an AI, in videos of older versions
   chosen: boolean                          // by the user, so it is not replaced when the story changes
   thumbnail_url: string | null }           // signed
 
@@ -532,7 +531,7 @@ interface CreateChoices {
   writer: { provider: string; model: string; server: string | null; ready: boolean; error_code: string | null; notice: boolean }
   voices: { id: string; name: string; language: 'en' | 'nl'; gender: 'f' | 'm' | ''; sample_url: string | null }[]
   voice_model: Model | null                // to download first, see GET /models. null: nothing is needed
-  pictures: { id: string; ready: boolean; error_code: string | null; needs_key: boolean; costs: boolean; online: boolean; synthetic: boolean }[] }
+  pictures: { id: string; ready: boolean; error_code: string | null; needs_key: boolean; online: boolean }[] }
 ```
 
 | Route | Purpose |
@@ -541,7 +540,6 @@ interface CreateChoices {
 | `POST /create/understand` `{prompt}` → `Plan & { stories: number; longest_s: number \| null; missing: ('name' \| 'what' \| 'when')[]; voice_tone: string }` | By rules, without an AI and at once. `stories`: how many different ones the app can tell without an AI. `longest_s`: how long those can last at most, about; null when an AI writes them. `voice_tone`: for the list of voices. `missing`: what an ad or invitation still needs; `POST /create` then gives `422 ad_needs_name`, `ad_needs_what`, or `ad_needs_when`. For showing it while the user types |
 | `POST /create` `{prompt, plan?, options?, stories?: string[], confirm_download?}` → `201 Creation` | Starts. `plan` can hold a part: what is left out is read from the prompt. `options` left out: `settings.create`. `confirm_download`: the voice model may be downloaded, see `voice_model`; otherwise `409 voice_model_missing`. `stories`: texts of the user, one per video, used as they are; then no AI is needed and `count` follows. `422 prompt_empty`, `422 prompt_unsuitable`, `409 ai_notice_required` `{provider, server}`, `409 ai_no_key`, `409 ai_model_missing`, `409 writer_missing` (no AI is chosen, and there are no `stories`), `409 pictures_missing` (`plan.style` is `realistic` and no source of real pictures is ready; nothing was made), `507 disk_full` |
 | `GET /create` → `Creation[]`, `GET /create/{id}` | The newest 20, newest first. Poll once a second while the status is `working` |
-| `POST /create/{id}/cost` `{accepted}` | Answers `asks`. With false the sources that cost money are left out; a realistic video without a free source then fails with `pictures_missing`. A yes counts for the number of pictures per source in `cost.items` and nothing more. The backend counts: each request to a paid source takes one off before it goes out, also when it fails. So the status becomes `asks` again, with `cost` for just that, when a new video, making one again, or a single picture from a paid source needs more |
 | `POST /create/{id}/cancel`, `POST /create/{id}/resume` | What is finished stays |
 | `POST /create/{id}/videos/{video}/cancel` → `Creation` | Stops one video, the others go on. `.../make` starts it again |
 | `DELETE /create/{id}` | Also its files. The project stays |
@@ -562,31 +560,23 @@ Error codes of a video: `story_too_alike`, `story_unusable`, `story_unsuitable` 
 
 | Route | Purpose |
 |---|---|
-| `GET /create/voices?language=&limit=&tone=&gender=&age=&search=` | `{ voices: Voice[]; total: number; sources: { id: 'system' \| 'elevenlabs' \| 'gemini'; ready; error_code; needs_key; costs; count; plan: 'free' \| 'paid' \| '' }[] }`. `limit` 1 to 100. The favourites first, then a varied choice that fits `tone`, those of the system last. `plan: 'free'` at ElevenLabs: not for videos that earn money |
-| `POST /create/voices/sample` `{voice_id, language, accepted}` → `{sample_url}` | Makes a sample that costs money, once. Without `accepted`: `409 costs_money` |
-| `POST /create/{id}/videos/{video}/speak` `{voice: {id, speed}, all?}` → `Creation` | The same story in another voice; `all`: every video that has a story. The status can become `asks` |
-| `POST /create/{id}/videos/{video}/speak/undo` → `Creation` | Back to the voice before. Costs nothing |
-| `POST /create/{id}/videos/{video}/sample` `{voice_id}` → sound | The first sentence of this story, only for a free voice; else `409 costs_money` |
-| `POST /create/voices/design/start` `{language, prompt?, creation_id?, video_id?}` | Free. `{ description, text, services: { id: 'elevenlabs' \| 'gemini'; ready; error_code; previews: number; cost: number; knows_price: boolean; says_text: boolean; plan; places: { used; total } \| null }[] }`. `description` fits the prompt; `text` is what the previews say, from the story when there is one |
-| `POST /create/voices/design` `{service, description, language, text, turn, accepted}` → `{ id; sample_url }[]` | Makes voices. `turn` 1, 2, ... asks for others with the same words. What was made before comes back for free; otherwise without `accepted`: `409 costs_money`. `422 voice_real_person`, `voice_description_unsuitable`, `voice_description_length` |
-| `GET /create/voices/made` → `{ id; voice: Voice; created_at }[]` | The voices that the user kept |
-| `POST /create/voices/made` `{preview_id, name}` | Keeps one at the service. `voice_places_full` when the plan has no place |
-| `PATCH /create/voices/made/{id}` `{name}`, `DELETE /create/voices/made/{id}` | The name only changes in the app. Deleting also deletes it at the service |
+| `GET /create/voices?language=&limit=&tone=&gender=&age=&search=` | `{ voices: Voice[]; total: number; sources: { id: 'system' \| 'gemini'; ready; error_code; needs_key; count }[] }`. `limit` 1 to 100. The favourites first, then a varied choice that fits `tone`, those of the system last. |
+| `POST /create/{id}/videos/{video}/speak` `{voice: {id, speed}, all?}` → `Creation` | The same story in another voice; `all`: every video that has a story. `409 ai_notice_required`: the text would go to a service that the user was not told about |
+| `POST /create/{id}/videos/{video}/speak/undo` → `Creation` | Back to the voice before, which was kept |
+| `POST /create/{id}/videos/{video}/sample` `{voice_id}` → sound | The first sentence of this story. `409 ai_notice_required` as above |
 | `GET /create?job_id=` | The creation that made a project, or an empty list |
 
 ```ts
-interface Voice { id: string; source: 'system' | 'elevenlabs' | 'gemini'; name: string; description: string
+interface Voice { id: string; source: 'system' | 'gemini'; name: string; description: string
   language: 'en' | 'nl'; gender: 'f' | 'm' | ''; age: '' | 'young' | 'middle' | 'old'; accent: string; styles: string[]
-  paid: boolean; price_per_1000: number | null        // US dollars for 1000 characters, about
-  made: boolean                                        // from a description of the user
-  sample_url: string | null; sample_cost: number | null }   // null and a price: not made yet, and it costs this
+  sample_url: string }                                 // made when it is played, and kept
 // A video has: voice: { id; name; source } | null (null: a recording of the user) and can_undo_voice: boolean
-// cost.items[] has: unit: 'pictures' | 'characters'. For speech, source is that of the voice
+// The source can also be one that is gone, in a video of an older version
 ```
 
-Codes: `voice_no_key`, `voice_key_invalid`, `voice_limit`, `voice_not_in_plan`, `voice_refused`, `voice_offline`, `voice_missing`, `voice_none`, `voice_failed`, `costs_money`, `video_busy`. The key of ElevenLabs is `elevenlabs_api_key` in the settings; Gemini uses the key for the AI.
+Codes: `voice_no_key`, `voice_key_invalid`, `voice_limit`, `voice_refused`, `voice_offline`, `voice_missing`, `voice_none`, `voice_failed`, `video_busy`. `voice_limit`: the free limit of Google is used up for now. Voices of Google use the key `gemini`, with one model that has a free tier.
 
-`settings.create` = `{ voices: { en: string | null; nl: string | null }, speed: number, voice_count: number, favourite_voices: string[], own_voice: boolean, pictures: string[], image_service: 'openai' | 'gemini' | null, sound: 'none' | 'soft' }`: what a new creation uses when the user chooses nothing else. A voice that is null is the first one of that language.
+`settings.create` = `{ voices: { en: string | null; nl: string | null }, speed: number, voice_count: number, favourite_voices: string[], own_voice: boolean, pictures: string[], sound: 'none' | 'soft' }`: what a new creation uses when the user chooses nothing else. A voice that is null is the first one of that language.
 
 The length: `seconds` is that of the finished video. It is measured on the voice. More than 15% off is put right by speaking a little faster or slower, and otherwise by writing the story again.
 
@@ -603,14 +593,12 @@ A source can deliver a file that is not of the app: the original of the user, or
 | `drawn` | Drawn by the app. Always works | |
 | `own` | Another part of the user's own footage for every scene. Parts that were in no video yet go first, and no part comes twice in one creation | `footage_missing` |
 | `pexels`, `pixabay` | Free videos, with the user's own key (`pexels_api_key`, `pixabay_api_key` in the settings). At most five words of `Scene.wish` go there, without brands | `stock_no_key`, `keyring_unavailable` |
-| `ai_image` | One picture per scene by OpenAI or Google, with the key for that service (`openai`, `gemini`). Costs money. `settings.create.image_service` chooses; null is the cheapest one with a key. Not used when another address is filled in for that service | `ai_image_no_key`, `keyring_unavailable` |
-| `ai_video` | One video of 3 to 15 seconds per scene by Google (`gemini-omni-1.2-flash`, 720p), with the key `gemini`. Costs money, per second. Its sound is not used. The same words for the person and the light go into every request of a video | `ai_video_no_key`, `keyring_unavailable` |
 
-**Realistic or drawn.** `Plan.style` decides, whatever `settings.create.pictures` says. Only a `plan.style` in `POST /create` overrules the prompt. `drawn`: `own` and `ai_image` when they are in `options.pictures`, then `drawn`. `realistic`: the ready sources of `options.pictures` without `drawn`, and when none is left, `pexels` and `pixabay` when they have a key. Nothing is drawn then: a scene for which nothing is found is searched for in other words, then gets something from the search of a scene close by, and then `Picture.source` is `card`: the words in the colours of the video, with `Picture.error_code` `picture_none` or `picture_refused`. A video of only cards is not made. `''`: `options.pictures` in order, then `drawn`.
+**Realistic or drawn.** `Plan.style` decides, whatever `settings.create.pictures` says. Only a `plan.style` in `POST /create` overrules the prompt. `drawn`: `own` when it is in `options.pictures`, then `drawn`. `realistic`: the ready sources of `options.pictures` without `drawn`, and when none is left, `pexels` and `pixabay` when they have a key. Nothing is drawn then: a scene for which nothing is found is searched for in other words, then gets something from the search of a scene close by, and then `Picture.source` is `card`: the words in the colours of the video, with `Picture.error_code` `picture_none`. A video of only cards is not made. `''`: `options.pictures` in order, then `drawn`.
 
-They can also stop with `stock_key_invalid` and `stock_limit` (no searches left for now), `offline`, `picture_missing`, `picture_failed`, and `disk_full`. AI pictures and video also with `ai_bad_key`, `ai_rate_limited`, `ai_model_missing`, `ai_unreachable`, `ai_bad_answer`, `ai_image_unverified` (OpenAI wants to check the account first), and `picture_refused`.
+They can also stop with `stock_key_invalid` and `stock_limit` (no searches left for now), `offline`, `picture_missing`, `picture_failed`, and `disk_full`.
 
-**Sources of pictures** are classes in `backend/trendknip/create/pictures/`, see `base.py` there: `id`, `state()`, `estimate(wishes)`, `find(wish, used)`, `fetch(picture, folder)`. The core asks the sources of `options.pictures` as said above. It places what it gets in 1080 × 1920 with slow movement for a still, and puts `Scene.title` over it.
+**Sources of pictures** are classes in `backend/trendknip/create/pictures/`, see `base.py` there: `id`, `state()`, `find(wish, used)`, `fetch(picture, folder)`. The core asks the sources of `options.pictures` as said above. It places what it gets in 1080 × 1920 with slow movement for a still, and puts `Scene.title` over it.
 
 ## Looks, characters, and inspiration
 

@@ -144,7 +144,6 @@ export function StoryEditor({
                       {sources.map((source) => (
                         <option key={source.id} value={source.id}>
                           {sourceName(source.id)}
-                          {source.costs ? ` (${t('create.source.paid')})` : ''}
                         </option>
                       ))}
                     </select>

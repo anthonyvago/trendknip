@@ -61,13 +61,9 @@ export function PictureSources({
       <ErrorNote error={choices.error} />
       <ul className="grid gap-2">
         {order.map((id) => {
-          const { ready, error_code, costs, online } = known.find((source) => source.id === id)!
+          const { ready, error_code, online } = known.find((source) => source.id === id)!
           const help = `create.source.${id}.help`
           const Own = withSettings ? PICTURE_SETTINGS[id] : undefined
-          const facts = [
-            t(costs ? 'create.source.paid' : 'create.source.free'),
-            online && t('create.source.online'),
-          ].filter(Boolean)
           return (
             <li key={id} className="grid gap-3 rounded-tk border border-line bg-surface p-3">
               <div className="flex items-start gap-3">
@@ -88,7 +84,9 @@ export function PictureSources({
                   <span className="grid gap-0.5">
                     <span className="text-sm font-medium">{name(id)}</span>
                     {hasMessage(help) && <span className="text-xs text-muted">{t(help)}</span>}
-                    <span className="text-xs text-muted">{facts.join(' · ')}</span>
+                    {online && (
+                      <span className="text-xs text-muted">{t('create.source.online')}</span>
+                    )}
                     {!ready && error_code && (
                       <span className="text-xs text-bad">{errorText(error_code)}</span>
                     )}

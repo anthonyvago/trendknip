@@ -5,7 +5,6 @@ import type { Clip } from '../../api/clips'
 import { useCreationOf } from '../../api/voices'
 import { Button, ErrorNote, ProgressBar } from '../../components/ui'
 import { useI18n } from '../../i18n'
-import { CostQuestion } from '../create/CostQuestion'
 import { isBeingMade, progressOf } from '../create/progress'
 import { Section } from '../editor/Section'
 import { UndoVoice, VoiceChange } from './VoiceChange'
@@ -29,8 +28,7 @@ export function MadeVoiceSection({ jobId, clip }: { jobId: string; clip: Clip })
   }, [start, queries])
 
   if (!creation || !video) return null
-  const asks = creation.status === 'asks'
-  const working = !asks && isBeingMade(video)
+  const working = isBeingMade(video)
   return (
     <Section
       name="made-voice"
@@ -40,7 +38,6 @@ export function MadeVoiceSection({ jobId, clip }: { jobId: string; clip: Clip })
       <p className="text-sm text-muted">
         {video.voice ? t('voices.now', { name: video.voice.name || t('voices.system') }) : t('voices.now.own')}
       </p>
-      {asks && creation.cost && <CostQuestion creationId={creation.id} cost={creation.cost} />}
       {working && (
         <div role="status" className="grid gap-1.5 text-sm">
           <p>{t('voices.working')}</p>
@@ -48,7 +45,7 @@ export function MadeVoiceSection({ jobId, clip }: { jobId: string; clip: Clip })
         </div>
       )}
       {video.status === 'failed' && <ErrorNote error={video.error_code ?? 'internal'} />}
-      {!asks && !working && (
+      {!working && (
         <div className="flex flex-wrap gap-2">
           <Button onClick={() => setChoosing(true)}>{t('voices.change')}</Button>
           <UndoVoice creation={creation} video={video} />

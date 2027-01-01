@@ -5,12 +5,9 @@ import { checkYoutubeKey, refreshDiscover } from './discover'
 
 export type PauseStrength = 'keep' | 'long' | 'all'
 export type Ratio = '9:16' | '1:1' | '16:9'
-export type ProviderName = 'quick' | 'anthropic' | 'openai' | 'gemini' | 'ollama'
+export type ProviderName = 'quick' | 'gemini' | 'ollama'
 export type SecretName =
-  | 'anthropic'
-  | 'openai'
   | 'gemini'
-  | 'elevenlabs_api_key'
   | 'youtube_api_key'
   | 'postiz_api_key'
   | 'pexels_api_key'
@@ -69,8 +66,6 @@ export interface Settings {
     voice_count: number
     favourite_voices: string[]
     pictures: string[]
-    /** Null: the cheapest one with a key. */
-    image_service: 'openai' | 'gemini' | null
     sound: 'none' | 'soft'
   }
   discover: {
@@ -84,7 +79,7 @@ export interface Settings {
     youtube_consent_at: string | null
     delete_sources_after_days: number | null
   }
-  publish: { postiz_mode: 'cloud' | 'self_hosted'; postiz_url: string }
+  publish: { postiz_url: string }
   appearance: { follow_system: boolean; theme: string; light_theme: string; dark_theme: string }
   updates: { auto_check: boolean; auto_download: boolean; channel: 'stable' | 'beta' }
   /** Read only. Where clips go now, and a better place to offer once. */
@@ -93,6 +88,8 @@ export interface Settings {
   keys_present: Record<SecretName, boolean>
   /** Where a key goes now, and the server the stored key belongs to. It never goes anywhere else. */
   key_servers: Record<SecretName, { current: string | null; stored: string | null }>
+  /** Stored keys of services that the app no longer uses. */
+  old_keys: string[]
   /** Who gets the text of a video, and whether the user still has to be told. */
   ai_receivers: Record<
     Exclude<ProviderName, 'quick'>,
@@ -144,7 +141,8 @@ export function useSetSecret() {
       value,
       server,
     }: {
-      name: SecretName
+      /** One of `old_keys` can only be removed. */
+      name: SecretName | (string & {})
       value: string | null
       server?: string
     }) =>
