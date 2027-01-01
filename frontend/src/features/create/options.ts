@@ -4,18 +4,17 @@ import type { Settings } from '../../api/settings'
 /** Always works, without a key and without internet. */
 export const DRAWN = 'drawn'
 
-type Voice = CreateChoices['voices'][number]
+type SomeVoice = Pick<CreateChoices['voices'][number], 'id'>
 
-export const voicesOf = (choices: CreateChoices | undefined, language: CreateLanguage): Voice[] =>
+export const voicesOf = (choices: CreateChoices | undefined, language: CreateLanguage) =>
   choices?.voices.filter((voice) => voice.language === language) ?? []
 
 /** What the settings say, for a video in this language. */
 export function defaultOptions(
   settings: Settings['create'],
-  choices: CreateChoices | undefined,
+  voices: SomeVoice[],
   language: CreateLanguage,
 ): CreationOptions {
-  const voices = voicesOf(choices, language)
   const id = voices.find((voice) => voice.id === settings.voices[language])?.id ?? voices[0]?.id
   return {
     voice:
@@ -32,7 +31,7 @@ export function defaultOptions(
 export function effectiveOptions(
   defaults: CreationOptions,
   changes: Partial<CreationOptions>,
-  voices: Voice[],
+  voices: SomeVoice[],
 ): CreationOptions {
   const { voice, ...others } = changes
   const fits =
@@ -44,6 +43,8 @@ const FIRST_SETTINGS: Settings['create'] = {
   voices: { en: null, nl: null },
   speed: 1,
   own_voice: false,
+  voice_count: 10,
+  favourite_voices: [],
   pictures: [DRAWN],
   image_service: null,
   sound: 'soft',

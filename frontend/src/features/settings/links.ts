@@ -11,6 +11,7 @@ export const LINKS = {
   googleCredentials: 'https://console.cloud.google.com/apis/credentials',
   anthropicKeys: 'https://platform.claude.com/settings/keys',
   openaiKeys: 'https://platform.openai.com/api-keys',
+  elevenlabsKeys: 'https://elevenlabs.io/app/settings/api-keys',
   geminiKeys: 'https://aistudio.google.com/apikey',
   ollamaDownload: 'https://ollama.com/download',
   ollamaNetwork: 'https://docs.ollama.com/faq',

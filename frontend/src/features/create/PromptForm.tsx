@@ -17,10 +17,12 @@ import {
   type Plan,
 } from '../../api/create'
 import { useSettings } from '../../api/settings'
+import { useVoices } from '../../api/voices'
 import { formatBytes } from '../../app/format'
 import { Button, ErrorNote } from '../../components/ui'
 import { useI18n } from '../../i18n'
 import { AiNotice, noticeFor } from '../settings/AiNotice'
+import { DEFAULT_COUNT } from '../voices/settings'
 import { InspirationField } from './InspirationField'
 import { Missing } from './Missing'
 import { createSettings, defaultOptions, effectiveOptions, voicesOf } from './options'
@@ -89,10 +91,13 @@ export function PromptForm({
   const read = text && understood ? understood : ownPlan
   const plan = read && changedPlan(read, draft.plan)
   const language = plan?.language ?? interfaceLanguage
+  const listed = useVoices(language, createSettings(settings).voice_count ?? DEFAULT_COUNT).data
+  // The few that are always known come first in time, and the whole list replaces them.
+  const voices = listed?.voices ?? voicesOf(choices.data, language)
   const options = effectiveOptions(
-    defaultOptions(createSettings(settings), choices.data, language),
+    defaultOptions(createSettings(settings), voices, language),
     draft.options,
-    voicesOf(choices.data, language),
+    voices,
   )
 
   const written = stories?.map((story) => story.trim()).filter(Boolean) ?? []
@@ -240,7 +245,7 @@ export function PromptForm({
         <PlanLine
           plan={plan}
           options={options}
-          choices={choices.data}
+          voices={voices}
           ownStories={stories !== null}
           onPlan={(part, value) =>
             change((current) => ({

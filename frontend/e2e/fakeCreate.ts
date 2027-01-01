@@ -11,6 +11,7 @@ import type {
   Story,
 } from '../src/api/create'
 import type { Character, Inspiration, Look } from '../src/api/look'
+import type { Voice, VoiceList } from '../src/api/voices'
 import { filePath } from './helpers'
 
 /**
@@ -126,6 +127,8 @@ export const makeVideo = (index: number, part: Partial<CreationVideo> = {}): Cre
   error_code: null,
   outdated: false,
   disclose: false,
+  voice: { id: 'nl-fien', name: 'Fien', source: 'system' },
+  can_undo_voice: false,
   story: null,
   clip_id: null,
   preview: null,
@@ -182,7 +185,41 @@ const picture = (shade: number) =>
 const figure = ({ jacket, trousers, skin, hair_colour, bag }: Character) =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="400">${bag ? `<rect x="36" y="130" width="128" height="110" fill="${bag}"/>` : ''}<rect x="60" y="40" width="80" height="80" fill="${skin}"/><rect x="56" y="24" width="88" height="30" fill="${hair_colour}"/><rect x="50" y="122" width="100" height="120" fill="${jacket}"/><rect x="54" y="242" width="92" height="120" fill="${trousers}"/></svg>`
 
+const STYLES = ['warm', 'calm', 'lively', 'deep', 'friendly']
+/** Two voices of the computer, and as many of a service as asked for. */
+const voiceList = (language: 'en' | 'nl', limit: number, human: boolean): VoiceList => {
+  const own = choices.voices
+    .filter((voice) => voice.language === language)
+    .map(({ id, name, gender, sample_url }): Voice => ({
+      ...{ id, name, gender, sample_url, language, source: 'system', paid: false, age: '' },
+      ...{ description: '', accent: '', styles: [], price_per_1000: null, sample_cost: null },
+    }))
+  const others = Array.from({ length: human ? 60 : 0 }, (_, index): Voice => ({
+    ...{ id: `human-${index}`, name: `Stem ${index + 1}`, language, paid: true, description: '' },
+    source: index % 3 ? 'elevenlabs' : 'gemini',
+    gender: index % 2 ? 'm' : 'f',
+    age: index % 4 ? 'young' : 'middle',
+    accent: index % 5 ? 'american' : 'british',
+    styles: [STYLES[index % STYLES.length]!],
+    price_per_1000: 0.08,
+    sample_url: index % 3 ? '/media/fake/stem.wav' : null,
+    sample_cost: index % 3 ? null : 0.01,
+  }))
+  const source = { error_code: null, needs_key: true, costs: true, plan: '' as const }
+  return {
+    voices: [...others, ...own].slice(0, limit),
+    total: others.length + own.length,
+    sources: [
+      { ...source, id: 'elevenlabs', ready: human, count: 40, plan: human ? 'free' : '' },
+      { ...source, id: 'gemini', ready: human, count: 20 },
+      { ...source, id: 'system', ready: true, count: own.length, needs_key: false, costs: false },
+    ],
+  }
+}
+
 export interface FakeCreate {
+  /** A service with human voices is connected. */
+  humanVoices: boolean
   choices: CreateChoices
   creations: Creation[]
   plan: Plan
@@ -197,6 +234,7 @@ export async function fakeCreate(page: Page): Promise<FakeCreate> {
   const special = new Map<string, { status: number; json?: unknown }>()
   const saved: Record<string, unknown[]> = { looks: [], characters: [] }
   const fake: FakeCreate = {
+    humanVoices: false,
     choices: structuredClone(choices),
     creations: [],
     plan: { ...plan },
@@ -217,7 +255,7 @@ export async function fakeCreate(page: Page): Promise<FakeCreate> {
     }
     return route.fulfill({ status: 404 })
   })
-  await page.route(/\/api\/create(\/|$)/, async (route) => {
+  await page.route(/\/api\/create(\/|\?|$)/, async (route) => {
     const request = route.request()
     if (request.method() === 'OPTIONS') return route.fallback()
     const path = new URL(request.url()).pathname.replace('/api', '')
@@ -233,6 +271,11 @@ export async function fakeCreate(page: Page): Promise<FakeCreate> {
       if (other.status >= 400) return reply(route, other.json, other.status)
     }
     if (path === '/create/choices') return reply(route, fake.choices)
+    if (path === '/create/voices') {
+      const query = new URL(request.url()).searchParams
+      const language = query.get('language') as 'en' | 'nl'
+      return reply(route, voiceList(language, Number(query.get('limit')), fake.humanVoices))
+    }
     if (path === '/create/understand') return reply(route, fake.plan)
     if (path === '/create/figure') {
       const headers = { 'Access-Control-Allow-Origin': '*' }

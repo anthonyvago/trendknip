@@ -6,6 +6,7 @@ import { useVideoActions, type Creation, type CreationVideo } from '../../api/cr
 import { Button, ErrorNote, ProgressBar, useErrorText } from '../../components/ui'
 import { useI18n } from '../../i18n'
 import { useReturnState } from '../settings/returnTo'
+import { UndoVoice, VoiceChange } from '../voices/VoiceChange'
 import { OwnVoice } from './OwnVoice'
 import { PartPlayer } from './PartPlayer'
 import { isBeingMade, progressOf, STEPS } from './progress'
@@ -64,7 +65,7 @@ export function VideoCard({
   const stepText = useStepText()
   const returnState = useReturnState()
   const actions = useVideoActions(creation.id, video.id)
-  const [open, setOpen] = useState<'story' | 'voice' | null>(null)
+  const [open, setOpen] = useState<'story' | 'voice' | 'other-voice' | null>(null)
   const { story, status, preview, error_code } = video
   const active = isBeingMade(video)
   const number = t('create.video', { number: video.position })
@@ -176,6 +177,15 @@ export function VideoCard({
               {t('create.video.change')}
             </Button>
           )}
+          {status === 'done' && (
+            <Button
+              aria-label={t('voices.change_name', { name })}
+              onClick={() => setOpen('other-voice')}
+            >
+              {t('voices.change')}
+            </Button>
+          )}
+          {status === 'done' && <UndoVoice creation={creation} video={video} />}
           {active && (
             <Button
               variant={large ? 'secondary' : 'quiet'}
@@ -191,6 +201,9 @@ export function VideoCard({
       </div>
       {open === 'story' && story && (
         <StoryEditor video={video} story={story} actions={actions} onClose={() => setOpen(null)} />
+      )}
+      {open === 'other-voice' && (
+        <VoiceChange creation={creation} video={video} onClose={() => setOpen(null)} />
       )}
       {open === 'voice' && story && (
         <OwnVoice story={story} voice={actions.voice} onClose={() => setOpen(null)} />
