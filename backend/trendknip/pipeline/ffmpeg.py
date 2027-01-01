@@ -126,6 +126,26 @@ PROBE_TIMEOUT_S = 60
 MAIN_PICTURE = "0:V:0"
 
 
+def packet_times(path: Path) -> list[int]:
+    """When each picture of a video is shown, in the order that they are stored."""
+    command = [ffprobe_path(), "-v", "error", "-select_streams", "v:0"]
+    command += ["-show_entries", "packet=pts", "-of", "csv=p=0", str(path)]
+    try:
+        proc = subprocess.run(
+            command,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            check=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=PROBE_TIMEOUT_S,
+        )
+        return [int(line.strip(",")) for line in proc.stdout.split()]
+    except (subprocess.SubprocessError, ValueError) as exc:
+        raise FFmpegError(f"Could not read {path.name}.", command=command) from exc
+
+
 def probe(path: Path, *, formats: Sequence[str] = ()) -> MediaInfo:
     """Inspect a media file. Raises :class:`FFmpegError` when it is not readable media.
 

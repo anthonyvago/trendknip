@@ -9,23 +9,26 @@ from __future__ import annotations
 
 import difflib
 import hashlib
+import json
 import logging
 import re
-from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field
+import tempfile
+from collections.abc import Callable, Iterable, Sequence
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import numpy as np
 
 from .. import config, files, models
+from ..db.models import new_id
 from ..errors import JobCancelled, JobError, describe
 from ..pipeline import ffmpeg, loudness, prepare, transcribe
 from ..pipeline.splice import CHANNELS
 from ..pipeline.transcript import Word
-from ..recordings import without_silence
+from ..recordings import heard_part
 from .model import Scene
 from .stories import sentences_of
-from .voices.base import Voice, VoiceEngine, VoiceError
+from .voices.base import Times, Voice, VoiceEngine, VoiceError
 
 log = logging.getLogger(__name__)
 
@@ -54,6 +57,8 @@ class Spoken:
     words: list[Word] = field(default_factory=list)
     #: For every scene the number of its first word, and the end.
     first_words: list[int] = field(default_factory=list)
+    #: For every scene when its words are heard, or None when the voice does not say.
+    times: list[Times | None] = field(default_factory=list)
 
     @property
     def duration_s(self) -> float:
@@ -66,10 +71,69 @@ class Spoken:
         return [b - a for a, b in zip(at, at[1:], strict=False)]
 
 
+@dataclass(frozen=True)
+class SceneSound:
+    """One scene without silence around it, and when its words are heard if that is known."""
+
+    sound: np.ndarray
+    times: Times | None = None
+
+
 def sound_file(folder: Path, voice_id: str, text: str) -> Path:
-    """Where the sound of a scene is kept, so nothing is made twice."""
-    name = hashlib.sha256(f"{voice_id}\n{text}".encode()).hexdigest()[:24]
-    return folder / f"voice-{name}.wav"
+    """Where the sound of a scene is kept, so nothing is made twice.
+
+    The name of the voice is in it, so the clean-up knows whose it is.
+    """
+    return folder / f"{prefix_of(voice_id)}{_key(voice_id, text)}.flac"
+
+
+def prefix_of(voice_id: str) -> str:
+    return f"voice-{hashlib.sha256(voice_id.encode()).hexdigest()[:8]}-"
+
+
+def _key(voice_id: str, text: str) -> str:
+    return hashlib.sha256(f"{voice_id}\n{text}".encode()).hexdigest()[:24]
+
+
+def kept_file(folder: Path, voice_id: str, text: str) -> Path | None:
+    """What was said before, also by version 0.1, which kept it as it was."""
+    for file in (
+        sound_file(folder, voice_id, text),
+        folder / f"voice-{_key(voice_id, text)}.wav",
+    ):
+        if file.is_file():
+            return file
+    return None
+
+
+def is_said(folder: Path, voice_id: str, texts: Iterable[str]) -> bool:
+    return all(kept_file(folder, voice_id, text) for text in texts)
+
+
+def say_scene(
+    engine: VoiceEngine,
+    voice: Voice,
+    text: str,
+    folder: Path,
+    cancelled: Callable[[], bool] = lambda: False,
+) -> Path:
+    """The sound of one text, which is only made when it is not there."""
+    if kept := kept_file(folder, voice.id, text):
+        return kept
+    folder.mkdir(parents=True, exist_ok=True)
+    target = sound_file(folder, voice.id, text)
+    with tempfile.TemporaryDirectory(dir=folder, prefix="saying-") as work:
+        plain = Path(work) / "said.wav"
+        times = engine.say(text, voice, plain, cancelled)
+        if times is not None:
+            files.write_text(target.with_suffix(".json"), json.dumps(times))
+        # Without loss, and half the size.
+        with files.atomic_path(target) as temporary:
+            ffmpeg.run(
+                ["-i", str(plain), "-c:a", "flac", "-f", "flac", str(temporary)],
+                cancelled=cancelled,
+            )
+    return target
 
 
 def say_scenes(
@@ -80,41 +144,91 @@ def say_scenes(
     *,
     on_scene: Callable[[int], None] = lambda _: None,
     cancelled: Callable[[], bool] = lambda: False,
-) -> list[np.ndarray]:
-    """The sound of each scene without silence around it. What was said before is reused."""
+) -> list[SceneSound]:
+    """The sound of each scene. What was said before is used again."""
     sounds = []
     for number, scene in enumerate(scenes):
         on_scene(number)
         if cancelled():
             raise ffmpeg.Cancelled("Cancelled.")
-        file = sound_file(folder, voice.id, scene.text)
-        if not file.is_file():
-            with files.atomic_path(file) as temporary:
-                engine.say(scene.text, voice, temporary, cancelled)
+        file = say_scene(engine, voice, scene.text, folder, cancelled)
         sound = _load(file, cancelled)
-        if len(sound) < 0.1 * RATE:
+        if len(sound.sound) < 0.1 * RATE:
             file.unlink(missing_ok=True)
             raise VoiceError("The voice said nothing.")
         sounds.append(sound)
     return sounds
 
 
-def _load(file: Path, cancelled: Callable[[], bool]) -> np.ndarray:
-    raw = file.with_suffix(".raw")
+def kept_scenes(
+    voice_id: str,
+    scenes: Sequence[Scene],
+    folder: Path,
+    *,
+    cancelled: Callable[[], bool] = lambda: False,
+) -> list[SceneSound]:
+    """What a voice said before, without that voice."""
+    sounds = []
+    for scene in scenes:
+        file = kept_file(folder, voice_id, scene.text)
+        if file is None:
+            raise VoiceError("The story is not read out yet.")
+        sounds.append(_load(file, cancelled))
+    return sounds
+
+
+def _load(file: Path, cancelled: Callable[[], bool]) -> SceneSound:
+    raw = file.with_name(f"{file.stem}-{new_id()[:4]}.raw")
     try:
         ffmpeg.run(["-i", str(file), *loudness.RAW, str(raw)], cancelled=cancelled)
-        return without_silence(np.fromfile(raw, dtype=np.float32).reshape(-1, CHANNELS))
+        whole = np.fromfile(raw, dtype=np.float32).reshape(-1, CHANNELS)
+    finally:
+        raw.unlink(missing_ok=True)
+    part = heard_part(whole)
+    start_s = (part.start or 0) / RATE
+    times: Times | None = None
+    try:
+        known = json.loads(file.with_suffix(".json").read_text(encoding="utf-8"))
+        times = [(t[0] - start_s, t[1] - start_s) if t else None for t in known]
+    except (OSError, ValueError, TypeError, IndexError):
+        pass  # The voice does not say it, so the speech recognition has to.
+    return SceneSound(whole[part], times)
+
+
+def whole_story(
+    voice_id: str,
+    texts: Sequence[str],
+    folder: Path,
+    target: Path,
+    cancelled: Callable[[], bool] = lambda: False,
+) -> None:
+    """Everything that a voice said, behind each other, to listen to before choosing it."""
+    parts: list[np.ndarray] = []
+    for text in texts:
+        file = kept_file(folder, voice_id, text)
+        if file is None:
+            raise VoiceError("The story is not read out yet.")
+        parts += [
+            _load(file, cancelled).sound,
+            np.zeros((round(0.05 * RATE), CHANNELS), np.float32),
+        ]
+    raw = target.with_name(f"{target.name}.raw")
+    raw.write_bytes(np.concatenate(parts).tobytes())
+    try:
+        # As loud as the video will be, about: one voice is recorded louder than another.
+        level = ["-af", "dynaudnorm=f=500:g=31:p=0.7:m=6", "-ac", "1", "-c:a", "aac", "-b:a", "96k"]
+        ffmpeg.run([*loudness.RAW, "-i", str(raw), *level, "-f", "mp4", str(target)])
     finally:
         raw.unlink(missing_ok=True)
 
 
-def natural_length(sounds: Sequence[np.ndarray]) -> float:
+def natural_length(sounds: Sequence[SceneSound]) -> float:
     """Of the video when nothing is made faster or slower."""
-    spoken = sum(len(sound) for sound in sounds) / RATE - _LEFT_S * len(sounds)
+    spoken = sum(len(part.sound) for part in sounds) / RATE - _LEFT_S * len(sounds)
     return spoken + BREATH_S * (len(sounds) - 1) + LAST_S
 
 
-def pace_for(sounds: Sequence[np.ndarray], seconds: float) -> float:
+def pace_for(sounds: Sequence[SceneSound], seconds: float) -> float:
     """How much faster the voice has to be for this length, within what sounds normal."""
     fixed = BREATH_S * (len(sounds) - 1) + LAST_S
     spoken = natural_length(sounds) - fixed
@@ -124,7 +238,7 @@ def pace_for(sounds: Sequence[np.ndarray], seconds: float) -> float:
     return 1.0 if abs(pace - 1) < 0.04 else min(FASTEST, max(SLOWEST, pace))
 
 
-def length_at(sounds: Sequence[np.ndarray], pace: float) -> float:
+def length_at(sounds: Sequence[SceneSound], pace: float) -> float:
     fixed = BREATH_S * (len(sounds) - 1) + LAST_S
     return (natural_length(sounds) - fixed) / pace + fixed
 
@@ -134,7 +248,7 @@ def is_near(length_s: float, seconds: float) -> bool:
 
 
 def join(
-    sounds: Sequence[np.ndarray],
+    sounds: Sequence[SceneSound],
     pace: float,
     folder: Path,
     *,
@@ -147,7 +261,14 @@ def join(
     """
     parts: list[np.ndarray] = []
     edges = [0]
-    for number, sound in enumerate(sounds):
+    times: list[Times | None] = []
+    for number, (sound, known) in enumerate((part.sound, part.times) for part in sounds):
+        start_s = edges[-1] / RATE
+        times.append(
+            [(start_s + t[0] / pace, start_s + t[1] / pace) if t else None for t in known]
+            if known is not None
+            else None
+        )
         if pace != 1.0:
             sound = _faster(sound, pace, folder, cancelled)
         sound = _faded(sound)
@@ -174,7 +295,7 @@ def join(
             )
     finally:
         raw.unlink(missing_ok=True)
-    return Spoken(target, edges)
+    return Spoken(target, edges, times=times)
 
 
 def _faster(
@@ -212,6 +333,8 @@ def _faded(sound: np.ndarray) -> np.ndarray:
 def with_words(
     spoken: Spoken, scenes: Sequence[Scene], *, cancelled: Callable[[], bool] = lambda: False
 ) -> Spoken:
+    if len(spoken.times) == len(scenes) and all(times is not None for times in spoken.times):
+        return _with_known_words(spoken, scenes)
     words: list[Word] = []
     first_words = [0]
     for scene, start, end in zip(scenes, spoken.edges, spoken.edges[1:], strict=False):
@@ -225,6 +348,34 @@ def with_words(
         for _ in range(b - a)
     ]
     return Spoken(spoken.sound, spoken.edges, timed(words, heard, limits), first_words)
+
+
+def _with_known_words(spoken: Spoken, scenes: Sequence[Scene]) -> Spoken:
+    """The voice says when it says each word, which is better than listening to it."""
+    words: list[Word] = []
+    first_words = [0]
+    limits = []
+    for scene, times, first, last in zip(
+        scenes, spoken.times, spoken.edges, spoken.edges[1:], strict=False
+    ):
+        low, high = first / RATE, last / RATE
+        written = scene.text.split()
+        heard = (times or [])[: len(written)]
+        known = [t for t in heard if t]
+        begin, end = (known[0][0], known[-1][1]) if known else (low + 0.1, high)
+        guess = spread(scene.text, max(low, begin), min(high, end))
+        for number, word in enumerate(guess):
+            # A word that is silent, such as "uur" after "19:30", gets a share of the others.
+            t = heard[number] if number < len(heard) else None
+            words.append(Word(word.text, *(t or (word.start, word.end))))
+        limits += [(low, high)] * len(guess)
+        first_words.append(len(words))
+    previous = 0.0
+    for word, (low, high) in zip(words, limits, strict=True):
+        word.start = round(min(max(word.start, previous, low), high), 3)
+        word.end = round(min(max(word.end, word.start), high), 3)
+        previous = word.end
+    return replace(spoken, words=words, first_words=first_words)
 
 
 def from_recording(

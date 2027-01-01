@@ -35,6 +35,8 @@ dependencies = [
   "pysubs2>=1.7",
   # Draws the pictures of videos made from a prompt.
   "skia-python>=144.0",
+  # Reads out with the voices that the app downloads, and knows the kind of an English word.
+  "pokka-tts==1.2.0",
   # Widths of letters, for the lines of captions.
   "fonttools>=4.50",
   # Visual C++ runtime. CTranslate2 and ONNX Runtime need it, and a clean Windows
@@ -71,7 +73,14 @@ environments = [
 ]
 
 # mutagen is GPL and yt-dlp only uses it to write thumbnails into audio files.
-override-dependencies = ["mutagen; sys_platform == 'never'"]
+# Of pokka-tts only the Rust part is used, which needs nothing (create/voices/engines.py).
+override-dependencies = [
+  "mutagen; sys_platform == 'never'",
+  "scipy; sys_platform == 'never'",
+  "soundfile; sys_platform == 'never'",
+  "regex; sys_platform == 'never'",
+  "safetensors; sys_platform == 'never'",
+]
 
 [tool.ruff]
 line-length = 100
@@ -90,6 +99,8 @@ ignore = [
 "tests/moment_set.py" = ["S", "T20"]
 # Tables of places and sizes, which are easier to compare on one line.
 "trendknip/create/pictures/drawing/**" = ["E501"]
+# Tables of words with their sounds.
+"trendknip/create/voices/dutch.py" = ["E501"]
 # Its output is how it tells how far it is.
 "trendknip/create/pictures/drawing/painter.py" = ["T201"]
 

@@ -17,7 +17,7 @@ import logging
 import shutil
 import threading
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Literal
 
@@ -226,9 +226,222 @@ FACE_LANDMARKER = ModelSpec(
     ),
 )
 
-#: Voices that read out a story, see ``trendknip.create.voices``. None is chosen yet, so
-#: the voices of the system are the only ones.
-VOICE_MODELS: tuple[ModelSpec, ...] = ()
+
+def _voice(
+    model_id: str, repository: str, revision: str, files: dict[str, tuple[int, str]], licence: str
+) -> ModelSpec:
+    spec = _speech(model_id, repository, revision, files)
+    return replace(spec, kind="voice", licence=licence)
+
+
+#: Voices that read out a story, see ``trendknip.create.voices.local``. Smallest first. What the
+#: licences ask is in THIRD_PARTY_NOTICES.md.
+VOICE_MODELS: tuple[ModelSpec, ...] = (
+    _voice(
+        "voices-kitten",
+        "KittenML/kitten-tts-2-mini",
+        "8e89ae2a718ee4bb893c67d67657e520e6112faf",
+        {
+            "kitten_tts_2_mini.onnx": (
+                82_711_386,
+                "fa821c1cdd8f7fbfdbd5d1cae0a767673871d62696b85af7db059a9bd26b42d2",
+            ),
+            "vocab.json": (
+                1_324,
+                "b007200ac2a7973ac25c509f8346815076b9d9f33758cb0bfe4de99e2f58f851",
+            ),
+            "voices_en.npz": (
+                5_747_328,
+                "5c18573d075f53f6f218c2056dfc84ad10e976e81e23d55e5a7a6adc6e9135a4",
+            ),
+            "voices_nl.npz": (
+                2_612_428,
+                "d1862bfe3554d1c47d22dc44ed943335ba695cbbe6d5324a129365fadf22238d",
+            ),
+            "g2p/cmu_misaki_us.json": (
+                3_418_388,
+                "ae564e1a76df3501058a5ec99d135d016759c9475042fb6c3811374daee1ef04",
+            ),
+            "g2p/g2p_bart_en_us/config.json": (
+                1_257,
+                "8deb3537fb29c63cd9f20d75515ae06e4c92f1b6db0703a2d45bca95b33a53a4",
+            ),
+            "g2p/g2p_bart_en_us/model.safetensors": (
+                3_011_692,
+                "dc4a02e62d4fcb4bb4097ecf00db89b8e1a12a549a52ab6adfbba220b80a55c5",
+            ),
+        },
+        "Apache-2.0",
+    ),
+    _voice(
+        "voices-supertonic",
+        "Supertone/supertonic-3",
+        "3cadd1ee6394adea1bd021217a0e650ede09a323",
+        {
+            "LICENSE": (
+                15_007,
+                "0d944a9110fed9a9602d60e0423a272903e7bd21ab060490774efc77c2275e9f",
+            ),
+            "onnx/vector_estimator.onnx": (
+                256_534_781,
+                "883ac868ea0275ef0e991524dc64f16b3c0376efd7c320af6b53f5b780d7c61c",
+            ),
+            "onnx/vocoder.onnx": (
+                101_424_195,
+                "085de76dd8e8d5836d6ca66826601f615939218f90e519f70ee8a36ed2a4c4ba",
+            ),
+            "onnx/text_encoder.onnx": (
+                36_416_150,
+                "c7befd5ea8c3119769e8a6c1486c4edc6a3bc8365c67621c881bbb774b9902ff",
+            ),
+            "onnx/duration_predictor.onnx": (
+                3_700_147,
+                "c3eb91414d5ff8a7a239b7fe9e34e7e2bf8a8140d8375ffb14718b1c639325db",
+            ),
+            "onnx/tts.json": (
+                8_253,
+                "42078d3aef1cd43ab43021f3c54f47d2d75ceb4e75f627f118890128b06a0d09",
+            ),
+            "onnx/unicode_indexer.json": (
+                277_676,
+                "9bf7346e43883a81f8645c81224f786d43c5b57f3641f6e7671a7d6c493cb24f",
+            ),
+            "voice_styles/F1.json": (
+                292_046,
+                "bbdec6ee00231c2c742ad05483df5334cab3b52fda3ba38e6a07059c4563dbc2",
+            ),
+            "voice_styles/F2.json": (
+                292_423,
+                "7c722c6a72707b1a77f035d67f0d1351ba187738e06f7683e8c72b1df3477fc6",
+            ),
+            "voice_styles/F3.json": (
+                290_794,
+                "12f6ef2573baa2defa1128069cb59f203e3ab67c92af77b42df8a0e3a2f7c6ab",
+            ),
+            "voice_styles/F4.json": (
+                291_808,
+                "c2fa764c1225a76dfc3e2c73e8aa4f70d9ee48793860eb34c295fff01c2e032b",
+            ),
+            "voice_styles/F5.json": (
+                291_479,
+                "45966e73316415626cf41a7d1c6f3b4c70dbc1ba2bee5c1978ef0ce33244fc8d",
+            ),
+            "voice_styles/M1.json": (
+                291_748,
+                "e35604687f5d23694b8e91593a93eec0e4eca6c0b02bb8ed69139ab2ea6b0a5b",
+            ),
+            "voice_styles/M2.json": (
+                292_055,
+                "b76cbf62bac707c710cf0ae5aba5e31eea1a6339a9734bfae33ab98499534a50",
+            ),
+            "voice_styles/M3.json": (
+                290_198,
+                "ea1ac35ccb91b0d7ecad533a2fbd0eec10c91513d8951e3b25fbba99954e159b",
+            ),
+            "voice_styles/M4.json": (
+                291_522,
+                "ca8eefad4fcd989c9379032ff3e50738adc547eeb5e221b82593a6d7b3bac303",
+            ),
+            "voice_styles/M5.json": (
+                291_469,
+                "dd22b92740314321f8ae11c5e87f8dd60d060f15dd3a632b5adf77f471f77af2",
+            ),
+        },
+        "OpenRAIL-M",
+    ),
+    _voice(
+        "voices-pokka",
+        "bgub/pokka",
+        "1d01f1defb43f71f35869675f0dd00be3a366ed1",
+        {
+            "pokka-q8/model.safetensors": (
+                486_576_568,
+                "6283fb01fecf1e36088b493928cdfebee317fa2e717dec37798f9823c4264e90",
+            ),
+            "pokka-q8/config.json": (
+                1_683,
+                "183e9f4f1f28b9685738e921cbb7b7d7678fb9758fb85e503b3e94f42cc7807d",
+            ),
+            "pokka-q8/tokenizer-v5.json": (
+                961_201,
+                "631b948cc618319785a833f1d210b2d4c4278e7a2690cc0d559578e771036b46",
+            ),
+            "pokka-q8/assets/LICENSES.md": (
+                1_729,
+                "d5898d84283c4c819a9fd378bc82f52bda6e7d1181421c2a082b26755b1969c5",
+            ),
+            "pokka-q8/assets/en_us.json.gz": (
+                1_347_651,
+                "321b89f9cb51f374bee52c06d29a12af8bace6319266568d37c61185163f99b0",
+            ),
+            "pokka-q8/assets/en_gb.json.gz": (
+                1_425_942,
+                "d428710d59953a0025471750112ba8c60f2e9c355d6127cc3341d49097242a55",
+            ),
+            "pokka-q8/assets/en_pos.bin.gz": (
+                1_217_674,
+                "bc01b62dbef62ebc5620f0b43671598dd4b2543bba663fc7e4ff4c46a21f5327",
+            ),
+            "pokka-q8/voices/ATTRIBUTION.md": (
+                7_961,
+                "17b1ce618419fe2aa438b66138e4d65997b3bfd3c0bc01f5ea571c72f81e836a",
+            ),
+            "pokka-q8/voices/voices.json": (
+                25_971,
+                "615dabde306764eafbd84afba8a6a74f51e4f7ad661e0b83fb7453d7155beb7d",
+            ),
+            "pokka-q8/voices/presets/en-au-m.safetensors": (
+                8_608,
+                "55945123010e36f855275dfdda94ac04ca15f609497daad2ef555a25b3fef396",
+            ),
+            "pokka-q8/voices/presets/en-gb-f.safetensors": (
+                8_608,
+                "a751f195ef83bce4785d766a00def0a60134a8dc4699115de21ad01098ae3497",
+            ),
+            "pokka-q8/voices/presets/en-gb-m.safetensors": (
+                8_608,
+                "4c4d727291d330dc415f79d0b247a0d00ca6677477eb75eb9fc30677f5159f1f",
+            ),
+            "pokka-q8/voices/presets/en-gb-m2.safetensors": (
+                8_608,
+                "151a3a720d9350896836b28ef1ecafd3e61956b8bc072d43d31fbe1b6c9925b1",
+            ),
+            "pokka-q8/voices/presets/en-gb-m3.safetensors": (
+                6_296,
+                "bf5104d9a2a7984f06797330b73848f049da648324b34b21afc5704e338b7d2c",
+            ),
+            "pokka-q8/voices/presets/en-intl-f.safetensors": (
+                8_608,
+                "46e70765937a0d45d8a5e59133f45fec5f53676e48c603828c97f83a7b5c13b8",
+            ),
+            "pokka-q8/voices/presets/en-intl-m.safetensors": (
+                8_616,
+                "2882f57827e82754390c290779cac03889acde3407a97132f44e582796eab0b5",
+            ),
+            "pokka-q8/voices/presets/en-us-f.safetensors": (
+                8_608,
+                "be449ded6dae9556589dde9accdc56328596982e68df619246ee73a526fd2989",
+            ),
+            "pokka-q8/voices/presets/en-us-f2.safetensors": (
+                8_616,
+                "b47676c4fb205cb32ae8b869f8787d30d54c2ded50cd62e2a0730eb6b257ab5a",
+            ),
+            "pokka-q8/voices/presets/en-us-m.safetensors": (
+                7_112,
+                "c6087d75fbc9541d9a7697be533c83bc1f32cb2960104d879ecab9a6cdc207f5",
+            ),
+            "pokka-q8/voices/presets/en-us-m2.safetensors": (
+                8_616,
+                "602350dde103ab48ba053445220bbbf92c23f1a3854cf4f312ee56c93b738247",
+            ),
+            "pokka-q8/voices/presets/nl.safetensors": (
+                8_592,
+                "21e470b7c00ca2e3fb3f404b6dec0b0f18bc832b3d64ebe9a07fe78f78542fee",
+            ),
+        },
+        "Apache-2.0",
+    ),
+)
 
 MODELS: dict[str, ModelSpec] = {
     spec.id: spec for spec in (*SPEECH_MODELS, FACE_LANDMARKER, *VOICE_MODELS)
@@ -241,9 +454,9 @@ def is_installed(model_id: str) -> bool:
 
 
 def model_path(model_id: str) -> Path:
-    """The folder of a speech model, or the single file of the face model."""
+    """The folder of a model, or the single file of the face model."""
     spec = _spec(model_id)
-    return spec.folder if spec.kind == "speech" else spec.folder / spec.files[0].name
+    return spec.folder / spec.files[0].name if spec.kind == "face" else spec.folder
 
 
 def recommend(*, memory_bytes: int, cores: int, vram_mb: int | None) -> str:
@@ -405,6 +618,7 @@ def _fetch_all(download: Download) -> None:
 
     with httpx.Client(timeout=_TIMEOUT, follow_redirects=True) as client:
         for file in spec.files:
+            (partial / file.name).parent.mkdir(parents=True, exist_ok=True)
             _fetch(client, file, partial / file.name, download)
 
     shutil.rmtree(spec.folder, ignore_errors=True)

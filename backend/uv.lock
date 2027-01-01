@@ -13,7 +13,13 @@ supported-markers = [
 ]
 
 [manifest]
-overrides = [{ name = "mutagen", marker = "sys_platform == 'never'" }]
+overrides = [
+    { name = "mutagen", marker = "sys_platform == 'never'" },
+    { name = "regex", marker = "sys_platform == 'never'" },
+    { name = "safetensors", marker = "sys_platform == 'never'" },
+    { name = "scipy", marker = "sys_platform == 'never'" },
+    { name = "soundfile", marker = "sys_platform == 'never'" },
+]
 excludes = ["av"]
 
 [[package]]
@@ -760,6 +766,23 @@ wheels = [
 ]
 
 [[package]]
+name = "pokka-tts"
+version = "1.2.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "huggingface-hub" },
+    { name = "numpy" },
+    { name = "pyyaml" },
+    { name = "tokenizers" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/b2/37/6d5ebc1574b2b18dd98307cf7f3d6770e4b75ae67ca9c74c4057b5dbe6d9/pokka_tts-1.2.0.tar.gz", hash = "sha256:72519820d6116b195a87405ad3ec4812962baef79371ad943d2f3be2be50352f", size = 10989750, upload-time = "2026-12-29T07:52:02.222Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/5d/f5/6f91eb3bfaed0888f6bfeed24a0e2b79580c2bbff1f3f31b9ce5edba5449/pokka_tts-1.2.0-cp312-abi3-macosx_11_0_arm64.whl", hash = "sha256:12f8477fcfb5f22d63a07052f1aaf816f6f64c77363ea81bd3d4c23876f86f34", size = 14124525, upload-time = "2026-12-29T07:51:50.929Z" },
+    { url = "https://files.pythonhosted.org/packages/f7/f1/c11da3e235ab530cdd43ab5b2cf1409b04c921786b35558e229ed24e1936/pokka_tts-1.2.0-cp312-abi3-manylinux_2_28_x86_64.whl", hash = "sha256:0c4c1f71e4b504ef97b5a3ea2bf01646a74ef9047d167cb511fff72fd0e43367", size = 15195635, upload-time = "2026-12-29T07:51:56.514Z" },
+    { url = "https://files.pythonhosted.org/packages/22/75/36a53fd514fab9cd412888da6f0bd786d0e0b0b1c37f959231fc4b60df24/pokka_tts-1.2.0-cp312-abi3-win_amd64.whl", hash = "sha256:4f2e2f106d0dc699a79d94d08e7a6c89f4a5408a97641a215098b8d689812027", size = 15245000, upload-time = "2026-12-29T07:51:59.39Z" },
+]
+
+[[package]]
 name = "protobuf"
 version = "7.37.1"
 source = { registry = "https://pypi.org/simple" }
@@ -1111,6 +1134,7 @@ dependencies = [
     { name = "msvc-runtime", marker = "sys_platform == 'win32'" },
     { name = "numpy" },
     { name = "onnxruntime" },
+    { name = "pokka-tts" },
     { name = "pydantic" },
     { name = "pysubs2" },
     { name = "python-multipart" },
@@ -1144,6 +1168,7 @@ requires-dist = [
     { name = "msvc-runtime", marker = "sys_platform == 'win32'", specifier = ">=14.40" },
     { name = "numpy", specifier = ">=1.26" },
     { name = "onnxruntime", specifier = ">=1.23" },
+    { name = "pokka-tts", specifier = "==1.2.0" },
     { name = "pydantic", specifier = ">=2.9" },
     { name = "pysubs2", specifier = ">=1.7" },
     { name = "python-multipart", specifier = ">=0.0.9" },

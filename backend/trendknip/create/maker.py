@@ -9,17 +9,18 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import json
 import logging
 import sqlite3
 import threading
 from collections.abc import Callable, Coroutine, Sequence
 from contextlib import AbstractContextManager
-from dataclasses import replace
+from dataclasses import asdict, dataclass, replace
 from functools import partial
 from pathlib import Path
 from typing import Any
 
-from .. import addresses, config, files
+from .. import addresses, config, files, models
 from ..db import creation_store, reset_connections
 from ..db.models import new_id
 from ..errors import JobCancelled, JobError, is_disk_full
@@ -28,7 +29,7 @@ from ..jobs.lanes import Need
 from ..jobs.queue import queue
 from ..pipeline import ffmpeg
 from ..providers import LLMProvider, ProviderError, build_provider
-from . import ad_scenes, ads, assemble, project, sound, speech, stories
+from . import ad_scenes, ads, assemble, plots, project, sound, speech, stories
 from .model import (
     DRAWN,
     ComputerVoice,
@@ -46,6 +47,8 @@ from .pictures.stock import other_words
 from .pictures.titles import colours_for, name_plate
 from .voices import registry as voices
 from .voices.base import VoiceError
+from .voices.local import LocalVoices
+from .voices.recommend import recommended, tone_for
 
 log = logging.getLogger(__name__)
 
@@ -313,17 +316,20 @@ class Maker:
         folder = project.folder_of(creation.id) / video.id
         folder.mkdir(parents=True, exist_ok=True)
         files.remove_temporary(folder)
-        if not allowed_sources(creation):
-            raise PictureError("pictures_missing", "No source has real pictures.", final=True)
-
         spoken = self._speak(creation, video, folder)
         if spoken is None:
             creation_store.update_video(video.id, status="needs_voice")
             return
         story = video.story
+        made = _Made.load(folder, creation, video)
+        # With the same pictures and another voice there is nothing to look for or to draw.
+        again = [n for n, scene in enumerate(story.scenes) if scene.id not in made.pieces]
         for scene, start, end in zip(story.scenes, spoken.edges, spoken.edges[1:], strict=False):
             scene.start_s, scene.end_s = start / speech.RATE, end / speech.RATE
-        self._find_pictures(creation, video, spoken, folder)
+        if again:
+            if not allowed_sources(creation):
+                raise PictureError("pictures_missing", "No source has real pictures.", final=True)
+            self._find_pictures(creation, video, spoken, folder, again)
         creation_store.update_video(video.id, story=story)
 
         def stopped() -> bool:
@@ -331,21 +337,45 @@ class Maker:
 
         pieces: list[Path] = []
         total = len(story.scenes) + 1
+        # Pictures that a scene was cut short by, which the next one begins earlier with.
+        early = 0
         with self._enter(creation, video, lanes.PREPARE):
             for number, (scene, frames) in enumerate(zip(story.scenes, spoken.frames, strict=True)):
                 self._step(video, "video", number, total)
                 assert scene.picture
-                pieces.append(
-                    assemble.make_piece(
+                how = _How(
+                    number,
+                    _plate(creation, video, scene, folder),
+                    is_real(creation) and scene.picture.source in STOCK,
+                )
+                if there := made.pieces.get(scene.id):
+                    parts, size = assemble.fitted(
+                        folder / there.file,
+                        there.frames,
+                        frames + early,
                         scene.picture,
-                        frames,
-                        folder,
                         number=number,
-                        title=_plate(creation, video, scene, folder),
-                        warm=is_real(creation) and scene.picture.source in STOCK,
+                        title=how.title,
+                        warm=how.warm,
+                        last=number == len(story.scenes) - 1,
                         cancelled=stopped,
                     )
+                    early = frames + early - size
+                    pieces += parts
+                    continue
+                piece = assemble.make_piece(
+                    scene.picture,
+                    frames + early,
+                    folder,
+                    number=number,
+                    title=how.title,
+                    warm=how.warm,
+                    cancelled=stopped,
                 )
+                made.pieces[scene.id] = _Piece(piece.name, frames + early, how.key(scene))
+                early = 0
+                pieces.append(piece)
+            made.save(folder, story)
             self._step(video, "video", total - 1, total)
             picture = assemble.join(pieces, folder / "picture.mp4", cancelled=stopped)
             clip_id = project.add(creation.id, video, story, picture, spoken, cancelled=stopped)
@@ -358,9 +388,10 @@ class Maker:
             clip_id=clip_id,
             outdated=False,
         )
-        for piece in folder.glob("piece-*.mp4"):
-            if piece not in pieces:
-                piece.unlink(missing_ok=True)
+        needed = {piece.file for piece in made.pieces.values()}
+        for file in (*folder.glob("piece-*.mp4"), *folder.glob("fit-*.mp4")):
+            if file.name not in needed:
+                file.unlink(missing_ok=True)
 
     def _speak(self, creation: Creation, video: Video, folder: Path) -> speech.Spoken | None:
         """The sound of the video, or None when the user still has to record it."""
@@ -381,30 +412,23 @@ class Maker:
                 return speech.from_recording(
                     recording, video.story.scenes, folder, under=soft, cancelled=stopped
                 )
-        if voices.is_gone(voice.id) and not _was_said(video.story, voice.id, folder):
+        story = video.story
+        texts = [scene.text for scene in story.scenes]
+        if voices.is_gone(voice.id) and not speech.is_said(folder, voice.id, texts):
             # The app no longer has this voice. Two voices in one video would be worse.
-            voice = ComputerVoice(speed=voice.speed)
+            voice = recommended_for(creation, video, speed=voice.speed)
             creation_store.set_voices(video.id, voice, video.voice_before)
-        found = voices.find(voice.id, creation.plan.language)
-        if found is None:
-            raise VoiceError("There is no voice for this language.", "voice_none")
-        engine, speaker = found
-        # A finished video keeps its story when the voice changes.
+        # Another voice reads the same story, word for word. Only a story that nobody has seen
+        # as a video yet can be written again, because it is too long or too short.
         keeps_story = (
-            video.story.own
+            story.own
+            or video.voice is not None
             or video.clip_id is not None
-            or any(scene.picture for scene in video.story.scenes)
+            or any(scene.picture for scene in story.scenes)
         )
         for attempt in (1, 2):
             scenes = video.story.scenes
-            sounds = speech.say_scenes(
-                engine,
-                speaker,
-                scenes,
-                folder,
-                on_scene=partial(self._say_step, video, len(scenes)),
-                cancelled=stopped,
-            )
+            sounds = self._say(creation, video, voice, scenes, folder, stopped)
             seconds = creation.plan.seconds
             pace = voice.speed if video.story.own else speech.pace_for(sounds, seconds)
             if keeps_story or speech.is_near(speech.length_at(sounds, pace), seconds):
@@ -416,14 +440,62 @@ class Maker:
                 self._write(creation, video, stretch=max(0.5, min(2.0, stretch)))
                 creation_store.update_video(video.id, status="working")
         spoken = speech.join(sounds, pace, folder, under=soft, cancelled=stopped)
+        if all(times is not None for times in spoken.times):
+            return speech.with_words(spoken, video.story.scenes, cancelled=stopped)
         with self._enter(creation, video, lanes.SPEECH):
             return speech.with_words(spoken, video.story.scenes, cancelled=stopped)
+
+    def _say(
+        self,
+        creation: Creation,
+        video: Video,
+        voice: ComputerVoice,
+        scenes: list[Scene],
+        folder: Path,
+        stopped: Callable[[], bool],
+    ) -> list[speech.SceneSound]:
+        said = partial(self._say_step, video, len(scenes))
+        if speech.is_said(folder, voice.id, [scene.text for scene in scenes]):
+            return speech.kept_scenes(voice.id, scenes, folder, cancelled=stopped)
+        found = voices.find(voice.id, creation.plan.language)
+        if found is None:
+            raise VoiceError("There is no such voice on this computer.", "voice_missing")
+        engine, speaker = found
+        if isinstance(engine, LocalVoices):
+            if not engine.is_installed():
+                self._download(video, engine, stopped)
+            with self._enter(creation, video, lanes.SPEECH):
+                return speech.say_scenes(
+                    engine, speaker, scenes, folder, on_scene=said, cancelled=stopped
+                )
+        return speech.say_scenes(engine, speaker, scenes, folder, on_scene=said, cancelled=stopped)
+
+    def _download(self, video: Video, engine: LocalVoices, stopped: Callable[[], bool]) -> None:
+        if engine.id not in config.load().create.voice_sets:
+            # Deleted since, or never agreed to. The next try asks, see ``api/create.py``.
+            raise VoiceError("The voice is not downloaded.", "voice_model_missing")
+        shown = -1
+
+        def tell(progress: float) -> None:
+            nonlocal shown
+            if (percent := int(progress * 100)) != shown:
+                shown = percent
+                self._step(video, "download", percent, 100)
+
+        tell(0.0)
+        models.ensure(engine.model_id, on_progress=tell, cancelled=stopped)
 
     # -- pictures ----------------------------------------------------------
 
     def _find_pictures(
-        self, creation: Creation, video: Video, spoken: speech.Spoken, folder: Path
+        self,
+        creation: Creation,
+        video: Video,
+        spoken: speech.Spoken,
+        folder: Path,
+        numbers: Sequence[int],
     ) -> None:
+        """For the scenes with these numbers. The others have what they need."""
         assert video.story
         scenes = video.story.scenes
         wishes = wishes_for(creation, video)
@@ -436,6 +508,10 @@ class Maker:
         ]
         allowed = allowed_sources(creation)
         for number, (scene, wish) in enumerate(zip(scenes, wishes, strict=True)):
+            if number not in numbers:
+                if scene.picture:
+                    used.append(scene.picture)
+                continue
             self._step(video, "pictures", number, len(scenes))
             if self._is_stopped(creation.id, video.id):
                 raise Stopped
@@ -623,12 +699,91 @@ def _fetch(source: PictureSource, picture: Picture, wish: Wish, to: Fetch) -> Pi
     return picture.model_copy(update={"file": str(file), "kind": kind})
 
 
-def _was_said(story: Story, voice_id: str, folder: Path) -> bool:
-    return all(speech.sound_file(folder, voice_id, s.text).is_file() for s in story.scenes)
+@dataclass(frozen=True)
+class _How:
+    """What a piece looks like next to its picture."""
+
+    number: int
+    title: Path | None
+    warm: bool
+
+    def key(self, scene: Scene) -> str:
+        picture = scene.picture
+        assert picture
+        shown = [picture.file, picture.source, picture.ref, picture.from_s, self.number % 4]
+        return json.dumps([*shown, self.title.name if self.title else "", self.warm])
+
+
+@dataclass(frozen=True)
+class _Piece:
+    file: str
+    frames: int
+    key: str
+
+
+@dataclass
+class _Made:
+    """The pieces that a video was made of, by scene. Another voice uses them again."""
+
+    pieces: dict[str, _Piece]
+
+    _NAME = "pieces.json"
+
+    @classmethod
+    def load(cls, folder: Path, creation: Creation, video: Video) -> _Made:
+        """Only the pieces that still show what their scene shows now."""
+        assert video.story
+        try:
+            kept = json.loads((folder / cls._NAME).read_text(encoding="utf-8"))
+            known = {scene: _Piece(**piece) for scene, piece in kept.items()}
+        except (OSError, ValueError, TypeError, AttributeError):
+            known = None
+        pieces = {}
+        for number, scene in enumerate(video.story.scenes):
+            if scene.picture is None:
+                continue
+            warm = is_real(creation) and scene.picture.source in STOCK
+            how = _How(number, _plate(creation, video, scene, folder), warm)
+            piece = _piece_of_before(scene, how, folder) if known is None else known.get(scene.id)
+            if piece and piece.key == how.key(scene) and (folder / piece.file).is_file():
+                pieces[scene.id] = piece
+        return cls(pieces)
+
+    def save(self, folder: Path, story: Story) -> None:
+        scenes = {scene.id for scene in story.scenes}
+        self.pieces = {scene: piece for scene, piece in self.pieces.items() if scene in scenes}
+        kept = {scene: asdict(piece) for scene, piece in self.pieces.items()}
+        files.write_text(folder / self._NAME, json.dumps(kept))
+
+
+def _piece_of_before(scene: Scene, how: _How, folder: Path) -> _Piece | None:
+    """A video of an earlier version has its pieces, and no list of them."""
+    if scene.picture is None or scene.start_s is None or scene.end_s is None:
+        return None
+    frames = round((scene.end_s - scene.start_s) * speech.FPS)
+    try:
+        file = assemble.piece_file(
+            scene.picture, frames, folder, number=how.number, title=how.title, warm=how.warm
+        )
+    except OSError:
+        return None
+    return _Piece(file.name, frames, how.key(scene))
 
 
 def voice_of(creation: Creation, video: Video) -> ComputerVoice | OwnVoice:
-    return video.voice or creation.options.voice
+    voice = video.voice or creation.options.voice
+    if isinstance(voice, ComputerVoice) and not voice.id:
+        return recommended_for(creation, video, speed=voice.speed)
+    return voice
+
+
+def recommended_for(creation: Creation, video: Video, *, speed: float = 1.0) -> ComputerVoice:
+    """The voice that fits the prompt. Different stories of one prompt get different ones."""
+    plan = creation.plan
+    tone = tone_for(plan, plots.kind_of(plan, creation.prompt))
+    varied = plan.different and plan.count > 1
+    voice = recommended(plan.language, tone, video.position, varied=varied)
+    return ComputerVoice(id=voice.id, name=voice.name, speed=speed)
 
 
 #: How much of a scene may go by on the last picture of a drawing.

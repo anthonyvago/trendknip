@@ -2,100 +2,77 @@
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 from collections.abc import Callable
 from pathlib import Path
-from typing import Literal
 
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from .. import config, files, paths
-from ..create import project, stories
+from .. import config, files, models, paths
+from ..create import readings, speech
 from ..create.maker import maker
 from ..create.model import ComputerVoice, Creation, Language, Video
 from ..create.voices import registry
-from ..create.voices.base import Voice, VoiceError, Wanted
+from ..create.voices.base import Voice, VoiceEngine, VoiceError
+from ..create.voices.local import SETS, LocalVoices, set_of
 from ..security import Security
 from ..threads import run_in
 from ..threads import voices as voice_threads
-from .create import SAMPLES, CreationOut, _change, _get, _video
+from .create import CreationOut, _change, _get, _video, accept_sets, need_voices
 from .errors import api_error
 
 router = APIRouter(prefix="/api/create", tags=["create"])
 media = APIRouter(tags=["create"])
 
+#: Every voice of a set says this in a file that comes with the app.
+SAMPLES: dict[Language, str] = {
+    "en": "The door had no handle. But when she knocked, somebody said her name.",
+    "nl": "De deur had geen klink. Maar toen ze klopte, zei iemand haar naam.",
+}
+SAMPLES_FOLDER = Path(registry.__file__).parent / "samples"
+
 
 class VoiceOut(BaseModel):
     id: str
+    #: The set that it is in, or ``system``.
     source: str
     name: str
-    description: str
     language: Language
     gender: str
-    age: str
     accent: str
     styles: list[str]
     sample_url: str
 
 
-class SourceOut(BaseModel):
+class SetOut(BaseModel):
     id: str
-    ready: bool
-    error_code: str | None
-    count: int
+    model_id: str
+    size_bytes: int
+    installed: bool
+    #: Its licence has rules for users, which are shown before the download.
+    needs_terms: bool
 
 
 class VoicesOut(BaseModel):
     voices: list[VoiceOut]
-    total: int
-    sources: list[SourceOut]
+    sets: list[SetOut]
 
 
 @router.get("/voices")
-async def list_voices(
-    request: Request,
-    language: Language = "en",
-    limit: int = Query(default=10, ge=1, le=100),
-    tone: str = Query(default="", max_length=20),
-    gender: Literal["", "f", "m"] = "",
-    age: Literal["", "young", "middle", "old"] = "",
-    search: str = Query(default="", max_length=60),
-) -> VoicesOut:
+async def list_voices(request: Request, language: Language = "en") -> VoicesOut:
+    """Every voice, the natural ones first and those of the computer itself last."""
     security: Security = request.app.state.security
 
     def look() -> VoicesOut:
-        wanted = Wanted(language, gender, age, search.strip())
-        found, states = registry.search(wanted)
-        chosen = registry.varied(
-            found, limit, tone=tone, favourites=config.load().create.favourite_voices
-        )
-        counts = [voice.id.partition(":")[0] for voice in found]
         return VoicesOut(
-            voices=[_voice_out(voice, security) for voice in chosen],
-            total=len(found),
-            sources=[
-                SourceOut(
-                    id=name,
-                    ready=state.ready,
-                    error_code=state.error_code,
-                    count=counts.count(name),
-                )
-                for name, state in states.items()
-            ],
+            voices=[_voice_out(voice, security) for voice in registry.voices(language)],
+            sets=[_set_out(one) for one in SETS],
         )
 
-    return await run_in(voice_threads, look)
-
-
-def _sample_file(voice_id: str, language: str) -> Path:
-    name = hashlib.sha256(f"{voice_id} {language}".encode()).hexdigest()[:24]
-    return paths.creations_dir() / "samples" / f"{name}.sound"
-
-
-def _sample_url(voice: Voice, security: Security) -> str:
-    return security.sign(f"/media/create/sample/{voice.language}/{voice.id}")
+    return await asyncio.to_thread(look)
 
 
 def _voice_out(voice: Voice, security: Security) -> VoiceOut:
@@ -103,50 +80,84 @@ def _voice_out(voice: Voice, security: Security) -> VoiceOut:
         id=voice.id,
         source=voice.id.partition(":")[0],
         name=voice.name,
-        description=voice.description,
         language=voice.language,
         gender=voice.gender,
-        age=voice.age,
         accent=voice.accent,
         styles=list(voice.styles),
-        sample_url=_sample_url(voice, security),
+        sample_url=security.sign(f"/media/create/sample/{voice.language}/{voice.id}"),
     )
+
+
+def _set_out(one: LocalVoices) -> SetOut:
+    return SetOut(
+        id=one.id,
+        model_id=one.model_id,
+        size_bytes=models.MODELS[one.model_id].size_bytes,
+        installed=one.is_installed(),
+        needs_terms=one.needs_terms,
+    )
+
+
+class SetsIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    ids: list[str] = Field(min_length=1, max_length=10)
+
+
+@router.post("/voice-sets", status_code=202)
+async def download_sets(payload: SetsIn) -> list[SetOut]:
+    """The user wants these sets, and agrees to their rules. ``GET /models`` shows progress."""
+    known = {one.id: one for one in SETS}
+    if set(payload.ids) - known.keys():
+        raise api_error(404, "voice_missing", "There is no such set.")
+
+    def start() -> list[SetOut]:
+        accept_sets(payload.ids)
+        chosen = [known[name] for name in payload.ids]
+        for one in chosen:
+            if not one.is_installed():
+                models.start_download(one.model_id)
+        return [_set_out(one) for one in chosen]
+
+    return await asyncio.to_thread(start)
+
+
+def shipped_sample(voice: Voice) -> Path:
+    return SAMPLES_FOLDER / f"{voice.id.replace(':', '-').replace('/', '-')}.m4a"
 
 
 @media.get("/media/create/sample/{language}/{voice_id:path}")
 async def play_sample(language: Language, voice_id: str) -> FileResponse:
-    """A text of the app. It is made when the user listens, and kept."""
+    """A text of the app. For a voice of the computer it is made when the user listens."""
 
     def make() -> Path:
-        file = _sample_file(voice_id, language)
+        engine, voice = _find(voice_id, language)
+        if set_of(voice.id):
+            return shipped_sample(voice)
+        name = hashlib.sha256(f"{voice_id} {language}".encode()).hexdigest()[:24]
+        file = paths.creations_dir() / "samples" / f"{name}.wav"
         if not file.is_file():
             with files.atomic_path(file) as temporary:
-                _say(voice_id, language, SAMPLES[language], temporary)
+                engine.say(SAMPLES[language], voice, temporary, lambda: False)
         return file
 
     return await _sound(make)
 
 
-def _say(voice_id: str, language: Language, text: str, target: Path) -> None:
+def _find(voice_id: str, language: Language) -> tuple[VoiceEngine, Voice]:
     found = registry.find(voice_id, language)
-    if found is None or found[1].id != voice_id:
+    if found is None:
         raise VoiceError("There is no such voice.", "voice_missing")
-    engine, voice = found
-    engine.say(text, voice, target, lambda: False)
+    return found
 
 
 async def _sound(make: Callable[[], Path]) -> FileResponse:
     try:
         file = await run_in(voice_threads, make)
-        with file.open("rb") as opened:
-            is_wave = opened.read(4) == b"RIFF"
     except VoiceError as exc:
-        raise _refusal(exc) from exc
-    return FileResponse(file, media_type="audio/wav" if is_wave else "audio/mpeg")
-
-
-def _refusal(exc: VoiceError) -> Exception:
-    return api_error(404 if exc.code == "voice_missing" else 502, exc.code, str(exc))
+        statuses = {"voice_missing": 404, "voice_model_missing": 409}
+        raise api_error(statuses.get(exc.code, 502), exc.code, str(exc)) from exc
+    return FileResponse(file, media_type="audio/mp4" if file.suffix == ".m4a" else "audio/wav")
 
 
 # --------------------------------------------------------------------------
@@ -157,7 +168,7 @@ def _refusal(exc: VoiceError) -> Exception:
 class ChosenVoice(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    id: str = Field(max_length=200)
+    id: str = Field(min_length=1, max_length=200)
     speed: float = Field(default=1.0, ge=0.8, le=1.3)
 
 
@@ -167,18 +178,36 @@ class SpeakIn(BaseModel):
     voice: ChosenVoice
     #: Every video of the prompt that has a story.
     all: bool = False
+    confirm_download: bool = False
 
 
 @router.post("/{creation_id}/videos/{video_id}/speak")
 async def speak(creation_id: str, video_id: str, payload: SpeakIn, request: Request) -> CreationOut:
+    """The same story, word for word, in another voice."""
+
     def change(creation: Creation) -> None:
         video = _video(creation, video_id)
         chosen = [v for v in creation.videos if v.story] if payload.all else [video]
         _check_free(chosen)
         voice = _computer_voice(payload.voice, creation.plan.language)
+        need_voices(creation, chosen, voice=voice, confirmed=payload.confirm_download)
+        _remember(voice.id)
         maker.speak(creation, chosen, voice)
 
     return await _change(creation_id, request, change)
+
+
+def _remember(voice_id: str) -> None:
+    """What the user chose goes first in the list from now on."""
+
+    def add(settings: config.Settings) -> config.Settings:
+        known = settings.create.favourite_voices
+        if voice_id not in known:
+            settings.create.favourite_voices = [voice_id, *known][:100]
+        return settings
+
+    if voice_id not in config.load().create.favourite_voices:
+        config.update(add)
 
 
 def _check_free(chosen: list[Video]) -> None:
@@ -190,7 +219,7 @@ def _check_free(chosen: list[Video]) -> None:
 
 def _computer_voice(given: ChosenVoice, language: Language) -> ComputerVoice:
     found = registry.find(given.id, language)
-    if found is None or (given.id and found[1].id != given.id):
+    if found is None:
         raise api_error(404, "voice_missing", "There is no such voice.")
     return ComputerVoice(id=found[1].id, name=found[1].name[:80], speed=given.speed)
 
@@ -200,9 +229,30 @@ async def undo_speak(creation_id: str, video_id: str, request: Request) -> Creat
     def change(creation: Creation) -> None:
         video = _video(creation, video_id)
         _check_free([video])
+        before = video.voice_before
+        if isinstance(before, ComputerVoice):
+            need_voices(creation, [video], voice=before)
         maker.undo_voice(creation, video)
 
     return await _change(creation_id, request, change)
+
+
+class ReadingsOut(BaseModel):
+    #: Voices that have read the whole story as it is now.
+    ready: list[str]
+
+
+@router.get("/{creation_id}/videos/{video_id}/readings")
+async def list_readings(creation_id: str, video_id: str) -> ReadingsOut:
+    def look() -> ReadingsOut:
+        creation = _get(creation_id)
+        video = _video(creation, video_id, idle=False)
+        voices = registry.voices(creation.plan.language)
+        return ReadingsOut(
+            ready=[voice.id for voice in voices if readings.is_ready(creation, video, voice.id)]
+        )
+
+    return await asyncio.to_thread(look)
 
 
 class HearIn(BaseModel):
@@ -213,20 +263,30 @@ class HearIn(BaseModel):
 
 @router.post("/{creation_id}/videos/{video_id}/sample")
 async def hear_story(creation_id: str, video_id: str, payload: HearIn) -> FileResponse:
-    """The first sentence of this story."""
+    """The whole story when this voice has read it, and otherwise its first sentence.
+
+    The rest is then read before anything else.
+    """
 
     def make() -> Path:
         creation = _get(creation_id)
-        video = _video(creation, video_id)
-        if video.story is None:
+        video = _video(creation, video_id, idle=False)
+        texts = readings.texts_of(video)
+        if not texts:
             raise api_error(409, "story_missing", "The story is not written yet.")
-        text = stories.sentences_of(video.story.scenes[0].text)[0]
-        name = hashlib.sha256(f"{payload.voice_id} {text}".encode()).hexdigest()[:24]
-        file = project.folder_of(creation.id) / video.id / f"hear-{name}.wav"
+        folder = readings.folder_of(creation, video)
+        voice_id = payload.voice_id
+        if not speech.is_said(folder, voice_id, texts[:1]):
+            engine, voice = _find(voice_id, creation.plan.language)
+            speech.say_scene(engine, voice, texts[0], folder)
+        if not speech.is_said(folder, voice_id, texts):
+            readings.readings.put_first(video.id, voice_id)
+            texts = texts[:1]
+        key = hashlib.sha256("\n".join(texts).encode()).hexdigest()[:16]
+        file = folder / f"{speech.prefix_of(voice_id)}hear-{key}.m4a"
         if not file.is_file():
-            file.parent.mkdir(parents=True, exist_ok=True)
             with files.atomic_path(file) as temporary:
-                _say(payload.voice_id, creation.plan.language, text, temporary)
+                speech.whole_story(voice_id, texts, folder, temporary)
         return file
 
     return await _sound(make)

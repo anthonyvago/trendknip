@@ -15,7 +15,7 @@ Language = Literal["en", "nl"]
 CreationStatus = Literal["working", "done", "cancelled"]
 VideoStatus = Literal["waiting", "working", "needs_voice", "done", "failed", "cancelled"]
 Tone = Literal["", "funny", "scary", "exciting", "sad", "calm"]
-Step = Literal["", "story", "voice", "pictures", "video"]
+Step = Literal["", "download", "story", "voice", "pictures", "video"]
 
 MAX_VIDEOS = 10
 MIN_SECONDS, MAX_SECONDS = 15, 90

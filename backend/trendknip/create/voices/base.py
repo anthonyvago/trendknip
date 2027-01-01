@@ -16,6 +16,9 @@ from ..model import Language
 
 Age = Literal["", "young", "middle", "old"]
 
+#: Start and end of each written word in seconds, or None for one that the voice does not say.
+type Times = list[tuple[float, float] | None]
+
 
 class VoiceError(RuntimeError):
     """A text could not be read out. The message goes to the log, so without the text."""
@@ -47,23 +50,11 @@ class VoiceEngine(Protocol):
         """What can be used now, the most natural first."""
         ...
 
-    def say(self, text: str, voice: Voice, target: Path, cancelled: Callable[[], bool]) -> None:
-        """Write a sound file. Raises :class:`VoiceError`, or ``ffmpeg.Cancelled``."""
+    def say(
+        self, text: str, voice: Voice, target: Path, cancelled: Callable[[], bool]
+    ) -> Times | None:
+        """Write a sound file, and say when each word of ``text`` is heard if that is known.
+
+        Raises :class:`VoiceError`, or ``ffmpeg.Cancelled``.
+        """
         ...
-
-
-@dataclass(frozen=True)
-class Wanted:
-    """What the list of voices has to fit."""
-
-    language: Language
-    gender: str = ""
-    age: str = ""
-    search: str = ""
-
-
-@dataclass(frozen=True)
-class SourceState:
-    ready: bool
-    #: Why it is not ready, or what went wrong with the list.
-    error_code: str | None = None

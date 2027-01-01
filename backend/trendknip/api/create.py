@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import shutil
 import tempfile
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -14,8 +14,8 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from .. import config, disk, files, paths, recordings
-from ..create import facts, plots, project, speech, stories
-from ..create.maker import allowed_sources, maker, voice_of
+from ..create import facts, plots, project, readings, speech, stories
+from ..create.maker import allowed_sources, maker, recommended_for, voice_of
 from ..create.model import (
     DRAWN,
     MAX_PROMPT,
@@ -35,15 +35,14 @@ from ..create.shows import Shows
 from ..create.understand import language_of, understand
 from ..create.unsuitable import is_unsuitable
 from ..create.voices import registry as voices
-from ..create.voices.base import VoiceError
+from ..create.voices.local import set_of
+from ..create.voices.recommend import recommended, tone_for
 from ..db import creation_store, store
 from ..db.models import new_id
 from ..importers.files import ACCEPTED_FORMATS
 from ..pipeline import ffmpeg
 from ..providers import ProviderError, build_provider, needs_notice
 from ..security import Security
-from ..threads import run_in
-from ..threads import voices as voice_threads
 from .errors import api_error
 from .schemas import PathIn
 from .uploads import receive_file
@@ -112,6 +111,8 @@ class VideoOut(BaseModel):
     clip_id: str | None
     #: None for a recording of the user.
     voice: SpokenByOut | None
+    #: Fits the prompt, whatever the user chose.
+    recommended_voice: str
     can_undo_voice: bool
 
 
@@ -160,6 +161,7 @@ def _video_out(creation: Creation, video: Video, security: Security) -> VideoOut
     return VideoOut(
         **video.model_dump(exclude={"creation_id", "story", "wish", "voice", "voice_before"}),
         voice=_spoken_by(creation, video),
+        recommended_voice=recommended_for(creation, video).id,
         can_undo_voice=video.voice_before is not None,
         waits=maker.waits(video.id),
         preview=preview,
@@ -201,14 +203,6 @@ class WriterOut(BaseModel):
     notice: bool
 
 
-class VoiceOut(BaseModel):
-    id: str
-    name: str
-    language: str
-    gender: str
-    sample_url: str | None
-
-
 class PictureSourceOut(BaseModel):
     id: str
     ready: bool
@@ -219,23 +213,14 @@ class PictureSourceOut(BaseModel):
 
 class ChoicesOut(BaseModel):
     writer: WriterOut
-    voices: list[VoiceOut]
-    #: None as long as the only voices are those of the system.
-    voice_model: None = None
     pictures: list[PictureSourceOut]
 
 
 @router.get("/api/create/choices")
-async def choices(request: Request) -> ChoicesOut:
-    security: Security = request.app.state.security
-
+async def choices() -> ChoicesOut:
     def look() -> ChoicesOut:
         return ChoicesOut(
             writer=_writer(config.load()),
-            voices=[
-                VoiceOut(**vars(voice), sample_url=security.sign(f"/media/create/voice/{voice.id}"))
-                for voice in voices.voices()
-            ],
             pictures=[
                 PictureSourceOut(id=source.id, **vars(source.state()))
                 for source in sources().values()
@@ -272,35 +257,6 @@ def _writer(settings: config.Settings) -> WriterOut:
     )
 
 
-SAMPLES = {
-    "en": "The door had no handle. But when she knocked, somebody said her name.",
-    "nl": "De deur had geen klink. Maar toen ze klopte, zei iemand haar naam.",
-}
-
-
-@router.get("/media/create/voice/{voice_id:path}")
-async def voice_sample(voice_id: str) -> FileResponse:
-    """A short text in this voice, to choose by ear."""
-
-    def make() -> Path:
-        voice = next((voice for voice in voices.voices() if voice.id == voice_id), None)
-        found = voices.find(voice_id, voice.language) if voice else None
-        if found is None:
-            raise api_error(404, "voice_missing", "There is no such voice.")
-        engine, voice = found
-        name = "".join(c if c.isalnum() else "-" for c in voice.id)[-80:]
-        file = paths.creations_dir() / "samples" / f"{name}.wav"
-        if not file.is_file():
-            with files.atomic_path(file) as temporary:
-                engine.say(SAMPLES[voice.language], voice, temporary, lambda: False)
-        return file
-
-    try:
-        return FileResponse(await run_in(voice_threads, make), media_type="audio/wav")
-    except VoiceError as exc:
-        raise api_error(502, "voice_failed", str(exc)) from exc
-
-
 # --------------------------------------------------------------------------
 # Creations
 # --------------------------------------------------------------------------
@@ -321,6 +277,12 @@ class CreateIn(BaseModel):
     confirm_download: bool = False
 
 
+class RecommendedOut(BaseModel):
+    id: str
+    name: str
+    varied: bool
+
+
 class UnderstoodOut(Plan):
     #: How many different stories the app has for this without an AI.
     stories: int
@@ -328,14 +290,15 @@ class UnderstoodOut(Plan):
     longest_s: int | None
     #: What an ad or invitation still needs: "name", "what", or "when".
     missing: list[str]
-    #: For the list of voices, see GET /create/voices.
-    voice_tone: str
+    #: The voice that fits, and whether the other videos get other ones.
+    voice: RecommendedOut
 
 
 @router.post("/api/create/understand")
 async def understand_prompt(payload: PromptIn) -> UnderstoodOut:
     def run() -> UnderstoodOut:
         plan = understand(payload.prompt)
+        voice = recommended(plan.language, tone_for(plan, plots.kind_of(plan, payload.prompt)))
         told = plots.tellable(plan, payload.prompt)
         longest = None
         if plan.kind == "story" and _can_tell(config.load(), plan, payload.prompt, plan.count):
@@ -345,7 +308,9 @@ async def understand_prompt(payload: PromptIn) -> UnderstoodOut:
             **plan.model_dump(),
             stories=stories.count_told(plan, payload.prompt),
             longest_s=longest,
-            voice_tone=voices.tone_for(plan, plots.kind_of(plan, payload.prompt)),
+            voice=RecommendedOut(
+                id=voice.id, name=voice.name, varied=plan.different and plan.count > 1
+            ),
             missing=[*facts.missing(plan.kind, plan.facts)] if plan.facts else [],
         )
 
@@ -383,8 +348,8 @@ def _start(payload: CreateIn) -> Creation:
     if isinstance(options.voice, ComputerVoice):
         if voices.is_gone(options.voice.id):
             options.voice = ComputerVoice(speed=options.voice.speed)
-        if voices.find(options.voice.id, plan.language) is None:
-            raise api_error(409, "voice_none", "This computer has no voice for this language.")
+        if options.voice.id and voices.find(options.voice.id, plan.language) is None:
+            raise api_error(404, "voice_missing", "There is no such voice.")
     if space := disk.missing(paths.ensure_layout(), plan.count * BYTES_PER_VIDEO):
         raise api_error(507, "disk_full", "There is not enough free disk space.", **vars(space))
 
@@ -399,9 +364,52 @@ def _start(payload: CreateIn) -> Creation:
         )
         for number in range(plan.count)
     ]
+    need_voices(creation, creation.videos, confirmed=payload.confirm_download)
     creation_store.add(creation)
     maker.run(creation.id)
     return creation
+
+
+def need_voices(
+    creation: Creation,
+    videos: Sequence[Video],
+    *,
+    voice: ComputerVoice | None = None,
+    confirmed: bool = False,
+) -> None:
+    """Nothing is downloaded before the user said yes to it, and to the rules that come along.
+
+    ``voice``: instead of the one that the videos have.
+    """
+    missing = []
+    for video in videos:
+        wanted = voice or voice_of(creation, video)
+        one = set_of(wanted.id) if isinstance(wanted, ComputerVoice) else None
+        if one is None or one in missing or one.is_installed():
+            continue
+        assert isinstance(wanted, ComputerVoice)
+        if not readings.is_ready(creation, video, wanted.id):
+            missing.append(one)
+    if confirmed:
+        accept_sets([one.id for one in missing])
+    agreed = config.load().create.voice_sets
+    asked = [one for one in missing if one.id not in agreed]
+    if asked:
+        raise api_error(
+            409,
+            "voice_download_required",
+            "This voice has to be downloaded first.",
+            sets=[one.id for one in asked],
+        )
+
+
+def accept_sets(ids: Sequence[str]) -> None:
+    def add(settings: config.Settings) -> config.Settings:
+        settings.create.voice_sets = sorted({*settings.create.voice_sets, *ids})
+        return settings
+
+    if set(ids) - set(config.load().create.voice_sets):
+        config.update(add)
 
 
 def _plan(prompt: str, given: dict[str, Any] | None) -> Plan:
@@ -509,9 +517,10 @@ async def cancel(creation_id: str, request: Request) -> CreationOut:
 @router.post("/api/create/{creation_id}/resume")
 async def resume(creation_id: str, request: Request) -> CreationOut:
     def go_on(creation: Creation) -> None:
-        for video in creation.videos:
-            if video.status in ("cancelled", "failed"):
-                _again(video)
+        again = [v for v in creation.videos if v.status in ("cancelled", "failed")]
+        need_voices(creation, again)
+        for video in again:
+            _again(video)
         maker.run(creation.id)
 
     return await _change(creation_id, request, go_on)
@@ -534,7 +543,9 @@ async def add_video(creation_id: str, request: Request) -> CreationOut:
             raise api_error(409, "too_many_videos", "A creation has at most ten videos.")
         _check_more(creation)
         last = max((video.position for video in creation.videos), default=0)
-        creation_store.add_video(Video(creation_id=creation.id, position=last + 1))
+        video = Video(creation_id=creation.id, position=last + 1)
+        need_voices(creation, [video])
+        creation_store.add_video(video)
         maker.run(creation.id)
 
     return await _change(creation_id, request, add)
@@ -568,6 +579,7 @@ async def make_video(creation_id: str, video_id: str, request: Request) -> Creat
         video = _video(creation, video_id)
         if video.story is None:
             _check_more(creation)
+        need_voices(creation, [video])
         _again(video)
         maker.run(creation.id)
 
@@ -587,6 +599,7 @@ async def rewrite(
         if is_unsuitable(payload.wish):
             raise api_error(422, "prompt_unsuitable", "The app does not make this.")
         _check_more(creation, wish=payload.wish.strip())
+        need_voices(creation, [video])
         creation_store.forget_story(video.id, payload.wish.strip())
         _again(video)
         maker.run(creation.id)

@@ -266,21 +266,26 @@ def make_sound(file: Path, destination: Path) -> float:
 
 def without_silence(sound: np.ndarray) -> np.ndarray:
     """Cut the silence off both ends. A short clip has no time for it."""
+    return sound[heard_part(sound)]
+
+
+def heard_part(sound: np.ndarray) -> slice:
+    """What is left without the silence on both ends."""
     window = round(_WINDOW_S * loudness.SAMPLE_RATE)
     count = len(sound) // window
     if not count:
-        return sound[:0]
+        return slice(0)
     parts = sound[: count * window].reshape(count, -1)
     level = 10 * np.log10(np.mean(np.square(parts, dtype=np.float64), axis=1) + 1e-12)
     loud = float(np.percentile(level, 95))
     # A few loud moments in a long silence do not reach the percentile.
     loud = max(loud, float(level.max()) - 10)
     if loud < NOISE_DB:
-        return sound[:0]
+        return slice(0)
     heard = np.flatnonzero(level > max(loud - SILENCE_DB, NOISE_DB))
     first = int(heard[0]) * window - round(BEFORE_S * loudness.SAMPLE_RATE)
     last = (int(heard[-1]) + 1) * window + round(AFTER_S * loudness.SAMPLE_RATE)
-    return sound[max(0, first) : last]
+    return slice(max(0, first), last)
 
 
 def remove_unused() -> None:

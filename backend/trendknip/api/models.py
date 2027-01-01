@@ -10,6 +10,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel
 
 from .. import config, models, system
+from ..create.voices.local import SETS
 from ..db import store
 from ..jobs.framer import framer
 from ..pipeline.engines import apple_gpu
@@ -123,9 +124,23 @@ async def delete_model(model_id: str) -> None:
         for job in store.list_jobs(status="running"):
             if spec.kind == "face" or job.settings["whisper"]["model"] == model_id:
                 raise api_error(409, "busy", "A running job uses this model.")
+        if spec.kind == "voice":
+            _stop_voices(model_id)
         models.remove(model_id)
 
     await asyncio.to_thread(remove)
+
+
+def _stop_voices(model_id: str) -> None:
+    """Its next download asks again, so it does not come back by itself."""
+    one = next(one for one in SETS if one.model_id == model_id)
+
+    def forget(settings: config.Settings) -> config.Settings:
+        settings.create.voice_sets = [s for s in settings.create.voice_sets if s != one.id]
+        return settings
+
+    config.update(forget)
+    one.stop()
 
 
 @router.get("/system")

@@ -183,12 +183,13 @@ class CreateVoices(BaseModel):
 class CreateSettings(BaseModel):
     """What a new video from a prompt uses when the user chooses nothing else."""
 
-    #: Ids of voices per language. None is the first one there is.
+    #: Ids of voices per language. None: the one that the app recommends for the prompt.
     voices: CreateVoices = Field(default_factory=CreateVoices)
     speed: float = Field(default=1.0, ge=0.8, le=1.3)
-    #: How many voices to choose from, and those that go first.
-    voice_count: int = Field(default=10, ge=1, le=100)
+    #: Those that the user marked or used.
     favourite_voices: list[str] = Field(default_factory=list, max_length=100)
+    #: Sets of voices that the user said yes to: to the download, and to the rules of its licence.
+    voice_sets: list[str] = Field(default_factory=list, max_length=10)
     #: The user reads the stories out.
     own_voice: bool = False
     #: Sources of pictures, the most wanted first.
