@@ -14,7 +14,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from .. import config, disk, files, paths, recordings
-from ..create import plots, project, speech, stories
+from ..create import facts, plots, project, speech, stories
 from ..create.maker import maker, voice_of
 from ..create.model import (
     DRAWN,
@@ -328,6 +328,8 @@ class UnderstoodOut(Plan):
     stories: int
     #: When the app tells them: how long the video can be at most, about. None when an AI writes.
     longest_s: int | None
+    #: What an ad or invitation still needs: "name", "what", or "when".
+    missing: list[str]
 
 
 @router.post("/api/create/understand")
@@ -336,10 +338,15 @@ async def understand_prompt(payload: PromptIn) -> UnderstoodOut:
         plan = understand(payload.prompt)
         told = plots.tellable(plan, payload.prompt)
         longest = None
-        if _can_tell(config.load(), plan, payload.prompt, plan.count):
+        if plan.kind == "story" and _can_tell(config.load(), plan, payload.prompt, plan.count):
             words = plots.most_words(told, plan.count)
             longest = round(words / stories.WORDS_PER_S / speech.SLOWEST)
-        return UnderstoodOut(**plan.model_dump(), stories=len(told), longest_s=longest)
+        return UnderstoodOut(
+            **plan.model_dump(),
+            stories=stories.count_told(plan, payload.prompt),
+            longest_s=longest,
+            missing=[*facts.missing(plan.kind, plan.facts)] if plan.facts else [],
+        )
 
     return await asyncio.to_thread(run)
 
@@ -365,6 +372,8 @@ def _start(payload: CreateIn) -> Creation:
         if "language" not in plan.said and plan.language == understand(prompt).language:
             # Nobody chose one, and the stories can be in another language than the prompt.
             plan.language = language_of(" ".join(given)) or plan.language
+    elif plan.facts and (needed := facts.missing(plan.kind, plan.facts)):
+        raise api_error(422, f"ad_needs_{needed[0]}", "The prompt does not say enough.")
     elif not _can_tell(settings, plan, prompt, plan.count):
         _check_writer(settings)
     options = payload.options or _defaults(settings, plan)
@@ -412,7 +421,7 @@ def _given_story(text: str) -> Story:
 def _can_tell(settings: config.Settings, plan: Plan, prompt: str, count: int) -> bool:
     """Whether the app needs no AI for this many stories. A larger or cloud model that is
     ready is asked anyway, so then the user has to have seen the notice."""
-    if len(plots.tellable(plan, prompt)) < count:
+    if stories.count_told(plan, prompt) < count:
         return False
     writer = _writer(settings)
     return bool(writer.error_code) or stories.is_small(writer.provider, writer.model)

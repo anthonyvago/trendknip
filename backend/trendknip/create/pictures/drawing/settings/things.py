@@ -409,6 +409,35 @@ def _block(b: Boxes, value: Rgb, t: float) -> None:
         b.add(spot, (0.12, 0.12, 0.12), mix(value, WHITE, 0.4), rotation=turn(way), shine=0.9)
 
 
+def _photo(b: Boxes, value: Rgb, t: float) -> None:
+    """A photo in a frame. In grey it is a dull one, in any other colour a good one."""
+    dull = float(np.ptp(np.asarray(value))) < 0.08
+    b.add((0, 0.8, 0), (1.7, 1.3, 0.08), WHITE, shine=0.3)
+    sky = rgb("9a9da6") if dull else rgb("ffb26b")
+    hill = rgb("7b7f88") if dull else rgb("2f9e6e")
+    sun = rgb("a9acb4") if dull else rgb("fff1a8")
+    b.add((0, 0.86, -0.05), (1.5, 1.02, 0.02), sky, lift=0.1, shine=0.5)
+    b.add((0, 0.52, -0.07), (1.5, 0.34, 0.02), hill, lift=0.15, shine=0.3)
+    b.add((-0.35, 0.72, -0.075), (0.5, 0.3, 0.02), hill * 0.85, lift=0.17, shine=0.3)
+    b.add((0.38, 1.08, -0.08), (0.26, 0.26, 0.02), sun, lift=0.2, shine=1.0)
+
+
+def _camera(b: Boxes, value: Rgb, t: float) -> None:
+    b.add((0, 0.7, 0), (1.5, 0.95, 0.5), BLACK)
+    b.add((0, 0.98, -0.01), (1.52, 0.2, 0.52), value)
+    b.add((-0.35, 1.27, 0), (0.45, 0.2, 0.34), BLACK)
+    b.add((0.1, 0.62, -0.34), (0.72, 0.72, 0.24), rgb("3a3d4a"), lift=0.1)
+    b.add((0.1, 0.62, -0.48), (0.5, 0.5, 0.06), rgb("7fb4e8"), lift=0.2, shine=0.9)
+    flash = 1.0 if (t % 1.8) < 0.12 else 0.0
+    b.add(
+        (0.52, 1.02, -0.28),
+        (0.28, 0.2, 0.06),
+        mix(rgb("c9cdd8"), WHITE, flash),
+        lift=0.2,
+        shine=0.4 + flash,
+    )
+
+
 THINGS: dict[str, Callable[[Boxes, Rgb, float], None]] = {
     "chest": _chest,
     "key": _key,
@@ -435,6 +464,8 @@ THINGS: dict[str, Callable[[Boxes, Rgb, float], None]] = {
     "shelf": _shelf,
     "bear": _bear,
     "block": _block,
+    "photo": _photo,
+    "camera": _camera,
 }
 
 

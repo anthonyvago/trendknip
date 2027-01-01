@@ -71,6 +71,12 @@ const create: Record<keyof typeof nl, string> = {
   'create.source.first_name': 'Try {name} sooner',
   'create.story.longest':
     'The app tells its own story here, of about {seconds} seconds at most. For a longer one, choose a larger AI or write the story yourself.',
+  'create.ad.name':
+    'What is it called? Add the name to your prompt between quotation marks, such as: for my company "Sweet Corner".',
+  'create.ad.what':
+    'What does it do, and for whom? Add one line to your prompt, such as: we repair bikes at your home.',
+  'create.ad.when':
+    'When is it? Add the day to your prompt, such as: on Saturday 6 June at 2 pm.',
   'create.writer.none': 'To write a story about this subject, the app needs an AI. You have not chosen one yet.',
   'create.writer.choose': 'Choose an AI',
   'create.writer.again': 'Try again',

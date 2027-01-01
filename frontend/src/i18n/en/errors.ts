@@ -244,6 +244,12 @@ const errors: Record<keyof typeof nl, string> = {
     'First type what video you want.',
   'error.prompt_unsuitable':
     'The app does not make a video of this. Choose a subject that is suitable for children too, without real people.',
+  'error.ad_needs_name':
+    'What is it called? Add the name to your prompt between quotation marks, such as: for my company "Sweet Corner".',
+  'error.ad_needs_what':
+    'What does it do, and for whom? Add one line to your prompt, such as: we repair bikes at your home.',
+  'error.ad_needs_when':
+    'When is it? Add the day to your prompt, such as: on Saturday 6 June at 2 pm.',
   'error.writer_missing':
     'First choose an AI that writes the story, or write it yourself.',
   'error.voice_model_missing':

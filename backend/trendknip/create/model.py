@@ -7,6 +7,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, Field
 
 from ..db.models import new_id, utcnow
+from .facts import Facts, Kind
 from .look import MAX_CHARACTERS, Character, Look, Part
 from .shows import Shows
 
@@ -18,6 +19,8 @@ Step = Literal["", "story", "voice", "pictures", "video"]
 
 MAX_VIDEOS = 10
 MIN_SECONDS, MAX_SECONDS = 15, 90
+#: An ad is over before people skip it.
+AD_SECONDS = 25
 DEFAULT_SECONDS = 35
 MAX_SCENES = 20
 MAX_SCENE_TEXT = 300
@@ -38,6 +41,9 @@ class Plan(Part):
     tone: Tone = ""
     #: A text in the prompt that has to be used as it is.
     story: str | None = Field(default=None, max_length=20_000)
+    kind: Kind = "story"
+    #: Of an ad, invitation, or announcement: what the user said about it.
+    facts: Facts | None = None
     #: What the prompt itself named. The rest is a default.
     said: list[Literal["count", "seconds", "language"]] = []
 

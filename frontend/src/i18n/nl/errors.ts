@@ -254,6 +254,12 @@ const errors = {
     'Typ eerst wat voor video je wilt.',
   'error.prompt_unsuitable':
     'Hier maakt de app geen video van. Kies een onderwerp dat ook voor kinderen geschikt is, zonder echte personen.',
+  'error.ad_needs_name':
+    'Hoe heet het? Zet de naam tussen aanhalingstekens in je opdracht, zoals: voor mijn bedrijf "De Korenaar".',
+  'error.ad_needs_what':
+    'Wat doet het, en voor wie? Voeg één zin toe aan je opdracht, zoals: wij repareren fietsen aan huis.',
+  'error.ad_needs_when':
+    'Wanneer is het? Zet de dag in je opdracht, zoals: op zaterdag 6 juni om 14.00 uur.',
   'error.writer_missing':
     'Kies eerst een AI die het verhaal schrijft, of schrijf het zelf.',
   'error.voice_model_missing':

@@ -18,7 +18,7 @@ from pathlib import Path
 from .. import files, paths
 from ..config import load as load_settings
 from ..db import creation_store, rights_store, store
-from ..db.models import Clip, ClipEdit, Framing, Job, Source, new_id, utcnow
+from ..db.models import Clip, ClipEdit, Framing, Job, Source, TitleCard, new_id, utcnow
 from ..db.models import Transcript as TranscriptRow
 from ..db.rights_store import Rights
 from ..jobs.exports import exports
@@ -221,12 +221,15 @@ def _first_look(creation: Creation, clip_id: str) -> ClipEdit:
     """The picture fills the frame already, and the pauses have the right length."""
     look = creation.options.look
     captions = look.captions if look else None
+    # Of a company, or of what somebody is invited to.
+    name = creation.plan.facts.name if creation.plan.facts else ""
     return ClipEdit(
         clip_id=clip_id,
         caption_style=load_settings().export.caption_style,
         caption_position=_CAPTIONS[captions] if captions else None,
         framing=Framing("center"),
         pauses="keep",
+        title_card=TitleCard("start", name) if name else TitleCard(),
     )
 
 

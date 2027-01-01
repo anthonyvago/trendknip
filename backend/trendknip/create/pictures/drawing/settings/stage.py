@@ -35,9 +35,13 @@ SIZES: dict[str, tuple[float, float]] = {
     "flag": (1.0, 0), "portal": (1.05, 0), "clock": (0.95, 0.1), "crown": (0.75, 0.55),
     "wall": (1.0, 0), "gap": (1.0, 0), "fire": (0.95, 0), "crystal": (0.95, 0),
     "creature": (0.85, 0), "robot": (0.85, 0), "shelf": (0.95, 0), "bear": (0.8, 0), "block": (0.8, 0.25),
+    "photo": (0.85, 0.35), "camera": (0.72, 0.4),
 }  # fmt: skip
 #: Small enough to be picked up.
-LOOSE = ("key", "coins", "trophy", "phone", "letter", "gift", "heart", "crown", "clock", "bear")
+LOOSE = (
+    *("key", "coins", "trophy", "phone", "letter", "gift", "heart", "crown", "clock", "bear"),
+    *("photo", "camera"),
+)
 SHINING = (
     "key",
     "trophy",
@@ -790,9 +794,10 @@ class Stage(Setting):
                 corners.append(skia.Point(spot[0], spot[1]))
             font = skia.Font(self.face, 100)
             text = thing.word.upper() or "!"
-            wide = max(1.0, font.measureText(text))
+            lines = _on_lines(text)
+            wide = [max(1.0, font.measureText(line)) for line in lines]
             across, down = 304.0, 140.0
-            size = min(100.0, 100 * across * 0.92 / wide, down * 0.95)
+            size = min(100.0, 100 * across * 0.92 / max(wide), down * 0.95 / len(lines))
             font.setSize(size)
             flat = [
                 skia.Point(0, 0),
@@ -806,9 +811,10 @@ class Stage(Setting):
             canvas.save()
             canvas.concat(matrix)
             paint = skia.Paint(AntiAlias=True, Color=skia.Color(48, 32, 28))
-            canvas.drawString(
-                text, (across - wide * size / 100) / 2, down / 2 + size * 0.36, font, paint
-            )
+            for n, line in enumerate(lines):
+                middle = down / 2 + (n - (len(lines) - 1) / 2) * size
+                left = (across - wide[n] * size / 100) / 2
+                canvas.drawString(line, left, middle + size * 0.36, font, paint)
             canvas.restore()
 
     def _party(self, canvas: Any, t: float) -> None:
@@ -848,6 +854,18 @@ class _Standing:
     word: str
     #: Part of the place itself.
     built_in: bool
+
+
+def _on_lines(text: str) -> list[str]:
+    """A long name is easier to read on two lines."""
+    words = text.split()
+    if len(text) <= 9 or len(words) < 2:
+        return [text]
+    at = min(
+        range(1, len(words)),
+        key=lambda n: max(len(" ".join(words[:n])), len(" ".join(words[n:]))),
+    )
+    return [" ".join(words[:at]), " ".join(words[at:])]
 
 
 def _facing(x: float, z: float) -> float:

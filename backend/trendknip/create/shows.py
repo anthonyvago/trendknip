@@ -21,7 +21,7 @@ Kind = Literal[
     "door", "sign", "chest", "key", "coins", "trophy", "phone", "letter", "gift", "heart",
     "button", "light", "flag", "portal", "clock", "crown", "wall", "gap", "fire",
     # "block" is for whatever has no drawing: it glows, so it is clearly special.
-    "crystal", "creature", "robot", "shelf", "bear", "block",
+    "crystal", "creature", "robot", "shelf", "bear", "block", "photo", "camera",
 ]
 ThingColour = Literal[
     "red", "orange", "yellow", "gold", "green", "blue", "purple", "pink", "brown", "black",
@@ -37,7 +37,7 @@ Time = Literal["day", "evening", "night"]
 Shot = Literal["wide", "close", "behind", "low"]
 
 MAX_THINGS = 2
-MAX_WORD = 10
+MAX_WORD = 24
 
 
 class Thing(Part):

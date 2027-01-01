@@ -70,6 +70,12 @@ const create = {
   'create.source.first_name': '{name} eerder proberen',
   'create.story.longest':
     'De app vertelt hier een eigen verhaal, van hooguit ongeveer {seconds} seconden. Kies voor een langer verhaal een grotere AI, of schrijf het zelf.',
+  'create.ad.name':
+    'Hoe heet het? Zet de naam tussen aanhalingstekens in je opdracht, zoals: voor mijn bedrijf "De Korenaar".',
+  'create.ad.what':
+    'Wat doet het, en voor wie? Voeg één zin toe aan je opdracht, zoals: wij repareren fietsen aan huis.',
+  'create.ad.when':
+    'Wanneer is het? Zet de dag in je opdracht, zoals: op zaterdag 6 juni om 14.00 uur.',
   'create.writer.none':
     'Voor een verhaal over dit onderwerp heeft de app een AI nodig. Je hebt er nog geen gekozen.',
   'create.writer.choose': 'AI kiezen',

@@ -9,7 +9,17 @@ from __future__ import annotations
 import re
 
 from ..pipeline.language import DUTCH, ENGLISH, word_set
-from .model import DEFAULT_SECONDS, MAX_SECONDS, MAX_VIDEOS, MIN_SECONDS, Language, Plan, Tone
+from . import facts
+from .model import (
+    AD_SECONDS,
+    DEFAULT_SECONDS,
+    MAX_SECONDS,
+    MAX_VIDEOS,
+    MIN_SECONDS,
+    Language,
+    Plan,
+    Tone,
+)
 
 _WORDS = (
     ("a", "an", "one", "een", "één"),
@@ -140,6 +150,11 @@ def _understand(prompt: str) -> Plan:
         language=_language(prompt),
         tone=next((tone for pattern, tone in _TONES if pattern.search(prompt)), ""),
     )
+    plan.kind = facts.kind_of(prompt)
+    if plan.kind != "story":
+        plan.facts = facts.read(prompt, language_of(prompt) or plan.language)
+        if seconds is None:
+            plan.seconds = AD_SECONDS
     if count is not None:
         plan.count = max(1, min(MAX_VIDEOS, count))
         plan.said.append("count")
