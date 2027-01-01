@@ -16,7 +16,7 @@ from collections.abc import Callable, Coroutine
 from contextlib import AbstractContextManager
 from functools import partial
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from .. import addresses, config, files
 from ..db import creation_store, reset_connections
@@ -42,7 +42,7 @@ from .model import (
 from .pictures.base import Fetch, PictureError, PictureSource, Wish
 from .pictures.registry import sources
 from .voices import registry as voices
-from .voices.base import VoiceError
+from .voices.base import Voice, VoiceEngine, VoiceError
 
 log = logging.getLogger(__name__)
 
@@ -132,6 +132,9 @@ class Maker:
             options = creation.options.model_copy(update={"pictures": free or [DRAWN]})
             for video in creation.videos:
                 self._forget_unpaid(video)
+                self._forget_unpaid_voice(video)
+            if isinstance(options.voice, ComputerVoice) and voices.service_of(options.voice.id):
+                options.voice = ComputerVoice(speed=options.voice.speed)
             creation_store.update(creation.id, cost=None, options=options)
         self.run(creation.id)
 
@@ -146,6 +149,41 @@ class Maker:
             if picture and not picture.file and (source is None or _is_paid(source)):
                 scene.picture = None
         creation_store.update_video(video.id, story=video.story)
+
+    def _forget_unpaid_voice(self, video: Video) -> None:
+        """Back to the voice before, which was made already."""
+        voice = video.voice
+        paid = isinstance(voice, ComputerVoice) and voices.service_of(voice.id)
+        if not paid or video.status not in ("waiting", "working"):
+            return
+        creation_store.set_voices(video.id, video.voice_before, None)
+        if video.voice_before and video.clip_id and not video.outdated:
+            # Nothing was changed yet, so the video is as it was.
+            creation_store.update_video(video.id, status="done", step="")
+
+    def speak(self, creation: Creation, chosen: list[Video], voice: ComputerVoice) -> None:
+        """Read the same stories out in another voice. Everything else stays."""
+        for video in chosen:
+            before = voice_of(creation, video)
+            if before == voice:
+                continue
+            # The one that is there, when several were chosen and none was made yet.
+            kept = before if video.status == "done" else video.voice_before
+            creation_store.set_voices(video.id, voice, kept)
+            self._start_again(video)
+        self.run(creation.id)
+
+    def undo_voice(self, creation: Creation, video: Video) -> None:
+        """What was said before is still there, so this makes and costs nothing new."""
+        if video.voice_before is None:
+            return
+        creation_store.set_voices(video.id, video.voice_before, voice_of(creation, video))
+        self._start_again(video)
+        self.run(creation.id)
+
+    def _start_again(self, video: Video) -> None:
+        self.allow(video.id)
+        creation_store.update_video(video.id, status="waiting", step="", error_code=None)
 
     def cancel(self, creation: Creation) -> None:
         self._stopped.add(creation.id)
@@ -376,7 +414,8 @@ class Maker:
         def stopped() -> bool:
             return self._is_stopped(creation.id, video.id)
 
-        if isinstance(options.voice, OwnVoice):
+        voice = voice_of(creation, video)
+        if isinstance(voice, OwnVoice):
             recording = folder / "own.wav"
             if not recording.is_file():
                 return None
@@ -385,23 +424,29 @@ class Maker:
                 return speech.from_recording(
                     recording, video.story.scenes, folder, under=soft, cancelled=stopped
                 )
-        assert isinstance(options.voice, ComputerVoice)
-        found = voices.find(options.voice.id, creation.plan.language)
+        found = voices.find(voice.id, creation.plan.language, voice.name)
         if found is None:
-            raise VoiceError("There is no voice for this language.")
+            raise VoiceError("There is no voice for this language.", "voice_none")
+        engine, speaker = found
+        is_paid = voices.service_of(voice.id) is not None
+        if is_paid:
+            self._ask_about_costs(creation.id)
+        # A finished video keeps its story when the voice changes, and speech that is paid for
+        # is not thrown away for a few seconds.
+        keeps_story = video.story.own or is_paid or video.clip_id is not None
         for attempt in (1, 2):
             scenes = video.story.scenes
             sounds = speech.say_scenes(
-                *found,
+                _Paid(self, creation.id, engine) if is_paid else cast(VoiceEngine, engine),
+                speaker,
                 scenes,
                 folder,
                 on_scene=partial(self._say_step, video, len(scenes)),
                 cancelled=stopped,
             )
             seconds = creation.plan.seconds
-            own = video.story.own
-            pace = options.voice.speed if own else speech.pace_for(sounds, seconds)
-            if own or speech.is_near(speech.length_at(sounds, pace), seconds):
+            pace = voice.speed if video.story.own else speech.pace_for(sounds, seconds)
+            if keeps_story or speech.is_near(speech.length_at(sounds, pace), seconds):
                 break
             if attempt == 1:
                 # The story has too many or too few words for this voice.
@@ -436,8 +481,18 @@ class Maker:
                 raise Stopped
             if scene.picture and scene.picture.file and Path(scene.picture.file).is_file():
                 used.append(scene.picture)
-                if spoken.frames[number] / speech.FPS <= wish.duration_s:
+                if _is_long_enough(scene.picture, spoken.frames[number] / speech.FPS):
                     continue
+                # The same drawing, only longer.
+                drawn = Fetch(
+                    folder,
+                    f"picture-{scene.id}-{new_id()[:4]}",
+                    cancelled=lambda: self._is_stopped(creation.id, video.id),
+                )
+                source = sources()[DRAWN]
+                scene.picture = self._fetch(creation.id, source, scene.picture, wish, drawn)
+                creation_store.update_video(video.id, story=video.story)
+                continue
             to = Fetch(
                 folder,
                 f"picture-{scene.id}",
@@ -523,15 +578,8 @@ class Maker:
         self, creation_id: str, source: PictureSource, picture: Picture, wish: Wish, to: Fetch
     ) -> Picture:
         """The only place where a source is asked for a file, and so where money is spent."""
-        if _is_paid(source):
-            # Taken off first: a request that fails can have been charged too.
-            with self._lock:
-                creation = creation_store.get(creation_id)
-                allowed = dict(creation.allowed) if creation else {}
-                if allowed.get(source.id, 0) < 1:
-                    raise PictureError("cost_not_accepted", "The user did not agree to this.")
-                allowed[source.id] -= 1
-                creation_store.update(creation_id, allowed=allowed)
+        if _is_paid(source) and not self.take(creation_id, source.id, 1):
+            raise PictureError("cost_not_accepted", "The user did not agree to this.")
         file = source.fetch(picture, wish, to)
         return picture.model_copy(
             update={
@@ -540,6 +588,18 @@ class Maker:
                 "synthetic": source.state().synthetic,
             }
         )
+
+    def take(self, creation_id: str, source: str, count: int) -> bool:
+        """Take off what the user agreed to, before the request: one that fails can have been
+        charged too. False when they did not agree to this much."""
+        with self._lock:
+            creation = creation_store.get(creation_id)
+            allowed = dict(creation.allowed) if creation else {}
+            if allowed.get(source, 0) < count:
+                return False
+            allowed[source] -= count
+            creation_store.update(creation_id, allowed=allowed)
+            return True
 
     def _first_picture(
         self,
@@ -561,6 +621,22 @@ class Maker:
                 if exc.final:
                     allowed.remove(source)
         raise failure or PictureError("picture_failed", "No source has a picture.")
+
+
+class _Paid:
+    """The only way to a voice that costs money while a video is made."""
+
+    def __init__(self, maker: Maker, creation_id: str, service: Any) -> None:
+        self._maker, self._creation_id, self._service = maker, creation_id, service
+        self.id: str = service.id
+
+    def voices(self) -> list[Voice]:
+        return []
+
+    def say(self, text: str, voice: Voice, target: Path, cancelled: Callable[[], bool]) -> None:
+        if not self._maker.take(self._creation_id, self.id, len(text)):
+            raise VoiceError("The user did not agree to this.", "cost_not_accepted")
+        self._service.say(text, voice, target, cancelled)
 
 
 class _Turn:
@@ -587,6 +663,56 @@ class _Turn:
 # --------------------------------------------------------------------------
 # Helpers
 # --------------------------------------------------------------------------
+
+
+def voice_of(creation: Creation, video: Video) -> ComputerVoice | OwnVoice:
+    return video.voice or creation.options.voice
+
+
+#: How much of a scene may go by on the last picture of a drawing.
+_STANDS_STILL = 0.2
+
+
+def _is_long_enough(picture: Picture, seconds: float) -> bool:
+    """Only a drawing of the app is made again for a longer sentence. Another video stays on
+    its last picture."""
+    if picture.source != DRAWN or picture.kind != "video":
+        return True
+    try:
+        length = ffmpeg.probe(Path(picture.file)).duration_s
+    except ffmpeg.FFmpegError:
+        return True
+    return length >= seconds * (1 - _STANDS_STILL)
+
+
+def _to_say(creation: Creation) -> dict[str, int]:
+    """Per service how many characters it still has to read out."""
+    wanted: dict[str, int] = {}
+    for video in creation.videos:
+        voice = voice_of(creation, video)
+        if video.status not in ("waiting", "working") or not isinstance(voice, ComputerVoice):
+            continue
+        service = voices.service_of(voice.id)
+        if service is None:
+            continue
+        if video.story is None:
+            count = round(creation.plan.seconds * _CHARACTERS_PER_S)
+        else:
+            folder = project.folder_of(creation.id) / video.id
+            # The same sentence twice in a story is said once.
+            texts = {scene.text for scene in video.story.scenes}
+            count = sum(
+                len(text)
+                for text in texts
+                if not speech.sound_file(folder, voice.id, text).is_file()
+            )
+        if count:
+            wanted[service.id] = wanted.get(service.id, 0) + count
+    return wanted
+
+
+#: For a story that is not written yet. A little more than usual, so one question is enough.
+_CHARACTERS_PER_S = 19
 
 
 def wishes_for(creation: Creation, video: Video) -> list[Wish]:
@@ -656,6 +782,13 @@ def missing_cost(creation: Creation) -> Cost | None:
             currency, exact = cost.currency, exact and cost.exact
         amount = cost.amount if cost else 0.0
         items.append(CostItem(source=name, count=len(wishes), amount=amount))
+    for name, count in _to_say(creation).items():
+        count -= creation.allowed.get(name, 0)
+        service = voices.service_of(name)
+        if count > 0 and service:
+            price = round(count * service.price_per_1000 / 1000, 4)
+            items.append(CostItem(source=name, count=count, amount=price, unit="characters"))
+            exact = False
     if not items:
         return None
     amount = round(sum(item.amount for item in items), 4)
@@ -710,10 +843,8 @@ def _until[T](work: Coroutine[Any, Any, T], stopped: Callable[[], bool]) -> T:
 
 
 def _code_of(exc: Exception) -> str:
-    if isinstance(exc, stories.Refused | PictureError | JobError):
+    if isinstance(exc, stories.Refused | PictureError | JobError | VoiceError):
         return exc.code
-    if isinstance(exc, VoiceError):
-        return "voice_failed"
     if isinstance(exc, ffmpeg.FFmpegError):
         return "disk_full" if exc.disk_full else "ffmpeg_failed"
     if isinstance(exc, OSError | sqlite3.Error) and is_disk_full(exc):

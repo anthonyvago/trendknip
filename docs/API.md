@@ -555,7 +555,29 @@ interface CreateChoices {
 
 Error codes of a video: `story_too_alike`, `story_unusable`, `story_unsuitable` (after three attempts), the `ai_` codes of a job, `voice_model_missing`, `model_download_failed`, `voice_failed`, `picture_failed`, `picture_missing`, `stock_no_key` (a stock site without its key), `ffmpeg_failed`, `disk_full`, `internal`.
 
-`settings.create` = `{ voices: { en: string | null; nl: string | null }, speed: number, own_voice: boolean, pictures: string[], image_service: 'openai' | 'gemini' | null, sound: 'none' | 'soft' }`: what a new creation uses when the user chooses nothing else. A voice that is null is the first one of that language.
+### Voices
+
+| Route | Purpose |
+|---|---|
+| `GET /create/voices?language=&limit=&tone=&gender=&age=&search=` | `{ voices: Voice[]; total: number; sources: { id: 'system' \| 'elevenlabs' \| 'gemini'; ready; error_code; needs_key; costs; count; plan: 'free' \| 'paid' \| '' }[] }`. `limit` 1 to 100. The favourites first, then a varied choice that fits `tone`, those of the system last. `plan: 'free'` at ElevenLabs: not for videos that earn money |
+| `POST /create/voices/sample` `{voice_id, language, accepted}` → `{sample_url}` | Makes a sample that costs money, once. Without `accepted`: `409 costs_money` |
+| `POST /create/{id}/videos/{video}/speak` `{voice: {id, speed}, all?}` → `Creation` | The same story in another voice; `all`: every video that has a story. The status can become `asks` |
+| `POST /create/{id}/videos/{video}/speak/undo` → `Creation` | Back to the voice before. Costs nothing |
+| `POST /create/{id}/videos/{video}/sample` `{voice_id}` → sound | The first sentence of this story, only for a free voice; else `409 costs_money` |
+| `GET /create?job_id=` | The creation that made a project, or an empty list |
+
+```ts
+interface Voice { id: string; source: 'system' | 'elevenlabs' | 'gemini'; name: string; description: string
+  language: 'en' | 'nl'; gender: 'f' | 'm' | ''; age: '' | 'young' | 'middle' | 'old'; accent: string; styles: string[]
+  paid: boolean; price_per_1000: number | null        // US dollars for 1000 characters, about
+  sample_url: string | null; sample_cost: number | null }   // null and a price: not made yet, and it costs this
+// A video has: voice: { id; name; source } | null (null: a recording of the user) and can_undo_voice: boolean
+// cost.items[] has: unit: 'pictures' | 'characters'. For speech, source is that of the voice
+```
+
+Codes: `voice_no_key`, `voice_key_invalid`, `voice_limit`, `voice_not_in_plan`, `voice_refused`, `voice_offline`, `voice_missing`, `voice_none`, `voice_failed`, `costs_money`, `video_busy`. The key of ElevenLabs is `elevenlabs_api_key` in the settings; Gemini uses the key for the AI.
+
+`settings.create` = `{ voices: { en: string | null; nl: string | null }, speed: number, voice_count: number, favourite_voices: string[], own_voice: boolean, pictures: string[], image_service: 'openai' | 'gemini' | null, sound: 'none' | 'soft' }`: what a new creation uses when the user chooses nothing else. A voice that is null is the first one of that language.
 
 The length: `seconds` is that of the finished video. It is measured on the voice. More than 15% off is put right by speaking a little faster or slower, and otherwise by writing the story again.
 

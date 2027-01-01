@@ -66,6 +66,12 @@ class Spoken:
         return [b - a for a, b in zip(at, at[1:], strict=False)]
 
 
+def sound_file(folder: Path, voice_id: str, text: str) -> Path:
+    """Where the sound of a scene is kept, so nothing is made or paid twice."""
+    name = hashlib.sha256(f"{voice_id}\n{text}".encode()).hexdigest()[:24]
+    return folder / f"voice-{name}.wav"
+
+
 def say_scenes(
     engine: VoiceEngine,
     voice: Voice,
@@ -81,8 +87,7 @@ def say_scenes(
         on_scene(number)
         if cancelled():
             raise ffmpeg.Cancelled("Cancelled.")
-        name = hashlib.sha256(f"{voice.id}\n{scene.text}".encode()).hexdigest()[:24]
-        file = folder / f"voice-{name}.wav"
+        file = sound_file(folder, voice.id, scene.text)
         if not file.is_file():
             with files.atomic_path(file) as temporary:
                 engine.say(scene.text, voice, temporary, cancelled)

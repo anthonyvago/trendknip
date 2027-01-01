@@ -88,6 +88,18 @@ So a model of less than 10 billion parameters is not asked when the app can tell
 
 Two users can get the same story. The app never repeats one within the last 20 prompts as long as there are others, and says once that a change of your own makes the story yours.
 
+### Voices of companies
+
+**ElevenLabs and Google Gemini, with the user's own key.** The voices of Windows sound like a machine; the owner tried them. Read on 31 December 2026; nothing was tried with a real key.
+
+| Service | Voices | Costs | Good to know |
+|---|---|---|---|
+| [ElevenLabs](https://elevenlabs.io/docs/api-reference/voices/voice-library/get-shared), `eleven_v4` | A library of voice actors, with language, age, accent, and style. Dutch too | [$0.08 for 1000 characters](https://elevenlabs.io/pricing/api): about 4 cents for a video of 35 seconds `[inference]` | The free plan has 10,000 characters a month, no voices of the library through the API, and [no commercial licence](https://elevenlabs.io/docs/help-center/legal/can-i-publish-the-content-i-generate-on-the-platform). Voices with a price of their own are left out. A voice can be added to the list of the user at ElevenLabs when the service asks for that |
+| [Google Gemini](https://aistudio.google.com/docs/speech-generation), `gemini-3.8-flash-tts` | Thirty voices, all in Dutch and English | [$18 for a million pieces of sound](https://aistudio.google.com/docs/pricing) from 1 January 2027: about 2 cents for a video of 35 seconds `[inference]` | There is a free tier, on which Google uses the text to improve its products. [In Europe an app may only be offered with the paid service](https://aistudio.google.com/docs/terms), and users have to be 18. Which voice is a man or a woman is `[unverified]` |
+| OpenAI | Not built | | Its [speech models stop on 6 January 2027](https://developers.openai.com/api/docs/guides/text-to-speech). The successor is for live conversations |
+
+The app cannot see whether a Google key is free or paid, so it always asks before it sends anything.
+
 ### The voice for videos from a prompt
 
 **No voice of our own is chosen yet.** The app uses the voices of macOS and Windows, or the recording of the user. A voice that the app downloads has a place in the code (`create/voices/`, `models.VOICE_MODELS`), so adding one is small. Comparing them by ear still has to be done; nothing below about how natural a voice sounds was measured by us.
