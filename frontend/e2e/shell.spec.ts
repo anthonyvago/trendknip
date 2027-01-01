@@ -31,7 +31,7 @@ test.describe('zoomed in', () => {
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     expect(await sideways()).toEqual([])
     for (const name of ['Maken', 'Projecten', 'Instellingen']) {
-      await page.getByRole('link', { name }).click()
+      await page.getByRole('link', { name, exact: true }).click()
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
       expect(await sideways(), name).toEqual([])
     }

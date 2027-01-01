@@ -36,7 +36,7 @@ test('own footage can be added and removed', async ({ page }) => {
 test('a website with free videos needs a key', async ({ page, request }) => {
   await page.goto('/#/settings/create')
   const source = page.getByRole('listitem').filter({ hasText: 'Pexels' }).first()
-  await expect(source).toContainText('Hiervoor is een gratis sleutel nodig')
+  await expect(source).toContainText('heeft een gratis sleutel nodig')
 
   await source.getByLabel('Sleutel voor Pexels').fill('an-imitated-key')
   await source.getByRole('button', { name: 'Bewaren' }).click()
