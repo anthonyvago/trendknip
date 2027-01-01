@@ -97,6 +97,8 @@ class Platform(ABC):
     #: The Windows installer must be able to replace a running app. On macOS the
     #: Finder refuses that by itself, so there the app is closed first.
     replaces_running_app = False
+    #: The imitated apps of the tests have no backend.
+    has_backend = True
 
     def __init__(self, installer: Path, folder: Path) -> None:
         self.installer = installer
@@ -464,7 +466,8 @@ class Smoke:
 
         self.start()
         self.quit()
-        self.make_video()
+        if platform.has_backend:
+            self.make_video()
         self.start()
         self.kill()
         # Files written next to the program break the macOS signature and stay
