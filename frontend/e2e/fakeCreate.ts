@@ -11,7 +11,7 @@ import type {
   Story,
 } from '../src/api/create'
 import type { Character, Inspiration, Look } from '../src/api/look'
-import type { Voice, VoiceList } from '../src/api/voices'
+import type { Voice, VoiceDesign, VoiceList } from '../src/api/voices'
 import { filePath } from './helpers'
 
 /**
@@ -26,6 +26,7 @@ const plan: Plan = {
   different: true,
   tone: '',
   story: null,
+  style: 'drawn',
   said: ['count', 'seconds'],
 }
 
@@ -99,6 +100,7 @@ export function makeStory(index: number): Story {
       id: `scene-${index}-${scene}`,
       text,
       wish: 'a tall blocky tower in the mist',
+      title: '',
       shows: null,
       start_s: null,
       end_s: null,
@@ -110,6 +112,7 @@ export function makeStory(index: number): Story {
         credit: '',
         chosen: false,
         synthetic: false,
+        error_code: '',
         thumbnail_url: `/media/fake/${(index * 3 + scene) % 7}.svg`,
       },
     })),
@@ -217,6 +220,25 @@ const voiceList = (language: 'en' | 'nl', limit: number, human: boolean): VoiceL
   }
 }
 
+/** What the field for describing a voice starts with. */
+const voiceDesign = (ready: boolean): VoiceDesign => ({
+  description: 'Een vriendelijke, heldere stem van een jonge vrouw',
+  text: 'Je kent dat gevoel. Je foto was mooi, tot je hem zag.',
+  services: [
+    {
+      id: 'elevenlabs',
+      ready,
+      error_code: ready ? null : 'voice_no_key',
+      previews: 3,
+      cost: 0.01,
+      knows_price: true,
+      says_text: true,
+      plan: ready ? 'free' : '',
+      places: ready ? { used: 1, total: 3 } : null,
+    },
+  ],
+})
+
 export interface FakeCreate {
   /** A service with human voices is connected. */
   humanVoices: boolean
@@ -275,6 +297,16 @@ export async function fakeCreate(page: Page): Promise<FakeCreate> {
       const query = new URL(request.url()).searchParams
       const language = query.get('language') as 'en' | 'nl'
       return reply(route, voiceList(language, Number(query.get('limit')), fake.humanVoices))
+    }
+    if (path === '/create/voices/made') return reply(route, [])
+    if (path === '/create/voices/design/start') {
+      return reply(route, voiceDesign(fake.humanVoices))
+    }
+    if (path === '/create/voices/design') {
+      return reply(
+        route,
+        [1, 2, 3].map((number) => ({ id: `new-${number}`, sample_url: `/media/fake/${number}.mp4` })),
+      )
     }
     if (path === '/create/understand') return reply(route, fake.plan)
     if (path === '/create/figure') {

@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react'
 
 import { AiImageKeys } from './AiImageKeys'
+import { AiVideoKey } from './AiVideoKey'
 import { FootageLibrary } from './FootageLibrary'
 import { PexelsKey, PixabayKey } from './StockKey'
 
@@ -15,4 +16,5 @@ export const PICTURE_SETTINGS: Record<string, ComponentType<PictureSettingsProps
   pexels: PexelsKey,
   pixabay: PixabayKey,
   ai_image: AiImageKeys,
+  ai_video: AiVideoKey,
 }

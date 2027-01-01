@@ -50,7 +50,7 @@ Looked up on 31 December 2026. Terms and prices change, so look again before a r
 | **Pexels** | [API](https://www.pexels.com/api/documentation/): show a link to Pexels, credit the makers when possible, 200 requests an hour and 20,000 a month, and do not copy what Pexels itself does. [Terms](https://www.pexels.com/terms-of-service/): commercial use is allowed; no selling of the videos as they are, no bulk copying, nothing with trademarks or logos, and nothing immoral or illegal, above all with a recognisable person | The user's own free key. One search per scene, and only for a video the user asked for. The maker and link are in the description, and the settings link to Pexels. No screen to browse the collection |
 | **Pixabay** | [API](https://pixabay.com/api/docs/): 100 requests a minute, keep answers for 24 hours, no systematic mass downloads, meant for real requests of people, show where videos come from. [Terms](https://pixabay.com/service/terms/): much the same as Pexels | The same. Answers are kept for a day. `safesearch` is on |
 | **Is making ten videos at once "bulk"?** | Neither names a number | Ten videos of eight scenes is 80 searches and downloads, all used in a video. We think that is ordinary use `[inference]`. An app that makes videos by itself all day would not be |
-| **People in stock videos** | Pexels: nothing immoral or illegal with a recognisable person. We did not find this in what we read of Pixabay | A made-up story can do that to a stranger. The app cannot see it, so the user has to look `[inference]` |
+| **People in stock videos** | Read on 1 January 2027. [Pexels](https://www.pexels.com/license/): recognisable people not in a bad light, and no suggestion that people or brands in the picture recommend your product. [Pixabay](https://pixabay.com/service/license-summary/): nothing immoral, illegal, or misleading, above all with recognisable people, no recognisable brands to sell something, and the user checks whether consent is needed. It says nothing about recommending | The app says it in one sentence next to the key and before posting. Ads show people who do something, without words in their mouth. The app cannot see what is in a clip, so the user has to look `[inference]` |
 | **Games such as Roblox** | [Name and logo rules](https://en.help.roblox.com/hc/articles/115001708126): the logo is for chosen partners only. We could not open that page and only read parts of it in search results `[unverified]`. We found no rule about recorded gameplay on YouTube | No logos, pictures, sounds, or figures of a game. Generic figures of blocks, or the user's own recording. Brand names are taken out of searches |
 | **YouTube: made with AI** | [A mark](https://support.google.com/youtube/answer/14328491) is needed for realistic things that did not happen, not for animation, what is clearly unreal, or a script by an AI | Drawings and real footage need none. AI pictures do as soon as they look real |
 | **YouTube: mass-produced** | [No money](https://support.google.com/youtube/answer/1311392) for videos that look made with a template, slideshows with little story, or AI videos that give the impression of mass production | Every video gets its own story, places, colours, and people. The app says it once in plain words. Whether YouTube sees it that way is up to YouTube |
@@ -66,12 +66,24 @@ Prices of 31 December 2026, in US dollars, for one upright picture. The app alwa
 
 Content Credentials are in the file of the picture, and making a video of it leaves them out. So the app says it in other ways: the description names the AI, and the mark at posting is on. Whether SynthID is still readable in the video was not tested.
 
+### AI video
+
+Looked up on 1 January 2027.
+
+| | What we found | What the app does |
+|---|---|---|
+| **Google, `gemini-omni-1.2-flash`** | [Stable since 5 November 2026, without an end date](https://aistudio.google.com/docs/deprecations). [About $0.07 a second at 720p, $0.023 at 360p, and $0.104 at 1080p](https://aistudio.google.com/docs/models/gemini-omni-1.2-flash), only for paid use. [9:16, 3 to 15 seconds, always with sound](https://aistudio.google.com/docs/omni) | This one, at 720p: 360p is three times cheaper but has a ninth of the pixels of our video `[inference]`. An ad of 25 seconds costs about $2 to $3 `[inference]`, because every scene is rounded up to whole seconds |
+| **Google, Veo** | [Veo 3.1 ended on 22 October 2026, and Veo 2 and 3 on 30 June 2026](https://aistudio.google.com/docs/deprecations) | Not used |
+| **OpenAI** | [Its video API ended on 24 September 2026, without a replacement](https://developers.openai.com/api/docs/deprecations) | Not used |
+| **Rules of Google** | [Invisible SynthID mark in every video. In the EEA, Switzerland, and the United Kingdom no uploading of pictures with minors, and nowhere of certain recognisable people](https://aistudio.google.com/docs/omni). [18 or older, and in those countries only paid use](https://aistudio.google.com/docs/terms) | Only words go there, no pictures, so those limits on uploading do not touch us `[inference]`. Every person is a made-up adult. The mark for made or changed content is on |
+
+Not tried with a real key: how the videos look, whether the person really stays the same, and how long a request takes.
+
 ### Left out
 
 | | Why |
 |---|---|
 | **AI pictures made on this computer** | A desktop processor from 2022 (Core i7-12700) [makes 512 x 512 in about 2 seconds](https://github.com/rupeshs/fastsdcpu) with SD Turbo and similar models. That is less than a quarter of the pixels we need, and some of these models are not for commercial use according to the same page. For newer models with a free licence we found no times without a graphics card. Not good enough for now `[inference]` |
-| **AI video** | OpenAI [ended its video API](https://help.openai.com/en/articles/20001152-what-to-know-about-the-sora-discontinuation) on 24 September 2026. Google asks [about $0.07 a second](https://aistudio.google.com/docs/pricing) at 720p, so about $2.50 for a video of 35 seconds. Perhaps later |
 
 ### Who writes the stories
 
@@ -97,6 +109,11 @@ Two users can get the same story. The app never repeats one within the last 20 p
 | [ElevenLabs](https://elevenlabs.io/docs/api-reference/voices/voice-library/get-shared), `eleven_v4` | A library of voice actors, with language, age, accent, and style. Dutch too | [$0.08 for 1000 characters](https://elevenlabs.io/pricing/api): about 4 cents for a video of 35 seconds `[inference]` | The free plan has 10,000 characters a month, no voices of the library through the API, and [no commercial licence](https://elevenlabs.io/docs/help-center/legal/can-i-publish-the-content-i-generate-on-the-platform). Voices with a price of their own are left out. A voice can be added to the list of the user at ElevenLabs when the service asks for that |
 | [Google Gemini](https://aistudio.google.com/docs/speech-generation), `gemini-3.8-flash-tts` | Thirty voices, all in Dutch and English | [$18 for a million pieces of sound](https://aistudio.google.com/docs/pricing) from 1 January 2027: about 2 cents for a video of 35 seconds `[inference]` | There is a free tier, on which Google uses the text to improve its products. [In Europe an app may only be offered with the paid service](https://aistudio.google.com/docs/terms), and users have to be 18. Which voice is a man or a woman is `[unverified]` |
 | OpenAI | Not built | | Its [speech models stop on 6 January 2027](https://developers.openai.com/api/docs/guides/text-to-speech). The successor is for live conversations |
+
+**Voices from a description**, read on 1 January 2027:
+
+- ElevenLabs [makes three voices each time and charges the characters of the preview text once](https://elevenlabs.io/docs/eleven-creative/voices/voice-design); that text has [100 to 1,000 characters](https://elevenlabs.io/docs/api-reference/text-to-voice/design). With $0.08 for 1000 characters that is about 1 cent `[inference]`. A plan has [places for 3 (Free), 10 (Starter), or 30 (Creator) voices](https://elevenlabs.io/docs/help-center/account/general/how-many-voice-slots-do-i-get-per-tier-and-how-can-i-increase-it.md). Whether the free plan may make voices through the API is not in the documentation that we read `[unverified]`.
+- Google Gemini has [its own voice design](https://aistudio.google.com/docs/voice-design) since the 3.8 models: a new voice, not a variation of one of the thirty. A project keeps at most 200, and a voice that is not used for a year goes. The page names no price, and shows only English as the language; that Dutch works is `[unverified]`.
 
 The app cannot see whether a Google key is free or paid, so it always asks before it sends anything.
 

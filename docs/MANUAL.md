@@ -246,10 +246,12 @@ You see the story, the voice, the pictures, and the video appear. You can do som
 - For an ad, say the name between quotation marks, what the company does, and for whom: `an ad for my bakery "Sweet Corner" in Leeds, we bake fresh bread every morning`. An offer, a website, or a telephone number comes back in the ad. The app makes nothing up about the company, and needs no AI for this. An invitation needs a day too.
 - For a general prompt, such as "a funny story" or "a Roblox video, come up with a story yourself", the app has stories of its own. Others can get the same one, so change something in it. For a subject of your own the app needs an AI: see [Better highlights with AI](#better-highlights-with-ai). Without one, click **Write or paste the story yourself**.
 - Under **Inspiration** you give an example: a link, a file, or a pasted screenshot. YouTube does not allow the app to look at a video of someone else: play it there, make a screenshot, and paste it. The app takes colours, mood, and style from it, not the pictures or characters of someone else. You can change the look, make characters, and save both to use again.
+- Is the voice you want not in the list? Open **Describe the voice you want** in the list of voices, and say how it sounds: age, accent, pace, and mood. This needs a key of ElevenLabs or Google. The app does not copy the voice of a real person.
 - If something costs money, the app asks first. It spends nothing without your answer.
 - Read the story before you post it. Under **Good to know before you post** you see what YouTube asks about videos like this.
 - With **Other voice** you give a finished video another voice, also in the editor under **Story voice**. You can listen first, and **Swap with the previous voice** costs nothing. **Voices to choose from** sets how many you see, up to 100.
 - The voices of your computer sound flat. For voices that sound human, connect ElevenLabs or Google: the app shows the steps and the costs where you choose a voice.
+- **Style** says whether a video is realistic or drawn. The app reads it from your prompt, and you change it with one click. Real pictures need a source once: a free key of Pexels or Pixabay is enough.
 - Under **Settings** → **Videos from a prompt** you choose the voice and where pictures come from.
 
 ## Consent of people in the video

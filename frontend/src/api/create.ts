@@ -17,6 +17,8 @@ export interface Plan {
   /** A text in the prompt that is used as it is. */
   story: string | null
   /** What the prompt itself named. The rest is a default. */
+  /** Real pictures, or the figures of the app. Empty: the prompt does not say. */
+  style: '' | 'realistic' | 'drawn'
   said: ('count' | 'seconds' | 'language')[]
 }
 
@@ -27,10 +29,13 @@ export interface Understood extends Plan {
   longest_s: number | null
   /** What an ad or invitation still needs from the user. */
   missing: ('name' | 'what' | 'when')[]
+  /** Sorts the list of voices. */
+  voice_tone: string
 }
 
 export interface CreationOptions {
-  voice: { kind: 'computer'; id: string; speed: number } | { kind: 'own' }
+  /** `name` is only for showing. */
+  voice: { kind: 'computer'; id: string; name?: string; speed: number } | { kind: 'own' }
   /** Sources that may be used, the most wanted first. */
   pictures: string[]
   sound: 'none' | 'soft'
@@ -52,6 +57,8 @@ export interface Picture {
   chosen: boolean
   /** Made by an AI. */
   synthetic: boolean
+  /** On a title card: why there is no real picture. */
+  error_code: string
   thumbnail_url: string | null
 }
 
@@ -73,6 +80,8 @@ export interface Scene {
   text: string
   /** What the picture should show, in English. */
   wish: string
+  /** Text over the picture, such as the name in an ad. At most two lines. */
+  title: string
   /** What the app draws. Null: it follows from the text. */
   shows: Shows | null
   picture: Picture | null

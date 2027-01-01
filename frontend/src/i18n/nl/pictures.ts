@@ -13,6 +13,10 @@ const pictures = {
   'ai_image.service.auto': 'De goedkoopste met een sleutel',
   'stock.help':
     '{name} is gratis, maar vraagt om een sleutel van jezelf. Een paar woorden over elk beeld gaan daarheen, nooit het verhaal of je opdracht. De makers staan in de beschrijving.',
+  'stock.people':
+    'De mensen in deze filmpjes kennen je bedrijf niet. Laat het niet lijken alsof ze het aanraden, en zet ze niet in een kwaad daglicht.',
+  'ai_video.help':
+    'Je betaalt Google zelf: ongeveer 7 cent per seconde op 1 januari 2027, dus 2 tot 3 dollar voor een video van 25 seconden. De app laat eerst zien wat een video kost. Alleen de beschrijving van elk beeld gaat daarheen, niet het verhaal of je opdracht.',
   'stock.open': 'Haal een sleutel bij {name}',
   'stock.key': 'Sleutel voor {name}',
 }

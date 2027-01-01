@@ -185,7 +185,7 @@ def test_a_sample_from_elsewhere_is_not_fetched(net: Web, tmp_path: Path, addres
 
 
 def test_the_first_ten_differ_and_the_favourite_goes_first(
-    net: Web, monkeypatch: pytest.MonkeyPatch
+    initialised_db: int, net: Web, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     class Here:
         id = "system"

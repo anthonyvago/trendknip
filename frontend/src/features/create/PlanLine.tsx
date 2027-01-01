@@ -4,9 +4,11 @@ import type { CreateLanguage, CreationOptions, Plan } from '../../api/create'
 import { Button, Dialog } from '../../components/ui'
 import { useI18n } from '../../i18n'
 import { VoiceCount } from '../voices/VoiceCount'
+import type { VoiceFor } from '../../api/voices'
 import { VoiceDialog } from '../voices/VoiceDialog'
 import { VoicePicker } from '../voices/VoicePicker'
 import { PictureSources, useSourceName } from './PictureSources'
+import { styleOf } from './options'
 import { COUNTS, lengthsWith, type PlanPart } from './plan'
 
 const LANGUAGES: CreateLanguage[] = ['en', 'nl']
@@ -48,21 +50,28 @@ export function PlanLine({
   voices,
   onPlan,
   onOptions,
+  pictures,
   ownStories,
+  about,
 }: {
   plan: Plan
   options: CreationOptions
   voices: { id: string; name: string }[]
   onPlan: (part: PlanPart, value: Plan[PlanPart]) => void
   onOptions: (change: Partial<CreationOptions>) => void
+  /** The sources that this video gets. Empty: there is none yet. */
+  pictures: string[]
   /** The user writes the stories, so their number and length follow from those. */
   ownStories: boolean
+  /** What a voice that the user describes is for. */
+  about: VoiceFor
 }) {
   const { t } = useI18n()
   const sourceName = useSourceName()
   const [choosing, setChoosing] = useState(false)
   const [listening, setListening] = useState(false)
-  const { voice, pictures, sound } = options
+  const { voice, sound } = options
+  const style = styleOf(plan, options.pictures)
   const spoken = voice.kind === 'computer' ? voices.find(({ id }) => id === voice.id) : undefined
   const speed = voice.kind === 'computer' ? voice.speed : 1
 
@@ -118,9 +127,20 @@ export function PlanLine({
           onClick={() => setListening(true)}
           className={`max-w-64 truncate ${LOOK}`}
         >
-          {spoken ? t('create.voice', { name: spoken.name }) : t('create.voice.own')}
+          {voice.kind === 'own'
+            ? t('create.voice.own')
+            : t('create.voice', { name: spoken?.name ?? voice.name ?? t('voices.system') })}
         </button>
-        <button
+        <Part
+          label={t('create.plan.style')}
+          value={style}
+          options={(['realistic', 'drawn'] as const).map((value) => ({
+            value,
+            label: t(`create.style.${value}`),
+          }))}
+          onChange={(value) => onPlan('style', value as Plan['style'])}
+        />
+        {pictures.length > 0 && <button
           type="button"
           aria-label={t('create.plan.pictures_name', {
             sources: pictures.map(sourceName).join(', '),
@@ -130,7 +150,7 @@ export function PlanLine({
         >
           {t('create.plan.pictures', { source: sourceName(pictures[0]!) })}
           {pictures.length > 1 && ` +${pictures.length - 1}`}
-        </button>
+        </button>}
         <Part
           label={t('create.plan.sound')}
           value={sound}
@@ -164,8 +184,9 @@ export function PlanLine({
         >
           <VoicePicker
             language={plan.language}
-            value={spoken?.id ?? null}
-            onChange={({ id }) => onOptions({ voice: { kind: 'computer', id, speed } })}
+            value={voice.kind === 'computer' ? voice.id : null}
+            about={about}
+            onChange={({ id, name }) => onOptions({ voice: { kind: 'computer', id, name, speed } })}
           />
         </VoiceDialog>
       )}
@@ -179,8 +200,14 @@ export function PlanLine({
             </Button>
           }
         >
-          <p className="text-muted">{t('create.pictures.intro')}</p>
-          <PictureSources value={pictures} onChange={(value) => onOptions({ pictures: value })} />
+          <p className="text-muted">
+            {t(plan.style === 'realistic' ? 'create.real.intro' : 'create.pictures.intro')}
+          </p>
+          <PictureSources
+            real={plan.style === 'realistic'}
+            value={pictures}
+            onChange={(value) => onOptions({ pictures: value })}
+          />
         </Dialog>
       )}
     </div>

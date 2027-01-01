@@ -2,16 +2,19 @@ import { useEffect, useMemo, useState } from 'react'
 
 import { mediaUrl } from '../../api/client'
 import type { CreateLanguage } from '../../api/create'
-import { useMakeSample, useVoices, type Voice } from '../../api/voices'
+import { useMakeSample, useVoices, type Voice, type VoiceFor } from '../../api/voices'
 import { Button, ErrorNote, TextInput } from '../../components/ui'
 import { hasMessage, useI18n } from '../../i18n'
 import { Icon } from '../editor/icons'
+import { DescribeVoice } from './DescribeVoice'
+import { MadeVoices } from './MadeVoices'
 import { playVoice, stopVoice, usePlaying } from './player'
 import { useVoiceSettings } from './settings'
 import { VoiceCount } from './VoiceCount'
 import { VoiceKeys } from './VoiceKeys'
 
 const NONE: Voice[] = []
+const NO_PROMPT: VoiceFor = {}
 const PAUSE_MS = 250
 
 function useVoiceText() {
@@ -74,12 +77,15 @@ export function VoicePicker({
   value,
   onChange,
   ownSentence,
+  about = NO_PROMPT,
 }: {
   language: CreateLanguage
   value: string | null
   onChange: (voice: Voice) => void
   /** Makes the first sentence of the user's own story, for a voice that is free. */
   ownSentence?: (voice: Voice) => Promise<string>
+  /** What the voice is for, so the description that is proposed fits. */
+  about?: VoiceFor
 }) {
   const { t } = useI18n()
   const text = useVoiceText()
@@ -124,6 +130,14 @@ export function VoicePicker({
 
   return (
     <div className="grid grid-cols-1 gap-3">
+      <details className="rounded-tk border border-line bg-surface px-3 py-2">
+        <summary className="cursor-pointer rounded-tk text-sm font-medium">
+          {t('voices.describe')}
+        </summary>
+        <div className="pt-3">
+          <DescribeVoice language={language} about={about} onChosen={onChange} />
+        </div>
+      </details>
       {data && !human.length && (
         <div className="grid grid-cols-1 gap-3 rounded-tk border border-accent p-3 text-sm">
           <p>{t(voices.length || search ? 'voices.only_system' : 'voices.none')}</p>
@@ -225,6 +239,7 @@ export function VoicePicker({
                 </Button>
               )}
               <span className="shrink-0 text-xs text-muted">
+                {voice.made && `${t('voices.made.one')} · `}
                 {text.source(voice)} · {t(paid ? 'voices.paid' : 'voices.free')}
               </span>
               <Button
@@ -254,6 +269,7 @@ export function VoicePicker({
           {t('voices.shown', { count: shown.length, total: data?.total ?? 0 })}
         </p>
       </div>
+      <MadeVoices />
       {human.length > 0 && (
         <details>
           <summary className="w-fit cursor-pointer rounded-tk text-sm font-medium text-muted hover:text-text">

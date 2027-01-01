@@ -1,6 +1,6 @@
 import type { Scene, Story, StoryChange } from '../../api/create'
 
-export type SceneDraft = Pick<Scene, 'text' | 'wish'> & { id?: string; key: string }
+export type SceneDraft = Pick<Scene, 'text' | 'wish'> & { title?: string } & { id?: string; key: string }
 
 export interface StoryDraft {
   title: string
@@ -13,7 +13,13 @@ export const draftOf = ({ title, description, hashtags, scenes }: Story): StoryD
   title,
   description,
   hashtags: hashtags.map((tag) => `#${tag}`).join(' '),
-  scenes: scenes.map(({ id, text, wish }) => ({ id, key: id, text, wish })),
+  scenes: scenes.map(({ id, text, wish, title }) => ({
+    id,
+    key: id,
+    text,
+    wish,
+    ...(title && { title }),
+  })),
 })
 
 /** What differs from the story as it is. The backend keeps the voice and pictures of the rest. */
@@ -25,13 +31,18 @@ export function storyChange(story: Story, draft: StoryDraft): StoryChange {
     .map((tag) => tag.replace(/^#+/, ''))
     .filter(Boolean)
   const scenes = draft.scenes
-    .map(({ id, text, wish }) => ({ ...(id && { id }), text: text.trim(), wish: wish.trim() }))
+    .map(({ id, text, wish, title }) => ({
+      ...(id && { id }),
+      text: text.trim(),
+      wish: wish.trim(),
+      ...(title !== undefined && { title: title.trim() }),
+    }))
     .filter(({ text }) => text)
   const isSame =
     scenes.length === story.scenes.length &&
-    scenes.every(({ id, text, wish }, index) => {
+    scenes.every(({ id, text, wish, title }, index) => {
       const old = story.scenes[index]!
-      return id === old.id && text === old.text && wish === old.wish
+      return id === old.id && text === old.text && wish === old.wish && (title ?? old.title) === old.title
     })
   return {
     ...(title !== story.title && { title }),

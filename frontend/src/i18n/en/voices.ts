@@ -46,7 +46,7 @@ const voices: Record<keyof typeof nl, string> = {
   'voices.elevenlabs.short': 'many voices, very natural',
   'voices.elevenlabs.step1': 'Make an account at ElevenLabs and sign in.',
   'voices.elevenlabs.step2':
-    'Open the page “API Keys” and create a key. If you can choose permissions, allow Text to Speech and reading Voices.',
+    'Open the page “API Keys” and create a key. If you can choose permissions, allow Text to Speech, Voice Generation, and reading and writing Voices.',
   'voices.elevenlabs.cost':
     'A video of 35 seconds costs about 2 to 4 dollar cents. You get a small free amount every month. A licence for videos that earn money comes with the Starter plan, at 6 dollars a month. Prices of 31 December 2026.',
   'voices.elevenlabs.free_plan':
@@ -56,6 +56,46 @@ const voices: Record<keyof typeof nl, string> = {
   'voices.gemini.step2': 'Click “Create API key” and choose or make a project.',
   'voices.gemini.cost':
     'Google has a free part, with a limit. Google then uses your text to improve its products. If you pay, a video of 35 seconds costs about 2 dollar cents. Prices of 31 December 2026.',
+  'voices.describe':
+    'Describe the voice you want',
+  'voices.describe.label':
+    'What does the voice sound like?',
+  'voices.describe.help':
+    'For example: a cheerful young British woman, a bit cheeky, talks fast.',
+  'voices.describe.needs_key':
+    'To make this voice, the app needs a key of ElevenLabs or Google. Both take a few minutes.',
+  'voices.describe.make':
+    'Make {count} to choose from, about {cost}',
+  'voices.describe.again':
+    'Make {count} others, about {cost}',
+  'voices.describe.goes':
+    'Your description and a few sentences of the story go to {name}.',
+  'voices.describe.goes.own_text':
+    'Your description goes to {name}. You hear a text of theirs.',
+  'voices.describe.no_price':
+    '{name} names no price for this, so it is a guess.',
+  'voices.describe.full':
+    'All {total} places for your own voices at ElevenLabs are taken. Delete one below or at ElevenLabs, or take a larger plan there.',
+  'voices.describe.previews':
+    'New voices',
+  'voices.describe.number':
+    'Voice {number}',
+  'voices.describe.name':
+    'A name for this voice',
+  'voices.describe.my_voice':
+    'My voice',
+  'voices.made':
+    'Voices you made ({count})',
+  'voices.made.one':
+    'made by you',
+  'voices.made.name':
+    'Name of {name}',
+  'voices.made.delete':
+    'Delete',
+  'voices.made.delete_name':
+    'Delete {name}',
+  'voices.made.delete_sure':
+    'The voice also goes at the service, and cannot come back. Videos that are finished stay as they are.',
   'voices.cost': 'The voice costs about {amount}.',
   'voices.cost.item': '{count} characters of your story go to {name}: {amount}',
   'voices.cost.no': 'No, without this voice',

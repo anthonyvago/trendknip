@@ -25,7 +25,8 @@ import { AiNotice, noticeFor } from '../settings/AiNotice'
 import { DEFAULT_COUNT } from '../voices/settings'
 import { InspirationField } from './InspirationField'
 import { Missing } from './Missing'
-import { createSettings, defaultOptions, effectiveOptions, voicesOf } from './options'
+import { NoPictures } from './NoPictures'
+import { createSettings, DRAWN, defaultOptions, effectiveOptions, picturesFor, voicesOf } from './options'
 import { changedPlan, planDifference, type PlanChanges } from './plan'
 import { PlanLine } from './PlanLine'
 
@@ -86,12 +87,15 @@ export function PromptForm({
     different: true,
     tone: '',
     story: null,
+    style: '',
     said: [],
   }
   const read = text && understood ? understood : ownPlan
   const plan = read && changedPlan(read, draft.plan)
   const language = plan?.language ?? interfaceLanguage
-  const listed = useVoices(language, createSettings(settings).voice_count ?? DEFAULT_COUNT).data
+  const listed = useVoices(language, createSettings(settings).voice_count ?? DEFAULT_COUNT, {
+    tone: understood?.voice_tone,
+  }).data
   // The few that are always known come first in time, and the whole list replaces them.
   const voices = listed?.voices ?? voicesOf(choices.data, language)
   const options = effectiveOptions(
@@ -99,6 +103,12 @@ export function PromptForm({
     draft.options,
     voices,
   )
+
+  const sources = choices.data?.pictures
+  const pictures =
+    plan && sources ? picturesFor(plan.style, options.pictures, sources) : options.pictures
+  // Nothing is drawn in silence when the prompt asks for something real.
+  const noPictures = pictures.length === 0
 
   const written = stories?.map((story) => story.trim()).filter(Boolean) ?? []
   const writer = choices.data?.writer
@@ -109,9 +119,11 @@ export function PromptForm({
   const longest = !needsWriter && plan?.story == null ? (understood?.longest_s ?? null) : null
   // The first thing that an ad or invitation cannot do without.
   const needed = stories ? undefined : understood?.missing?.[0]
-  const ready = stories
-    ? written.length > 0
-    : text !== '' && !needed && (!needsWriter || writer?.ready !== false)
+  const ready =
+    !noPictures &&
+    (stories
+      ? written.length > 0
+      : text !== '' && !needed && (!needsWriter || writer?.ready !== false))
   const count = stories ? written.length : (plan?.count ?? 1)
   const model = options.voice.kind === 'computer' ? choices.data?.voice_model : null
 
@@ -121,7 +133,8 @@ export function PromptForm({
     const creation: NewCreation = {
       prompt: text,
       ...(read && plan && { plan: planDifference(read, plan) }),
-      ...(Object.keys(draft.options).length > 0 && { options }),
+      // Always, so the video gets exactly what the screen shows.
+      ...(choices.data && { options: { ...options, pictures } }),
       ...(stories && { stories: written }),
       ...(model && { confirm_download: true }),
     }
@@ -166,6 +179,7 @@ export function PromptForm({
     'max-w-full cursor-pointer truncate rounded-full border border-line px-3 py-1.5 text-left text-[0.8125rem] hover:border-muted'
 
   return (
+    <>
     <form
       onSubmit={submit}
       onKeyDown={onKeyDown}
@@ -245,8 +259,10 @@ export function PromptForm({
         <PlanLine
           plan={plan}
           options={options}
+          pictures={pictures}
           voices={voices}
           ownStories={stories !== null}
+          about={{ prompt: asked }}
           onPlan={(part, value) =>
             change((current) => ({
               plan: { ...current.plan, [part]: { value, instead: read[part] } },
@@ -312,5 +328,18 @@ export function PromptForm({
         />
       )}
     </form>
+    {/* Outside the form, because a key has one of its own. */}
+    {read && noPictures && !needed && (
+      <NoPictures
+        value={options.pictures.filter((id) => id !== DRAWN)}
+        onChange={(value) => changeOptions({ pictures: value })}
+        onDrawn={() =>
+          change((current) => ({
+            plan: { ...current.plan, style: { value: 'drawn', instead: read.style } },
+          }))
+        }
+      />
+    )}
+    </>
   )
 }

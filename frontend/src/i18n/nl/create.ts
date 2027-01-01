@@ -45,6 +45,18 @@ const create = {
   'create.listen.stop': '{name} stoppen',
   'create.sound.soft': 'Zacht geluid onder de stem',
   'create.sound.none': 'Alleen de stem',
+  'create.plan.style': 'Stijl',
+  'create.style.realistic': 'Realistisch',
+  'create.style.drawn': 'Getekend',
+  'create.real.title': 'Waar haalt de app echt beeld vandaan?',
+  'create.real.text':
+    'Deze video gaat over echte mensen en dingen, dus de app tekent hem niet. Koppel één keer een bron. Pexels is gratis en werkt voor de meeste video’s.',
+  'create.real.step1': 'Klik op ‘Haal een sleutel’ bij Pexels of Pixabay, en maak daar een gratis account.',
+  'create.real.step2': 'Kopieer de sleutel die de website laat zien.',
+  'create.real.step3': 'Plak hem hier en klik op Bewaren. Daarna kun je de video maken.',
+  'create.real.drawn': 'Toch getekend maken',
+  'create.real.intro':
+    'De app probeert deze bronnen van boven naar beneden. Past er niets bij een zin, dan komen de woorden op een rustige kaart.',
   'create.pictures.title': 'Waar komt het beeld vandaan?',
   'create.pictures.intro':
     'De app probeert deze bronnen van boven naar beneden. Getekend beeld werkt altijd.',
@@ -61,11 +73,14 @@ const create = {
   'create.source.ai_image.help': 'Een plaatje per zin, dat langzaam beweegt.',
   'create.source.ai_video': 'Video van een AI',
   'create.source.ai_video.help': 'Een kort filmpje per zin.',
+  'create.source.card': 'Kaart met de woorden',
   'create.source.free': 'Gratis',
   'create.source.paid': 'Kost geld',
   'create.source.online': 'zoekt op internet',
   'create.source.first': 'Eerder proberen',
   'create.source.first_name': '{name} eerder proberen',
+  'create.story.over': 'Tekst over het beeld van zin {number}',
+  'create.story.over.placeholder': 'Tekst over het beeld',
   'create.story.longest':
     'De app vertelt hier een eigen verhaal, van hooguit ongeveer {seconds} seconden. Kies voor een langer verhaal een grotere AI, of schrijf het zelf.',
   'create.ad.name':
@@ -134,6 +149,8 @@ const create = {
   'create.cost.exact': 'Het beeld kost {amount}.',
   'create.cost.item': '{count} beelden van {source}: {amount}',
   'create.cost.item.one': '1 beeld van {source}: {amount}',
+  'create.cost.videos': '{count} filmpjes van een AI: {amount}',
+  'create.cost.videos.one': '1 filmpje van een AI: {amount}',
   'create.cost.account':
     'De dienst rekent dit af op je eigen account. Zonder jouw akkoord geeft de app niets uit.',
   'create.cost.yes': 'Akkoord, {amount} uitgeven',
@@ -143,6 +160,8 @@ const create = {
     'De app heeft het verhaal bedacht. Lees het na, en breng het niet als waar gebeurd.',
   'create.posting.altered.no':
     'YouTube vraagt bij het plaatsen of beeld of geluid echt lijkt, maar is gemaakt of veranderd. Bij deze getekende beelden is het antwoord nee.',
+  'create.posting.altered.stock':
+    'YouTube vraagt bij het plaatsen of beeld of geluid echt lijkt, maar is gemaakt of veranderd. Dit zijn echte opnames van anderen, dus het antwoord is meestal nee.',
   'create.posting.check':
     'Een AI schreef deze feiten en kan het mis hebben. Controleer ze allemaal voordat je plaatst.',
   'create.posting.altered.yes':

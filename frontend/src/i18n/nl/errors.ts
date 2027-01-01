@@ -271,6 +271,10 @@ const errors = {
   'error.too_much_footage': 'De lijst is vol. Haal er eerst een video af.',
   'error.no_picture': 'Dit bestand heeft alleen geluid. Kies een video.',
   'error.ai_image_no_key': 'Hiervoor is een sleutel van OpenAI of Google nodig, waarbij je per plaatje betaalt.',
+  'error.ai_video_no_key': 'Hiervoor is een sleutel voor Google Gemini nodig, waarbij je per seconde video betaalt.',
+  'error.pictures_missing':
+    'Er is nog geen bron met echt beeld. Koppel Pexels of Pixabay bij Instellingen, Video’s uit een opdracht, en probeer het opnieuw. Of vraag om een getekende video.',
+  'error.picture_none': 'Hiervoor is geen echt beeld gevonden. Beschrijf in een paar Engelse woorden wat er te zien moet zijn.',
   'error.ai_image_unverified': 'OpenAI wil je account controleren voordat het plaatjes maakt. Dat doe je op hun website.',
   'error.picture_refused': 'De dienst wil dit plaatje niet maken. Pas de beschrijving aan.',
   'error.voice_none':
@@ -289,6 +293,14 @@ const errors = {
     'Pexels of Pixabay accepteert de sleutel niet. Controleer hem bij Instellingen, Video’s uit een opdracht.',
   'error.stock_limit':
     'Pexels of Pixabay geeft nu geen video’s meer. Probeer het over een uur opnieuw, of kies een andere bron.',
+  'error.voice_real_person':
+    'De app doet geen stem van een echt persoon na. Beschrijf liever hoe de stem klinkt: leeftijd, accent, tempo en sfeer.',
+  'error.voice_description_unsuitable':
+    'Deze stem maakt de app niet. Beschrijf een stem die voor iedereen geschikt is.',
+  'error.voice_description_length':
+    'Beschrijf de stem in één tot drie zinnen, van 20 tot 500 tekens.',
+  'error.voice_places_full':
+    'Je abonnement bij ElevenLabs heeft geen plek voor nog een stem. Verwijder er een die je niet gebruikt, of neem daar een groter abonnement. De stemmen die je hoorde, blijven hier 90 dagen staan.',
   'error.voice_no_key':
     'Voor deze stem heb je een eigen sleutel nodig. Vul hem in bij Instellingen, Video’s uit een opdracht.',
   'error.voice_key_invalid':

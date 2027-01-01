@@ -261,6 +261,10 @@ const errors: Record<keyof typeof nl, string> = {
   'error.too_much_footage': 'The list is full. Remove a video first.',
   'error.no_picture': 'This file only has sound. Choose a video.',
   'error.ai_image_no_key': 'This needs a key of OpenAI or Google, for which you pay per picture.',
+  'error.ai_video_no_key': 'This needs a key for Google Gemini, for which you pay per second of video.',
+  'error.pictures_missing':
+    'There is no source of real pictures yet. Connect Pexels or Pixabay at Settings, Videos from a prompt, and try again. Or ask for a drawn video.',
+  'error.picture_none': 'No real picture was found for this. Describe in a few English words what should be seen.',
   'error.ai_image_unverified': 'OpenAI wants to verify your account before it makes pictures. You do that on its website.',
   'error.picture_refused': 'The service does not want to make this picture. Change the description.',
   'error.voice_none':
@@ -279,6 +283,14 @@ const errors: Record<keyof typeof nl, string> = {
     'Pexels or Pixabay does not accept the key. Check it under Settings, Videos from a prompt.',
   'error.stock_limit':
     'Pexels or Pixabay gives no more videos for now. Try again in an hour, or choose another source.',
+  'error.voice_real_person':
+    'The app does not copy the voice of a real person. Describe how the voice sounds instead: age, accent, pace, and mood.',
+  'error.voice_description_unsuitable':
+    'The app does not make this voice. Describe one that is suitable for everyone.',
+  'error.voice_description_length':
+    'Describe the voice in one to three sentences, of 20 to 500 characters.',
+  'error.voice_places_full':
+    'Your plan at ElevenLabs has no place for another voice. Delete one you do not use, or take a larger plan there. The voices you heard stay here for 90 days.',
   'error.voice_no_key':
     'This voice needs your own key. Add it under Settings, Videos from a prompt.',
   'error.voice_key_invalid':

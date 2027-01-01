@@ -7,7 +7,7 @@ import {
   type Story,
   type useVideoActions,
 } from '../../api/create'
-import { Button, Dialog, ErrorNote, Field, TextInput } from '../../components/ui'
+import { Button, Dialog, ErrorNote, Field, TextInput, useErrorText } from '../../components/ui'
 import { useI18n } from '../../i18n'
 import { More } from '../settings/fields'
 import { useSourceName } from './PictureSources'
@@ -29,6 +29,7 @@ export function StoryEditor({
 }) {
   const { t } = useI18n()
   const sourceName = useSourceName()
+  const errorText = useErrorText()
   const sources = useCreateChoices().data?.pictures.filter(({ ready }) => ready) ?? []
   const [draft, setDraft] = useState(() => draftOf(story))
   const [wish, setWish] = useState('')
@@ -78,7 +79,7 @@ export function StoryEditor({
         )}
       </Field>
       <ol aria-label={t('create.story.scenes')} className="grid gap-3">
-        {scenes.map(({ key, id, text, wish: seen }, index) => {
+        {scenes.map(({ key, id, text, wish: seen, title: over }, index) => {
           // The newest picture, also after asking for another one here.
           const shown = video.story?.scenes.find((scene) => scene.id === id)?.picture
           const number = index + 1
@@ -112,6 +113,20 @@ export function StoryEditor({
                   value={seen}
                   onChange={(event) => edit(key, { wish: event.target.value })}
                 />
+                {over !== undefined && (
+                  <textarea
+                    aria-label={t('create.story.over', { number })}
+                    placeholder={t('create.story.over.placeholder')}
+                    rows={2}
+                    maxLength={120}
+                    value={over}
+                    onChange={(event) => edit(key, { title: event.target.value })}
+                    className="input resize-y"
+                  />
+                )}
+                {shown?.error_code && (
+                  <p className="text-xs text-bad">{errorText(shown.error_code)}</p>
+                )}
                 <div className="flex flex-wrap items-center gap-2 text-xs">
                   {id && shown && (
                     <select

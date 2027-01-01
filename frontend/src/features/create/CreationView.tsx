@@ -14,13 +14,20 @@ import { VideoCard } from './VideoCard'
 const MAX_VIDEOS = 10
 
 /** What to know before posting something that the app made. Folded, and only once there is a video. */
-function BeforePosting({ disclose }: { disclose: boolean }) {
+function BeforePosting({ disclose, stock }: { disclose: boolean; stock: boolean }) {
   const { t } = useI18n()
   return (
     <More label={t('create.posting')}>
       <div className="grid max-w-prose gap-3 text-sm">
         <p>{t('create.posting.fiction')}</p>
-        <p>{t(disclose ? 'create.posting.altered.yes' : 'create.posting.altered.no')}</p>
+        <p>{t(
+          disclose
+            ? 'create.posting.altered.yes'
+            : stock
+              ? 'create.posting.altered.stock'
+              : 'create.posting.altered.no',
+        )}</p>
+        {stock && <p>{t('stock.people')}</p>}
         <p>{t('create.posting.shared')}</p>
         <p>{t('create.posting.many')}</p>
         <div className="flex flex-wrap gap-2">
@@ -161,7 +168,14 @@ export function CreationView({
         <p className="text-sm">{t('create.posting.check')}</p>
       )}
       {done > 0 && (
-        <BeforePosting disclose={videos.some((video) => video.disclose)} />
+        <BeforePosting
+          disclose={videos.some((video) => video.disclose)}
+          stock={videos.some((video) =>
+            video.story?.scenes.some(
+              ({ picture }) => picture?.source === 'pexels' || picture?.source === 'pixabay',
+            ),
+          )}
+        />
       )}
       {!busy && (
         <div className="flex flex-wrap gap-2">

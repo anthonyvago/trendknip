@@ -44,7 +44,7 @@ const voices = {
   'voices.elevenlabs.short': 'veel stemmen, heel natuurlijk',
   'voices.elevenlabs.step1': 'Maak een account bij ElevenLabs en log in.',
   'voices.elevenlabs.step2':
-    'Open de pagina met API-sleutels (“API Keys”) en maak een sleutel. Kun je rechten kiezen, geef dan toegang tot Text to Speech en tot het lezen van Voices.',
+    'Open de pagina met API-sleutels (“API Keys”) en maak een sleutel. Kun je rechten kiezen, geef dan toegang tot Text to Speech, Voice Generation, en lezen en schrijven van Voices.',
   'voices.elevenlabs.cost':
     'Een video van 35 seconden kost ongeveer 2 tot 4 dollarcent. Gratis krijg je elke maand een klein tegoed. Een licentie voor video’s die geld opleveren, zit bij het abonnement Starter, dat 6 dollar per maand kost. Prijzen van 31 december 2026.',
   'voices.elevenlabs.free_plan':
@@ -54,6 +54,46 @@ const voices = {
   'voices.gemini.step2': 'Klik op “Create API key” en kies of maak een project.',
   'voices.gemini.cost':
     'Google heeft een gratis deel, met een limiet. Google gebruikt je tekst dan om zijn producten te verbeteren. Betaal je, dan kost een video van 35 seconden ongeveer 2 dollarcent. Prijzen van 31 december 2026.',
+  'voices.describe':
+    'Beschrijf de stem die je wilt',
+  'voices.describe.label':
+    'Hoe klinkt de stem?',
+  'voices.describe.help':
+    'Bijvoorbeeld: een vrolijke jonge Vlaamse vrouw, een beetje brutaal, praat snel.',
+  'voices.describe.needs_key':
+    'Om deze stem te maken heeft de app een sleutel van ElevenLabs of Google nodig. Dat regel je in een paar minuten.',
+  'voices.describe.make':
+    'Maak er {count} om uit te kiezen, ongeveer {cost}',
+  'voices.describe.again':
+    'Maak er {count} andere, ongeveer {cost}',
+  'voices.describe.goes':
+    'Je beschrijving en een paar zinnen van het verhaal gaan naar {name}.',
+  'voices.describe.goes.own_text':
+    'Je beschrijving gaat naar {name}. Je hoort een tekst van hen.',
+  'voices.describe.no_price':
+    '{name} noemt hier geen prijs voor, dus dit is een schatting.',
+  'voices.describe.full':
+    'Alle {total} plekken voor je eigen stemmen bij ElevenLabs zijn bezet. Verwijder er hieronder of bij ElevenLabs een, of neem daar een groter abonnement.',
+  'voices.describe.previews':
+    'Nieuwe stemmen',
+  'voices.describe.number':
+    'Stem {number}',
+  'voices.describe.name':
+    'Een naam voor deze stem',
+  'voices.describe.my_voice':
+    'Mijn stem',
+  'voices.made':
+    'Stemmen die je maakte ({count})',
+  'voices.made.one':
+    'zelf gemaakt',
+  'voices.made.name':
+    'Naam van {name}',
+  'voices.made.delete':
+    'Verwijderen',
+  'voices.made.delete_name':
+    '{name} verwijderen',
+  'voices.made.delete_sure':
+    'De stem verdwijnt ook bij de dienst, en komt niet terug. Video’s die klaar zijn, blijven zoals ze zijn.',
   'voices.cost': 'De stem kost ongeveer {amount}.',
   'voices.cost.item': '{count} tekens van je verhaal gaan naar {name}: {amount}',
   'voices.cost.no': 'Nee, zonder deze stem',

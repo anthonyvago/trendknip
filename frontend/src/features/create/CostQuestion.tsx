@@ -32,7 +32,7 @@ export function CostQuestion({ creationId, cost }: { creationId: string; cost: C
                   name: source === 'elevenlabs' ? 'ElevenLabs' : 'Google',
                   amount: money(amount),
                 })
-              : t('create.cost.item', {
+              : t(source === 'ai_video' ? 'create.cost.videos' : 'create.cost.item', {
                   count,
                   source: sourceName(source),
                   amount: money(amount),

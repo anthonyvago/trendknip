@@ -295,6 +295,12 @@ The app promises nothing about results. It builds on what YouTube itself says, a
 - **Settings** recommends the model "Extra large, faster" on a computer with 16 GB and 8 processor threads
 - **Not tested:** an NVIDIA card, Windows, and the graphics chip of a Mac. The trial of that chip is done once more, because the processor became faster.
 
+## Videos from a prompt: describing a voice
+
+- The user describes a voice, hears what ElevenLabs or Google makes of it, and keeps one. Made voices can be renamed and deleted
+- A natural voice is the first choice as soon as a service is connected
+- Tested with imitated services. Still to do by the owner: try it with a real key
+
 ## Videos from a prompt: ads
 
 - The app reads the facts out of a prompt for an ad, invitation, or announcement, asks for what is missing, and writes the text itself in Dutch or English
@@ -322,7 +328,9 @@ The app promises nothing about results. It builds on what YouTube itself says, a
 - Drawn by the app: 16 places, 25 things, and people who do what the text says, in the colours of the mood or the look
 - The user's own footage, free videos of Pexels and Pixabay, and AI pictures of OpenAI or Google with the user's own key
 - Tested on Linux. The websites and AI services only as imitations, because we have no keys. Not tested: drawing on macOS and Windows, and whether a real story fits its pictures often enough
-- AI video and AI pictures made on the computer itself are left out, see [the decision](DECISIONS.md#pictures-for-videos-from-a-prompt)
+- Realistic or drawn follows from the prompt: an ad shows real people and real things, and never becomes a drawing by itself. AI video of Google is a source too
+- To test by the owner: an ad with a real key of Pexels, whether the clips fit the words, and AI video with a real key (about $2 to $3 per video)
+- AI pictures made on the computer itself are left out, see [the decision](DECISIONS.md#pictures-for-videos-from-a-prompt)
 
 ## Videos from a prompt: inspiration
 

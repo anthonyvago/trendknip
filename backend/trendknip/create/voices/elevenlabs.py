@@ -34,7 +34,7 @@ _AGES: dict[str, Age] = {
     "old": "old",
 }
 _KEEP_S = 3600
-_ID = re.compile(r"[A-Za-z0-9]{8,40}(?:/[A-Za-z0-9]{8,80})?")
+_ID = re.compile(r"[A-Za-z0-9_-]{8,100}(?:/[A-Za-z0-9]{8,80})?")
 
 
 class ElevenLabs:

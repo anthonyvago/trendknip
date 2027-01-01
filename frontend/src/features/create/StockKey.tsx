@@ -17,6 +17,7 @@ function StockKey({ site, onReady }: PictureSettingsProps & { site: 'pexels' | '
   return (
     <div className="grid gap-3 border-t border-line pt-3">
       <p className="text-xs text-muted">{t('stock.help', { name })}</p>
+      <p className="text-xs text-muted">{t('stock.people')}</p>
       <div>
         <LinkButton href={site === 'pexels' ? LINKS.pexelsKey : LINKS.pixabayKey}>
           {t('stock.open', { name })}

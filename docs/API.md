@@ -478,12 +478,13 @@ interface Plan { subject: string            // the prompt without what is said b
   tone: '' | 'funny' | 'scary' | 'exciting' | 'sad' | 'calm'   // when the prompt says so
   story: string | null                     // a text in the prompt that has to be used as it is, such as "use this story: ..."
   kind: 'story' | 'ad' | 'invitation' | 'announcement'; facts: Facts | null   // see create/facts.py
+  style: '' | 'realistic' | 'drawn'        // '': the prompt does not say, so `pictures` decides
   said: ('count' | 'seconds' | 'language')[] }   // which of these the prompt named; the rest is a default
 
 interface CreationOptions {
   voice: { kind: 'computer'; id: string; speed: number }   // id: of CreateChoices.voices. speed: 0.8..1.3
        | { kind: 'own' }                   // the user records or chooses a file per video
-  pictures: string[]                       // sources that may be used, the most wanted first. 'drawn' is always the last resort
+  pictures: string[]                       // sources that may be used, the most wanted first. see `Plan.style` for which of them count
   sound: 'none' | 'soft'                   // soft: quiet sound under the voice, made by the app
   look: Look | null                        // null: the app chooses, another one for every video
   characters: Character[]                  // 0..4, the main character first. Empty: the app chooses
@@ -514,6 +515,7 @@ interface Story { title: string; description: string; hashtags: string[]
   scenes: Scene[] }
 interface Scene { id: string; text: string        // what is said, 1..300 characters
   wish: string                             // what the picture should show, in English, 0..300
+  title: string                            // clean text over the picture, at most two lines: the name in an ad, 0..120
   shows: Shows | null                      // what the app draws. null: it follows from the text
   picture: Picture | null; start_s: number | null; end_s: number | null }   // in the finished video
 interface Shows { place: string; things: { kind: string; colour: string | null; word: string }[]   // at most two; word: on a sign
@@ -536,15 +538,15 @@ interface CreateChoices {
 | Route | Purpose |
 |---|---|
 | `GET /create/choices` → `CreateChoices` | What can be used on this computer |
-| `POST /create/understand` `{prompt}` → `Plan & { stories: number; longest_s: number \| null; missing: ('name' \| 'what' \| 'when')[] }` | By rules, without an AI and at once. `stories`: how many different ones the app can tell without an AI. `longest_s`: how long those can last at most, about; null when an AI writes them. `missing`: what an ad or invitation still needs; `POST /create` then gives `422 ad_needs_name`, `ad_needs_what`, or `ad_needs_when`. For showing it while the user types |
-| `POST /create` `{prompt, plan?, options?, stories?: string[], confirm_download?}` → `201 Creation` | Starts. `plan` can hold a part: what is left out is read from the prompt. `options` left out: `settings.create`. `confirm_download`: the voice model may be downloaded, see `voice_model`; otherwise `409 voice_model_missing`. `stories`: texts of the user, one per video, used as they are; then no AI is needed and `count` follows. `422 prompt_empty`, `422 prompt_unsuitable`, `409 ai_notice_required` `{provider, server}`, `409 ai_no_key`, `409 ai_model_missing`, `409 writer_missing` (no AI is chosen, and there are no `stories`), `507 disk_full` |
+| `POST /create/understand` `{prompt}` → `Plan & { stories: number; longest_s: number \| null; missing: ('name' \| 'what' \| 'when')[]; voice_tone: string }` | By rules, without an AI and at once. `stories`: how many different ones the app can tell without an AI. `longest_s`: how long those can last at most, about; null when an AI writes them. `voice_tone`: for the list of voices. `missing`: what an ad or invitation still needs; `POST /create` then gives `422 ad_needs_name`, `ad_needs_what`, or `ad_needs_when`. For showing it while the user types |
+| `POST /create` `{prompt, plan?, options?, stories?: string[], confirm_download?}` → `201 Creation` | Starts. `plan` can hold a part: what is left out is read from the prompt. `options` left out: `settings.create`. `confirm_download`: the voice model may be downloaded, see `voice_model`; otherwise `409 voice_model_missing`. `stories`: texts of the user, one per video, used as they are; then no AI is needed and `count` follows. `422 prompt_empty`, `422 prompt_unsuitable`, `409 ai_notice_required` `{provider, server}`, `409 ai_no_key`, `409 ai_model_missing`, `409 writer_missing` (no AI is chosen, and there are no `stories`), `409 pictures_missing` (`plan.style` is `realistic` and no source of real pictures is ready; nothing was made), `507 disk_full` |
 | `GET /create` → `Creation[]`, `GET /create/{id}` | The newest 20, newest first. Poll once a second while the status is `working` |
-| `POST /create/{id}/cost` `{accepted}` | Answers `asks`. With false the sources that cost money are left out. A yes counts for the number of pictures per source in `cost.items` and nothing more. The backend counts: each request to a paid source takes one off before it goes out, also when it fails. So the status becomes `asks` again, with `cost` for just that, when a new video, making one again, or a single picture from a paid source needs more |
+| `POST /create/{id}/cost` `{accepted}` | Answers `asks`. With false the sources that cost money are left out; a realistic video without a free source then fails with `pictures_missing`. A yes counts for the number of pictures per source in `cost.items` and nothing more. The backend counts: each request to a paid source takes one off before it goes out, also when it fails. So the status becomes `asks` again, with `cost` for just that, when a new video, making one again, or a single picture from a paid source needs more |
 | `POST /create/{id}/cancel`, `POST /create/{id}/resume` | What is finished stays |
 | `POST /create/{id}/videos/{video}/cancel` → `Creation` | Stops one video, the others go on. `.../make` starts it again |
 | `DELETE /create/{id}` | Also its files. The project stays |
 | `POST /create/{id}/videos` → `Creation` | One more video on the same prompt |
-| `PATCH /create/{id}/videos/{video}` `{title?, description?, hashtags?, scenes?}` | `scenes` replaces the list: `{id?, text, wish, shows?}[]`, 1 to 20. A new text without a new `wish` or `shows` clears both, so the picture follows the text. A scene that keeps its id and text keeps its voice, and with the same `wish` its picture. The title, description, and hashtags also go to the clip, unless the user changed them there. `409 busy` while this video is being made |
+| `PATCH /create/{id}/videos/{video}` `{title?, description?, hashtags?, scenes?}` | `scenes` replaces the list: `{id?, text, wish, title?, shows?}[]`, 1 to 20. Without `title` it stays what it was. A new text without a new `wish` or `shows` clears both, so the picture follows the text. A scene that keeps its id and text keeps its voice, and with the same `wish` its picture. The title, description, and hashtags also go to the clip, unless the user changed them there. `409 busy` while this video is being made |
 | `POST /create/{id}/videos/{video}/rewrite` `{wish?}` | Another story. `wish`: what has to be different |
 | `POST /create/{id}/videos/{video}/make` | Makes it (again) with what it has now. Also after `failed` |
 | `POST /create/{id}/videos/{video}/voice` `{path}`, `.../voice/upload` (multipart `file`) | The user's own voice for a video, see "Your own voice". The errors are the same |
@@ -554,7 +556,7 @@ interface CreateChoices {
 | `DELETE /create/footage/{id}` | Forgets it. The file of the user stays |
 | `POST /create/{id}/videos/{video}/scenes/{scene}/picture` `{source, ref, from_s?}` or `{source}` or `{}` | Chooses a picture, asks a source for another one, or lets the app pick again. `404 picture_missing`, `409 picture_source_missing` |
 
-Error codes of a video: `story_too_alike`, `story_unusable`, `story_unsuitable` (after three attempts), the `ai_` codes of a job, `voice_model_missing`, `model_download_failed`, `voice_failed`, `create_failed` (drawing or joining went wrong), `picture_failed`, `picture_missing`, `stock_no_key` (a stock site without its key), `ffmpeg_failed`, `disk_full`, `internal`.
+Error codes of a video: `story_too_alike`, `story_unusable`, `story_unsuitable` (after three attempts), the `ai_` codes of a job, `voice_model_missing`, `model_download_failed`, `voice_failed`, `create_failed` (drawing or joining went wrong), `picture_failed`, `picture_missing`, `pictures_missing` (no source of real pictures is ready), `picture_none` (none of them had anything for any scene), `stock_no_key` (a stock site without its key), `ffmpeg_failed`, `disk_full`, `internal`.
 
 ### Voices
 
@@ -565,12 +567,18 @@ Error codes of a video: `story_too_alike`, `story_unusable`, `story_unsuitable` 
 | `POST /create/{id}/videos/{video}/speak` `{voice: {id, speed}, all?}` → `Creation` | The same story in another voice; `all`: every video that has a story. The status can become `asks` |
 | `POST /create/{id}/videos/{video}/speak/undo` → `Creation` | Back to the voice before. Costs nothing |
 | `POST /create/{id}/videos/{video}/sample` `{voice_id}` → sound | The first sentence of this story, only for a free voice; else `409 costs_money` |
+| `POST /create/voices/design/start` `{language, prompt?, creation_id?, video_id?}` | Free. `{ description, text, services: { id: 'elevenlabs' \| 'gemini'; ready; error_code; previews: number; cost: number; knows_price: boolean; says_text: boolean; plan; places: { used; total } \| null }[] }`. `description` fits the prompt; `text` is what the previews say, from the story when there is one |
+| `POST /create/voices/design` `{service, description, language, text, turn, accepted}` → `{ id; sample_url }[]` | Makes voices. `turn` 1, 2, ... asks for others with the same words. What was made before comes back for free; otherwise without `accepted`: `409 costs_money`. `422 voice_real_person`, `voice_description_unsuitable`, `voice_description_length` |
+| `GET /create/voices/made` → `{ id; voice: Voice; created_at }[]` | The voices that the user kept |
+| `POST /create/voices/made` `{preview_id, name}` | Keeps one at the service. `voice_places_full` when the plan has no place |
+| `PATCH /create/voices/made/{id}` `{name}`, `DELETE /create/voices/made/{id}` | The name only changes in the app. Deleting also deletes it at the service |
 | `GET /create?job_id=` | The creation that made a project, or an empty list |
 
 ```ts
 interface Voice { id: string; source: 'system' | 'elevenlabs' | 'gemini'; name: string; description: string
   language: 'en' | 'nl'; gender: 'f' | 'm' | ''; age: '' | 'young' | 'middle' | 'old'; accent: string; styles: string[]
   paid: boolean; price_per_1000: number | null        // US dollars for 1000 characters, about
+  made: boolean                                        // from a description of the user
   sample_url: string | null; sample_cost: number | null }   // null and a price: not made yet, and it costs this
 // A video has: voice: { id; name; source } | null (null: a recording of the user) and can_undo_voice: boolean
 // cost.items[] has: unit: 'pictures' | 'characters'. For speech, source is that of the voice
@@ -596,10 +604,13 @@ A source can deliver a file that is not of the app: the original of the user, or
 | `own` | Another part of the user's own footage for every scene. Parts that were in no video yet go first, and no part comes twice in one creation | `footage_missing` |
 | `pexels`, `pixabay` | Free videos, with the user's own key (`pexels_api_key`, `pixabay_api_key` in the settings). At most five words of `Scene.wish` go there, without brands | `stock_no_key`, `keyring_unavailable` |
 | `ai_image` | One picture per scene by OpenAI or Google, with the key for that service (`openai`, `gemini`). Costs money. `settings.create.image_service` chooses; null is the cheapest one with a key. Not used when another address is filled in for that service | `ai_image_no_key`, `keyring_unavailable` |
+| `ai_video` | One video of 3 to 15 seconds per scene by Google (`gemini-omni-1.2-flash`, 720p), with the key `gemini`. Costs money, per second. Its sound is not used. The same words for the person and the light go into every request of a video | `ai_video_no_key`, `keyring_unavailable` |
 
-They can also stop with `stock_key_invalid` and `stock_limit` (no searches left for now), `offline`, `picture_missing`, `picture_failed`, and `disk_full`. AI pictures also with `ai_bad_key`, `ai_rate_limited`, `ai_model_missing`, `ai_unreachable`, `ai_bad_answer`, `ai_image_unverified` (OpenAI wants to check the account first), and `picture_refused`.
+**Realistic or drawn.** `Plan.style` decides, whatever `settings.create.pictures` says. Only a `plan.style` in `POST /create` overrules the prompt. `drawn`: `own` and `ai_image` when they are in `options.pictures`, then `drawn`. `realistic`: the ready sources of `options.pictures` without `drawn`, and when none is left, `pexels` and `pixabay` when they have a key. Nothing is drawn then: a scene for which nothing is found is searched for in other words, then gets something from the search of a scene close by, and then `Picture.source` is `card`: the words in the colours of the video, with `Picture.error_code` `picture_none` or `picture_refused`. A video of only cards is not made. `''`: `options.pictures` in order, then `drawn`.
 
-**Sources of pictures** are classes in `backend/trendknip/create/pictures/`, see `base.py` there: `id`, `state()`, `estimate(wishes)`, `find(wish, used)`, `fetch(picture, folder)`. The core asks the sources of `options.pictures` in order, then `drawn`. It places what it gets in 1080 × 1920 with slow movement for a still, and never puts text in it.
+They can also stop with `stock_key_invalid` and `stock_limit` (no searches left for now), `offline`, `picture_missing`, `picture_failed`, and `disk_full`. AI pictures and video also with `ai_bad_key`, `ai_rate_limited`, `ai_model_missing`, `ai_unreachable`, `ai_bad_answer`, `ai_image_unverified` (OpenAI wants to check the account first), and `picture_refused`.
+
+**Sources of pictures** are classes in `backend/trendknip/create/pictures/`, see `base.py` there: `id`, `state()`, `estimate(wishes)`, `find(wish, used)`, `fetch(picture, folder)`. The core asks the sources of `options.pictures` as said above. It places what it gets in 1080 × 1920 with slow movement for a still, and puts `Scene.title` over it.
 
 ## Looks, characters, and inspiration
 

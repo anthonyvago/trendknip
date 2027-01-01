@@ -47,6 +47,18 @@ const create: Record<keyof typeof nl, string> = {
   'create.listen.stop': 'Stop {name}',
   'create.sound.soft': 'Soft sound under the voice',
   'create.sound.none': 'Only the voice',
+  'create.plan.style': 'Style',
+  'create.style.realistic': 'Realistic',
+  'create.style.drawn': 'Drawn',
+  'create.real.title': 'Where can the app get real pictures?',
+  'create.real.text':
+    'This video is about real people and things, so the app does not draw it. Connect one source, once. Pexels is free and works for most videos.',
+  'create.real.step1': 'Click “Get a key” at Pexels or Pixabay, and make a free account there.',
+  'create.real.step2': 'Copy the key that the website shows.',
+  'create.real.step3': 'Paste it here and click Save. Then you can make the video.',
+  'create.real.drawn': 'Make it drawn anyway',
+  'create.real.intro':
+    'The app tries these from top to bottom. When nothing fits a sentence, its words come on a plain card.',
   'create.pictures.title': 'Where do the pictures come from?',
   'create.pictures.intro': 'The app tries these from top to bottom. Drawn pictures always work.',
   'create.source.drawn': 'Drawn by the app',
@@ -62,11 +74,14 @@ const create: Record<keyof typeof nl, string> = {
   'create.source.ai_image.help': 'One picture per sentence, moving slowly.',
   'create.source.ai_video': 'AI video',
   'create.source.ai_video.help': 'A short clip per sentence.',
+  'create.source.card': 'Card with the words',
   'create.source.free': 'Free',
   'create.source.paid': 'Costs money',
   'create.source.online': 'uses the internet',
   'create.source.first': 'Try sooner',
   'create.source.first_name': 'Try {name} sooner',
+  'create.story.over': 'Text over the picture of sentence {number}',
+  'create.story.over.placeholder': 'Text over the picture',
   'create.story.longest':
     'The app tells its own story here, of about {seconds} seconds at most. For a longer one, choose a larger AI or write the story yourself.',
   'create.ad.name':
@@ -133,6 +148,8 @@ const create: Record<keyof typeof nl, string> = {
   'create.cost.exact': 'The pictures cost {amount}.',
   'create.cost.item': '{count} pictures from {source}: {amount}',
   'create.cost.item.one': '1 picture from {source}: {amount}',
+  'create.cost.videos': '{count} clips made by AI: {amount}',
+  'create.cost.videos.one': '1 clip made by AI: {amount}',
   'create.cost.account':
     'The service charges your own account. The app spends nothing without your yes.',
   'create.cost.yes': 'Yes, spend {amount}',
@@ -142,6 +159,8 @@ const create: Record<keyof typeof nl, string> = {
     'The app made up the story. Read it first, and do not present it as something that really happened.',
   'create.posting.altered.no':
     'When you post, YouTube asks whether realistic pictures or sound were made or changed. For these drawn pictures, the answer is no.',
+  'create.posting.altered.stock':
+    'When you post, YouTube asks whether realistic pictures or sound were made or changed. These are real recordings by others, so the answer is usually no.',
   'create.posting.check':
     'An AI wrote these facts and can be wrong. Check every one of them before you post.',
   'create.posting.altered.yes':

@@ -17,17 +17,20 @@ export function PictureSources({
   value,
   onChange,
   withSettings = false,
+  real = false,
 }: {
   value: string[]
   onChange: (sources: string[]) => void
   /** Show the settings of each source below it. */
   withSettings?: boolean
+  /** For a video with real pictures: without the drawings. */
+  real?: boolean
 }) {
   const { t } = useI18n()
   const errorText = useErrorText()
   const name = useSourceName()
   const choices = useCreateChoices()
-  const known = choices.data?.pictures ?? []
+  const known = (choices.data?.pictures ?? []).filter(({ id }) => !real || id !== DRAWN)
   // What is chosen in its order, then the rest. Drawn is the last resort, so it stays last.
   const order = [
     ...value.filter((id) => id !== DRAWN && known.some((source) => source.id === id)),
@@ -35,7 +38,7 @@ export function PictureSources({
     ...known.map(({ id }) => id).filter((id) => id === DRAWN),
   ]
   const chosen = order.filter((id) => id !== DRAWN && value.includes(id))
-  const store = (sources: string[]) => onChange([...sources, DRAWN])
+  const store = (sources: string[]) => onChange(real ? sources : [...sources, DRAWN])
   // What the user made themselves fits best, so it goes first.
   const use = (id: string) => {
     if (!value.includes(id)) store(id === 'own' ? [id, ...chosen] : [...chosen, id])

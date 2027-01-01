@@ -1,6 +1,6 @@
 import type { Plan } from '../../api/create'
 
-export type PlanPart = 'count' | 'seconds' | 'language'
+export type PlanPart = 'count' | 'seconds' | 'language' | 'style'
 export type PlanChanges = Partial<{ [Part in PlanPart]: { value: Plan[Part]; instead: Plan[Part] } }>
 
 /**
@@ -16,7 +16,7 @@ export function changedPlan(plan: Plan, changes: PlanChanges): Plan {
 
 /** Only what differs from the prompt, for the backend. */
 export function planDifference(plan: Plan, changed: Plan): Partial<Pick<Plan, PlanPart>> {
-  const parts = (['count', 'seconds', 'language'] as const).filter(
+  const parts = (['count', 'seconds', 'language', 'style'] as const).filter(
     (part) => plan[part] !== changed[part],
   )
   return Object.fromEntries(parts.map((part) => [part, changed[part]]))
