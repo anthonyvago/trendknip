@@ -9,6 +9,7 @@ from . import (
     branding,
     clips,
     create,
+    create_voices,
     customise,
     discover,
     exports,
@@ -53,4 +54,7 @@ api_router.include_router(branding.router)
 api_router.include_router(results.router)
 api_router.include_router(voice.router)
 api_router.include_router(footage.router)
+# Before create.router, where "voices" would be the id of a creation.
+api_router.include_router(create_voices.router)
+api_router.include_router(create_voices.media)
 api_router.include_router(create.router)

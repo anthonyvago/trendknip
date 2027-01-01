@@ -66,6 +66,8 @@ _KINDS: dict[Kind, str] = {
     " konijn owl uil mouse muis animal dier dieren fairy elf goblin",
     "robot": "robot robots android machine",
     "shelf": "shelf shelves bookshelf bookshelves boekenkast boekenkasten plank planken",
+    "photo": "photo photos picture pictures foto fotos selfie selfies",
+    "camera": "camera cameras fototoestel",
     "bear": "bear beer teddy teddybear teddybeer knuffel knuffelbeer toy toys speelgoed doll pop",
 }
 #: From what says most to what says least.
@@ -96,7 +98,11 @@ _ACTIONS: dict[Action, str] = {
     "stands": "stand stands stood standing wait waits waited waiting staat stond wacht wachtte",
 }
 _TO_OPEN = ("door", "chest", "letter", "gift")
-_TO_PICK_UP = (*("key", "coins", "trophy", "phone", "letter", "gift", "heart", "crown", "clock"),)
+_TO_PICK_UP = (
+    *("key", "coins", "trophy", "phone", "letter", "gift", "heart", "crown", "clock"),
+    "photo",
+    "camera",
+)
 #: These easily say less than another word in the same sentence.
 _WEAK = ("looks", "walks", "stands", "talks", "sits_sad")
 

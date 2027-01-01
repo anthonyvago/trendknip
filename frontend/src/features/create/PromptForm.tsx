@@ -102,9 +102,11 @@ export function PromptForm({
   const needsWriter =
     !stories && plan?.story == null && (plan?.count ?? 1) > (understood?.stories ?? 0)
   const longest = !needsWriter && plan?.story == null ? (understood?.longest_s ?? null) : null
+  // The first thing that an ad or invitation cannot do without.
+  const needed = stories ? undefined : understood?.missing?.[0]
   const ready = stories
     ? written.length > 0
-    : text !== '' && (!needsWriter || writer?.ready !== false)
+    : text !== '' && !needed && (!needsWriter || writer?.ready !== false)
   const count = stories ? written.length : (plan?.count ?? 1)
   const model = options.voice.kind === 'computer' ? choices.data?.voice_model : null
 
@@ -251,7 +253,12 @@ export function PromptForm({
       {!stories && plan && longest !== null && plan.seconds > longest && (
         <p className="text-sm text-muted">{t('create.story.longest', { seconds: longest })}</p>
       )}
-      {needsWriter && writer && <Missing writer={writer} onOwnStories={() => setStories([''])} />}
+      {needed && (
+        <p role="status" className="rounded-tk border border-line bg-surface px-4 py-3 text-sm">
+          {t(`create.ad.${needed}`)}
+        </p>
+      )}
+      {!needed && needsWriter && writer && <Missing writer={writer} onOwnStories={() => setStories([''])} />}
       <ErrorNote error={choices.error}>
         <Button onClick={() => void choices.refetch()}>{t('create.writer.again')}</Button>
       </ErrorNote>

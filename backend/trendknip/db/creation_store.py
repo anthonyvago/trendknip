@@ -7,7 +7,7 @@ import sqlite3
 from collections.abc import Callable
 from typing import Any
 
-from ..create.model import Cost, Creation, Options, Plan, Story, Video
+from ..create.model import AnyVoice, Cost, Creation, Options, Plan, Story, Video
 from . import connection
 
 _VIDEO_FIELDS = {
@@ -23,6 +23,9 @@ _VIDEO_FIELDS = {
         "wish",
     ),
 }
+
+
+_JSON = {"story_json": "story", "voice_json": "voice", "voice_before_json": "voice_before"}
 
 
 def add(creation: Creation) -> Creation:
@@ -101,9 +104,38 @@ def _creation(conn: sqlite3.Connection, row: sqlite3.Row) -> Creation:
 
 
 def _video(row: sqlite3.Row) -> Video:
-    values: dict[str, Any] = {key: row[key] for key in row.keys() if key != "story_json"}  # noqa: SIM118
-    story = json.loads(row["story_json"]) if row["story_json"] else None
-    return Video.model_validate({**values, "outdated": bool(row["outdated"]), "story": story})
+    values: dict[str, Any] = {"outdated": bool(row["outdated"])}
+    for key in row.keys():  # noqa: SIM118 - a row is not a dict
+        if name := _JSON.get(key):
+            values[name] = json.loads(row[key]) if row[key] else None
+        elif key != "outdated":
+            values[key] = row[key]
+    return Video.model_validate(values)
+
+
+def find_clip(clip_id: str) -> Video | None:
+    """The video that a clip is."""
+    with connection() as conn:
+        row = conn.execute("SELECT * FROM creation_videos WHERE clip_id = ?", (clip_id,)).fetchone()
+    return _video(row) if row else None
+
+
+def of_job(job_id: str) -> Creation | None:
+    with connection() as conn:
+        row = conn.execute("SELECT * FROM creations WHERE job_id = ?", (job_id,)).fetchone()
+        return _creation(conn, row) if row else None
+
+
+def set_voices(video_id: str, voice: AnyVoice | None, before: AnyVoice | None) -> None:
+    with connection() as conn:
+        conn.execute(
+            "UPDATE creation_videos SET voice_json = ?, voice_before_json = ? WHERE id = ?",
+            (
+                voice.model_dump_json() if voice else None,
+                before.model_dump_json() if before else None,
+                video_id,
+            ),
+        )
 
 
 def get_video(video_id: str) -> Video | None:

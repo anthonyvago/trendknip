@@ -14,8 +14,8 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from .. import config, disk, files, paths, recordings
-from ..create import plots, project, speech, stories
-from ..create.maker import maker
+from ..create import facts, plots, project, speech, stories
+from ..create.maker import maker, voice_of
 from ..create.model import (
     DRAWN,
     MAX_PROMPT,
@@ -108,6 +108,15 @@ class VideoOut(BaseModel):
     outdated: bool
     story: StoryOut | None
     clip_id: str | None
+    #: None for a recording of the user.
+    voice: SpokenByOut | None
+    can_undo_voice: bool
+
+
+class SpokenByOut(BaseModel):
+    id: str
+    name: str
+    source: str
 
 
 class CreationOut(BaseModel):
@@ -149,12 +158,21 @@ def _video_out(creation: Creation, video: Video, security: Security) -> VideoOut
         given = video.story.model_dump(exclude={"scenes", "own", "plot"})
         story = StoryOut(**given, scenes=[_scene_out(creation, video, s, security) for s in scenes])
     return VideoOut(
-        **video.model_dump(exclude={"creation_id", "story", "wish"}),
+        **video.model_dump(exclude={"creation_id", "story", "wish", "voice", "voice_before"}),
+        voice=_spoken_by(creation, video),
+        can_undo_voice=video.voice_before is not None,
         waits=maker.waits(video.id),
         preview=preview,
         disclose=any(scene.picture and scene.picture.synthetic for scene in scenes),
         story=story,
     )
+
+
+def _spoken_by(creation: Creation, video: Video) -> SpokenByOut | None:
+    voice = voice_of(creation, video)
+    if isinstance(voice, OwnVoice):
+        return None
+    return SpokenByOut(id=voice.id, name=voice.name, source=voice.id.partition(":")[0] or "system")
 
 
 def _scene_out(creation: Creation, video: Video, scene: Scene, security: Security) -> SceneOut:
@@ -256,7 +274,7 @@ def _writer(settings: config.Settings) -> WriterOut:
     )
 
 
-_SAMPLES = {
+SAMPLES = {
     "en": "The door had no handle. But when she knocked, somebody said her name.",
     "nl": "De deur had geen klink. Maar toen ze klopte, zei iemand haar naam.",
 }
@@ -276,7 +294,7 @@ async def voice_sample(voice_id: str) -> FileResponse:
         file = paths.creations_dir() / "samples" / f"{name}.wav"
         if not file.is_file():
             with files.atomic_path(file) as temporary:
-                engine.say(_SAMPLES[voice.language], voice, temporary, lambda: False)
+                engine.say(SAMPLES[voice.language], voice, temporary, lambda: False)
         return file
 
     try:
@@ -310,6 +328,8 @@ class UnderstoodOut(Plan):
     stories: int
     #: When the app tells them: how long the video can be at most, about. None when an AI writes.
     longest_s: int | None
+    #: What an ad or invitation still needs: "name", "what", or "when".
+    missing: list[str]
 
 
 @router.post("/api/create/understand")
@@ -318,10 +338,15 @@ async def understand_prompt(payload: PromptIn) -> UnderstoodOut:
         plan = understand(payload.prompt)
         told = plots.tellable(plan, payload.prompt)
         longest = None
-        if _can_tell(config.load(), plan, payload.prompt, plan.count):
+        if plan.kind == "story" and _can_tell(config.load(), plan, payload.prompt, plan.count):
             words = plots.most_words(told, plan.count)
             longest = round(words / stories.WORDS_PER_S / speech.SLOWEST)
-        return UnderstoodOut(**plan.model_dump(), stories=len(told), longest_s=longest)
+        return UnderstoodOut(
+            **plan.model_dump(),
+            stories=stories.count_told(plan, payload.prompt),
+            longest_s=longest,
+            missing=[*facts.missing(plan.kind, plan.facts)] if plan.facts else [],
+        )
 
     return await asyncio.to_thread(run)
 
@@ -347,11 +372,18 @@ def _start(payload: CreateIn) -> Creation:
         if "language" not in plan.said and plan.language == understand(prompt).language:
             # Nobody chose one, and the stories can be in another language than the prompt.
             plan.language = language_of(" ".join(given)) or plan.language
+    elif plan.facts and (needed := facts.missing(plan.kind, plan.facts)):
+        raise api_error(422, f"ad_needs_{needed[0]}", "The prompt does not say enough.")
     elif not _can_tell(settings, plan, prompt, plan.count):
         _check_writer(settings)
     options = payload.options or _defaults(settings, plan)
-    if isinstance(options.voice, ComputerVoice) and voices.find("", plan.language) is None:
-        raise api_error(409, "voice_none", "This computer has no voice for this language.")
+    if isinstance(options.voice, ComputerVoice):
+        try:
+            found = voices.find(options.voice.id, plan.language)
+        except VoiceError as exc:
+            raise api_error(409, exc.code, str(exc)) from exc
+        if found is None:
+            raise api_error(409, "voice_none", "This computer has no voice for this language.")
     if space := disk.missing(paths.ensure_layout(), plan.count * BYTES_PER_VIDEO):
         raise api_error(507, "disk_full", "There is not enough free disk space.", **vars(space))
 
@@ -389,7 +421,7 @@ def _given_story(text: str) -> Story:
 def _can_tell(settings: config.Settings, plan: Plan, prompt: str, count: int) -> bool:
     """Whether the app needs no AI for this many stories. A larger or cloud model that is
     ready is asked anyway, so then the user has to have seen the notice."""
-    if len(plots.tellable(plan, prompt)) < count:
+    if stories.count_told(plan, prompt) < count:
         return False
     writer = _writer(settings)
     return bool(writer.error_code) or stories.is_small(writer.provider, writer.model)
@@ -429,8 +461,16 @@ def _defaults(settings: config.Settings, plan: Plan) -> Options:
 
 
 @router.get("/api/create")
-async def list_creations(request: Request) -> list[CreationOut]:
-    found = await asyncio.to_thread(creation_store.list_all, LISTED)
+async def list_creations(request: Request, job_id: str | None = None) -> list[CreationOut]:
+    """The newest ones, or the one that made a project."""
+
+    def find() -> list[Creation]:
+        if job_id is None:
+            return creation_store.list_all(LISTED)
+        one = creation_store.of_job(job_id)
+        return [one] if one else []
+
+    found = await asyncio.to_thread(find)
     return await asyncio.to_thread(lambda: [_out(creation, request) for creation in found])
 
 
@@ -685,6 +725,11 @@ def _use_voice(creation: Creation, video_id: str, file: Path) -> None:
         raise api_error(422, exc.code, str(exc)) from exc
     except ffmpeg.FFmpegError as exc:
         raise api_error(422, "unreadable_media", "The sound cannot be read.") from exc
+    before = voice_of(creation, video) if video.clip_id else None
+    is_own = isinstance(before, OwnVoice)
+    creation_store.set_voices(
+        video.id, OwnVoice(kind="own"), video.voice_before if is_own else before
+    )
     _again(video)
     maker.run(creation.id)
 

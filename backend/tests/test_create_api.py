@@ -17,9 +17,11 @@ from robot_voice import Robot
 
 from trendknip import app as app_module
 from trendknip import paths
+from trendknip.api.create import SAMPLES
 from trendknip.create import assemble
 from trendknip.create.maker import maker
 from trendknip.create.pictures.base import PictureError
+from trendknip.create.voices.base import ServiceState, Voice, VoiceError, Wanted
 from trendknip.db import store
 from trendknip.jobs.exports import render_clip
 from trendknip.pipeline import encoders, ffmpeg
@@ -381,7 +383,12 @@ class TestCosts:
     ) -> None:
         asks = self.start(client, monkeypatch, paid, pictures)
         assert asks["cost"]["items"] == [
-            {"source": "ai_image", "count": 7, "amount": pytest.approx(0.7)}
+            {
+                "source": "ai_image",
+                "count": 7,
+                "unit": "pictures",
+                "amount": pytest.approx(0.7),
+            }
         ]
         post(client, asks, "cost", accepted=True)
         done = finished(client, asks)
@@ -480,6 +487,121 @@ class TestCosts:
         assert paid.requests <= 7
         if after["status"] == "asks":
             assert after["cost"]["items"][0]["count"] == 1
+
+
+class PaidVoice:
+    """A company that reads out, and counts what it would send a bill for."""
+
+    id = "gemini"
+    price_per_1000 = 0.03
+
+    def __init__(self, robot: Robot) -> None:
+        self.robot = robot
+        self.characters = 0
+        self.fails = False
+
+    def state(self) -> ServiceState:
+        return ServiceState(True)
+
+    def find(self, wanted: Wanted) -> list[Voice]:
+        return [Voice("gemini:Kore", "Kore", wanted.language, "f")]
+
+    def say(self, text: str, voice: Voice, target: Path, cancelled: Callable[[], bool]) -> None:
+        self.characters += len(text)
+        if self.fails:
+            raise VoiceError("no", "voice_offline")
+        self.robot.say(text, voice, target, cancelled)
+
+
+class TestAnotherVoice:
+    @pytest.fixture
+    def company(self, robot: Robot, monkeypatch: pytest.MonkeyPatch) -> PaidVoice:
+        company = PaidVoice(robot)
+        monkeypatch.setattr("trendknip.create.voices.registry.SERVICES", [company])
+        return company
+
+    def test_everything_but_the_voice_stays_and_a_yes_covers_it(
+        self,
+        client: TestClient,
+        writer: FakeWriter,
+        company: PaidVoice,
+        pictures: FakePictures,
+    ) -> None:
+        done = finished(client, create(client))
+        video = done["videos"][0]
+        assert (video["voice"]["source"], video["can_undo_voice"]) == ("system", False)
+        url = f"/api/clips/{video['clip_id']}"
+        clip = client.get(f"/api/jobs/{done['job_id']}/clips").json()[0]
+        edit = {"word_edits": {str(clip["start_word"] + 1): "HEARD"}, "title": "My title"}
+        client.patch(url, json={**edit, "caption_style": "boxed"})
+        drawn = len(pictures.wishes)
+        speak = f"videos/{video['id']}/speak"
+
+        assert post(client, done, speak, voice={"id": "gemini:Kore"}).status_code == 200
+        asks = wait(client, done, lambda c: c["status"] == "asks")
+
+        length = sum(len(s["text"]) for s in video["story"]["scenes"])
+        (item,) = asks["cost"]["items"]
+        assert (item["source"], item["unit"], item["count"]) == ("gemini", "characters", length)
+        assert company.characters == 0
+
+        post(client, done, "cost", accepted=True)
+        spoken = finished(client, done)["videos"][0]
+        assert company.characters == length
+        assert spoken["voice"]["id"] == "gemini:Kore"
+        assert spoken["story"]["title"] == video["story"]["title"]
+        assert len(pictures.wishes) == drawn
+        (after,) = client.get(f"/api/jobs/{done['job_id']}/clips").json()
+        assert (after["title"], after["caption_style"]) == ("My title", "boxed")
+        assert after["word_edits"] == {str(after["start_word"] + 1): "HEARD"}
+        assert after["start_word"] > clip["start_word"]
+
+        # Back and forth is free: everything that was said is still there.
+        for voice in ("system", "gemini"):
+            assert post(client, done, f"{speak}/undo").status_code == 200
+            back = finished(client, done)["videos"][0]
+            assert back["voice"]["source"] == voice
+        assert company.characters == length
+
+    def test_no_goes_back_and_a_failure_is_used_up(
+        self, client: TestClient, writer: FakeWriter, company: PaidVoice
+    ) -> None:
+        done = finished(client, create(client))
+        video = done["videos"][0]
+        speak = f"videos/{video['id']}/speak"
+        post(client, done, speak, voice={"id": "gemini:Kore"})
+        wait(client, done, lambda c: c["status"] == "asks")
+        post(client, done, "cost", accepted=False)
+        kept = finished(client, done)["videos"][0]
+        assert (kept["status"], kept["voice"]["source"]) == ("done", "system")
+        assert company.characters == 0
+
+        company.fails = True
+        post(client, done, speak, voice={"id": "gemini:Kore"})
+        wait(client, done, lambda c: c["status"] == "asks")
+        post(client, done, "cost", accepted=True)
+        failed = finished(client, done)["videos"][0]
+        assert failed["error_code"] == "voice_offline"
+        asked = company.characters
+        post(client, done, f"videos/{video['id']}/make")
+        wait(client, done, lambda c: c["status"] == "asks")
+        assert company.characters == asked
+
+    def test_a_sample_that_costs_money_needs_a_yes(
+        self, client: TestClient, company: PaidVoice
+    ) -> None:
+        listed = client.get("/api/create/voices?language=en").json()
+        paid = next(voice for voice in listed["voices"] if voice["paid"])
+        assert (paid["sample_url"], paid["sample_cost"]) == (None, 0.002)
+        assert client.get("/media/create/sample/en/gemini:Kore").status_code != 200
+        sample = {"voice_id": "gemini:Kore", "language": "en"}
+        response = client.post("/api/create/voices/sample", json=sample)
+        assert error_of(response) == (409, "costs_money")
+        assert company.characters == 0
+        for _ in range(2):
+            response = client.post("/api/create/voices/sample", json={**sample, "accepted": True})
+            assert client.get(response.json()["sample_url"]).status_code == 200
+        assert company.characters == len(SAMPLES["en"])
 
 
 class TestStopping:

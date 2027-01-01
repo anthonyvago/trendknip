@@ -295,6 +295,16 @@ The app promises nothing about results. It builds on what YouTube itself says, a
 - **Settings** recommends the model "Extra large, faster" on a computer with 16 GB and 8 processor threads
 - **Not tested:** an NVIDIA card, Windows, and the graphics chip of a Mac. The trial of that chip is done once more, because the processor became faster.
 
+## Videos from a prompt: ads
+
+- The app reads the facts out of a prompt for an ad, invitation, or announcement, asks for what is missing, and writes the text itself in Dutch or English
+- Tried on eleven prompts of small businesses. Not tried: a larger or cloud model that writes the ad
+
+## Videos from a prompt: voices that sound human
+
+- Voices of ElevenLabs and Google Gemini with the user's own key, 1 to 100 to choose from, and another voice after the video was made, with undo
+- Tested on Linux with imitated services. Still to do by the owner: try both with a real key, on Windows
+
 ## Videos from a prompt: from prompt to clips
 
 - The app understands the prompt by rules, in English and Dutch, tells one of its own 37 stories or lets the AI of the user write one, reads it out, finds a picture per scene, and puts it together as a normal project. The user can also type or paste the stories

@@ -477,6 +477,7 @@ interface Plan { subject: string            // the prompt without what is said b
   different: boolean                       // every video a story of its own. Always true for more than one
   tone: '' | 'funny' | 'scary' | 'exciting' | 'sad' | 'calm'   // when the prompt says so
   story: string | null                     // a text in the prompt that has to be used as it is, such as "use this story: ..."
+  kind: 'story' | 'ad' | 'invitation' | 'announcement'; facts: Facts | null   // see create/facts.py
   said: ('count' | 'seconds' | 'language')[] }   // which of these the prompt named; the rest is a default
 
 interface CreationOptions {
@@ -535,7 +536,7 @@ interface CreateChoices {
 | Route | Purpose |
 |---|---|
 | `GET /create/choices` → `CreateChoices` | What can be used on this computer |
-| `POST /create/understand` `{prompt}` → `Plan & { stories: number; longest_s: number \| null }` | By rules, without an AI and at once. `stories`: how many different ones the app can tell without an AI. `longest_s`: how long those can last at most, about; null when an AI writes them. For showing it while the user types |
+| `POST /create/understand` `{prompt}` → `Plan & { stories: number; longest_s: number \| null; missing: ('name' \| 'what' \| 'when')[] }` | By rules, without an AI and at once. `stories`: how many different ones the app can tell without an AI. `longest_s`: how long those can last at most, about; null when an AI writes them. `missing`: what an ad or invitation still needs; `POST /create` then gives `422 ad_needs_name`, `ad_needs_what`, or `ad_needs_when`. For showing it while the user types |
 | `POST /create` `{prompt, plan?, options?, stories?: string[], confirm_download?}` → `201 Creation` | Starts. `plan` can hold a part: what is left out is read from the prompt. `options` left out: `settings.create`. `confirm_download`: the voice model may be downloaded, see `voice_model`; otherwise `409 voice_model_missing`. `stories`: texts of the user, one per video, used as they are; then no AI is needed and `count` follows. `422 prompt_empty`, `422 prompt_unsuitable`, `409 ai_notice_required` `{provider, server}`, `409 ai_no_key`, `409 ai_model_missing`, `409 writer_missing` (no AI is chosen, and there are no `stories`), `507 disk_full` |
 | `GET /create` → `Creation[]`, `GET /create/{id}` | The newest 20, newest first. Poll once a second while the status is `working` |
 | `POST /create/{id}/cost` `{accepted}` | Answers `asks`. With false the sources that cost money are left out. A yes counts for the number of pictures per source in `cost.items` and nothing more. The backend counts: each request to a paid source takes one off before it goes out, also when it fails. So the status becomes `asks` again, with `cost` for just that, when a new video, making one again, or a single picture from a paid source needs more |
@@ -555,7 +556,29 @@ interface CreateChoices {
 
 Error codes of a video: `story_too_alike`, `story_unusable`, `story_unsuitable` (after three attempts), the `ai_` codes of a job, `voice_model_missing`, `model_download_failed`, `voice_failed`, `create_failed` (drawing or joining went wrong), `picture_failed`, `picture_missing`, `stock_no_key` (a stock site without its key), `ffmpeg_failed`, `disk_full`, `internal`.
 
-`settings.create` = `{ voices: { en: string | null; nl: string | null }, speed: number, own_voice: boolean, pictures: string[], image_service: 'openai' | 'gemini' | null, sound: 'none' | 'soft' }`: what a new creation uses when the user chooses nothing else. A voice that is null is the first one of that language.
+### Voices
+
+| Route | Purpose |
+|---|---|
+| `GET /create/voices?language=&limit=&tone=&gender=&age=&search=` | `{ voices: Voice[]; total: number; sources: { id: 'system' \| 'elevenlabs' \| 'gemini'; ready; error_code; needs_key; costs; count; plan: 'free' \| 'paid' \| '' }[] }`. `limit` 1 to 100. The favourites first, then a varied choice that fits `tone`, those of the system last. `plan: 'free'` at ElevenLabs: not for videos that earn money |
+| `POST /create/voices/sample` `{voice_id, language, accepted}` → `{sample_url}` | Makes a sample that costs money, once. Without `accepted`: `409 costs_money` |
+| `POST /create/{id}/videos/{video}/speak` `{voice: {id, speed}, all?}` → `Creation` | The same story in another voice; `all`: every video that has a story. The status can become `asks` |
+| `POST /create/{id}/videos/{video}/speak/undo` → `Creation` | Back to the voice before. Costs nothing |
+| `POST /create/{id}/videos/{video}/sample` `{voice_id}` → sound | The first sentence of this story, only for a free voice; else `409 costs_money` |
+| `GET /create?job_id=` | The creation that made a project, or an empty list |
+
+```ts
+interface Voice { id: string; source: 'system' | 'elevenlabs' | 'gemini'; name: string; description: string
+  language: 'en' | 'nl'; gender: 'f' | 'm' | ''; age: '' | 'young' | 'middle' | 'old'; accent: string; styles: string[]
+  paid: boolean; price_per_1000: number | null        // US dollars for 1000 characters, about
+  sample_url: string | null; sample_cost: number | null }   // null and a price: not made yet, and it costs this
+// A video has: voice: { id; name; source } | null (null: a recording of the user) and can_undo_voice: boolean
+// cost.items[] has: unit: 'pictures' | 'characters'. For speech, source is that of the voice
+```
+
+Codes: `voice_no_key`, `voice_key_invalid`, `voice_limit`, `voice_not_in_plan`, `voice_refused`, `voice_offline`, `voice_missing`, `voice_none`, `voice_failed`, `costs_money`, `video_busy`. The key of ElevenLabs is `elevenlabs_api_key` in the settings; Gemini uses the key for the AI.
+
+`settings.create` = `{ voices: { en: string | null; nl: string | null }, speed: number, voice_count: number, favourite_voices: string[], own_voice: boolean, pictures: string[], image_service: 'openai' | 'gemini' | null, sound: 'none' | 'soft' }`: what a new creation uses when the user chooses nothing else. A voice that is null is the first one of that language.
 
 The length: `seconds` is that of the finished video. It is measured on the voice. More than 15% off is put right by speaking a little faster or slower, and otherwise by writing the story again.
 

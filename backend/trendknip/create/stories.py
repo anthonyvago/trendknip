@@ -18,13 +18,14 @@ from ..db.models import new_id
 from ..pipeline.captions import clean_text
 from ..pipeline.texts import clean_hashtags, whole_phrase
 from ..providers.base import LANGUAGES, BadAnswer, LLMProvider, load_prompt, without_tags
-from . import plots, shows, steps
+from . import ads, facts, plots, shows, steps
 from .model import DRAWN, MAX_SCENE_TEXT, MAX_SCENES, Creation, Plan, Scene, Story
 from .understand import language_of
 from .unsuitable import claims_truth, is_unsuitable
 
 PROMPT_VERSION = "story_v1"
 STEPS_PROMPT_VERSION = "story_steps_v1"
+AD_PROMPT_VERSION = "ad_v1"
 
 ATTEMPTS = 3
 #: How long one picture stays when no look says it, in seconds.
@@ -116,6 +117,9 @@ class Order:
     cast: plots.Cast = plots.Cast("Mila", "Finn")
     #: The plot is what the prompt asks for, so the app can tell it as it is.
     is_told: bool = False
+    seed: str = ""
+    #: Plots and shapes of earlier videos.
+    used: Sequence[str] = ()
 
     @property
     def words(self) -> int:
@@ -129,8 +133,13 @@ class Order:
         return plots.parts_for(self.scenes)
 
     @property
+    def is_ad(self) -> bool:
+        """Or an invitation or announcement: about something of the user."""
+        return self.plan.kind != "story" and self.plan.facts is not None
+
+    @property
     def is_game(self) -> bool:
-        return plots.kind_of(self.plan, self.prompt) == "game"
+        return not self.is_ad and plots.kind_of(self.plan, self.prompt) == "game"
 
     @property
     def scenes(self) -> int:
@@ -155,9 +164,10 @@ def order_for(
     names = [character.name for character in options.characters if character.name]
     seed = new_id()
     tone = (options.look.tone if options.look else None) or plan.tone
-    plot = plots.named(before.plot, plan.language) if before else None
+    is_ad = plan.kind != "story"
+    plot = plots.named(before.plot, plan.language) if before and not is_ad else None
     words = round(plan.seconds * WORDS_PER_S * stretch)
-    if plot is None:
+    if plot is None and not is_ad:
         taken = [*used, *(story.plot for story in others)]
         plot = plots.pick(plan, creation.prompt, seed, tone=tone, used=taken, words=words)
     kept = [before.hero] if before and before.hero and not names else []
@@ -176,8 +186,26 @@ def order_for(
         cast=plots.cast_for(
             seed, kept or names, {_name(story.hero) for story in others}, plan.language
         ),
-        is_told=not wish and plot in plots.tellable(plan, creation.prompt),
+        is_told=not wish
+        and (
+            count_told(plan, creation.prompt) > 0
+            if is_ad
+            else plot in plots.tellable(plan, creation.prompt)
+        ),
+        seed=seed,
+        used=[*used, *(story.plot for story in others)],
     )
+
+
+def count_told(plan: Plan, prompt: str) -> int:
+    """How many different texts the app has for this without an AI."""
+    if plan.kind == "story" or plan.facts is None:
+        return len(plots.tellable(plan, prompt))
+    if facts.missing(plan.kind, plan.facts):
+        return 0
+    if language_of(prompt) not in (plan.language, None):
+        return 0  # the facts are in the words of the user, in another language
+    return len(ads.SHAPES) if plan.kind == "ad" else 1
 
 
 def kind_for(seed: str, position: int) -> str:
@@ -209,6 +237,8 @@ def is_small(provider: str, model: str) -> bool:
 
 def tell(order: Order) -> Story:
     """The plot as it was written, with other names and details each time."""
+    if order.is_ad:
+        return _tell_ad(order)
     plot = order.plot
     assert plot
     english = plots.named(plot.id)
@@ -232,6 +262,44 @@ def tell(order: Order) -> Story:
     )
 
 
+def _tell_ad(order: Order) -> Story:
+    given = order.plan.facts
+    assert given
+    made = ads.write(
+        order.plan.kind,
+        given,
+        order.prompt,
+        order.plan.language,
+        words=order.words,
+        seed=order.seed,
+        used=order.used,
+    )
+    texts = [line.text for line in made.lines]
+    about = next((text for text in texts[1:] if given.name in text), texts[-1])
+    return Story(
+        title=made.title,
+        description=" ".join(dict.fromkeys([about, texts[-1]])),
+        hashtags=clean_hashtags([re.sub(r"\W", "", given.name)]),
+        ending=texts[-1],
+        plot=made.shape,
+        scenes=[
+            Scene(text=line.text, wish=_seen(line.shows), shows=line.shows) for line in made.lines
+        ],
+    )
+
+
+def _seen(shown: shows.Shows) -> str:
+    """In words, for stock videos and AI pictures."""
+    who = {"one": "a person", "two": "two people", "group": "happy people", "nobody": ""}
+    action = shown.action.replace("_", " ")
+    things = [
+        f"with a {'dull grey' if thing.colour == 'grey' else 'bright'} {thing.kind}"
+        for thing in shown.things
+        if thing.kind not in ("sign", "creature")
+    ]
+    return " ".join([who[shown.who], action, *things, f"in a {shown.place}"]).strip()
+
+
 async def write(provider: LLMProvider | None, order: Order) -> Story:
     """Tell a plot, or ask for one story, at most three times.
 
@@ -241,13 +309,16 @@ async def write(provider: LLMProvider | None, order: Order) -> Story:
         if not order.is_told:
             raise Refused("writer_missing", "there is no AI to write this")
         return tell(order)
-    by_steps = provider.name == "ollama"
-    system = load_prompt(STEPS_PROMPT_VERSION if by_steps else PROMPT_VERSION)
+    by_steps = provider.name == "ollama" and not order.is_ad
+    version = STEPS_PROMPT_VERSION if by_steps else PROMPT_VERSION
+    system = load_prompt(AD_PROMPT_VERSION if order.is_ad else version)
     question = question_for(order, by_steps=by_steps)
     schema = steps.schema_for(order.parts, order.words) if by_steps else SCHEMA
 
     def understood(answer: Any) -> Story:
-        return read(steps.as_answer(answer, order.cast) if by_steps else answer)
+        return read(
+            steps.as_answer(answer, order.cast) if by_steps else answer, keeps_end=order.is_ad
+        )
 
     refused: Refused | None = None
     usable: Story | None = None
@@ -258,13 +329,15 @@ async def write(provider: LLMProvider | None, order: Order) -> Story:
         story = await provider.ask(system, again, schema, understood)
         if by_steps and order.plot:
             story.plot = order.plot.id
-        story.to_check = plots.kind_of(order.plan, order.prompt) in plots.TRUE
+        if order.is_ad:
+            story.hero = ""
+        story.to_check = not order.is_ad and plots.kind_of(order.plan, order.prompt) in plots.TRUE
         try:
             check(story, order)
         except Refused as reason:
             refused = reason
             continue
-        if by_steps and (fault := _fault(story, order)):
+        if (by_steps or order.is_ad) and (fault := _fault(story, order)):
             refused, usable = Refused("story_unusable", fault), story
             continue
         break
@@ -283,6 +356,8 @@ async def write(provider: LLMProvider | None, order: Order) -> Story:
 
 def _fault(story: Story, order: Order) -> str | None:
     texts = [scene.text for scene in story.scenes]
+    if order.is_ad and order.plan.facts:
+        return ads.faults(texts, order.plan.facts, order.prompt)
     language = order.plan.language
     if any(language_of(text) not in (language, None) for text in (story.title, story.description)):
         return f"the title and the description have to be in {LANGUAGES[language]} too"
@@ -310,7 +385,14 @@ def question_for(order: Order, *, by_steps: bool = False) -> str:
     parts = [f"<request>\n{without_tags(order.prompt)}\n</request>"]
     if order.plan.count > 1:
         parts.append("Write only one of the videos.")
-    if by_steps:
+    if order.is_ad and order.plan.facts:
+        given = order.plan.facts.model_dump(exclude={"skill", "result"})
+        listed = "\n".join(
+            f"- {name}: {without_tags(fact)}" for name, fact in given.items() if fact
+        )
+        parts.append(f"It is an {order.plan.kind}. The facts:\n{listed}")
+        parts.append(f"Write {order.scenes} scenes, together about {order.words} words.")
+    elif by_steps:
         parts.append(
             steps.question_for(
                 order.parts,
@@ -381,8 +463,9 @@ _LOOSE_END = re.compile(r"([.!?…](?:[\"”](?=[\s.,;:])|(?=[\s,;:])))[\s.,;:\"
 _ENDS = ".!?…\"'”’"
 
 
-def read(answer: Any) -> Story:
-    """Make a story of the answer, and repair what can be repaired."""
+def read(answer: Any, *, keeps_end: bool = False) -> Story:
+    """Make a story of the answer, and repair what can be repaired. An ad ends with what the
+    viewer has to do, which is no good end for a story."""
     given = answer.get("scenes") if isinstance(answer, dict) else None
     if not isinstance(given, list):
         raise BadAnswer('there is no list "scenes" in it')
@@ -392,7 +475,7 @@ def read(answer: Any) -> Story:
         if text:
             wish, seen = _line(item.get("picture"), 300), shows.read(item.get("shows"))
             scenes += [Scene(text=part, wish=wish, shows=seen) for part in _parts(text)]
-    while len(scenes) > MIN_SCENES and _AFTER_THE_END.search(scenes[-1].text):
+    while not keeps_end and len(scenes) > MIN_SCENES and _AFTER_THE_END.search(scenes[-1].text):
         scenes.pop()
     if not scenes:
         raise BadAnswer("no scene has a text")
@@ -517,7 +600,7 @@ def check(story: Story, order: Order) -> None:
         raise Refused("story_unusable", f"it is not in {language}")
     if not story.title:
         raise Refused("story_unusable", "it has no title")
-    for other in order.others:
+    for other in () if order.is_ad else order.others:
         if reason := alike(story, other, names=order.names):
             raise Refused("story_too_alike", f"another video already has {reason}")
 

@@ -25,6 +25,8 @@ export interface Understood extends Plan {
   stories: number
   /** How long one of those can last at most. Null when an AI writes the stories. */
   longest_s: number | null
+  /** What an ad or invitation still needs from the user. */
+  missing: ('name' | 'what' | 'when')[]
 }
 
 export interface CreationOptions {
