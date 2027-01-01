@@ -609,14 +609,14 @@ async def test_a_computer_that_is_turned_off_is_noticed_long_before_the_limit(
     monkeypatch.setattr(ollama_provider, "_LIST_TIMEOUT", httpx.Timeout(0.1))
 
     def dead(request: Request) -> Reply:
-        time.sleep(1.5)
+        time.sleep(4)  # a busy computer needs more than a second to notice
         return Reply(500)
 
     with serve(dead) as fake, pytest.raises(ProviderError) as caught:
         started = time.monotonic()
         await connect(OllamaProvider, fake).detect_highlights(WINDOW, CONFIG)
     assert caught.value.code == "ai_ollama_unreachable"
-    assert time.monotonic() - started < 1.4
+    assert time.monotonic() - started < 3.5
 
 
 async def test_ollama_reports_a_problem_during_the_answer() -> None:

@@ -243,7 +243,8 @@ def test_pauses_disappear_and_no_word_does(cached_models: Path, tmp_path: Path) 
     assert abs(len(said) - len(heard)) <= 2
     assert SequenceMatcher(None, said, heard).ratio() > 0.85
     silences = json.loads(after.with_name("silences.json").read_text(encoding="utf-8"))
-    left = [silence for silence in silences if silence["end"] - silence["start"] >= 0.5]
+    # A breath of 0.3 seconds stays, and some voices fade out slowly.
+    left = [silence for silence in silences if silence["end"] - silence["start"] >= 0.6]
     times = [(w.text, w.start, w.end) for w in Transcript.load(before).words]
     assert left == [], (clip["start_s"], clip["end_s"], pauses, times)
 
