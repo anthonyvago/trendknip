@@ -311,6 +311,8 @@ class Maker:
         except Exception as exc:
             code = _code_of(exc)
             log.warning("Video %s failed (%s, %s).", video.id, code, type(exc).__name__)
+            if isinstance(exc, ffmpeg.FFmpegError):
+                log.warning("It said: %s", exc.stderr.strip()[-600:])
             if code == "internal":
                 log.debug("Where it went wrong", exc_info=True)
         creation_store.update_video(video.id, status="failed", error_code=code)
@@ -846,7 +848,7 @@ def _code_of(exc: Exception) -> str:
     if isinstance(exc, stories.Refused | PictureError | JobError | VoiceError):
         return exc.code
     if isinstance(exc, ffmpeg.FFmpegError):
-        return "disk_full" if exc.disk_full else "ffmpeg_failed"
+        return "disk_full" if exc.disk_full else "create_failed"
     if isinstance(exc, OSError | sqlite3.Error) and is_disk_full(exc):
         return "disk_full"
     return "internal"

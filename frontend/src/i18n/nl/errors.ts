@@ -88,6 +88,8 @@ const errors = {
   'error.batch_disk_full.space':
     'Niet genoeg ruimte voor al deze clips. Nodig: {needed}. Vrij: {free}. Maak ruimte vrij, of exporteer ze een voor een.',
   'error.disk_full.storage': 'Opslag bekijken',
+  'error.create_failed':
+    'De app kon deze video niet in elkaar zetten. Je verhaal is bewaard. Probeer het opnieuw. Blijft het misgaan, maak dan een foutrapport.',
   'error.export_failed':
     'Deze clip kon niet worden geëxporteerd. Je video en je aanpassingen zijn veilig. Probeer het opnieuw. Blijft het misgaan, maak dan een foutrapport.',
   'error.ffmpeg_failed':
