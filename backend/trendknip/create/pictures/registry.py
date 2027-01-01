@@ -14,8 +14,8 @@ def sources() -> dict[str, PictureSource]:
     every: tuple[PictureSource, ...] = (
         Drawn(),
         OwnFootage(),
-        Pexels(),
         Pixabay(),
+        Pexels(),
         AiImage(),
         AiVideo(),
     )
