@@ -273,7 +273,7 @@ const errors = {
   'error.ai_image_no_key': 'Hiervoor is een sleutel van OpenAI of Google nodig, waarbij je per plaatje betaalt.',
   'error.ai_video_no_key': 'Hiervoor is een sleutel voor Google Gemini nodig, waarbij je per seconde video betaalt.',
   'error.pictures_missing':
-    'Er is nog geen bron met echt beeld. Koppel Pexels of Pixabay bij Instellingen, Video’s uit een opdracht, en probeer het opnieuw. Of vraag om een getekende video.',
+    'Er is nog geen bron met echt beeld. Koppel Pixabay, dat gratis is, bij Instellingen, Video’s uit een opdracht, en probeer het opnieuw. Of vraag om een getekende video.',
   'error.picture_none': 'Hiervoor is geen echt beeld gevonden. Beschrijf in een paar Engelse woorden wat er te zien moet zijn.',
   'error.ai_image_unverified': 'OpenAI wil je account controleren voordat het plaatjes maakt. Dat doe je op hun website.',
   'error.picture_refused': 'De dienst wil dit plaatje niet maken. Pas de beschrijving aan.',

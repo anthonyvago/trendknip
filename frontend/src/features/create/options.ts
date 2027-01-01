@@ -35,7 +35,7 @@ export function defaultOptions(
 }
 
 /** Websites with real videos. Free, so a key is enough to use them. */
-const STOCK = ['pexels', 'pixabay']
+const STOCK = ['pixabay', 'pexels']
 /** Nothing of these is drawn. */
 const ONLY_REAL = [...STOCK, 'ai_video']
 

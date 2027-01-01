@@ -263,7 +263,7 @@ const errors: Record<keyof typeof nl, string> = {
   'error.ai_image_no_key': 'This needs a key of OpenAI or Google, for which you pay per picture.',
   'error.ai_video_no_key': 'This needs a key for Google Gemini, for which you pay per second of video.',
   'error.pictures_missing':
-    'There is no source of real pictures yet. Connect Pexels or Pixabay at Settings, Videos from a prompt, and try again. Or ask for a drawn video.',
+    'There is no source of real pictures yet. Connect Pixabay, which is free, at Settings, Videos from a prompt, and try again. Or ask for a drawn video.',
   'error.picture_none': 'No real picture was found for this. Describe in a few English words what should be seen.',
   'error.ai_image_unverified': 'OpenAI wants to verify your account before it makes pictures. You do that on its website.',
   'error.picture_refused': 'The service does not want to make this picture. Change the description.',

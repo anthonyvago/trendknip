@@ -52,9 +52,9 @@ const create: Record<keyof typeof nl, string> = {
   'create.style.drawn': 'Drawn',
   'create.real.title': 'Where can the app get real pictures?',
   'create.real.text':
-    'This video is about real people and things, so the app does not draw it. Connect one source, once. Pexels is free and works for most videos.',
-  'create.real.step1': 'Click “Get a key” at Pexels or Pixabay, and make a free account there.',
-  'create.real.step2': 'Copy the key that the website shows.',
+    'This video is about real people and things, so the app does not draw it. Connect one source, once. Pixabay is free and works for most videos.',
+  'create.real.step1': 'Click “Get a key” at Pixabay, and make a free account there.',
+  'create.real.step2': 'Copy the key: on that page, behind “key”, once you are signed in.',
   'create.real.step3': 'Paste it here and click Save. Then you can make the video.',
   'create.real.drawn': 'Make it drawn anyway',
   'create.real.intro':
@@ -67,7 +67,8 @@ const create: Record<keyof typeof nl, string> = {
   'create.source.own.help':
     'For a game, your own recordings work best. The app does not use pictures or logos of its maker.',
   'create.source.pexels': 'Pexels',
-  'create.source.pexels.help': 'Free videos by others.',
+  'create.source.pexels.help':
+    'Free videos by others. Since late 2026 Pexels gives out no new keys; a key you already have still works.',
   'create.source.pixabay': 'Pixabay',
   'create.source.pixabay.help': 'Free videos by others.',
   'create.source.ai_image': 'AI pictures',

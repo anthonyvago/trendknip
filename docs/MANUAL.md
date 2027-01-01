@@ -251,7 +251,7 @@ You see the story, the voice, the pictures, and the video appear. You can do som
 - Read the story before you post it. Under **Good to know before you post** you see what YouTube asks about videos like this.
 - With **Other voice** you give a finished video another voice, also in the editor under **Story voice**. You can listen first, and **Swap with the previous voice** costs nothing. **Voices to choose from** sets how many you see, up to 100.
 - The voices of your computer sound flat. For voices that sound human, connect ElevenLabs or Google: the app shows the steps and the costs where you choose a voice.
-- **Style** says whether a video is realistic or drawn. The app reads it from your prompt, and you change it with one click. Real pictures need a source once: a free key of Pexels or Pixabay is enough.
+- **Style** says whether a video is realistic or drawn. The app reads it from your prompt, and you change it with one click. Real pictures need a source once: a free key of Pixabay is enough. Pexels has given out no new keys since late 2026; one that you already have still works.
 - Under **Settings** → **Videos from a prompt** you choose the voice and where pictures come from.
 
 ## Consent of people in the video

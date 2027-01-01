@@ -929,7 +929,7 @@ def missing_cost(creation: Creation) -> Cost | None:
 
 
 #: Websites with real videos. Free, so they are used without asking when there is a key.
-STOCK = ("pexels", "pixabay")
+STOCK = ("pixabay", "pexels")
 
 
 def is_real(creation: Creation) -> bool:

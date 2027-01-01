@@ -50,9 +50,9 @@ const create = {
   'create.style.drawn': 'Getekend',
   'create.real.title': 'Waar haalt de app echt beeld vandaan?',
   'create.real.text':
-    'Deze video gaat over echte mensen en dingen, dus de app tekent hem niet. Koppel één keer een bron. Pexels is gratis en werkt voor de meeste video’s.',
-  'create.real.step1': 'Klik op ‘Haal een sleutel’ bij Pexels of Pixabay, en maak daar een gratis account.',
-  'create.real.step2': 'Kopieer de sleutel die de website laat zien.',
+    'Deze video gaat over echte mensen en dingen, dus de app tekent hem niet. Koppel één keer een bron. Pixabay is gratis en werkt voor de meeste video’s.',
+  'create.real.step1': 'Klik op ‘Haal een sleutel’ bij Pixabay, en maak daar een gratis account.',
+  'create.real.step2': 'Kopieer de sleutel: op die pagina, achter ‘key’, als je bent ingelogd.',
   'create.real.step3': 'Plak hem hier en klik op Bewaren. Daarna kun je de video maken.',
   'create.real.drawn': 'Toch getekend maken',
   'create.real.intro':
@@ -66,7 +66,8 @@ const create = {
   'create.source.own.help':
     'Voor een game werken je eigen opnames het best. Beeld en logo’s van de maker gebruikt de app niet.',
   'create.source.pexels': 'Pexels',
-  'create.source.pexels.help': 'Gratis video’s van anderen.',
+  'create.source.pexels.help':
+    'Gratis video’s van anderen. Sinds eind 2026 geeft Pexels geen nieuwe sleutels; een sleutel die je al hebt, werkt nog.',
   'create.source.pixabay': 'Pixabay',
   'create.source.pixabay.help': 'Gratis video’s van anderen.',
   'create.source.ai_image': 'Plaatjes van een AI',

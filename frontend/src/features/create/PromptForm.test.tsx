@@ -116,7 +116,7 @@ describe('the style of a prompt', () => {
     const sources = ['drawn', 'own', 'pexels', 'pixabay', 'ai_video'].map((id) => source(id))
     expect(picturesFor('drawn', ['own', 'pexels', 'ai_video', 'drawn'], sources)).toEqual(['own', 'drawn'])
     expect(picturesFor('realistic', ['ai_video', 'drawn'], sources)).toEqual(['ai_video'])
-    expect(picturesFor('realistic', ['drawn'], sources)).toEqual(['pexels', 'pixabay'])
+    expect(picturesFor('realistic', ['drawn'], sources)).toEqual(['pixabay', 'pexels'])
     expect(picturesFor('', ['pexels', 'drawn'], sources)).toEqual(['pexels', 'drawn'])
   })
 })
