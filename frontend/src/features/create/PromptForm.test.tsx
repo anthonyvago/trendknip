@@ -20,7 +20,7 @@ const source = (id: string, ready = true): CreateChoices['pictures'][number] => 
 /** The settings are those of a new user, so they say `pictures: ["drawn"]`. */
 function show(prompt: string, style: Plan['style'], pexels: boolean) {
   const sent: { plan: Partial<Plan>; options: { pictures: string[] } }[] = []
-  const pictures = [source('drawn'), source('own', false), source('pexels', pexels)]
+  const pictures = [source('drawn'), source('own', false), source('pexels', pexels), source('ai_image', false), source('ai_video', false)]
   const plan = { ...makeCreation().plan, subject: prompt, style, language: 'en' }
   vi.stubGlobal(
     'fetch',

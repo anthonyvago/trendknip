@@ -263,3 +263,22 @@ test('waits for the voice of the user when they record it themselves', async ({ 
   await dialog.getByRole('button', { name: 'Geluidsbestand kiezen' }).click()
   await expect.poll(() => sent('POST /create/creation-1/videos/video-1/voice')).toEqual([{ path: '/a/stem.wav' }])
 })
+
+test('real pictures need a source once, and nothing is drawn in silence', async ({ page }) => {
+  fake.plan = { ...fake.plan, subject: 'Social Media Kit', style: 'realistic' }
+  for (const source of fake.choices.pictures) source.ready = source.id === 'drawn'
+  await page.goto('/#/create')
+  await field(page).fill('Een reclame voor mijn bedrijf "Social Media Kit"')
+  const ways = page.getByRole('region', { name: 'Waar haalt de app echt beeld vandaan?' })
+  await expect(ways).toContainText('Plak hem hier')
+  await expect(ways.getByLabel('Sleutel voor Pexels')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Video maken', exact: true })).toBeDisabled()
+
+  await ways.getByRole('button', { name: 'Toch getekend maken' }).click()
+  await expect(ways).toBeHidden()
+  await expect(understood(page).getByLabel('Stijl')).toHaveValue('drawn')
+  await page.getByRole('button', { name: 'Video maken', exact: true }).click()
+  await expect.poll(() => sent('POST /create')).toMatchObject([
+    { plan: { style: 'drawn' }, options: { pictures: ['drawn'] } },
+  ])
+})

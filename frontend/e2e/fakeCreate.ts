@@ -180,6 +180,7 @@ export const choices: CreateChoices = {
     { id: 'own', ready: true, error_code: null, needs_key: false, costs: false, online: false, synthetic: false },
     { id: 'pexels', ready: false, error_code: 'key_missing', needs_key: true, costs: false, online: true, synthetic: false },
     { id: 'ai_image', ready: true, error_code: null, needs_key: true, costs: true, online: true, synthetic: true },
+    { id: 'ai_video', ready: false, error_code: 'ai_video_no_key', needs_key: true, costs: true, online: true, synthetic: true },
   ],
 }
 
@@ -298,7 +299,7 @@ export async function fakeCreate(page: Page): Promise<FakeCreate> {
       const language = query.get('language') as 'en' | 'nl'
       return reply(route, voiceList(language, Number(query.get('limit')), fake.humanVoices))
     }
-    if (path === '/create/voices/made') return reply(route, [])
+    if (path === '/create/voices/made' || path === '/create/footage') return reply(route, [])
     if (path === '/create/voices/design/start') {
       return reply(route, voiceDesign(fake.humanVoices))
     }

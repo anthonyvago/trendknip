@@ -30,7 +30,12 @@ export function PictureSources({
   const errorText = useErrorText()
   const name = useSourceName()
   const choices = useCreateChoices()
-  const known = (choices.data?.pictures ?? []).filter(({ id }) => !real || id !== DRAWN)
+  const all = choices.data?.pictures ?? []
+  const isStock = (id: string) => id === 'pexels' || id === 'pixabay'
+  // Free videos of real people are what most people need then, so they go first.
+  const known = real
+    ? [...all.filter(({ id }) => isStock(id)), ...all.filter(({ id }) => !isStock(id) && id !== DRAWN)]
+    : all
   // What is chosen in its order, then the rest. Drawn is the last resort, so it stays last.
   const order = [
     ...value.filter((id) => id !== DRAWN && known.some((source) => source.id === id)),

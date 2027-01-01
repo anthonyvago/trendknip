@@ -1,11 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query'
 
-import { useSettings, type Settings } from '../../api/settings'
+import { useSettings, useUpdateSettings, type Settings } from '../../api/settings'
 import { Field, Select } from '../../components/ui'
 import { useI18n } from '../../i18n'
 import { LinkButton } from '../settings/fields'
 import { LINKS } from '../settings/links'
-import { useSave } from '../settings/save'
 import { SecretField } from '../settings/SecretField'
 import type { PictureSettingsProps } from './pictureSettings'
 
@@ -20,7 +19,7 @@ type Service = Settings['create']['image_service']
 export function AiImageKeys({ onReady }: PictureSettingsProps) {
   const { t } = useI18n()
   const queries = useQueryClient()
-  const { save } = useSave()
+  const { mutate } = useUpdateSettings()
   const settings = useSettings().data
   const present = SERVICES.filter(({ id }) => settings?.keys_present[id])
   return (
@@ -50,7 +49,7 @@ export function AiImageKeys({ onReady }: PictureSettingsProps) {
               {...props}
               value={settings?.create.image_service ?? ''}
               onChange={(event) =>
-                save({ create: { image_service: (event.target.value || null) as Service } })
+                mutate({ create: { image_service: (event.target.value || null) as Service } })
               }
             >
               <option value="">{t('ai_image.service.auto')}</option>

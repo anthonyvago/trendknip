@@ -25,10 +25,10 @@ export function NoPictures({
         <li>{t('create.real.step2')}</li>
         <li>{t('create.real.step3')}</li>
       </ol>
-      <PictureSources real withSettings value={value} onChange={onChange} />
       <div>
         <Button onClick={onDrawn}>{t('create.real.drawn')}</Button>
       </div>
+      <PictureSources real withSettings value={value} onChange={onChange} />
     </section>
   )
 }
