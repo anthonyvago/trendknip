@@ -34,9 +34,13 @@ test('one sentence and one click make one video, which fills while it is made', 
   await expect(understood(page).getByLabel('Lengte')).toHaveValue('20')
   await page.keyboard.press('Control+Enter')
 
-  // Nothing the user did not say or change goes along.
-  await expect.poll(() => sent('POST /create')).toEqual([
-    { prompt: 'Een Roblox-video, ongeveer 20 seconden, verzin zelf iets', plan: {} },
+  // The plan has nothing that the user did not say. The voice is the one on the screen.
+  await expect.poll(() => sent('POST /create')).toMatchObject([
+    {
+      prompt: 'Een Roblox-video, ongeveer 20 seconden, verzin zelf iets',
+      plan: {},
+      options: { voice: { kind: 'computer', name: 'Fien' } },
+    },
   ])
   await expect(field(page)).toHaveValue('')
   const video = page.getByRole('article')
