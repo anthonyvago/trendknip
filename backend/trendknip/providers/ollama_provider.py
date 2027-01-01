@@ -109,6 +109,8 @@ class OllamaProvider(LLMProvider):
                 {"role": "user", "content": user, **pictures},
             ],
             "stream": True,
+            # A model that thinks first, such as Gemma 4, uses up the room for its answer.
+            "think": False,
             "format": schema or _SCHEMA,
             "options": {
                 "num_ctx": _context_size(system + user, images=len(images)),

@@ -349,6 +349,8 @@ async def test_ollama_gets_a_context_that_fits() -> None:
     with serve(lambda _: Reply(body=ollama_answer())) as fake:
         await connect(OllamaProvider, fake).detect_highlights(window, CONFIG)
     assert fake.requests[0].body["options"]["num_ctx"] > 8 * 1000
+    # Thinking first would use up the room for the answer.
+    assert fake.requests[0].body["think"] is False
 
 
 # --------------------------------------------------------------------------

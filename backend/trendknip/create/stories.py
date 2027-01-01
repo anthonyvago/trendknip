@@ -17,7 +17,14 @@ from typing import Any
 from ..db.models import new_id
 from ..pipeline.captions import clean_text
 from ..pipeline.texts import clean_hashtags, whole_phrase
-from ..providers.base import LANGUAGES, BadAnswer, LLMProvider, load_prompt, without_tags
+from ..providers.base import (
+    LANGUAGES,
+    BadAnswer,
+    LLMProvider,
+    ProviderError,
+    load_prompt,
+    without_tags,
+)
 from . import ads, facts, plots, shows, steps
 from .model import DRAWN, MAX_SCENE_TEXT, MAX_SCENES, Creation, Plan, Scene, Story
 from .understand import language_of
@@ -350,7 +357,13 @@ async def write(provider: LLMProvider | None, order: Order) -> Story:
         again = question
         if refused:
             again += f"\n\nYour last story could not be used: {refused}. Write a new one."
-        story = await provider.ask(system, again, schema, understood)
+        try:
+            story = await provider.ask(system, again, schema, understood)
+        except ProviderError as exc:
+            # The app has a text of its own, which is better than no video.
+            if exc.code == "ai_bad_answer" and order.is_told:
+                return tell(order)
+            raise
         if by_steps and order.plot:
             story.plot = order.plot.id
         if order.is_ad:

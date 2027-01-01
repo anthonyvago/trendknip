@@ -10,7 +10,7 @@ import pytest
 from trendknip.create import ads, facts, stories
 from trendknip.create.model import Creation, Video
 from trendknip.create.understand import understand
-from trendknip.providers.base import ModelChoice
+from trendknip.providers.base import BadAnswer, ModelChoice
 from trendknip.providers.ollama_provider import OllamaProvider
 
 #: Prompt, name, and words that have to be in the text.
@@ -193,4 +193,26 @@ async def test_a_large_model_is_held_to_the_facts(change: dict[int, str], reason
 async def test_after_three_times_the_app_writes_it() -> None:
     bad = ["People often take bad photos.", "That is hard.", "It is for anyone.", *GOOD[3:5]]
     story = await stories.write(Large(bad, bad, bad), order(PROMPTS[0][0]))
+    assert story.plot in ads.SHAPES
+
+
+@pytest.mark.parametrize(
+    ("prompt", "kind"),
+    [
+        (PROMPTS[0][0].replace("create an ad about ", ""), "ad"),
+        ('mijn nieuwe bedrijf genaamd "Loods 12", dat oude meubels opknapt', "ad"),
+        ("a story about my company called Loods 12", "story"),
+        ("how my company grew in one year", "story"),
+    ],
+)
+def test_something_of_the_user_with_a_name_is_an_ad(prompt: str, kind: str) -> None:
+    assert understand(prompt).kind == kind
+
+
+async def test_a_model_without_a_usable_answer_gets_the_text_of_the_app() -> None:
+    class Broken(Large):
+        async def _complete(self, *_: Any, **__: Any) -> str:
+            raise BadAnswer("it stopped early (length)")
+
+    story = await stories.write(Broken(), order(PROMPTS[0][0]))
     assert story.plot in ads.SHAPES

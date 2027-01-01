@@ -50,6 +50,15 @@ _KINDS: tuple[tuple[Kind, str], ...] = (
 #: "A story about an ad" is a story.
 _STORY = re.compile(r"\b(?:story|stories|verhaal|verhalen|verhaaltje)\b", re.IGNORECASE)
 
+#: Somebody who names something of their own wants it to be seen: "my new company called X".
+_OWN = re.compile(
+    r"\b(?:my|our|mijn|ons|onze)\s+(?:[\w-]+\s+){0,3}?"
+    r"(?:company|business|shop|store|startup|brand|app|service|course|agency|studio|salon|"
+    r"restaurant|website|webshop|bedrijf|zaak|winkel|merk|dienst|cursus|bureau|praktijk)\b"
+    r"[^.!?]{0,40}?\b(?:called|named|genaamd|heet|(?:met de naam))\b",
+    re.IGNORECASE,
+)
+
 
 def kind_of(prompt: str) -> Kind:
     for kind, words in _KINDS:
@@ -57,6 +66,8 @@ def kind_of(prompt: str) -> Kind:
         story = _STORY.search(prompt)
         if found and not (story and story.start() < found.start()):
             return kind
+    if _OWN.search(prompt) and not _STORY.search(prompt):
+        return "ad"
     return "story"
 
 
