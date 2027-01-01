@@ -15,7 +15,7 @@ import httpx
 import pytest
 from fake_http import FakeService, Reply, Request, serve
 
-from trendknip.config import DEFAULT_ADDRESSES, FREE_GEMINI_MODELS, ClipSettings, Settings
+from trendknip.config import DEFAULT_ADDRESSES, ClipSettings, Settings
 from trendknip.providers import (
     DetectionConfig,
     LLMProvider,
@@ -34,7 +34,6 @@ from trendknip.providers.base import (
     parse_answer,
     render_window_prompt,
 )
-from trendknip.providers.gemini_provider import GeminiProvider
 from trendknip.providers.ollama_provider import OllamaProvider
 
 #: Words 10 to 200. Every one is different, so a quote has one place.
@@ -64,10 +63,10 @@ VALID = json.dumps({"clips": [clip()]})
 class ScriptedProvider(LLMProvider):
     """Returns queued answers, for testing the shared loop."""
 
-    name = "gemini"
+    name = "ollama"
 
     def __init__(self, *answers: str | Exception) -> None:
-        super().__init__("a-model", api_key="k")
+        super().__init__("a-model")
         self.answers = list(answers)
         self.prompts: list[str] = []
 
@@ -247,25 +246,16 @@ class TestDetectionLoop:
         assert caught.value.code == "ai_bad_answer"
 
     async def test_no_retry_for_other_errors(self) -> None:
-        provider = ScriptedProvider(ProviderError("ai_bad_key", "no"))
+        provider = ScriptedProvider(ProviderError("ai_model_missing", "no"))
         with pytest.raises(ProviderError):
             await provider.detect_highlights(WINDOW, CONFIG)
         assert len(provider.prompts) == 1
 
 
-@pytest.mark.parametrize("name", ["gemini", "ollama"])
-def test_nothing_is_chosen_silently(name: str, fake_keyring) -> None:
-    fake_keyring.set_password("TrendKnip", name, "k")
+def test_nothing_is_chosen_silently() -> None:
     with pytest.raises(ProviderError) as caught:
-        build_provider(name, Settings()).check_ready()
+        build_provider("ollama", Settings()).check_ready()
     assert caught.value.code == "ai_model_missing"
-
-
-@pytest.mark.parametrize("name", ["gemini"])
-async def test_without_a_key_nothing_is_sent(name: str, no_keyring) -> None:
-    with pytest.raises(ProviderError) as caught:
-        await build_provider(name, Settings()).list_models()
-    assert caught.value.code == "ai_no_key"
 
 
 # --------------------------------------------------------------------------
@@ -273,17 +263,11 @@ async def test_without_a_key_nothing_is_sent(name: str, no_keyring) -> None:
 # --------------------------------------------------------------------------
 
 
-def gemini_answer(text: str = VALID, stop: str = "STOP") -> dict[str, Any]:
-    content = {"role": "model", "parts": [{"text": text}]}
-    return {"candidates": [{"content": content, "finishReason": stop}]}
-
-
 def ollama_answer(text: str = VALID, stop: str = "stop") -> dict[str, Any]:
     return {"message": {"role": "assistant", "content": text}, "done": True, "done_reason": stop}
 
 
 SERVICES: dict[type[LLMProvider], Callable[..., dict[str, Any]]] = {
-    GeminiProvider: gemini_answer,
     OllamaProvider: ollama_answer,
 }
 
@@ -291,7 +275,7 @@ EVERY_SERVICE = pytest.mark.parametrize("service", SERVICES)
 
 
 def connect(service: type[LLMProvider], fake: FakeService) -> LLMProvider:
-    return service(FREE_GEMINI_MODELS[0], api_key="k", base_url=fake.url)
+    return service("some-model", base_url=fake.url)
 
 
 async def error_code(service: type[LLMProvider], reply: Reply) -> str:
@@ -336,26 +320,13 @@ async def test_whether_a_model_of_ollama_can_see(skills: list[str], sees: bool) 
 
 
 @EVERY_SERVICE
-@pytest.mark.parametrize(
-    ("status", "code"),
-    [
-        (401, "ai_bad_key"),
-        (403, "ai_bad_key"),
-        (404, "ai_model_missing"),
-        (429, "ai_rate_limited"),
-        (503, "ai_unreachable"),
-    ],
-)
-async def test_errors(service: type[LLMProvider], status: int, code: str) -> None:
-    if service is OllamaProvider and status != 404:
-        pytest.skip("Ollama has no keys or limits, and its other errors have their own test.")
-    body = {"error": {"type": "e", "code": "e", "message": "m"}}
-    assert await error_code(service, Reply(status, body)) == code
+async def test_the_model_is_gone(service: type[LLMProvider]) -> None:
+    assert await error_code(service, Reply(404, {"error": "m"})) == "ai_model_missing"
 
 
 @EVERY_SERVICE
 async def test_nobody_answers(service: type[LLMProvider]) -> None:
-    provider = service(FREE_GEMINI_MODELS[0], api_key="k", base_url="http://127.0.0.1:9")
+    provider = service("some-model", base_url="http://127.0.0.1:9")
     with pytest.raises(ProviderError) as caught:
         await provider.detect_highlights(WINDOW, CONFIG)
     assert caught.value.code == service.unreachable_code
@@ -364,34 +335,12 @@ async def test_nobody_answers(service: type[LLMProvider]) -> None:
 @pytest.mark.parametrize(
     ("service", "stop"),
     [
-        (GeminiProvider, "MAX_TOKENS"),
         (OllamaProvider, "length"),
     ],
 )
 async def test_incomplete_answers_are_not_used(service: type[LLMProvider], stop: str) -> None:
     # The text is valid on purpose: only the stop reason tells it is incomplete.
     assert await error_code(service, Reply(body=SERVICES[service](stop=stop))) == "ai_bad_answer"
-
-
-@pytest.mark.parametrize(
-    ("service", "stop"),
-    [
-        (GeminiProvider, "PROHIBITED_CONTENT"),
-    ],
-)
-async def test_refusals(service: type[LLMProvider], stop: str) -> None:
-    assert await error_code(service, Reply(body=SERVICES[service](stop=stop))) == "ai_refused"
-
-
-async def test_gemini_blocks_the_prompt() -> None:
-    reply = Reply(body={"promptFeedback": {"blockReason": "SAFETY"}})
-    assert await error_code(GeminiProvider, reply) == "ai_refused"
-
-
-async def test_gemini_answers_400_for_a_wrong_key() -> None:
-    details = [{"@type": "ErrorInfo", "reason": "API_KEY_INVALID"}]
-    body = {"error": {"code": 400, "status": "INVALID_ARGUMENT", "details": details}}
-    assert await error_code(GeminiProvider, Reply(400, body)) == "ai_bad_key"
 
 
 async def test_ollama_gets_a_context_that_fits() -> None:
@@ -408,21 +357,6 @@ async def test_ollama_gets_a_context_that_fits() -> None:
 
 
 MODEL_LISTS = {
-    GeminiProvider: {
-        "models": [
-            {
-                "name": "models/gemini-3.6-flash",
-                "displayName": "Good",
-                "supportedGenerationMethods": ["generateContent"],
-            },
-            # Google asks money for this one.
-            {
-                "name": "models/gemini-3.1-pro-preview",
-                "supportedGenerationMethods": ["generateContent"],
-            },
-            {"name": "models/embed", "supportedGenerationMethods": ["embedContent"]},
-        ]
-    },
     OllamaProvider: {"models": [{"name": "b:7b"}, {"name": "a:7b"}]},
 }
 
@@ -430,7 +364,6 @@ MODEL_LISTS = {
 @pytest.mark.parametrize(
     ("service", "expected"),
     [
-        (GeminiProvider, [("gemini-3.6-flash", "Good")]),
         (OllamaProvider, [("a:7b", "a:7b"), ("b:7b", "b:7b")]),
     ],
 )
@@ -596,7 +529,7 @@ async def test_odd_answers_are_normal_errors(service: type[LLMProvider], answer:
         provider = connect(service, fake)
         with pytest.raises(ProviderError) as caught:
             await provider.detect_highlights(WINDOW, CONFIG)
-        assert caught.value.code in ("ai_bad_answer", "ai_refused")
+        assert caught.value.code in ("ai_bad_answer", "ai_model_unusable")
         # A list may also come out empty. Anything but another kind of exception is fine.
         with contextlib.suppress(ProviderError):
             await provider.list_models()
@@ -613,51 +546,15 @@ def test_endless_values(raw: str) -> None:
     "address", ["http://localhost:99999", "http://[::1", "localhost:11434", "ftp://x", "http://"]
 )
 async def test_impossible_addresses(service: type[LLMProvider], address: str) -> None:
-    provider = service("m", api_key="k", base_url=address)
+    provider = service("m", base_url=address)
     with pytest.raises(ProviderError) as caught:
         await provider.list_models()
     assert caught.value.code == service.unreachable_code
 
 
-@pytest.mark.parametrize("service", [GeminiProvider])
-async def test_a_key_that_cannot_be_sent(service: type[LLMProvider]) -> None:
-    with pytest.raises(ProviderError) as caught:
-        await service("m", api_key="sk-“quoted”").list_models()
-    assert caught.value.code == "ai_bad_key"
-
-
-@pytest.mark.parametrize("service", [GeminiProvider])
-async def test_environment_variables_do_not_redirect_requests(
-    service: type[LLMProvider], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    with (
-        serve(lambda _: Reply(body=SERVICES[service]())) as official,
-        serve(lambda _: Reply(500)) as elsewhere,
-    ):
-        monkeypatch.setitem(DEFAULT_ADDRESSES, service.name, official.url)
-        for name in (
-            "GOOGLE_GEMINI_BASE_URL",
-            "GOOGLE_VERTEX_BASE_URL",
-        ):
-            monkeypatch.setenv(name, elsewhere.url)
-        monkeypatch.setenv("GOOGLE_GENAI_USE_VERTEXAI", "true")
-        monkeypatch.setenv("GOOGLE_GENAI_USE_ENTERPRISE", "true")
-        provider = service(FREE_GEMINI_MODELS[0], api_key="k")
-        assert len(await provider.detect_highlights(WINDOW, CONFIG)) == 1
-    assert elsewhere.requests == []
-
-
-def test_a_model_without_a_free_tier_is_refused() -> None:
-    GeminiProvider(FREE_GEMINI_MODELS[0], api_key="k").check_ready()
-    with pytest.raises(ProviderError) as caught:
-        GeminiProvider("gemini-3.1-pro-preview", api_key="k").check_ready()
-    assert caught.value.code == "ai_model_missing"
-
-
 def test_the_official_addresses() -> None:
     """The tests replace these, so nothing else would notice a mistake."""
     assert DEFAULT_ADDRESSES == {
-        "gemini": "https://generativelanguage.googleapis.com",
         "ollama": "http://localhost:11434",
         "youtube_api_key": "https://youtube.googleapis.com/youtube/v3",
         "pexels_api_key": "https://api.pexels.com",

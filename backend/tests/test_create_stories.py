@@ -70,10 +70,10 @@ def order(**changes: Any) -> stories.Order:
 
 
 class Scripted(LLMProvider):
-    name = "gemini"
+    name = "large"
 
     def __init__(self, *answers: Any) -> None:
-        super().__init__("m", api_key="k")
+        super().__init__("m", base_url="http://127.0.0.1:9")
         self.answers = [json.dumps(a) for a in answers]
         self.questions: list[str] = []
 

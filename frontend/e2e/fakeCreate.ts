@@ -186,38 +186,22 @@ const picture = (shade: number) =>
 const figure = ({ jacket, trousers, skin, hair_colour, bag }: Character) =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="400">${bag ? `<rect x="36" y="130" width="128" height="110" fill="${bag}"/>` : ''}<rect x="60" y="40" width="80" height="80" fill="${skin}"/><rect x="56" y="24" width="88" height="30" fill="${hair_colour}"/><rect x="50" y="122" width="100" height="120" fill="${jacket}"/><rect x="54" y="242" width="92" height="120" fill="${trousers}"/></svg>`
 
-const STYLES = ['warm', 'calm', 'lively', 'deep', 'friendly']
-/** Two voices of the computer, and as many of a service as asked for. */
-const voiceList = (language: 'en' | 'nl', limit: number, human: boolean): VoiceList => {
+/** The voices of the computer. */
+const voiceList = (language: 'en' | 'nl', limit: number): VoiceList => {
   const own = choices.voices
     .filter((voice) => voice.language === language)
     .map(({ id, name, gender, sample_url }): Voice => ({
       ...{ id, name, gender, sample_url: sample_url ?? '', language, source: 'system', age: '' },
       ...{ description: '', accent: '', styles: [] },
     }))
-  const others = Array.from({ length: human ? 60 : 0 }, (_, index): Voice => ({
-    ...{ id: `human-${index}`, name: `Stem ${index + 1}`, language, description: '' },
-    source: 'gemini',
-    gender: index % 2 ? 'm' : 'f',
-    age: index % 4 ? 'young' : 'middle',
-    accent: index % 5 ? 'american' : 'british',
-    styles: [STYLES[index % STYLES.length]!],
-    sample_url: '/media/fake/stem.wav',
-  }))
-  const source = { error_code: null, needs_key: true }
   return {
-    voices: [...others, ...own].slice(0, limit),
-    total: others.length + own.length,
-    sources: [
-      { ...source, id: 'gemini', ready: human, count: 60 },
-      { ...source, id: 'system', ready: true, count: own.length, needs_key: false },
-    ],
+    voices: own.slice(0, limit),
+    total: own.length,
+    sources: [{ id: 'system', ready: true, error_code: null, count: own.length }],
   }
 }
 
 export interface FakeCreate {
-  /** A service with human voices is connected. */
-  humanVoices: boolean
   choices: CreateChoices
   creations: Creation[]
   plan: Plan
@@ -232,7 +216,6 @@ export async function fakeCreate(page: Page): Promise<FakeCreate> {
   const special = new Map<string, { status: number; json?: unknown }>()
   const saved: Record<string, unknown[]> = { looks: [], characters: [] }
   const fake: FakeCreate = {
-    humanVoices: false,
     choices: structuredClone(choices),
     creations: [],
     plan: { ...plan },
@@ -272,7 +255,7 @@ export async function fakeCreate(page: Page): Promise<FakeCreate> {
     if (path === '/create/voices') {
       const query = new URL(request.url()).searchParams
       const language = query.get('language') as 'en' | 'nl'
-      return reply(route, voiceList(language, Number(query.get('limit')), fake.humanVoices))
+      return reply(route, voiceList(language, Number(query.get('limit'))))
     }
     if (path === '/create/footage') return reply(route, [])
     if (path === '/create/understand') return reply(route, fake.plan)

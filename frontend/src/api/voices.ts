@@ -3,13 +3,14 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { request, requestBlob } from './client'
 import type { CreateLanguage, Creation } from './create'
 
-export type VoiceSourceId = 'system' | 'gemini'
+/** Where a voice comes from. Other voices on the computer itself can join. */
+export type VoiceSourceId = 'system'
 
 export interface Voice {
   id: string
   source: VoiceSourceId
   name: string
-  /** Short, in English, from the service. */
+  /** Short, in English, from its maker. */
   description: string
   language: CreateLanguage
   gender: 'f' | 'm' | ''
@@ -28,7 +29,6 @@ export interface VoiceList {
     id: VoiceSourceId
     ready: boolean
     error_code: string | null
-    needs_key: boolean
     count: number
   }[]
 }

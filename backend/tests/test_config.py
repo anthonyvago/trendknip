@@ -20,7 +20,7 @@ def test_defaults_load_without_a_config_file() -> None:
     assert settings.active_provider == "quick"
     assert settings.whisper.model == "small"
     assert settings.export.loudness_lufs == -14.0
-    assert set(settings.providers) == {"gemini", "ollama"}
+    assert set(settings.providers) == {"ollama"}
 
 
 def test_settings_round_trip() -> None:
@@ -65,7 +65,7 @@ def test_one_bad_value_costs_only_that_value() -> None:
     raw = saved.model_dump(mode="json")
     raw["updates"]["channel"] = "nightly"  # from a later version of the app
     raw["clips"]["max_clips"] = "many"
-    raw["general"]["ai_notice_accepted"] = ["ollama", 5, "gemini", None]
+    raw["general"]["ai_notice_accepted"] = ["ollama", 5, None]
     raw["active_provider"] = "skynet"
     raw["discover"] = "everything"
     backup = write(json.dumps(raw))
@@ -75,7 +75,6 @@ def test_one_bad_value_costs_only_that_value() -> None:
     assert settings.general.onboarding_done is True
     assert settings.general.ai_notice_accepted == [
         "http://localhost:11434",
-        "https://generativelanguage.googleapis.com",
     ]
     assert settings.whisper.model == "medium"
     assert settings.updates.channel == "stable"
@@ -132,15 +131,15 @@ def test_a_file_that_is_open_elsewhere_is_replaced_later(monkeypatch: pytest.Mon
         replace(source, destination)
 
     monkeypatch.setattr(os, "replace", sometimes)
-    config.save(config.Settings(active_provider="gemini"))
-    assert config.load().active_provider == "gemini"
+    config.save(config.Settings(active_provider="ollama"))
+    assert config.load().active_provider == "ollama"
 
 
 def test_provider_returns_active_by_default() -> None:
     settings = config.load()
-    settings.active_provider = "gemini"
+    settings.active_provider = "ollama"
 
-    assert settings.provider().model == settings.providers["gemini"].model
+    assert settings.provider().model == settings.providers["ollama"].model
     assert settings.provider("ollama").model == ""
 
 
@@ -162,33 +161,33 @@ def test_save_is_atomic_leaving_no_temp_file() -> None:
 
 class TestSecrets:
     def test_secret_round_trip_via_keyring(self, fake_keyring) -> None:
-        config.set_secret("gemini", "sk-ant-test")
+        config.set_secret("pexels_api_key", "sk-ant-test")
 
-        assert config.get_secret("gemini") == "sk-ant-test"
+        assert config.get_secret("pexels_api_key") == "sk-ant-test"
 
     def test_keyring_storage_never_touches_config_file(self, fake_keyring) -> None:
-        config.set_secret("gemini", "sk-ant-test")
+        config.set_secret("pexels_api_key", "sk-ant-test")
         config.save(config.load())
 
         raw = paths.config_path().read_text(encoding="utf-8")
         assert "sk-ant-test" not in raw
 
     def test_missing_secret_returns_none(self, fake_keyring) -> None:
-        assert config.get_secret("gemini") is None
+        assert config.get_secret("pexels_api_key") is None
 
     def test_delete_removes_the_secret(self, fake_keyring) -> None:
-        config.set_secret("gemini", "sk-openai-test")
-        config.delete_secret("gemini")
+        config.set_secret("pexels_api_key", "sk-test")
+        config.delete_secret("pexels_api_key")
 
-        assert config.get_secret("gemini") is None
+        assert config.get_secret("pexels_api_key") is None
 
     def test_environment_variable_overrides_stored_secret(
         self, fake_keyring, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        config.set_secret("gemini", "from-keyring")
-        monkeypatch.setenv("TRENDKNIP_SECRET_GEMINI", "from-env")
+        config.set_secret("pexels_api_key", "from-keyring")
+        monkeypatch.setenv("TRENDKNIP_SECRET_PEXELS_API_KEY", "from-env")
 
-        assert config.get_secret("gemini") == "from-env"
+        assert config.get_secret("pexels_api_key") == "from-env"
 
 
 class TestSecretsWithoutKeyring:
@@ -196,20 +195,20 @@ class TestSecretsWithoutKeyring:
 
     def test_set_raises_and_writes_nothing(self, no_keyring) -> None:
         with pytest.raises(config.SecretStorageError):
-            config.set_secret("gemini", "sk-plaintext")
+            config.set_secret("pexels_api_key", "sk-plaintext")
         config.save(config.load())
         assert "sk-plaintext" not in paths.config_path().read_text(encoding="utf-8")
 
     def test_get_returns_none(self, no_keyring) -> None:
-        assert config.get_secret("gemini") is None
+        assert config.get_secret("pexels_api_key") is None
 
     def test_a_broken_keyring_raises_on_write(self, failing_keyring) -> None:
         with pytest.raises(config.SecretStorageError) as caught:
-            config.set_secret("gemini", "sk-gemini")
-        assert "sk-gemini" not in str(caught.value)
+            config.set_secret("pexels_api_key", "sk-pexels")
+        assert "sk-pexels" not in str(caught.value)
 
     def test_a_broken_keyring_reads_as_unset(self, failing_keyring) -> None:
-        assert config.get_secret("gemini") is None
+        assert config.get_secret("pexels_api_key") is None
 
     def test_unknown_names_are_refused(self, fake_keyring) -> None:
         with pytest.raises(ValueError):

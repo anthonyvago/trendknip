@@ -11,16 +11,11 @@ export interface AiModel {
 
 export interface AiProvider {
   name: ProviderName
-  requires_key: boolean
-  has_key: boolean
   available: boolean
   detail_code:
     | 'ok'
-    | 'no_key'
-    | 'bad_key'
     | 'unreachable'
     | 'no_models'
-    | 'rate_limited'
     | 'error'
     /** Another program answers at the address of Ollama. */
     | 'not_ollama'
@@ -44,7 +39,7 @@ export function useAiProvider(name: ProviderName) {
   })
 }
 
-/** Ask again, for example after a new key. */
+/** Ask again, for example after Ollama was started. */
 export function useRefreshAiProviders() {
   const queries = useQueryClient()
   return () => queries.invalidateQueries({ queryKey: KEY })

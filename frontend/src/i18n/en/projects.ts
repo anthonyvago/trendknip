@@ -154,6 +154,8 @@ const projects: Record<keyof typeof nl, string> = {
     'You get a new list of clips next to the current one. Your clips, edits, and exports stay as they are.',
   'projects.analyses': 'Analyses of this video',
   'projects.analyses.ai': 'With {name}',
+  'projects.analyses.ai_before':
+    'With an AI of an earlier version',
   'projects.analyses.count': '{count} analyses',
   'projects.state.queued': 'waiting',
   'projects.state.running': 'running',

@@ -65,7 +65,7 @@ TELL_EVERY_S = 3.0
 
 #: Errors that say something about one window only. After any other error the next
 #: window would fail too.
-_WINDOW_CODES = frozenset({"ai_refused", "ai_bad_answer"})
+_WINDOW_CODES = frozenset({"ai_bad_answer"})
 
 
 def build_windows(

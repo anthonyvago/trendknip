@@ -6,6 +6,7 @@ import { Note } from './fields'
 const NAMES: Record<string, string> = {
   anthropic: 'Anthropic',
   openai: 'OpenAI',
+  gemini: 'Google Gemini',
   elevenlabs_api_key: 'ElevenLabs',
   postiz_api_key: 'Postiz Cloud',
 }

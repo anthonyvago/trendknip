@@ -3,7 +3,6 @@ import { Field, Select, Toggle } from '../../../components/ui'
 import { useI18n } from '../../../i18n'
 import { createSettings } from '../../create/options'
 import { PictureSources } from '../../create/PictureSources'
-import { VoiceCount } from '../../voices/VoiceCount'
 import { VoicePicker } from '../../voices/VoicePicker'
 import { Group } from '../fields'
 import { useSave } from '../save'
@@ -19,7 +18,6 @@ export function Create() {
   return (
     <>
       <Group title={t('create.settings.voice')} intro={t('create.settings.voice.intro')}>
-        <VoiceCount />
         {LANGUAGES.map((language) => (
           <details key={language} className="rounded-tk border border-line px-3 py-2">
             <summary className="cursor-pointer rounded-tk text-sm font-medium">

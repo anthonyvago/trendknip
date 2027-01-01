@@ -63,22 +63,7 @@ class Wanted:
 
 
 @dataclass(frozen=True)
-class ServiceState:
+class SourceState:
     ready: bool
     #: Why it is not ready, or what went wrong with the list.
     error_code: str | None = None
-
-
-class VoiceService(Protocol):
-    """A company that reads out a text, with a key of the user that is free. What it may have
-    is the text that the user was told about."""
-
-    id: str
-
-    def state(self) -> ServiceState: ...
-
-    def find(self, wanted: Wanted) -> list[Voice]:
-        """The ready-made voices for this, the best known first."""
-        ...
-
-    def say(self, text: str, voice: Voice, target: Path, cancelled: Callable[[], bool]) -> None: ...

@@ -83,10 +83,6 @@ class OllamaProvider(LLMProvider):
     old_prompt_versions = ()
     max_clips_per_window = 3
 
-    @property
-    def requires_key(self) -> bool:
-        return False
-
     def check_ready(self) -> None:
         super().check_ready()
         # People choose Ollama because nothing leaves their computer.

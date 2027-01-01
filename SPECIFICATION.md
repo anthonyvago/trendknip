@@ -40,7 +40,7 @@ TrendKnip is a desktop app for macOS and Windows. The user sees a feed of popula
 | Part | Feasible? | Explanation |
 |---|---|---|
 | Trending feed that updates itself | Yes, with a limitation | There is no general trending list any more. The official list contains music, films and games [1]. Your own topics add to that. |
-| Finding highlights | Yes | Existing open code already does this, locally or with an AI service [2]. |
+| Finding highlights | Yes | Existing open code already does this, locally [2]. |
 | Vertical clips with captions | Yes | Same [2]. |
 | Importing a trending video with yt-dlp | Technically often, according to the rules no | YouTube refuses many anonymous downloads [2]. See 3.1, 7.2 and decision B1. |
 | Publishing through Postiz | Yes | TikTok posts through your own app that has not been approved stay private [3]. |
@@ -78,7 +78,7 @@ TrendKnip is a desktop app for macOS and Windows. The user sees a feed of popula
 
 TrendKnip only uses what is free. Nothing in the app can lead to a bill, and no screen speaks of prices, plans, or paying. (Decision B6.) In practice:
 
-- A service is only used when its own pages say that it is free for exactly what the app asks. The app calls no model of Google without a confirmed free tier, also when the key of the user could. When a free limit is reached, the app says so and when to try again.
+- A service is only used when its own pages say that it is free for exactly what the app asks. For AI that leaves Ollama, on a computer of the user. Nothing of the user goes to an AI company.
 - When a service stops being free, it goes out of the app, and a choice for it becomes the free one in silence: without AI, a voice of the computer, or free stock videos. Finished videos keep the voice and the pictures they have.
 - Keys of services that are gone are not used and not deleted in silence. The settings show them, with a button to remove them.
 
@@ -264,7 +264,7 @@ Pinned to commit `5d0eac36fa615b79dd2104083bf273a96f8d68bb`. Copy the code to ou
 | Existing module | Action |
 |---|---|
 | `pipeline/` (transcribe, highlights, boundaries, captions, export, reframe, runner) | Take over |
-| `providers/` (Gemini, Ollama) | Take over, without the services that cost money |
+| `providers/` (Ollama) | Take over, without the AI companies (B6, B7) |
 | `jobs/`, `db/`, `config.py`, `paths.py` | Take over and extend, `paths.py` with the folders from 4.2 |
 | `pipeline/ingest.py` | Split: take over file import, YouTube part to the optional module from 7.2 |
 | `frontend/` | `ClipPlayer`, `TrimBar` and `CaptionEditor` as a base, design the rest anew |
@@ -319,8 +319,7 @@ Asked for by the owner on 31 December 2026: a video that waits should already do
 | Downloading | One per website, three in all. See 7.2 for the rest between downloads and after a refusal |
 | Preparing: sound and silences | Two |
 | The whole computer: speech recognition, framing, and an AI model on this computer | One |
-| An AI service on the internet | Three videos, and together at most as many open questions as one video had before (3), so the limits of the service count as before |
-| An AI server at another address in the user's own network | One video. It runs next to the speech recognition here |
+| An AI server at another address | One video. It runs next to the speech recognition here |
 | Framing the clips ahead of time | One clip, in the same place as speech recognition. See below |
 | Ready answers: subtitles instead of transcribing, "without AI", results of an earlier attempt | No limit |
 
@@ -533,12 +532,10 @@ The default model is `small`. The app recommends a model based on the computer a
 
 | Method | Cost | Quality `[inference]` | Data leaving the computer |
 |---|---|---|---|
-| Google Gemini, with a free key of your own | Free, with a limit per day | Highest | Only transcript text |
-| Ollama, local | Free | Depends on the model | Nothing |
+| Ollama, on a computer of the user | Free | Depends on the model | Nothing, or only transcript text to that other computer |
 | Quick selection without AI | Free | Lowest, but usable right away | Nothing |
 
-- **AI models:** the app fetches the list of models from the provider. Of Google Gemini it only offers and uses the models that [the page with its free tier](https://aistudio.google.com/docs/pricing) names, so those names are in the code (`config.FREE_GEMINI_MODELS`), with the date they were read. Look them up again before a release.
-- **The key of Google:** the screen asks for a key of a project without billing, so that Google cannot charge anything `[inference]`. The app cannot see whether a project has billing. The limit counts per project and per day, and starts again at midnight in California.
+- **AI models:** the app fetches the list of models from Ollama. Do not fix model names in the code.
 - **Ollama:** runs on this computer or on another one in the user's network. The app adds `http://` and port 11434 to an address, tells what answers there, and can download a model with a button.
 - **Ollama on a processor is slow**, so its questions are shorter: one number per sentence instead of per word, at most 3 clips per part, and no description. A question with a part of 4 minutes went from about 5,000 to 1,900 tokens (measured with the tokenizer of Gemma 3). The app reads the answer while it is written. It gives up when the first word takes 15 minutes or the next one 3 minutes, and after about a minute when that computer no longer answers at all `[inference]`.
 - **Check before the start:** the screen that starts an analysis says when the chosen AI does not work, and offers to do without it once. It never waits for that check.
@@ -547,7 +544,7 @@ The default model is `small`. The app recommends a model based on the computer a
 - **Nothing strong, no clips.** A stretch that scores below 50 is not offered. If nothing is left, the app says that no strong moment was found and what the user can try.
 - **Output per clip:** start word and last word of the point, three titles, opening text, description, at most three hashtags, opening sentence, score from 0 to 100 and a reason in one sentence. All texts are whole phrases in the language of the video and do not give the ending away. Without AI the titles are the speaker's own phrases, and there are no hashtags.
 - **Default settings:** 8 to 90 seconds, at most 10 clips. The shortest length was 20 seconds. That made good moments of 10 seconds disappear, or filled them up with chatter. An update replaces a saved 20, because older versions wrote every default down as if it was chosen. Other values stay.
-- **What the channel is about:** a few optional words, asked at the first start and changeable in the settings. They go along as context for the choice, also to an AI service. The notice for that service says so.
+- **What the channel is about:** a few optional words, asked at the first start and changeable in the settings. They go along as context for the choice, also to an Ollama on another computer. The notice says so.
 - **Prompt:** the text is in a separate file with a version number. Answers to an older version are used again when an analysis goes on after an update. The user can give extra instructions, such as "Mostly look for funny moments".
 - **Repairing answers:** the AI also quotes the first and last words. Those correct wrong word numbers. A missing or unusable text is replaced, and never loses a clip. A moment of which neither quote was said is refused.
 - **Quality:** a fixed set of 68 texts in Dutch and English measures the choices, see [docs/MOMENTS.md](docs/MOMENTS.md). Targets run in CI.
@@ -776,7 +773,7 @@ The user types what they want, such as "5 short videos based on Roblox stories, 
 
 **Understanding the prompt.** The prompt decides everything it mentions. How many, how long, which language, and which tone is read by rules in Dutch and English, so it also works without an AI and is the same every time. The rest of the sentence is the subject. What the prompt does not mention gets a default: **one** video, about 35 seconds, in the language of the prompt. A number in the subject is not a number of videos: "5 tips for sleeping" is one video. "Come up with a story yourself" is not a question that is still open, but a story that the user does give is followed, and a text after "use this story:" is used word for word. A word such as "viral" is about the style, and never comes back in a video. `backend/tests/data/prompts.json` holds the examples that this is measured with. The app shows what it understood, and the user can change all of it: 1 to 10 videos, 15 to 90 seconds, the language, the voice, the style, and the pictures. What the prompt does not say gets the form that is known to hold viewers (`docs/MOMENTS.md`): it opens on the strange thing, has one subject, builds up, and stops at the point.
 
-**The stories.** Written by the AI service the user chose for highlights; it gets the prompt and never anything else of the user. One question per video. That question names a kind of story that the app picks, another one each time, and the main character, place, and ending of the videos that are there already. The app checks every answer: whole sentences, long enough for the wanted length, an opening sentence that is short, no lesson or call at the end, suitable for children, and not like the others in its characters, its place, or its words. Otherwise it asks again, at most twice, and says what was wrong. The user can also type or paste the stories.
+**The stories.** Written by the AI the user chose for highlights; it gets the prompt and never anything else of the user. One question per video. That question names a kind of story that the app picks, another one each time, and the main character, place, and ending of the videos that are there already. The app checks every answer: whole sentences, long enough for the wanted length, an opening sentence that is short, no lesson or call at the end, suitable for children, and not like the others in its characters, its place, or its words. Otherwise it asks again, at most twice, and says what was wrong. The user can also type or paste the stories.
 
 A model on the computer of the user is often too small to write a whole answer well, and it cannot think of a plot. So the app has plots of its own (`backend/trendknip/prompts/plots_en_v1.txt` and `plots_nl_v1.txt`), written for it: a promise in the first line, a want, an obstacle, a clue that is planted early, a turn, and a last line that answers the first. Every video gets another one, which fits the subject, the tone, and the length, and was not used in the last twenty prompts. The app also picks the names. **Without an AI** the app tells the plot itself, in Dutch or English: names and details are filled in, and lines that the story can do without are left out until it fits the length. That needs a prompt that a plot is an answer to: "a Roblox video, come up with a story", "a funny story", or a subject that is in a plot, such as a lighthouse. For any other subject the app says that it needs an AI, or a story of the user. A small model on the user's computer is not asked when the app can tell the story; the plot is better than what it makes of it. Otherwise a small model retells the plot in the world of the prompt, one field per part, and the schema says how long each part is at least. When the user says what happens, that is the plot. Rules then check that the clue comes back, that the story plays in the world of the prompt, that no thing appears without a use, and the punctuation and the language. These rules can be wrong, so after three attempts the app tells the plot itself, or takes the last story that only these rules refused. A larger model gets one plot as an example of how a good story is built, and makes its own. What is drawn follows from the sentences, and a second short question describes the pictures only when stock videos were chosen.
 
@@ -784,15 +781,13 @@ Tips, facts, and history can be wrong when an AI writes them. The app then says 
 
 **Ads, invitations, and announcements.** When the prompt asks for one, the app reads the facts out of it by rules: the name, what it does, for whom, the offer, the place, the time, a website or telephone number, and proof such as "since 1998". What is missing it asks for in one line; without a name, or without what it does, it makes nothing. The app writes the text itself, in Dutch and English, in one of eight shapes: a problem that people recognise, what that costs them, the turn with the name, what they get, the offer, and what to do now with the name once more. The problems are about the viewer, for sixteen trades (`create/ads.py`). Nothing about the company is made up: no prices, numbers, customers, or results. The name is said at least twice. In a drawn ad it stands on a title card at the start and on signs, and in a realistic one as clean text over the picture where it is said first, and at the end with where to go. An ad is about 25 seconds unless the prompt says otherwise. A larger or cloud model writes its own; the same rules then check the name, every fact, the call to act, empty phrases, and claims that the user did not make, and after three times the app's own text is used. Pictures show no logo and no look of a known app.
 
-**The voice.** Made on this computer, by the user (8.7), or by Google with the user's own free key. A voice is a replaceable part: allowed for commercial use, offered for this by its maker, Dutch or English. The voices of the operating system are what the app takes when Google is not connected, but they sound like a machine. Google Gemini has thirty ready-made voices that sound human, and its model for them has a free tier. No cloning, and no voices of famous people. Voices made from a description are left out, because Google does not say that making them is free. A voice that the app downloads has a place in the code and is not chosen yet. See `docs/DECISIONS.md`.
+**The voice.** Made on this computer, or by the user (8.7). No text goes to a company for it. A voice is a replaceable part (`create/voices/`): allowed for commercial use, offered for this by its maker, Dutch or English. The app now uses the voices of the operating system. They sound like a machine, and the app says plainly what they are, and that the user can record their own. A voice that the app downloads has a place in the code and is not chosen yet; an engine with such voices goes before those of the system. No cloning, and no voices of famous people. See `docs/DECISIONS.md`.
 
-*Choosing.* The user sets how many voices to choose from: 10, and at most 100. The favourites go first, then voices that fit the tone and differ in gender, age, accent, and style, and those of the system last. Each has a sample, which is made once and kept.
+*Choosing.* The favourites go first, then voices that fit the tone and differ in gender, age, accent, and style, and those of the system last. Each has a sample, which is made once and kept. With more than ten voices the user can also search and filter, and set how many to choose from: 10, and at most 100. With ten or fewer all of them are shown, without any of that.
 
-*What was said is kept* by voice and sentence, so a sentence that did not change is not asked again: the free limit is small. The app never takes another voice when that of a service fails. It then says what is wrong, and with a limit when to try again.
+*What was said is kept* by voice and sentence, so a sentence that did not change is not made again. When a voice fails, the app says so and does not take another one halfway.
 
-*The first choice.* When a service can be used and the user chose no voice in the settings, the app proposes the one of a service that fits the prompt best, not one of the system. It first says which text goes to that service.
-
-*Another voice afterwards.* For one video, or for all of a prompt. Speech, times, captions, and the file are made again. The story stays, also when the length changes a little, and so do the title, style, logo, corrected words, comments, and trim. The pictures stay as well; only a drawing that is more than a fifth too short is drawn again. Undo goes back to the voice before, which was kept, so nothing is sent for that.
+*Another voice afterwards.* For one video, or for all of a prompt. Speech, times, captions, and the file are made again. The story stays, also when the length changes a little, and so do the title, style, logo, corrected words, comments, and trim. The pictures stay as well; only a drawing that is more than a fifth too short is drawn again. Undo goes back to the voice before, which was kept.
 
 **Realistic or drawn.** The prompt decides, by the same kind of rules. A game, a cartoon, or an animation is drawn. An ad, an explanation, tips, and facts are about real things, so they are realistic: real people and real things. A made-up story that says nothing about it goes by the settings. The screen shows the style, and one click changes it for this video; that choice wins over everything else. A realistic video never becomes a drawn one in silence. Without a source of real pictures the app stops before it makes anything, and offers in the same place: a free key of Pexels or Pixabay, the user's own footage, or to draw it anyway. When nothing is found for a scene, the app searches in other words, then takes something from the search of a scene close by, and then shows the words on a plain card in the colours of the video.
 
@@ -1335,11 +1330,11 @@ All routes are under `/api` and require the session token.
 
 ### 12.3 Keys
 
-`gemini`, `youtube_api_key`, `postiz_api_key`, `pexels_api_key`, and `pixabay_api_key` are in Keychain (macOS) or Credential Manager (Windows). The interface only shows whether a key has been set. If storing or removing it there fails, the app reports that. It never silently stores the key as readable text.
+`youtube_api_key`, `postiz_api_key`, `pexels_api_key`, and `pixabay_api_key` are in Keychain (macOS) or Credential Manager (Windows). The interface only shows whether a key has been set. If storing or removing it there fails, the app reports that. It never silently stores the key as readable text.
 
 A key belongs to the server it was entered for: scheme, host and port. The app never sends it to another server. When the address changes, the app says which server the stored key belongs to and asks for a new one. A new key replaces the stored one. A key from an older version belongs to the address in the settings, or else to the service itself.
 
-Keys of services that the app used before (`anthropic`, `openai`, `elevenlabs_api_key`, and a key for the service of Postiz itself) are never used or deleted in silence. The settings list them while they are there, with a button to remove them. The uninstaller for Windows removes those too.
+Keys of services that the app used before (`anthropic`, `openai`, `gemini`, `elevenlabs_api_key`, and a key for the service of Postiz itself) are never used or deleted in silence. The settings list them while they are there, with a button to remove them. The uninstaller for Windows removes those too.
 
 ---
 
@@ -1369,8 +1364,8 @@ A website in the user's browser can try to reach the local server. Therefore:
 
 - No telemetry, also not from bundled libraries. ONNX Runtime reports its use to Microsoft unless `ORT_DISABLE_TELEMETRY` is set. The app sets it before every start. A test checks that transcribing and framing make no connection at all.
 - "Create error report" saves a file that the user can view and send themselves.
-- Before the first use of an AI service the app states that transcript text goes there, and names the server. Consent counts for that server only: another address asks again, also in the user's own network. Only a server on the computer itself needs no notice. Above every button that starts an analysis it says which method is used, and whether text leaves the computer. The same notice comes before a voice of Google reads a story.
-- Pictures of an example (8.9) go to an AI service only after a consent of their own, which names the server and says that pictures go there.
+- Before the first use of an AI on another computer the app states that transcript text goes there, and names the server. Consent counts for that server only: another address asks again, also in the user's own network. Only a server on the computer itself needs no notice. Above every button that starts an analysis it says which method is used, and whether text leaves the computer.
+- Pictures of an example (8.9) go to an AI on another computer only after a consent of their own, which names the server and says that pictures go there.
 - "Delete all YouTube data" also removes channel names from projects. Deleted data also leaves the write-ahead log and the backups. A backup that cannot be cleaned is deleted.
 - "Delete all YouTube data" deletes the feed, the cache, saved and hidden videos and followed channels. The user's own topics and projects stay. After that, the feed only fills again at the next synchronisation.
 - Recordings of the user's own voice stay on the computer, see 8.7. They only leave it as part of an exported clip.
@@ -1441,6 +1436,7 @@ The working agreements for the session are in [CLAUDE.md](CLAUDE.md). A cloud se
 |---|---|---|---|
 | **B1** | A trending video gets into the app through import with yt-dlp, after a rights choice per video. Choosing your own file always remains possible. | 30 December 2026 | The easiest to use. Known and accepted: this conflicts with the terms from 3.1, also with Creative Commons, and can cost API access `[inference]`. Reconsider this before a public release. |
 | **B2** | The repo is public. Until then it was private. | 31 December 2026 | Building installers is free, and apps can fetch updates from the releases of this repo. It cannot really be undone: others may have a copy. |
+| **B7** | Google is out as well, for text and for voices. | 1 January 2027 | The owner does not like the voices. It also settles the question whether the terms of Google allow its free tier in an app for users in Europe, see `docs/DECISIONS.md`. Given up: an AI for who has no Ollama. YouTube's own free key for Discover is another service, and stays. |
 | **B6** | Only what is free. Services that cost money are not in the app, and no screen speaks of prices or plans. | 1 January 2027 | The owner wants to pay nothing. Given up: Claude, OpenAI, and services like it, voices of ElevenLabs, voices from a description, and pictures and video made by an AI. |
 | **B4** | Postiz only on an own server. | 1 January 2027 | Follows from B6: the service of Postiz is a subscription. The user needs their own apps at TikTok and Google then. Posting by hand always works. |
 | **B5** | The name is TrendKnip. | 30 December 2026 | Searching by name gave no GitHub repos. Domains and trademarks have not been checked. |

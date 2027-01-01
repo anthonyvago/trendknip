@@ -37,8 +37,6 @@ dependencies = [
   "skia-python>=144.0",
   # Widths of letters, for the lines of captions.
   "fonttools>=4.50",
-  "google-genai>=0.3",
-  "httpx2",  # its errors come out of google-genai
   # Visual C++ runtime. CTranslate2 and ONNX Runtime need it, and a clean Windows
   # installation does not have it.
   "msvc-runtime>=14.40; sys_platform == 'win32'",

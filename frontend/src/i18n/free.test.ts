@@ -12,8 +12,6 @@ const HONEST: Record<string, string> = {
   'settings.section.postiz.intro': 'planning a post',
   'error.date_too_far': 'planning a post',
   'settings.youtube.step1.text': 'says that no billing account is needed',
-  'voices.gemini.step2': 'says to take a project without billing',
-  'gemini.no_billing': 'says how Google cannot charge anything',
   'publish.others.why': 'the income of the channel of the user',
   'publish.tiktok.brand_content': 'what TikTok calls an ad for somebody else',
   'error.video_paid': 'a video of somebody else that is behind a payment',
@@ -35,7 +33,7 @@ describe.each([
   })
 
   it('names no service that is gone', () => {
-    const gone = /elevenlabs|openai|anthropic|claude|postiz cloud/i
+    const gone = /gemini|ai studio|elevenlabs|openai|anthropic|claude|postiz cloud/i
     expect(Object.entries(texts).filter(([, text]) => gone.test(text))).toEqual([])
   })
 })

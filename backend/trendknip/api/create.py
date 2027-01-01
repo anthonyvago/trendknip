@@ -7,7 +7,7 @@ import shutil
 import tempfile
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any, NoReturn
+from typing import Any
 
 from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse
@@ -383,12 +383,7 @@ def _start(payload: CreateIn) -> Creation:
     if isinstance(options.voice, ComputerVoice):
         if voices.is_gone(options.voice.id):
             options.voice = ComputerVoice(speed=options.voice.speed)
-        check_notice(settings, options.voice.id)
-        try:
-            found = voices.find(options.voice.id, plan.language)
-        except VoiceError as exc:
-            raise api_error(409, exc.code, str(exc)) from exc
-        if found is None:
+        if voices.find(options.voice.id, plan.language) is None:
             raise api_error(409, "voice_none", "This computer has no voice for this language.")
     if space := disk.missing(paths.ensure_layout(), plan.count * BYTES_PER_VIDEO):
         raise api_error(507, "disk_full", "There is not enough free disk space.", **vars(space))
@@ -447,38 +442,22 @@ def _check_writer(settings: config.Settings) -> None:
     if writer.error_code:
         raise api_error(409, writer.error_code, "No AI can write.", provider=writer.provider)
     if writer.notice:
-        _ask_notice(writer.provider, writer.server)
-
-
-def check_notice(settings: config.Settings, voice_id: str) -> None:
-    """A voice of a service gets the sentences of the story."""
-    service = voices.service_of(voice_id)
-    if service and needs_notice(settings, service.id):
-        _ask_notice(service.id, settings.receiver(service.id))
-
-
-def _ask_notice(provider: str, server: str | None) -> NoReturn:
-    raise api_error(
-        409,
-        "ai_notice_required",
-        "The user has not been told that text goes to this service.",
-        provider=provider,
-        server=server,
-    )
+        raise api_error(
+            409,
+            "ai_notice_required",
+            "The user has not been told that text goes to this server.",
+            provider=writer.provider,
+            server=writer.server,
+        )
 
 
 def _defaults(settings: config.Settings, plan: Plan) -> Options:
     chosen = settings.create
     voice = getattr(chosen.voices, plan.language) or ""
-    name = ""
-    if not voice and not chosen.own_voice:
-        tone = voices.tone_for(plan, plots.kind_of(plan, plan.subject))
-        if best := voices.natural(plan.language, tone, chosen.favourite_voices):
-            voice, name = best.id, best.name[:80]
     return Options(
         voice=OwnVoice(kind="own")
         if chosen.own_voice
-        else ComputerVoice(id=voice, name=name, speed=chosen.speed),
+        else ComputerVoice(id=voice, speed=chosen.speed),
         pictures=chosen.pictures or [DRAWN],
         sound=chosen.sound,
     )

@@ -101,7 +101,7 @@ test('without an AI it says what helps, and makes the story of the user', async 
   await page.goto('/#/create')
   await field(page).fill('een video over de zee')
   await expect(page.getByRole('button', { name: 'Video maken', exact: true })).toBeDisabled()
-  await expect(page.getByRole('link', { name: 'AI kiezen' })).toHaveAttribute('href', '#/settings/ai')
+  await expect(page.getByRole('link', { name: 'Ollama instellen' })).toHaveAttribute('href', '#/settings/ai')
   await page.getByRole('button', { name: 'Zelf het verhaal schrijven of plakken' }).click()
   await page.getByRole('textbox', { name: 'Verhaal 1' }).fill('Er klopte iemand op de vuurtoren.')
   await page.getByRole('button', { name: 'Nog een verhaal' }).click()
@@ -205,14 +205,14 @@ test('makes a look from an example, which the user can change and use again', as
 test('asks before an AI on another computer sees a picture', async ({ page }) => {
   fake.answer('POST /create/inspiration', {
     status: 409,
-    json: { detail: { code: 'ai_notice_required', message: '', provider: 'gemini', server: 'https://generativelanguage.googleapis.com', about: 'pictures' } },
+    json: { detail: { code: 'ai_notice_required', message: '', provider: 'ollama', server: 'http://192.168.1.20:11434', about: 'pictures' } },
   })
   await page.goto('/#/create')
   await page.getByText('Inspiratie').click()
   page.once('dialog', (dialog) => void dialog.accept(filePath('kamer.png')))
   await page.getByRole('button', { name: 'Bestanden kiezen' }).click()
   const question = page.getByRole('dialog', { name: 'Mag een AI je voorbeelden zien?' })
-  await expect(question).toContainText('https://generativelanguage.googleapis.com')
+  await expect(question).toContainText('http://192.168.1.20:11434')
   await question.getByRole('button', { name: 'Nee, zonder AI' }).click()
   await expect.poll(() => sent('POST /create/inspiration').at(-1)).toMatchObject({ pictures_to_ai: false })
 })

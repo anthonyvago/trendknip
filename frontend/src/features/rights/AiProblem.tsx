@@ -27,11 +27,10 @@ export function AiProblem({ onWithoutAi }: { onWithoutAi: () => void }) {
   // The start asks to read the notice, in a dialog of its own.
   if (!problem || problem === 'notice' || alreadySaid) return null
 
-  const silent = method === 'ollama' && problem === 'unreachable'
   return (
     <div role="alert" className="grid gap-3 rounded-tk border border-bad px-4 py-3 text-sm">
       <p>
-        {silent
+        {problem === 'unreachable'
           ? t('error.ai_ollama_unreachable', { address: shortAddress(base_url) })
           : t(`settings.next.problem.${problem}`)}
       </p>

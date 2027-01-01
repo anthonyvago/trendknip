@@ -96,8 +96,8 @@ export function PromptForm({
   const listed = useVoices(language, createSettings(settings).voice_count ?? DEFAULT_COUNT, {
     tone: understood?.voice_tone,
   }).data
-  // The few that are always known come first in time, and the whole list replaces them.
-  const voices = listed?.voices ?? voicesOf(choices.data, language)
+  // Those that fit the prompt first. A chosen voice can be outside that list.
+  const voices = [...(listed?.voices ?? []), ...voicesOf(choices.data, language)]
   const options = effectiveOptions(
     defaultOptions(createSettings(settings), voices, language),
     draft.options,

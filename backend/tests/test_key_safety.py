@@ -11,19 +11,18 @@ from fake_http import FakeService, Reply, Request, serve
 from fastapi.testclient import TestClient
 from helpers import make_client
 
-from trendknip import addresses, config
 from trendknip import app as app_module
+from trendknip import config
 from trendknip.providers import ProviderError, build_provider
 from trendknip.providers.base import DetectionConfig, TranscriptWindow
 
 KEY = "sk-the-real-key"
-FREE = config.FREE_GEMINI_MODELS[0]
 SECRET_TEXT = "what was said in the video"
 WINDOW = TranscriptWindow(text=SECRET_TEXT, first_word=0, last_word=50)
 
-#: The providers that ask for a key.
-KEYED = pytest.mark.parametrize("name", config.KEYED_PROVIDERS)
-EVERY_PROVIDER = pytest.mark.parametrize("name", [*config.KEYED_PROVIDERS, "ollama"])
+#: The only key for a server that the user chooses.
+POSTIZ = "postiz_api_key"
+EVERY_PROVIDER = pytest.mark.parametrize("name", config.AI_PROVIDERS)
 
 
 @pytest.fixture
@@ -36,17 +35,15 @@ def client(
 
 
 def models(_: Request) -> Reply:
-    return Reply(
-        body={"models": [{"name": "models/m", "supportedGenerationMethods": ["generateContent"]}]}
-    )
+    return Reply(body={"models": [{"name": "m"}]})
 
 
 def received(service: FakeService, text: str) -> bool:
     return any(text in f"{r.headers} {r.path} {json.dumps(r.body)}" for r in service.requests)
 
 
-def use(client: TestClient, name: str, address: str | None) -> dict[str, Any]:
-    response = client.put("/api/settings", json={"providers": {name: {"base_url": address}}})
+def use(client: TestClient, address: str) -> dict[str, Any]:
+    response = client.put("/api/settings", json={"publish": {"postiz_url": address}})
     assert response.status_code == 200, response.text
     return response.json()
 
@@ -60,44 +57,23 @@ def code(response: Any) -> str:
 
 
 class TestKeysStayWithTheirServer:
-    @KEYED
-    def test_a_new_address_does_not_get_the_old_key(self, client: TestClient, name: str) -> None:
-        store(client, name)
-        with serve(models) as other:
-            settings = use(client, name, f"{other.url}/v1")
-            found = {p["name"]: p for p in client.get("/api/ai/providers").json()}[name]
-
-            assert not received(other, KEY)
-        assert found["has_key"] is False
-        assert settings["keys_present"][name] is False
+    def test_going_back_finds_the_key_again(self, client: TestClient) -> None:
+        use(client, "https://first.example")
+        store(client, POSTIZ)
+        settings = use(client, "https://second.example")
+        assert settings["keys_present"][POSTIZ] is False
         # So the interface can explain why it asks for a key again.
-        assert settings["key_servers"][name] == {
-            "current": other.url,
-            "stored": addresses.origin(config.DEFAULT_ADDRESSES[name]),
+        assert settings["key_servers"][POSTIZ] == {
+            "current": "https://second.example",
+            "stored": "https://first.example",
         }
-
-    def test_going_back_to_the_service_does_not_send_the_other_key(
-        self, client: TestClient, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        with serve(models) as google, serve(models) as router:
-            monkeypatch.setitem(config.DEFAULT_ADDRESSES, "gemini", google.url)
-            use(client, "gemini", f"{router.url}/v1")
-            store(client, "gemini")
-            client.get("/api/ai/providers")
-            assert received(router, KEY)
-
-            use(client, "gemini", None)
-            client.get("/api/ai/providers")
-            assert not received(google, KEY)
-
-            # The key was not lost: it still works where it belongs.
-            assert use(client, "gemini", f"{router.url}/v1")["keys_present"]["gemini"] is True
+        assert use(client, "https://first.example")["keys_present"][POSTIZ] is True
 
     def test_another_path_on_the_same_server_keeps_the_key(self, client: TestClient) -> None:
-        use(client, "gemini", "https://ai.example/v1")
-        store(client, "gemini")
+        use(client, "https://ai.example/v1")
+        store(client, POSTIZ)
 
-        assert use(client, "gemini", "https://AI.example:443/v2/")["keys_present"]["gemini"] is True
+        assert use(client, "https://AI.example:443/v2/")["keys_present"][POSTIZ] is True
 
     @pytest.mark.parametrize(
         "other", ["https://ai.example:8443", "https://ai.example.evil.example", "https://localhost"]
@@ -105,19 +81,20 @@ class TestKeysStayWithTheirServer:
     def test_another_port_host_or_scheme_is_another_server(
         self, client: TestClient, other: str
     ) -> None:
-        use(client, "gemini", "http://localhost" if "localhost" in other else "https://ai.example")
-        store(client, "gemini")
+        use(client, "http://localhost" if "localhost" in other else "https://ai.example")
+        store(client, POSTIZ)
 
-        assert use(client, "gemini", other)["keys_present"]["gemini"] is False
+        assert use(client, other)["keys_present"][POSTIZ] is False
 
     def test_a_key_entered_while_the_address_changed_is_refused(self, client: TestClient) -> None:
-        shown = client.get("/api/settings").json()["key_servers"]["gemini"]["current"]
-        use(client, "gemini", "https://ai.example/v1")
+        use(client, "https://first.example")
+        shown = client.get("/api/settings").json()["key_servers"][POSTIZ]["current"]
+        use(client, "https://ai.example/v1")
 
-        response = store(client, "gemini", server=shown)
+        response = store(client, POSTIZ, server=shown)
 
         assert (response.status_code, code(response)) == (409, "address_changed")
-        assert store(client, "gemini", server="https://ai.example").status_code == 204
+        assert store(client, POSTIZ, server="https://ai.example").status_code == 204
 
     def test_the_key_of_one_postiz_does_not_go_to_another(self, client: TestClient) -> None:
         client.put("/api/settings", json={"publish": {"postiz_url": "https://postiz.example"}})
@@ -138,13 +115,14 @@ class TestKeysStayWithTheirServer:
         assert (response.status_code, code(response)) == (422, "address_missing")
 
     def test_what_the_interface_sends_back_cannot_move_a_key(self, client: TestClient) -> None:
-        store(client, "gemini")
+        use(client, "https://first.example")
+        store(client, POSTIZ)
         settings = client.get("/api/settings").json()
-        settings["key_servers"]["gemini"]["stored"] = "https://evil.example"
+        settings["key_servers"][POSTIZ]["stored"] = "https://evil.example"
 
         client.put("/api/settings", json=settings)
 
-        assert config.secret_origin("gemini") == "https://generativelanguage.googleapis.com"
+        assert config.secret_origin(POSTIZ) == "https://first.example"
 
 
 class TestKeysOfOlderVersions:
@@ -152,63 +130,57 @@ class TestKeysOfOlderVersions:
 
     @pytest.fixture
     def old_key(self, client: TestClient, fake_keyring: Any) -> Any:
-        fake_keyring.set_password(config.KEYRING_SERVICE, "gemini", KEY)
+        settings = config.load()
+        settings.publish.postiz_url = "https://first.example/api"
+        config.save(settings)
+        fake_keyring.set_password(config.KEYRING_SERVICE, POSTIZ, KEY)
         return fake_keyring
 
-    def test_belongs_to_the_service_itself(self, client: TestClient, old_key: Any) -> None:
-        assert config.get_secret("gemini") == KEY
-        assert config.get_secret("gemini", "https://ai.example") is None
+    def test_belongs_to_the_service_itself(self, client: TestClient, fake_keyring: Any) -> None:
+        fake_keyring.set_password(config.KEYRING_SERVICE, "youtube_api_key", KEY)
+        assert config.get_secret("youtube_api_key") == KEY
+        assert config.get_secret("youtube_api_key", "https://ai.example") is None
 
-    def test_belongs_to_the_address_that_was_filled_in(
-        self, client: TestClient, old_key: Any
-    ) -> None:
-        settings = config.load()
-        settings.provider("gemini").base_url = "https://openrouter.example/api/v1"
-        config.save(settings)
-
-        assert config.get_secret("gemini") is None
-        assert config.get_secret("gemini", "https://openrouter.example/api/v1") == KEY
+    def test_belongs_to_the_address_that_was_filled_in(self, old_key: Any) -> None:
+        assert config.get_secret(POSTIZ, "https://second.example") is None
+        assert config.get_secret(POSTIZ, "https://first.example") == KEY
 
     def test_does_not_follow_a_change_of_address(self, client: TestClient, old_key: Any) -> None:
         # Nothing has read the key yet when the address changes.
-        settings = use(client, "gemini", "https://ai.example")
+        settings = use(client, "https://second.example")
 
-        assert (
-            settings["key_servers"]["gemini"]["stored"]
-            == "https://generativelanguage.googleapis.com"
-        )
-        assert config.get_secret("gemini", "https://ai.example") is None
+        assert settings["key_servers"][POSTIZ]["stored"] == "https://first.example"
+        assert config.get_secret(POSTIZ, "https://second.example") is None
 
     def test_the_address_cannot_change_while_the_keyring_refuses(
         self, client: TestClient, old_key: Any
     ) -> None:
         old_key.failing = True
-        chosen = {"gemini": {"base_url": "https://ai.example"}}
 
-        response = client.put("/api/settings", json={"providers": chosen})
+        response = client.put(
+            "/api/settings", json={"publish": {"postiz_url": "https://second.example"}}
+        )
 
         assert (response.status_code, code(response)) == (503, "keyring_unavailable")
         old_key.failing = False
-        assert config.get_secret("gemini", "https://ai.example") is None
-        assert config.get_secret("gemini") == KEY
+        assert config.get_secret(POSTIZ, "https://second.example") is None
+        assert config.get_secret(POSTIZ, "https://first.example") == KEY
 
     def test_an_address_nobody_can_read_gets_nothing(
         self, client: TestClient, old_key: Any
     ) -> None:
         settings = config.load()
-        settings.provider("gemini").base_url = "http://[broken"
+        settings.publish.postiz_url = "http://[broken"
         config.save(settings)
 
-        assert config.get_secret("gemini", "http://[broken") is None
-        assert use(client, "gemini", "https://ai.example")["keys_present"]["gemini"] is False
+        assert config.get_secret(POSTIZ, "http://[broken") is None
+        assert use(client, "https://second.example")["keys_present"][POSTIZ] is False
 
 
 class TestRequestsOfTheAiProviders:
     def ask(self, name: str, address: str) -> Any:
         settings = config.Settings()
-        settings.providers[name] = config.ProviderSettings(model=FREE, base_url=address)
-        if name != "ollama":
-            config.set_secret(name, KEY, address)
+        settings.providers[name] = config.ProviderSettings(model="m", base_url=address)
         return build_provider(name, settings)
 
     @EVERY_PROVIDER
@@ -277,7 +249,6 @@ class TestAddressesInTheSettings:
     )
     def test_unsafe_ones_are_refused(self, client: TestClient, address: str, expected: str) -> None:
         places: list[tuple[str, dict[str, Any]]] = [
-            ("providers.gemini.base_url", {"providers": {"gemini": {"base_url": address}}}),
             ("providers.ollama.base_url", {"providers": {"ollama": {"base_url": address}}}),
             ("publish.postiz_url", {"publish": {"postiz_url": address}}),
         ]
@@ -291,32 +262,32 @@ class TestAddressesInTheSettings:
 
     def test_an_old_unsafe_address_does_not_block_other_settings(self, client: TestClient) -> None:
         settings = config.load()
-        settings.provider("gemini").base_url = "http://ai.example/v1"
+        settings.publish.postiz_url = "http://ai.example/v1"
         config.save(settings)
 
         response = client.put("/api/settings", json={"clips": {"max_clips": 3}})
 
         assert response.status_code == 200
-        assert response.json()["key_servers"]["gemini"]["current"] == "http://ai.example"
-        assert code(store(client, "gemini")) == "https_required"
+        assert response.json()["key_servers"][POSTIZ]["current"] == "http://ai.example"
+        assert code(store(client, POSTIZ)) == "https_required"
 
 
 class TestRemovingAKey:
     def test_a_locked_keyring_is_reported(self, client: TestClient, fake_keyring: Any) -> None:
-        store(client, "gemini")
+        store(client, "pexels_api_key")
         real = fake_keyring.delete_password
 
         def locked(*_: str) -> None:
             raise RuntimeError("locked")
 
         fake_keyring.delete_password = locked
-        response = client.delete("/api/settings/secrets/gemini")
+        response = client.delete("/api/settings/secrets/pexels_api_key")
         assert (response.status_code, code(response)) == (503, "keyring_unavailable")
-        assert client.get("/api/settings").json()["keys_present"]["gemini"] is True
+        assert client.get("/api/settings").json()["keys_present"]["pexels_api_key"] is True
 
         fake_keyring.delete_password = real
-        assert client.delete("/api/settings/secrets/gemini").status_code == 204
-        assert client.get("/api/settings").json()["keys_present"]["gemini"] is False
+        assert client.delete("/api/settings/secrets/pexels_api_key").status_code == 204
+        assert client.get("/api/settings").json()["keys_present"]["pexels_api_key"] is False
 
     def test_a_key_that_is_not_there_is_fine(self, client: TestClient, fake_keyring: Any) -> None:
         def not_found(*_: str) -> None:
@@ -324,16 +295,17 @@ class TestRemovingAKey:
 
         fake_keyring.delete_password = not_found
 
-        assert client.delete("/api/settings/secrets/gemini").status_code == 204
+        assert client.delete("/api/settings/secrets/pexels_api_key").status_code == 204
 
     def test_a_keyring_that_cannot_be_read(self, failing_keyring: object) -> None:
         with pytest.raises(config.SecretStorageError):
-            config.delete_secret("gemini")
+            config.delete_secret("pexels_api_key")
 
     def test_a_key_for_another_server_can_be_removed(self, client: TestClient) -> None:
-        store(client, "gemini")
-        use(client, "gemini", "https://ai.example")
+        use(client, "https://first.example")
+        store(client, POSTIZ)
+        use(client, "https://ai.example")
 
-        client.delete("/api/settings/secrets/gemini")
+        client.delete(f"/api/settings/secrets/{POSTIZ}")
 
-        assert config.secret_origin("gemini") is None
+        assert config.secret_origin(POSTIZ) is None

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 
 import { expect, test, type Page } from '@playwright/test'
 
-import { callApi, projectSources, saveSettings, setKey, startJob } from './backend'
+import { callApi, projectSources, saveSettings, startJob } from './backend'
 import { chooseFile, filePath, openProject, stayOnClip } from './helpers'
 
 /** A real import and analysis, on a computer that may be busy. */
@@ -253,11 +253,11 @@ test('says what to do when there is nothing yet', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Video toevoegen' })).toHaveCount(1)
 })
 
-test('asks before the text of a video goes to an AI service', async ({ page, request }) => {
-  await setKey(request, 'gemini', 'good-key')
+test('asks before the text of a video goes to another computer', async ({ page, request }) => {
+  const { providers } = await callApi<{ providers: object }>(request, 'GET', '/settings')
   await saveSettings(request, {
-    active_provider: 'gemini',
-    providers: { gemini: { model: 'gemini-3.8-flash' } },
+    active_provider: 'ollama',
+    providers: { ollama: { model: 'm', base_url: 'https://ollama.invalid' } },
     general: { ai_notice_accepted: [] },
   })
   try {
@@ -277,12 +277,10 @@ test('asks before the text of a video goes to an AI service', async ({ page, req
 
     await start.click()
     await notice.getByRole('button', { name: 'Begrepen' }).click()
-    await expect(page.getByRole('region', { name: 'Transcript' })).toBeVisible({
-      timeout: ANALYSIS_MS,
-    })
+    await expect(notice).toBeHidden()
+    await expect(page.getByRole('progressbar').first()).toBeVisible()
   } finally {
-    await saveSettings(request, { active_provider: 'quick' })
-    await setKey(request, 'gemini', null)
+    await saveSettings(request, { active_provider: 'quick', providers })
   }
 })
 
@@ -528,7 +526,7 @@ test('tries projects again from the list, one or all that stopped together', asy
     const jobs: { source: { title: string } }[] = await response.json()
     const changed = jobs.map((job) =>
       failed && job.source.title.startsWith('Archief')
-        ? { ...job, status: 'failed', error_code: 'ai_unreachable' }
+        ? { ...job, status: 'failed', error_code: 'ai_bad_answer' }
         : job,
     )
     await route.fulfill({ response, json: changed })

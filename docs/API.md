@@ -20,9 +20,9 @@ not fit the quota at a new `discover.interval_hours`.
 ```ts
 interface Settings {
   general: { language: 'nl' | 'en' | null; terms_accepted_at: string | null; onboarding_done: boolean
-             ai_notice_accepted: string[]    // servers, such as https://generativelanguage.googleapis.com
+             ai_notice_accepted: string[]    // servers, such as http://192.168.1.20:11434
              run_in_background: boolean }
-  active_provider: 'quick' | 'gemini' | 'ollama'   // 'quick' = without AI
+  active_provider: 'quick' | 'ollama'   // 'quick' = without AI
   providers: Record<string, { model: string; base_url: string | null }>
   whisper: { model: string; language: string; use_gpu: boolean; use_apple_gpu: boolean; compute_type: string }
   clips: { min_duration_s: number; max_duration_s: number; max_clips: number; extra_instructions: string
@@ -41,11 +41,11 @@ interface Settings {
   updates: { auto_check: boolean; auto_download: boolean; channel: 'stable' | 'beta' }
   keys_present: Record<SecretName, boolean>      // read only: a key for key_servers.current is stored
   key_servers: Record<SecretName, { current: string | null; stored: string | null }>   // read only
-  ai_receivers: Record<'gemini' | 'ollama',   // read only
+  ai_receivers: Record<'ollama',              // read only
                        { server: string | null; needs_notice: boolean }>
   old_keys: string[]                             // read only: stored keys of services that the app no longer uses
 }
-type SecretName = 'gemini' | 'youtube_api_key' | 'postiz_api_key' | 'pexels_api_key' | 'pixabay_api_key'
+type SecretName = 'youtube_api_key' | 'postiz_api_key' | 'pexels_api_key' | 'pixabay_api_key'
 ```
 
 | Route | Purpose |
@@ -53,7 +53,7 @@ type SecretName = 'gemini' | 'youtube_api_key' | 'postiz_api_key' | 'pexels_api_
 | `PUT /settings/secrets/{name}` `{value, server?}` | Store a key in the OS keyring, for the server the settings point to now. `server` is the one the user saw (`key_servers.current`); `409 address_changed` if it is another one by now. `422 address_missing` for Postiz without an address, `503 keyring_unavailable`, `422 invalid_key` for characters that no key has. |
 | `DELETE /settings/secrets/{name}` | Remove a key, whatever server it is for. Also one of `old_keys`; such a name can only be removed. `503 keyring_unavailable` when it may still be there |
 
-**A key belongs to one server**: the scheme, host, and port it was entered for, such as `https://generativelanguage.googleapis.com`. The app never sends it to another one. When the address changes, `keys_present` becomes false, `key_servers.stored` still names the server of the stored key, and the user is asked for a new key. Going back to the old address makes the stored key work again. A new key replaces the stored one. Keys stored by an older version belong to the address in the settings at that moment, or else to the service itself.
+**A key belongs to one server**: the scheme, host, and port it was entered for, such as `https://postiz.example.com`. The app never sends it to another one. When the address changes, `keys_present` becomes false, `key_servers.stored` still names the server of the stored key, and the user is asked for a new key. Going back to the old address makes the stored key work again. A new key replaces the stored one. Keys stored by an older version belong to the address in the settings at that moment, or else to the service itself.
 
 **Addresses** in `providers.*.base_url` and `publish.postiz_url` are checked when they change: `422 bad_address {fields}` for anything but http or https, for a name or password in the address, and for IP addresses in another notation, `422 https_required {fields}` for http outside the user's own network. `503 keyring_unavailable` when an old key cannot be tied to its server first. An address without a scheme gets https.
 
@@ -169,11 +169,11 @@ How captions are drawn, in the preview and in the export (`H` is the frame heigh
 | `POST /sources/{id}/subtitles` `{path}` | Attach an `.srt`; transcription is skipped. `422 bad_subtitles` |
 | `GET /sources`, `GET /sources/{id}`, `DELETE /sources/{id}` | Lists are complete, newest first. `GET /sources` leaves out videos from the feed whose analysis was never started. `DELETE` removes the media, jobs, and clips, never exported files or posts. `409 busy` while a job runs |
 | `GET /sources/{id}/posts` → `Publication[]` | Posts with clips of this source that still wait in Postiz: drafts, posts on their way there, and scheduled posts whose moment has not passed |
-| `POST /jobs` `{source_id, confirm_large?, without_ai?}` → `201 Job` | Start the analysis with the current settings. The job keeps its own copy of them. `without_ai` chooses moments without AI for this job only. A source can have several jobs; each has its own clips, and an earlier one never changes. The transcript of an earlier job is used again when the speech model, the language, and the file are the same. `404 source_not_found`. `409 ai_notice_required` `{provider, server}`: text would go to a server that is not in `general.ai_notice_accepted`; show `AiNotice` and start again. Another address is another server, also in the own network. Only a server on this computer needs no notice. Older versions stored the name of the provider; that counts for the address in the settings at that moment. `409 ai_no_key` and `409 ai_model_missing` `{provider}`: the chosen AI is not set up |
+| `POST /jobs` `{source_id, confirm_large?, without_ai?}` → `201 Job` | Start the analysis with the current settings. The job keeps its own copy of them. `without_ai` chooses moments without AI for this job only. A source can have several jobs; each has its own clips, and an earlier one never changes. The transcript of an earlier job is used again when the speech model, the language, and the file are the same. `404 source_not_found`. `409 ai_notice_required` `{provider, server}`: text would go to a server that is not in `general.ai_notice_accepted`; show `AiNotice` and start again. Another address is another server, also in the own network. Only a server on this computer needs no notice. Older versions stored the name of the provider; that counts for the address in the settings at that moment. `409 ai_model_missing` `{provider}`: no model is chosen |
 | `GET /jobs`, `GET /jobs/{id}` | All jobs, newest first. Several can be `running`. A job is `queued` whenever it waits for its turn, also halfway: `current_stage` is then the step it waits for, and `progress` what is done. `paused_until`: a website refused another download, and this one is tried after that moment. `is_first`: the user put it before the others, also after a restart |
 | `POST /jobs/{id}/first` → `Job` | Let a waiting job go before all others in every lane. What is running goes on. `409 job_not_waiting` |
 | `GET /jobs/{id}/events` | SSE: `snapshot` (Job), `progress` `{stage, stage_progress, overall, detail, seconds_left, thinking}`, `waiting` `{stage}` (waits for its turn to do this step), `done`, `failed` `{error_code, error}`, `cancelled`, `heartbeat`. `detail`: `model_download` while the speech model is fetched, `thinking` while an AI works, else null. `seconds_left`: for this step, null until that can be said honestly. `thinking`, every 3 seconds: `{part, parts, seconds, model, server}`, with how long the AI has been busy with this part. The stream ends after `done`, `failed`, `cancelled`, or the snapshot of a job that has ended |
-| `POST /jobs/{id}/cancel`, `POST /jobs/{id}/retry` | A running job answers `running` until it has stopped, then the `cancelled` event follows. A waiting job is `cancelled` at once. Retry resumes at the stage that stopped. Parts of the text that an AI service already judged are not sent again. While there are no clips yet it takes over the current settings, because a missing key or model is fixed there; then the same `409` answers as for a start apply. `409 job_not_active`, `409 job_active` |
+| `POST /jobs/{id}/cancel`, `POST /jobs/{id}/retry` | A running job answers `running` until it has stopped, then the `cancelled` event follows. A waiting job is `cancelled` at once. Retry resumes at the stage that stopped. Parts of the text that an AI already judged are not sent again. While there are no clips yet it takes over the current settings, because a missing key or model is fixed there; then the same `409` answers as for a start apply. `409 job_not_active`, `409 job_active` |
 | `GET /jobs/{id}/clips` | Ranked |
 | `GET /jobs/{id}/media` → `{video_url \| null, progress \| null}` | Signed path for the player. Not every webview plays mkv, webm, HEVC, or 10-bit video, so those get a copy in H.264 of at most 720p. `video_url` is null while it is being made: ask again. Because of that copy, place the crop with fractions of `source_width` and `source_height`. `404 media_missing` |
 | `/media/source/{id}`, `/media/thumbnail/{id}` | Signed. The id of a job or a source. Supports ranges. `404 media_missing`, `409 not_ready` while a playable copy is being made |
@@ -192,7 +192,7 @@ How captions are drawn, in the preview and in the export (`H` is the frame heigh
 | `GET /exports/tasks`, `POST /exports/tasks/{id}/cancel` | Poll while a task is active |
 | `GET /exports/{id}/media` → `{video_url}` | Signed path of an exported file. Only when it is unchanged, and in the current folder for exports or one of the default ones. `404 media_missing` |
 | `GET /caption-styles` → `CaptionStyle[]` | The built-in styles, then those of the user (phase 6) |
-| `GET /ai/providers` → `{name, requires_key, has_key, available, detail_code, models: {id, name}[]}[]` | `detail_code`: `ok`, `no_key`, `bad_key`, `unreachable`, `no_models`, `rate_limited`, `error`, and for Ollama `not_ollama` (another program answers) and `http_only` (https at a server in the own network that only has http). `GET /ai/providers/{name}` does this for one provider. Ollama models that run in the cloud are left out. `requires_key` is false for a server in the user's own network. Providers do not follow redirects (`unreachable`), and use no proxy for the own network |
+| `GET /ai/providers` → `{name, available, detail_code, models: {id, name}[]}[]` | `detail_code`: `ok`, `unreachable`, `no_models`, `error`, `not_ollama` (another program answers) and `http_only` (https at a server in the own network that only has http). `GET /ai/providers/{name}` does this for one provider. Ollama models that run in the cloud are left out. Providers do not follow redirects (`unreachable`), and use no proxy for the own network |
 | `POST /ai/ollama/pull` `{model}` | `422 cloud_model`. SSE: `progress` `{completed, total, status}`, `done`, `failed` `{error_code}`. Closing the connection stops the download |
 | `GET /models` → `Model[]`, `POST /models/{id}/download` → `202 Model`, `DELETE /models/{id}` | `Model = {id, kind: 'speech' \| 'face' \| 'voice', size_bytes, installed, recommended, download: {progress, error_code} \| null, chip: {outcome: 'chip' \| 'slower' \| 'different' \| 'failed', gain: number \| null} \| null}`. `chip` says how the trial of a Mac's graphics chip ended. For speech models `id` is the value of `whisper.model`. Poll while `download` is set without an `error_code`. `DELETE` also stops a download. `409 busy` when a running job uses the model |
 | `GET /health` → `{status, version, busy, work}` | `work`: what is running, any of `import`, `create`, `analysis`, `export`, `voice`, `post`, `model_download`, `ytdlp_update`. `busy`: whether that is anything. An app update waits for it, and closing the app asks first (SPECIFICATION.md, 5.5). A job that only waits until `paused_until` does not count. New kinds of work are added in `backend/trendknip/activity.py` |
@@ -203,7 +203,7 @@ Every `507 disk_full` has `needed_bytes`, including the 500 MB that stay free, a
 
 Export task error codes: `disk_full`, `export_failed`, `folder_unavailable`, `voice_missing` (a recording is gone), `internal`. An unknown id gives `404 not_found`.
 
-Job error codes: `rights_required`, `bad_subtitles`, `no_speech`, `no_clips`, `model_missing`, `model_download_failed`, `ai_no_key`, `ai_bad_key`, `ai_rate_limited`, `ai_unreachable`, `ai_ollama_unreachable`, `ai_model_missing`, `ai_model_slow` (Ollama did not answer in time), `ai_ollama_settings` (a quantized cache without flash attention), `ai_model_unusable` (does not fit or work on this computer), `ai_refused`, `ai_bad_answer`, `media_missing`, `disk_full`, `ffmpeg_failed`, `crashed` (the app stopped twice during this job), `internal`.
+Job error codes: `rights_required`, `bad_subtitles`, `no_speech`, `no_clips`, `model_missing`, `model_download_failed`, `ai_ollama_unreachable`, `ai_model_missing`, `ai_model_slow` (Ollama did not answer in time), `ai_ollama_settings` (a quantized cache without flash attention), `ai_model_unusable` (does not fit or work on this computer), `ai_bad_answer`, `media_missing`, `disk_full`, `ffmpeg_failed`, `crashed` (the app stopped twice during this job), `internal`.
 
 `Clip.reason` of a clip that was chosen without AI (`provider: 'quick'`) is a list of codes instead of a sentence, for example `quick:question,number,ending`. There is always at least one:
 
@@ -538,7 +538,7 @@ interface CreateChoices {
 |---|---|
 | `GET /create/choices` → `CreateChoices` | What can be used on this computer |
 | `POST /create/understand` `{prompt}` → `Plan & { stories: number; longest_s: number \| null; missing: ('name' \| 'what' \| 'when')[]; voice_tone: string }` | By rules, without an AI and at once. `stories`: how many different ones the app can tell without an AI. `longest_s`: how long those can last at most, about; null when an AI writes them. `voice_tone`: for the list of voices. `missing`: what an ad or invitation still needs; `POST /create` then gives `422 ad_needs_name`, `ad_needs_what`, or `ad_needs_when`. For showing it while the user types |
-| `POST /create` `{prompt, plan?, options?, stories?: string[], confirm_download?}` → `201 Creation` | Starts. `plan` can hold a part: what is left out is read from the prompt. `options` left out: `settings.create`. `confirm_download`: the voice model may be downloaded, see `voice_model`; otherwise `409 voice_model_missing`. `stories`: texts of the user, one per video, used as they are; then no AI is needed and `count` follows. `422 prompt_empty`, `422 prompt_unsuitable`, `409 ai_notice_required` `{provider, server}`, `409 ai_no_key`, `409 ai_model_missing`, `409 writer_missing` (no AI is chosen, and there are no `stories`), `409 pictures_missing` (`plan.style` is `realistic` and no source of real pictures is ready; nothing was made), `507 disk_full` |
+| `POST /create` `{prompt, plan?, options?, stories?: string[], confirm_download?}` → `201 Creation` | Starts. `plan` can hold a part: what is left out is read from the prompt. `options` left out: `settings.create`. `confirm_download`: the voice model may be downloaded, see `voice_model`; otherwise `409 voice_model_missing`. `stories`: texts of the user, one per video, used as they are; then no AI is needed and `count` follows. `422 prompt_empty`, `422 prompt_unsuitable`, `409 ai_notice_required` `{provider, server}`, `409 ai_model_missing`, `409 writer_missing` (no AI is chosen, and there are no `stories`), `409 pictures_missing` (`plan.style` is `realistic` and no source of real pictures is ready; nothing was made), `507 disk_full` |
 | `GET /create` → `Creation[]`, `GET /create/{id}` | The newest 20, newest first. Poll once a second while the status is `working` |
 | `POST /create/{id}/cancel`, `POST /create/{id}/resume` | What is finished stays |
 | `POST /create/{id}/videos/{video}/cancel` → `Creation` | Stops one video, the others go on. `.../make` starts it again |
@@ -560,21 +560,21 @@ Error codes of a video: `story_too_alike`, `story_unusable`, `story_unsuitable` 
 
 | Route | Purpose |
 |---|---|
-| `GET /create/voices?language=&limit=&tone=&gender=&age=&search=` | `{ voices: Voice[]; total: number; sources: { id: 'system' \| 'gemini'; ready; error_code; needs_key; count }[] }`. `limit` 1 to 100. The favourites first, then a varied choice that fits `tone`, those of the system last. |
-| `POST /create/{id}/videos/{video}/speak` `{voice: {id, speed}, all?}` → `Creation` | The same story in another voice; `all`: every video that has a story. `409 ai_notice_required`: the text would go to a service that the user was not told about |
+| `GET /create/voices?language=&limit=&tone=&gender=&age=&search=` | `{ voices: Voice[]; total: number; sources: { id: 'system'; ready; error_code; count }[] }`. `limit` 1 to 100. The favourites first, then a varied choice that fits `tone`, those of the system last. |
+| `POST /create/{id}/videos/{video}/speak` `{voice: {id, speed}, all?}` → `Creation` | The same story in another voice; `all`: every video that has a story. |
 | `POST /create/{id}/videos/{video}/speak/undo` → `Creation` | Back to the voice before, which was kept |
-| `POST /create/{id}/videos/{video}/sample` `{voice_id}` → sound | The first sentence of this story. `409 ai_notice_required` as above |
+| `POST /create/{id}/videos/{video}/sample` `{voice_id}` → sound | The first sentence of this story. |
 | `GET /create?job_id=` | The creation that made a project, or an empty list |
 
 ```ts
-interface Voice { id: string; source: 'system' | 'gemini'; name: string; description: string
+interface Voice { id: string; source: 'system'; name: string; description: string
   language: 'en' | 'nl'; gender: 'f' | 'm' | ''; age: '' | 'young' | 'middle' | 'old'; accent: string; styles: string[]
   sample_url: string }                                 // made when it is played, and kept
 // A video has: voice: { id; name; source } | null (null: a recording of the user) and can_undo_voice: boolean
 // The source can also be one that is gone, in a video of an older version
 ```
 
-Codes: `voice_no_key`, `voice_key_invalid`, `voice_limit`, `voice_refused`, `voice_offline`, `voice_missing`, `voice_none`, `voice_failed`, `video_busy`. `voice_limit`: the free limit of Google is used up for now. Voices of Google use the key `gemini`, with one model that has a free tier.
+Codes: `voice_missing`, `voice_none`, `voice_failed`, `video_busy`.
 
 `settings.create` = `{ voices: { en: string | null; nl: string | null }, speed: number, voice_count: number, favourite_voices: string[], own_voice: boolean, pictures: string[], sound: 'none' | 'soft' }`: what a new creation uses when the user chooses nothing else. A voice that is null is the first one of that language.
 

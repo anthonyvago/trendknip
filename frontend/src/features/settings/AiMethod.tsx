@@ -2,21 +2,19 @@ import { useState } from 'react'
 
 import { useAiProvider, useRefreshAiProviders, type AiProvider } from '../../api/ai'
 import type { ProviderName } from '../../api/settings'
-import { Button, ErrorNote, Field, Select } from '../../components/ui'
-import { hasMessage, useI18n, type MessageKey } from '../../i18n'
+import { ErrorNote, Field, Select } from '../../components/ui'
+import { useI18n } from '../../i18n'
 import { AiNotice, needsNotice, type AiService } from './AiNotice'
-import { Choices, LinkButton, type Choice } from './fields'
-import { LINKS } from './links'
+import { Choices, type Choice } from './fields'
 import { NextAi } from './NextAnalysis'
 import { OllamaDownload } from './OllamaDownload'
 import { OldKeys } from './OldKeys'
 import { OllamaPlace } from './OllamaPlace'
 import { useSave } from './save'
-import { SecretField } from './SecretField'
 
-const METHODS: ProviderName[] = ['quick', 'ollama', 'gemini']
+const METHODS: ProviderName[] = ['quick', 'ollama']
 
-/** How highlights are chosen: without AI, on this computer, or with Google. */
+/** How highlights are chosen: without AI, or with an AI on a computer of the user. */
 export function AiMethod() {
   const { t } = useI18n()
   const { settings, save } = useSave()
@@ -31,7 +29,7 @@ export function AiMethod() {
     value: name,
     label: t(`settings.ai.${name}`),
     help: t(`settings.ai.${name}.help`),
-    details: name === 'quick' ? undefined : <ProviderSetup name={name} />,
+    details: name === 'quick' ? undefined : <OllamaSetup />,
   }))
 
   return (
@@ -58,102 +56,31 @@ export function AiMethod() {
   )
 }
 
-function ProviderSetup({ name }: { name: Exclude<ProviderName, 'quick'> }) {
-  const { t } = useI18n()
+function OllamaSetup() {
   const { settings, save } = useSave()
-  const status = useAiProvider(name)
+  const status = useAiProvider('ollama')
   const refresh = useRefreshAiProviders()
   const provider = status.data
-  const saved = settings.providers[name] ?? { model: '', base_url: null }
+  const model = settings.providers.ollama?.model ?? ''
+  const use = (chosen: string) => save({ providers: { ollama: { model: chosen } } })
 
   return (
     <>
-      {name === 'gemini' && (
-        <div className="grid gap-3">
-          <SecretField
-            name={name}
-            label={t('settings.ai.key')}
-            onChange={() => void refresh()}
-          />
-          {!settings.keys_present[name] && (
-            <div>
-              <LinkButton href={LINKS.geminiKeys}>{t('settings.ai.key.open')}</LinkButton>
-            </div>
-          )}
-          <p className="text-sm">{t('gemini.no_billing')}</p>
-          <p className="text-xs text-muted">{t('gemini.limit')}</p>
-        </div>
-      )}
-
       <ErrorNote error={status.error} />
-      {name === 'ollama' ? (
-        <OllamaPlace
-          provider={provider}
-          loading={status.isFetching}
-          onRetry={() => void refresh()}
-        />
-      ) : (
-        <ProviderStatus
-          name={name}
-          provider={provider}
-          loading={status.isFetching}
-          onRetry={() => void refresh()}
-        />
-      )}
-
-      {provider?.available && (
-        <ModelSelect
-          provider={provider}
-          value={saved.model}
-          onChange={(model) => save({ providers: { [name]: { model } } })}
-        />
-      )}
-      {name === 'ollama' && ['ok', 'no_models'].includes(provider?.detail_code ?? '') && (
+      <OllamaPlace
+        provider={provider}
+        loading={status.isFetching}
+        onRetry={() => void refresh()}
+      />
+      {provider?.available && <ModelSelect provider={provider} value={model} onChange={use} />}
+      {['ok', 'no_models'].includes(provider?.detail_code ?? '') && (
         <OllamaDownload
-          onDone={(model) => {
-            if (!saved.model) save({ providers: { ollama: { model } } })
+          onDone={(downloaded) => {
+            if (!model) use(downloaded)
           }}
         />
       )}
     </>
-  )
-}
-
-function ProviderStatus({
-  name,
-  provider,
-  loading,
-  onRetry,
-}: {
-  name: ProviderName
-  provider: AiProvider | undefined
-  loading: boolean
-  onRetry: () => void
-}) {
-  const { t } = useI18n()
-  if (!provider) {
-    return loading ? <p className="text-sm text-muted">{t('settings.ai.checking')}</p> : null
-  }
-  // The key field above already asks for a missing key.
-  if (provider.detail_code === 'no_key') return null
-
-  const specific = `settings.ai.status.${name}.${provider.detail_code}`
-  const general = `settings.ai.status.${provider.detail_code}`
-  const message: MessageKey = hasMessage(specific)
-    ? specific
-    : hasMessage(general)
-      ? general
-      : 'settings.ai.status.error'
-  if (provider.available) return <p className="text-sm text-good">{t(message)}</p>
-  return (
-    <div className="grid gap-3 text-sm">
-      <p className="text-bad">{t(message)}</p>
-      <div className="flex flex-wrap gap-2">
-        <Button busy={loading} onClick={onRetry}>
-          {loading ? t('settings.ai.checking') : t('settings.ai.retry')}
-        </Button>
-      </div>
-    </div>
   )
 }
 

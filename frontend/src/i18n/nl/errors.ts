@@ -52,29 +52,19 @@ const errors = {
   'error.no_speech':
     'In deze video is geen spraak gevonden. Controleer of het geluid klopt, of kies een groter spraakmodel bij Instellingen.',
   'error.no_clips':
-    'Er is geen sterk moment gevonden, dus krijg je ook geen saaie clips. Probeer een video met een verhaal, een vraag of duidelijk advies. Bij Instellingen kun je een AI-dienst of een kortere minimale lengte kiezen.',
+    'Er is geen sterk moment gevonden, dus krijg je ook geen saaie clips. Probeer een video met een verhaal, een vraag of duidelijk advies. Bij Instellingen kun je Ollama of een kortere minimale lengte kiezen.',
   'error.model_missing':
     'Dit spraakmodel bestaat niet meer. Kies een ander model bij Instellingen.',
   'error.model_download_failed':
     'Het model kon niet worden gedownload. Controleer je internetverbinding en probeer het opnieuw.',
   'error.ai_notice_required':
-    'De tekst van je video gaat naar een AI-dienst. Lees bij Instellingen, onder Highlights kiezen, wat dat betekent.',
+    'De tekst van je video gaat naar een andere computer. Lees bij Instellingen, onder Highlights kiezen, wat dat betekent.',
   'error.cloud_model':
     'Dit model draait op de servers van Ollama, dus de tekst van je video zou je computer verlaten. Kies een model zonder cloud in de naam.',
-  'error.ai_no_key':
-    'Er is nog geen sleutel ingesteld voor deze AI-dienst. Voeg die toe bij Instellingen, of kies Zonder AI.',
-  'error.ai_bad_key':
-    'De AI-dienst accepteert je sleutel niet. Controleer de sleutel bij Instellingen.',
-  'error.ai_rate_limited':
-    'De gratis limiet van Google is nu op. Probeer het over een paar minuten opnieuw. Helpt dat niet, dan begint hij rond 9 uur ’s ochtends Nederlandse tijd opnieuw.',
-  'error.ai_unreachable':
-    'De AI-dienst is niet bereikbaar. Controleer je internetverbinding en probeer het opnieuw.',
   'error.ai_ollama_unreachable':
     'Ollama op {address} antwoordt niet. Zet die computer aan, start Ollama en probeer het opnieuw.',
   'error.ai_model_missing':
     'Er is geen AI-model gekozen, of het gekozen model bestaat niet meer. Kies een model bij Instellingen.',
-  'error.ai_refused':
-    'De AI-dienst wil deze video niet beoordelen. Probeer een andere dienst of kies Zonder AI.',
   'error.ai_bad_answer':
     'Het AI-model gaf geen bruikbaar antwoord. Probeer het opnieuw of kies een ander model.',
   'error.media_missing':
@@ -257,7 +247,7 @@ const errors = {
   'error.ad_needs_when':
     'Wanneer is het? Zet de dag in je opdracht, zoals: op zaterdag 6 juni om 14.00 uur.',
   'error.writer_missing':
-    'Kies eerst een AI die het verhaal schrijft, of schrijf het zelf.',
+    'Voor dit verhaal heeft de app Ollama nodig. Stel die in bij Instellingen, Highlights kiezen, of schrijf het verhaal zelf.',
   'error.voice_model_missing':
     'De stem staat nog niet op je computer. Probeer het opnieuw, dan downloadt de app hem.',
   'error.voice_failed':
@@ -283,16 +273,6 @@ const errors = {
     'Pexels of Pixabay accepteert de sleutel niet. Controleer hem bij Instellingen, Video’s uit een opdracht.',
   'error.stock_limit':
     'Pexels of Pixabay geeft nu geen video’s meer. Probeer het over een uur opnieuw, of kies een andere bron.',
-  'error.voice_no_key':
-    'Voor deze stem heb je een eigen sleutel voor Google Gemini nodig. Vul hem in bij Instellingen, Video’s uit een opdracht.',
-  'error.voice_key_invalid':
-    'De dienst van deze stem accepteert de sleutel niet, of de sleutel mag geen tekst voorlezen. Controleer hem bij Instellingen.',
-  'error.voice_limit':
-    'De gratis limiet van Google is nu op. Probeer het over een paar minuten opnieuw. Helpt dat niet, dan begint hij rond 9 uur ’s ochtends Nederlandse tijd opnieuw. Of kies een andere stem.',
-  'error.voice_refused':
-    'De dienst wilde deze tekst niet voorlezen. Verander de zin, of kies een andere stem.',
-  'error.voice_offline':
-    'De dienst van deze stem is niet bereikbaar. Controleer je internetverbinding en probeer het opnieuw.',
   'error.video_busy':
     'Deze video wordt gemaakt. Wacht tot hij klaar is.',
   'error.picture_failed':

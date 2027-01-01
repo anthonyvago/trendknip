@@ -1,4 +1,6 @@
+import type { CreateLanguage } from '../../api/create'
 import { useSettings, useUpdateSettings } from '../../api/settings'
+import { useVoices } from '../../api/voices'
 
 export const DEFAULT_COUNT = 10
 export const MOST_VOICES = 100
@@ -22,4 +24,20 @@ export function useVoiceSettings() {
         },
       }),
   }
+}
+
+/**
+ * The voices to choose from. Only with more than ten, which is `many`, does the number that
+ * the user wants to see count, and is there something to search.
+ */
+export function useVoiceList(
+  language: CreateLanguage,
+  filter: { search: string; gender: string },
+) {
+  const { count } = useVoiceSettings()
+  const limit = Math.max(count, DEFAULT_COUNT)
+  const many = (useVoices(language, limit).data?.total ?? 0) > DEFAULT_COUNT
+  const { data, error, isPending, refetch } = useVoices(language, limit, filter)
+  const voices = many ? data?.voices.slice(0, count) : data?.voices
+  return { voices, total: data?.total ?? 0, many, error, isPending, refetch }
 }

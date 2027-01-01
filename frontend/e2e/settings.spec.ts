@@ -9,23 +9,17 @@ import { fakeThumbnails } from './thumbnails'
 const open = (page: Page, section: string) => page.goto(`/#/settings/${section}`)
 const saved = (page: Page) => expect(page.getByText('Opgeslagen', { exact: true })).toBeVisible()
 
-const backend = `http://127.0.0.1:${8737 + Number(process.env.TK_PORT_OFFSET ?? 0)}`
-
-const headers = { 'X-TrendKnip-Token': 'dev-token-not-secret' }
-
 // A test should not depend on what the one before it left behind.
 test.beforeEach(async ({ request }) => {
   await saveSettings(request, {
     general: { language: 'nl', ai_notice_accepted: [] },
     active_provider: 'quick',
     providers: {
-      gemini: { model: '' },
       ollama: { model: '' },
     },
     appearance: { follow_system: true },
     discover: { region: 'NL', interval_hours: 3 },
   })
-  await request.delete(`${backend}/api/settings/secrets/gemini`, { headers })
 })
 
 test('every section opens from the menu and has its own address', async ({ page }) => {
@@ -241,49 +235,40 @@ test('the key of one Postiz server does not go to another', async ({ page, reque
   own.stop()
 })
 
-test('a cloud AI is only used after the notice', async ({ page }) => {
+test('an AI on another computer is only used after the notice', async ({ page, request }) => {
+  const { providers } = await callApi<{ providers: object }>(request, 'GET', '/settings')
+  await saveSettings(request, { providers: { ollama: { base_url: 'https://ollama.invalid' } } })
   await open(page, 'ai')
   await expect(page.getByText('De volgende analyse kiest highlights zonder AI.')).toBeVisible()
-  const gemini = page.getByRole('radio', { name: 'Gemini van Google' })
-  await gemini.click()
+  const ollama = page.getByRole('radio', { name: 'Je eigen AI, thuis (Ollama)' })
+  await ollama.click()
   const notice = page.getByRole('dialog', { name: 'De tekst van je video gaat naar buiten' })
   await notice.getByRole('button', { name: 'Annuleren' }).click()
-  await expect(gemini).not.toBeChecked()
+  await expect(ollama).not.toBeChecked()
 
-  await gemini.click()
+  await ollama.click()
   await notice.getByRole('button', { name: 'Begrepen, deze AI gebruiken' }).click()
-  await expect(gemini).toBeChecked()
-  await expect(page.getByText('Er ontbreekt nog een sleutel.')).toBeVisible()
+  await expect(ollama).toBeChecked()
 
   // The notice was read, so it does not come back.
   await page.getByRole('button', { name: 'Verder zonder AI' }).click()
   await expect(page.getByRole('radio', { name: 'Zonder AI' })).toBeChecked()
-  await gemini.check()
+  await ollama.check()
   await expect(notice).toHaveCount(0)
+  await saveSettings(request, { active_provider: 'quick', providers })
 })
 
 test('the user always knows what the next analysis will use', async ({ page }) => {
   await open(page, 'ai')
-  await page.getByRole('radio', { name: 'Gemini van Google' }).click()
-  await page.getByRole('button', { name: 'Begrepen, deze AI gebruiken' }).click()
-  await page.getByLabel('Sleutel van de dienst').fill('good-key')
-  await page.getByRole('button', { name: 'Bewaren' }).click()
-  await expect(page.getByText('Verbonden', { exact: true })).toBeVisible()
+  await page.getByRole('radio', { name: 'Je eigen AI, thuis (Ollama)' }).click()
   await expect(page.getByText('Zo lukt de volgende analyse niet.')).toBeVisible()
-  await page.getByLabel('Model', { exact: true }).selectOption('gemini-3.5-flash-lite')
-  const ready = page.getByText(
-    'De volgende analyse gebruikt Gemini van Google met het model gemini-3.5-flash-lite.',
-  )
+  await page.getByLabel('Model', { exact: true }).selectOption('klein:1b')
+  const ready = page.getByText('De volgende analyse gebruikt Ollama met het model klein:1b.')
   await expect(ready).toBeVisible()
   await page.reload()
   await expect(ready).toBeVisible()
-
-  await page.getByRole('button', { name: 'Vervangen' }).click()
-  await page.getByLabel('Sleutel van de dienst').fill('wrong-key')
-  await page.getByRole('button', { name: 'Bewaren' }).click()
-  await expect(page.getByText('De dienst accepteert je sleutel niet.')).toBeVisible()
+  await page.getByRole('radio', { name: 'Zonder AI' }).click()
   await expect(ready).toHaveCount(0)
-  await page.getByRole('button', { name: 'Verder zonder AI' }).click()
 })
 
 test('a choice does not jump back when the computer is slow', async ({ page }) => {

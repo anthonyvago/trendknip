@@ -78,15 +78,17 @@ const create: Record<keyof typeof nl, string> = {
   'create.story.over': 'Text over the picture of sentence {number}',
   'create.story.over.placeholder': 'Text over the picture',
   'create.story.longest':
-    'The app tells its own story here, of about {seconds} seconds at most. For a longer one, choose a larger AI or write the story yourself.',
+    'The app tells its own story here, of about {seconds} seconds at most. For a longer one, set up Ollama or write the story yourself.',
   'create.ad.name':
     'What is it called? Add the name to your prompt between quotation marks, such as: for my company "Sweet Corner".',
   'create.ad.what':
     'What does it do, and for whom? Add one line to your prompt, such as: we repair bikes at your home.',
   'create.ad.when':
     'When is it? Add the day to your prompt, such as: on Saturday 6 June at 2 pm.',
-  'create.writer.none': 'To write a story about this subject, the app needs an AI. You have not chosen one yet.',
-  'create.writer.choose': 'Choose an AI',
+  'create.writer.none':
+    'To write a story about this subject, the app needs Ollama, an AI on a computer of your own. It is not set up yet.',
+  'create.writer.choose':
+    'Set up Ollama',
   'create.writer.again': 'Try again',
   'create.own_stories': 'Write or paste the story yourself',
   'create.own_stories.short': 'Your own stories',
@@ -96,9 +98,9 @@ const create: Record<keyof typeof nl, string> = {
   'create.stories.add': 'Another story',
   'create.stories.stop': 'Let the app write after all',
   'create.notice.title':
-    'Your prompt and story leave your computer',
+    'Your prompt leaves this computer',
   'create.notice.text':
-    'To write the story or to read it out, the app sends your prompt and the sentences of the story to {service}. If you look for highlights in a video later, its text goes there too. Picture and sound stay on your computer.',
+    'To write the story, the app sends your prompt to {service}. If you look for highlights in a video later, its text goes there too. Picture and sound stay on your computer.',
   'create.work': 'Making {count} videos, {percent}',
   'create.work.one': 'Making 1 video, {percent}',
   'create.videos': 'Videos',

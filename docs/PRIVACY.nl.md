@@ -10,8 +10,8 @@ Versie van 31 december 2026. De [Engelse versie](PRIVACY.md) is de hoofdversie.
 - TrendKnip houdt niet bij wat je doet en verstuurt nooit vanzelf een foutrapport.
 - Ook de onderdelen van andere makers in de app sturen geen gebruiksgegevens. Zie [Onderdelen van andere makers](#onderdelen-van-andere-makers).
 - Je video's blijven op je computer, tot je een clip via Postiz verstuurt.
-- Kies je een AI-dienst, dan gaat de tekst van wat er wordt gezegd naar die dienst, met wat je invulde over je kanaal en je wensen. Geluid gaat niet mee, en beeld alleen van de voorbeelden die je bij Inspiratie geeft, nadat je dat apart goedkeurde.
-- Bij een video uit een opdracht gaan je opdracht, je wensen, de namen van je figuren en de verhalen van de andere video's van die opdracht naar de AI die je koos. De stem van je systeem leest het verhaal voor op je eigen computer. Kies je een stem van Google, dan gaan de zinnen naar Google, nadat je de melding daarover hebt gelezen.
+- Geen enkel AI-bedrijf krijgt iets van je. Kies je Ollama op een andere computer, dan gaat de tekst van wat er wordt gezegd naar die computer, met wat je invulde over je kanaal en je wensen. Geluid gaat niet mee, en beeld alleen van de voorbeelden die je bij Inspiratie geeft, nadat je dat apart goedkeurde.
+- Bij een video uit een opdracht gaan je opdracht, je wensen, de namen van je figuren en de verhalen van de andere video's van die opdracht naar de AI die je koos. De stem van je systeem leest het verhaal voor op je eigen computer.
 - De app zoekt gezichten om mensen in beeld te houden. Hij herkent niet wie iemand is.
 
 ## TrendKnip gebruikt YouTube
@@ -68,10 +68,8 @@ Elke dienst waarmee de app verbinding maakt, ziet je IP-adres. In de tabel staat
 | **YouTube-speler** (Google, `youtube-nocookie.com`) | Als je de pagina van een video opent | Welke video je opent, je taal en dat je TrendKnip gebruikt. Speel je de video af, dan verzamelt YouTube ook gegevens over het kijken. YouTube kan advertenties tonen en gegevens in het venster opslaan, bijvoorbeeld met cookies. |
 | **YouTube, via yt-dlp** | Alleen als je **Video's ophalen met yt-dlp** aanzet. Als je een YouTube-link opzoekt die Ontdekken niet kent, en als je een recht hebt gekozen en op **Highlights zoeken** klikt | Welke video je opzoekt of ophaalt. Je sleutel en je Google-account gaan niet mee. |
 | **De website van een link die je plakt** | Alleen als je **Video's ophalen met yt-dlp** aanzet. Als je de link opzoekt, en als je een recht hebt gekozen en op **Highlights zoeken** klikt | Het adres dat je hebt geplakt en welke video je ophaalt. De app maakt zelf verbinding met die website en met de servers waar de video vandaan komt. Die kunnen van anderen zijn. De app stuurt geen cookies uit je browser en geen inloggegevens mee. De privacyregels van die website gelden. |
-| **Google, voor de stem van een video** ([privacybeleid](https://policies.google.com/privacy)) | Als je een van die stemmen kiest: bij het beluisteren van een voorbeeld, en als hij een verhaal voorleest, nadat je de melding hebt gelezen | Je sleutel en de zinnen die worden voorgelezen. Google gebruikt wat je in de gratis versie stuurt om zijn producten te verbeteren. |
-| **Google Gemini** ([privacybeleid](https://policies.google.com/privacy)), of Ollama op een andere computer | De tekst gaat pas mee als je die dienst hebt gekozen, de melding voor die server hebt bevestigd en een analyse start. Heb je een sleutel voor die dienst bewaard, of staat het adres in je eigen netwerk, dan vraagt de app ook de lijst met modellen op. | Je sleutel, de tekst van het transcript, waar je kanaal over gaat, je eigen wensen en de gewenste lengte en het aantal clips. Geen geluid of titel van de video. Bij een voorbeeld onder Inspiratie: één kleine afbeelding met hooguit vier momenten eruit, en alleen als je goedkeurde dat beelden naar deze server gaan. Mensen kunnen daarop herkenbaar zijn. |
 | [**Pexels**](https://www.pexels.com/privacy-policy/) en [**Pixabay**](https://pixabay.com/service/privacy/) | Alleen met een sleutel van die website, en als je die toestaat als bron van beeld voor een video uit een opdracht | Je sleutel, hooguit vijf woorden over elk beeld, en welke video de app ophaalt. Niet het verhaal, je opdracht of je eigen opnames. |
-| **Ollama** | Als je dit kiest | Hetzelfde als bij een AI-dienst, maar dan naar het programma Ollama op je eigen computer. Ollama biedt ook [modellen in de cloud](https://docs.ollama.com/faq). TrendKnip gebruikt die niet. Vul je het adres van een andere computer in, dan gaat de tekst daarheen. De app waarschuwt je eerst, ook als die computer in je eigen netwerk staat. |
+| **Ollama**, een programma op je eigen computer of op een andere van jou | Als je dit kiest. De tekst gaat pas mee als je een analyse start, of een video uit een opdracht. Staat Ollama op een andere computer, dan zegt de app dat eerst en noemt die server. De app vraagt Ollama ook om de lijst met modellen. | De tekst van het transcript, waar je kanaal over gaat, je eigen wensen en de gewenste lengte en het aantal clips, of je opdracht. Geen geluid of titel van de video. Voor een voorbeeld bij Inspiratie: één klein plaatje met hooguit vier momenten eruit, en naar een andere computer pas nadat je dat goedkeurde. Mensen daarop kunnen herkenbaar zijn. Ollama biedt ook [modellen in de cloud](https://docs.ollama.com/faq). TrendKnip gebruikt die niet. |
 | **De website van een link bij Inspiratie** | Als je de link toevoegt. Niet bij YouTube: van een YouTube-link opent de app alleen de speler | Het adres. De app haalt de pagina op en de afbeelding die de pagina voor voorbeelden aanbiedt, zonder cookies of inloggegevens |
 | [**Hugging Face**](https://huggingface.co/privacy) | Als je een spraakmodel downloadt, of als dat nog ontbreekt bij een analyse | Welk model je downloadt |
 | **Google-opslag** (`storage.googleapis.com`) | Als de app het model downloadt dat gezichten vindt | Welk bestand je downloadt |
@@ -126,7 +124,7 @@ Of deze wetten voor jouw video gelden, hangt af van je situatie. Vraag bij twijf
 Verwijder je alleen de app, dan blijven je gegevens op je computer staan. Doe dit in deze volgorde:
 
 - **Clips:** zet clips die je wilt houden in een andere map. Heb je geen eigen map gekozen, dan staan ze in de map `exports` in de map van TrendKnip.
-- **Sleutels:** open **Instellingen** en klik bij elke sleutel op **Verwijderen**: de YouTube-sleutel, de AI-diensten en Postiz. Trek de sleutels daarna ook in op de websites waar je ze hebt gemaakt.
+- **Sleutels:** open **Instellingen** en klik bij elke sleutel op **Verwijderen**: de YouTube-sleutel, Pexels, Pixabay, Postiz, en bij **Highlights kiezen** eventuele sleutels die de app niet meer gebruikt. Trek de sleutels daarna ook in op de websites waar je ze hebt gemaakt.
 - **Afsluiten:** sluit TrendKnip af. Staat het pictogram nog in de menubalk of het systeemvak, kies daar dan **TrendKnip afsluiten**.
 
 **Op een Mac**
@@ -149,7 +147,7 @@ Clips en foutrapporten die je in een andere map hebt opgeslagen, verwijder je da
 
 TrendKnip gebruikt geen toestemming van je Google-account. Je vindt de app dus niet op de [Google-pagina met gekoppelde apps](https://security.google.com/settings/security/permissions).
 
-Wat je naar een AI-dienst, Postiz of een kanaal hebt gestuurd, verwijder je daar zelf. Daar gelden hun eigen regels.
+Wat je naar Postiz, een kanaal of, met een eerdere versie, een AI-dienst hebt gestuurd, verwijder je daar zelf. Daar gelden hun eigen regels.
 
 ## Foutrapport
 

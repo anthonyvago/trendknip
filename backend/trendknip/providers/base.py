@@ -215,30 +215,21 @@ class LLMProvider(ABC):
     old_prompt_versions: tuple[str, ...] = OLD_PROMPT_VERSIONS
     max_clips_per_window: int = MAX_CLIPS_PER_WINDOW
 
-    def __init__(self, model: str, *, api_key: str | None = None, base_url: str | None = None):
-        """``base_url`` is None for the address of the service itself.
-
-        Every provider names that address explicitly. Left to the SDKs, an
-        environment variable could send the key and the transcript elsewhere.
-        """
+    def __init__(self, model: str, *, base_url: str | None = None):
+        """``base_url`` is None for the usual address of the provider."""
         self.model = model
-        self.api_key = api_key
         self.base_url = base_url
 
     @property
     def address(self) -> str:
         return self.base_url or DEFAULT_ADDRESSES[self.name]
 
-    @property
-    def requires_key(self) -> bool:
-        return True
-
     def _http_options(self) -> dict[str, Any]:
         """Settings for the HTTP client of every provider.
 
-        A redirect would pass the transcript, and for some services the key, on to a
-        server nobody chose. A proxy from the settings of the computer has no business
-        between the app and an address in the user's own network.
+        A redirect would pass the transcript on to a server nobody chose. A proxy from the
+        settings of the computer has no business between the app and an address in the
+        user's own network.
         """
         return {"follow_redirects": False, "trust_env": not addresses.is_private(self.address)}
 
@@ -261,15 +252,11 @@ class LLMProvider(ABC):
 
     @abstractmethod
     async def _list_models(self) -> list[ModelChoice]:
-        """Ask the provider which models it offers. Must not use up the free limit."""
+        """Ask the provider which models it offers."""
 
     # -- shared behaviour --------------------------------------------------
 
     def _check_access(self) -> None:
-        if self.requires_key and not self.api_key:
-            raise ProviderError("ai_no_key", f"No API key is set for {self.name}.")
-        if self.api_key and not is_possible_key(self.api_key):
-            raise ProviderError("ai_bad_key", f"The key for {self.name} has impossible characters.")
         try:
             addresses.check(self.address)
         except addresses.AddressError as exc:
@@ -303,7 +290,7 @@ class LLMProvider(ABC):
         return hashlib.sha256(json.dumps(question).encode()).hexdigest()[:32]
 
     async def _guarded[T](self, request: Awaitable[T]) -> T:
-        """Turn whatever an odd answer causes in an SDK into a normal error."""
+        """Turn whatever an odd answer causes into a normal error."""
         try:
             return await request
         except (ProviderError, BadAnswer):

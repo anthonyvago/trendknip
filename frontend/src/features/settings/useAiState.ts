@@ -6,13 +6,10 @@ import { useSave } from './save'
 /** What keeps the chosen AI from working. */
 export type AiProblem =
   | 'notice'
-  | 'no_key'
-  | 'bad_key'
   | 'no_model'
   | 'model_gone'
   | 'no_models'
   | 'unreachable'
-  | 'rate_limited'
   | 'error'
   | 'not_ollama'
   | 'http_only'

@@ -10,6 +10,6 @@ UPDATE creation_videos SET status = 'cancelled'
       AND creation_id IN (SELECT id FROM creations WHERE status = 'asks');
 UPDATE creations SET status = 'cancelled' WHERE status = 'asks';
 UPDATE jobs SET provider = 'quick'
-    WHERE provider IN ('anthropic', 'openai') AND status <> 'done';
+    WHERE provider IN ('anthropic', 'openai', 'gemini') AND status <> 'done';
 UPDATE creations SET cost_json = NULL, allowed_json = '{}';
 """

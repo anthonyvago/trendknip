@@ -21,7 +21,6 @@
         { "url": "https://support.google.com/youtube/*" },
         { "url": "https://policies.google.com/*" },
         { "url": "https://console.cloud.google.com/*" },
-        { "url": "https://aistudio.google.com/*" },
         { "url": "https://ollama.com/*" },
         { "url": "https://www.pexels.com/*" },
         { "url": "https://pixabay.com/*" },

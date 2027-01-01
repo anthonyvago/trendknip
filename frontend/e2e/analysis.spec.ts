@@ -69,25 +69,11 @@ test('an analysis runs from video to clips, with and without AI', async ({ reque
   const quick = await finish(request, (await (await start(request, id)).json()) as Job)
   expect(quick).toMatchObject({ status: 'done', error_code: null, provider: 'quick' })
 
-  for (const provider of ['gemini', 'ollama']) {
-    await put(request, { active_provider: provider, providers: { [provider]: { model: provider === 'gemini' ? 'gemini-3.8-flash' : 'm' } } })
-    if (provider !== 'ollama') {
-      const refused = await start(request, id)
-      expect(refused.status()).toBe(409)
-      expect(await refused.json()).toMatchObject({
-        detail: { code: 'ai_notice_required', provider },
-      })
-      await request.put(`${backend}/api/settings/secrets/${provider}`, {
-        headers,
-        data: { value: 'good-key' },
-      })
-      await put(request, { general: { ai_notice_accepted: [provider] } })
-    }
-    const job = await finish(request, (await (await start(request, id)).json()) as Job)
-    expect(job).toMatchObject({ status: 'done', error_code: null, provider })
-    const clips = await request.get(`${backend}/api/jobs/${job.id}/clips`, { headers })
-    expect(((await clips.json()) as { title: string }[])[0]?.title).toMatch(/^Fragment \d$/)
-  }
+  await put(request, { active_provider: 'ollama', providers: { ollama: { model: 'm' } } })
+  const job = await finish(request, (await (await start(request, id)).json()) as Job)
+  expect(job).toMatchObject({ status: 'done', error_code: null, provider: 'ollama' })
+  const clips = await request.get(`${backend}/api/jobs/${job.id}/clips`, { headers })
+  expect(((await clips.json()) as { title: string }[])[0]?.title).toMatch(/^Fragment \d$/)
 })
 
 test.afterAll(async ({ request }) => {
@@ -95,13 +81,8 @@ test.afterAll(async ({ request }) => {
   await put(request, {
     active_provider: 'quick',
     general: { ai_notice_accepted: [] },
-    providers: Object.fromEntries(
-      ['gemini', 'ollama'].map((name) => [name, { model: '' }]),
-    ),
+    providers: { ollama: { model: '' } },
   })
-  for (const name of ['gemini']) {
-    await request.delete(`${backend}/api/settings/secrets/${name}`, { headers })
-  }
   await request.delete(`${backend}/api/models/small`, { headers })
   await request.delete(`${backend}/api/models/face_landmarker`, { headers })
 })

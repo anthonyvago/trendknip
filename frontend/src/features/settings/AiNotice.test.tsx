@@ -5,22 +5,20 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { ApiError } from '../../api/client'
 import type { Settings } from '../../api/settings'
-import { AiNotice, needsNotice, noticeFor, type AiService } from './AiNotice'
+import { AiNotice, needsNotice, noticeFor } from './AiNotice'
 import { findProblem } from './useAiState'
 
 const receiver = (server: string, needs_notice: boolean) => ({ server, needs_notice })
 
 /** `told`: the services that need no notice any more. */
-const settings = (told: string[] = [], address: string | null = null) =>
+const settings = (told: string[] = [], address = 'http://192.168.1.20:11434') =>
   ({
     general: { ai_notice_accepted: ['https://elders.example'] },
     providers: {
       ollama: { model: 'a', base_url: address },
-      gemini: { model: 'a', base_url: null },
     },
     ai_receivers: {
-      ollama: receiver(address ?? 'http://localhost:11434', !told.includes('ollama')),
-      gemini: receiver('https://gemini.example', !told.includes('gemini')),
+      ollama: receiver(address, !told.includes('ollama')),
     },
   }) as unknown as Settings
 
@@ -28,12 +26,12 @@ describe('needsNotice', () => {
   it('follows the backend, and never asks without AI', () => {
     expect(needsNotice(settings(), 'quick')).toBe(false)
     expect(needsNotice(settings(['ollama']), 'ollama')).toBe(false)
-    expect(needsNotice(settings(['ollama']), 'gemini')).toBe(true)
+    expect(needsNotice(settings(), 'ollama')).toBe(true)
   })
 
   it('recognises the answer of the backend', () => {
-    const refused = new ApiError(409, 'ai_notice_required', '', { provider: 'gemini' })
-    expect(noticeFor(refused)).toBe('gemini')
+    const refused = new ApiError(409, 'ai_notice_required', '', { provider: 'ollama' })
+    expect(noticeFor(refused)).toBe('ollama')
     expect(noticeFor(new ApiError(409, 'busy', ''))).toBeNull()
     expect(noticeFor(null)).toBeNull()
   })
@@ -42,16 +40,16 @@ describe('needsNotice', () => {
 describe('findProblem', () => {
   const provider = (detail_code: string, ids: string[] = []) =>
     ({ detail_code, models: ids.map((id) => ({ id, name: id })) }) as never
-  const known = settings(['gemini'])
+  const known = settings(['ollama'])
 
   it('says what keeps the chosen AI from working', () => {
-    expect(findProblem(settings(), 'gemini', 'a', provider('ok', ['a']))).toBe('notice')
-    expect(findProblem(known, 'gemini', 'a', provider('bad_key'))).toBe('bad_key')
-    expect(findProblem(known, 'gemini', '', provider('ok', ['a']))).toBe('no_model')
-    expect(findProblem(known, 'gemini', 'gone', provider('ok', ['a']))).toBe('model_gone')
-    expect(findProblem(known, 'gemini', 'a', provider('ok', ['a']))).toBeNull()
+    expect(findProblem(settings(), 'ollama', 'a', provider('ok', ['a']))).toBe('notice')
+    expect(findProblem(known, 'ollama', 'a', provider('unreachable'))).toBe('unreachable')
+    expect(findProblem(known, 'ollama', '', provider('ok', ['a']))).toBe('no_model')
+    expect(findProblem(known, 'ollama', 'gone', provider('ok', ['a']))).toBe('model_gone')
+    expect(findProblem(known, 'ollama', 'a', provider('ok', ['a']))).toBeNull()
     // The list is still on its way.
-    expect(findProblem(known, 'gemini', 'a', undefined)).toBeNull()
+    expect(findProblem(known, 'ollama', 'a', undefined)).toBeNull()
   })
 })
 
@@ -70,7 +68,7 @@ describe('AiNotice', () => {
   const show = (
     onAccepted: () => void,
     answer: () => Response,
-    { provider = 'gemini', address = null }: { provider?: AiService; address?: string | null } = {},
+    address = 'https://ollama.example',
   ) => {
     const fetchMock = vi.fn(async (_url: string, options: RequestInit) =>
       options.method === 'GET' ? Response.json(settings([], address)) : answer(),
@@ -80,7 +78,7 @@ describe('AiNotice', () => {
     queries.setQueryData(['settings'], settings([], address))
     render(
       <QueryClientProvider client={queries}>
-        <AiNotice provider={provider} onAccepted={onAccepted} onCancel={() => undefined} />
+        <AiNotice provider="ollama" onAccepted={onAccepted} onCancel={() => undefined} />
       </QueryClientProvider>,
     )
     return fetchMock
@@ -88,24 +86,22 @@ describe('AiNotice', () => {
 
   it('stores that it was read before the analysis can start', async () => {
     const onAccepted = vi.fn()
-    const fetchMock = show(onAccepted, () => Response.json(settings(['gemini'])))
+    const fetchMock = show(onAccepted, () => Response.json(settings(['ollama'])))
     expect(onAccepted).not.toHaveBeenCalled()
     await userEvent.click(screen.getByRole('button', { name: 'Begrepen, deze AI gebruiken' }))
     await waitFor(() => expect(onAccepted).toHaveBeenCalledOnce())
     const put = fetchMock.mock.calls.find(([, options]) => options.method === 'PUT')
     expect(JSON.parse(String(put?.[1].body))).toEqual({
-      general: { ai_notice_accepted: ['https://elders.example', 'https://gemini.example'] },
+      general: { ai_notice_accepted: ['https://elders.example', 'https://ollama.example'] },
     })
   })
 
-  it.each<[AiService, string | null, string, boolean]>([
-    ['gemini', null, 'naar Google (gemini.example).', true],
-    ['ollama', 'https://ollama.example', 'naar ollama.example.', false],
-    ['ollama', 'http://nas.local:1234', 'naar nas.local:1234.', false],
-  ])('names who receives the text: %s at %s', (provider, address, named, google) => {
-    show(vi.fn(), () => Response.json({}), { provider, address })
-    expect(screen.getByText(new RegExp(named.replace(/[.()]/g, '\\$&')))).toBeTruthy()
-    expect(screen.queryByText(/^Google heeft een eigen privacybeleid/) !== null).toBe(google)
+  it.each([
+    ['https://ollama.example', 'naar ollama.example.'],
+    ['http://nas.local:1234', 'naar nas.local:1234.'],
+  ])('names who receives the text: %s', (address, named) => {
+    show(vi.fn(), () => Response.json({}), address)
+    expect(screen.getByText(new RegExp(named.replaceAll('.', '\\.')))).toBeTruthy()
   })
 
   it('does not go on when storing fails', async () => {

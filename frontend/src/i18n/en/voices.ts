@@ -22,31 +22,16 @@ const voices: Record<keyof typeof nl, string> = {
   'voices.style': 'Style',
   'voices.source': 'Source',
   'voices.source.system': 'Windows or macOS',
-  'voices.source.gemini': 'Google',
   'voices.own_sentence': 'My first sentence',
   'voices.own_sentence_name': 'Let {name} say my first sentence',
   'voices.stop': 'Stop',
   'voices.favourite': '{name} is a favourite',
   'voices.nothing': 'No voice found. Search for something else, or remove a filter.',
   'voices.shown': '{count} of {total} voices',
+  'voices.intro':
+    'These are the voices of your computer. You can also record your own.',
   'voices.none':
-    'There are no voices for this language yet. For voices that sound human, connect Google, or record it yourself.',
-  'voices.only_system':
-    'These are the voices of your computer. For voices that sound human, connect Google.',
-  'voices.more': 'Connect more voices',
-  'voices.connected': 'connected',
-  'voices.open': 'Open {name}',
-  'voices.key': '{name} key',
-  'voices.step3': 'Copy the key and paste it below. Do not share it with anyone.',
-  'voices.gemini.short':
-    '30 voices that sound human',
-  'voices.gemini.step1': 'Sign in at Google AI Studio with your Google account.',
-  'voices.gemini.step2':
-    'Click “Create API key” and choose or make a project without billing.',
-  'gemini.no_billing':
-    'Use a key of a project without billing: then Google cannot charge anything.',
-  'gemini.limit':
-    'Google allows a limited amount per day. When it is used up, the app says so, and it starts again around 9 in the morning Dutch time. Google uses the text to improve its products.',
+    'This computer has no voice for this language. You can record your own voice.',
   'voices.age.young': 'young',
   'voices.age.middle': 'adult',
   'voices.age.old': 'older',

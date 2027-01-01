@@ -18,7 +18,7 @@ from trendknip.db import store
 from trendknip.db.models import Clip, Job, Source, Transcript, new_id
 
 SECRETS = {
-    "gemini": "sk-ant-planted-1111",
+    "pexels_api_key": "sk-ant-planted-1111",
     "youtube_api_key": "AIzaPlanted2222222222222222",
     # No recognisable shape, so only the comparison with the keyring can catch it.
     "postiz_api_key": "3f9c-planted-postiz",
@@ -59,7 +59,7 @@ def private_data(client: TestClient) -> None:
     settings.export.filename_pattern = "Jansen_{title}"
     settings.publish.postiz_url = "https://postiz.jansen.example"
     settings.whisper.model = "/Users/jan.jansen/model"
-    settings.provider("gemini").model = "gemini-3.8-flash"
+    settings.provider("ollama").model = "large:7b"
     config.save(settings)
 
     source = store.create_source(
@@ -77,7 +77,7 @@ def private_data(client: TestClient) -> None:
 
 
 MESSAGES = [
-    f"Using key {SECRETS['gemini']}",
+    f"Using key {SECRETS['pexels_api_key']}",
     f"Postiz answered 401 for {SECRETS['postiz_api_key']}",
     f"GET https://www.googleapis.com/youtube/v3/videos?id=dQw4w9WgXcQ&key={SECRETS['youtube_api_key']}",
     f"Starting job 12ab ({TITLE}).",
@@ -126,12 +126,12 @@ def test_report_file(client: TestClient, private_data: None, tmp_path: Path) -> 
         "faster-whisper: ",
         "FFmpeg: ",
         "active_provider: quick",
-        "providers.gemini.model: gemini-3.8-flash",
+        "providers.ollama.model: large:7b",
         "whisper.model: [filled in]",
         "export.directory: [filled in]",
         "export.crf: 18",
-        "key gemini: True",
-        "key pexels_api_key: False",
+        "key pexels_api_key: True",
+        "key pixabay_api_key: False",
         "failed",
     ):
         assert useful in report

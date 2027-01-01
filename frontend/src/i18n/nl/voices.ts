@@ -20,31 +20,16 @@ const voices = {
   'voices.style': 'Stijl',
   'voices.source': 'Bron',
   'voices.source.system': 'Windows of macOS',
-  'voices.source.gemini': 'Google',
   'voices.own_sentence': 'Mijn eerste zin',
   'voices.own_sentence_name': '{name} mijn eerste zin laten zeggen',
   'voices.stop': 'Stoppen',
   'voices.favourite': '{name} is een favoriet',
   'voices.nothing': 'Geen stem gevonden. Zoek iets anders, of haal een filter weg.',
   'voices.shown': '{count} van {total} stemmen',
+  'voices.intro':
+    'Dit zijn de stemmen van je computer. Je kunt ook je eigen stem opnemen.',
   'voices.none':
-    'Er zijn nog geen stemmen voor deze taal. Koppel Google voor stemmen die menselijk klinken, of spreek het zelf in.',
-  'voices.only_system':
-    'Dit zijn de stemmen van je computer. Koppel Google voor stemmen die menselijk klinken.',
-  'voices.more': 'Meer stemmen koppelen',
-  'voices.connected': 'gekoppeld',
-  'voices.open': '{name} openen',
-  'voices.key': 'Sleutel van {name}',
-  'voices.step3': 'Kopieer de sleutel en plak hem hieronder. Deel hem met niemand.',
-  'voices.gemini.short':
-    '30 stemmen die menselijk klinken',
-  'voices.gemini.step1': 'Log in bij Google AI Studio met je Google-account.',
-  'voices.gemini.step2':
-    'Klik op “Create API key” en kies of maak een project zonder facturering.',
-  'gemini.no_billing':
-    'Gebruik een sleutel van een project zonder facturering: dan kan Google niets in rekening brengen.',
-  'gemini.limit':
-    'Google staat per dag een beperkte hoeveelheid toe. Is die op, dan zegt de app dat, en rond 9 uur ’s ochtends Nederlandse tijd begint het opnieuw. Google gebruikt de tekst om zijn producten te verbeteren.',
+    'Deze computer heeft geen stem voor deze taal. Je kunt je eigen stem opnemen.',
   'voices.age.young': 'jong',
   'voices.age.middle': 'volwassen',
   'voices.age.old': 'ouder',

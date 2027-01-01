@@ -205,41 +205,25 @@ const settings = {
   "settings.ai.method": "Manier om highlights te kiezen",
   "settings.ai.quick": "Zonder AI",
   "settings.ai.quick.help":
-    "Gratis en meteen klaar. Kijkt naar spreektempo, vragen en stiltes. Er gaat niets naar buiten.",
-  "settings.ai.gemini": "Gemini van Google",
-  "settings.ai.gemini.help":
-    "Begrijpt de inhoud goed. Je hebt er een sleutel voor nodig, en die is gratis. Je stuurt de tekst van de video mee.",
-  "settings.ai.service.gemini": "Google",
+    "Meteen klaar. Kijkt naar spreektempo, vragen en stiltes. Er gaat niets naar buiten.",
   "settings.ai.notice.title": "De tekst van je video gaat naar buiten",
   "settings.ai.notice.text":
     "Bij elke analyse stuurt de app wat er in de video wordt gezegd, als tekst, naar {service}. Ook waar je kanaal over gaat en je wensen voor clips gaan mee, als je die hebt ingevuld. Beeld en geluid blijven op je computer.",
   "settings.ai.notice.people":
     "Zeggen mensen in de video iets persoonlijks of vertrouwelijks, vraag dan eerst of dit mag.",
-  "settings.ai.notice.google":
-    "Google heeft een eigen privacybeleid, en gebruikt de tekst om zijn producten te verbeteren.",
   "settings.ai.notice.accept": "Begrepen, deze AI gebruiken",
-  "settings.ai.key": "Sleutel van de dienst",
-  "settings.ai.key.open": "Sleutel aanmaken op de website",
   "settings.ai.checking": "Verbinding controleren…",
   "settings.ai.retry": "Opnieuw controleren",
-  "settings.ai.status.ok": "Verbonden",
-  "settings.ai.status.bad_key":
-    "De dienst accepteert deze sleutel niet. Kopieer hem opnieuw en kies Vervangen.",
-  "settings.ai.status.unreachable":
-    "De dienst is niet bereikbaar. Controleer je internetverbinding en het adres.",
-  "settings.ai.status.no_models":
-    "De dienst antwoordt, maar biedt geen model aan dat de app mag gebruiken. Controleer je sleutel.",
-  "settings.ai.status.rate_limited":
-    "De gratis limiet van Google is nu op. Probeer het over een paar minuten opnieuw. Helpt dat niet, dan begint hij rond 9 uur ’s ochtends Nederlandse tijd opnieuw.",
   "settings.ai.status.error":
-    "De dienst gaf een onverwacht antwoord. Probeer het later opnieuw.",
+    "Ollama gaf een onverwacht antwoord. Probeer het later opnieuw.",
   "settings.ai.model": "Model",
   "settings.ai.model.choose": "Kies een model",
-  "settings.ai.model.help": "Deze lijst komt rechtstreeks van de aanbieder.",
+  "settings.ai.model.help":
+    "Dit zijn de modellen die Ollama heeft.",
   "settings.ollama.get": "Ollama downloaden",
   "settings.ai.ollama": "Je eigen AI, thuis (Ollama)",
   "settings.ai.ollama.help":
-    "Gratis. Ollama is een programma op deze computer of op een andere bij jou thuis. Je tekst gaat niet naar een bedrijf.",
+    "Begrijpt beter wat er wordt gezegd. Ollama is een programma op deze computer of op een andere bij jou thuis. Je tekst gaat niet naar een bedrijf.",
   "settings.ollama.where": "Waar draait Ollama?",
   "settings.ollama.here": "Op deze computer",
   "settings.ollama.elsewhere": "Op een andere computer in mijn netwerk",
@@ -293,16 +277,14 @@ const settings = {
   "settings.next.without_ai": "Verder zonder AI",
   "settings.next.read": "Lees wat er naar buiten gaat",
   "settings.next.problem.notice": "Lees eerst wat er naar deze AI gaat.",
-  "settings.next.problem.no_key": "Er ontbreekt nog een sleutel.",
-  "settings.next.problem.bad_key": "De dienst accepteert je sleutel niet.",
   "settings.next.problem.no_model": "Kies nog een model.",
   "settings.next.problem.model_gone":
-    "De aanbieder biedt het gekozen model niet meer aan. Kies een ander model.",
+    "Ollama heeft het gekozen model niet meer. Kies een ander model.",
   "settings.next.problem.no_models": "Er is nog geen model om te gebruiken.",
-  "settings.next.problem.unreachable": "De gekozen AI is niet bereikbaar.",
-  "settings.next.problem.rate_limited":
-    "De gratis limiet van Google is nu op. Probeer het over een paar minuten opnieuw. Helpt dat niet, dan begint hij rond 9 uur ’s ochtends Nederlandse tijd opnieuw.",
-  "settings.next.problem.error": "De dienst gaf een onverwacht antwoord.",
+  "settings.next.problem.unreachable":
+    "Ollama is niet bereikbaar.",
+  "settings.next.problem.error":
+    "Ollama gaf een onverwacht antwoord.",
   "settings.next.speech":
     "De volgende analyse gebruikt het spraakmodel {name}.",
   "settings.next.speech_download":
@@ -388,7 +370,7 @@ const settings = {
   "settings.clips.wishes": "Jouw wensen",
   "settings.clips.topic": "Waar gaat je kanaal over?",
   "settings.clips.topic.help":
-    "Een paar woorden, niet verplicht. Een AI let hierop bij het kiezen van momenten. Kies je een AI-dienst, dan gaat deze tekst mee.",
+    "Een paar woorden, niet verplicht. Een AI let hierop bij het kiezen van momenten. Deze tekst gaat dan mee.",
   "settings.clips.topic.example": "Bijvoorbeeld: tuinieren voor beginners",
   "settings.clips.wishes.label": "Waar moet de AI op letten?",
   "settings.clips.wishes.help": "Dit werkt alleen als je een AI hebt gekozen.",
@@ -516,9 +498,10 @@ const settings = {
   "settings.privacy.youtube": "Ontdekken gebruikt YouTube",
   "settings.privacy.youtube.text":
     "De app vraagt met jouw sleutel gegevens over video’s op via de YouTube API Services. Google ziet daardoor welke landen en onderwerpen je opvraagt. Door TrendKnip te gebruiken ga je ook akkoord met de servicevoorwaarden van YouTube. Hoe Google met je gegevens omgaat, staat in het privacybeleid van Google.",
-  "settings.privacy.ai": "Een AI-dienst krijgt alleen tekst",
+  "settings.privacy.ai":
+    "Een AI krijgt alleen tekst, op een computer die jij kiest",
   "settings.privacy.ai.text":
-    "Kies je een AI-dienst, dan gaat de tekst van wat er wordt gezegd naar die dienst, met wat je invulde over je kanaal en je wensen. De app vertelt je dat vooraf. Je kunt ook zonder zo’n dienst werken.",
+    "Kies je Ollama, dan krijgt die de tekst van wat er wordt gezegd, met wat je invulde over je kanaal en je wensen. Draait Ollama op een andere computer, dan gaat de tekst daarheen, en de app vertelt je dat vooraf. Je kunt ook zonder AI werken.",
   "settings.privacy.people": "Mensen in beeld hebben ook rechten",
   "settings.privacy.people.text":
     "De app zoekt waar gezichten zijn en zet spraak om in tekst. Dat gebeurt allebei op je eigen computer, en de app herkent niet wie iemand is. Zijn mensen herkenbaar, dan kan hun toestemming toch nodig zijn, vooral in de EU en in de Amerikaanse staat Illinois. Vraag die vooraf.",

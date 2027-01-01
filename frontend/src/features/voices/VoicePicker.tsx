@@ -2,15 +2,13 @@ import { useEffect, useMemo, useState } from 'react'
 
 import { mediaUrl } from '../../api/client'
 import type { CreateLanguage } from '../../api/create'
-import { useVoices, type Voice } from '../../api/voices'
+import type { Voice } from '../../api/voices'
 import { Button, ErrorNote, TextInput } from '../../components/ui'
 import { hasMessage, useI18n } from '../../i18n'
 import { Icon } from '../editor/icons'
-import { AiNotice, noticeFor } from '../settings/AiNotice'
 import { playVoice, stopVoice, usePlaying } from './player'
-import { useVoiceSettings } from './settings'
+import { useVoiceList, useVoiceSettings } from './settings'
 import { VoiceCount } from './VoiceCount'
-import { VoiceKeys } from './VoiceKeys'
 
 const NONE: Voice[] = []
 const PAUSE_MS = 250
@@ -24,7 +22,7 @@ function useVoiceText() {
   return {
     source: ({ source }: Voice) => t(`voices.source.${source}`),
     style: (text: string) => word('style', text),
-    /** "Warm, young, American", or else what the service says. */
+    /** "Warm, young, American", or else what its maker says. */
     describe: ({ styles, age, accent, description }: Voice) => {
       const text = [
         ...styles.slice(0, 2).map((style) => word('style', style)),
@@ -83,7 +81,7 @@ export function VoicePicker({
   const { t } = useI18n()
   const text = useVoiceText()
   const playing = usePlaying()
-  const { count, favourites, toggleFavourite } = useVoiceSettings()
+  const { favourites, toggleFavourite } = useVoiceSettings()
   const [typed, setTyped] = useState('')
   const [search, setSearch] = useState('')
   const [gender, setGender] = useState('')
@@ -95,10 +93,10 @@ export function VoicePicker({
     return () => clearTimeout(timer)
   }, [typed])
 
-  // A service can have thousands, so finding happens there and not in what is shown.
-  const { data, error, isPending, refetch } = useVoices(language, count, { search, gender })
-  const voices = data?.voices ?? NONE
-  const human = data?.sources.filter(({ id, ready }) => id !== 'system' && ready) ?? []
+  const { voices = NONE, total, many, error, isPending, refetch } = useVoiceList(language, {
+    search,
+    gender,
+  })
   const shown = useMemo(() => {
     const found = voices.filter(
       (voice) => (!style || voice.styles.includes(style)) && (!source || voice.source === source),
@@ -114,58 +112,48 @@ export function VoicePicker({
   }
   const hear = (voice: Voice) =>
     toggle(voice.id, () => mediaUrl(voice.sample_url))
-  const notice = noticeFor(problem)
   const styles = [...new Set(voices.flatMap((voice) => voice.styles))].sort()
   const sources = [...new Map(voices.map((voice) => [voice.source, voice])).values()]
 
   return (
     <div className="grid grid-cols-1 gap-3">
-      {data && !human.length && (
-        <div className="grid grid-cols-1 gap-3 rounded-tk border border-accent p-3 text-sm">
-          <p>{t(voices.length || search ? 'voices.only_system' : 'voices.none')}</p>
-          <VoiceKeys />
+      {!isPending && !error && (
+        <p className="text-sm text-muted">{t(voices.length || many ? 'voices.intro' : 'voices.none')}</p>
+      )}
+      {many && (
+        <div className="flex flex-wrap items-center gap-2">
+          <TextInput
+            type="search"
+            aria-label={t('voices.search')}
+            placeholder={t('voices.search')}
+            className="max-w-56 min-w-32 flex-1"
+            value={typed}
+            onChange={(event) => setTyped(event.target.value)}
+          />
+          <Filter
+            label={t('voices.gender')}
+            value={gender}
+            options={(['f', 'm'] as const).map((id) => ({
+              value: id,
+              label: t(`voices.gender.${id}`),
+            }))}
+            onChange={setGender}
+          />
+          <Filter
+            label={t('voices.style')}
+            value={style}
+            options={styles.map((id) => ({ value: id, label: text.style(id) }))}
+            onChange={setStyle}
+          />
+          <Filter
+            label={t('voices.source')}
+            value={source}
+            options={sources.map((voice) => ({ value: voice.source, label: text.source(voice) }))}
+            onChange={setSource}
+          />
         </div>
       )}
-      <div className="flex flex-wrap items-center gap-2">
-        <TextInput
-          type="search"
-          aria-label={t('voices.search')}
-          placeholder={t('voices.search')}
-          className="max-w-56 min-w-32 flex-1"
-          value={typed}
-          onChange={(event) => setTyped(event.target.value)}
-        />
-        <Filter
-          label={t('voices.gender')}
-          value={gender}
-          options={(['f', 'm'] as const).map((id) => ({
-            value: id,
-            label: t(`voices.gender.${id}`),
-          }))}
-          onChange={setGender}
-        />
-        <Filter
-          label={t('voices.style')}
-          value={style}
-          options={styles.map((id) => ({ value: id, label: text.style(id) }))}
-          onChange={setStyle}
-        />
-        <Filter
-          label={t('voices.source')}
-          value={source}
-          options={sources.map((voice) => ({ value: voice.source, label: text.source(voice) }))}
-          onChange={setSource}
-        />
-      </div>
-      {notice && (
-        <AiNotice
-          provider={notice}
-          about="prompt"
-          onAccepted={() => setProblem(null)}
-          onCancel={() => setProblem(null)}
-        />
-      )}
-      <ErrorNote error={notice ? error : (problem ?? error)}>
+      <ErrorNote error={problem ?? error}>
         {error !== null && (
           <Button onClick={() => void refetch()}>{t('create.writer.again')}</Button>
         )}
@@ -244,21 +232,11 @@ export function VoicePicker({
           {t('voices.nothing')}
         </p>
       )}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <VoiceCount />
-        <p className="text-xs text-muted">
-          {t('voices.shown', { count: shown.length, total: data?.total ?? 0 })}
-        </p>
-      </div>
-      {human.length > 0 && (
-        <details>
-          <summary className="w-fit cursor-pointer rounded-tk text-sm font-medium text-muted hover:text-text">
-            {t('voices.more')}
-          </summary>
-          <div className="pt-3">
-            <VoiceKeys />
-          </div>
-        </details>
+      {many && (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <VoiceCount />
+          <p className="text-xs text-muted">{t('voices.shown', { count: shown.length, total })}</p>
+        </div>
       )}
     </div>
   )

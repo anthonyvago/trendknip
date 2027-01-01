@@ -24,9 +24,9 @@ it('finds a project by words from its title or channel, without accents', () => 
 })
 
 it('groups projects that stopped for the same reason, if trying again can help', () => {
-  const unreachable = [job('failed', 'ai_unreachable'), job('failed', 'ai_unreachable')]
+  const unreachable = [job('failed', 'ai_ollama_unreachable'), job('failed', 'ai_ollama_unreachable')]
   const others = [job('failed', 'crashed'), job('failed', 'file_required'), job('failed', 'file_required')]
   expect(stoppedTogether([...unreachable, ...others, job('done')])).toEqual([
-    { code: 'ai_unreachable', jobs: unreachable },
+    { code: 'ai_ollama_unreachable', jobs: unreachable },
   ])
 })

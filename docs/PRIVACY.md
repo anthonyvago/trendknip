@@ -10,8 +10,8 @@ Version of 31 December 2026. [Nederlandse versie](PRIVACY.nl.md)
 - TrendKnip does not track what you do and never sends an error report by itself.
 - The components from other makers in the app send no usage data either. See [Components from other makers](#components-from-other-makers).
 - Your videos stay on your computer until you send a clip through Postiz.
-- If you choose an AI service, the text of what is said goes to that service, together with what you filled in about your channel and your wishes. Sound does not, and pictures only of the examples you give under Inspiration, after you agreed to that separately.
-- For a video from a prompt, your prompt, your wishes, the names of your characters, and the stories of the other videos of that prompt go to the AI that you chose. The voice of your system reads the story on your own computer. If you choose a voice of Google, the sentences go to Google, after you read the notice about that.
+- No AI company gets anything of you. If you choose Ollama on another computer, the text of what is said goes to that computer, together with what you filled in about your channel and your wishes. Sound does not, and pictures only of the examples you give under Inspiration, after you agreed to that separately.
+- For a video from a prompt, your prompt, your wishes, the names of your characters, and the stories of the other videos of that prompt go to the AI that you chose. The voice of your system reads the story on your own computer.
 - The app looks for faces to keep people in the frame. It does not recognise who someone is.
 
 ## TrendKnip uses YouTube
@@ -68,10 +68,8 @@ Every service the app connects to sees your IP address. The table shows what els
 | **YouTube player** (Google, `youtube-nocookie.com`) | When you open the page of a video | Which video you open, your language, and that you use TrendKnip. If you play the video, YouTube also collects data about viewing. YouTube can show ads and store data in the window, for example with cookies. |
 | **YouTube, through yt-dlp** | Only if you turn on **Fetch videos with yt-dlp**. When you look up a YouTube link that Discover does not know, and when you have chosen a right and click **Find highlights** | Which video you look up or download. Your key and your Google account are not included. |
 | **The website of a link you paste** | Only if you turn on **Fetch videos with yt-dlp**. When you look up the link, and when you have chosen a right and click **Find highlights** | The address you pasted, and which video you download. The app connects to that website itself and to the servers it gets its video from, which can belong to others. The app sends no cookies from your browser and no login. The privacy rules of that website apply. |
-| **Google, for the voice of a video** ([privacy policy](https://policies.google.com/privacy)) | When you choose one of its voices: when you listen to a sample, and when it reads a story, after you read the notice | Your key and the sentences that are read out. Google uses what you send on its free tier to improve its products. |
-| **Google Gemini** ([privacy policy](https://policies.google.com/privacy)), or Ollama on another computer | The text is only sent once you have chosen that service, confirmed the notice for that server, and started an analysis. If you have stored a key for that service, or the address is in your own network, the app also requests the list of models. | Your key, the text of the transcript, what your channel is about, your own wishes, and the clip length and number of clips you want. No sound or video title. For an example under Inspiration: one small picture with at most four moments of it, only after you agreed that pictures may go to this server. People in it can be recognisable. |
 | [**Pexels**](https://www.pexels.com/privacy-policy/) and [**Pixabay**](https://pixabay.com/service/privacy/) | Only with a key of that website, and when you allow it as a source of pictures for a video from a prompt | Your key, at most five words about each picture, and which video the app fetches. Not the story, your prompt, or your own footage. |
-| **Ollama** | If you choose it | The same as with an AI service, but to the Ollama program on your own computer. Ollama also offers [cloud models](https://docs.ollama.com/faq). TrendKnip does not use those. If you enter the address of another computer, the text goes there. The app warns you first, also when that computer is in your own network. |
+| **Ollama**, a program on your own computer or on another one of yours | If you choose it. The text is only sent once you have started an analysis, or a video from a prompt. Is Ollama on another computer, then the app first says so and names that server. It also asks Ollama for the list of models. | The text of the transcript, what your channel is about, your own wishes, and the clip length and number of clips you want, or your prompt. No sound or video title. For an example under Inspiration: one small picture with at most four moments of it, and to another computer only after you agreed to that. People in it can be recognisable. Ollama also offers [cloud models](https://docs.ollama.com/faq). TrendKnip does not use those. |
 | **The website of a link under Inspiration** | When you add the link. Not for YouTube: of a YouTube link the app only opens the player | The address. The app fetches the page and the picture that the page offers for previews, without cookies or a login |
 | [**Hugging Face**](https://huggingface.co/privacy) | When you download a speech model, or when it is still missing during an analysis | Which model you download |
 | **Google storage** (`storage.googleapis.com`) | When the app downloads the model that finds faces | Which file you download |
@@ -126,7 +124,7 @@ Whether these laws apply to your video depends on your situation. Ask a lawyer w
 If you only remove the app, your data stays on your computer. Do this in the given order:
 
 - **Clips:** move the clips you want to keep to another folder. If you did not choose a folder, they are in the folder `exports` within the TrendKnip folder.
-- **Keys:** open **Settings** and click **Remove** at every key: the YouTube key, AI services, and Postiz. Then revoke the keys on the websites where you made them.
+- **Keys:** open **Settings** and click **Remove** at every key: the YouTube key, Pexels, Pixabay, Postiz, and under **Choosing highlights** any keys that the app no longer uses. Then revoke the keys on the websites where you made them.
 - **Quit:** quit TrendKnip. If the icon is still in the menu bar or the system tray, choose **Quit TrendKnip** there.
 
 **On a Mac**
@@ -149,7 +147,7 @@ Clips and error reports that you saved in another folder, you delete there.
 
 TrendKnip does not use a permission of your Google account. That is why you will not find the app on the [Google page with connected apps](https://security.google.com/settings/security/permissions).
 
-What you have sent to an AI service, Postiz, or a channel, you delete there yourself. Their own rules apply.
+What you have sent to Postiz, a channel, or, with an earlier version, an AI service, you delete there yourself. Their own rules apply.
 
 ## Error report
 

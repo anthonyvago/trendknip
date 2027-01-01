@@ -55,7 +55,6 @@ describe('MethodNote', () => {
   })
 
   it.each([
-    ['gemini', null, 'Google'],
     ['ollama', 'https://ai.example.com', 'ai.example.com'],
   ])('says where the text goes: %s at %s', async (...row) => {
     const [provider, address, service] = row
@@ -85,7 +84,7 @@ describe('MethodNote', () => {
 
   it('warns that the chosen model is gone', async () => {
     show('ollama', 'http://homeserver:11434', { ...ollama, models: [] })
-    expect((await screen.findByRole('alert')).textContent).toContain('biedt het gekozen model')
+    expect((await screen.findByRole('alert')).textContent).toContain('heeft het gekozen model niet meer')
   })
 
   it('does not hold anybody up while the check is slow', async () => {

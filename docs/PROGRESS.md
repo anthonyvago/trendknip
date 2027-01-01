@@ -49,7 +49,7 @@ Updated with every phase. The build plan is in [SPECIFICATION.md, chapter 14](..
 
 - Adding a video with a button or by dragging, optionally with an `.srt` file
 - Analysis in steps: prepare, transcribe, highlights, framing, captions. After a crash or quitting it goes on at the last finished step.
-- Highlights without AI, or with Ollama or Gemini
+- Highlights without AI, or with Ollama
 - Editor with a ranked list, live preview, trimming by word, captions, frame, undo, and automatic saving
 - Export in 9:16, 1:1, and 16:9, at -14 LUFS, with safe file names
 - First start and settings, in Dutch and English
@@ -297,21 +297,22 @@ The app promises nothing about results. It builds on what YouTube itself says, a
 
 ## Only what is free
 
-- Out of the app, with their screens, texts, and packages: Anthropic, OpenAI and services like it, ElevenLabs, voices from a description, pictures and video made by an AI, Postiz Cloud, and everything that asked for a yes to costs
-- Google Gemini only with models that have a free tier, for text and for thirty voices. See [what of Google is free](DECISIONS.md#what-of-google-is-free)
+- Out of the app, with their screens, texts, and packages: Anthropic, OpenAI and services like it, Google Gemini for text and voices, ElevenLabs, voices from a description, pictures and video made by an AI, Postiz Cloud, and everything that asked for a yes to costs
 - Settings and videos of earlier versions still load. Old keys are shown with a button to remove them
-- **Open for the owner:** the terms of Google about its free tier in Europe, see the same page
-- **Not tested:** a real key of Google, and an update from an installed version on Windows and macOS
+- The question about the terms of Google in Europe is settled by that, see [why Google is out](DECISIONS.md#why-google-is-out)
+- Search, filters, and the number of voices only show with more than ten voices
+- **Not tested:** an update from an installed version on Windows and macOS
 
 ## Videos from a prompt: ads
 
 - The app reads the facts out of a prompt for an ad, invitation, or announcement, asks for what is missing, and writes the text itself in Dutch or English
 - Tried on eleven prompts of small businesses. Not tried: a larger or cloud model that writes the ad
 
-## Videos from a prompt: voices that sound human
+## Videos from a prompt: another voice
 
-- Voices of Google Gemini with the user's own key, 1 to 100 to choose from, and another voice after the video was made, with undo
-- Tested on Linux with imitated services. Still to do by the owner: try it with a real key, on Windows
+- Another voice after the video was made, with undo, samples, and favourites
+- Voices that sound human are still to be found: the next step is one that runs on the computer itself
+- Tested on Linux with a robot voice. Still to do by the owner: the voices of Windows
 
 ## Videos from a prompt: from prompt to clips
 

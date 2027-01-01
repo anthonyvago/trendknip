@@ -48,29 +48,19 @@ const errors: Record<keyof typeof nl, string> = {
   'error.no_speech':
     'No speech was found in this video. Check the sound, or choose a larger speech model in Settings.',
   'error.no_clips':
-    'No strong moment was found, so there are no dull clips either. Try a video with a story, a question, or clear advice. In Settings you can choose an AI service or a shorter minimum length.',
+    'No strong moment was found, so there are no dull clips either. Try a video with a story, a question, or clear advice. In Settings you can choose Ollama or a shorter minimum length.',
   'error.model_missing':
     'This speech model no longer exists. Choose another model in Settings.',
   'error.model_download_failed':
     'The model could not be downloaded. Check your internet connection and try again.',
   'error.ai_notice_required':
-    'The text of your video goes to an AI service. Read what that means in Settings, under Choosing highlights.',
+    'The text of your video goes to another computer. Read what that means in Settings, under Choosing highlights.',
   'error.cloud_model':
     'This model runs on the servers of Ollama, so the text of your video would leave your computer. Choose a model without cloud in its name.',
-  'error.ai_no_key':
-    'There is no key for this AI service yet. Add one in Settings, or choose Without AI.',
-  'error.ai_bad_key':
-    'The AI service does not accept your key. Check the key in Settings.',
-  'error.ai_rate_limited':
-    'Google’s free limit is used up for now. Try again in a few minutes. If that does not help, it starts again around 9 in the morning Dutch time.',
-  'error.ai_unreachable':
-    'The AI service cannot be reached. Check your internet connection and try again.',
   'error.ai_ollama_unreachable':
     'Ollama at {address} does not answer. Turn on that computer, start Ollama, and try again.',
   'error.ai_model_missing':
     'No AI model is chosen, or the chosen model no longer exists. Choose a model in Settings.',
-  'error.ai_refused':
-    'The AI service does not want to judge this video. Try another service or choose Without AI.',
   'error.ai_bad_answer':
     'The AI model gave no usable answer. Try again or choose another model.',
   'error.media_missing':
@@ -247,7 +237,7 @@ const errors: Record<keyof typeof nl, string> = {
   'error.ad_needs_when':
     'When is it? Add the day to your prompt, such as: on Saturday 6 June at 2 pm.',
   'error.writer_missing':
-    'First choose an AI that writes the story, or write it yourself.',
+    'For this story the app needs Ollama. Set it up under Settings, Choosing highlights, or write the story yourself.',
   'error.voice_model_missing':
     'The voice is not on your computer yet. Try again, and the app downloads it.',
   'error.voice_failed':
@@ -273,16 +263,6 @@ const errors: Record<keyof typeof nl, string> = {
     'Pexels or Pixabay does not accept the key. Check it under Settings, Videos from a prompt.',
   'error.stock_limit':
     'Pexels or Pixabay gives no more videos for now. Try again in an hour, or choose another source.',
-  'error.voice_no_key':
-    'This voice needs your own key for Google Gemini. Add it under Settings, Videos from a prompt.',
-  'error.voice_key_invalid':
-    'The service of this voice does not accept the key, or the key may not read out text. Check it in Settings.',
-  'error.voice_limit':
-    'Google’s free limit is used up for now. Try again in a few minutes. If that does not help, it starts again around 9 in the morning Dutch time. Or choose another voice.',
-  'error.voice_refused':
-    'The service would not read out this text. Change the sentence, or choose another voice.',
-  'error.voice_offline':
-    'The service of this voice cannot be reached. Check your internet connection and try again.',
   'error.video_busy':
     'This video is being made. Wait until it is done.',
   'error.picture_failed':

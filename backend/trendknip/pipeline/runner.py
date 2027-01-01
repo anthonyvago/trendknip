@@ -77,10 +77,6 @@ Enter = Callable[[Stage, Need], AbstractContextManager[None]]
 #: Import errors that say "leave me alone", so the next video of that website waits.
 REFUSALS = ("youtube_refused", "site_refused")
 
-#: How many projects may ask one AI service at once. The number of open questions has a
-#: limit of its own, for all projects together (``providers/limits.py``).
-JOBS_PER_SERVICE = 3
-
 
 def _weights(*, download: bool) -> dict[Stage, float]:
     if not download:
@@ -354,9 +350,7 @@ class PipelineRunner:
             # A model here wants the same processor and memory as the speech recognition.
             return lanes.MODEL_HERE
         # Someone's own server has as much trouble with two projects as this computer.
-        own = provider.concurrency == 1 or addresses.is_private(provider.address)
-        server = addresses.origin(provider.address)
-        return lanes.ask_server(server, jobs=1 if own else JOBS_PER_SERVICE)
+        return lanes.ask_server(addresses.origin(provider.address), jobs=1)
 
     def _find_highlights(self, transcript: Transcript, silences: list[Silence]) -> list[Clip]:
         if existing := store.list_clips(self.job.id):

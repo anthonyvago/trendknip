@@ -9,7 +9,6 @@ export const LINKS = {
   googleNewProject: 'https://console.cloud.google.com/projectcreate',
   googleYoutubeApi: 'https://console.cloud.google.com/apis/library/youtube.googleapis.com',
   googleCredentials: 'https://console.cloud.google.com/apis/credentials',
-  geminiKeys: 'https://aistudio.google.com/apikey',
   ollamaDownload: 'https://ollama.com/download',
   ollamaNetwork: 'https://docs.ollama.com/faq',
   ollamaModels: 'https://ollama.com/search',

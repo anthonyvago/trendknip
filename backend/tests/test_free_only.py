@@ -23,7 +23,7 @@ from trendknip.db.migrations import free_only
 ROOT = Path(__file__).parents[2]
 GONE_HOSTS = re.compile(
     r"api\.openai\.com|platform\.openai\.com|api\.anthropic\.com|console\.anthropic\.com"
-    r"|platform\.claude\.com|elevenlabs\.io|api\.postiz\.com/public|platform\.postiz\.com"
+    r"|generativelanguage\.googleapis\.com|aistudio\.google\.com|platform\.claude\.com|elevenlabs\.io|api\.postiz\.com/public|platform\.postiz\.com"
 )
 
 
@@ -44,24 +44,29 @@ def load(**old: Any) -> config.Settings:
     return settings
 
 
-@pytest.mark.parametrize("name", ["anthropic", "openai"])
+@pytest.mark.parametrize("name", ["anthropic", "openai", "gemini"])
 def test_an_ai_that_is_gone_becomes_no_ai(name: str) -> None:
-    providers = {name: {"model": "m", "base_url": None}, "gemini": {"model": "gemini-3.1-pro"}}
+    providers = {name: {"model": "m", "base_url": None}, "ollama": {"model": "small:7b"}}
     settings = load(active_provider=name, providers=providers, clips={"max_clips": 3})
     assert settings.active_provider == "quick"
-    assert set(settings.providers) == {"gemini"}
-    assert settings.provider("gemini").model in config.FREE_GEMINI_MODELS
+    assert set(settings.providers) == {"ollama"}
+    assert settings.provider("ollama").model == "small:7b"
     assert settings.clips.max_clips == 3
 
 
-@pytest.mark.parametrize("voice", ["elevenlabs:abcdefgh12345678/0123", "gemini:voice_abc123"])
+@pytest.mark.parametrize(
+    "voice", ["elevenlabs:abcdefgh12345678/0123", "gemini:voice_abc123", "gemini:Kore"]
+)
 def test_a_voice_that_is_gone(voice: str) -> None:
-    create = {"voices": {"en": voice, "nl": "gemini:Kore"}, "favourite_voices": [voice, "system:x"]}
+    create = {
+        "voices": {"en": voice, "nl": "system:Xander"},
+        "favourite_voices": [voice, "system:x"],
+    }
     settings = load(create=create).create
-    assert (settings.voices.en, settings.voices.nl) == (None, "gemini:Kore")
+    assert (settings.voices.en, settings.voices.nl) == (None, "system:Xander")
     assert settings.favourite_voices == ["system:x"]
     assert registry.is_gone(voice)
-    assert not registry.is_gone("gemini:Kore")
+    assert not registry.is_gone("system:Xander")
 
 
 @pytest.mark.parametrize(
@@ -145,7 +150,7 @@ def test_a_creation_that_waited_for_a_yes_to_costs(trendknip_home: Path) -> None
         db.execute(
             "INSERT INTO sources (id, type, path, created_at) VALUES ('s', 'upload', 'x', 'x')"
         )
-        for number, (provider, status) in enumerate([("openai", "failed"), ("anthropic", "done")]):
+        for number, (provider, status) in enumerate([("gemini", "failed"), ("anthropic", "done")]):
             db.execute(
                 "INSERT INTO jobs (id, source_id, status, provider, created_at, updated_at)"
                 " VALUES (?, 's', ?, ?, 'x', 'x')",
@@ -175,4 +180,18 @@ def test_no_code_speaks_to_a_service_that_is_gone() -> None:
     ]
     assert len(places) > 100
     found = [p.name for p in places if GONE_HOSTS.search(p.read_text(encoding="utf-8"))]
+    assert found == []
+
+
+def test_no_text_names_a_service_that_is_gone() -> None:
+    names = re.compile(r"gemini|ai studio|openai|anthropic|claude|elevenlabs|postiz cloud", re.I)
+    source = ROOT / "frontend" / "src"
+    found = [
+        path.name
+        for path in source.rglob("*.ts*")
+        # The list of old keys has to say what they were for.
+        if ".test." not in path.name
+        and path.name != "OldKeys.tsx"
+        and names.search(path.read_text(encoding="utf-8"))
+    ]
     assert found == []

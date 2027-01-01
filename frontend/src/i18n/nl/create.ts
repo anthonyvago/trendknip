@@ -77,7 +77,7 @@ const create = {
   'create.story.over': 'Tekst over het beeld van zin {number}',
   'create.story.over.placeholder': 'Tekst over het beeld',
   'create.story.longest':
-    'De app vertelt hier een eigen verhaal, van hooguit ongeveer {seconds} seconden. Kies voor een langer verhaal een grotere AI, of schrijf het zelf.',
+    'De app vertelt hier een eigen verhaal, van hooguit ongeveer {seconds} seconden. Stel voor een langer verhaal Ollama in, of schrijf het zelf.',
   'create.ad.name':
     'Hoe heet het? Zet de naam tussen aanhalingstekens in je opdracht, zoals: voor mijn bedrijf "De Korenaar".',
   'create.ad.what':
@@ -85,8 +85,9 @@ const create = {
   'create.ad.when':
     'Wanneer is het? Zet de dag in je opdracht, zoals: op zaterdag 6 juni om 14.00 uur.',
   'create.writer.none':
-    'Voor een verhaal over dit onderwerp heeft de app een AI nodig. Je hebt er nog geen gekozen.',
-  'create.writer.choose': 'AI kiezen',
+    'Voor een verhaal over dit onderwerp heeft de app Ollama nodig, een AI op een eigen computer. Die is nog niet ingesteld.',
+  'create.writer.choose':
+    'Ollama instellen',
   'create.writer.again': 'Opnieuw proberen',
   'create.own_stories': 'Zelf het verhaal schrijven of plakken',
   'create.own_stories.short': 'Eigen verhalen',
@@ -96,9 +97,9 @@ const create = {
   'create.stories.add': 'Nog een verhaal',
   'create.stories.stop': 'Toch de app laten schrijven',
   'create.notice.title':
-    'Je opdracht en verhaal gaan naar buiten',
+    'Je opdracht gaat deze computer uit',
   'create.notice.text':
-    'Om het verhaal te schrijven of voor te lezen, stuurt de app je opdracht en de zinnen van het verhaal naar {service}. Zoek je later highlights in een video, dan gaat ook de tekst daarvan mee. Beeld en geluid blijven op je computer.',
+    'Om het verhaal te schrijven, stuurt de app je opdracht naar {service}. Zoek je later highlights in een video, dan gaat ook de tekst daarvan mee. Beeld en geluid blijven op je computer.',
   'create.work': '{count} video’s maken, {percent}',
   'create.work.one': '1 video maken, {percent}',
   'create.videos': 'Video’s',

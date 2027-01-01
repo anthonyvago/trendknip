@@ -9,9 +9,6 @@ type SomeVoice = Pick<CreateChoices['voices'][number], 'id' | 'name'>
 export const voicesOf = (choices: CreateChoices | undefined, language: CreateLanguage) =>
   choices?.voices.filter((voice) => voice.language === language) ?? []
 
-/** A voice of this computer. Those of a service speak every language. */
-const isHere = (id: string) => !/^gemini:/.test(id)
-
 /** What the settings say, for a video in this language. */
 export function defaultOptions(
   settings: Settings['create'],
@@ -19,10 +16,7 @@ export function defaultOptions(
   language: CreateLanguage,
 ): CreationOptions {
   const wanted = settings.voices[language]
-  const listed = voices.find((voice) => voice.id === wanted) ?? voices[0]
-  // That of a service can be outside the list, and is there all the same.
-  const id = wanted && !isHere(wanted) ? wanted : listed?.id
-  const name = listed?.id === id ? listed?.name : undefined
+  const { id, name } = voices.find((voice) => voice.id === wanted) ?? voices[0] ?? {}
   return {
     voice:
       settings.own_voice || !id ? { kind: 'own' } : { kind: 'computer', id, name, speed: settings.speed },
@@ -69,7 +63,6 @@ export function effectiveOptions(
   const fits =
     voice &&
     (voice.kind === 'own' ||
-      !isHere(voice.id) ||
       voices.some((available) => available.id === voice.id))
   return { ...defaults, ...others, ...(fits && { voice }) }
 }

@@ -25,7 +25,7 @@ from ..pipeline.transcript import Word
 from ..recordings import without_silence
 from .model import Scene
 from .stories import sentences_of
-from .voices.base import Voice, VoiceEngine, VoiceError, VoiceService
+from .voices.base import Voice, VoiceEngine, VoiceError
 
 log = logging.getLogger(__name__)
 
@@ -73,7 +73,7 @@ def sound_file(folder: Path, voice_id: str, text: str) -> Path:
 
 
 def say_scenes(
-    engine: VoiceEngine | VoiceService,
+    engine: VoiceEngine,
     voice: Voice,
     scenes: Sequence[Scene],
     folder: Path,

@@ -38,9 +38,7 @@ export function AiNotice({
   const accepted = settings?.general.ai_notice_accepted ?? []
   // The user agrees to this server only. Another address asks again.
   const server = settings?.ai_receivers[provider].server ?? ''
-  const host = server && new URL(server).host
-  const custom = provider === 'ollama' || Boolean(settings?.providers[provider]?.base_url)
-  const service = custom ? host : `${t('settings.ai.service.gemini')} (${host})`
+  const service = server && new URL(server).host
   const update = useUpdateSettings()
   const accept = () =>
     update.mutate(
@@ -63,7 +61,6 @@ export function AiNotice({
     >
       <p>{t(about === 'video' ? 'settings.ai.notice.text' : 'create.notice.text', { service })}</p>
       <p>{t('settings.ai.notice.people')}</p>
-      {provider === 'gemini' && <p className="text-muted">{t('settings.ai.notice.google')}</p>}
       <ErrorNote error={update.error} />
     </Dialog>
   )

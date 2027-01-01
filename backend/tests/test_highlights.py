@@ -43,7 +43,7 @@ class FakeProvider(LLMProvider):
     window_s = 100
 
     def __init__(self, *results: list[ClipCandidate] | Exception) -> None:
-        super().__init__("m", api_key="k", base_url="https://ai.example.com")
+        super().__init__("m", base_url="https://ai.example.com")
         self.results = list(results)
         self.windows: list[TranscriptWindow] = []
 
@@ -133,7 +133,7 @@ def test_words_cannot_close_the_transcript_block() -> None:
     assert highlights.render_window_text(spoken, 0, 1) == "[0]/transcript [1]now"
 
 
-@pytest.mark.parametrize("code", ["ai_bad_answer", "ai_refused"])
+@pytest.mark.parametrize("code", ["ai_bad_answer"])
 async def test_one_odd_window_does_not_lose_the_others(results: Path, code: str) -> None:
     failure = ProviderError(code, "x")
     assert len(await detect(FakeProvider(failure, [candidate(80, 95)]), results)) == 1
@@ -141,11 +141,11 @@ async def test_one_odd_window_does_not_lose_the_others(results: Path, code: str)
 
 async def test_when_nothing_was_found_a_failure_is_the_reason(results: Path) -> None:
     with pytest.raises(ProviderError) as caught:
-        await detect(FakeProvider(ProviderError("ai_refused", "x"), []), results)
-    assert caught.value.code == "ai_refused"
+        await detect(FakeProvider(ProviderError("ai_bad_answer", "x"), []), results)
+    assert caught.value.code == "ai_bad_answer"
 
 
-@pytest.mark.parametrize("code", ["ai_rate_limited", "ai_unreachable", "ai_model_unusable"])
+@pytest.mark.parametrize("code", ["ai_model_slow", "ai_ollama_unreachable", "ai_model_unusable"])
 async def test_a_lost_connection_is_not_a_finished_analysis(results: Path, code: str) -> None:
     """And the windows that were answered are not asked, and paid, again."""
     first = FakeProvider([candidate(10, 25)], ProviderError(code, "x"), *[[]] * 20)
@@ -181,12 +181,12 @@ async def test_a_damaged_answer_is_asked_again(results: Path) -> None:
     assert len(provider.windows) == 1
 
 
-async def test_a_wrong_key_stops_the_other_windows(results: Path) -> None:
-    provider = FakeProvider(*[ProviderError("ai_bad_key", "x")] * 20)
+async def test_a_missing_model_stops_the_other_windows(results: Path) -> None:
+    provider = FakeProvider(*[ProviderError("ai_model_missing", "x")] * 20)
     provider.concurrency = 1
     with pytest.raises(ProviderError) as caught:
         await detect(provider, results, words=600)
-    assert caught.value.code == "ai_bad_key"
+    assert caught.value.code == "ai_model_missing"
     assert len(provider.windows) == 1
 
 

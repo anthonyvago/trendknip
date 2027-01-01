@@ -8,7 +8,7 @@ Use this list to test TrendKnip on a real Mac and a real Windows PC. The app was
 - For every ✗, write down what you saw and add an error report (**Settings** → **About** → **Create error report**).
 - The column Automatic names the test that already covers this part. "No" means that only you can check it.
 
-Most automatic tests run on Linux, with imitated answers of YouTube, Postiz, and AI services. Nothing has been tested with a real YouTube, Postiz, or AI account.
+Most automatic tests run on Linux, with imitated answers of YouTube, Postiz, and Ollama. Nothing has been tested with a real YouTube or Postiz account.
 
 ## Preparation
 
@@ -26,7 +26,7 @@ You need:
 - A user on the computer who has never had TrendKnip
 - The installer of this version. For the update test also a newer version. See [BUILDING.md](BUILDING.md).
 - A video of your own of 5 to 15 minutes, with one or two speakers and at least one change of camera. Have someone visibly clap their hands at the start.
-- A YouTube key, a Postiz account with a test channel, and possibly a key of an AI service
+- A YouTube key, a Postiz account with a test channel, and possibly Ollama on another computer
 
 Only use videos you have the rights to. If others can be recognised in them, ask for their consent beforehand. In the EU and Illinois the rules for recordings and biometric data are strict.
 
@@ -182,7 +182,7 @@ You need an AI for the stories, such as Ollama.
 | 7.1 | Have someone without technical knowledge make a clip with only the [manual](MANUAL.md). | That works without help. Write down where they get stuck. | No | | |
 | 7.2 | Make an error report and read it. | It holds no keys, titles, transcript text, or folder names. | `test_reports.py` | | |
 | 7.3 | Store a key. Search for it in the data folder of TrendKnip. | The key is only in Keychain or Credential Manager, not in a file. | `test_config.py`, with an imitated keychain | | |
-| 7.4 | Choose an AI service for the first time. | The app says beforehand that the text leaves your computer. | `settings.spec.ts` | | |
+| 7.4 | Choose Ollama on another computer for the first time. | The app says beforehand that the text leaves this computer, and names the other one. | `settings.spec.ts` | | |
 | 7.5 | Under **Settings** → **Trends**, click **Delete all YouTube data**. | The list, saved videos, and followed channels are gone. Projects are still there. | `settings.spec.ts`, `test_discover_sync.py`, `test_backups.py` | | |
 
 ## Quality goals

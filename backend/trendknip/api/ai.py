@@ -22,24 +22,17 @@ router = APIRouter(prefix="/api/ai", tags=["ai"])
 
 DetailCode = Literal[
     "ok",
-    "no_key",
-    "bad_key",
     "unreachable",
     "no_models",
-    "rate_limited",
     "error",
     "not_ollama",
     "http_only",
 ]
 
 _DETAIL_CODES: dict[str, DetailCode] = {
-    "ai_no_key": "no_key",
-    "ai_bad_key": "bad_key",
-    "ai_unreachable": "unreachable",
     "ai_ollama_unreachable": "unreachable",
     "ai_not_ollama": "not_ollama",
     "ai_ollama_http": "http_only",
-    "ai_rate_limited": "rate_limited",
 }
 
 
@@ -50,8 +43,6 @@ class ModelChoiceOut(BaseModel):
 
 class ProviderOut(BaseModel):
     name: str
-    requires_key: bool
-    has_key: bool
     available: bool
     detail_code: DetailCode
     models: list[ModelChoiceOut]
@@ -62,8 +53,7 @@ class PullIn(BaseModel):
 
 
 async def _status(name: str, settings: config.Settings) -> ProviderOut:
-    # In a thread: this loads the SDK and reads the keyring.
-    provider = await asyncio.to_thread(build_provider, name, settings)
+    provider = build_provider(name, settings)
     models: list[ModelChoiceOut] = []
     detail: DetailCode
     try:
@@ -77,8 +67,6 @@ async def _status(name: str, settings: config.Settings) -> ProviderOut:
         models, detail = [], "error"
     return ProviderOut(
         name=name,
-        requires_key=provider.requires_key,
-        has_key=provider.api_key is not None,
         available=detail == "ok",
         detail_code=detail,
         models=models,
@@ -87,7 +75,7 @@ async def _status(name: str, settings: config.Settings) -> ProviderOut:
 
 @router.get("/providers")
 async def providers() -> list[ProviderOut]:
-    """Ask every provider with a key for its models. That does not use up a free limit."""
+    """Ask every provider for its models."""
     settings = await asyncio.to_thread(config.load)
     return list(await asyncio.gather(*(_status(name, settings) for name in PROVIDER_NAMES)))
 

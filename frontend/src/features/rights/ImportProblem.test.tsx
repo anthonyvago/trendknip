@@ -11,8 +11,8 @@ import { useStartAnalysis } from './useStartAnalysis'
 
 const settings = {
   general: { ai_notice_accepted: [] },
-  providers: { gemini: { model: '', base_url: null } },
-  ai_receivers: { gemini: { server: 'https://generativelanguage.googleapis.com', needs_notice: true } },
+  providers: { ollama: { model: '', base_url: null } },
+  ai_receivers: { ollama: { server: 'http://192.168.1.20:11434', needs_notice: true } },
 }
 
 const source = makeSource({ type: 'youtube', video_id: 'v1', file_state: 'pending' })
@@ -99,12 +99,12 @@ describe('ImportProblem', () => {
     expect(calls).toEqual([['POST', '/api/jobs', { source_id: 's1', confirm_large: true }]])
   })
 
-  it('shows the notice about the AI service, and then goes on without asking the rest again', async () => {
+  it('shows the notice about an AI on another computer, and then goes on without asking the rest again', async () => {
     vi.stubGlobal('prompt', () => '/videos/a.mp4')
     let accepted = false
     const onStarted = setup('youtube_refused', (path) =>
       path.endsWith('/retry') && !accepted
-        ? refuse('ai_notice_required', { provider: 'gemini' })
+        ? refuse('ai_notice_required', { provider: 'ollama' })
         : undefined,
     )
     await click('Bestand kiezen')

@@ -2,8 +2,7 @@
 
 ``install()`` replaces only what needs a key, the internet, or a lot of time:
 
-- The AI services and Ollama are a local server that speaks their protocols. A key
-  with "wrong" in it is refused, and a key with "limit" has used up its limit. Every
+- Ollama is a local server that speaks its protocol. Every
   analysis gets clips spread over the video. Ollama cannot fetch ``bestaat-niet``.
 - Speech and face models are small files with real checksums, a thousand times
   smaller than the originals. The real downloader fetches them, a little slowly.
@@ -163,7 +162,6 @@ def _send_file(request: Request) -> Reply:
 # AI services
 # --------------------------------------------------------------------------
 
-_CLOUD_MODELS = config.FREE_GEMINI_MODELS
 _ollama_models = ["klein:1b"]
 
 #: Words per clip: around forty seconds of the scripted speech.
@@ -199,34 +197,6 @@ def _clips(prompt: str) -> str:
     return json.dumps({"clips": clips})
 
 
-def _refusal(request: Request) -> Reply | None:
-    # Which header holds the key differs per service, and per version of an SDK.
-    key = " ".join(
-        request.headers.get(name, "") for name in ("authorization", "x-api-key", "x-goog-api-key")
-    )
-    status = 401 if "wrong" in key else 429 if "limit" in key else None
-    if status is None:
-        return None
-    body = {"error": {"type": "error", "code": status, "message": "refused"}}
-    # Otherwise the SDKs keep trying for a while.
-    return Reply(status, body, {"x-should-retry": "false"})
-
-
-def _gemini(request: Request) -> Reply:
-    if refusal := _refusal(request):
-        return refusal
-    if request.method == "GET":
-        actions = ["generateContent"]
-        listed = [
-            {"name": f"models/{name}", "supportedGenerationMethods": actions}
-            for name in _CLOUD_MODELS
-        ]
-        return Reply(body={"models": listed})
-    text = _clips(json.dumps(request.body["contents"]))
-    content = {"role": "model", "parts": [{"text": text}]}
-    return Reply(body={"candidates": [{"content": content, "finishReason": "STOP"}]})
-
-
 def _ollama(request: Request) -> Reply:
     if request.path.endswith("/api/tags"):
         listed = [{"name": name} for name in _ollama_models]
@@ -258,11 +228,10 @@ def _pull(model: str) -> Iterator[bytes]:
 
 _SERVICES: dict[str, Callable[[Request], Reply]] = {
     "files": _send_file,
-    "gemini": _gemini,
     "ollama": _ollama,
 }
 
-# One server each, because keys and agreements belong to a server. They stop when their
+# One server each, because an agreement belongs to a server. They stop when their
 # context manager is cleaned up, so hold on to those.
 _servers = {
     name: serve(lambda request: _SERVICES[request.path.split("/")[1]](request))
@@ -272,9 +241,6 @@ _servers = {
 
 def install() -> None:
     urls = {name: server.__enter__().url for name, server in _servers.items()}
-    # Unlike an address in the settings, this leaves them cloud services for the rest of
-    # the app.
-    config.DEFAULT_ADDRESSES["gemini"] = f"{urls['gemini']}/gemini"
     settings = config.load()
     settings.provider("ollama").base_url = f"{urls['ollama']}/ollama"
     config.save(settings)

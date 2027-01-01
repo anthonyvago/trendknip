@@ -154,6 +154,8 @@ const projects = {
     'Je krijgt een nieuwe lijst met clips naast de huidige. Je clips, bewerkingen en exports blijven zoals ze zijn.',
   'projects.analyses': 'Analyses van deze video',
   'projects.analyses.ai': 'Met {name}',
+  'projects.analyses.ai_before':
+    'Met een AI uit een eerdere versie',
   'projects.analyses.count': '{count} analyses',
   'projects.state.queued': 'wacht',
   'projects.state.running': 'bezig',

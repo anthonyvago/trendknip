@@ -246,10 +246,9 @@ You see the story, the voice, the pictures, and the video appear. You can do som
 - For an ad, say the name between quotation marks, what the company does, and for whom: `an ad for my bakery "Sweet Corner" in Leeds, we bake fresh bread every morning`. An offer, a website, or a telephone number comes back in the ad. The app makes nothing up about the company, and needs no AI for this. An invitation needs a day too.
 - For a general prompt, such as "a funny story" or "a Roblox video, come up with a story yourself", the app has stories of its own. Others can get the same one, so change something in it. For a subject of your own the app needs an AI: see [Better highlights with AI](#better-highlights-with-ai). Without one, click **Write or paste the story yourself**.
 - Under **Inspiration** you give an example: a link, a file, or a pasted screenshot. YouTube does not allow the app to look at a video of someone else: play it there, make a screenshot, and paste it. The app takes colours, mood, and style from it, not the pictures or characters of someone else. You can change the look, make characters, and save both to use again.
-- The voices of Google and their free limit: when it is used up, the app says when to try again. Choose another voice meanwhile.
 - Read the story before you post it. Under **Good to know before you post** you see what YouTube asks about videos like this.
-- With **Other voice** you give a finished video another voice, also in the editor under **Story voice**. You can listen first, and **Swap with the previous voice** goes back. **Voices to choose from** sets how many you see, up to 100.
-- The voices of your computer sound flat. For voices that sound human, connect Google: the app shows the steps where you choose a voice. The sentences of your story then go to Google.
+- With **Other voice** you give a finished video another voice, also in the editor under **Story voice**. You can listen first, and **Swap with the previous voice** goes back. With more than ten voices you can search, and set with **Voices to choose from** how many you see.
+- The voices of your computer sound flat. You can also record your own: choose **I record it myself**.
 - **Style** says whether a video is realistic or drawn. The app reads it from your prompt, and you change it with one click. Real pictures need a source once: a free key of Pixabay is enough. Pexels has given out no new keys since late 2026; one that you already have still works.
 - Under **Settings** → **Videos from a prompt** you choose the voice and where pictures come from.
 
@@ -524,18 +523,6 @@ Without AI the app looks at how a part opens, where its subject ends, and words 
 |---|---|
 | **Without AI** | Nothing |
 | **Your own AI, at home (Ollama)** | Nothing with Ollama on this computer. With Ollama on another computer, the text goes to that one |
-| **Gemini by Google** | The text of what is said |
-
-### Using Gemini
-
-1. Choose **Gemini by Google**, read the notice, and click **Understood, use this AI**.
-2. Click **Create a key on the website** and make a key there, in a project without billing. Then Google cannot charge anything.
-3. Paste the key in TrendKnip and click **Save**.
-4. Choose a **Model**.
-
-The notice names the server that gets the text. Google uses it to improve its products.
-
-Google allows a limited amount per day. When it is used up, the app says so. It starts again around 9 in the morning Dutch time.
 
 ### Keys that the app no longer uses
 

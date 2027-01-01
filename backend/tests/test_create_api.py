@@ -23,7 +23,8 @@ from trendknip.create import assemble
 from trendknip.create.maker import maker
 from trendknip.create.model import ComputerVoice, Picture
 from trendknip.create.pictures.base import PictureError, SourceState, Wish
-from trendknip.create.voices.base import ServiceState, Voice, VoiceError, Wanted
+from trendknip.create.voices import registry
+from trendknip.create.voices.base import Voice, VoiceError
 from trendknip.db import creation_store, store
 from trendknip.jobs.exports import render_clip
 from trendknip.pipeline import encoders, ffmpeg
@@ -342,46 +343,38 @@ class TestOwnVoice:
         assert all(a[1] == b[0] and a[1] > a[0] for a, b in zip(times, times[1:], strict=False))
 
 
-class CompanyVoice:
-    """A service that reads out, and counts what goes there."""
+class OtherVoice:
+    """Another source of voices, which counts what it reads out."""
 
-    id = "gemini"
+    id = "natural"
 
     def __init__(self, robot: Robot) -> None:
         self.robot = robot
         self.characters = 0
         self.fails = False
 
-    def state(self) -> ServiceState:
-        return ServiceState(True)
-
-    def find(self, wanted: Wanted) -> list[Voice]:
-        return [Voice("gemini:Kore", "Kore", wanted.language, "f")]
+    def voices(self) -> list[Voice]:
+        return [Voice("natural:Kore", "Kore", "en", "f")]
 
     def say(self, text: str, voice: Voice, target: Path, cancelled: Callable[[], bool]) -> None:
         self.characters += len(text)
         if self.fails:
-            raise VoiceError("no", "voice_limit")
+            raise VoiceError("no", "voice_failed")
         self.robot.say(text, voice, target, cancelled)
-
-
-def agree(client: TestClient) -> None:
-    server = config.DEFAULT_ADDRESSES["gemini"]
-    client.put("/api/settings", json={"general": {"ai_notice_accepted": [server]}})
 
 
 class TestAnotherVoice:
     @pytest.fixture
-    def company(self, robot: Robot, monkeypatch: pytest.MonkeyPatch) -> CompanyVoice:
-        company = CompanyVoice(robot)
-        monkeypatch.setattr("trendknip.create.voices.registry.SERVICES", [company])
-        return company
+    def other(self, robot: Robot, monkeypatch: pytest.MonkeyPatch) -> OtherVoice:
+        other = OtherVoice(robot)
+        monkeypatch.setattr(registry, "ENGINES", [*registry.ENGINES, other])
+        return other
 
     def test_everything_but_the_voice_stays(
         self,
         client: TestClient,
         writer: FakeWriter,
-        company: CompanyVoice,
+        other: OtherVoice,
         pictures: FakePictures,
     ) -> None:
         done = finished(client, create(client, options={"voice": {"kind": "computer"}}))
@@ -394,17 +387,12 @@ class TestAnotherVoice:
         drawn = len(pictures.wishes)
         speak = f"videos/{video['id']}/speak"
 
-        # The story goes to a company, so the user hears that first.
-        refused = post(client, done, speak, voice={"id": "gemini:Kore"})
-        assert error_of(refused) == (409, "ai_notice_required")
-        assert company.characters == 0
-        agree(client)
-        assert post(client, done, speak, voice={"id": "gemini:Kore"}).status_code == 200
+        assert post(client, done, speak, voice={"id": "natural:Kore"}).status_code == 200
 
         spoken = finished(client, done)["videos"][0]
         length = sum(len(s["text"]) for s in video["story"]["scenes"])
-        assert company.characters == length
-        assert spoken["voice"]["id"] == "gemini:Kore"
+        assert other.characters == length
+        assert spoken["voice"]["id"] == "natural:Kore"
         assert spoken["story"]["title"] == video["story"]["title"]
         assert len(pictures.wishes) == drawn
         (after,) = client.get(f"/api/jobs/{done['job_id']}/clips").json()
@@ -413,55 +401,46 @@ class TestAnotherVoice:
         assert after["start_word"] > clip["start_word"]
 
         # Back and forth asks nothing: everything that was said is still there.
-        for voice in ("system", "gemini"):
+        for voice in ("system", "natural"):
             assert post(client, done, f"{speak}/undo").status_code == 200
             back = finished(client, done)["videos"][0]
             assert back["voice"]["source"] == voice
-        assert company.characters == length
+        assert other.characters == length
 
-    def test_the_first_choice_sounds_human_after_the_notice(
-        self, client: TestClient, writer: FakeWriter, company: CompanyVoice
-    ) -> None:
-        refused = client.post("/api/create", json={"prompt": ONE})
-        assert error_of(refused) == (409, "ai_notice_required")
-        assert refused.json()["detail"]["provider"] == "gemini"
-        agree(client)
-        done = finished(client, create(client))
-        assert done["videos"][0]["voice"]["id"] == "gemini:Kore"
-
-    def test_the_limit_is_reached(
-        self, client: TestClient, writer: FakeWriter, company: CompanyVoice
+    def test_a_voice_that_fails(
+        self, client: TestClient, writer: FakeWriter, other: OtherVoice
     ) -> None:
         done = finished(client, create(client, options={"voice": {"kind": "computer"}}))
         speak = f"videos/{done['videos'][0]['id']}/speak"
-        agree(client)
-        company.fails = True
-        post(client, done, speak, voice={"id": "gemini:Kore"})
-        assert finished(client, done)["videos"][0]["error_code"] == "voice_limit"
+        other.fails = True
+        post(client, done, speak, voice={"id": "natural:Kore"})
+        assert finished(client, done)["videos"][0]["error_code"] == "voice_failed"
         # The voice from before still works.
         post(client, done, f"{speak}/undo")
         back = finished(client, done)["videos"][0]
         assert (back["status"], back["voice"]["source"]) == ("done", "system")
 
-    def test_a_sample_of_every_voice(self, client: TestClient, company: CompanyVoice) -> None:
+    def test_a_sample_of_every_voice(self, client: TestClient, other: OtherVoice) -> None:
         listed = client.get("/api/create/voices?language=en").json()
-        voice = next(voice for voice in listed["voices"] if voice["source"] == "gemini")
+        voice = next(voice for voice in listed["voices"] if voice["source"] == "natural")
         for _ in range(2):
             assert client.get(voice["sample_url"]).status_code == 200
-        assert company.characters == len(SAMPLES["en"])
+        assert other.characters == len(SAMPLES["en"])
 
 
 class TestMadeWithAnOlderVersion:
     """Finished videos with a voice or pictures of a service that the app no longer uses."""
 
-    @pytest.fixture
-    def old(self, client: TestClient, writer: FakeWriter) -> dict[str, Any]:
+    @pytest.fixture(params=["elevenlabs:abcdefgh12345678", "gemini:Kore"])
+    def old(
+        self, client: TestClient, writer: FakeWriter, request: pytest.FixtureRequest
+    ) -> dict[str, Any]:
         done = finished(client, create(client))
         video = creation_store.get(done["id"]).videos[0]
         for scene in video.story.scenes[:3]:
             scene.picture.source = "ai_video" if scene.picture.ref == "1" else "ai_image"
             scene.picture.synthetic = True
-        voice = ComputerVoice(id="elevenlabs:abcdefgh12345678", name="Noa")
+        voice = ComputerVoice(id=request.param, name="Noa")
         creation_store.update_video(video.id, story=video.story)
         creation_store.set_voices(video.id, voice, video.voice_before)
         return client.get(f"/api/create/{done['id']}").json()

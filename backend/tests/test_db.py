@@ -150,7 +150,7 @@ class TestJobs:
 
     def test_create_and_get_with_settings(self, source: Source) -> None:
         job = store.create_job(
-            Job(id=new_id(), source_id=source.id, provider="gemini", settings={"max_clips": 5})
+            Job(id=new_id(), source_id=source.id, provider="ollama", settings={"max_clips": 5})
         )
 
         loaded = store.get_job(job.id)

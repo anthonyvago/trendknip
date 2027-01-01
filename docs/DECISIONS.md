@@ -14,6 +14,7 @@ For your own use you can go on with these decisions. **Before a public release y
 | **B4** | Postiz only on an own server. | 1 January 2027 | Follows from B6 | The service of Postiz itself is a subscription. With your own server you need your own apps at TikTok and Google. As long as TikTok has not reviewed yours, posts stay private. |
 | **B5** | The name is TrendKnip. | 30 December 2026 | Owner | A search for the name found no GitHub repositories. Domains and trademarks have not been checked. |
 | **B6** | Only what is free. Nothing in the app can lead to a bill, and no screen speaks of prices or plans. | 1 January 2027 | Owner | "I am going to pay 0 dollars." Out went: Anthropic and OpenAI, voices of ElevenLabs, voices from a description, and pictures and video made by an AI. |
+| **B7** | Google is out as well, for text and for voices. AI is now Ollama or nothing. | 1 January 2027 | Owner | The owner does not like the voices. It also settles an open point: see [why Google is out](#why-google-is-out). |
 
 **B3 is still open in chapter 15.2 of the specification.** It follows its advice, and the owner can still change it. Signing costs money, so it does not fit B6 as it is now.
 
@@ -56,18 +57,11 @@ Looked up on 31 December 2026. Terms and prices change, so look again before a r
 | **YouTube: made with AI** | [A mark](https://support.google.com/youtube/answer/14328491) is needed for realistic things that did not happen, not for animation, what is clearly unreal, or a script by an AI | Drawings and real footage need none. Videos of before B6 with pictures of an AI do |
 | **YouTube: mass-produced** | [No money](https://support.google.com/youtube/answer/1311392) for videos that look made with a template, slideshows with little story, or AI videos that give the impression of mass production | Every video gets its own story, places, colours, and people. The app says it once in plain words. Whether YouTube sees it that way is up to YouTube |
 
-### What of Google is free
+### Why Google is out
 
-Looked up on 1 January 2027, at the source. This is not legal advice.
+Read at the source on 1 January 2027. Some models of Gemini, and one for voices, [have a free tier](https://aistudio.google.com/docs/pricing), on which Google uses the text to improve its products. But its [terms](https://aistudio.google.com/docs/terms) of 23 March 2026 say: "You may use only Paid Services when making API Clients available to users in the European Economic Area, Switzerland, or the United Kingdom." So a free Google does not fit an app that is offered in the Netherlands `[inference]`, and a paid one does not fit B6. The owner also does not like the voices. With B7 there is nothing left to decide here.
 
-| Question | What the page says | What the app does |
-|---|---|---|
-| Which models have a free tier? | [Pricing](https://aistudio.google.com/docs/pricing): "Free of charge" for input and output of `gemini-3.8-flash`, `gemini-3.6-flash`, `gemini-3-flash-preview`, `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite`, and `gemini-2.5-flash-lite` for text, and of `gemini-3.8-flash-tts` for speech. Not free: the Pro model and every model that makes pictures or video | The app uses only these, and refuses any other, also one that the user filled in earlier |
-| Is describing a voice free? | [The page about it](https://aistudio.google.com/docs/voice-design) does not say | Left out |
-| Can Google charge anything? | [Billing](https://aistudio.google.com/docs/billing): new accounts begin on the free tier, and going to the paid tier "means linking a billing account" | The screen asks for a key of a project without billing. That Google cannot charge anything then is our reading `[inference]` |
-| When does the limit start again? | [Limits](https://aistudio.google.com/docs/rate-limits): "Requests per day (RPD) quotas reset at midnight Pacific time", and they count per project | The app says: around 9 in the morning Dutch time. For a few weeks a year, when the clocks change on other days, it is 8 |
-| What happens to the text? | [Pricing](https://aistudio.google.com/docs/pricing): on the free tier it is used to improve Google's products | The screen says so next to the key, and in the notice before the first use |
-| May a user in Europe use the free tier through an app? | [Terms](https://aistudio.google.com/docs/terms), of 23 March 2026: "You may use only Paid Services when making API Clients available to users in the European Economic Area, Switzerland, or the United Kingdom." Users have to be 18 | **Open, for the owner.** The app is offered in the Netherlands, so this sentence seems to be about it `[inference]` |
+The key for YouTube is another service of Google. It is free, and Discover still uses it.
 
 ### Left out
 
@@ -86,13 +80,9 @@ Looked up on 1 January 2027, at the source. This is not legal advice.
 | The app brings the plot, and the model retells it | The way that is used when the user has a subject of their own |
 | The app tells the plot itself | 37 stories, written for the app in Dutch and in English, with other names and details each time. No AI, no waiting |
 
-So a model of less than 10 billion parameters is not asked when the app can tell the story. A larger model or a cloud service writes its own, with one plot as an example of how a good one is built. The limit of 10 billion is our estimate; no larger model was tried.
+So a model of less than 10 billion parameters is not asked when the app can tell the story. A larger model writes its own, with one plot as an example of how a good one is built. The limit of 10 billion is our estimate; no larger model was tried.
 
 Two users can get the same story. The app never repeats one within the last 20 prompts as long as there are others, and says once that a change of your own makes the story yours.
-
-### Voices of Google
-
-The voices of Windows sound like a machine; the owner tried them. [Google Gemini](https://aistudio.google.com/docs/speech-generation) has thirty voices, all in Dutch and English, and `gemini-3.8-flash-tts` has a free tier. Which voice is a man or a woman is `[unverified]`. Nothing was tried with a real key.
 
 ### The voice for videos from a prompt
 
@@ -140,7 +130,6 @@ Public means: as soon as someone outside your own household or company can downl
 |---|---|
 | Before 12 October 2027 | Will Windows 10 still be supported? The extended security updates for consumers stop then. See [chapter 4.1](../SPECIFICATION.md#41-supported-systems). |
 | With every release | Have the rules and prices of YouTube, Postiz, TikTok, Apple, and Microsoft changed? |
-| With every release | Do the models in `config.FREE_GEMINI_MODELS` and the one for voices still have a free tier? See [what of Google is free](#what-of-google-is-free). |
 
 ## Adding a decision
 

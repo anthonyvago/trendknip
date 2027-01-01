@@ -4,7 +4,6 @@ import type { Creation, CreationVideo } from '../../api/create'
 import { firstSentence, useSpeak, type Voice } from '../../api/voices'
 import { Button, ErrorNote } from '../../components/ui'
 import { useI18n } from '../../i18n'
-import { AiNotice, noticeFor } from '../settings/AiNotice'
 import { VoiceDialog } from './VoiceDialog'
 import { VoicePicker } from './VoicePicker'
 
@@ -29,7 +28,6 @@ export function VoiceChange({
   const { voice: wish } = creation.options
   const speed = wish.kind === 'computer' ? wish.speed : 1
 
-  const notice = noticeFor(speak.error)
   const use = () => {
     if (chosen) speak.mutate({ voice: { id: chosen.id, speed }, all }, { onSuccess: onClose })
   }
@@ -72,21 +70,12 @@ export function VoiceChange({
           {t('voices.all', { count: creation.videos.length })}
         </label>
       )}
-      {notice ? (
-        <AiNotice
-          provider={notice}
-          about="prompt"
-          onAccepted={use}
-          onCancel={() => speak.reset()}
-        />
-      ) : (
-        <ErrorNote error={speak.error} />
-      )}
+      <ErrorNote error={speak.error} />
     </VoiceDialog>
   )
 }
 
-/** Back to the voice before, and then to this one again. Costs nothing. */
+/** Back to the voice before, and then to this one again. */
 export function UndoVoice({ creation, video }: { creation: Creation; video: CreationVideo }) {
   const { t } = useI18n()
   const { undo } = useSpeak(creation.id, video.id)

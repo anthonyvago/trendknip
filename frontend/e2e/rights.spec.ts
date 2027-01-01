@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 
 import { expect, test, type APIRequestContext, type Dialog, type Page } from '@playwright/test'
 
-import { projectSources, saveSettings, setKey } from './backend'
+import { callApi, projectSources, saveSettings } from './backend'
 import { chooseFile } from './helpers'
 import { fakeThumbnails } from './thumbnails'
 
@@ -211,18 +211,19 @@ test('says where the text goes before the click', async ({
 }) => {
   await openVideo(page, 'Compost maken')
   await expect(page.getByText('Alles blijft op deze computer.')).toBeVisible()
+  const { providers } = await callApi<{ providers: object }>(request, 'GET', '/settings')
   try {
     await saveSettings(request, {
-      active_provider: 'gemini',
-      providers: { gemini: { model: 'gemini-3.8-flash' } },
+      active_provider: 'ollama',
+      providers: { ollama: { model: 'model-x', base_url: 'https://ollama.invalid' } },
     })
     await page.reload()
-    await expect(page.getByText('Gemini van Google (gemini-3.8-flash)')).toBeVisible()
-    await expect(page.getByText('De tekst van de video gaat naar Google.')).toBeVisible()
+    await expect(page.getByText('Je eigen AI, thuis (Ollama) (model-x)')).toBeVisible()
+    await expect(page.getByText('De tekst van de video gaat naar ollama.invalid.')).toBeVisible()
     await page.getByRole('link', { name: 'Andere manier kiezen' }).click()
     await expect(page).toHaveURL(/settings\/ai$/)
   } finally {
-    await saveSettings(request, { active_provider: 'quick' })
+    await saveSettings(request, { active_provider: 'quick', providers })
   }
 })
 
@@ -251,20 +252,18 @@ test('keeps the choice and the proof during a visit to the settings', async ({ p
   await expect(page.getByLabel('Ik heb toestemming')).not.toBeChecked()
 })
 
-test('without an AI key it offers both ways out, and leaves no empty project', async ({
+test('without a model for the AI it offers both ways out, and leaves no empty project', async ({
   page,
   request,
 }) => {
   const before = (await projectSources(request)).length
-  await setKey(request, 'gemini', null)
   await saveSettings(request, {
-    active_provider: 'gemini',
-    providers: { gemini: { model: 'gemini-3.8-flash' } },
-    general: { ai_notice_accepted: ['gemini'] },
+    active_provider: 'ollama',
+    providers: { ollama: { model: '' } },
   })
   try {
     await startOwn(page, 'Growing vegetables')
-    await expect(page.getByRole('alert')).toContainText('nog geen sleutel')
+    await expect(page.getByRole('alert')).toContainText('geen AI-model gekozen')
     expect(await projectSources(request)).toHaveLength(before)
 
     await page.getByRole('button', { name: 'Naar de AI-instellingen' }).click()

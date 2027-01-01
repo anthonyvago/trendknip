@@ -5,9 +5,8 @@ import { checkYoutubeKey, refreshDiscover } from './discover'
 
 export type PauseStrength = 'keep' | 'long' | 'all'
 export type Ratio = '9:16' | '1:1' | '16:9'
-export type ProviderName = 'quick' | 'gemini' | 'ollama'
+export type ProviderName = 'quick' | 'ollama'
 export type SecretName =
-  | 'gemini'
   | 'youtube_api_key'
   | 'postiz_api_key'
   | 'pexels_api_key'

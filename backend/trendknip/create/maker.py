@@ -52,8 +52,6 @@ log = logging.getLogger(__name__)
 #: How many prompts back a plot does not come again, as long as there are others.
 RECENT = 20
 POLL_S = 0.3
-#: How many videos may ask one AI service at once, next to the projects.
-ASK_AT_ONCE = 3
 
 
 class Stopped(RuntimeError):
@@ -387,15 +385,13 @@ class Maker:
             # The app no longer has this voice. Two voices in one video would be worse.
             voice = ComputerVoice(speed=voice.speed)
             creation_store.set_voices(video.id, voice, video.voice_before)
-        found = voices.find(voice.id, creation.plan.language, voice.name)
+        found = voices.find(voice.id, creation.plan.language)
         if found is None:
             raise VoiceError("There is no voice for this language.", "voice_none")
         engine, speaker = found
-        # A finished video keeps its story when the voice changes. Speech of a service is not
-        # thrown away for a few seconds, because its free limit is small.
+        # A finished video keeps its story when the voice changes.
         keeps_story = (
             video.story.own
-            or voices.service_of(voice.id) is not None
             or video.clip_id is not None
             or any(scene.picture for scene in video.story.scenes)
         )
@@ -739,9 +735,7 @@ def _writer(*, optional: bool) -> tuple[LLMProvider | None, Need]:
         raise
     if addresses.is_this_computer(provider.address):
         return provider, lanes.MODEL_HERE
-    own = provider.concurrency == 1 or addresses.is_private(provider.address)
-    server = addresses.origin(provider.address)
-    return provider, lanes.ask_server(server, jobs=1 if own else ASK_AT_ONCE)
+    return provider, lanes.ask_server(addresses.origin(provider.address), jobs=1)
 
 
 def _until[T](work: Coroutine[Any, Any, T], stopped: Callable[[], bool]) -> T:

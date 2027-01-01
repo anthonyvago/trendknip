@@ -32,35 +32,28 @@ log = logging.getLogger(__name__)
 KEYRING_SERVICE = "TrendKnip"
 
 #: "quick" selects highlights without AI (SPECIFICATION.md, 7.4).
-ProviderName = Literal["quick", "gemini", "ollama"]
+ProviderName = Literal["quick", "ollama"]
 
-#: Providers that authenticate with an API key. Ollama runs locally and needs none.
-KEYED_PROVIDERS: tuple[str, ...] = ("gemini",)
-
-AI_PROVIDERS: tuple[str, ...] = (*KEYED_PROVIDERS, "ollama")
+#: On a computer of the user, so none of them has a key.
+AI_PROVIDERS: tuple[str, ...] = ("ollama",)
 
 #: Every secret the app may store. Anything else is refused.
 SECRET_NAMES: tuple[str, ...] = (
-    *KEYED_PROVIDERS,
-    *("youtube_api_key", "postiz_api_key", "pexels_api_key", "pixabay_api_key"),
+    "youtube_api_key",
+    "postiz_api_key",
+    "pexels_api_key",
+    "pixabay_api_key",
 )
+
+#: AI services that the app used before.
+OLD_PROVIDERS: tuple[str, ...] = ("anthropic", "openai", "gemini")
 
 #: Of services that the app used before. Nothing reads what is in them: the user can see that
 #: they are there, and remove them.
-OLD_SECRET_NAMES: tuple[str, ...] = ("anthropic", "openai", "elevenlabs_api_key")
-
-#: The models of Gemini that Google offers on its free tier, for text and for pictures as a
-#: question, the best first. https://aistudio.google.com/docs/pricing, read on 1 January 2027.
-#: The app uses no other model, because that could lead to a bill.
-FREE_GEMINI_MODELS: tuple[str, ...] = (
-    *("gemini-3.8-flash", "gemini-3.6-flash", "gemini-3-flash-preview"),
-    *("gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-2.5-flash-lite"),
-)
-
+OLD_SECRET_NAMES: tuple[str, ...] = (*OLD_PROVIDERS, "elevenlabs_api_key")
 
 #: Where each service is, unless the user fills in another address.
 DEFAULT_ADDRESSES: dict[str, str] = {
-    "gemini": "https://generativelanguage.googleapis.com",
     "ollama": "http://localhost:11434",
     "youtube_api_key": "https://youtube.googleapis.com/youtube/v3",
     "pexels_api_key": "https://api.pexels.com",
@@ -69,7 +62,7 @@ DEFAULT_ADDRESSES: dict[str, str] = {
 
 
 class ProviderSettings(BaseModel):
-    """Per-provider configuration. The API key itself is never stored here."""
+    """Per-provider configuration."""
 
     model: str = ""
     #: Where Ollama is, when that is another computer.
@@ -222,7 +215,6 @@ class Settings(BaseModel):
     active_provider: ProviderName = "quick"
     providers: dict[str, ProviderSettings] = Field(
         default_factory=lambda: {
-            "gemini": ProviderSettings(),
             "ollama": ProviderSettings(base_url=DEFAULT_ADDRESSES["ollama"]),
         }
     )
@@ -353,15 +345,12 @@ def _forget_old_services(raw: Any) -> None:
     """A choice for a service that the app no longer uses becomes the free one."""
     if not isinstance(raw, dict):
         return
-    if raw.get("active_provider") in ("anthropic", "openai"):
+    if raw.get("active_provider") in OLD_PROVIDERS:
         raw["active_provider"] = "quick"
     providers = raw.get("providers")
     if isinstance(providers, dict):
-        for name in ("anthropic", "openai"):
+        for name in OLD_PROVIDERS:
             providers.pop(name, None)
-        gemini = providers.get("gemini")
-        if isinstance(gemini, dict) and gemini.get("model") not in (*FREE_GEMINI_MODELS, "", None):
-            gemini["model"] = FREE_GEMINI_MODELS[0]
     publish = raw.get("publish")
     if isinstance(publish, dict) and publish.pop("postiz_mode", None) == "cloud":
         # It was not in use, and the key that is stored is not for this address.
@@ -385,8 +374,8 @@ def _forget_old_services(raw: Any) -> None:
         create["pictures"] = kept if set(kept) - {"drawn"} else ["pixabay", *kept]
 
 
-#: A service that is gone, and voices that Google made from a description.
-OLD_VOICE = re.compile(r"elevenlabs:|gemini:(?:voices/)?voice_")
+#: Voices of services that are gone.
+OLD_VOICE = re.compile(r"(?:elevenlabs|gemini):")
 
 
 def _keep_old_folder(raw: Any) -> None:
