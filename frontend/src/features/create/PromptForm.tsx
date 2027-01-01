@@ -274,7 +274,8 @@ export function PromptForm({
         <Button type="submit" variant="primary" disabled={!ready} busy={start.isPending}>
           {t('create.make', { count: Math.max(1, count) })}
         </Button>
-        {!stories && writer?.ready && (
+        {/* Without an AI that is needed, the note above has this button. */}
+        {!stories && (writer?.ready || !needsWriter) && (
           <Button variant="quiet" onClick={() => setStories([''])}>
             {t('create.own_stories')}
           </Button>
