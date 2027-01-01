@@ -12,11 +12,12 @@ import hashlib
 import logging
 import sqlite3
 import threading
-from collections.abc import Callable, Coroutine
+from collections.abc import Callable, Coroutine, Sequence
 from contextlib import AbstractContextManager
+from dataclasses import replace
 from functools import partial
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, Literal, cast
 
 from .. import addresses, config, files
 from ..db import creation_store, reset_connections
@@ -27,7 +28,7 @@ from ..jobs.lanes import Need
 from ..jobs.queue import queue
 from ..pipeline import ffmpeg
 from ..providers import LLMProvider, ProviderError, build_provider
-from . import assemble, project, sound, speech, stories
+from . import ad_scenes, ads, assemble, project, sound, speech, stories
 from .model import (
     DRAWN,
     ComputerVoice,
@@ -39,8 +40,12 @@ from .model import (
     Scene,
     Video,
 )
+from .pictures.ai_video import AiVideo
 from .pictures.base import Fetch, PictureError, PictureSource, Wish
+from .pictures.card import CARD, Card
 from .pictures.registry import sources
+from .pictures.stock import other_words
+from .pictures.titles import colours_for, name_plate
 from .voices import registry as voices
 from .voices.base import Voice, VoiceEngine, VoiceError
 
@@ -366,6 +371,8 @@ class Maker:
         folder = project.folder_of(creation.id) / video.id
         folder.mkdir(parents=True, exist_ok=True)
         files.remove_temporary(folder)
+        if not allowed_sources(creation):
+            raise PictureError("pictures_missing", "No source has real pictures.", final=True)
 
         spoken = self._speak(creation, video, folder)
         if spoken is None:
@@ -374,6 +381,8 @@ class Maker:
         story = video.story
         for scene, start, end in zip(story.scenes, spoken.edges, spoken.edges[1:], strict=False):
             scene.start_s, scene.end_s = start / speech.RATE, end / speech.RATE
+        # The costs of an AI video depend on how long every scene is.
+        creation_store.update_video(video.id, story=story)
         self._find_pictures(creation, video, spoken, folder)
         creation_store.update_video(video.id, story=story)
 
@@ -388,7 +397,13 @@ class Maker:
                 assert scene.picture
                 pieces.append(
                     assemble.make_piece(
-                        scene.picture, frames, folder, number=number, cancelled=stopped
+                        scene.picture,
+                        frames,
+                        folder,
+                        number=number,
+                        title=_plate(creation, video, scene, folder),
+                        warm=is_real(creation) and scene.picture.source in STOCK,
+                        cancelled=stopped,
                     )
                 )
             self._step(video, "video", total - 1, total)
@@ -475,7 +490,7 @@ class Maker:
             for scene in other.story.scenes
             if scene.picture
         ]
-        allowed = _allowed(creation)
+        allowed = allowed_sources(creation)
         self._ask_about_costs(creation.id)
         for number, (scene, wish) in enumerate(zip(scenes, wishes, strict=True)):
             self._step(video, "pictures", number, len(scenes))
@@ -503,9 +518,17 @@ class Maker:
             if scene.picture and scene.picture.chosen:
                 scene.picture = self._fetch_chosen(creation.id, scene.picture, wish, to)
             else:
-                scene.picture = self._first_picture(creation.id, allowed, wish, used, to)
+                scene.picture = self._first_picture(creation, allowed, wish, used, to, wishes)
             used.append(scene.picture)
             creation_store.update_video(video.id, story=video.story)
+        pictures = [scene.picture for scene in scenes if scene.picture]
+        if all(picture.source == CARD for picture in pictures):
+            # Only words is no video. The next time it looks again.
+            code = next((p.error_code for p in pictures if p.error_code), "picture_none")
+            for scene in scenes:
+                scene.picture = None
+            creation_store.update_video(video.id, story=video.story)
+            raise PictureError(code, "There is no real picture for any scene.")
 
     def _fetch_chosen(self, creation_id: str, picture: Picture, wish: Wish, to: Fetch) -> Picture:
         """Get what the user chose. Without ``ref`` only the source was chosen."""
@@ -529,11 +552,14 @@ class Maker:
         """Give one scene another picture. The video itself has to be made again after it."""
         assert video.story
         number = video.story.scenes.index(scene)
-        wish = wishes_for(creation, video)[number]
+        wishes = wishes_for(creation, video)
+        wish = wishes[number]
         source = sources()[source_id] if source_id else None
         if source and source.state().costs:
             # Fetched when the video is made, which first asks about the costs.
-            scene.picture = Picture(source=source.id, ref=ref or "", kind="image", chosen=True)
+            scene.picture = Picture(
+                source=source.id, ref=ref or "", kind=_kind_of(source), chosen=True
+            )
             creation_store.update_video(video.id, story=video.story, status="waiting", step="")
             self.allow(video.id)
             self.run(creation.id)
@@ -547,8 +573,10 @@ class Maker:
             scene.picture = self._fetch(creation.id, source, given, wish, to)
         else:
             # Without a choice of the user nothing here may cost money.
-            allowed = [source] if source else [s for s in _allowed(creation) if not _is_paid(s)]
-            picture = self._first_picture(creation.id, allowed, wish, used, to)
+            allowed = (
+                [source] if source else [s for s in allowed_sources(creation) if not _is_paid(s)]
+            )
+            picture = self._first_picture(creation, allowed, wish, used, to, wishes)
             scene.picture = picture.model_copy(update={"chosen": source is not None})
         creation_store.update_video(
             video.id, story=video.story, outdated=video.outdated or video.status == "done"
@@ -580,7 +608,8 @@ class Maker:
         self, creation_id: str, source: PictureSource, picture: Picture, wish: Wish, to: Fetch
     ) -> Picture:
         """The only place where a source is asked for a file, and so where money is spent."""
-        if _is_paid(source) and not self.take(creation_id, source.id, 1):
+        buys = _is_paid(source) and not _is_bought(source, picture)
+        if buys and not self.take(creation_id, source.id, 1):
             raise PictureError("cost_not_accepted", "The user did not agree to this.")
         file = source.fetch(picture, wish, to)
         return picture.model_copy(
@@ -605,24 +634,76 @@ class Maker:
 
     def _first_picture(
         self,
-        creation_id: str,
+        creation: Creation,
         allowed: list[PictureSource],
         wish: Wish,
         used: list[Picture],
         to: Fetch,
+        wishes: list[Wish],
     ) -> Picture:
+        if wish.real:
+            return self._real_picture(creation, allowed, wish, used, to, wishes)
         failure: PictureError | None = None
         for source in list(allowed):
             try:
                 picture = source.find(wish, used)
                 if picture is not None:
-                    return self._fetch(creation_id, source, picture, wish, to)
+                    return self._fetch(creation.id, source, picture, wish, to)
             except PictureError as exc:
                 log.warning("No picture from %s (%s).", source.id, exc.code)
                 failure = exc
                 if exc.final:
                     allowed.remove(source)
         raise failure or PictureError("picture_failed", "No source has a picture.")
+
+    def _real_picture(
+        self,
+        creation: Creation,
+        allowed: list[PictureSource],
+        wish: Wish,
+        used: list[Picture],
+        to: Fetch,
+        wishes: list[Wish],
+    ) -> Picture:
+        """What fits best, then the same in other words, then what fits a scene close by, and
+        then the words on a card. Never something drawn."""
+        if not allowed:
+            raise PictureError("pictures_missing", "No source has real pictures.", final=True)
+        close = sorted(wishes, key=lambda other: abs(other.scene - wish.scene))
+        texts = [wish.text, *other_words(wish.text), *(other.text for other in close)]
+        code = "picture_none"
+        failure: PictureError | None = None
+        broken: list[Picture] = []
+        for number, text in enumerate(dict.fromkeys(texts)):
+            for source in list(allowed):
+                is_paid = _is_paid(source)
+                if number and is_paid:
+                    continue  # one request per scene
+                asked = replace(wish, text=text)
+                picture = None
+                try:
+                    picture = source.find(asked, [*used, *broken])
+                    if picture is not None:
+                        return self._fetch(creation.id, source, picture, asked, to)
+                except PictureError as exc:
+                    log.warning("No picture from %s (%s).", source.id, exc.code)
+                    if exc.code == "picture_refused":
+                        code = exc.code
+                        continue
+                    if is_paid and all(_is_paid(other) for other in allowed):
+                        raise  # it goes on from here, with what was paid for
+                    failure = exc
+                    if picture:
+                        broken.append(picture)
+                    if exc.final:
+                        allowed.remove(source)
+        if failure and not allowed:
+            raise failure
+        card = Card()
+        picture = card.find(wish, used)
+        assert picture
+        made = self._fetch(creation.id, card, picture, wish, to)
+        return made.model_copy(update={"error_code": code})
 
 
 class _Paid:
@@ -720,9 +801,10 @@ _CHARACTERS_PER_S = 19
 def wishes_for(creation: Creation, video: Video) -> list[Wish]:
     scenes = video.story.scenes if video.story else []
     seed = int(hashlib.sha256(video.id.encode()).hexdigest()[:8], 16)
+    real = is_real(creation)
     return [
         Wish(
-            text=scene.wish,
+            text=scene.wish or (_plain_wish(creation, scenes, number) if real else ""),
             subject=creation.plan.subject,
             # A little more than it needs, so a small change of the voice needs no new one.
             duration_s=((scene.end_s or 0) - (scene.start_s or 0) or 5.0) + 0.5,
@@ -734,22 +816,59 @@ def wishes_for(creation: Creation, video: Video) -> list[Wish]:
             seed=seed,
             look=creation.options.look,
             cast=tuple(creation.options.characters),
+            real=real,
         )
         for number, scene in enumerate(scenes)
     ]
+
+
+def _plain_wish(creation: Creation, scenes: list[Scene], number: int) -> str:
+    """For a text of the user, which nobody described the pictures of."""
+    trade = ads.trade_of(" ".join([creation.prompt, *(scene.text for scene in scenes)]))
+    if trade is None and creation.plan.language == "en" and other_words(scenes[number].text):
+        return scenes[number].text
+    return ad_scenes.nth(ads.scenes_of(trade), number)
 
 
 def _is_paid(source: PictureSource) -> bool:
     return source.state().costs
 
 
+def _is_bought(source: PictureSource, picture: Picture) -> bool:
+    """Paid for earlier, so that getting it again costs nothing."""
+    return isinstance(source, AiVideo) and source.is_bought(picture)
+
+
+def _kind_of(source: PictureSource) -> Literal["image", "video"]:
+    return "video" if source.kind == "video" else "image"
+
+
+def _plate(creation: Creation, video: Video, scene: Scene, folder: Path) -> Path | None:
+    """The text over a picture, as a picture."""
+    lines = [line.strip() for line in scene.title.splitlines() if line.strip()]
+    if not lines or (scene.picture and scene.picture.source == CARD):
+        return None
+    accent = colours_for(wishes_for(creation, video)[0].seed, creation.options.look)[2]
+    name = hashlib.sha256(f"{accent}|{lines}".encode()).hexdigest()[:16]
+    target = folder / f"title-{name}.png"
+    if not target.is_file():
+        name_plate(lines[:2], accent, target)
+    return target
+
+
 def _to_buy(creation: Creation) -> dict[str, list[Wish]]:
     """The scenes that a paid source would be asked for. At most: a free source that goes
     first can have something, and then nothing is bought."""
     every = sources()
-    first = next((source for source in _allowed(creation) if _is_paid(source)), None)
+    first = next((source for source in allowed_sources(creation) if _is_paid(source)), None)
     wanted: dict[str, list[Wish]] = {}
     written: list[int] = []
+    used = [
+        scene.picture
+        for video in creation.videos
+        for scene in (video.story.scenes if video.story else [])
+        if scene.picture and scene.picture.ref
+    ]
     todo = [video for video in creation.videos if video.status in ("waiting", "working")]
     for video in todo:
         if video.story is None:
@@ -761,6 +880,11 @@ def _to_buy(creation: Creation) -> dict[str, list[Wish]]:
                 continue
             source = every.get(picture.source) if picture and picture.chosen else first
             if source and _is_paid(source):
+                if isinstance(source, AiVideo) and not (picture and picture.ref):
+                    found = source.find(wish, used)
+                    used += [found] if found else []
+                    if found and source.is_bought(found):
+                        continue
                 wanted.setdefault(source.id, []).append(wish)
                 count += source is first
         written.append(count)
@@ -797,10 +921,28 @@ def missing_cost(creation: Creation) -> Cost | None:
     return Cost(currency=currency, amount=amount, exact=exact, items=items)
 
 
-def _allowed(creation: Creation) -> list[PictureSource]:
+#: Websites with real videos. Free, so they are used without asking when there is a key.
+STOCK = ("pexels", "pixabay")
+
+
+def is_real(creation: Creation) -> bool:
+    return creation.plan.style == "realistic"
+
+
+def allowed_sources(creation: Creation) -> list[PictureSource]:
+    """What may be used now, the most wanted first. Empty when a video with real pictures has
+    no source for them: it never becomes a drawn one by itself."""
     every = sources()
-    names = [*(name for name in creation.options.pictures if name != DRAWN), DRAWN]
-    return [every[name] for name in names if name in every and every[name].state().ready]
+
+    def ready(names: Sequence[str]) -> list[PictureSource]:
+        return [every[name] for name in names if name in every and every[name].state().ready]
+
+    chosen = [name for name in creation.options.pictures if name != DRAWN]
+    if is_real(creation):
+        return ready(chosen) or ready(STOCK)
+    if creation.plan.style == "drawn":
+        chosen = [name for name in chosen if name not in (*STOCK, "ai_video")]
+    return ready([*chosen, DRAWN])
 
 
 _STILLS = {".jpg", ".jpeg", ".png", ".webp"}

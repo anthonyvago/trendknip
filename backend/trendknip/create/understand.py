@@ -20,6 +20,7 @@ from .model import (
     Plan,
     Tone,
 )
+from .style import style_of
 
 _WORDS = (
     ("a", "an", "one", "een", "één"),
@@ -155,6 +156,7 @@ def _understand(prompt: str) -> Plan:
         plan.facts = facts.read(prompt, language_of(prompt) or plan.language)
         if seconds is None:
             plan.seconds = AD_SECONDS
+    plan.style = style_of(prompt, plan.kind)
     if count is not None:
         plan.count = max(1, min(MAX_VIDEOS, count))
         plan.said.append("count")

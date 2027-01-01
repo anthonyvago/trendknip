@@ -22,6 +22,7 @@ from ...pipeline import ffmpeg
 from ..look import Character
 from ..model import Cost, CostItem, Picture
 from .base import Fetch, PictureError, SourceState, Wish
+from .person import light_for, person_for, without_names
 from .stock import BRANDS
 from .web import post_json
 
@@ -165,6 +166,17 @@ def _ref(model: ImageModel, prompt: str, variant: int) -> str:
 def prompt_for(wish: Wish) -> str:
     """Only the picture: not what is said, and not the prompt of the user."""
     seen = " ".join(w for w in wish.text.split() if re.sub(r"\W", "", w.lower()) not in BRANDS)
+    if wish.real:
+        return " ".join(
+            [
+                f"Realistic upright photo for one scene of a short video: {without_names(seen)}.",
+                f"When a main person is in it, it is {person_for(wish.seed)}.",
+                f"Light: {light_for(wish.seed)}. Natural colours, shallow depth of field, real"
+                " skin and real materials.",
+                "All people are made-up adults and nobody looks like somebody famous. No text,"
+                " letters, logos, or brands. The important part is in the upper two thirds.",
+            ]
+        )
     parts = [f"Upright picture for one scene of a made-up story: {seen}."]
     parts.append(f"Style: {(wish.look.words if wish.look else '') or STYLE}.")
     if wish.look:

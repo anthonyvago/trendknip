@@ -13,6 +13,7 @@ import re
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 
+from . import ad_scenes
 from .facts import Facts, Kind, Tongue
 from .shows import Shows
 
@@ -402,6 +403,8 @@ class Line:
     part: str
     text: str
     shows: Shows
+    #: The same for real pictures, in words that find something.
+    wish: str = ""
 
 
 @dataclass(frozen=True)
@@ -416,6 +419,10 @@ def trade_of(prompt: str) -> Trade | None:
     found = [(len(re.findall(rf"\b(?:{t.words})\b", prompt, re.IGNORECASE)), t) for t in TRADES]
     count, trade = max(found, key=lambda pair: pair[0])
     return trade if count else None
+
+
+def scenes_of(trade: Trade | None) -> ad_scenes.Seen:
+    return ad_scenes.SEEN[TRADES.index(trade)] if trade else ad_scenes.ANY
 
 
 def write(
@@ -455,10 +462,15 @@ def write(
             "invitation": f"Je bent uitgenodigd: {facts.name}",
         },
     }[language]
+    seen = scenes_of(trade) if kind == "ad" else ad_scenes.EVENT
+    wishes = ad_scenes.wishes_for([part for part, _ in lines], seen)
     return Ad(
         shape,
         titles.get(kind, facts.name)[:60],
-        [Line(part, text, _shows(part, trade, facts)) for part, text in lines],
+        [
+            Line(part, text, _shows(part, trade, facts), wish)
+            for (part, text), wish in zip(lines, wishes, strict=True)
+        ],
     )
 
 

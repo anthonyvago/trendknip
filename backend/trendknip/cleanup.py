@@ -14,7 +14,7 @@ from pathlib import Path
 
 from . import paths
 from .create import footage
-from .create.pictures import ai, stock
+from .create.pictures import ai, ai_video, stock
 from .db import creation_store, store
 from .files import remove_temporary
 from .importers.files import STAGING_PREFIX
@@ -36,6 +36,7 @@ def remove_leftovers() -> None:
     footage.remove_leftovers()
     stock.clean_up()
     ai.clean_up()
+    ai_video.clean_up()
 
 
 def _remove_unknown(parent: Path, known: set[str]) -> None:

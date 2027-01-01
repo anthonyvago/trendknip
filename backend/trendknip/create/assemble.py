@@ -25,6 +25,8 @@ ENCODE = (
     *("-c:v", "libx264", "-preset", "veryfast", "-crf", "17", "-profile:v", "high"),
     *("-g", str(2 * FPS), "-bf", "2", "-video_track_timescale", "15360"),
 )
+#: The same mild, warm look for clips of different makers.
+WARM = ",eq=contrast=1.03:saturation=1.06,colorbalance=rm=0.03:bm=-0.03,format=yuv420p"
 #: How much a still picture grows or shrinks during a scene of five seconds.
 ZOOM = 0.08
 #: A still is made this much larger first. The window moves in whole pixels, which would
@@ -38,15 +40,23 @@ def make_piece(
     folder: Path,
     *,
     number: int,
+    title: Path | None = None,
+    warm: bool = False,
     cancelled: Callable[[], bool] = lambda: False,
 ) -> Path:
-    """The silent piece for one scene. An earlier one that is the same is used again."""
+    """The silent piece for one scene. An earlier one that is the same is used again.
+
+    ``title`` is a picture as large as the video that goes over it. ``warm`` brings clips of
+    different makers closer together.
+    """
     source = Path(picture.file)
     state = source.stat()
     made_from = [
         *(VERSION, str(source), state.st_size, state.st_mtime_ns, picture.from_s, frames),
         number % 4,
     ]
+    if title or warm:
+        made_from += [str(title or ""), warm]
     name = hashlib.sha256(json.dumps(made_from).encode()).hexdigest()[:24]
     target = folder / f"piece-{name}.mp4"
     if target.is_file():
@@ -60,7 +70,15 @@ def make_piece(
         given = ["-ss", f"{picture.from_s:.3f}", "-t", f"{length:.3f}", "-i", str(source)]
         # A video that is a little too short stays on its last picture.
         filters = f"{_fill(1)},fps={FPS}:start_time=0,tpad=stop=-1:stop_mode=clone"
-    graph = f"[{ffmpeg.MAIN_PICTURE}]{filters},{colour.normalise(info)},setsar=1[out]"
+    picture_of = f"[{ffmpeg.MAIN_PICTURE}]{filters},{colour.normalise(info)}{WARM if warm else ''}"
+    graph = f"{picture_of},setsar=1[out]"
+    if title:
+        given += ["-loop", "1", "-framerate", str(FPS), "-i", str(title)]
+        over = "scale=out_color_matrix=bt709:out_range=tv,format=yuva420p"
+        graph = (
+            f"{picture_of},setsar=1[below];[1:v]{over},fade=t=in:st=0.15:d=0.35:alpha=1[over];"
+            "[below][over]overlay=format=yuv420:shortest=0,format=yuv420p[out]"
+        )
     with files.atomic_path(target) as temporary:
         ffmpeg.run(
             [

@@ -138,6 +138,10 @@ class Order:
         return self.plan.kind != "story" and self.plan.facts is not None
 
     @property
+    def is_real(self) -> bool:
+        return self.plan.style == "realistic"
+
+    @property
     def is_game(self) -> bool:
         return not self.is_ad and plots.kind_of(self.plan, self.prompt) == "game"
 
@@ -180,7 +184,7 @@ def order_for(
         tone=tone,
         names=names,
         shot_s=options.look.shot_s if options.look else None,
-        describes=bool(set(options.pictures) - {DRAWN, "own"}),
+        describes=plan.style == "realistic" or bool(set(options.pictures) - {DRAWN, "own"}),
         stretch=stretch,
         plot=plot,
         cast=plots.cast_for(
@@ -276,16 +280,36 @@ def _tell_ad(order: Order) -> Story:
     )
     texts = [line.text for line in made.lines]
     about = next((text for text in texts[1:] if given.name in text), texts[-1])
-    return Story(
+    story = Story(
         title=made.title,
         description=" ".join(dict.fromkeys([about, texts[-1]])),
         hashtags=clean_hashtags([re.sub(r"\W", "", given.name)]),
         ending=texts[-1],
         plot=made.shape,
         scenes=[
-            Scene(text=line.text, wish=_seen(line.shows), shows=line.shows) for line in made.lines
+            Scene(
+                text=line.text,
+                wish=line.wish if order.is_real else _seen(line.shows),
+                shows=line.shows,
+            )
+            for line in made.lines
         ],
     )
+    return _with_name(story, order)
+
+
+def _with_name(story: Story, order: Order) -> Story:
+    """In an ad with real pictures the name stands over them: where it is said first, and at
+    the end with where to go."""
+    given = order.plan.facts
+    if not (order.is_real and order.is_ad and given and given.name):
+        return story
+    *others, last = story.scenes
+    first = next((scene for scene in others if given.name in scene.text), None)
+    if first:
+        first.title = given.name
+    last.title = f"{given.name}\n{given.contact or given.where or given.when}".strip()[:120]
+    return story
 
 
 def _seen(shown: shows.Shows) -> str:
@@ -351,7 +375,7 @@ async def write(provider: LLMProvider | None, order: Order) -> Story:
         story = usable
     if by_steps and order.describes:
         await _describe(provider, story)
-    return story
+    return _with_name(story, order)
 
 
 def _fault(story: Story, order: Order) -> str | None:
@@ -422,6 +446,13 @@ def question_for(order: Order, *, by_steps: bool = False) -> str:
         parts.append(
             "The other videos already use this. Choose another main character, another "
             f"place, and another ending:\n{without_tags(used)}"
+        )
+    if order.is_real and not by_steps:
+        parts.append(
+            'The pictures are real videos of adults and real things. Describe each "picture" in '
+            "four to six plain English words that somebody would type to find such a video: who, "
+            "what they do, and with which thing. For example: woman takes photo with phone. "
+            "Another one for every scene, without names, brands, or text."
         )
     # A small model forgets this when it is only in the instructions.
     english = "place" if by_steps else "picture"

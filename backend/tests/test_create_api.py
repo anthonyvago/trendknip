@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import threading
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -16,11 +17,12 @@ from media_files import frame_at, loudness_of
 from robot_voice import Robot
 
 from trendknip import app as app_module
-from trendknip import paths
+from trendknip import config, paths
 from trendknip.api.create import SAMPLES
 from trendknip.create import assemble
 from trendknip.create.maker import maker
-from trendknip.create.pictures.base import PictureError
+from trendknip.create.model import Picture
+from trendknip.create.pictures.base import Fetch, PictureError, SourceState, Wish
 from trendknip.create.voices.base import ServiceState, Voice, VoiceError, Wanted
 from trendknip.db import store
 from trendknip.jobs.exports import render_clip
@@ -765,3 +767,183 @@ def test_pieces_of_other_shapes_fill_the_frame(tmp_path: Path) -> None:
     assert (info.width, info.height, info.fps) == (1080, 1920, 30)
     assert info.duration_s == pytest.approx(3, abs=0.02)
     assert abs(frame_at(whole, 1.6) - frame_at(whole, 2.9)).mean() > 2
+
+
+class Shelf(FakePictures):
+    """A website that only has something for the words it knows."""
+
+    def __init__(self, *known: str, name: str = "pexels", **more: Any) -> None:
+        super().__init__(name, **more)
+        self.known = known
+        self.searched: list[str] = []
+        self.ready = True
+
+    def state(self) -> SourceState:
+        return replace(self._state, ready=self.ready)
+
+    def find(self, wish: Wish, used: Sequence[Picture]) -> Picture | None:
+        self.searched.append(wish.text)
+        if self.known and not any(word in wish.text for word in self.known):
+            return None
+        return super().find(wish, used)
+
+
+AD = 'An ad for my company "Social Media Kit", which teaches people to edit their photos'
+
+
+class TestRealPictures:
+    """A video with real pictures never turns into a drawn one by itself."""
+
+    def use(self, patch: pytest.MonkeyPatch, *sources: FakePictures) -> FakePictures:
+        drawn = FakePictures("drawn")
+        install(patch, drawn, *sources)
+        # The app writes the ad itself.
+        config.update(lambda settings: settings.model_copy(update={"active_provider": "quick"}))
+        return drawn
+
+    def test_it_stops_before_anything_is_made(
+        self, client: TestClient, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        shelf = Shelf()
+        shelf.ready = False
+        drawn = self.use(monkeypatch, shelf)
+
+        refused = client.post("/api/create", json={"prompt": AD})
+        assert error_of(refused) == (409, "pictures_missing")
+        assert client.get("/api/create").json() == []
+        assert client.post("/api/create/understand", json={"prompt": AD}).json()["style"] == (
+            "realistic"
+        )
+
+        anyway = create(client, AD, plan={"style": "drawn"})
+        done = finished(client, anyway)
+        assert {s["picture"]["source"] for s in done["videos"][0]["story"]["scenes"]} == {"drawn"}
+        assert drawn.requests
+
+    def test_stock_is_used_although_the_settings_say_drawn(
+        self, client: TestClient, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        shelf = Shelf("phone")
+        drawn = self.use(monkeypatch, shelf)
+
+        done = finished(client, create(client, AD))
+
+        (video,) = done["videos"]
+        assert video["status"] == "done", video["error_code"]
+        pictures = [scene["picture"] for scene in video["story"]["scenes"]]
+        # A scene without an answer took something else from a search that had one.
+        assert {picture["source"] for picture in pictures} == {"pexels"}
+        assert len({picture["ref"] for picture in pictures}) == len(pictures)
+        assert drawn.requests == 0
+        assert not video["disclose"]
+
+    def test_words_on_a_card_when_there_is_nothing(
+        self, client: TestClient, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        shelf = Shelf()
+        drawn = self.use(monkeypatch, shelf)
+        give = shelf.find
+        monkeypatch.setattr(shelf, "find", lambda w, u: give(w, u) if len(u) < 2 else None)
+
+        done = finished(client, create(client, AD))
+
+        pictures = [scene["picture"] for scene in done["videos"][0]["story"]["scenes"]]
+        assert [p["source"] for p in pictures[:3]] == ["pexels", "pexels", "card"]
+        assert pictures[2]["error_code"] == "picture_none"
+        assert done["videos"][0]["status"] == "done"
+        assert drawn.requests == 0
+
+    def test_a_video_of_only_cards_is_not_made(
+        self, client: TestClient, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        drawn = self.use(monkeypatch, Shelf("something else"))
+        (video,) = finished(client, create(client, AD))["videos"]
+        assert (video["status"], video["error_code"]) == ("failed", "picture_none")
+        assert all(scene["picture"] is None for scene in video["story"]["scenes"])
+        assert drawn.requests == 0
+
+    def test_a_key_that_stops_working(
+        self, client: TestClient, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        shelf = Shelf()
+        shelf.fails = PictureError("stock_key_invalid", "Refused.", final=True)
+        drawn = self.use(monkeypatch, shelf)
+        (video,) = finished(client, create(client, AD))["videos"]
+        assert (video["status"], video["error_code"]) == ("failed", "stock_key_invalid")
+        assert drawn.requests == 0
+
+    def test_video_of_an_ai_asks_first_and_shows_what_was_refused(
+        self, client: TestClient, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        paid = Shelf(name="ai_video", costs=True, synthetic=True)
+        drawn = self.use(monkeypatch, paid)
+        options = {"voice": {"kind": "computer"}, "pictures": ["ai_video", "drawn"]}
+
+        asks = finished(client, create(client, AD, options=options))
+        assert asks["status"] == "asks"
+        assert paid.requests == 0
+        count = asks["cost"]["items"][0]["count"]
+        assert count == len(asks["videos"][0]["story"]["scenes"])
+
+        fetch = paid.fetch
+
+        def refuse_the_second(picture: Picture, wish: Wish, to: Fetch) -> Path:
+            if wish.scene == 1:
+                paid.requests += 1
+                raise PictureError("picture_refused", "No.")
+            return fetch(picture, wish, to)
+
+        monkeypatch.setattr(paid, "fetch", refuse_the_second)
+        post(client, asks, "cost", accepted=True)
+        (video,) = finished(client, asks)["videos"]
+
+        assert video["status"] == "done", video["error_code"]
+        assert video["disclose"]
+        assert paid.requests == count
+        second = video["story"]["scenes"][1]["picture"]
+        assert (second["source"], second["error_code"]) == ("card", "picture_refused")
+        assert drawn.requests == 0
+
+    def test_a_failed_request_is_not_repeated(
+        self, client: TestClient, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        paid = Shelf(name="ai_video", costs=True, synthetic=True)
+        self.use(monkeypatch, paid)
+        options = {"voice": {"kind": "computer"}, "pictures": ["ai_video"]}
+        asks = finished(client, create(client, AD, options=options))
+        paid.fails = PictureError("ai_unreachable", "No answer.")
+        post(client, asks, "cost", accepted=True)
+        done = finished(client, asks)
+        assert done["videos"][0]["error_code"] == "ai_unreachable"
+        assert paid.requests == 1
+
+        post(client, done, "resume")
+        assert finished(client, done)["status"] == "asks"
+        assert paid.requests == 1
+
+    def test_a_no_does_not_make_it_drawn(
+        self, client: TestClient, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        drawn = self.use(monkeypatch, Shelf(name="ai_video", costs=True, synthetic=True))
+        options = {"voice": {"kind": "computer"}, "pictures": ["ai_video"]}
+        asks = finished(client, create(client, AD, options=options))
+        post(client, asks, "cost", accepted=False)
+        (video,) = finished(client, asks)["videos"]
+        assert (video["status"], video["error_code"]) == ("failed", "pictures_missing")
+        assert drawn.requests == 0
+
+    def test_the_text_over_a_picture_can_be_changed(
+        self, client: TestClient, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        self.use(monkeypatch, Shelf())
+        done = finished(client, create(client, AD))
+        (video,) = done["videos"]
+        scenes = [{k: s[k] for k in ("id", "text", "wish")} for s in video["story"]["scenes"]]
+        scenes[-1]["title"] = "Something else"
+        answer = client.patch(
+            f"/api/create/{done['id']}/videos/{video['id']}", json={"scenes": scenes}
+        )
+        (changed,) = answer.json()["videos"]
+        assert changed["outdated"]
+        assert changed["story"]["scenes"][-1]["title"] == "Something else"
+        assert changed["story"]["scenes"][-1]["picture"], "the picture stays"

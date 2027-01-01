@@ -15,7 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from .. import config, disk, files, paths, recordings
 from ..create import facts, plots, project, speech, stories
-from ..create.maker import maker, voice_of
+from ..create.maker import allowed_sources, maker, voice_of
 from ..create.model import (
     DRAWN,
     MAX_PROMPT,
@@ -64,6 +64,7 @@ class PictureOut(BaseModel):
     credit: str
     synthetic: bool
     chosen: bool
+    error_code: str
     thumbnail_url: str | None
 
 
@@ -71,6 +72,7 @@ class SceneOut(BaseModel):
     id: str
     text: str
     wish: str
+    title: str
     shows: Shows | None
     picture: PictureOut | None
     start_s: float | None
@@ -388,6 +390,8 @@ def _start(payload: CreateIn) -> Creation:
         raise api_error(507, "disk_full", "There is not enough free disk space.", **vars(space))
 
     creation = Creation(prompt=prompt, plan=plan, options=options)
+    if not allowed_sources(creation):
+        raise api_error(409, "pictures_missing", "No source has real pictures.")
     creation.videos = [
         Video(
             creation_id=creation.id,
@@ -611,6 +615,8 @@ class SceneIn(BaseModel):
     id: str | None = Field(default=None, max_length=40)
     text: str = Field(min_length=1, max_length=300)
     wish: str = Field(default="", max_length=300)
+    #: None keeps what it was.
+    title: str | None = Field(default=None, max_length=120)
     shows: Shows | None = None
 
 
@@ -650,7 +656,9 @@ def _change_video(video: Video, payload: VideoIn) -> None:
         if [_visible(scene) for scene in story.scenes] != [_visible(s) for s in before.scenes]:
             story.own = True
             outdated = outdated or video.status == "done"
-    if is_unsuitable(f"{story.title} {story.description} {story.text}"):
+    if is_unsuitable(
+        " ".join([story.title, story.description, story.text, *(s.title for s in story.scenes)])
+    ):
         raise api_error(422, "prompt_unsuitable", "The app does not make this.")
     creation_store.update_video(video.id, story=story, outdated=outdated)
     clip = store.get_clip(video.clip_id) if video.clip_id else None
@@ -661,24 +669,28 @@ def _change_video(video: Video, payload: VideoIn) -> None:
 
 
 def _visible(scene: Scene) -> tuple[object, ...]:
-    return scene.text, scene.wish, scene.shows
+    return scene.text, scene.wish, scene.shows, scene.title
 
 
 def _scene(given: SceneIn, known: dict[str, Scene]) -> Scene:
     earlier = known.pop(given.id, None) if given.id else None
     text, wish, seen = stories.spoken(given.text), given.wish.strip(), given.shows
+    title = None if given.title is None else given.title.strip()
     if not text:
         raise api_error(422, "story_unusable", "A scene has no text that can be said.")
     if earlier is None:
-        return Scene(id=new_id(), text=text, wish=wish, shows=seen)
+        return Scene(id=new_id(), text=text, wish=wish, shows=seen, title=title or "")
     if wish == earlier.wish:
         if text != earlier.text and seen in (None, earlier.shows):
             wish, seen = "", None  # what was drawn belonged to the earlier text
         else:
             seen = seen or earlier.shows
     scene = earlier.model_copy(update={"text": text, "wish": wish, "shows": seen})
+    is_other = _visible(scene) != _visible(earlier)
+    if title is not None:
+        scene.title = title
     chosen = earlier.picture is not None and earlier.picture.chosen
-    if not chosen and _visible(scene) != _visible(earlier):
+    if not chosen and is_other:
         scene.picture = None
     return scene
 

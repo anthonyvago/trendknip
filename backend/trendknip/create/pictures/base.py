@@ -69,6 +69,8 @@ class Wish:
     look: Look | None = None
     #: The first one is the main character.
     cast: tuple[Character, ...] = ()
+    #: Real people and things, and nothing drawn.
+    real: bool = False
 
 
 @dataclass(frozen=True)

@@ -16,6 +16,7 @@ from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Literal
+from urllib.parse import urlsplit
 
 from ... import config, files, paths
 from ...importers.base import ImportFailed
@@ -57,6 +58,7 @@ class Clip:
     page: str
     maker: str
     duration_s: float
+    portrait: bool = True
 
 
 def folder() -> Path:
@@ -97,9 +99,10 @@ class Stock(ABC):
         gone = {picture.ref for picture in used if picture.source == self.id}
         clips = [clip for clip in self._search(query) if clip.id not in gone]
         # A short one would stand still at the end.
-        clip = next((c for c in clips if c.duration_s >= wish.duration_s + 0.3), None)
-        if clip is None:
+        clips = [clip for clip in clips if clip.duration_s >= wish.duration_s + 0.3]
+        if not clips:
             return None
+        clip = max(clips, key=lambda clip: _fits(clip, query))  # the first of the best ones
         credit = f"{clip.maker or self.name} / {self.name}: {clip.page}"
         return Picture(source=self.id, ref=clip.id, kind="video", credit=credit[:500])
 
@@ -184,6 +187,31 @@ class Stock(ABC):
     def _clip(self, item: Any) -> Clip | None: ...
 
 
+#: The same in other words, for when nothing was found. Common ones that a stock has.
+_SYNONYMS = {
+    "woman": "person", "man": "person", "friends": "people", "couple": "people",
+    "photo": "picture", "phone": "smartphone", "hands": "hand", "client": "customer",
+    "workshop": "work", "studio": "room", "bicycle": "bike", "mechanic": "repair",
+    "frustrated": "stressed", "worried": "thinking", "delicious": "fresh", "salon": "barber",
+}  # fmt: skip
+_DARK = re.compile(r"\b(?:night|dark|silhouette|black-and-white|monochrome)\b")
+
+
+def other_words(text: str) -> list[str]:
+    """Two more searches for the same: with other words, and with fewer."""
+    words = search_words(text).split()
+    other = [_SYNONYMS.get(word, word) for word in words]
+    return [query for query in (" ".join(other), " ".join(words[:3])) if query]
+
+
+def _fits(clip: Clip, query: str) -> int:
+    """The address of a page says what is in the clip. Upright and light go together best."""
+    about = urlsplit(clip.page).path.lower()
+    found = sum(word[:5] in about for word in query.split())
+    dark = bool(_DARK.search(about)) and not _DARK.search(query)
+    return 2 * found + 2 * clip.portrait - 3 * dark
+
+
 def _name(query: str) -> str:
     return hashlib.sha256(query.encode()).hexdigest()[:24]
 
@@ -242,6 +270,7 @@ class Pexels(Stock):
             clean_text(str(item["url"])),
             maker,
             float(item["duration"]),
+            int(item.get("width") or 0) <= int(item.get("height") or 0),
         )
 
 
@@ -274,7 +303,9 @@ class Pixabay(Stock):
         maker = clean_text(str(item["user"]))[:80]
         address = str(version["url"]) if version else ""
         page = clean_text(str(item["pageURL"]))
-        return Clip(str(int(item["id"])), address, page, maker, float(item["duration"]))
+        upright = version is not None and int(version["width"]) <= int(version["height"])
+        length = float(item["duration"])
+        return Clip(str(int(item["id"])), address, page, maker, length, upright)
 
 
 def clean_up() -> None:

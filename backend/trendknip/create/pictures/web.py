@@ -45,13 +45,24 @@ def is_allowed(address: str, hosts: Collection[str]) -> bool:
     return parts.scheme == "https" and plain and parts.hostname in hosts
 
 
-def get_json(address: str, *, params: Mapping[str, str | int], headers: Mapping[str, str]) -> Any:
+def get_json(
+    address: str,
+    *,
+    params: Mapping[str, str | int],
+    headers: Mapping[str, str],
+    ai: bool = False,
+) -> Any:
     """The answer of an API. Raises :class:`PictureError` with a code for what went wrong."""
     try:
         with (
             client() as http,
             http.stream("GET", address, params=dict(params), headers=dict(headers)) as answer,
         ):
+            if ai and answer.status_code != 200:
+                # A file that was there is gone after some days.
+                if answer.status_code in (404, 410):
+                    raise PictureError("picture_missing", "The service has thrown it away.")
+                _refuse(answer.status_code, _read(answer, MAX_ANSWER))
             _check(answer)
             return json.loads(_read(answer, MAX_ANSWER))
     except httpx.HTTPError as exc:
@@ -62,16 +73,16 @@ def get_json(address: str, *, params: Mapping[str, str | int], headers: Mapping[
         raise PictureError("picture_failed", "The answer cannot be read.") from exc
 
 
-#: Making a picture can take two minutes.
-SLOW = httpx.Timeout(200, connect=10)
 MAX_PICTURE_ANSWER = 40_000_000
 
 
-def post_json(address: str, content: dict[str, Any], *, headers: Mapping[str, str]) -> Any:
+def post_json(
+    address: str, content: dict[str, Any], *, headers: Mapping[str, str], timeout_s: float = 200
+) -> Any:
     """Ask an AI service for something. Never tried twice: it could be paid for twice."""
     try:
         with (
-            client(SLOW) as http,
+            client(httpx.Timeout(timeout_s, connect=10)) as http,
             http.stream("POST", address, json=content, headers=dict(headers)) as answer,
         ):
             if answer.status_code != 200:
@@ -125,17 +136,44 @@ def _read(answer: httpx.Response, limit: int) -> bytes:
     return b"".join(parts)
 
 
-def download(address: str, hosts: Collection[str], target: Path, to: Fetch) -> Path:
+def _final_address(address: str, hosts: Collection[str], headers: Mapping[str, str]) -> str:
+    """Google can send a download on to another of its servers, which gets no key."""
+    with client() as http, http.stream("GET", address, headers=dict(headers)) as answer:
+        if not 300 <= answer.status_code < 400:
+            return address
+        moved = str(answer.url.join(answer.headers.get("location", "")))
+    host = urlsplit(moved).hostname or ""
+    if host in hosts or host.endswith((".googleapis.com", ".googleusercontent.com")):
+        return moved
+    raise PictureError("picture_failed", "The file is at an unknown address.")
+
+
+def download(
+    address: str,
+    hosts: Collection[str],
+    target: Path,
+    to: Fetch,
+    *,
+    headers: Mapping[str, str] | None = None,
+    moves: bool = False,
+) -> Path:
     """Fetch a file to ``target``, which is complete or not there at all."""
     if not is_allowed(address, hosts):
         raise PictureError("picture_failed", "The file is at an unknown address.")
     begin = time.monotonic()
     target.parent.mkdir(parents=True, exist_ok=True)
     try:
+        if moves:
+            final = _final_address(address, hosts, headers or {})
+            if urlsplit(final).hostname not in hosts:
+                headers = None
+            address, hosts = final, [urlsplit(final).hostname or ""]
+            if not is_allowed(address, hosts):
+                raise PictureError("picture_failed", "The file is at an unknown address.")
         with (
             files.atomic_path(target) as partial,
             client() as http,
-            http.stream("GET", address) as answer,
+            http.stream("GET", address, headers=dict(headers or {})) as answer,
             partial.open("wb") as handle,
         ):
             if answer.status_code != 200:

@@ -229,7 +229,10 @@ def _first_look(creation: Creation, clip_id: str) -> ClipEdit:
         caption_position=_CAPTIONS[captions] if captions else None,
         framing=Framing("center"),
         pauses="keep",
-        title_card=TitleCard("start", name) if name else TitleCard(),
+        # With real pictures it is in them, where it is said.
+        title_card=TitleCard("start", name)
+        if name and creation.plan.style != "realistic"
+        else TitleCard(),
     )
 
 

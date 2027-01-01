@@ -26,6 +26,9 @@ MAX_SCENES = 20
 MAX_SCENE_TEXT = 300
 MAX_PROMPT = 20_000
 
+#: Real pictures, or the figures of the app. Empty: the prompt does not say.
+Style = Literal["", "realistic", "drawn"]
+
 #: The source of pictures that always works.
 DRAWN = "drawn"
 
@@ -44,6 +47,7 @@ class Plan(Part):
     kind: Kind = "story"
     #: Of an ad, invitation, or announcement: what the user said about it.
     facts: Facts | None = None
+    style: Style = ""
     #: What the prompt itself named. The rest is a default.
     said: list[Literal["count", "seconds", "language"]] = []
 
@@ -93,6 +97,8 @@ class Picture(Part):
     #: Full path, once the source has delivered it. Outside the folder of the video it is
     #: the user's own file or a shared copy: only for reading, and it can disappear.
     file: str = ""
+    #: On a title card: why there is no real picture.
+    error_code: str = ""
 
 
 class Scene(Part):
@@ -101,6 +107,8 @@ class Scene(Part):
     text: str = Field(min_length=1, max_length=MAX_SCENE_TEXT)
     #: What the picture should show, in English.
     wish: str = Field(default="", max_length=300)
+    #: Clean text over the picture, at most two lines: the name in an ad.
+    title: str = Field(default="", max_length=120)
     #: What the app draws. None: it has to follow from the text.
     shows: Shows | None = None
     picture: Picture | None = None
