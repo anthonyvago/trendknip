@@ -33,7 +33,8 @@ test('one sentence and one click make one video, which fills while it is made', 
   await expect(understood(page)).toContainText('Zelf bedacht verhaal over: Roblox')
   await expect(understood(page).getByLabel('Lengte')).toHaveValue('20')
   await expect(understood(page)).toContainText('Stem: Sanne (aanbevolen)')
-  await expect(page.getByText(/^Eerst downloadt de app de stem, één keer \(98\s?MB\)\.$/)).toBeVisible()
+  await expect(page.getByText(/^De stem komt er nog aan \(34%\)/)).toBeVisible()
+  await expect(page.getByRole('link', { name: /^Stemmen downloaden, \d+\s?%$/ })).toBeVisible()
   await page.keyboard.press('Control+Enter')
 
   // The plan has nothing that the user did not say. The voice is the one on the screen.
@@ -42,7 +43,7 @@ test('one sentence and one click make one video, which fills while it is made', 
       prompt: 'Een Roblox-video, ongeveer 20 seconden, verzin zelf iets',
       plan: {},
       options: { voice: { kind: 'computer', id: '' } },
-      confirm_download: true,
+      confirm_download: false,
     },
   ])
   await expect(field(page)).toHaveValue('')
@@ -271,8 +272,9 @@ test('real pictures need a source once, and nothing is drawn in silence', async 
 })
 
 test('every voice reads the finished story, and one click changes the voice', async ({ page }) => {
-  fake.sets[0]!.installed = true
   fake.ready = ['kitten:nl/sanne', 'kitten:nl/daan']
+  fake.sets[0] = { ...fake.sets[0]!, state: 'ready', progress: 1 }
+  fake.sets[1] = { ...fake.sets[1]!, state: 'coming', progress: 0.12 }
   fake.creations = [makeCreation({ status: 'done', job_id: 'job-1', videos: [doneVideo(0)] })]
   await page.goto('/#/create')
   const video = page.getByRole('article')
@@ -284,23 +286,32 @@ test('every voice reads the finished story, and one click changes the voice', as
   await expect(first).toContainText('Aanbevolen')
   await expect(first).toContainText('Nu in je video')
   await expect(dialog.getByRole('region', { name: 'Mannen' })).toContainText('Klaar')
-  await page.screenshot({ path: test.info().outputPath('voices.png') })
+  await expect(dialog.getByText('Komt eraan, 12%')).toHaveCount(2)
+  await expect(dialog.getByRole('button', { name: /downloaden/i })).toHaveCount(0)
 
+  // A voice that is still coming goes first, and its rules stand there before the first use.
   const use = dialog.getByRole('button', { name: 'Deze stem gebruiken' })
   await expect(use).toBeDisabled()
   await dialog.getByRole('radio', { name: /^Nora/ }).check()
-  await expect(dialog.getByText(/^Eerst downloadt de app de stem, één keer \(401\s?MB\)\.$/)).toBeVisible()
-  await expect(dialog.getByText(/regels van de maker/).first()).toBeVisible()
-  await page.screenshot({ path: test.info().outputPath('voices-terms.png') })
-  await dialog.getByRole('radio', { name: /^Daan/ }).check()
+  await expect.poll(() => sent('POST /create/voice-sets/first')).toEqual([{ ids: ['supertonic'] }])
+  await expect(dialog.getByText(/regels van de maker/)).toBeVisible()
+  await expect(dialog.getByText(/Discrimineer niemand/)).toBeAttached()
   await use.click()
   await expect
     .poll(() => sent('POST /create/creation-1/videos/video-1/speak'))
-    .toEqual([{ voice: { id: 'kitten:nl/daan', speed: 1 }, all: false, confirm_download: false }])
+    .toEqual([
+      {
+        voice: { id: 'supertonic:nl/F1', speed: 1 },
+        all: false,
+        confirm_download: false,
+        accept_terms: true,
+      },
+    ])
   await expect(dialog).toBeHidden()
 })
 
-test('asks for the download of a voice that was deleted, and then goes on', async ({ page }) => {
+test('a deleted voice only comes back after a click, and then the work goes on', async ({ page }) => {
+  fake.sets[0] = { ...fake.sets[0]!, state: 'away', progress: 0 }
   const video = makeVideo(0, { status: 'cancelled', story: makeStory(0) })
   fake.creations = [makeCreation({ status: 'cancelled', videos: [video] })]
   const make = 'POST /create/creation-1/videos/video-1/make'

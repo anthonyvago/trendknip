@@ -23,7 +23,7 @@ function FixedVoice({
   onChange: (id: string | null) => void
 }) {
   const { t } = useI18n()
-  const name = useVoices(language).data?.voices.find(({ id }) => id === value)?.name
+  const name = useVoices(language).data?.find(({ id }) => id === value)?.name
   return (
     <details className="rounded-tk border border-line px-3 py-2">
       <summary className="cursor-pointer rounded-tk text-sm font-medium">
@@ -88,6 +88,12 @@ export function Create() {
         />
       </Group>
       <Group title={t('voices.sets')} intro={t('voices.sets.intro')}>
+        <Toggle
+          label={t('voices.automatic')}
+          help={t('voices.automatic.help')}
+          checked={create.auto_voices}
+          onChange={(auto_voices) => save({ create: { auto_voices } })}
+        />
         <VoiceSets />
       </Group>
       <Group title={t('create.settings.pictures')} intro={t('create.pictures.intro')}>

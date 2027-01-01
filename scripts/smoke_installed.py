@@ -360,9 +360,12 @@ class Smoke:
                 except urllib.error.HTTPError as error:
                     raise SmokeFailure(f"{method} {path}: {error.read().decode()}") from None
 
-            voices = ask("GET", "/create/voices?language=en")["voices"]
+            voices = ask("GET", "/create/voices?language=en")
             print(f"    Voices: {[voice['name'] for voice in voices]}")
             check(any(v["source"] == "system" for v in voices), "The system has no voice.")
+
+            def states() -> dict[str, str]:
+                return {s["id"]: s["state"] for s in ask("GET", "/create/voice-sets")["sets"]}
 
             def result(creation: dict[str, Any]) -> dict[str, Any]:
                 def finished() -> bool:
@@ -376,9 +379,8 @@ class Smoke:
                 return creation
 
             def make(prompt: str, pictures: str, **others: object) -> dict[str, Any]:
-                # The first one also downloads the recommended voice, 98 MB.
-                wish = {"prompt": prompt, "confirm_download": True, **others}
-                creation = result(ask("POST", "/create", wish))
+                # The app gets the recommended voice by itself, and the first video waits for it.
+                creation = result(ask("POST", "/create", {"prompt": prompt, **others}))
                 (video,) = creation["videos"]
                 check(video["voice"]["source"] == "kitten", f"The voice is {video['voice']}.")
                 (clip,) = ask("GET", f"/jobs/{creation['job_id']}/clips")
@@ -395,7 +397,9 @@ class Smoke:
                 scenes = creation["videos"][0]["story"]["scenes"]
                 return [(scene["text"], scene["picture"]["ref"]) for scene in scenes]
 
+            print(f"    Voices that came by themselves: {states()}")
             story = make(STORY_PROMPT, "drawn")
+            check(states()["kitten"] == "ready", f"The voices did not come: {states()}")
             for source in ("kitten", "system"):
                 now = story["videos"][0]["voice"]["id"]
                 other = next(v for v in voices if v["source"] == source and v["id"] != now)

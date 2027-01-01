@@ -21,8 +21,8 @@ import { useVoices, type Voice } from '../../api/voices'
 import { Button, ErrorNote } from '../../components/ui'
 import { useI18n } from '../../i18n'
 import { AiNotice, noticeFor } from '../settings/AiNotice'
-import { DownloadNote } from '../voices/SetNote'
-import { useVoiceSets } from '../voices/settings'
+import { BeforeUse } from '../voices/SetNote'
+import { consentFor, useVoiceSets } from '../voices/settings'
 import { InspirationField } from './InspirationField'
 import { Missing } from './Missing'
 import { NoPictures } from './NoPictures'
@@ -96,8 +96,8 @@ export function PromptForm({
   const read = text && understood ? understood : ownPlan
   const plan = read && changedPlan(read, draft.plan)
   const language = plan?.language ?? interfaceLanguage
-  const voices = useVoices(language).data?.voices ?? NO_VOICES
-  const { missingFor } = useVoiceSets(language)
+  const voices = useVoices(language).data ?? NO_VOICES
+  const { pendingFor } = useVoiceSets()
   // The answer can be about another language than the user chose since.
   const fitting = understood && understood.language === language ? understood.voice : undefined
   const options = effectiveOptions(
@@ -127,8 +127,8 @@ export function PromptForm({
       ? written.length > 0
       : text !== '' && !needed && (!needsWriter || writer?.ready !== false))
   const count = stories ? written.length : (plan?.count ?? 1)
-  const missing =
-    options.voice.kind === 'computer' ? missingFor(options.voice.id || RECOMMENDED_SET) : undefined
+  const pending =
+    options.voice.kind === 'computer' ? pendingFor(options.voice.id || RECOMMENDED_SET) : undefined
 
   const send = async () => {
     if (!ready || start.isPending) return
@@ -139,7 +139,7 @@ export function PromptForm({
       // Always, so the video gets exactly what the screen shows.
       ...(choices.data && { options: { ...options, pictures } }),
       ...(stories && { stories: written }),
-      ...(missing && { confirm_download: true }),
+      ...(pending && consentFor(pending)),
     }
     const created = await start.mutateAsync(creation).catch(() => null)
     // The look and the characters stay, for the next video of a series.
@@ -299,7 +299,7 @@ export function PromptForm({
           </Button>
         )}
       </div>
-      {read && <DownloadNote set={missing} />}
+      {read && <BeforeUse set={pending} />}
 
       {!stories && !text && earlier.length > 0 && (
         <div role="group" aria-label={t('create.earlier')} className="grid grid-cols-1 gap-2">

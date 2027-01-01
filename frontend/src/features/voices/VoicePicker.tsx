@@ -2,13 +2,13 @@ import { useState, type ReactNode } from 'react'
 
 import { mediaUrl } from '../../api/client'
 import type { CreateLanguage } from '../../api/create'
-import { hearStory, useReadings, useVoices, type Voice } from '../../api/voices'
+import { hearStory, usePutSetFirst, useReadings, useVoices, type Voice } from '../../api/voices'
 import { Button, ErrorNote, TextInput } from '../../components/ui'
 import { hasMessage, useI18n } from '../../i18n'
 import { Icon } from '../editor/icons'
 import { playVoice, stopVoice, usePlaying } from './player'
-import { DownloadAll } from './SetNote'
-import { groupOf, GROUPS, useFavourites, useVoiceSets } from './settings'
+import { DownloadAll, NoSpace, useStateText } from './SetNote'
+import { groupOf, GROUPS, isOnItsWay, useFavourites, useVoiceSets } from './settings'
 
 const NONE: Voice[] = []
 const MARK = 'shrink-0 rounded-tk border px-1.5 py-0.5 text-xs'
@@ -40,7 +40,7 @@ interface Props {
   recommended?: string
   /** The one in the video as it is. */
   now?: string
-  /** What the chosen voice needs first, in the place of the offer to download all. */
+  /** What the chosen voice needs first. */
   note?: ReactNode
 }
 
@@ -77,10 +77,12 @@ function List({
   const playing = usePlaying()
   const { favourites, toggleFavourite } = useFavourites()
   const { data, error, isPending, refetch } = useVoices(language)
-  const { sets, missingFor } = useVoiceSets(language)
+  const { sets, pendingFor } = useVoiceSets()
+  const putFirst = usePutSetFirst()
+  const stateText = useStateText()
   const [search, setSearch] = useState('')
   const [problem, setProblem] = useState<unknown>(null)
-  const voices = data?.voices ?? NONE
+  const voices = data ?? NONE
 
   const words = search.toLowerCase().split(/\s+/).filter(Boolean)
   const shown = voices.filter((voice) => {
@@ -100,10 +102,16 @@ function List({
   const play = (voice: Voice) => {
     setProblem(null)
     if (playing === voice.id) return stopVoice()
-    const canRead = hear && (ready?.includes(voice.id) || !missingFor(voice.id))
+    const canRead = hear && (ready?.includes(voice.id) || !pendingFor(voice.id))
     playVoice(voice.id, () => (canRead ? hear(voice.id) : mediaUrl(voice.sample_url))).catch(
       setProblem,
     )
+  }
+
+  const choose = (voice: Voice) => {
+    const set = pendingFor(voice.id)
+    if (set && isOnItsWay(set)) putFirst.mutate([set.id])
+    onChange(voice)
   }
 
   return (
@@ -124,7 +132,8 @@ function List({
       <div
         role="radiogroup"
         aria-label={t('voices')}
-        className="grid max-h-[min(22rem,45vh)] content-start gap-3 overflow-y-auto pr-1"
+        // Shorter with a note below, so the button that goes with it stays in view.
+        className={`grid content-start gap-3 overflow-y-auto pr-1 ${note ? 'max-h-[30vh]' : 'max-h-[min(22rem,45vh)]'}`}
       >
         {groups.map(({ group, voices: some }) => (
           <section key={group} aria-label={t(`voices.group.${group}`)} className="grid gap-0.5">
@@ -133,6 +142,7 @@ function List({
               {some.map((voice) => {
                 const { id, name } = voice
                 const favourite = favourites.includes(id)
+                const pending = pendingFor(id)
                 return (
                   <li
                     key={id}
@@ -155,7 +165,7 @@ function List({
                         type="radio"
                         name={`voice-${language}`}
                         checked={id === value}
-                        onChange={() => onChange(voice)}
+                        onChange={() => choose(voice)}
                         onKeyDown={(event) => {
                           // The arrows choose; the space bar lets the chosen one speak.
                           if (event.key !== ' ' || id !== value) return
@@ -176,8 +186,10 @@ function List({
                     {ready?.includes(id) ? (
                       <span className="shrink-0 text-xs text-muted">{t('voices.ready')}</span>
                     ) : (
-                      missingFor(id) && (
-                        <span className="shrink-0 text-xs text-muted">{t('voices.sample')}</span>
+                      pending && (
+                        <span className="shrink-0 text-xs text-muted tabular-nums">
+                          {stateText(pending)}
+                        </span>
                       )
                     )}
                     <Button
@@ -201,7 +213,12 @@ function List({
           </p>
         )}
       </div>
-      {note ?? <DownloadAll sets={sets} />}
+      {note ?? (
+        <>
+          <NoSpace sets={sets} />
+          <DownloadAll />
+        </>
+      )}
     </div>
   )
 }

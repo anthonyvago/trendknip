@@ -488,6 +488,8 @@ class Download:
     spec: ModelSpec
     received: int = 0
     error: ModelDownloadError | None = None
+    #: In the background and by itself. It goes on after the app closed, so nothing waits for it.
+    quiet: bool = False
     cancel: threading.Event = field(default_factory=threading.Event)
     finished: threading.Event = field(default_factory=threading.Event)
 
@@ -506,10 +508,19 @@ def current_download(model_id: str) -> Download | None:
 
 
 def is_downloading() -> bool:
-    return any(not download.finished.is_set() for download in tuple(_downloads.values()))
+    """Without what the app gets by itself, see ``create/voices/fetching.py``."""
+    downloads = tuple(_downloads.values())
+    return any(not download.finished.is_set() and not download.quiet for download in downloads)
 
 
-def start_download(model_id: str) -> tuple[Download, bool]:
+def received_share(model_id: str) -> float:
+    """How much of a model is there, from 0 to 1, also after the app closed in between."""
+    spec = _spec(model_id)
+    received = sum(min(_size(spec.partial_folder / f.name), f.size) for f in spec.files)
+    return received / spec.size_bytes
+
+
+def start_download(model_id: str, *, quiet: bool = False) -> tuple[Download, bool]:
     """Start a download, or join the one that is running.
 
     Returns the download and whether this call started it.
@@ -522,7 +533,7 @@ def start_download(model_id: str) -> tuple[Download, bool]:
                 return running, False
             # The old thread still has the files open.
             running.finished.wait()
-        download = Download(spec)
+        download = Download(spec, quiet=quiet)
         _downloads[model_id] = download
     # A daemon thread: closing the app must not wait for gigabytes.
     threading.Thread(

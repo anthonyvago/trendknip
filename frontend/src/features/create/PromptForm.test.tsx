@@ -34,7 +34,8 @@ function show(prompt: string, style: Plan['style'], pexels: boolean) {
       if (path === '/create/understand') {
         return Response.json({ ...plan, stories: 20, longest_s: null, missing: [], voice: { id: 'kitten:en/danny', name: 'Danny', varied: false } })
       }
-      if (path === '/create/voices') return Response.json({ voices: [], sets: [] })
+      if (path === '/create/voices') return Response.json([])
+      if (path === '/create/voice-sets') return Response.json({ automatic: true, sets: [] })
       if (path === '/settings') {
         return Response.json({
           general: { ai_notice_accepted: [], ai_pictures_accepted: [] },

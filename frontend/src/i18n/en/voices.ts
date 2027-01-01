@@ -25,7 +25,7 @@ const voices: Record<keyof typeof nl, string> = {
   'voices.nothing': 'No voice found. Search for something else.',
   'voices.intro': 'Your computer makes these voices itself, so your text stays here.',
   'voices.intro.story':
-    'Every voice reads exactly your story. With ‘Ready’ you hear all of it at once. With ‘Example’ you hear another sentence, until the voice is downloaded.',
+    'Every voice reads exactly your story. With ‘Ready’ you hear all of it at once. If a voice is not that far yet, you hear a short example.',
   'voices.group.now': 'Fits your video',
   'voices.group.favourites': 'Favourites',
   'voices.group.f': 'Women',
@@ -33,17 +33,38 @@ const voices: Record<keyof typeof nl, string> = {
   'voices.group.british': 'British accent',
   'voices.group.australian': 'Australian accent',
   'voices.group.system': 'Voices of Windows or macOS',
-  'voices.sets': 'Downloaded voices',
+  'voices.sets':
+    'Voices on your computer',
   'voices.sets.intro':
-    'The voices are on your computer in three groups. Delete a group to make space. Your videos stay as they are.',
+    'The voices are in three groups. A group that you delete stays away until you download it again. Your videos stay as they are.',
   'voices.download': 'Download all voices ({size})',
   'voices.download.help': 'Not all voices are on your computer yet.',
   'voices.download.go_on': 'Download and go on',
-  'voices.downloading': 'Downloading voices. You can go on meanwhile.',
   'voices.terms':
-    'The voices of Supertonic come with rules of their maker. By downloading them you agree to those.',
-  'voices.terms.show': 'Read the rules',
+    'The voices of Supertonic come with rules of their maker. By using such a voice you agree to those.',
   'voices.terms.licence': 'The full licence',
+  'voices.coming':
+    'Coming, {percent}%',
+  'voices.queued':
+    'Coming',
+  'voices.retrying':
+    'Waiting for the internet',
+  'voices.offline':
+    'The voice is not here yet. The app goes on as soon as there is internet.',
+  'voices.work':
+    'Downloading voices, {percent}',
+  'voices.no_space':
+    'There is too little space for the other voices. Free up {size}, and they come by themselves.',
+  'voices.automatic':
+    'Get all voices automatically',
+  'voices.automatic.help':
+    'The app downloads them quietly in the background, 990 MB together. With this off, the app asks you for each voice.',
+  'voices.used':
+    'The voices use {size} now.',
+  'voices.terms.title':
+    'Rules for the voices of Supertonic',
+  'voices.terms.go_on':
+    'Agree and go on',
   'voices.terms.law': 'Do nothing with them that is against the law.',
   'voices.terms.children': 'Never use them to exploit or harm children.',
   'voices.terms.lies': 'Do not spread things that are not true to harm others.',

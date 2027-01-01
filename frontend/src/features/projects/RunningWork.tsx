@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 
 import { useCreations } from '../../api/create'
 import { isActive, useJobs } from '../../api/projects'
+import { useSets } from '../../api/voices'
 import { ProgressBar } from '../../components/ui'
 import { useI18n } from '../../i18n'
 import { runningCreations } from '../create/progress'
@@ -19,6 +20,11 @@ export function RunningWork() {
   const inPercent = (value: number) =>
     value.toLocaleString(language, { style: 'percent', maximumFractionDigits: 0 })
   const percent = inPercent(progress)
+
+  const coming = useSets().data?.sets.filter(({ state }) => state !== 'away' && state !== 'no_space') ?? []
+  const bytes = coming.reduce((sum, set) => sum + set.size_bytes, 0)
+  const voices = coming.reduce((sum, set) => sum + set.size_bytes * set.progress, 0) / (bytes || 1)
+  const fetching = coming.some(({ state }) => state === 'coming' || state === 'queued')
 
   const lines = [
     creating && {
@@ -56,6 +62,13 @@ export function RunningWork() {
       text: t('projects.work.framing', { count: framing }),
       short: null,
       bar: undefined,
+    },
+    fetching && {
+      key: 'voices',
+      to: '/settings/create',
+      text: t('voices.work', { percent: inPercent(voices) }),
+      short: inPercent(voices),
+      bar: voices,
     },
   ].filter((line) => line !== null && line !== false)
 

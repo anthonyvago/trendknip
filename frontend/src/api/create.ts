@@ -169,6 +169,7 @@ export interface NewCreation {
   /** Texts of the user, one per video. Then no AI is needed. */
   stories?: string[]
   confirm_download?: boolean
+  accept_terms?: boolean
 }
 
 export interface StoryChange {

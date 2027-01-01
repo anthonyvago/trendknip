@@ -63,6 +63,8 @@ export interface Settings {
     own_voice: boolean
     /** How many voices to choose from, 1 to 100. */
     favourite_voices: string[]
+    /** The app gets all voices by itself. */
+    auto_voices: boolean
     pictures: string[]
     sound: 'none' | 'soft'
   }

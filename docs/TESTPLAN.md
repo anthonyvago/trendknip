@@ -174,10 +174,12 @@ You need an AI for the stories, such as Ollama.
 | V4 | Create: "generate me 5 short videos to post on YouTube Shorts based on Roblox stories. All 5 must be different stories." Meanwhile, close the app and open it again. | It goes on where it was. Five different stories in one project. | `test_create_api.py` | | |
 | V5 | Choose your own voice, record the story, and make the video. | The scenes change with what you say. | `test_create_api.py`, with generated sound | | |
 | V6 | Change one sentence and make the video again. In another clip of this project you had chosen another caption style. | Only this sentence is made again. The other clip stays as it was. | `test_create_api.py` | | |
-| V7 | Make a first video without voices on the computer. | The size is next to the button. The voice is downloaded once, with a percentage, and the video is finished. | `test_create_api.py`, and `smoke_installed.py` with the real download | | |
+| V7 | Start the app for the first time and make a video at once. | One line in the menu says how far the voices are. Nothing asks for anything. The video waits for its voice with a percentage, and is finished. | `test_voice_fetching.py`, `test_create_api.py`, and `smoke_installed.py` with the real download | | |
 | V8 | Wait some minutes after a video is finished, click **Voice**, and play a voice with **Ready** and one without. Then **Use this voice**. | The same story, word for word. The video changes in some seconds, with the same pictures. | `test_create_api.py`, with imitated voices | | |
-| V9 | Choose a voice of Supertonic and read the rules. Make the video and open the texts for posting. | The description says that a computer made the voice. With another voice that sentence is gone. | No | | |
+| V9 | Use a voice of Supertonic for the first time. Make the video and open the texts for posting. Then choose another voice of Supertonic. | The rules are shown the first time only. The description says that a computer made the voice. With a voice of Kitten that sentence is gone. | `test_create_api.py`, `create.spec.ts`; the description: no | | |
 | V10 | Let an ad say a web address, a telephone number, a time, and a percentage, in Dutch and English. | Everything is said as you would say it. The captions show what you wrote. | `test_local_voices.py` | | |
+| V11 | Close the app while the voices are coming, switch off the internet, start it, and switch the internet on again. | Closing asks nothing. The download goes on where it was, within 5 minutes, without a click. | `test_voice_fetching.py`, with an imitated server | | |
+| V12 | Delete a group of voices under Settings and start the app again. | It stays away. **Download** there brings it back. | `test_voice_fetching.py` | | |
 
 ## Phase 7: documents and privacy
 

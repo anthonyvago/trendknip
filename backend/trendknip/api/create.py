@@ -34,6 +34,7 @@ from ..create.pictures.registry import sources
 from ..create.shows import Shows
 from ..create.understand import language_of, understand
 from ..create.unsuitable import is_unsuitable
+from ..create.voices import fetching
 from ..create.voices import registry as voices
 from ..create.voices.local import set_of
 from ..create.voices.recommend import recommended, tone_for
@@ -275,6 +276,7 @@ class CreateIn(BaseModel):
     options: Options | None = None
     stories: list[str] | None = Field(default=None, max_length=MAX_VIDEOS)
     confirm_download: bool = False
+    accept_terms: bool = False
 
 
 class RecommendedOut(BaseModel):
@@ -364,7 +366,12 @@ def _start(payload: CreateIn) -> Creation:
         )
         for number in range(plan.count)
     ]
-    need_voices(creation, creation.videos, confirmed=payload.confirm_download)
+    need_voices(
+        creation,
+        creation.videos,
+        confirmed=payload.confirm_download,
+        accepted=payload.accept_terms,
+    )
     if isinstance(options.voice, ComputerVoice) and options.voice.id:
         remember_voice(options.voice.id)
     creation_store.add(creation)
@@ -378,42 +385,37 @@ def need_voices(
     *,
     voice: ComputerVoice | None = None,
     confirmed: bool = False,
+    accepted: bool = False,
     new_story: bool = False,
 ) -> None:
-    """Nothing is downloaded before the user said yes to it, and to the rules that come along.
+    """The user agrees to the rules of a set before its first use, and a set that they deleted
+    or that the app may not get by itself only comes after a yes. Otherwise the video waits.
 
     ``voice``: instead of the one that the videos have. What a voice said before needs no set,
     unless there comes a ``new_story``.
     """
-    missing = []
+    needed = []
     for video in videos:
         wanted = voice or voice_of(creation, video)
         one = set_of(wanted.id) if isinstance(wanted, ComputerVoice) else None
-        if one is None or one in missing or one.is_installed():
+        if one is None or one in needed:
             continue
         assert isinstance(wanted, ComputerVoice)
         if new_story or not readings.is_ready(creation, video, wanted.id):
-            missing.append(one)
-    if confirmed:
-        accept_sets([one.id for one in missing])
-    agreed = config.load().create.voice_sets
-    asked = [one for one in missing if one.id not in agreed]
+            needed.append(one)
+    rules = [one.id for one in needed if fetching.terms_missing(one)]
+    missing = [one.id for one in needed if not one.is_installed()]
+    asked = [one for one in missing if not fetching.may_fetch(one)]
+    if rules and not accepted:
+        message = "The user has to see the rules of this voice first."
+        raise api_error(409, "voice_terms_required", message, sets=rules)
+    if asked and not confirmed:
+        message = "This voice has to be downloaded first."
+        raise api_error(409, "voice_download_required", message, sets=asked)
+    if rules:
+        fetching.accept_terms(rules)
     if asked:
-        raise api_error(
-            409,
-            "voice_download_required",
-            "This voice has to be downloaded first.",
-            sets=[one.id for one in asked],
-        )
-
-
-def accept_sets(ids: Sequence[str]) -> None:
-    def add(settings: config.Settings) -> config.Settings:
-        settings.create.voice_sets = sorted({*settings.create.voice_sets, *ids})
-        return settings
-
-    if set(ids) - set(config.load().create.voice_sets):
-        config.update(add)
+        fetching.ask_for(asked)
 
 
 def _plan(prompt: str, given: dict[str, Any] | None) -> Plan:

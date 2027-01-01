@@ -23,7 +23,7 @@ const voices = {
   'voices.nothing': 'Geen stem gevonden. Zoek op iets anders.',
   'voices.intro': 'Je computer maakt deze stemmen zelf. Je tekst blijft dus hier.',
   'voices.intro.story':
-    'Elke stem leest precies jouw verhaal. Bij ‘Klaar’ hoor je het meteen helemaal. Bij ‘Voorbeeld’ hoor je een andere zin, tot de stem is gedownload.',
+    'Elke stem leest precies jouw verhaal. Bij ‘Klaar’ hoor je het meteen helemaal. Is een stem nog niet zover, dan hoor je een kort voorbeeld.',
   'voices.group.now': 'Past bij je video',
   'voices.group.favourites': 'Favorieten',
   'voices.group.f': 'Vrouwen',
@@ -31,17 +31,38 @@ const voices = {
   'voices.group.british': 'Brits accent',
   'voices.group.australian': 'Australisch accent',
   'voices.group.system': 'Stemmen van Windows of macOS',
-  'voices.sets': 'Gedownloade stemmen',
+  'voices.sets':
+    'Stemmen op je computer',
   'voices.sets.intro':
-    'De stemmen staan in drie groepen op je computer. Verwijder een groep om ruimte te maken. Je video’s blijven zoals ze zijn.',
+    'De stemmen staan in drie groepen. Een groep die je verwijdert, blijft weg tot je hem weer downloadt. Je video’s blijven zoals ze zijn.',
   'voices.download': 'Alle stemmen downloaden ({size})',
   'voices.download.help': 'Nog niet alle stemmen staan op je computer.',
   'voices.download.go_on': 'Downloaden en verdergaan',
-  'voices.downloading': 'Stemmen downloaden. Je kunt intussen verder werken.',
   'voices.terms':
-    'Bij de stemmen van Supertonic horen regels van de maker. Als je ze downloadt, ga je daarmee akkoord.',
-  'voices.terms.show': 'Lees de regels',
+    'Bij de stemmen van Supertonic horen regels van de maker. Als je zo’n stem gebruikt, ga je daarmee akkoord.',
   'voices.terms.licence': 'De volledige licentie (Engels)',
+  'voices.coming':
+    'Komt eraan, {percent}%',
+  'voices.queued':
+    'Komt eraan',
+  'voices.retrying':
+    'Wacht op internet',
+  'voices.offline':
+    'De stem is nog niet binnen. De app gaat verder zodra er internet is.',
+  'voices.work':
+    'Stemmen downloaden, {percent}',
+  'voices.no_space':
+    'Voor de andere stemmen is te weinig ruimte. Maak {size} vrij, dan komen ze vanzelf.',
+  'voices.automatic':
+    'Alle stemmen vanzelf ophalen',
+  'voices.automatic.help':
+    'De app downloadt ze rustig op de achtergrond, samen 990 MB. Staat dit uit, dan vraagt de app het je per stem.',
+  'voices.used':
+    'De stemmen gebruiken nu {size}.',
+  'voices.terms.title':
+    'Regels bij de stemmen van Supertonic',
+  'voices.terms.go_on':
+    'Akkoord en verdergaan',
   'voices.terms.law': 'Doe er niets mee wat tegen de wet is.',
   'voices.terms.children': 'Gebruik ze nooit om kinderen te misbruiken of pijn te doen.',
   'voices.terms.lies': 'Verspreid geen onwaarheden om anderen te schaden.',

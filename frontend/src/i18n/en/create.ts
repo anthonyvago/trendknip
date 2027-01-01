@@ -45,6 +45,8 @@ const create: Record<keyof typeof nl, string> = {
   'create.voice.varied': 'Voice: fits each video',
   'create.voice.auto': 'A voice that fits the video',
   'create.voice.own': 'I record it myself',
+  'create.voice.coming':
+    'The voice is still coming ({percent}%). You can go on already, and the video waits for it.',
   'create.voice.download': 'The app downloads the voice first, once ({size}).',
   'create.listen.name': 'Listen to {name}',
   'create.listen.stop': 'Stop {name}',

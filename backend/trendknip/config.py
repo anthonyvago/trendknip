@@ -188,8 +188,13 @@ class CreateSettings(BaseModel):
     speed: float = Field(default=1.0, ge=0.8, le=1.3)
     #: Those that the user marked or used.
     favourite_voices: list[str] = Field(default_factory=list, max_length=100)
-    #: Sets of voices that the user said yes to: to the download, and to the rules of its licence.
+    #: The app gets all sets of voices by itself.
+    auto_voices: bool = True
+    #: Sets that the user asked for, and those that they deleted, which stay away.
     voice_sets: list[str] = Field(default_factory=list, max_length=10)
+    deleted_voice_sets: list[str] = Field(default_factory=list, max_length=10)
+    #: Sets with rules in their licence that the user agreed to.
+    voice_terms: list[str] = Field(default_factory=list, max_length=10)
     #: The user reads the stories out.
     own_voice: bool = False
     #: Sources of pictures, the most wanted first.

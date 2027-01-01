@@ -20,7 +20,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
-from .. import addresses, config, files, models
+from .. import addresses, config, files
 from ..db import creation_store, reset_connections, store
 from ..db.models import new_id
 from ..errors import JobCancelled, JobError, is_disk_full
@@ -47,6 +47,7 @@ from .pictures.stock import other_words
 from .pictures.titles import colours_for, name_plate
 from .voices import registry as voices
 from .voices.base import VoiceError
+from .voices.fetching import fetcher, terms_missing
 from .voices.local import LocalVoices
 from .voices.recommend import recommended, tone_for
 
@@ -470,6 +471,8 @@ class Maker:
             raise VoiceError("There is no such voice on this computer.", "voice_missing")
         engine, speaker = found
         if isinstance(engine, LocalVoices):
+            if terms_missing(engine):
+                raise VoiceError("The rules were not accepted.", "voice_terms_required")
             if not engine.is_installed():
                 self._download(video, engine, stopped)
             with self._enter(creation, video, lanes.SPEECH):
@@ -479,9 +482,6 @@ class Maker:
         return speech.say_scenes(engine, speaker, scenes, folder, on_scene=said, cancelled=stopped)
 
     def _download(self, video: Video, engine: LocalVoices, stopped: Callable[[], bool]) -> None:
-        if engine.id not in config.load().create.voice_sets:
-            # Deleted since, or never agreed to. The next try asks, see ``api/create.py``.
-            raise VoiceError("The voice is not downloaded.", "voice_model_missing")
         shown = -1
 
         def tell(progress: float) -> None:
@@ -490,8 +490,7 @@ class Maker:
                 shown = percent
                 self._step(video, "download", percent, 100)
 
-        tell(0.0)
-        models.ensure(engine.model_id, on_progress=tell, cancelled=stopped)
+        fetcher.wait_for(engine, tell, stopped)
 
     # -- pictures ----------------------------------------------------------
 

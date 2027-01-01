@@ -20,13 +20,17 @@ const VOICES = [
   voice('pokka:en/en-gb-m', 'Oliver', 'm', 'british', 'deep'),
   voice('system:David', 'David', 'm'),
 ]
-const SETS = [
-  { id: 'kitten', model_id: 'voices-kitten', size_bytes: 97_503_803, installed: true, needs_terms: false },
-  { id: 'supertonic', model_id: 'voices-supertonic', size_bytes: 401_291_751, installed: false, needs_terms: true },
-  { id: 'pokka', model_id: 'voices-pokka', size_bytes: 491_665_876, installed: false, needs_terms: false },
+const set = (id: string, size_bytes: number, state: string, accepted = true) => ({
+  ...{ id, model_id: `voices-${id}`, size_bytes, state, progress: 0.4, accepted },
+  ...{ needed_bytes: null, free_bytes: null, needs_terms: id === 'supertonic' },
+})
+const COMING = [
+  set('kitten', 97_503_803, 'ready'),
+  set('supertonic', 401_291_751, 'coming', false),
+  set('pokka', 491_665_876, 'queued'),
 ]
 
-function show(story: boolean) {
+function show(story: boolean, sets = COMING, automatic = true) {
   const calls: string[] = []
   const played: string[] = []
   vi.stubGlobal(
@@ -43,7 +47,8 @@ function show(story: boolean) {
   URL.createObjectURL = () => 'blob:own-story'
   vi.stubGlobal('fetch', async (url: string, options: RequestInit) => {
     if (options.method === 'POST') calls.push(`${url} ${String(options.body)}`)
-    if (url.startsWith('/api/create/voices')) return Response.json({ voices: VOICES, sets: SETS })
+    if (url.startsWith('/api/create/voice-sets')) return Response.json({ automatic, sets })
+    if (url.startsWith('/api/create/voices')) return Response.json(VOICES)
     if (url === '/api/settings') {
       return Response.json({ create: { favourite_voices: ['kitten:en/otis'] } })
     }
@@ -103,10 +108,33 @@ it('plays the own story, and a sample as long as the voice is not there', async 
   await waitFor(() => expect(played.at(-1)).toBe('/media/Oliver'))
 })
 
-it('downloads everything that is missing in one click, with the rules next to it', async () => {
+it('says how far a voice is, without anything to click for it', async () => {
   const { calls } = show(false)
-  const button = await screen.findByRole('button', { name: /^Alle stemmen downloaden \(893\sMB\)$/ })
-  expect(screen.getByText(/regels van de maker/)).toBeTruthy()
-  await userEvent.click(button)
-  expect(calls).toEqual(['/api/create/voice-sets {"ids":["supertonic","pokka"]}'])
+  expect(await screen.findByText('Komt eraan, 40%')).toBeTruthy()
+  expect(screen.getByText('Komt eraan')).toBeTruthy()
+  expect(screen.queryByRole('button', { name: /download/i })).toBeNull()
+  await userEvent.click(screen.getByRole('radio', { name: /^Oliver/ }))
+  await waitFor(() => expect(calls).toEqual(['/api/create/voice-sets/first {"ids":["pokka"]}']))
+})
+
+it('plays a sample of a voice whose rules were not accepted, although it is there', async () => {
+  const { calls, played } = show(true, [set('supertonic', 1, 'ready', false)])
+  await userEvent.click(await screen.findByRole('button', { name: 'Luisteren naar Nora' }))
+  await waitFor(() => expect(played).toEqual(['/media/Nora']))
+  expect(calls).toEqual([])
+})
+
+it('says plainly that the disk is too full', async () => {
+  const short = { ...set('pokka', 1, 'no_space'), needed_bytes: 4e9, free_bytes: 3e9 }
+  show(false, [{ ...short, needed_bytes: 4e9, free_bytes: 3e9 } as never])
+  expect(await screen.findByText(/te weinig ruimte\. Maak 1\sGB vrij/)).toBeTruthy()
+})
+
+it('with the switch off, downloads what is missing in one click', async () => {
+  const sets = [set('kitten', 97_503_803, 'ready'), set('pokka', 491_665_876, 'away')]
+  const { calls } = show(false, sets, false)
+  await userEvent.click(
+    await screen.findByRole('button', { name: /^Alle stemmen downloaden \(492\sMB\)$/ }),
+  )
+  expect(calls).toEqual(['/api/create/voice-sets {"ids":["pokka"]}'])
 })

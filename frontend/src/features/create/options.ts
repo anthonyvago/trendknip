@@ -73,6 +73,7 @@ const FIRST_SETTINGS: Settings['create'] = {
   speed: 1,
   own_voice: false,
   favourite_voices: [],
+  auto_voices: true,
   pictures: [DRAWN],
   sound: 'soft',
 }

@@ -4,8 +4,8 @@ import type { Creation, CreationVideo } from '../../api/create'
 import { useSpeak, type Voice } from '../../api/voices'
 import { Button } from '../../components/ui'
 import { useI18n } from '../../i18n'
-import { useVoiceSets } from './settings'
-import { DownloadNote, VoiceErrorNote } from './SetNote'
+import { consentFor, useVoiceSets } from './settings'
+import { BeforeUse, VoiceErrorNote } from './SetNote'
 import { VoiceDialog } from './VoiceDialog'
 import { StoryVoicePicker } from './VoicePicker'
 
@@ -30,13 +30,12 @@ export function VoiceChange({
   const { voice: wish } = creation.options
   const speed = wish.kind === 'computer' ? wish.speed : 1
 
-  const { missingFor } = useVoiceSets(creation.plan.language)
-  const missing = missingFor(chosen?.id)
+  const pending = useVoiceSets().pendingFor(chosen?.id)
 
   const use = () => {
     if (!chosen) return
     speak.mutate(
-      { voice: { id: chosen.id, speed }, all, confirm_download: missing !== undefined },
+      { voice: { id: chosen.id, speed }, all, ...consentFor(pending) },
       { onSuccess: onClose },
     )
   }
@@ -68,7 +67,7 @@ export function VoiceChange({
         onChange={setChosen}
         now={now?.id}
         recommended={video.recommended_voice}
-        note={missing && <DownloadNote set={missing} />}
+        note={pending && <BeforeUse set={pending} />}
       />
       {creation.videos.length > 1 && (
         <label className="flex cursor-pointer items-center gap-2">

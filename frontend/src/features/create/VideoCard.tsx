@@ -7,6 +7,7 @@ import { Button, ProgressBar, useErrorText } from '../../components/ui'
 import { useI18n } from '../../i18n'
 import { useReturnState } from '../settings/returnTo'
 import { VoiceErrorNote } from '../voices/SetNote'
+import { useVoiceSets } from '../voices/settings'
 import { UndoVoice, VoiceChange } from '../voices/VoiceChange'
 import { OwnVoice } from './OwnVoice'
 import { PartPlayer } from './PartPlayer'
@@ -15,8 +16,12 @@ import { StoryEditor } from './StoryEditor'
 
 function useStepText() {
   const { t } = useI18n()
+  const { sets } = useVoiceSets()
   return ({ status, step, step_done, step_of, waits }: CreationVideo) => {
     if (status === 'waiting' || waits || !step) return t('create.step.waiting')
+    if (step === 'download' && sets.some(({ state }) => state === 'retrying')) {
+      return t('voices.offline')
+    }
     if (step === 'download') return t('create.step.download', { percent: step_done })
     const text = t(`create.step.${step}`)
     // Counts sentences. Writing a story and joining a video have no such parts to name.

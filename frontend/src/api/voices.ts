@@ -22,38 +22,64 @@ export interface VoiceSet {
   id: VoiceSetId
   model_id: string
   size_bytes: number
-  installed: boolean
-  /** Its licence has rules for everybody who uses it. */
+  /**
+   * `coming` is being downloaded, `queued` is next, and `retrying` waits for the internet.
+   * `away` only comes when the user asks: they deleted it, or the app may not get it by itself.
+   */
+  state: 'ready' | 'coming' | 'queued' | 'retrying' | 'no_space' | 'away'
+  /** From 0 to 1. */
+  progress: number
+  /** With `no_space`. */
+  needed_bytes: number | null
+  free_bytes: number | null
+  /** Its licence has rules, which the user has to accept before the first use. */
   needs_terms: boolean
+  accepted: boolean
 }
 
-export interface VoiceList {
-  /** Every voice, the natural ones first. */
-  voices: Voice[]
+export interface VoiceSets {
+  /** The app gets them by itself. */
+  automatic: boolean
   sets: VoiceSet[]
 }
 
-const VOICES = ['create', 'voices']
-
+/** Every voice for a language, the natural ones first. */
 export const useVoices = (language: CreateLanguage) =>
   useQuery({
-    queryKey: [...VOICES, language],
-    queryFn: () => request<VoiceList>('GET', `/api/create/voices?language=${language}`),
+    queryKey: ['create', 'voices', language],
+    queryFn: () => request<Voice[]>('GET', `/api/create/voices?language=${language}`),
     staleTime: 60_000,
   })
 
-/** The user wants these sets and agrees to their rules, so the download starts. */
-export function useDownloadSets() {
+export const VOICE_SETS = ['voice-sets']
+const PATH = '/api/create/voice-sets'
+
+export const useSets = () =>
+  useQuery({
+    queryKey: VOICE_SETS,
+    queryFn: () => request<VoiceSets>('GET', PATH),
+    refetchInterval: (query) =>
+      query.state.data?.sets.some(({ state }) => state !== 'ready' && state !== 'away')
+        ? 2000
+        : 30_000,
+  })
+
+function useSetAction(path: string) {
   const queries = useQueryClient()
   return useMutation({
-    mutationFn: (ids: VoiceSetId[]) =>
-      request<VoiceSet[]>('POST', '/api/create/voice-sets', { ids }),
-    onSettled: () =>
-      Promise.all(
-        [VOICES, ['models']].map((queryKey) => queries.invalidateQueries({ queryKey })),
-      ),
+    mutationFn: (ids: VoiceSetId[]) => request<VoiceSets>('POST', path, { ids }),
+    onSuccess: (sets) => {
+      queries.setQueryData(VOICE_SETS, sets)
+      void queries.invalidateQueries({ queryKey: ['models'] })
+    },
   })
 }
+/** The user wants these sets, also when they deleted them before. */
+export const useDownloadSets = () => useSetAction(PATH)
+/** One that is on its way goes before the others. */
+export const usePutSetFirst = () => useSetAction(`${PATH}/first`)
+/** The user saw the rules of these sets and agrees. */
+export const useAcceptTerms = () => useSetAction(`${PATH}/terms`)
 
 /** Which voices have read the story of this video. The app does that in the background. */
 export const useReadings = (creationId: string, videoId: string) =>
@@ -86,6 +112,7 @@ export function useSpeak(creationId: string, videoId: string) {
         voice: { id: string; speed: number }
         all: boolean
         confirm_download: boolean
+        accept_terms: boolean
       }) => request<Creation>('POST', path, wish),
       onSettled,
     }),

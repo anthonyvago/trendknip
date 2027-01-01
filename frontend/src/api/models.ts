@@ -39,7 +39,12 @@ function useModelAction(action: (id: string) => Promise<void>) {
   const queries = useQueryClient();
   return useMutation({
     mutationFn: action,
-    onSettled: () => queries.invalidateQueries({ queryKey: KEY }),
+    onSettled: () =>
+      Promise.all(
+        [KEY, ["voice-sets"]].map((queryKey) =>
+          queries.invalidateQueries({ queryKey }),
+        ),
+      ),
   });
 }
 

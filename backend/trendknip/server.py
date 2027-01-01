@@ -34,6 +34,7 @@ from . import db, logs
 from .app import create_app
 from .create.maker import maker
 from .create.readings import readings
+from .create.voices.fetching import fetcher
 from .jobs.queue import queue
 from .security import APP_ORIGINS, Security
 
@@ -68,6 +69,7 @@ class _Server(uvicorn.Server):
             await queue.start()
             await asyncio.to_thread(maker.start)
             readings.start()
+            fetcher.start()
 
 
 def _bind(port: int) -> socket.socket:

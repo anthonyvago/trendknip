@@ -43,6 +43,8 @@ const create = {
   'create.voice.varied': 'Stem: past bij elke video',
   'create.voice.auto': 'Stem die bij de video past',
   'create.voice.own': 'Ik spreek zelf in',
+  'create.voice.coming':
+    'De stem komt er nog aan ({percent}%). Je kunt alvast verdergaan, dan wacht de video daarop.',
   'create.voice.download': 'Eerst downloadt de app de stem, één keer ({size}).',
   'create.listen.name': 'Luisteren naar {name}',
   'create.listen.stop': '{name} stoppen',

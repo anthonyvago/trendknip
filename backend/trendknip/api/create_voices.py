@@ -11,17 +11,18 @@ from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from .. import files, models, paths
+from .. import config, files, models, paths
 from ..create import readings, speech
 from ..create.maker import maker
 from ..create.model import ComputerVoice, Creation, Language, Video
-from ..create.voices import registry
+from ..create.voices import fetching, registry
 from ..create.voices.base import Voice, VoiceEngine, VoiceError
+from ..create.voices.fetching import fetcher
 from ..create.voices.local import SETS, LocalVoices, set_of
 from ..security import Security
 from ..threads import run_in
 from ..threads import voices as voice_threads
-from .create import CreationOut, _change, _get, _video, accept_sets, need_voices, remember_voice
+from .create import CreationOut, _change, _get, _video, need_voices, remember_voice
 from .errors import api_error
 
 router = APIRouter(prefix="/api/create", tags=["create"])
@@ -51,26 +52,30 @@ class SetOut(BaseModel):
     id: str
     model_id: str
     size_bytes: int
-    installed: bool
-    #: Its licence has rules for users, which are shown before the download.
+    #: ``away``: deleted, or the app may not get it by itself.
+    state: fetching.State
+    progress: float
+    #: With ``no_space``.
+    needed_bytes: int | None
+    free_bytes: int | None
+    #: Its licence has rules, which the user has to see and accept before the first use.
     needs_terms: bool
+    accepted: bool
 
 
-class VoicesOut(BaseModel):
-    voices: list[VoiceOut]
+class SetsOut(BaseModel):
+    #: The app gets them by itself, see ``settings.create.auto_voices``.
+    automatic: bool
     sets: list[SetOut]
 
 
 @router.get("/voices")
-async def list_voices(request: Request, language: Language = "en") -> VoicesOut:
+async def list_voices(request: Request, language: Language = "en") -> list[VoiceOut]:
     """Every voice, the natural ones first and those of the computer itself last."""
     security: Security = request.app.state.security
 
-    def look() -> VoicesOut:
-        return VoicesOut(
-            voices=[_voice_out(voice, security) for voice in registry.voices(language)],
-            sets=[_set_out(one) for one in SETS],
-        )
+    def look() -> list[VoiceOut]:
+        return [_voice_out(voice, security) for voice in registry.voices(language)]
 
     return await asyncio.to_thread(look)
 
@@ -88,14 +93,29 @@ def _voice_out(voice: Voice, security: Security) -> VoiceOut:
     )
 
 
+def _sets_out() -> SetsOut:
+    return SetsOut(automatic=config.load().create.auto_voices, sets=[_set_out(one) for one in SETS])
+
+
 def _set_out(one: LocalVoices) -> SetOut:
+    status = fetcher.status(one)
     return SetOut(
         id=one.id,
         model_id=one.model_id,
         size_bytes=models.MODELS[one.model_id].size_bytes,
-        installed=one.is_installed(),
+        state=status.state,
+        progress=round(status.progress, 4),
+        needed_bytes=status.space.needed_bytes if status.space else None,
+        free_bytes=status.space.free_bytes if status.space else None,
         needs_terms=one.needs_terms,
+        accepted=not fetching.terms_missing(one),
     )
+
+
+@router.get("/voice-sets")
+async def list_sets() -> SetsOut:
+    """Which sets are there, and how far the others are."""
+    return await asyncio.to_thread(_sets_out)
 
 
 class SetsIn(BaseModel):
@@ -104,22 +124,39 @@ class SetsIn(BaseModel):
     ids: list[str] = Field(min_length=1, max_length=10)
 
 
-@router.post("/voice-sets", status_code=202)
-async def download_sets(payload: SetsIn) -> list[SetOut]:
-    """The user wants these sets, and agrees to their rules. ``GET /models`` shows progress."""
-    known = {one.id: one for one in SETS}
-    if set(payload.ids) - known.keys():
+async def _with_sets(payload: SetsIn, work: Callable[[list[str]], None]) -> SetsOut:
+    if set(payload.ids) - {one.id for one in SETS}:
         raise api_error(404, "voice_missing", "There is no such set.")
 
-    def start() -> list[SetOut]:
-        accept_sets(payload.ids)
-        chosen = [known[name] for name in payload.ids]
-        for one in chosen:
-            if not one.is_installed():
-                models.start_download(one.model_id)
-        return [_set_out(one) for one in chosen]
+    def run() -> SetsOut:
+        work(payload.ids)
+        return _sets_out()
 
-    return await asyncio.to_thread(start)
+    return await asyncio.to_thread(run)
+
+
+@router.post("/voice-sets", status_code=202)
+async def ask_for_sets(payload: SetsIn) -> SetsOut:
+    """The user wants these sets, also when they deleted them before."""
+    return await _with_sets(payload, fetching.ask_for)
+
+
+@router.post("/voice-sets/first", status_code=202)
+async def put_set_first(payload: SetsIn) -> SetsOut:
+    """The user looks at a voice of a set that is on its way. One that is away stays away."""
+
+    def first(ids: list[str]) -> None:
+        for one in reversed(ids):
+            if fetching.may_fetch(one):
+                fetcher.put_first(one)
+
+    return await _with_sets(payload, first)
+
+
+@router.post("/voice-sets/terms")
+async def accept_terms(payload: SetsIn) -> SetsOut:
+    """The user saw the rules of these sets and agrees."""
+    return await _with_sets(payload, fetching.accept_terms)
 
 
 def shipped_sample(voice: Voice) -> Path:
@@ -155,7 +192,7 @@ async def _sound(make: Callable[[], Path]) -> FileResponse:
     try:
         file = await run_in(voice_threads, make)
     except VoiceError as exc:
-        statuses = {"voice_missing": 404, "voice_model_missing": 409}
+        statuses = {"voice_missing": 404, "voice_model_missing": 409, "voice_terms_required": 409}
         raise api_error(statuses.get(exc.code, 502), exc.code, str(exc)) from exc
     return FileResponse(file, media_type="audio/mp4" if file.suffix == ".m4a" else "audio/wav")
 
@@ -179,6 +216,7 @@ class SpeakIn(BaseModel):
     #: Every video of the prompt that has a story.
     all: bool = False
     confirm_download: bool = False
+    accept_terms: bool = False
 
 
 @router.post("/{creation_id}/videos/{video_id}/speak")
@@ -190,7 +228,13 @@ async def speak(creation_id: str, video_id: str, payload: SpeakIn, request: Requ
         chosen = [v for v in creation.videos if v.story] if payload.all else [video]
         _check_free(chosen)
         voice = _computer_voice(payload.voice, creation.plan.language)
-        need_voices(creation, chosen, voice=voice, confirmed=payload.confirm_download)
+        need_voices(
+            creation,
+            chosen,
+            voice=voice,
+            confirmed=payload.confirm_download,
+            accepted=payload.accept_terms,
+        )
         remember_voice(voice.id)
         maker.speak(creation, chosen, voice)
 
@@ -265,6 +309,8 @@ async def hear_story(creation_id: str, video_id: str, payload: HearIn) -> FileRe
         voice_id = payload.voice_id
         if not speech.is_said(folder, voice_id, texts[:1]):
             engine, voice = _find(voice_id, creation.plan.language)
+            if isinstance(engine, LocalVoices) and fetching.terms_missing(engine):
+                raise VoiceError("The rules were not accepted.", "voice_terms_required")
             speech.say_scene(engine, voice, texts[0], folder)
         if not speech.is_said(folder, voice_id, texts):
             readings.readings.put_first(video.id, voice_id)

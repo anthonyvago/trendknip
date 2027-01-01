@@ -24,6 +24,7 @@ from .cleanup import remove_leftovers
 from .create import readings
 from .create.inspiration import reader as inspirations
 from .create.maker import maker
+from .create.voices.fetching import fetcher
 from .db import feed_store, look_store
 from .discover import planning
 from .discover.service import feed_service
@@ -93,6 +94,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             await queue.start()
             await asyncio.to_thread(maker.start)
             readings.readings.start()
+            fetcher.start()
 
     daily = asyncio.create_task(_clean_up_daily())
     log.info("TrendKnip backend %s ready.", __version__)
@@ -104,6 +106,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await inspirations.stop()
         recordings.stop()
         framing_turns.turns.close()
+        await asyncio.to_thread(fetcher.stop)
         await asyncio.to_thread(readings.readings.stop)
         await asyncio.to_thread(maker.stop)
         await asyncio.to_thread(exports.stop)

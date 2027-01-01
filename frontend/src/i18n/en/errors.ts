@@ -249,6 +249,7 @@ const errors: Record<keyof typeof nl, string> = {
   'error.pictures_missing':
     'There is no source of real pictures yet. Connect Pixabay, which is free, at Settings, Videos from a prompt, and try again. Or ask for a drawn video.',
   'error.picture_none': 'No real picture was found for this. Describe in a few English words what should be seen.',
+  'error.voice_terms_required': 'Read the rules of this voice first.',
   'error.voice_download_required': 'The voice has to be downloaded first.',
   'error.story_too_long':
     'This text is too long for one video. Make it shorter, or spread it over more videos.',

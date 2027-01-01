@@ -11,7 +11,6 @@ import type {
   Story,
 } from '../src/api/create'
 import type { Character, Inspiration, Look } from '../src/api/look'
-import type { Model } from '../src/api/models'
 import type { Voice, VoiceSet } from '../src/api/voices'
 import { filePath } from './helpers'
 
@@ -203,10 +202,16 @@ const VOICES = [
   voice('pokka:en/en-gb-f', 'Poppy', 'f', 'clear'),
 ]
 
-const SETS: VoiceSet[] = [
-  { ...{ id: 'kitten', model_id: 'voices-kitten', size_bytes: 97_503_803 }, installed: false, needs_terms: false },
-  { ...{ id: 'supertonic', model_id: 'voices-supertonic', size_bytes: 401_291_751 }, installed: false, needs_terms: true },
-  { ...{ id: 'pokka', model_id: 'voices-pokka', size_bytes: 491_665_876 }, installed: false, needs_terms: false },
+const set = (id: VoiceSet['id'], size_bytes: number, part: Partial<VoiceSet>): VoiceSet => ({
+  ...{ id, model_id: `voices-${id}`, size_bytes, state: 'queued', progress: 0, needed_bytes: null },
+  ...{ free_bytes: null, needs_terms: id === 'supertonic', accepted: id !== 'supertonic', ...part },
+})
+
+/** As it is a moment after the first start: the smallest set comes first. */
+const SETS = [
+  set('kitten', 97_503_803, { state: 'coming', progress: 0.34 }),
+  set('supertonic', 401_291_751, {}),
+  set('pokka', 491_665_876, {}),
 ]
 
 export interface FakeCreate {
@@ -215,6 +220,7 @@ export interface FakeCreate {
   plan: Plan
   inspirations: Inspiration[]
   sets: VoiceSet[]
+  automatic: boolean
   /** Voices that have read the story. */
   ready: string[]
   /** What the screen sent, such as `POST /create`. */
@@ -232,6 +238,7 @@ export async function fakeCreate(page: Page): Promise<FakeCreate> {
     plan: { ...plan },
     inspirations: [],
     sets: structuredClone(SETS),
+    automatic: true,
     ready: [],
     calls: [],
     answer: (call, reply) => void special.set(call, reply),
@@ -248,16 +255,6 @@ export async function fakeCreate(page: Page): Promise<FakeCreate> {
       return route.fulfill({ contentType: 'video/mp4', body: readFileSync(filePath('video.mp4')) })
     }
     return route.fulfill({ status: 404 })
-  })
-  await page.route('**/api/models', async (route) => {
-    if (route.request().method() !== 'GET') return route.fallback()
-    const answer = await route.fetch()
-    const models = (await answer.json()) as Model[]
-    const installed = (id: string) => fake.sets.find((set) => set.model_id === id)?.installed
-    return route.fulfill({
-      response: answer,
-      json: models.map((model) => ({ ...model, installed: installed(model.id) ?? model.installed })),
-    })
   })
   await page.route(/\/api\/create(\/|\?|$)/, async (route) => {
     const request = route.request()
@@ -277,15 +274,18 @@ export async function fakeCreate(page: Page): Promise<FakeCreate> {
     if (path === '/create/choices') return reply(route, fake.choices)
     if (path === '/create/voices') {
       const language = new URL(request.url()).searchParams.get('language')
-      return reply(route, {
-        voices: VOICES.filter((one) => one.language === language),
-        sets: fake.sets,
-      })
+      return reply(route, VOICES.filter((one) => one.language === language))
     }
-    if (path === '/create/voice-sets') {
-      const { ids } = body as { ids: string[] }
-      fake.sets = fake.sets.map((set) => ({ ...set, installed: set.installed || ids.includes(set.id) }))
-      return reply(route, fake.sets, 202)
+    if (path.startsWith('/create/voice-sets')) {
+      const { ids } = (body ?? { ids: [] }) as { ids: string[] }
+      if (path.endsWith('/terms')) {
+        fake.sets = fake.sets.map((one) => ({ ...one, accepted: one.accepted || ids.includes(one.id) }))
+      } else if (request.method() === 'POST') {
+        fake.sets = fake.sets.map((one) =>
+          one.state !== 'ready' && ids.includes(one.id) ? { ...one, state: 'coming' } : one,
+        )
+      }
+      return reply(route, { automatic: fake.automatic, sets: fake.sets })
     }
     if (path.endsWith('/readings')) return reply(route, { ready: fake.ready })
     if (path.endsWith('/sample')) {

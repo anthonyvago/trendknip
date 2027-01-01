@@ -18,13 +18,13 @@ from media_files import frame_at, loudness_of, run_ffmpeg
 from robot_voice import Robot
 
 from trendknip import app as app_module
-from trendknip import config, models, paths
+from trendknip import config, paths
 from trendknip.api.create_voices import SAMPLES
 from trendknip.create import assemble
 from trendknip.create.maker import maker
 from trendknip.create.model import ComputerVoice, Picture
 from trendknip.create.pictures.base import PictureError, SourceState, Wish
-from trendknip.create.voices import registry
+from trendknip.create.voices import fetching, registry
 from trendknip.create.voices.base import Voice, VoiceError
 from trendknip.create.voices.local import LocalVoices
 from trendknip.db import creation_store, store
@@ -500,7 +500,7 @@ class TestAnotherVoice:
 
     def test_a_sample_of_every_voice(self, client: TestClient, other: OtherVoice) -> None:
         listed = client.get("/api/create/voices?language=en").json()
-        voice = next(voice for voice in listed["voices"] if voice["source"] == "natural")
+        voice = next(voice for voice in listed if voice["source"] == "natural")
         for _ in range(2):
             assert client.get(voice["sample_url"]).status_code == 200
         assert other.characters == len(SAMPLES["en"])
@@ -531,17 +531,24 @@ class TestDownloading:
         for place in ("trendknip.create.maker", "trendknip.api.create"):
             monkeypatch.setattr(f"{place}.recommended", lambda *_, **__: voice)
 
-        def ensure(model: str, on_progress: Callable[[float], None], **_: object) -> None:
+        def wait_for(wanted: LocalVoices, on_progress: Callable[[float], None], _: object) -> None:
             on_progress(0.5)
-            downloads.append(model)
+            downloads.append(wanted.model_id)
             installed[0] = True
 
-        monkeypatch.setattr("trendknip.create.maker.models.ensure", ensure)
+        monkeypatch.setattr(fetching.fetcher, "wait_for", wait_for)
         return one, downloads
 
-    def test_only_after_a_yes(
+    def test_it_waits_for_the_voice_without_a_question(
         self, client: TestClient, writer: FakeWriter, sets: tuple[LocalVoices, list[str]]
     ) -> None:
+        done = finished(client, create(client))
+        assert (done["videos"][0]["status"], sets[1]) == ("done", ["voices-kitten"])
+
+    def test_with_the_switch_off_only_after_a_yes(
+        self, client: TestClient, writer: FakeWriter, sets: tuple[LocalVoices, list[str]]
+    ) -> None:
+        client.put("/api/settings", json={"create": {"auto_voices": False}})
         refused = client.post("/api/create", json={"prompt": ONE})
         assert error_of(refused) == (409, "voice_download_required")
         assert refused.json()["detail"]["sets"] == ["kitten"]
@@ -558,10 +565,10 @@ class TestDownloading:
         sets: tuple[LocalVoices, list[str]],
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        done = finished(client, create(client, confirm_download=True))
+        done = finished(client, create(client))
         video = done["videos"][0]
         assert client.delete("/api/models/voices-kitten").status_code == 204
-        assert client.get("/api/settings").json()["create"]["voice_sets"] == []
+        assert client.get("/api/settings").json()["create"]["deleted_voice_sets"] == ["kitten"]
         monkeypatch.setattr(sets[0], "is_installed", lambda: False)
 
         # What was said is still there, so the same story needs no voice.
@@ -569,19 +576,39 @@ class TestDownloading:
         finished(client, done)
         refused = post(client, done, f"videos/{video['id']}/rewrite")
         assert error_of(refused) == (409, "voice_download_required")
+        client.post("/api/create/voice-sets", json={"ids": ["kitten"]})
+        assert client.get("/api/settings").json()["create"]["deleted_voice_sets"] == []
+        assert post(client, done, f"videos/{video['id']}/rewrite").status_code == 200
 
-    def test_a_licence_with_rules_is_never_skipped(
-        self, client: TestClient, monkeypatch: pytest.MonkeyPatch
+    def test_the_rules_come_before_the_first_use(
+        self,
+        client: TestClient,
+        writer: FakeWriter,
+        sets: tuple[LocalVoices, list[str]],
     ) -> None:
-        started: list[str] = []
-        monkeypatch.setattr(models, "start_download", started.append)
-        refused = client.post("/api/models/voices-supertonic/download")
-        assert error_of(refused) == (409, "voice_download_required")
-        assert not started
-        agreed = client.post("/api/create/voice-sets", json={"ids": ["supertonic"]})
-        assert agreed.status_code == 202
-        assert started == ["voices-supertonic"]
-        assert client.post("/api/create/voice-sets", json={"ids": ["x"]}).status_code == 404
+        """Also when the files are there, and also for listening to the own story."""
+        one, _ = sets
+        done = finished(client, create(client))
+        one.needs_terms = True
+        place = f"videos/{done['videos'][0]['id']}"
+        other = {"id": one.voices()[1].id}
+        heard = post(client, done, f"{place}/sample", voice_id=other["id"])
+        refused = post(client, done, f"{place}/speak", voice=other)
+        for response in (heard, refused):
+            assert error_of(response) == (409, "voice_terms_required")
+        assert refused.json()["detail"]["sets"] == ["kitten"]
+        assert post(client, done, f"{place}/speak", voice=other, accept_terms=True).is_success
+        spoken = finished(client, done)["videos"][0]
+        assert (spoken["status"], spoken["voice"]["id"]) == ("done", other["id"])
+        # Once is enough.
+        third = {"id": one.voices()[2].id}
+        assert post(client, done, f"{place}/speak", voice=third).is_success
+        finished(client, done)
+
+    def test_a_set_that_does_not_exist(self, client: TestClient) -> None:
+        for route in ("", "/first", "/terms"):
+            response = client.post(f"/api/create/voice-sets{route}", json={"ids": ["x"]})
+            assert response.status_code == 404
 
 
 class TestMadeWithAnOlderVersion:
@@ -614,7 +641,7 @@ class TestMadeWithAnOlderVersion:
         self, client: TestClient, old: dict[str, Any], pictures: FakePictures
     ) -> None:
         drawn = len(pictures.wishes)
-        here = client.get("/api/create/voices?language=en").json()["voices"][0]["id"]
+        here = client.get("/api/create/voices?language=en").json()[0]["id"]
         speak = f"videos/{old['videos'][0]['id']}/speak"
         assert post(client, old, speak, voice={"id": here}).status_code == 200
         (video,) = finished(client, old)["videos"]

@@ -309,12 +309,14 @@ The app promises nothing about results. It builds on what YouTube itself says, a
 
 ## Videos from a prompt: the voices
 
-- 48 natural voices on the computer itself, in three sets that the app downloads, and a recommended one that fits the prompt. See [the voice](DECISIONS.md#the-voice-for-videos-from-a-prompt)
+- 48 natural voices on the computer itself, in three sets, and a recommended one that fits the prompt. See [the voice](DECISIONS.md#the-voice-for-videos-from-a-prompt)
+- The app gets all three sets by itself from the first start on. It makes way for other downloads, goes on after closing, and tries again without internet. One switch and delete per set in the settings
 - Every voice reads a finished story in the background. Changing the voice uses the same text and the same pictures
 - **Measured here** (4 cores, without a graphics card) with an ad of 24 seconds: 5 to 7 seconds for a voice that is ready, and 14 for one that still has to read it. All 32 English voices had read it after 4 minutes, in 22 MB
 - The installer grows by about 8 MB
+- **The real download** of all three sets ran here through the app's own code, closed halfway once: 990 MB in 56 seconds, and the second start went on at 50%
 - **Not tested:** macOS and Windows, and how the voices sound to somebody else than the owner. The smoke test in GitHub Actions makes a video with a downloaded voice, and changes it
-- To do by the owner: V1 and the last four of the V series in the [test plan](TESTPLAN.md)
+- To do by the owner: V1 and the last six of the V series in the [test plan](TESTPLAN.md)
 
 ## Videos from a prompt: from prompt to clips
 

@@ -10,7 +10,8 @@ from fastapi import APIRouter
 from pydantic import BaseModel
 
 from .. import config, models, system
-from ..create.voices.local import SETS
+from ..create.voices import fetching
+from ..create.voices.local import SETS, LocalVoices
 from ..db import store
 from ..jobs.framer import framer
 from ..pipeline.engines import apple_gpu
@@ -107,8 +108,10 @@ async def download_model(model_id: str) -> ModelOut:
 
     def start() -> ModelOut:
         if not models.is_installed(model_id):
-            _check_agreed(spec)
-            models.start_download(model_id)
+            if voices := _voices_of(model_id):
+                fetching.ask_for([voices.id])
+            else:
+                models.start_download(model_id)
         return _model_out(spec, _recommended_model())
 
     return await asyncio.to_thread(start)
@@ -125,32 +128,16 @@ async def delete_model(model_id: str) -> None:
         for job in store.list_jobs(status="running"):
             if spec.kind == "face" or job.settings["whisper"]["model"] == model_id:
                 raise api_error(409, "busy", "A running job uses this model.")
-        if spec.kind == "voice":
-            _stop_voices(model_id)
+        if voices := _voices_of(model_id):
+            fetching.forget(voices.id)
+            voices.stop()
         models.remove(model_id)
 
     await asyncio.to_thread(remove)
 
 
-def _check_agreed(spec: models.ModelSpec) -> None:
-    """A set of voices can have rules that the user has to see, see ``POST /create/voice-sets``."""
-    one = next((one for one in SETS if one.model_id == spec.id), None)
-    if one and one.id not in config.load().create.voice_sets:
-        raise api_error(
-            409, "voice_download_required", "The user has to say yes first.", sets=[one.id]
-        )
-
-
-def _stop_voices(model_id: str) -> None:
-    """Its next download asks again, so it does not come back by itself."""
-    one = next(one for one in SETS if one.model_id == model_id)
-
-    def forget(settings: config.Settings) -> config.Settings:
-        settings.create.voice_sets = [s for s in settings.create.voice_sets if s != one.id]
-        return settings
-
-    config.update(forget)
-    one.stop()
+def _voices_of(model_id: str) -> LocalVoices | None:
+    return next((one for one in SETS if one.model_id == model_id), None)
 
 
 @router.get("/system")

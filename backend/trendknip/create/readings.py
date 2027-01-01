@@ -23,6 +23,7 @@ from .maker import recommended_for, voice_of
 from .model import ComputerVoice, Creation, Video
 from .voices import registry
 from .voices.base import Voice, VoiceError
+from .voices.fetching import usable
 from .voices.local import SETS, LocalVoices, set_of
 
 log = logging.getLogger(__name__)
@@ -142,7 +143,7 @@ def _in_order(creation: Creation, video: Video) -> list[tuple[Voice, LocalVoices
     found = [
         (voice, engine)
         for engine in SETS
-        if engine.is_installed()
+        if usable(engine)
         for voice in engine.voices()
         if voice.language == creation.plan.language
     ]

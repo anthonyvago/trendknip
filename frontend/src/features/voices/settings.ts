@@ -1,9 +1,8 @@
-import type { CreateLanguage } from '../../api/create'
-import { isDownloading, useModels } from '../../api/models'
 import { useSettings, useUpdateSettings } from '../../api/settings'
-import { useVoices, type Voice, type VoiceSet } from '../../api/voices'
+import { useSets, type Voice, type VoiceSet } from '../../api/voices'
 
 const NONE: string[] = []
+const NO_SETS: VoiceSet[] = []
 
 /** The voices that the user marked or used. */
 export function useFavourites() {
@@ -22,35 +21,32 @@ export function useFavourites() {
   }
 }
 
-export interface KnownSet extends VoiceSet {
-  /** From 0 to 1, while it is being downloaded. */
-  progress: number | null
-  error_code: string | null
-}
-
-/** The sets with how far their download is. */
-export function useVoiceSets(language: CreateLanguage) {
-  const list = useVoices(language).data
-  const models = useModels().data
-  const sets: KnownSet[] = (list?.sets ?? []).map((set) => {
-    const model = models?.find(({ id }) => id === set.model_id)
-    return {
-      ...set,
-      installed: model?.installed ?? set.installed,
-      progress: model && isDownloading(model) ? (model.download?.progress ?? 0) : null,
-      error_code: model?.download?.error_code ?? null,
-    }
-  })
+/** The sets of voices, and what a voice needs before it can speak. */
+export function useVoiceSets() {
+  const { automatic = true, sets = NO_SETS } = useSets().data ?? {}
+  const find = (voiceId: string | undefined) => {
+    const source = voiceId?.split(':')[0]
+    return sets.find(({ id }) => id === source)
+  }
   return {
+    automatic,
     sets,
-    /** What has to be downloaded before this voice can speak. */
-    missingFor: (voiceId: string | undefined) => {
-      const source = voiceId?.split(':')[0]
-      const set = sets.find(({ id }) => id === source)
-      return set && !set.installed ? set : undefined
+    /** The set of this voice, when it cannot be used just like that. */
+    pendingFor: (voiceId: string | undefined) => {
+      const set = find(voiceId)
+      return set && (set.state !== 'ready' || needsTerms(set)) ? set : undefined
     },
   }
 }
+
+export const needsTerms = (set: VoiceSet | undefined) => Boolean(set?.needs_terms && !set.accepted)
+/** What goes along with a wish for a voice: the note next to the button asked for it. */
+export const consentFor = (set: VoiceSet | undefined) => ({
+  confirm_download: set?.state === 'away',
+  accept_terms: needsTerms(set),
+})
+export const isOnItsWay = ({ state }: VoiceSet) =>
+  state === 'coming' || state === 'queued' || state === 'retrying'
 
 /** The groups of the list, in order. Every voice is in one of them. */
 export const GROUPS = ['now', 'favourites', 'f', 'm', 'british', 'australian', 'system'] as const

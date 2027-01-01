@@ -6,6 +6,7 @@ user's real data directory or their real OS keyring.
 
 from __future__ import annotations
 
+import os
 import tempfile
 from collections.abc import Iterator
 from pathlib import Path
@@ -15,8 +16,12 @@ import pytest
 from fake_postiz import FakePostiz
 
 from trendknip import config, db, models, paths, system
+from trendknip.create.voices import fetching
 from trendknip.importers import refusals
 from trendknip.publish.sender import sender
+
+#: No test may get the voices for real, also not in a backend that it starts.
+os.environ[fetching.ENV_OFF] = "1"
 
 #: The smallest real models, kept between runs.
 MODEL_CACHE = Path(tempfile.gettempdir()) / "trendknip-test-models"

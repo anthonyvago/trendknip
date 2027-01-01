@@ -160,7 +160,7 @@ Exact versions are in `backend/uv.lock`, `frontend/package-lock.json`, and
 | ONNX Runtime | MIT | Runs the face models and finds speech. Its usage reports are switched off |
 | MediaPipe Face Landmarker models (Google) | Apache-2.0 | Face landmarks, downloaded by the app and converted to ONNX on the computer of the user. MediaPipe itself is not shipped |
 | Kitten TTS 2 Mini (KittenML) | Apache-2.0 | 16 voices, downloaded by the app |
-| Supertonic 3 (Supertone) | Model: BigScience Open RAIL-M, code: MIT | 20 voices, downloaded by the app together with the licence, whose rules the app shows first. `create/voices/engines.py` follows their example code |
+| Supertonic 3 (Supertone) | Model: BigScience Open RAIL-M, code: MIT | 20 voices, downloaded by the app together with the licence, whose rules the app shows before the first use. `create/voices/engines.py` follows their example code |
 | Pokka 1.1 and `pokka-tts` (bgub) | Apache-2.0; voices CC BY 4.0 or CC0 | 12 voices, downloaded by the app together with their attributions. The program reads them out, and tells the kind of an English word. Its Rust packages and the makers of the recordings are in `scripts/license_texts_python/pokka-tts.txt` |
 | graphemes_to_phonemes_en_us (PeterReid) | Apache-2.0 | The small model for English words that are in no dictionary, downloaded with Kitten |
 | misaki (hexgrad) | Apache-2.0 | The dictionary of English sounds, and the rules in `create/voices/english.py`, rewritten from Python to our own code without spaCy |
