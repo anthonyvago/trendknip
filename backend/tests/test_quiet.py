@@ -191,3 +191,17 @@ def test_a_silence_never_reaches_into_a_sound(tmp_path: Path) -> None:
         bang = at(noise(), -20) * ((end - early <= TIMES) & (end > TIMES))
         there = cut(speech(-15) + bang, tmp_path)[1]
         assert there * (end - start) <= end - early - start + 0.011
+
+
+def test_where_a_word_really_ends(tmp_path: Path) -> None:
+    """A speech model can count the silence after a sentence as a part of its last word."""
+    file = tmp_path / "sound.wav"
+    write_wav(file, speech(-15) + at(noise(0.5), -60))
+    (start, end), (after, _) = WORDS[0], WORDS[1]
+    too_late = [(start, after - 0.1), *WORDS[1:]]
+    silent = [(end + 0.1, after - 0.1), *WORDS[1:]]
+    with quiet.Recording(file) as recording:
+        assert quiet.spoken_ends(recording, WORDS, [0, 1]) == [end, WORDS[1][1]]
+        assert quiet.spoken_ends(recording, too_late, [0])[0] == pytest.approx(end, abs=0.12)
+        # Without any sound the word is somewhere else, so nothing is known.
+        assert quiet.spoken_ends(recording, silent, [0]) == [after - 0.1]

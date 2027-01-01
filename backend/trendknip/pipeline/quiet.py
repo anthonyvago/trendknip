@@ -59,6 +59,10 @@ REST_S = 1.0
 #: How far from the word it may begin or end: words fade, and people breathe in.
 NEAR_WORD_S = 0.4
 
+#: A word with at least this much silence at its end is over before that. Speech models let
+#: the last word of a sentence last far into the silence after it, sometimes a second.
+SILENT_END_S = 0.3
+
 #: No clip has a longer pause, and longer parts take too much memory.
 LONGEST_S = 120
 
@@ -161,6 +165,23 @@ def silence_limit(recording: Recording, words: Sequence[Span]) -> float | None:
     """The volume below which nobody speaks, also in the shortest rest between words."""
     speech = _speech(recording, words)
     return _loudness(speech) - BELOW_SPEECH if speech.size else None
+
+
+def spoken_ends(recording: Recording, words: Sequence[Span], asked: Sequence[int]) -> list[float]:
+    """Where these words really end. Mostly that is where the speech model says it."""
+    limit = silence_limit(recording, words)
+    ends = []
+    for start, end in (words[index] for index in asked):
+        ends.append(end)
+        if limit is None or not SILENT_END_S < end - start <= LONGEST_S:
+            continue
+        heard = np.flatnonzero(recording.volume((start, end)) > limit)
+        # In a word without any sound the time is wrong altogether, so it says nothing.
+        if heard.size:
+            silent_from = start + int(heard[-1]) * HOP_S + FRAME_S
+            if end - silent_from >= SILENT_END_S:
+                ends[-1] = silent_from
+    return ends
 
 
 def _speech(recording: Recording, words: Sequence[Span]) -> np.ndarray:

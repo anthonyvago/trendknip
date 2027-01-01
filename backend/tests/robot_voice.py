@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import shutil
 import subprocess
 from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+import spoken
 
 from trendknip.create.model import Language
 from trendknip.create.voices import registry
@@ -25,6 +27,9 @@ class Robot:
 
     def say(self, text: str, voice: Voice, target: Path, cancelled: Callable[[], bool]) -> None:
         self.said.append(text)
+        if not shutil.which("espeak-ng"):
+            spoken.say(text, target)
+            return
         name = {"en": "en-us", "nl": "nl"}[voice.language]
         subprocess.run(
             ["espeak-ng", "-v", name, "-s", "165", "-w", str(target), "--", text], check=True

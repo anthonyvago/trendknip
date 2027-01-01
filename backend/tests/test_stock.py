@@ -296,5 +296,5 @@ def test_clean_up(trendknip_home: Path) -> None:
 
     stock.clean_up()
 
-    left = sorted(str(f.relative_to(folder)) for f in folder.rglob("*") if f.is_file())
+    left = sorted(f.relative_to(folder).as_posix() for f in folder.rglob("*") if f.is_file())
     assert left == ["answers/new.json", "new.mp4"]

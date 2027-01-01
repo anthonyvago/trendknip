@@ -12,7 +12,7 @@ import json
 import logging
 import wave
 from collections.abc import Callable, Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from functools import lru_cache
 from pathlib import Path
 from threading import Lock
@@ -43,12 +43,12 @@ BEFORE_WORD_S = 0.12
 #: Raise one of these when other pauses or fillers would be found. A video is then measured
 #: again as long as its sound is there. Without it the saved ones stay in use: a finished
 #: clip was made with them, and nobody can measure them again.
-VERSION = 4
+VERSION = 5
 FILLERS_VERSION = 1
 #: Older rules, whose pauses stay. They found much less in a real room, but clips that the
 #: user already watched, approved, or exported must not become shorter by an update. Choosing
 #: again in the same video uses the new rules.
-SAME_PAUSES = (2, 3, VERSION)
+SAME_PAUSES = (2, 3, 4, VERSION)
 
 #: Speech models put the last word a little too late now and then.
 ENDS_EARLIER_S = 2.0
@@ -67,6 +67,13 @@ class Pause(Cut):
     #: example with a cough in between; they belong together.
     word: int
     long: bool
+
+
+def end_where_they_end(words: Sequence[Word], recording: quiet.Recording) -> list[Word]:
+    """The words, without the silence that the speech model counted as theirs."""
+    spans = [(word.start, word.end) for word in words]
+    ends = quiet.spoken_ends(recording, spans, range(len(words)))
+    return [replace(word, end=end) for word, end in zip(words, ends, strict=True)]
 
 
 def find(words: list[Word], listen: Listen) -> list[Pause]:
@@ -197,8 +204,9 @@ def _measure(transcript: Transcript, sound: Path, audio: Path, saved: _Saved | N
         if saved and saved.pauses_count:
             pauses = saved.pauses
         else:
+            spoken = end_where_they_end(words, recording)
             pauses = tuple(
-                find(words, lambda gaps: quiet.find(recording, spans, gaps, shortest_s=SHORT_S))
+                find(spoken, lambda gaps: quiet.find(recording, spans, gaps, shortest_s=SHORT_S))
             )
         runs = fillers.candidates(words, transcript.language)
         return Found(pauses, tuple(fillers.find(words, runs, recording)))
