@@ -33,8 +33,12 @@ READY_GOAL_S = 10  # SPECIFICATION.md, 13.4
 QUIT_TIMEOUT_S = 30
 UNINSTALL_TIMEOUT_S = 120
 DATABASE = "trendknip.db"
-#: Needs no AI, because the app has stories of its own for it.
-VIDEO_PROMPT = "I want a Roblox video, come up with a story yourself, about 20 seconds"
+#: These need no AI, because the app has stories and ads of its own.
+VIDEO_PROMPTS = (
+    "I want a Roblox video, come up with a story yourself, about 20 seconds",
+    'Create an ad of about 20 seconds for my bakery called "Sweet Corner", '
+    "which bakes fresh bread every morning",
+)
 VIDEO_TIMEOUT_S = 900
 #: Named in THIRD_PARTY_NOTICES.md.
 LICENSE_FILES = (
@@ -358,20 +362,25 @@ class Smoke:
 
             voices = ask("GET", "/create/choices")["voices"]
             print(f"    Voices: {[voice['name'] for voice in voices]}")
-            creation = ask("POST", "/create", {"prompt": VIDEO_PROMPT})
 
-            def finished() -> bool:
-                nonlocal creation
-                creation = ask("GET", f"/create/{creation['id']}")
-                return creation["status"] != "working"
+            def make(prompt: str) -> None:
+                creation = ask("POST", "/create", {"prompt": prompt})
 
-            check(wait_until(finished, VIDEO_TIMEOUT_S), f"The video is not done: {creation}")
-            (video,) = creation["videos"]
-            check(video["status"] == "done", f"The video failed: {video['error_code']}")
-            (clip,) = ask("GET", f"/jobs/{creation['job_id']}/clips")
-            seconds = clip["end_s"] - clip["start_s"]
-            print(f"    {video['story']['title']!r}, {seconds:.1f} seconds")
-            check(15 <= seconds <= 26, "That is not about 20 seconds.")
+                def finished() -> bool:
+                    nonlocal creation
+                    creation = ask("GET", f"/create/{creation['id']}")
+                    return creation["status"] != "working"
+
+                check(wait_until(finished, VIDEO_TIMEOUT_S), f"The video is not done: {creation}")
+                (video,) = creation["videos"]
+                check(video["status"] == "done", f"The video failed: {video['error_code']}")
+                (clip,) = ask("GET", f"/jobs/{creation['job_id']}/clips")
+                seconds = clip["end_s"] - clip["start_s"]
+                print(f"    {video['story']['title']!r}, {seconds:.1f} seconds")
+                check(15 <= seconds <= 26, "That is not about 20 seconds.")
+
+            for prompt in VIDEO_PROMPTS:
+                make(prompt)
         finally:
             backend.kill()
             backend.wait()
