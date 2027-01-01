@@ -42,6 +42,7 @@ AI_PROVIDERS: tuple[str, ...] = (*KEYED_PROVIDERS, "ollama")
 SECRET_NAMES: tuple[str, ...] = (
     *KEYED_PROVIDERS,
     *("youtube_api_key", "postiz_api_key", "pexels_api_key", "pixabay_api_key"),
+    "elevenlabs_api_key",
 )
 
 
@@ -55,6 +56,7 @@ DEFAULT_ADDRESSES: dict[str, str] = {
     "postiz_api_key": "https://api.postiz.com/public/v1",
     "pexels_api_key": "https://api.pexels.com",
     "pixabay_api_key": "https://pixabay.com",
+    "elevenlabs_api_key": "https://api.elevenlabs.io",
 }
 
 
@@ -186,6 +188,9 @@ class CreateSettings(BaseModel):
     #: Ids of voices per language. None is the first one there is.
     voices: CreateVoices = Field(default_factory=CreateVoices)
     speed: float = Field(default=1.0, ge=0.8, le=1.3)
+    #: How many voices to choose from, and those that go first.
+    voice_count: int = Field(default=10, ge=1, le=100)
+    favourite_voices: list[str] = Field(default_factory=list, max_length=100)
     #: The user reads the stories out.
     own_voice: bool = False
     #: Sources of pictures, the most wanted first.

@@ -358,6 +358,16 @@ def put_clip(clip: Clip) -> Clip:
     return clip
 
 
+def trim_made_clip(clip_id: str, first: int, last: int, start_s: float, end_s: float) -> None:
+    """Keep the trim of the user after another voice read the same words."""
+    with connection() as conn:
+        conn.execute(
+            "UPDATE clips SET start_word = ?, end_word = ?, start_s = ?, end_s = ?,"
+            " user_trimmed = 1 WHERE id = ?",
+            (first, last, start_s, end_s, clip_id),
+        )
+
+
 def describe_clip(clip_id: str, *, title: str, description: str, hashtags: list[str]) -> None:
     """The texts for viewers, of a clip that the app wrote itself."""
     with connection() as conn:

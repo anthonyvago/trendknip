@@ -750,4 +750,5 @@ def test_the_official_addresses() -> None:
         "postiz_api_key": "https://api.postiz.com/public/v1",
         "pexels_api_key": "https://api.pexels.com",
         "pixabay_api_key": "https://pixabay.com",
+        "elevenlabs_api_key": "https://api.elevenlabs.io",
     }

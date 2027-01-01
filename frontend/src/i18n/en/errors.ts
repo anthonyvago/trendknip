@@ -262,7 +262,7 @@ const errors: Record<keyof typeof nl, string> = {
   'error.story_missing':
     'There is no story yet. Wait for it, or write it yourself.',
   'error.cost_not_accepted':
-    'This picture costs money and you have not agreed to that yet. Try again, and the app asks you first.',
+    'This costs money and you have not agreed to that yet. Try again, and the app asks you first.',
   'error.too_many_videos':
     'At most ten videos fit together. Start a new prompt for more.',
   'error.stock_no_key':
@@ -271,6 +271,22 @@ const errors: Record<keyof typeof nl, string> = {
     'Pexels or Pixabay does not accept the key. Check it under Settings, Videos from a prompt.',
   'error.stock_limit':
     'Pexels or Pixabay gives no more videos for now. Try again in an hour, or choose another source.',
+  'error.voice_no_key':
+    'This voice needs your own key. Add it under Settings, Videos from a prompt.',
+  'error.voice_key_invalid':
+    'The service of this voice does not accept the key, or the key may not read out text. Check it in Settings.',
+  'error.voice_limit':
+    'Your credit or limit at the service of this voice is used up. Choose another voice, or try again later.',
+  'error.voice_not_in_plan':
+    'Your plan at the service of this voice does not include it. Choose another voice, or a larger plan at that service.',
+  'error.voice_refused':
+    'The service would not read out this text. Change the sentence, or choose another voice.',
+  'error.voice_offline':
+    'The service of this voice cannot be reached. Check your internet connection and try again.',
+  'error.costs_money':
+    'This voice costs money. Agree to the costs first.',
+  'error.video_busy':
+    'This video is being made. Wait until it is done.',
   'error.picture_failed':
     'The pictures did not work. Try again, or choose another source.',
   'error.picture_missing':

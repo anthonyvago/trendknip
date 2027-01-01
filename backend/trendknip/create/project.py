@@ -12,6 +12,7 @@ import logging
 import threading
 import wave
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 
 from .. import files, paths
@@ -154,12 +155,66 @@ def _publish(
         )
         if not is_new:
             store.update_source(source, store.FILE_COLUMNS)
-        known = store.get_clip(clip.id) is not None
+        earlier = store.get_clip(clip.id)
+        known = earlier is not None
+        edit = store.get_clip_edit(clip.id)
         store.put_clip(clip)
+        if earlier and edit and _says_the_same(transcript, earlier, clip):
+            _keep_edits(transcript, earlier, edit, clip)
+        if earlier and edit:
+            _keep_comments(earlier, clip)
         if not known:
             store.upsert_clip_edit(_first_look(creation, clip.id))
     _remove_older(source, file)
     return clip.id
+
+
+def _says_the_same(transcript: Transcript, earlier: Clip, clip: Clip) -> bool:
+    """Another voice reads the same words."""
+    if earlier.found_start_word is None or earlier.found_end_word is None:
+        return False
+    before = transcript.words[earlier.found_start_word : earlier.found_end_word + 1]
+    now = transcript.words[clip.start_word : clip.end_word + 1]
+    return [word.text for word in before] == [word.text for word in now]
+
+
+def _keep_edits(transcript: Transcript, earlier: Clip, edit: ClipEdit, clip: Clip) -> None:
+    """What the user changed points at words, and the same words now have other numbers."""
+    moved = clip.start_word - (earlier.found_start_word or 0)
+    edit.word_edits = {index + moved: text for index, text in edit.word_edits.items()}
+    edit.kept_pauses = [index + moved for index in edit.kept_pauses]
+    edit.kept_fillers = [index + moved for index in edit.kept_fillers]
+    store.upsert_clip_edit(edit)
+    if earlier.user_trimmed:
+        first, last = earlier.start_word + moved, earlier.end_word + moved
+        words = transcript.words
+        store.trim_made_clip(
+            clip.id,
+            first,
+            last,
+            max(clip.start_s, words[first].start - 0.1)
+            if first > clip.start_word
+            else clip.start_s,
+            min(clip.end_s, words[last].end + 0.3) if last < clip.end_word else clip.end_s,
+        )
+
+
+def _keep_comments(earlier: Clip, clip: Clip) -> None:
+    """Comments of the user stand at a time of the project: the same part of the new one."""
+    edit = store.get_clip_edit(clip.id)
+    if not edit or earlier.found_start_s is None or earlier.found_end_s is None:
+        return
+    before = max(0.1, earlier.found_end_s - earlier.found_start_s)
+    share = (clip.end_s - clip.start_s) / before
+    parts = [
+        replace(part, at_s=round(clip.start_s + (part.at_s - earlier.found_start_s) * share, 3))
+        if part.place == "over"
+        else part
+        for part in edit.voice.parts
+    ]
+    if parts != edit.voice.parts:
+        edit.voice = replace(edit.voice, parts=parts)
+        store.upsert_clip_edit(edit)
 
 
 def _first_look(creation: Creation, clip_id: str) -> ClipEdit:

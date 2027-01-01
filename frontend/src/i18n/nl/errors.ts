@@ -272,7 +272,7 @@ const errors = {
   'error.story_missing':
     'Er is nog geen verhaal. Wacht erop, of schrijf het zelf.',
   'error.cost_not_accepted':
-    'Dit beeld kost geld en daar ging je nog niet mee akkoord. Probeer het opnieuw, dan vraagt de app het eerst.',
+    'Dit kost geld en daar ging je nog niet mee akkoord. Probeer het opnieuw, dan vraagt de app het eerst.',
   'error.too_many_videos':
     'Er passen hooguit tien video’s bij elkaar. Begin een nieuwe opdracht voor meer.',
   'error.stock_no_key':
@@ -281,6 +281,22 @@ const errors = {
     'Pexels of Pixabay accepteert de sleutel niet. Controleer hem bij Instellingen, Video’s uit een opdracht.',
   'error.stock_limit':
     'Pexels of Pixabay geeft nu geen video’s meer. Probeer het over een uur opnieuw, of kies een andere bron.',
+  'error.voice_no_key':
+    'Voor deze stem heb je een eigen sleutel nodig. Vul hem in bij Instellingen, Video’s uit een opdracht.',
+  'error.voice_key_invalid':
+    'De dienst van deze stem accepteert de sleutel niet, of de sleutel mag geen tekst voorlezen. Controleer hem bij Instellingen.',
+  'error.voice_limit':
+    'Je tegoed of limiet bij de dienst van deze stem is op. Kies een andere stem, of probeer het later opnieuw.',
+  'error.voice_not_in_plan':
+    'Deze stem zit niet in je abonnement bij die dienst. Kies een andere stem, of daar een groter abonnement.',
+  'error.voice_refused':
+    'De dienst wilde deze tekst niet voorlezen. Verander de zin, of kies een andere stem.',
+  'error.voice_offline':
+    'De dienst van deze stem is niet bereikbaar. Controleer je internetverbinding en probeer het opnieuw.',
+  'error.costs_money':
+    'Deze stem kost geld. Ga eerst akkoord met de kosten.',
+  'error.video_busy':
+    'Deze video wordt gemaakt. Wacht tot hij klaar is.',
   'error.picture_failed':
     'Het beeld is niet gelukt. Probeer het opnieuw, of kies een andere bron.',
   'error.picture_missing':

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
@@ -45,7 +45,9 @@ class Plan(Part):
 class ComputerVoice(Part):
     kind: Literal["computer"] = "computer"
     #: Empty for the first voice of the language.
-    id: str = Field(default="", max_length=100)
+    id: str = Field(default="", max_length=200)
+    #: Only for showing.
+    name: str = Field(default="", max_length=80)
     speed: float = Field(default=1.0, ge=0.8, le=1.3)
 
 
@@ -53,8 +55,11 @@ class OwnVoice(Part):
     kind: Literal["own"]
 
 
+AnyVoice = Annotated[ComputerVoice | OwnVoice, Field(discriminator="kind")]
+
+
 class Options(Part):
-    voice: ComputerVoice | OwnVoice = Field(default_factory=ComputerVoice, discriminator="kind")
+    voice: AnyVoice = Field(default_factory=ComputerVoice)
     #: Sources that may be used, the most wanted first.
     pictures: list[str] = Field(default=[DRAWN], max_length=10)
     sound: Literal["none", "soft"] = "none"
@@ -122,6 +127,7 @@ class Story(Part):
 class CostItem(Part):
     source: str
     count: int
+    unit: Literal["pictures", "characters"] = "pictures"
     amount: float
 
 
@@ -148,6 +154,9 @@ class Video(BaseModel):
     clip_id: str | None = None
     #: What the next story has to do differently, in the words of the user.
     wish: str = ""
+    #: None is that of the creation. ``voice_before`` is what an undo goes back to.
+    voice: AnyVoice | None = None
+    voice_before: AnyVoice | None = None
 
 
 class Creation(BaseModel):
@@ -157,7 +166,7 @@ class Creation(BaseModel):
     options: Options = Field(default_factory=Options)
     status: CreationStatus = "working"
     cost: Cost | None = None
-    #: Per source, how many paid pictures the user agreed to and are not fetched yet.
+    #: Per source, how many paid pictures or characters the user agreed to and are not used yet.
     allowed: dict[str, int] = {}
     job_id: str | None = None
     created_at: str = Field(default_factory=utcnow)

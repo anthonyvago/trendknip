@@ -43,6 +43,7 @@ from .migrations import (
     results,
     rights,
     space,
+    speak,
     traits,
     voice,
 )
@@ -77,6 +78,7 @@ MIGRATIONS: list[str] = [
     creations.SQL,
     footage.SQL,
     looks.SQL,
+    speak.SQL,
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
