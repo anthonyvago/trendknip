@@ -197,7 +197,7 @@ How captions are drawn, in the preview and in the export (`H` is the frame heigh
 | `GET /models` → `Model[]`, `POST /models/{id}/download` → `202 Model`, `DELETE /models/{id}` | `Model = {id, kind: 'speech' \| 'face' \| 'voice', size_bytes, installed, recommended, download: {progress, error_code} \| null, chip: {outcome: 'chip' \| 'slower' \| 'different' \| 'failed', gain: number \| null} \| null}`. `chip` says how the trial of a Mac's graphics chip ended. For speech models `id` is the value of `whisper.model`. Poll while `download` is set without an `error_code`. `DELETE` also stops a download. `409 busy` when a running job uses the model |
 | `GET /health` → `{status, version, busy, work}` | `work`: what is running, any of `import`, `create`, `analysis`, `export`, `voice`, `post`, `model_download`, `ytdlp_update`. `busy`: whether that is anything. An app update waits for it, and closing the app asks first (SPECIFICATION.md, 5.5). A job that only waits until `paused_until` does not count. New kinds of work are added in `backend/trendknip/activity.py` |
 | `GET /system` | What this computer can do: versions, graphics card, hardware encoding |
-| `GET /storage` → `{root, free_bytes, media_bytes, work_bytes, exports_bytes, models_bytes}` | |
+| `GET /storage` → `{root, free_bytes, media_bytes, work_bytes, exports_bytes, models_bytes}` | `work_bytes`: also what videos from a prompt are made of, with the voices that read ahead |
 
 Every `507 disk_full` has `needed_bytes`, including the 500 MB that stay free, and `free_bytes`. A model download that stopped for that reason has them too.
 
@@ -483,7 +483,7 @@ interface Plan { subject: string            // the prompt without what is said b
   said: ('count' | 'seconds' | 'language')[] }   // which of these the prompt named; the rest is a default
 
 interface CreationOptions {
-  voice: { kind: 'computer'; id: string; speed: number }   // id: of CreateChoices.voices. speed: 0.8..1.3
+  voice: { kind: 'computer'; id: string; speed: number }   // id: see Voices, empty: the one that fits the prompt. speed: 0.8..1.3
        | { kind: 'own' }                   // the user records or chooses a file per video
   pictures: string[]                       // sources that may be used, the most wanted first. see `Plan.style` for which of them count
   sound: 'none' | 'soft'                   // soft: quiet sound under the voice, made by the app
@@ -498,7 +498,7 @@ interface Creation { id: string; prompt: string; plan: Plan; options: CreationOp
 
 interface CreationVideo { id: string; position: number            // from 1
   status: 'waiting' | 'working' | 'needs_voice' | 'done' | 'failed' | 'cancelled'
-  step: '' | 'story' | 'voice' | 'pictures' | 'video'
+  step: '' | 'download' | 'story' | 'voice' | 'pictures' | 'video'
   step_done: number; step_of: number       // for the words: scene 3 of 8. step_of 0: not known
   waits: boolean                           // for its turn, because other work is busy
   error_code: string | null
@@ -529,16 +529,14 @@ interface Picture { source: string; ref: string   // ref: what the source itself
 
 interface CreateChoices {
   writer: { provider: string; model: string; server: string | null; ready: boolean; error_code: string | null; notice: boolean }
-  voices: { id: string; name: string; language: 'en' | 'nl'; gender: 'f' | 'm' | ''; sample_url: string | null }[]
-  voice_model: Model | null                // to download first, see GET /models. null: nothing is needed
   pictures: { id: string; ready: boolean; error_code: string | null; needs_key: boolean; online: boolean }[] }
 ```
 
 | Route | Purpose |
 |---|---|
 | `GET /create/choices` → `CreateChoices` | What can be used on this computer |
-| `POST /create/understand` `{prompt}` → `Plan & { stories: number; longest_s: number \| null; missing: ('name' \| 'what' \| 'when')[]; voice_tone: string }` | By rules, without an AI and at once. `stories`: how many different ones the app can tell without an AI. `longest_s`: how long those can last at most, about; null when an AI writes them. `voice_tone`: for the list of voices. `missing`: what an ad or invitation still needs; `POST /create` then gives `422 ad_needs_name`, `ad_needs_what`, or `ad_needs_when`. For showing it while the user types |
-| `POST /create` `{prompt, plan?, options?, stories?: string[], confirm_download?}` → `201 Creation` | Starts. `plan` can hold a part: what is left out is read from the prompt. `options` left out: `settings.create`. `confirm_download`: the voice model may be downloaded, see `voice_model`; otherwise `409 voice_model_missing`. `stories`: texts of the user, one per video, used as they are; then no AI is needed and `count` follows. `422 prompt_empty`, `422 prompt_unsuitable`, `409 ai_notice_required` `{provider, server}`, `409 ai_model_missing`, `409 writer_missing` (no AI is chosen, and there are no `stories`), `409 pictures_missing` (`plan.style` is `realistic` and no source of real pictures is ready; nothing was made), `507 disk_full` |
+| `POST /create/understand` `{prompt}` → `Plan & { stories: number; longest_s: number \| null; missing: ('name' \| 'what' \| 'when')[]; voice: { id; name; varied: boolean } }` | By rules, without an AI and at once. `stories`: how many different ones the app can tell without an AI. `longest_s`: how long those can last at most, about; null when an AI writes them. `voice`: the recommended one. `varied`: the other videos of the prompt get other ones. `missing`: what an ad or invitation still needs; `POST /create` then gives `422 ad_needs_name`, `ad_needs_what`, or `ad_needs_when`. For showing it while the user types |
+| `POST /create` `{prompt, plan?, options?, stories?: string[], confirm_download?}` → `201 Creation` | Starts. `plan` can hold a part: what is left out is read from the prompt. `options` left out: `settings.create`. `confirm_download`: the set of the voice may be downloaded, and the user saw its rules; otherwise `409 voice_download_required`, see Voices. `stories`: texts of the user, one per video, used as they are; then no AI is needed and `count` follows. `422 prompt_empty`, `422 prompt_unsuitable`, `409 ai_notice_required` `{provider, server}`, `409 ai_model_missing`, `409 writer_missing` (no AI is chosen, and there are no `stories`), `409 pictures_missing` (`plan.style` is `realistic` and no source of real pictures is ready; nothing was made), `507 disk_full` |
 | `GET /create` → `Creation[]`, `GET /create/{id}` | The newest 20, newest first. Poll once a second while the status is `working` |
 | `POST /create/{id}/cancel`, `POST /create/{id}/resume` | What is finished stays |
 | `POST /create/{id}/videos/{video}/cancel` → `Creation` | Stops one video, the others go on. `.../make` starts it again |
@@ -560,23 +558,28 @@ Error codes of a video: `story_too_alike`, `story_unusable`, `story_unsuitable` 
 
 | Route | Purpose |
 |---|---|
-| `GET /create/voices?language=&limit=&tone=&gender=&age=&search=` | `{ voices: Voice[]; total: number; sources: { id: 'system'; ready; error_code; count }[] }`. `limit` 1 to 100. The favourites first, then a varied choice that fits `tone`, those of the system last. |
-| `POST /create/{id}/videos/{video}/speak` `{voice: {id, speed}, all?}` → `Creation` | The same story in another voice; `all`: every video that has a story. |
+| `GET /create/voices?language=` | `{ voices: Voice[]; sets: VoiceSet[] }`. Every voice for that language, also of a set that is not there. Those of the system last |
+| `POST /create/voice-sets` `{ids: string[]}` → `202 VoiceSet[]` | The user wants these sets and agrees to their rules. Starts what is not there; `GET /models` shows how far it is. `DELETE /models/{id}` also forgets the yes |
+| `POST /create/{id}/videos/{video}/speak` `{voice: {id, speed}, all?, confirm_download?}` → `Creation` | The same story, word for word, in another voice; `all`: every video that has a story. No AI and no source of pictures is asked |
 | `POST /create/{id}/videos/{video}/speak/undo` → `Creation` | Back to the voice before, which was kept |
-| `POST /create/{id}/videos/{video}/sample` `{voice_id}` → sound | The first sentence of this story. |
+| `GET /create/{id}/videos/{video}/readings` → `{ ready: string[] }` | Voices that have read the whole story as it is now. The app lets them do that in the background |
+| `POST /create/{id}/videos/{video}/sample` `{voice_id}` → sound | The whole story for a voice that is ready. Otherwise the first sentence, and the rest is then read before anything else. `409 voice_model_missing` |
 | `GET /create?job_id=` | The creation that made a project, or an empty list |
 
 ```ts
-interface Voice { id: string; source: 'system'; name: string; description: string
-  language: 'en' | 'nl'; gender: 'f' | 'm' | ''; age: '' | 'young' | 'middle' | 'old'; accent: string; styles: string[]
-  sample_url: string }                                 // made when it is played, and kept
-// A video has: voice: { id; name; source } | null (null: a recording of the user) and can_undo_voice: boolean
+interface Voice { id: string; source: 'kitten' | 'supertonic' | 'pokka' | 'system'; name: string
+  language: 'en' | 'nl'; gender: 'f' | 'm' | ''; accent: string; styles: string[]
+  sample_url: string }                                 // comes with the app, except for the system
+interface VoiceSet { id: string; model_id: string; size_bytes: number; installed: boolean
+  needs_terms: boolean }                               // its licence has rules for users
+// A video has: voice: { id; name; source } | null (null: a recording of the user),
+// recommended_voice: string, and can_undo_voice: boolean
 // The source can also be one that is gone, in a video of an older version
 ```
 
-Codes: `voice_missing`, `voice_none`, `voice_failed`, `video_busy`.
+Codes: `voice_missing`, `voice_model_missing`, `voice_failed`, `video_busy`, and `409 voice_download_required` `{sets: string[]}` from everything that needs a voice whose set is not there: show the size and the rules, call `POST /create/voice-sets`, and ask again. `POST /models/{id}/download` gives it too for a set without that yes.
 
-`settings.create` = `{ voices: { en: string | null; nl: string | null }, speed: number, voice_count: number, favourite_voices: string[], own_voice: boolean, pictures: string[], sound: 'none' | 'soft' }`: what a new creation uses when the user chooses nothing else. A voice that is null is the first one of that language.
+`settings.create` = `{ voices: { en: string | null; nl: string | null }, speed: number, favourite_voices: string[], voice_sets: string[], own_voice: boolean, pictures: string[], sound: 'none' | 'soft' }`: what a new creation uses when the user chooses nothing else. A voice that is null is the recommended one. `voice_sets`: those that the user said yes to.
 
 The length: `seconds` is that of the finished video. It is measured on the voice. More than 15% off is put right by speaking a little faster or slower, and otherwise by writing the story again.
 

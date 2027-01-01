@@ -87,7 +87,7 @@ TrendKnip only uses what is free. Nothing in the app can lead to a bill, and no 
 - Mobile apps, a web version and working together with several users
 - Synchronising between computers. "Synchronising" here means that the feed updates itself.
 - Fully automatic publishing without approval
-- A full timeline editor, AI voices and generated video
+- A full timeline editor, copies of someone's voice, and generated video
 - Circumventing DRM, paywalls or access restrictions. This will not come later either.
 
 ---
@@ -781,13 +781,21 @@ Tips, facts, and history can be wrong when an AI writes them. The app then says 
 
 **Ads, invitations, and announcements.** When the prompt asks for one, the app reads the facts out of it by rules: the name, what it does, for whom, the offer, the place, the time, a website or telephone number, and proof such as "since 1998". What is missing it asks for in one line; without a name, or without what it does, it makes nothing. The app writes the text itself, in Dutch and English, in one of eight shapes: a problem that people recognise, what that costs them, the turn with the name, what they get, the offer, and what to do now with the name once more. The problems are about the viewer, for sixteen trades (`create/ads.py`). Nothing about the company is made up: no prices, numbers, customers, or results. The name is said at least twice. In a drawn ad it stands on a title card at the start and on signs, and in a realistic one as clean text over the picture where it is said first, and at the end with where to go. An ad is about 25 seconds unless the prompt says otherwise. A larger or cloud model writes its own; the same rules then check the name, every fact, the call to act, empty phrases, and claims that the user did not make, and after three times the app's own text is used. Pictures show no logo and no look of a known app.
 
-**The voice.** Made on this computer, or by the user (8.7). No text goes to a company for it. A voice is a replaceable part (`create/voices/`): allowed for commercial use, offered for this by its maker, Dutch or English. The app now uses the voices of the operating system. They sound like a machine, and the app says plainly what they are, and that the user can record their own. A voice that the app downloads has a place in the code and is not chosen yet; an engine with such voices goes before those of the system. No cloning, and no voices of famous people. See `docs/DECISIONS.md`.
+**The voice.** Made on this computer, or by the user (8.7). No text goes to a company for it. A voice is a replaceable part (`create/voices/`): allowed for commercial use, offered for this by its maker, Dutch or English. No cloning, and no voices of famous people. There are 32 natural voices for English and 16 for Dutch, in three sets that the app downloads: Kitten (98 MB), Supertonic (401 MB), and Pokka (492 MB). The voices of Windows and macOS sound like a machine and come last. Why these three, and what their licences ask, is in `docs/DECISIONS.md`.
 
-*Choosing.* The favourites go first, then voices that fit the tone and differ in gender, age, accent, and style, and those of the system last. Each has a sample, which is made once and kept. With more than ten voices the user can also search and filter, and set how many to choose from: 10, and at most 100. With ten or fewer all of them are shown, without any of that.
+*Downloading.* As the speech models: a fixed version, checked, can go on where it stopped, and can be deleted in the settings. The first video only needs the smallest set. Its size is next to **Make video**, and that click is the yes. Another set comes when the user chooses a voice of it, or all of them in one click. Nothing is downloaded without such a yes. The rules of Supertonic are shown before its download, because its licence passes them on to users, and a video with such a voice says in its description that a computer made the voice.
+
+*Choosing.* The user does not have to. The app takes the voice that fits the tone of the prompt, by rule: friendly and clear for an ad, low and calm for something scary. When the videos of a prompt are different stories, they get different voices. One line in the plan says which voice it is and can change it. Once the video is there, the card and the editor show all voices of that language: the one in use and the recommended one first and marked, then favourites, women, men, other accents, and those of the system. What the user chooses becomes a favourite; the recommendation stays visible.
+
+*Listening.* A voice whose set is there reads the story of the user. Of another set a short sample is heard that comes with the app.
+
+*Reading ahead.* When a video is finished, the other voices read the same story in the background, sentence by sentence: the recommended set first, then the other sets that are there. Nothing is downloaded for that. It waits while the app does anything else or the computer runs on its battery, ends when the app closes, and goes on later. A voice that the user plays goes first. This sound is kept next to the video, without loss and compressed, 400 MB for all videos together. Above that the oldest videos lose it, except the voice they have. It goes with the video, counts in the used space, and stays away when less than 3 GB of the disk is free.
+
+*Numbers, addresses, and names.* The app writes out what a voice cannot read, such as "030-1234567", "www.loods12.nl", "7 am", and "20%". The captions keep what was written. The times of the words come from the voice where it gives them, and otherwise from the speech recognition.
 
 *What was said is kept* by voice and sentence, so a sentence that did not change is not made again. When a voice fails, the app says so and does not take another one halfway.
 
-*Another voice afterwards.* For one video, or for all of a prompt. Speech, times, captions, and the file are made again. The story stays, also when the length changes a little, and so do the title, style, logo, corrected words, comments, and trim. The pictures stay as well; only a drawing that is more than a fifth too short is drawn again. Undo goes back to the voice before, which was kept.
+*Another voice afterwards.* For one video, or for all of a prompt. Every voice reads exactly the same text. The story is not written, checked, or changed, no AI is asked, and no other picture is looked for or drawn. Only the speech, the captions, and the lengths of the pictures change: a piece of the video is cut shorter, or goes on with the same clip or its last picture. So a voice that is ready takes seconds. The title, style, logo, corrected words, comments, and trim stay too. Undo goes back to the voice before, which was kept. After a changed sentence only that sentence is read again, for the voice in use first.
 
 **Realistic or drawn.** The prompt decides, by the same kind of rules. A game, a cartoon, or an animation is drawn. An ad, an explanation, tips, and facts are about real things, so they are realistic: real people and real things. A made-up story that says nothing about it goes by the settings. The screen shows the style, and one click changes it for this video; that choice wins over everything else. A realistic video never becomes a drawn one in silence. Without a source of real pictures the app stops before it makes anything, and offers in the same place: a free key of Pexels or Pixabay, the user's own footage, or to draw it anyway. When nothing is found for a scene, the app searches in other words, then takes something from the search of a scene close by, and then shows the words on a plain card in the colours of the video.
 
@@ -1280,7 +1288,7 @@ CREATE TABLE creation_videos (
   creation_id TEXT NOT NULL REFERENCES creations(id) ON DELETE CASCADE,
   position INTEGER NOT NULL,
   status TEXT NOT NULL CHECK (status IN ('waiting','working','needs_voice','done','failed','cancelled')),
-  step TEXT NOT NULL DEFAULT '',      -- '', 'story', 'voice', 'pictures' or 'video'
+  step TEXT NOT NULL DEFAULT '',      -- '', 'download', 'story', 'voice', 'pictures' or 'video'
   step_done INTEGER NOT NULL DEFAULT 0, step_of INTEGER NOT NULL DEFAULT 0,
   error_code TEXT,
   outdated INTEGER NOT NULL DEFAULT 0,  -- changed since it was made
@@ -1436,6 +1444,7 @@ The working agreements for the session are in [CLAUDE.md](CLAUDE.md). A cloud se
 |---|---|---|---|
 | **B1** | A trending video gets into the app through import with yt-dlp, after a rights choice per video. Choosing your own file always remains possible. | 30 December 2026 | The easiest to use. Known and accepted: this conflicts with the terms from 3.1, also with Creative Commons, and can cost API access `[inference]`. Reconsider this before a public release. |
 | **B2** | The repo is public. Until then it was private. | 31 December 2026 | Building installers is free, and apps can fetch updates from the releases of this repo. It cannot really be undone: others may have a copy. |
+| **B8** | 48 natural voices that run on the computer, offered when the video is finished. All of them read the same story, and the app sets the one that fits. | 1 January 2027 | The owner heard them and wants all of them. Cost: a download of 98 MB for the first video, 990 MB for everything. |
 | **B7** | Google is out as well, for text and for voices. | 1 January 2027 | The owner does not like the voices. It also settles the question whether the terms of Google allow its free tier in an app for users in Europe, see `docs/DECISIONS.md`. Given up: an AI for who has no Ollama. YouTube's own free key for Discover is another service, and stays. |
 | **B6** | Only what is free. Services that cost money are not in the app, and no screen speaks of prices or plans. | 1 January 2027 | The owner wants to pay nothing. Given up: Claude, OpenAI, and services like it, voices of ElevenLabs, voices from a description, and pictures and video made by an AI. |
 | **B4** | Postiz only on an own server. | 1 January 2027 | Follows from B6: the service of Postiz is a subscription. The user needs their own apps at TikTok and Google then. Posting by hand always works. |

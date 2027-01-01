@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import time
 from collections.abc import Iterator
@@ -9,15 +10,16 @@ from pathlib import Path
 
 import pytest
 
-from trendknip import db, models, paths
+from trendknip import config, db, models, paths
 from trendknip.api.create_voices import shipped_sample
 from trendknip.create import readings, speech, understand
-from trendknip.create.model import Creation, Options, Scene, Story, Video
+from trendknip.create.model import ComputerVoice, Creation, Options, Scene, Story, Video
 from trendknip.create.voices import local, registry
 from trendknip.create.voices.base import VoiceError
 from trendknip.create.voices.recommend import recommended, tone_for
 from trendknip.create.voices.spoken import spoken
 from trendknip.db import creation_store
+from trendknip.db.migrations import local_voices
 from trendknip.pipeline import ffmpeg
 
 #: A folder with the sets in it, as the app keeps them. Without it the real ones are skipped.
@@ -283,3 +285,26 @@ def test_the_real_sets(one: local.LocalVoices, trendknip_home: Path, tmp_path: P
                 assert starts == sorted(starts)
     finally:
         one.stop()
+
+
+def test_settings_of_an_earlier_version(trendknip_home: Path) -> None:
+    """The number of voices to choose from is gone: all of them are shown."""
+    trendknip_home.mkdir(parents=True, exist_ok=True)
+    create = {"voice_count": 25, "favourite_voices": ["system:x"], "speed": 1.1}
+    paths.config_path().write_text(json.dumps({"create": create}))
+    loaded = config.load().create
+    assert (loaded.favourite_voices, loaded.speed, loaded.voices.en) == (["system:x"], 1.1, None)
+    assert not list(paths.config_path().parent.glob("*.bad"))
+
+
+def test_a_finished_video_of_an_earlier_version_keeps_its_voice(trendknip_home: Path) -> None:
+    """Without a chosen voice it had the first one of the computer, not the recommended one."""
+    paths.ensure_layout()
+    db.init()
+    creation = Creation(prompt="x", plan=understand.understand("a story about a boat"))
+    creation_store.add(creation)
+    with db.connection() as conn:
+        conn.executescript(local_voices.SQL)
+    voice = creation_store.get(creation.id).options.voice  # type: ignore[union-attr]
+    assert isinstance(voice, ComputerVoice)
+    assert voice.id == registry.FIRST_OF_SYSTEM

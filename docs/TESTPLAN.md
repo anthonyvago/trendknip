@@ -168,12 +168,16 @@ You need an AI for the stories, such as Ollama.
 
 | No. | Steps | Expected | Automatic | Mac | Win |
 |---|---|---|---|---|---|
-| V1 | Under **Settings**, **Videos from a prompt**, look at the list of voices and listen to one in English and one in Dutch. | You hear them. Write down which voices there are and how natural they sound. | `test_create_voices.py` asks the voice of the system for one sentence, only on Mac and Windows | | |
+| V1 | Under **Settings**, **Videos from a prompt**, look at the list of voices and listen to one in English and one in Dutch. | You hear all of them, also before anything is downloaded. Those of Windows or macOS are at the bottom. | `test_local_voices.py`, `VoicePicker.test.tsx` | | |
 | V2 | On a Mac, download a voice with "Premium" or "Enhanced" in its name under "Accessibility", "Read & Speak". Open the list again. | The voice is at the top. | No | | n/a |
 | V3 | Create: "I want a Roblox video, a viral one, come up with a story yourself, make the video approximately 20 seconds". | One video of 17 to 23 seconds. The captions are exactly what is said, on time. The pictures belong to the story. | `test_create_api.py`, with imitated stories and a robot voice | | |
 | V4 | Create: "generate me 5 short videos to post on YouTube Shorts based on Roblox stories. All 5 must be different stories." Meanwhile, close the app and open it again. | It goes on where it was. Five different stories in one project. | `test_create_api.py` | | |
 | V5 | Choose your own voice, record the story, and make the video. | The scenes change with what you say. | `test_create_api.py`, with generated sound | | |
 | V6 | Change one sentence and make the video again. In another clip of this project you had chosen another caption style. | Only this sentence is made again. The other clip stays as it was. | `test_create_api.py` | | |
+| V7 | Make a first video without voices on the computer. | The size is next to the button. The voice is downloaded once, with a percentage, and the video is finished. | `test_create_api.py`, and `smoke_installed.py` with the real download | | |
+| V8 | Wait some minutes after a video is finished, click **Voice**, and play a voice with **Ready** and one without. Then **Use this voice**. | The same story, word for word. The video changes in some seconds, with the same pictures. | `test_create_api.py`, with imitated voices | | |
+| V9 | Choose a voice of Supertonic and read the rules. Make the video and open the texts for posting. | The description says that a computer made the voice. With another voice that sentence is gone. | No | | |
+| V10 | Let an ad say a web address, a telephone number, a time, and a percentage, in Dutch and English. | Everything is said as you would say it. The captions show what you wrote. | `test_local_voices.py` | | |
 
 ## Phase 7: documents and privacy
 

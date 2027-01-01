@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 
 import { mediaUrl } from '../../api/client'
 import type { CreateLanguage } from '../../api/create'
@@ -40,6 +40,8 @@ interface Props {
   recommended?: string
   /** The one in the video as it is. */
   now?: string
+  /** What the chosen voice needs first, in the place of the offer to download all. */
+  note?: ReactNode
 }
 
 /** Every voice for a language, to hear, to find, and to choose. */
@@ -63,6 +65,7 @@ function List({
   onChange,
   recommended,
   now,
+  note,
   ready,
   hear,
 }: Props & {
@@ -121,7 +124,7 @@ function List({
       <div
         role="radiogroup"
         aria-label={t('voices')}
-        className="grid max-h-[22rem] content-start gap-3 overflow-y-auto pr-1"
+        className="grid max-h-[min(22rem,45vh)] content-start gap-3 overflow-y-auto pr-1"
       >
         {groups.map(({ group, voices: some }) => (
           <section key={group} aria-label={t(`voices.group.${group}`)} className="grid gap-0.5">
@@ -198,7 +201,7 @@ function List({
           </p>
         )}
       </div>
-      <DownloadAll sets={sets} />
+      {note ?? <DownloadAll sets={sets} />}
     </div>
   )
 }

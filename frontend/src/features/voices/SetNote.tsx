@@ -15,7 +15,7 @@ export function Terms({ sets }: { sets: KnownSet[] }) {
   const { t } = useI18n()
   if (!sets.some((set) => set.needs_terms)) return null
   return (
-    <div className="grid gap-2 text-xs text-muted">
+    <div className="grid gap-1 text-xs text-muted">
       <p>{t('voices.terms')}</p>
       <details>
         <summary className="cursor-pointer rounded-tk font-medium text-ink">
@@ -43,7 +43,7 @@ export function DownloadAll({ sets }: { sets: KnownSet[] }) {
   const bytes = (some: KnownSet[]) => some.reduce((sum, set) => sum + set.size_bytes, 0)
   const failed = waiting.find((set) => set.error_code)
   return (
-    <div className="grid gap-3 rounded-tk border border-line px-3.5 py-3 text-sm">
+    <div className="grid gap-2 text-sm">
       {busy.length > 0 && (
         <div role="status" className="grid gap-1.5">
           <p>{t('voices.downloading')}</p>
@@ -57,9 +57,8 @@ export function DownloadAll({ sets }: { sets: KnownSet[] }) {
       )}
       {waiting.length > 0 && (
         <>
-          <p className="text-muted">{t('voices.download.help')}</p>
-          <Terms sets={waiting} />
-          <div>
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <p className="text-muted">{t('voices.download.help')}</p>
             <Button
               busy={download.isPending}
               onClick={() => download.mutate(waiting.map((set) => set.id))}
@@ -67,6 +66,7 @@ export function DownloadAll({ sets }: { sets: KnownSet[] }) {
               {t('voices.download', { size: formatBytes(bytes(waiting), language) })}
             </Button>
           </div>
+          <Terms sets={waiting} />
         </>
       )}
       <ErrorNote error={download.error ?? failed?.error_code} />

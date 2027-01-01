@@ -68,6 +68,7 @@ export function VoiceChange({
         onChange={setChosen}
         now={now?.id}
         recommended={video.recommended_voice}
+        note={missing && <DownloadNote set={missing} />}
       />
       {creation.videos.length > 1 && (
         <label className="flex cursor-pointer items-center gap-2">
@@ -80,7 +81,6 @@ export function VoiceChange({
           {t('voices.all', { count: creation.videos.length })}
         </label>
       )}
-      <DownloadNote set={missing} />
       <VoiceErrorNote error={speak.error} retry={use} />
     </VoiceDialog>
   )

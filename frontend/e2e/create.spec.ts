@@ -269,3 +269,48 @@ test('real pictures need a source once, and nothing is drawn in silence', async 
     { plan: { style: 'drawn' }, options: { pictures: ['drawn'] } },
   ])
 })
+
+test('every voice reads the finished story, and one click changes the voice', async ({ page }) => {
+  fake.sets[0]!.installed = true
+  fake.ready = ['kitten:nl/sanne', 'kitten:nl/daan']
+  fake.creations = [makeCreation({ status: 'done', job_id: 'job-1', videos: [doneVideo(0)] })]
+  await page.goto('/#/create')
+  const video = page.getByRole('article')
+  await video.getByRole('button', { name: /^Stem kiezen voor/ }).click()
+  const dialog = page.getByRole('dialog', { name: 'Kies een stem' })
+  await expect(dialog.getByRole('radio')).toHaveCount(8)
+  const first = dialog.getByRole('region', { name: 'Past bij je video' })
+  await expect(first).toContainText('Sanne')
+  await expect(first).toContainText('Aanbevolen')
+  await expect(first).toContainText('Nu in je video')
+  await expect(dialog.getByRole('region', { name: 'Mannen' })).toContainText('Klaar')
+  await page.screenshot({ path: test.info().outputPath('voices.png') })
+
+  const use = dialog.getByRole('button', { name: 'Deze stem gebruiken' })
+  await expect(use).toBeDisabled()
+  await dialog.getByRole('radio', { name: /^Nora/ }).check()
+  await expect(dialog.getByText(/^Eerst downloadt de app de stem, één keer \(401\s?MB\)\.$/)).toBeVisible()
+  await expect(dialog.getByText(/regels van de maker/).first()).toBeVisible()
+  await page.screenshot({ path: test.info().outputPath('voices-terms.png') })
+  await dialog.getByRole('radio', { name: /^Daan/ }).check()
+  await use.click()
+  await expect
+    .poll(() => sent('POST /create/creation-1/videos/video-1/speak'))
+    .toEqual([{ voice: { id: 'kitten:nl/daan', speed: 1 }, all: false, confirm_download: false }])
+  await expect(dialog).toBeHidden()
+})
+
+test('asks for the download of a voice that was deleted, and then goes on', async ({ page }) => {
+  const video = makeVideo(0, { status: 'cancelled', story: makeStory(0) })
+  fake.creations = [makeCreation({ status: 'cancelled', videos: [video] })]
+  const make = 'POST /create/creation-1/videos/video-1/make'
+  fake.answer(make, {
+    status: 409,
+    json: { detail: { code: 'voice_download_required', message: '', sets: ['kitten'] } },
+  })
+  await page.goto('/#/create')
+  await page.getByRole('button', { name: /De toren zonder uitgang.*maken$/ }).click()
+  await page.getByRole('button', { name: 'Downloaden en verdergaan' }).click()
+  await expect.poll(() => sent('POST /create/voice-sets')).toEqual([{ ids: ['kitten'] }])
+  await expect.poll(() => sent(make)).toHaveLength(2)
+})

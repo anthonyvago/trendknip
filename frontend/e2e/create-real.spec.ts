@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test'
 import { callApi } from './backend'
 import { drawLogo, soundFile } from './helpers'
 
-/* The Create screen with the real routes. Here is no AI and no voice, so the user brings both. */
+/* The Create screen with the real routes. Here is no AI, and no voice is downloaded, so the user brings both. */
 test.use({ locale: 'nl-NL' })
 
 test('from a prompt, an example, an own story, and an own voice to a finished video', async ({
@@ -38,6 +38,10 @@ test('from a prompt, an example, an own story, and an own voice to a finished vi
   await page
     .getByRole('textbox', { name: 'Verhaal 1' })
     .fill('Er klopte iemand op de deur van de vuurtoren. Maar er was geen boot.')
+  await page.getByRole('button', { name: 'Stem die bij de video past' }).click()
+  const voices = page.getByRole('dialog', { name: 'Kies een stem' })
+  await expect(voices.getByRole('radio')).toHaveCount(16)
+  await voices.getByRole('button', { name: 'Ik spreek zelf in' }).click()
   await page.getByRole('button', { name: 'Video maken', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Je stem opnemen' })).toBeVisible({ timeout: 20_000 })
 

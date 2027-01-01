@@ -11,6 +11,7 @@ import type {
   Story,
 } from '../src/api/create'
 import type { Character, Inspiration, Look } from '../src/api/look'
+import type { Model } from '../src/api/models'
 import type { Voice, VoiceSet } from '../src/api/voices'
 import { filePath } from './helpers'
 
@@ -247,6 +248,16 @@ export async function fakeCreate(page: Page): Promise<FakeCreate> {
       return route.fulfill({ contentType: 'video/mp4', body: readFileSync(filePath('video.mp4')) })
     }
     return route.fulfill({ status: 404 })
+  })
+  await page.route('**/api/models', async (route) => {
+    if (route.request().method() !== 'GET') return route.fallback()
+    const answer = await route.fetch()
+    const models = (await answer.json()) as Model[]
+    const installed = (id: string) => fake.sets.find((set) => set.model_id === id)?.installed
+    return route.fulfill({
+      response: answer,
+      json: models.map((model) => ({ ...model, installed: installed(model.id) ?? model.installed })),
+    })
   })
   await page.route(/\/api\/create(\/|\?|$)/, async (route) => {
     const request = route.request()

@@ -14,6 +14,7 @@ For your own use you can go on with these decisions. **Before a public release y
 | **B4** | Postiz only on an own server. | 1 January 2027 | Follows from B6 | The service of Postiz itself is a subscription. With your own server you need your own apps at TikTok and Google. As long as TikTok has not reviewed yours, posts stay private. |
 | **B5** | The name is TrendKnip. | 30 December 2026 | Owner | A search for the name found no GitHub repositories. Domains and trademarks have not been checked. |
 | **B6** | Only what is free. Nothing in the app can lead to a bill, and no screen speaks of prices or plans. | 1 January 2027 | Owner | "I am going to pay 0 dollars." Out went: Anthropic and OpenAI, voices of ElevenLabs, voices from a description, and pictures and video made by an AI. |
+| **B8** | 48 natural voices on the computer itself, all offered when the video is finished, with the same story. See [the voice](#the-voice-for-videos-from-a-prompt). | 1 January 2027 | Owner | "can we just add all voices", after listening to them, and "a story doesnt need to be regenerated". |
 | **B7** | Google is out as well, for text and for voices. AI is now Ollama or nothing. | 1 January 2027 | Owner | The owner does not like the voices. It also settles an open point: see [why Google is out](#why-google-is-out). |
 
 **B3 is still open in chapter 15.2 of the specification.** It follows its advice, and the owner can still change it. Signing costs money, so it does not fit B6 as it is now.
@@ -86,17 +87,25 @@ Two users can get the same story. The app never repeats one within the last 20 p
 
 ### The voice for videos from a prompt
 
-**No voice of our own is chosen yet.** The app uses the voices of macOS and Windows, or the recording of the user. A voice that the app downloads has a place in the code (`create/voices/`, `models.VOICE_MODELS`), so adding one is small. Comparing them by ear still has to be done; nothing below about how natural a voice sounds was measured by us.
+**Three sets, 32 voices for English and 16 for Dutch.** The owner heard all of them on 1 January 2027. They run on the computer of the user, without a graphics card, in about a fifth of the time that the speech lasts (4 cores of a server, measured).
 
-What a voice of our own has to be: natural in English and good in Dutch, a licence for commercial videos, no GPL part in the installer, fast on the processor of a laptop, and not the voice of a recognisable person.
-
-| Candidate, 31 December 2026 | Dutch | Licence | Size | What speaks for and against it |
+| Set | English | Dutch | Licence | Download |
 |---|---|---|---|---|
-| [Kitten TTS 2 Mini](https://huggingface.co/KittenML/kitten-tts-2-mini) | Five voices | Apache-2.0 | 83 MB plus 2.6 MB per language | Runs in ONNX Runtime, which the app has. Dutch goes through espeak-ng, which is GPL, and the package itself needs PyTorch |
-| [Pokka 1.1](https://huggingface.co/bgub/pokka) | One voice | Apache-2.0, parts and voices CC BY 4.0 or CC0 | 497 MB; the small one of 162 MB has no Dutch | No GPL part. Ready for Windows x64 and macOS arm64. Very new, by one maker |
-| [Supertonic 3](https://huggingface.co/supertone-oss-archive/supertonic-3) | Ten voices for all languages | OpenRAIL-M, with rules that go on to our users | 398 MB | Runs in ONNX Runtime and needs no phonemes. The maker has stopped; there will be no updates |
-| [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) | No | Apache-2.0 | about 90 to 330 MB | English only for us |
-| [Piper](https://huggingface.co/rhasspy/piper-voices) | Several voices | Per voice | about 60 MB per voice | Needs espeak-ng (GPL) |
+| [Kitten TTS 2 Mini](https://huggingface.co/KittenML/kitten-tts-2-mini), the recommended one | 11 | 5 | Apache-2.0 | 98 MB |
+| [Supertonic 3](https://huggingface.co/Supertone/supertonic-3) | 10 | 10 | Code MIT, model OpenRAIL-M | 401 MB |
+| [Pokka 1.1](https://huggingface.co/bgub/pokka) | 11 | 1 | Apache-2.0, voices CC BY 4.0 or CC0 | 492 MB |
+
+**Why Kitten is recommended:** the smallest and the fastest to load, good in both languages, and a licence without rules for users.
+
+**Text to sounds for Kitten.** Its own package needs PyTorch and spaCy for English, and espeak-ng (GPL) for Dutch. Neither is in the app.
+- English: the rules and the dictionary of misaki, a small table for the kind of a word, and the small model for unknown words in NumPy. On 1,039 sentences 99.5% of the 10,746 words get the same sounds as with the original.
+- Dutch: rules of our own in `create/voices/dutch.py`. The speech recognition misheard 11 of 543 words, and 16 with espeak-ng, which was only used for this comparison.
+
+**What the licence of Supertonic asks.** It is allowed for commercial videos, and its makers claim no rights to the sound. But: "You shall require all of Your users who use the Model or a Derivative of the Model to comply with the terms of this paragraph (paragraph 5)." So the app shows those rules before the download, and the licence comes along with the model. One rule forbids content "without expressly and intelligibly disclaiming that the information and/or content is machine generated". So the description of such a video says that a computer made the voice. This is our reading, not legal advice `[inference]`.
+
+**Voices of real people.** The voices of Pokka are made after recordings that people gave for this, or under CC BY 4.0. Their makers are in `THIRD_PARTY_NOTICES.md`. The names in the app are made up, except those of Kitten. The app cannot copy a voice.
+
+Looked at and not taken: [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) has no Dutch, and [Piper](https://huggingface.co/rhasspy/piper-voices) needs espeak-ng (GPL).
 
 What the systems offer:
 

@@ -300,7 +300,6 @@ The app promises nothing about results. It builds on what YouTube itself says, a
 - Out of the app, with their screens, texts, and packages: Anthropic, OpenAI and services like it, Google Gemini for text and voices, ElevenLabs, voices from a description, pictures and video made by an AI, Postiz Cloud, and everything that asked for a yes to costs
 - Settings and videos of earlier versions still load. Old keys are shown with a button to remove them
 - The question about the terms of Google in Europe is settled by that, see [why Google is out](DECISIONS.md#why-google-is-out)
-- Search, filters, and the number of voices only show with more than ten voices
 - **Not tested:** an update from an installed version on Windows and macOS
 
 ## Videos from a prompt: ads
@@ -308,16 +307,18 @@ The app promises nothing about results. It builds on what YouTube itself says, a
 - The app reads the facts out of a prompt for an ad, invitation, or announcement, asks for what is missing, and writes the text itself in Dutch or English
 - Tried on eleven prompts of small businesses. Not tried: a larger or cloud model that writes the ad
 
-## Videos from a prompt: another voice
+## Videos from a prompt: the voices
 
-- Another voice after the video was made, with undo, samples, and favourites
-- Voices that sound human are still to be found: the next step is one that runs on the computer itself
-- Tested on Linux with a robot voice. Still to do by the owner: the voices of Windows
+- 48 natural voices on the computer itself, in three sets that the app downloads, and a recommended one that fits the prompt. See [the voice](DECISIONS.md#the-voice-for-videos-from-a-prompt)
+- Every voice reads a finished story in the background. Changing the voice uses the same text and the same pictures
+- **Measured here** (4 cores, without a graphics card) with an ad of 24 seconds: 5 to 7 seconds for a voice that is ready, and 14 for one that still has to read it. All 32 English voices had read it after 4 minutes, in 22 MB
+- The installer grows by about 8 MB
+- **Not tested:** macOS and Windows, and how the voices sound to somebody else than the owner. The smoke test in GitHub Actions makes a video with a downloaded voice, and changes it
+- To do by the owner: V1 and the last four of the V series in the [test plan](TESTPLAN.md)
 
 ## Videos from a prompt: from prompt to clips
 
 - The app understands the prompt by rules, in English and Dutch, tells one of its own 37 stories or lets the AI of the user write one, reads it out, finds a picture per scene, and puts it together as a normal project. The user can also type or paste the stories
-- The voice is that of macOS or Windows, or the user's own. A voice that the app downloads has a place in the code and is not chosen yet. See [the voice](DECISIONS.md#the-voice-for-videos-from-a-prompt)
 - Tested on Linux with a robot voice, which is not in the app. Not tested: the voices of macOS and Windows, real cloud services, and how a viewer likes the result
 
 ## Videos from a prompt: the screen

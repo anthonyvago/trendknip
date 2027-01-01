@@ -247,8 +247,11 @@ You see the story, the voice, the pictures, and the video appear. You can do som
 - For a general prompt, such as "a funny story" or "a Roblox video, come up with a story yourself", the app has stories of its own. Others can get the same one, so change something in it. For a subject of your own the app needs an AI: see [Better highlights with AI](#better-highlights-with-ai). Without one, click **Write or paste the story yourself**.
 - Under **Inspiration** you give an example: a link, a file, or a pasted screenshot. YouTube does not allow the app to look at a video of someone else: play it there, make a screenshot, and paste it. The app takes colours, mood, and style from it, not the pictures or characters of someone else. You can change the look, make characters, and save both to use again.
 - Read the story before you post it. Under **Good to know before you post** you see what YouTube asks about videos like this.
-- With **Other voice** you give a finished video another voice, also in the editor under **Story voice**. You can listen first, and **Swap with the previous voice** goes back. With more than ten voices you can search, and set with **Voices to choose from** how many you see.
-- The voices of your computer sound flat. You can also record your own: choose **I record it myself**.
+- The app chooses a voice that fits. Before the first video it downloads that voice once (98 MB). The voices work on your computer, so your text stays there.
+- With **Voice** you hear every voice for a finished video, also in the editor under **Story voice**. All of them read exactly the same story. Behind a voice with **Ready** you hear all of it at once; the app prepares them while it has nothing else to do. Click **Use this voice** to change the video, which takes some seconds. **Swap with the previous voice** goes back.
+- Behind some voices you see **Example**. Those still have to be downloaded: choose one, or get all of them with one click. For the voices of Supertonic you agree to rules of their maker, which you can read there. One of them: say that a computer made the voice. The app puts that in the description, so leave it there.
+- Do you need space? Delete voices under **Settings** → **Videos from a prompt**, **Downloaded voices**. Your videos stay as they are.
+- You can also record your own voice: choose **I record it myself**.
 - **Style** says whether a video is realistic or drawn. The app reads it from your prompt, and you change it with one click. Real pictures need a source once: a free key of Pixabay is enough. Pexels has given out no new keys since late 2026; one that you already have still works.
 - Under **Settings** → **Videos from a prompt** you choose the voice and where pictures come from.
 

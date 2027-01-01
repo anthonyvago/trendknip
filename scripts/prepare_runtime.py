@@ -208,6 +208,11 @@ def trim(python: Path) -> None:
             shutil.rmtree(path, ignore_errors=True)
     for name in ("include", "share"):
         shutil.rmtree(home / name, ignore_errors=True)
+    # Of Pokka the app uses the program, and the words and word kinds of English. Its voices
+    # bring their own files. See _pokka in create/voices/engines.py.
+    for path in home.glob("**/site-packages/pokka/frontend/**/*.json*"):
+        if path.name != "en_us.json.gz":
+            path.unlink()
 
 
 def compile_python(python: Path, version: str) -> None:
@@ -257,6 +262,9 @@ def check_backend(python: Path) -> None:
         "import_whisper();"
         # Optional parts of the import: a missing one would only show with a real video.
         "import subprocess, yt_dlp, yt_dlp_ejs;"
+        "from trendknip.create.voices.engines import _pokka;"
+        "program, words = _pokka();"
+        "program.EnPosTagger.from_file(str(words / 'en_pos.bin.gz'));"
         "from deno import find_deno_bin;"
         "subprocess.run([find_deno_bin(), '--version'], check=True);"
         "print('OK', trendknip.__version__)"
