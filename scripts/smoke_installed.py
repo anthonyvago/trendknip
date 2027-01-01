@@ -34,10 +34,10 @@ QUIT_TIMEOUT_S = 30
 UNINSTALL_TIMEOUT_S = 120
 DATABASE = "trendknip.db"
 #: These need no AI, because the app has stories and ads of its own.
-VIDEO_PROMPTS = (
-    "I want a Roblox video, come up with a story yourself, about 20 seconds",
+STORY_PROMPT = "I want a Roblox video, come up with a story yourself, about 20 seconds"
+AD_PROMPT = (
     'Create an ad of about 20 seconds for my bakery called "Sweet Corner", '
-    "which bakes fresh bread every morning",
+    "which bakes fresh bread every morning"
 )
 VIDEO_TIMEOUT_S = 900
 #: Named in THIRD_PARTY_NOTICES.md.
@@ -363,8 +363,8 @@ class Smoke:
             voices = ask("GET", "/create/choices")["voices"]
             print(f"    Voices: {[voice['name'] for voice in voices]}")
 
-            def make(prompt: str) -> None:
-                creation = ask("POST", "/create", {"prompt": prompt})
+            def make(prompt: str, pictures: str, **others: object) -> None:
+                creation = ask("POST", "/create", {"prompt": prompt, **others})
 
                 def finished() -> bool:
                     nonlocal creation
@@ -378,9 +378,18 @@ class Smoke:
                 seconds = clip["end_s"] - clip["start_s"]
                 print(f"    {video['story']['title']!r}, {seconds:.1f} seconds")
                 check(15 <= seconds <= 26, "That is not about 20 seconds.")
+                used = {scene["picture"]["source"] for scene in video["story"]["scenes"]}
+                print(f"    Pictures: {used}")
+                check(pictures in used, f"Expected pictures of {pictures}.")
+                check(pictures == "drawn" or "drawn" not in used, "An ad became a drawing.")
 
-            for prompt in VIDEO_PROMPTS:
-                make(prompt)
+            make(STORY_PROMPT, "drawn")
+            # An ad needs real pictures, and here the only ones are those of the user.
+            footage = self.home / "footage.mp4"
+            ffmpeg = resources / "ffmpeg" / ("ffmpeg.exe" if sys.platform == "win32" else "ffmpeg")
+            run(ffmpeg, "-f", "lavfi", "-i", "testsrc2=s=1280x720:r=30:d=30", footage)
+            ask("POST", "/create/footage", {"path": str(footage)})
+            make(AD_PROMPT, "own", options={"pictures": ["own"]})
         finally:
             backend.kill()
             backend.wait()
