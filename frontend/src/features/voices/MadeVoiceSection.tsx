@@ -35,10 +35,10 @@ export function MadeVoiceSection({ jobId, clip }: { jobId: string; clip: Clip })
     <Section
       name="made-voice"
       title={t('voices.section')}
-      summary={video.voice?.name ?? t('voices.own')}
+      summary={video.voice ? video.voice.name || t('voices.system') : t('voices.own')}
     >
       <p className="text-sm text-muted">
-        {video.voice ? t('voices.now', { name: video.voice.name }) : t('voices.now.own')}
+        {video.voice ? t('voices.now', { name: video.voice.name || t('voices.system') }) : t('voices.now.own')}
       </p>
       {asks && creation.cost && <CostQuestion creationId={creation.id} cost={creation.cost} />}
       {working && (

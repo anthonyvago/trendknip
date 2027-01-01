@@ -50,7 +50,7 @@ export function VoiceChange({
       }
     >
       <p className="text-muted">
-        {now ? t('voices.now', { name: now.name }) : t('voices.now.own')}
+        {now ? t('voices.now', { name: now.name || t('voices.system') }) : t('voices.now.own')}
       </p>
       <VoicePicker
         language={creation.plan.language}
@@ -75,7 +75,7 @@ export function VoiceChange({
   )
 }
 
-/** Back to the voice before, which costs nothing. */
+/** Back to the voice before, and then to this one again. Costs nothing. */
 export function UndoVoice({ creation, video }: { creation: Creation; video: CreationVideo }) {
   const { t } = useI18n()
   const { undo } = useSpeak(creation.id, video.id)
