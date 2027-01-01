@@ -56,6 +56,7 @@ export function VoiceChange({
         language={creation.plan.language}
         value={chosen?.id ?? now?.id ?? null}
         onChange={setChosen}
+        about={{ creation_id: creation.id, video_id: video.id }}
         ownSentence={(voice) => firstSentence(creation.id, video.id, voice.id)}
       />
       {creation.videos.length > 1 && (

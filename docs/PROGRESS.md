@@ -295,6 +295,12 @@ The app promises nothing about results. It builds on what YouTube itself says, a
 - **Settings** recommends the model "Extra large, faster" on a computer with 16 GB and 8 processor threads
 - **Not tested:** an NVIDIA card, Windows, and the graphics chip of a Mac. The trial of that chip is done once more, because the processor became faster.
 
+## Videos from a prompt: describing a voice
+
+- The user describes a voice, hears what ElevenLabs or Google makes of it, and keeps one. Made voices can be renamed and deleted
+- A natural voice is the first choice as soon as a service is connected
+- Tested with imitated services. Still to do by the owner: try it with a real key
+
 ## Videos from a prompt: ads
 
 - The app reads the facts out of a prompt for an ad, invitation, or announcement, asks for what is missing, and writes the text itself in Dutch or English

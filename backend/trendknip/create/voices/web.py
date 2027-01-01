@@ -52,9 +52,9 @@ def ask(
             ) as answer,
         ):
             body = _read(answer, _MAX_ANSWER)
-            if answer.status_code != 200:
+            if answer.status_code not in (200, 201, 204):
                 _refuse(answer.status_code, body)
-            return json.loads(body)
+            return json.loads(body or b"{}")
     except httpx.HTTPError as exc:
         # The text of the error can hold the address, and with it a key.
         log.warning("No answer from %s: %s", host, type(exc).__name__)
@@ -67,6 +67,8 @@ def _refuse(status: int, body: bytes) -> NoReturn:
     text = body[:4000].decode("utf-8", "replace").lower()
     if any(w in text for w in ("subscription_required", "voice_access_denied", "free users")):
         raise VoiceError("The plan does not include this voice.", "voice_not_in_plan")
+    if any(w in text for w in ("voice_limit_reached", "voice_limit_exceeded", "voice slots")):
+        raise VoiceError("All places for voices are taken.", "voice_places_full")
     if status in (402, 429) or "quota" in text or "insufficient_credits" in text:
         raise VoiceError("The credit or limit is used up.", "voice_limit")
     if status in (401, 403) or "api_key_invalid" in text:

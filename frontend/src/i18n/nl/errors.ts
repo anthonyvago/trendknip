@@ -289,6 +289,14 @@ const errors = {
     'Pexels of Pixabay accepteert de sleutel niet. Controleer hem bij Instellingen, Video’s uit een opdracht.',
   'error.stock_limit':
     'Pexels of Pixabay geeft nu geen video’s meer. Probeer het over een uur opnieuw, of kies een andere bron.',
+  'error.voice_real_person':
+    'De app doet geen stem van een echt persoon na. Beschrijf liever hoe de stem klinkt: leeftijd, accent, tempo en sfeer.',
+  'error.voice_description_unsuitable':
+    'Deze stem maakt de app niet. Beschrijf een stem die voor iedereen geschikt is.',
+  'error.voice_description_length':
+    'Beschrijf de stem in één tot drie zinnen, van 20 tot 500 tekens.',
+  'error.voice_places_full':
+    'Je abonnement bij ElevenLabs heeft geen plek voor nog een stem. Verwijder er een die je niet gebruikt, of neem daar een groter abonnement. De stemmen die je hoorde, blijven hier 90 dagen staan.',
   'error.voice_no_key':
     'Voor deze stem heb je een eigen sleutel nodig. Vul hem in bij Instellingen, Video’s uit een opdracht.',
   'error.voice_key_invalid':

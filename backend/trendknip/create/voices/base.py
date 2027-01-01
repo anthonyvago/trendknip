@@ -39,6 +39,8 @@ class Voice:
     styles: tuple[str, ...] = ()
     #: Where a free sample is. Only for the app, which fetches it when the user listens.
     sample: str = ""
+    #: From a description of the user.
+    is_made: bool = False
 
 
 class VoiceEngine(Protocol):

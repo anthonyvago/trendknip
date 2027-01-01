@@ -27,10 +27,13 @@ export interface Understood extends Plan {
   longest_s: number | null
   /** What an ad or invitation still needs from the user. */
   missing: ('name' | 'what' | 'when')[]
+  /** Sorts the list of voices. */
+  voice_tone: string
 }
 
 export interface CreationOptions {
-  voice: { kind: 'computer'; id: string; speed: number } | { kind: 'own' }
+  /** `name` is only for showing. */
+  voice: { kind: 'computer'; id: string; name?: string; speed: number } | { kind: 'own' }
   /** Sources that may be used, the most wanted first. */
   pictures: string[]
   sound: 'none' | 'soft'

@@ -34,6 +34,7 @@ from ..create.pictures.registry import sources
 from ..create.shows import Shows
 from ..create.understand import language_of, understand
 from ..create.unsuitable import is_unsuitable
+from ..create.voices import describe
 from ..create.voices import registry as voices
 from ..create.voices.base import VoiceError
 from ..db import creation_store, store
@@ -330,6 +331,8 @@ class UnderstoodOut(Plan):
     longest_s: int | None
     #: What an ad or invitation still needs: "name", "what", or "when".
     missing: list[str]
+    #: For the list of voices, see GET /create/voices.
+    voice_tone: str
 
 
 @router.post("/api/create/understand")
@@ -345,6 +348,7 @@ async def understand_prompt(payload: PromptIn) -> UnderstoodOut:
             **plan.model_dump(),
             stories=stories.count_told(plan, payload.prompt),
             longest_s=longest,
+            voice_tone=describe.tone_for(plan, plots.kind_of(plan, payload.prompt)),
             missing=[*facts.missing(plan.kind, plan.facts)] if plan.facts else [],
         )
 
@@ -451,10 +455,15 @@ def _check_writer(settings: config.Settings) -> None:
 def _defaults(settings: config.Settings, plan: Plan) -> Options:
     chosen = settings.create
     voice = getattr(chosen.voices, plan.language) or ""
+    name = ""
+    if not voice and not chosen.own_voice:
+        tone = describe.tone_for(plan, plots.kind_of(plan, plan.subject))
+        if best := voices.natural(plan.language, tone, chosen.favourite_voices):
+            voice, name = best.id, best.name[:80]
     return Options(
         voice=OwnVoice(kind="own")
         if chosen.own_voice
-        else ComputerVoice(id=voice, speed=chosen.speed),
+        else ComputerVoice(id=voice, name=name, speed=chosen.speed),
         pictures=chosen.pictures or [DRAWN],
         sound=chosen.sound,
     )

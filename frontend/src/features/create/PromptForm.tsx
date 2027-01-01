@@ -91,7 +91,9 @@ export function PromptForm({
   const read = text && understood ? understood : ownPlan
   const plan = read && changedPlan(read, draft.plan)
   const language = plan?.language ?? interfaceLanguage
-  const listed = useVoices(language, createSettings(settings).voice_count ?? DEFAULT_COUNT).data
+  const listed = useVoices(language, createSettings(settings).voice_count ?? DEFAULT_COUNT, {
+    tone: understood?.voice_tone,
+  }).data
   // The few that are always known come first in time, and the whole list replaces them.
   const voices = listed?.voices ?? voicesOf(choices.data, language)
   const options = effectiveOptions(
@@ -121,7 +123,8 @@ export function PromptForm({
     const creation: NewCreation = {
       prompt: text,
       ...(read && plan && { plan: planDifference(read, plan) }),
-      ...(Object.keys(draft.options).length > 0 && { options }),
+      // Always, so the video gets exactly what the screen shows.
+      ...(choices.data && { options }),
       ...(stories && { stories: written }),
       ...(model && { confirm_download: true }),
     }
@@ -247,6 +250,7 @@ export function PromptForm({
           options={options}
           voices={voices}
           ownStories={stories !== null}
+          about={{ prompt: asked }}
           onPlan={(part, value) =>
             change((current) => ({
               plan: { ...current.plan, [part]: { value, instead: read[part] } },

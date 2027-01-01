@@ -12,12 +12,16 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from .. import config, files, paths
-from ..create import project, stories
+from ..create import plots, project, stories
 from ..create.maker import maker
-from ..create.model import ComputerVoice, Creation, Language, Video
-from ..create.voices import registry, web
+from ..create.model import MAX_PROMPT, ComputerVoice, Creation, Language, Video
+from ..create.understand import understand
+from ..create.voices import describe, design, registry, web
 from ..create.voices.base import Voice, VoiceError, Wanted
 from ..create.voices.elevenlabs import SAMPLE_HOSTS
+from ..db import made_voice_store
+from ..db.made_voice_store import MadeVoice
+from ..pipeline.captions import clean_text
 from ..security import Security
 from ..threads import run_in
 from ..threads import voices as voice_threads
@@ -44,6 +48,8 @@ class VoiceOut(BaseModel):
     #: Free to play. None when making one costs ``sample_cost``.
     sample_url: str | None
     sample_cost: float | None
+    #: From a description of the user.
+    made: bool
 
 
 class SourceOut(BaseModel):
@@ -143,6 +149,7 @@ def _voice_out(voice: Voice, security: Security) -> VoiceOut:
         price_per_1000=price,
         sample_url=None if costs else _sample_url(voice, security),
         sample_cost=costs,
+        made=voice.is_made,
     )
 
 
@@ -222,6 +229,230 @@ async def pay_sample(payload: SampleIn, request: Request) -> SampleOut:
         return await run_in(voice_threads, make)
     except VoiceError as exc:
         raise _refusal(exc) from exc
+
+
+# --------------------------------------------------------------------------
+# A voice from a description
+# --------------------------------------------------------------------------
+
+
+class AboutIn(BaseModel):
+    """What the voice is for: a prompt that is being typed, or a video that is there."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    language: Language
+    prompt: str = Field(default="", max_length=MAX_PROMPT)
+    creation_id: str | None = Field(default=None, max_length=40)
+    video_id: str | None = Field(default=None, max_length=40)
+
+
+class PlacesOut(BaseModel):
+    used: int
+    total: int
+
+
+class DesignerOut(BaseModel):
+    id: str
+    ready: bool
+    error_code: str | None
+    #: How many voices there are to choose from each time.
+    previews: int
+    #: US dollars for one time, about.
+    cost: float
+    #: False: the service names no price, so ``cost`` is a guess.
+    knows_price: bool
+    #: Whether the preview says ``text``, or something of the service.
+    says_text: bool
+    plan: str
+    #: Places for made voices in the plan of the user, when the service tells.
+    places: PlacesOut | None
+
+
+class DesignOut(BaseModel):
+    #: A description that fits, for the user to change.
+    description: str
+    text: str
+    services: list[DesignerOut]
+
+
+@router.post("/voices/design/start")
+async def start_design(payload: AboutIn) -> DesignOut:
+    """What the field for describing a voice shows at first. Costs nothing."""
+
+    def look() -> DesignOut:
+        plan, sentences = understand(payload.prompt), list[str]()
+        prompt = payload.prompt
+        if payload.creation_id:
+            creation = _get(payload.creation_id)
+            plan, prompt = creation.plan, creation.prompt
+            if payload.video_id and (story := _video(creation, payload.video_id).story):
+                sentences = stories.sentences_of(story.text)
+        text = describe.preview_text(sentences, payload.language)
+        found = []
+        for service in registry.SERVICES:
+            maker_of = design.SERVICES[service.id]
+            state = service.state()
+            places = maker_of.places() if state.ready else None
+            found.append(
+                DesignerOut(
+                    id=service.id,
+                    ready=state.ready,
+                    error_code=state.error_code,
+                    previews=maker_of.previews,
+                    cost=maker_of.cost(text),
+                    knows_price=maker_of.knows_price,
+                    says_text=maker_of.says_text,
+                    plan=state.plan,
+                    places=PlacesOut(used=places.used, total=places.total) if places else None,
+                )
+            )
+        return DesignOut(
+            description=describe.propose(plan, plots.kind_of(plan, prompt), payload.language),
+            text=text,
+            services=found,
+        )
+
+    return await run_in(voice_threads, look)
+
+
+class DescribeIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    service: Literal["elevenlabs", "gemini"]
+    description: str = Field(max_length=2000)
+    language: Language
+    text: str = Field(min_length=describe.LEAST_TEXT, max_length=1000)
+    #: Others with the same words: 0 the first time, then 1, 2, ...
+    turn: int = Field(default=0, ge=0, le=100)
+    #: The user saw the costs. Without it only what was made before is given.
+    accepted: bool = False
+
+
+class PreviewOut(BaseModel):
+    id: str
+    sample_url: str
+
+
+@router.post("/voices/design")
+async def make_previews(payload: DescribeIn, request: Request) -> list[PreviewOut]:
+    security: Security = request.app.state.security
+    description = " ".join(payload.description.split())
+
+    def make() -> list[PreviewOut]:
+        if code := describe.refusal(description):
+            raise api_error(422, code, "The app does not ask for this voice.")
+        service = design.SERVICES[payload.service]
+        wanted = (service, description, payload.language, payload.text, payload.turn)
+        found = design.made_before(*wanted)
+        if found is None:
+            if not payload.accepted:
+                raise api_error(409, "costs_money", "The user did not agree to the costs.")
+            found = design.make(*wanted)
+        return [
+            PreviewOut(id=one.id, sample_url=security.sign(f"/media/create/preview/{one.id}"))
+            for one in found
+        ]
+
+    return await _asked(make)
+
+
+async def _asked[T](work: Callable[[], T]) -> T:
+    try:
+        return await run_in(voice_threads, work)
+    except VoiceError as exc:
+        raise _refusal(exc) from exc
+
+
+@media.get("/media/create/preview/{preview_id}")
+async def play_preview(preview_id: str) -> FileResponse:
+    return await _sound(lambda: design.sound_of(preview_id))
+
+
+class NameIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=60)
+
+
+class KeepIn(NameIn):
+    preview_id: str = Field(max_length=40)
+
+
+class MadeOut(BaseModel):
+    id: str
+    voice: VoiceOut
+    created_at: str
+
+
+def _made_out(made: MadeVoice, security: Security) -> MadeOut:
+    voice = Voice(
+        made.voice_id,
+        made.name,
+        "nl" if made.language == "nl" else "en",
+        description=made.description,
+        is_made=True,
+    )
+    _remember([voice])
+    return MadeOut(id=made.id, voice=_voice_out(voice, security), created_at=made.created_at)
+
+
+@router.get("/voices/made")
+async def list_made(request: Request) -> list[MadeOut]:
+    security: Security = request.app.state.security
+    return await run_in(
+        voice_threads, lambda: [_made_out(made, security) for made in made_voice_store.list_all()]
+    )
+
+
+@router.post("/voices/made", status_code=201)
+async def keep_voice(payload: KeepIn, request: Request) -> MadeOut:
+    """Save a preview as a voice of the user. It takes a place in their plan, and no money."""
+    security: Security = request.app.state.security
+    name = clean_text(payload.name) or "TrendKnip"
+    return await _asked(
+        lambda: _made_out(design.keep(payload.preview_id, name, _sample_file), security)
+    )
+
+
+def _get_made(made_id: str) -> MadeVoice:
+    made = made_voice_store.get(made_id)
+    if made is None:
+        raise api_error(404, "voice_missing", "There is no such voice.")
+    return made
+
+
+@router.patch("/voices/made/{made_id}")
+async def rename_voice(made_id: str, payload: NameIn, request: Request) -> MadeOut:
+    """Only in the app."""
+    security: Security = request.app.state.security
+
+    def rename() -> MadeOut:
+        made_voice_store.rename(_get_made(made_id).id, clean_text(payload.name) or "TrendKnip")
+        return _made_out(_get_made(made_id), security)
+
+    return await run_in(voice_threads, rename)
+
+
+@router.delete("/voices/made/{made_id}", status_code=204)
+async def delete_voice(made_id: str) -> None:
+    """At the service too, which frees its place. Finished videos stay as they are."""
+
+    def delete() -> None:
+        made = _get_made(made_id)
+        design.delete(made)
+
+        def forget(settings: config.Settings) -> config.Settings:
+            chosen = settings.create
+            chosen.favourite_voices = [v for v in chosen.favourite_voices if v != made.voice_id]
+            for language in ("en", "nl"):
+                if getattr(chosen.voices, language) == made.voice_id:
+                    setattr(chosen.voices, language, None)
+            return settings
+
+        config.update(forget)
+
+    await _asked(delete)
 
 
 # --------------------------------------------------------------------------

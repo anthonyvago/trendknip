@@ -527,7 +527,7 @@ class TestAnotherVoice:
         company: PaidVoice,
         pictures: FakePictures,
     ) -> None:
-        done = finished(client, create(client))
+        done = finished(client, create(client, options={"voice": {"kind": "computer"}}))
         video = done["videos"][0]
         assert (video["voice"]["source"], video["can_undo_voice"]) == ("system", False)
         url = f"/api/clips/{video['clip_id']}"
@@ -563,10 +563,20 @@ class TestAnotherVoice:
             assert back["voice"]["source"] == voice
         assert company.characters == length
 
+    def test_the_first_choice_asks_and_a_no_takes_that_of_the_computer(
+        self, client: TestClient, writer: FakeWriter, company: PaidVoice
+    ) -> None:
+        asks = wait(client, create(client), lambda c: c["status"] == "asks")
+        assert asks["options"]["voice"]["id"] == "gemini:Kore"
+        post(client, asks, "cost", accepted=False)
+        done = finished(client, asks)
+        assert (done["status"], done["videos"][0]["voice"]["source"]) == ("done", "system")
+        assert company.characters == 0
+
     def test_no_goes_back_and_a_failure_is_used_up(
         self, client: TestClient, writer: FakeWriter, company: PaidVoice
     ) -> None:
-        done = finished(client, create(client))
+        done = finished(client, create(client, options={"voice": {"kind": "computer"}}))
         video = done["videos"][0]
         speak = f"videos/{video['id']}/speak"
         post(client, done, speak, voice={"id": "gemini:Kore"})

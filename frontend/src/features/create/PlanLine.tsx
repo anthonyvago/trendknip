@@ -4,6 +4,7 @@ import type { CreateLanguage, CreationOptions, Plan } from '../../api/create'
 import { Button, Dialog } from '../../components/ui'
 import { useI18n } from '../../i18n'
 import { VoiceCount } from '../voices/VoiceCount'
+import type { VoiceFor } from '../../api/voices'
 import { VoiceDialog } from '../voices/VoiceDialog'
 import { VoicePicker } from '../voices/VoicePicker'
 import { PictureSources, useSourceName } from './PictureSources'
@@ -49,6 +50,7 @@ export function PlanLine({
   onPlan,
   onOptions,
   ownStories,
+  about,
 }: {
   plan: Plan
   options: CreationOptions
@@ -57,6 +59,8 @@ export function PlanLine({
   onOptions: (change: Partial<CreationOptions>) => void
   /** The user writes the stories, so their number and length follow from those. */
   ownStories: boolean
+  /** What a voice that the user describes is for. */
+  about: VoiceFor
 }) {
   const { t } = useI18n()
   const sourceName = useSourceName()
@@ -118,7 +122,9 @@ export function PlanLine({
           onClick={() => setListening(true)}
           className={`max-w-64 truncate ${LOOK}`}
         >
-          {spoken ? t('create.voice', { name: spoken.name }) : t('create.voice.own')}
+          {voice.kind === 'own'
+            ? t('create.voice.own')
+            : t('create.voice', { name: spoken?.name ?? voice.name ?? t('voices.system') })}
         </button>
         <button
           type="button"
@@ -164,8 +170,9 @@ export function PlanLine({
         >
           <VoicePicker
             language={plan.language}
-            value={spoken?.id ?? null}
-            onChange={({ id }) => onOptions({ voice: { kind: 'computer', id, speed } })}
+            value={voice.kind === 'computer' ? voice.id : null}
+            about={about}
+            onChange={({ id, name }) => onOptions({ voice: { kind: 'computer', id, name, speed } })}
           />
         </VoiceDialog>
       )}

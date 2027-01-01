@@ -279,6 +279,14 @@ const errors: Record<keyof typeof nl, string> = {
     'Pexels or Pixabay does not accept the key. Check it under Settings, Videos from a prompt.',
   'error.stock_limit':
     'Pexels or Pixabay gives no more videos for now. Try again in an hour, or choose another source.',
+  'error.voice_real_person':
+    'The app does not copy the voice of a real person. Describe how the voice sounds instead: age, accent, pace, and mood.',
+  'error.voice_description_unsuitable':
+    'The app does not make this voice. Describe one that is suitable for everyone.',
+  'error.voice_description_length':
+    'Describe the voice in one to three sentences, of 20 to 500 characters.',
+  'error.voice_places_full':
+    'Your plan at ElevenLabs has no place for another voice. Delete one you do not use, or take a larger plan there. The voices you heard stay here for 90 days.',
   'error.voice_no_key':
     'This voice needs your own key. Add it under Settings, Videos from a prompt.',
   'error.voice_key_invalid':

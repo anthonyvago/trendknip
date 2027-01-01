@@ -536,7 +536,7 @@ interface CreateChoices {
 | Route | Purpose |
 |---|---|
 | `GET /create/choices` → `CreateChoices` | What can be used on this computer |
-| `POST /create/understand` `{prompt}` → `Plan & { stories: number; longest_s: number \| null; missing: ('name' \| 'what' \| 'when')[] }` | By rules, without an AI and at once. `stories`: how many different ones the app can tell without an AI. `longest_s`: how long those can last at most, about; null when an AI writes them. `missing`: what an ad or invitation still needs; `POST /create` then gives `422 ad_needs_name`, `ad_needs_what`, or `ad_needs_when`. For showing it while the user types |
+| `POST /create/understand` `{prompt}` → `Plan & { stories: number; longest_s: number \| null; missing: ('name' \| 'what' \| 'when')[]; voice_tone: string }` | By rules, without an AI and at once. `stories`: how many different ones the app can tell without an AI. `longest_s`: how long those can last at most, about; null when an AI writes them. `voice_tone`: for the list of voices. `missing`: what an ad or invitation still needs; `POST /create` then gives `422 ad_needs_name`, `ad_needs_what`, or `ad_needs_when`. For showing it while the user types |
 | `POST /create` `{prompt, plan?, options?, stories?: string[], confirm_download?}` → `201 Creation` | Starts. `plan` can hold a part: what is left out is read from the prompt. `options` left out: `settings.create`. `confirm_download`: the voice model may be downloaded, see `voice_model`; otherwise `409 voice_model_missing`. `stories`: texts of the user, one per video, used as they are; then no AI is needed and `count` follows. `422 prompt_empty`, `422 prompt_unsuitable`, `409 ai_notice_required` `{provider, server}`, `409 ai_no_key`, `409 ai_model_missing`, `409 writer_missing` (no AI is chosen, and there are no `stories`), `507 disk_full` |
 | `GET /create` → `Creation[]`, `GET /create/{id}` | The newest 20, newest first. Poll once a second while the status is `working` |
 | `POST /create/{id}/cost` `{accepted}` | Answers `asks`. With false the sources that cost money are left out. A yes counts for the number of pictures per source in `cost.items` and nothing more. The backend counts: each request to a paid source takes one off before it goes out, also when it fails. So the status becomes `asks` again, with `cost` for just that, when a new video, making one again, or a single picture from a paid source needs more |
@@ -565,12 +565,18 @@ Error codes of a video: `story_too_alike`, `story_unusable`, `story_unsuitable` 
 | `POST /create/{id}/videos/{video}/speak` `{voice: {id, speed}, all?}` → `Creation` | The same story in another voice; `all`: every video that has a story. The status can become `asks` |
 | `POST /create/{id}/videos/{video}/speak/undo` → `Creation` | Back to the voice before. Costs nothing |
 | `POST /create/{id}/videos/{video}/sample` `{voice_id}` → sound | The first sentence of this story, only for a free voice; else `409 costs_money` |
+| `POST /create/voices/design/start` `{language, prompt?, creation_id?, video_id?}` | Free. `{ description, text, services: { id: 'elevenlabs' \| 'gemini'; ready; error_code; previews: number; cost: number; knows_price: boolean; says_text: boolean; plan; places: { used; total } \| null }[] }`. `description` fits the prompt; `text` is what the previews say, from the story when there is one |
+| `POST /create/voices/design` `{service, description, language, text, turn, accepted}` → `{ id; sample_url }[]` | Makes voices. `turn` 1, 2, ... asks for others with the same words. What was made before comes back for free; otherwise without `accepted`: `409 costs_money`. `422 voice_real_person`, `voice_description_unsuitable`, `voice_description_length` |
+| `GET /create/voices/made` → `{ id; voice: Voice; created_at }[]` | The voices that the user kept |
+| `POST /create/voices/made` `{preview_id, name}` | Keeps one at the service. `voice_places_full` when the plan has no place |
+| `PATCH /create/voices/made/{id}` `{name}`, `DELETE /create/voices/made/{id}` | The name only changes in the app. Deleting also deletes it at the service |
 | `GET /create?job_id=` | The creation that made a project, or an empty list |
 
 ```ts
 interface Voice { id: string; source: 'system' | 'elevenlabs' | 'gemini'; name: string; description: string
   language: 'en' | 'nl'; gender: 'f' | 'm' | ''; age: '' | 'young' | 'middle' | 'old'; accent: string; styles: string[]
   paid: boolean; price_per_1000: number | null        // US dollars for 1000 characters, about
+  made: boolean                                        // from a description of the user
   sample_url: string | null; sample_cost: number | null }   // null and a price: not made yet, and it costs this
 // A video has: voice: { id; name; source } | null (null: a recording of the user) and can_undo_voice: boolean
 // cost.items[] has: unit: 'pictures' | 'characters'. For speech, source is that of the voice

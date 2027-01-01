@@ -24,6 +24,8 @@ export interface Voice {
   sample_url: string | null
   /** Without a free sample: what making one costs, in US dollars, about. It is paid once. */
   sample_cost: number | null
+  /** Made from a description of the user. */
+  made?: boolean
 }
 
 export interface VoiceList {
@@ -48,7 +50,7 @@ export const VOICES = ['create', 'voices']
 export const useVoices = (
   language: CreateLanguage,
   limit: number,
-  filter: { search?: string; gender?: string } = {},
+  filter: { search?: string; gender?: string; tone?: string } = {},
 ) =>
   useQuery({
     queryKey: [...VOICES, language, limit, filter],
@@ -73,6 +75,92 @@ export function useMakeSample() {
     // From now on it is free.
     void queries.invalidateQueries({ queryKey: VOICES })
     return mediaUrl(sample_url)
+  }
+}
+
+/** What a voice is described for: a prompt that is being typed, or a video that is there. */
+export interface VoiceFor {
+  prompt?: string
+  creation_id?: string
+  video_id?: string
+}
+
+export type Designer = 'elevenlabs' | 'gemini'
+
+export interface VoiceDesign {
+  /** A description that fits, to change. */
+  description: string
+  /** What the previews say. */
+  text: string
+  services: {
+    id: Designer
+    ready: boolean
+    error_code: string | null
+    previews: number
+    /** US dollars for one time, about. */
+    cost: number
+    /** False: the service names no price. */
+    knows_price: boolean
+    says_text: boolean
+    plan: 'free' | 'paid' | ''
+    places: { used: number; total: number } | null
+  }[]
+}
+
+export interface VoicePreview {
+  id: string
+  sample_url: string
+}
+
+export interface MadeVoice {
+  id: string
+  voice: Voice
+  created_at: string
+}
+
+/** What the field for describing a voice starts with. Costs nothing. */
+export const useVoiceDesign = (language: CreateLanguage, about: VoiceFor) =>
+  useQuery({
+    queryKey: [...VOICES, 'design', language, about],
+    queryFn: () =>
+      request<VoiceDesign>('POST', '/api/create/voices/design/start', { language, ...about }),
+    staleTime: 60_000,
+  })
+
+/** `accepted`: the user pressed a button that names the costs. */
+export const makePreviews = (wish: {
+  service: Designer
+  description: string
+  language: CreateLanguage
+  text: string
+  turn: number
+  accepted: boolean
+}) => request<VoicePreview[]>('POST', '/api/create/voices/design', wish)
+
+export const useMadeVoices = () =>
+  useQuery({
+    queryKey: [...VOICES, 'made'],
+    queryFn: () => request<MadeVoice[]>('GET', '/api/create/voices/made'),
+  })
+
+export function useChangeMadeVoices() {
+  const queries = useQueryClient()
+  const onSettled = () => queries.invalidateQueries({ queryKey: VOICES })
+  return {
+    keep: useMutation({
+      mutationFn: (wish: { preview_id: string; name: string }) =>
+        request<MadeVoice>('POST', '/api/create/voices/made', wish),
+      onSettled,
+    }),
+    rename: useMutation({
+      mutationFn: ({ id, name }: { id: string; name: string }) =>
+        request<MadeVoice>('PATCH', `/api/create/voices/made/${id}`, { name }),
+      onSettled,
+    }),
+    remove: useMutation({
+      mutationFn: (id: string) => request<void>('DELETE', `/api/create/voices/made/${id}`),
+      onSettled,
+    }),
   }
 }
 

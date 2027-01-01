@@ -98,6 +98,11 @@ Two users can get the same story. The app never repeats one within the last 20 p
 | [Google Gemini](https://aistudio.google.com/docs/speech-generation), `gemini-3.8-flash-tts` | Thirty voices, all in Dutch and English | [$18 for a million pieces of sound](https://aistudio.google.com/docs/pricing) from 1 January 2027: about 2 cents for a video of 35 seconds `[inference]` | There is a free tier, on which Google uses the text to improve its products. [In Europe an app may only be offered with the paid service](https://aistudio.google.com/docs/terms), and users have to be 18. Which voice is a man or a woman is `[unverified]` |
 | OpenAI | Not built | | Its [speech models stop on 6 January 2027](https://developers.openai.com/api/docs/guides/text-to-speech). The successor is for live conversations |
 
+**Voices from a description**, read on 1 January 2027:
+
+- ElevenLabs [makes three voices each time and charges the characters of the preview text once](https://elevenlabs.io/docs/eleven-creative/voices/voice-design); that text has [100 to 1,000 characters](https://elevenlabs.io/docs/api-reference/text-to-voice/design). With $0.08 for 1000 characters that is about 1 cent `[inference]`. A plan has [places for 3 (Free), 10 (Starter), or 30 (Creator) voices](https://elevenlabs.io/docs/help-center/account/general/how-many-voice-slots-do-i-get-per-tier-and-how-can-i-increase-it.md). Whether the free plan may make voices through the API is not in the documentation that we read `[unverified]`.
+- Google Gemini has [its own voice design](https://aistudio.google.com/docs/voice-design) since the 3.8 models: a new voice, not a variation of one of the thirty. A project keeps at most 200, and a voice that is not used for a year goes. The page names no price, and shows only English as the language; that Dutch works is `[unverified]`.
+
 The app cannot see whether a Google key is free or paid, so it always asks before it sends anything.
 
 ### The voice for videos from a prompt
