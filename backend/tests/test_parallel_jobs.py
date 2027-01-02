@@ -567,7 +567,10 @@ class TestControl:
         self, client: TestClient, work: Work, tmp_path: Path
     ) -> None:
         work.hold["transcribe"].clear()
-        busy, job_id = (start(client, new_file(tmp_path)) for _ in range(2))
+        busy = start(client, new_file(tmp_path))
+        # Only now the second one: both are prepared at once, and whoever is ready goes first.
+        until(lambda: work.now["transcribe"])
+        job_id = start(client, new_file(tmp_path))
         until(lambda: is_waiting(client, job_id, "transcribe"))
         for _ in range(5):
             # Over at once while it waits, or a moment later when it was just preparing.
