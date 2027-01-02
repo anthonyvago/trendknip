@@ -1,6 +1,6 @@
 [package]
 name = "trendknip"
-version = "0.2.1"
+version = "0.3.0"
 description = "Trending videos in, captioned vertical clips out."
 license = "MIT"
 edition = "2021"
