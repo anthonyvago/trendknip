@@ -1,12 +1,14 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 
 import {
   useCaptionStyles,
   useClipWords,
   useCropPath,
+  useExportApproved,
   useFillers,
   useJobMedia,
+  useJobWords,
   usePauses,
   type Clip,
   type ClipEdits,
@@ -14,6 +16,7 @@ import {
 import { mediaUrl } from '../../api/client'
 import { useRecordings, type Recording, type VoicePart } from '../../api/voice'
 import type { Job } from '../../api/projects'
+import { Loading } from '../../components/Loading'
 import { Button, ErrorNote, ProgressBar } from '../../components/ui'
 import { useI18n } from '../../i18n'
 import { BrandingSettings } from './branding/BrandingSettings'
@@ -22,11 +25,16 @@ import { Analyses } from '../projects/Analyses'
 import { Credit } from '../projects/Credit'
 import { BatchExport } from './BatchExport'
 import { ClipActions } from './ClipActions'
+import { filtered, LONG_LIST, neighbourOf, type ClipFilter } from './clipFilter'
 import { ClipList } from './ClipList'
 import { ContributionReminder } from './ContributionReminder'
 import { lengthOf } from './clipTime'
+import { nextNew, useGoOn } from './deciding'
+import { DecisionNote, type Decision } from './DecisionNote'
 import { saveStatus, withEdits, type EditState } from './edits'
 import type { EditorStore } from './editorStore'
+import { findEverywhere, type Correction } from './everywhere'
+import { EverywhereNote } from './EverywhereNote'
 import { cropAt, manualFrom } from './framing'
 import { FramingSettings } from './FramingSettings'
 import { Icon } from './icons'
@@ -49,6 +57,7 @@ import { useSelection } from './useSelection'
 import { usePlacedCaptions } from './usePlacedCaptions'
 import { useEditor, useReloadAfterExport, useShortcuts } from './useEditor'
 import { VoiceLane } from './voice/VoiceLane'
+import { MadeVoiceSection } from '../voices/MadeVoiceSection'
 import { VoiceSettings } from './voice/VoiceSettings'
 import { introLength, placeVoice, withVoice } from './voice/layout'
 import { captionWords, moveEdge, timesOf, wordAt, type Range } from './words'
@@ -65,6 +74,7 @@ export function Editor({ job }: { job: Job }) {
   const [params, setParams] = useSearchParams()
   const [playback] = useState(() => new Playback())
   const [help, setHelp] = useState(false)
+  const { goOn, setGoOn } = useGoOn()
   useReloadAfterExport(job.id)
 
   const clip = clips.find(({ id }) => id === params.get('clip')) ?? clips[0]
@@ -120,12 +130,14 @@ export function Editor({ job }: { job: Job }) {
           onSelect={select}
           onChanged={showChanged}
           onHelp={() => setHelp(true)}
+          goOn={goOn}
         />
       ) : (
         <div className="p-8">
           <ErrorNote error={loaded.error}>
             <Button onClick={() => void loaded.refetch()}>{t('projects.reload')}</Button>
           </ErrorNote>
+          {loaded.isPending && <Loading text={t('editor.loading')} />}
           {loaded.data?.length === 0 && (
             <div className="mx-auto grid max-w-2xl gap-6">
               <NoMoment job={job} />
@@ -134,7 +146,7 @@ export function Editor({ job }: { job: Job }) {
           )}
         </div>
       )}
-      {help && <ShortcutHelp onClose={() => setHelp(false)} />}
+      {help && <ShortcutHelp goOn={goOn} onGoOn={setGoOn} onClose={() => setHelp(false)} />}
     </div>
   )
 }
@@ -160,6 +172,7 @@ function ClipEditor({
   onSelect,
   onChanged,
   onHelp,
+  goOn,
 }: {
   job: Job
   clip: Clip
@@ -171,6 +184,8 @@ function ClipEditor({
   onSelect: (id: string) => void
   onChanged: (ids: string[] | null) => void
   onHelp: () => void
+  /** Open the next new clip after a decision. */
+  goOn: boolean
 }) {
   const { t } = useI18n()
   const [own, setOwn] = useState(false)
@@ -245,7 +260,22 @@ function ClipEditor({
     (change: Partial<ClipEdits>, continuous?: boolean) => store.edit(clip.id, change, continuous),
     [store, clip.id],
   )
-  const setWordEdits = useCallback((word_edits: Clip['word_edits']) => edit({ word_edits }), [edit])
+  const [correction, setCorrection] = useState<{ step: object; made: Correction } | null>(null)
+  const setWordEdits = useCallback(
+    (word_edits: Clip['word_edits'], made: Omit<Correction, 'clipId'>) => {
+      edit({ word_edits })
+      const step = store.getState().past.at(-1)
+      if (step) setCorrection({ step, made: { ...made, clipId: clip.id } })
+    },
+    [edit, store, clip.id],
+  )
+  // Only right after the correction, so it never is about something the user forgot.
+  const lastCorrection = correction?.step === state.past.at(-1) ? correction?.made : undefined
+  const allWords = useJobWords(job.id, lastCorrection !== undefined).data
+  const everywhere = useMemo(
+    () => (lastCorrection && allWords ? findEverywhere(lastCorrection, allWords, clips) : null),
+    [lastCorrection, allWords, clips],
+  )
   const trim = useCallback((next: Range) => edit({ ...next }), [edit])
   const moveTo = useCallback(
     (edge: 'start' | 'end', word: number) => trim(moveEdge(range, edge, word)),
@@ -275,17 +305,48 @@ function ClipEditor({
     playback.rewind()
   }, [playback, clip.id])
 
-  const selection = useSelection(clips, clip.id, onSelect)
-  /** The clips that are selected together, or else the one that is open. */
-  const decide = (status: 'kept' | 'discarded') => {
-    if (!selection.ids.size) return edit({ status })
-    store.setStatus([...selection.ids], status)
-    selection.clear()
+  const [filter, setFilter] = useState<ClipFilter>('all')
+  const shown = filtered(clips, clips.length > LONG_LIST ? filter : 'all')
+  const selection = useSelection(shown, clip.id, onSelect)
+  const startBatch = useExportApproved()
+  const exportApproved = async () => {
+    // Export uses what is saved.
+    if (await store.saveNow()) startBatch.mutate(job.id)
   }
 
-  const neighbour = (step: number) => {
-    const next = clips[clips.findIndex(({ id }) => id === clip.id) + step]
-    if (next) onSelect(next.id)
+  const [decision, setDecision] = useState<Decision | null>(null)
+  const actions = useRef<HTMLDivElement>(null)
+  const keepsFocus = useRef(false)
+  const decided = (status: Decision['status']) => {
+    const step = store.getState().past.at(-1)
+    if (step) setDecision({ status, step })
+    startBatch.reset()
+  }
+  const judge = (status: Decision['status']) => {
+    const next = goOn && clip.status === 'candidate' ? nextNew(clips, clip.id) : null
+    edit({ status })
+    decided(status)
+    if (!next) return
+    keepsFocus.current = actions.current?.contains(document.activeElement) ?? false
+    onSelect(next)
+  }
+  // The buttons are those of another clip then. The keyboard stays at the same place.
+  useEffect(() => {
+    if (keepsFocus.current) actions.current?.querySelector<HTMLElement>('.btn-primary')?.focus()
+    keepsFocus.current = false
+  }, [clip.id])
+  /** The clips that are selected together, or else the one that is open. */
+  const decide = (status: Decision['status']) => {
+    if (!selection.ids.size) return judge(status)
+    store.editAll([...selection.ids].map((clipId) => ({ clipId, edits: { status } })))
+    decided(status)
+    selection.clear()
+  }
+  const lastDecision = decision?.step === state.past.at(-1) ? decision : null
+
+  const neighbour = (step: 1 | -1) => {
+    const next = neighbourOf(clips, shown, clip.id, step)
+    if (next) onSelect(next)
   }
   const trimHere = (edge: 'start' | 'end') => {
     const word =
@@ -304,6 +365,7 @@ function ClipEditor({
     setEnd: () => trimHere('end'),
     selectUp: () => selection.extendBy(-1),
     selectDown: () => selection.extendBy(1),
+    toggleSelection: () => selection.toggle(clip.id),
     selectAll: selection.all,
     clearSelection: selection.clear,
     approve: () => decide('kept'),
@@ -315,7 +377,7 @@ function ClipEditor({
 
   const saveError = Object.values(state.errors)[0]
   // The list shows the length of the clip as it is now, also before it is saved.
-  const listed = clips.map((other) =>
+  const listed = shown.map((other) =>
     other.id === clip.id ? { ...clip, duration_s: lengthOf(timeline) } : other,
   )
 
@@ -327,6 +389,13 @@ function ClipEditor({
       <div className="flex min-h-0 flex-col overflow-y-auto border-r border-line max-[44rem]:border-r-0 max-[44rem]:border-b">
         <ClipList
           clips={listed}
+          total={clips.length}
+          filter={filter}
+          onFilter={(next) => {
+            // What is selected and out of sight would be approved unseen.
+            selection.clear()
+            setFilter(next)
+          }}
           selectedId={clip.id}
           onSelect={onSelect}
           selection={selection}
@@ -341,7 +410,8 @@ function ClipEditor({
         <BatchExport
           jobId={job.id}
           clips={clips}
-          saveFirst={store.saveNow}
+          start={startBatch}
+          onStart={() => void exportApproved()}
           canExport={hasFile}
           className="max-h-72 min-h-16 overflow-y-auto border-t border-line px-4 py-3"
         />
@@ -384,7 +454,13 @@ function ClipEditor({
           title={clip.title}
           onTitle={(title, continuous) => edit({ title }, continuous)}
         />
-        <div className="min-h-0 flex-1 max-[44rem]:h-96 max-[44rem]:flex-none">
+        <div className="relative min-h-0 flex-1 max-[44rem]:h-96 max-[44rem]:flex-none">
+          {cropPath.isLoading && (
+            <Loading
+              text={t('editor.framing.busy')}
+              className="absolute inset-x-0 top-2 z-10 mx-auto w-fit max-w-60 rounded-tk bg-bg/85 px-2.5 py-1 text-center text-xs"
+            />
+          )}
           {job.source && !hasFile ? (
             <MissingVideo source={job.source} />
           ) : media.video_url === null ? (
@@ -442,6 +518,11 @@ function ClipEditor({
             edits={clip.word_edits}
             onEdits={setWordEdits}
             onEdge={moveTo}
+            note={
+              everywhere && (
+                <EverywhereNote found={everywhere} onAccept={() => store.editAll(everywhere.changes)} />
+              )
+            }
           />
           <OpeningCheck
             clip={clip}
@@ -455,6 +536,7 @@ function ClipEditor({
             onEnd={(word) => moveTo('end', word)}
             onTitleCard={(title_card) => edit({ title_card })}
           />
+          {job.provider === 'made' && <MadeVoiceSection jobId={job.id} clip={clip} />}
           <VoiceSettings
             key={`voice-${clip.id}`}
             jobId={job.id}
@@ -517,11 +599,18 @@ function ClipEditor({
           )}
           <TitleChoice clip={clip} words={words} onTitle={(title) => edit({ title })} />
         </div>
-        <div className="border-t border-line p-4">
+        <div ref={actions} className="border-t border-line p-4">
+          <DecisionNote
+            decision={lastDecision}
+            clips={clips}
+            onUndo={() => onChanged(store.undo())}
+            canExport={hasFile && startBatch.isIdle}
+            onExport={() => void exportApproved()}
+          />
           <ClipActions
             key={clip.id}
             clip={clip}
-            onStatus={(status) => edit({ status })}
+            onDecide={judge}
             saveFirst={store.saveNow}
             canExport={hasFile}
           />

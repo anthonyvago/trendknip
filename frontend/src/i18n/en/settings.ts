@@ -28,6 +28,9 @@ const settings: Record<keyof typeof nl, string> = {
   "settings.section.ai": "Choosing highlights",
   "settings.section.ai.intro":
     "Choose who picks the best moments from a video. You can always change this.",
+  "settings.section.create": "Videos from a prompt",
+  "settings.section.create.intro":
+    "This is for new videos. You can still change it with every prompt.",
   "settings.section.transcription": "Transcription",
   "settings.section.transcription.intro":
     "The app turns speech into text on your own computer. That text is used for highlights and captions.",
@@ -84,6 +87,7 @@ const settings: Record<keyof typeof nl, string> = {
   "settings.theme": "Theme",
 
   "settings.return": "Back",
+  "settings.return.project": "Back to the project",
   "settings.return.video": "Back to the video",
 
   // Trends
@@ -190,63 +194,69 @@ const settings: Record<keyof typeof nl, string> = {
     "Counted from the last time you used the video. A video stays as long as you have not exported a clip from it.",
 
   // AI
+  "settings.old_keys":
+    "Keys that the app no longer uses",
+  "settings.old_keys.help":
+    "They are still in the safe of your computer. Nothing uses them, so you can remove them.",
+  "settings.old_keys.remove":
+    "Remove",
+  "settings.old_keys.remove_name":
+    "Remove the key for {name}",
   "settings.ai.method": "Way to choose highlights",
   "settings.ai.quick": "Without AI",
   "settings.ai.quick.help":
-    "Free and ready right away. Looks at pace, questions, and silences. Nothing leaves your computer.",
-  "settings.ai.ollama": "AI on your own computer (Ollama)",
-  "settings.ai.ollama.help":
-    "Free, and nothing leaves your computer. You need the Ollama program and a fast computer.",
-  "settings.ai.anthropic": "Claude by Anthropic",
-  "settings.ai.anthropic.help":
-    "Understands the content well. You pay Anthropic per use and send along the text of the video.",
-  "settings.ai.openai": "OpenAI or a similar service",
-  "settings.ai.openai.help":
-    "Understands the content well. You pay the service per use and send along the text of the video.",
-  "settings.ai.gemini": "Gemini by Google",
-  "settings.ai.gemini.help":
-    "Understands the content well. Use goes through your Google account. You send along the text of the video.",
-  "settings.ai.service.anthropic": "Anthropic",
-  "settings.ai.service.openai": "OpenAI",
-  "settings.ai.service.gemini": "Google",
+    "Ready right away. Looks at pace, questions, and pauses. Nothing leaves your computer.",
   "settings.ai.notice.title": "The text of your video leaves your computer",
   "settings.ai.notice.text":
     "With every analysis, the app sends what is said in the video, as text, to {service}. What your channel is about and your wishes for clips go along too, if you filled them in. Picture and sound stay on your computer.",
   "settings.ai.notice.people":
     "If people in the video say something personal or confidential, ask first whether this is allowed.",
-  "settings.ai.notice.cost":
-    "The service charges your own account and has its own privacy policy.",
   "settings.ai.notice.accept": "Understood, use this AI",
-  "settings.ai.key": "Key of the service",
-  "settings.ai.key.open": "Create a key on the website",
   "settings.ai.checking": "Checking the connection…",
   "settings.ai.retry": "Check again",
-  "settings.ai.status.ok": "Connected",
-  "settings.ai.status.bad_key":
-    "The service does not accept this key. Copy it again and choose Replace.",
-  "settings.ai.status.unreachable":
-    "The service cannot be reached. Check your internet connection and the address.",
-  "settings.ai.status.no_models":
-    "The service answers, but offers no models. Check your account or the address.",
-  "settings.ai.status.rate_limited":
-    "The service is too busy, or your credit has run out. Check your account or try again later.",
   "settings.ai.status.error":
-    "The service gave an unexpected answer. Try again later.",
-  "settings.ai.status.ollama.ok": "Ollama is running on this computer.",
-  "settings.ai.status.ollama.unreachable":
-    "Ollama was not found. Install it, start it, and then check again.",
-  "settings.ai.status.ollama.no_models":
-    "Ollama is running, but has no model yet. Download one below.",
+    "Ollama gave an unexpected answer. Try again later.",
   "settings.ai.model": "Model",
   "settings.ai.model.choose": "Choose a model",
-  "settings.ai.model.help": "This list comes straight from the provider.",
-  "settings.ai.address.openai": "Use another service",
-  "settings.ai.address.openai.help":
-    "For services that work like OpenAI. Leave empty for OpenAI itself.",
-  "settings.ai.address.ollama": "Ollama runs somewhere else",
-  "settings.ai.address.ollama.help":
-    "Only needed when Ollama is on another computer.",
+  "settings.ai.model.help":
+    "These are the models that Ollama has.",
   "settings.ollama.get": "Get Ollama",
+  "settings.ai.ollama": "Your own AI, at home (Ollama)",
+  "settings.ai.ollama.help":
+    "Understands better what is said. Ollama is a program on this computer or on another one in your home. Your text does not go to a company.",
+  "settings.ollama.where": "Where does Ollama run?",
+  "settings.ollama.here": "On this computer",
+  "settings.ollama.elsewhere": "On another computer in my network",
+  "settings.ollama.address.help":
+    "The name or the number of that computer, such as homeserver or 192.168.1.20. The app adds the rest.",
+  "settings.ollama.place.here": "this computer",
+  "settings.ollama.connected": "Connected to Ollama on {place}",
+  "settings.ollama.text.here":
+    "The text of your video stays on this computer.",
+  "settings.ollama.text.network":
+    "The text of your video goes to {place} and stays within your own network.",
+  "settings.ollama.text.away":
+    "The text of your video goes to {place}, over the internet.",
+  "settings.ollama.no_models": "Ollama has no model yet. Download one below.",
+  "settings.ollama.http_only":
+    "Ollama on {place} answers, but only without https. That is fine within your own network.",
+  "settings.ollama.use": "Use {address}",
+  "settings.ollama.not_ollama":
+    "Something answers at this address, but it is not Ollama. Check the number after the colon. It is usually 11434.",
+  "settings.ollama.silent.here":
+    "Ollama was not found on this computer. Install it, start it, and then check again.",
+  "settings.ollama.silent": "Ollama on {place} does not answer. Check this:",
+  "settings.ollama.check.on": "Is that computer on?",
+  "settings.ollama.check.runs": "Does Ollama run there?",
+  "settings.ollama.check.host":
+    "May other computers use it? Then OLLAMA_HOST is set to 0.0.0.0 in Ollama.",
+  "settings.ollama.check.firewall":
+    "Does the firewall of that computer let port 11434 through?",
+  "settings.ollama.manual": "Open the Ollama manual",
+  "settings.next.problem.not_ollama":
+    "Another program answers at the address of Ollama.",
+  "settings.next.problem.http_only":
+    "Ollama only answers without https.",
   "settings.ollama.pull": "Download another model",
   "settings.ollama.pull.help":
     "Find a model on the Ollama website and copy its name. Choose one that is smaller than the memory of your computer. Models with cloud in their name do not work here, because your text would leave your computer.",
@@ -257,8 +267,6 @@ const settings: Record<keyof typeof nl, string> = {
   "settings.ollama.stop": "Stop download",
   "settings.ollama.failed":
     "{model} was not downloaded. Check the name and your internet connection.",
-  "settings.ai.key.not_needed":
-    "This service runs on your own computer, so it does not need a key.",
 
   // What the next analysis uses
   "settings.next.quick": "The next analysis chooses highlights without AI.",
@@ -268,16 +276,14 @@ const settings: Record<keyof typeof nl, string> = {
   "settings.next.without_ai": "Continue without AI",
   "settings.next.read": "Read what leaves your computer",
   "settings.next.problem.notice": "First read what goes to this AI.",
-  "settings.next.problem.no_key": "A key is still missing.",
-  "settings.next.problem.bad_key": "The service does not accept your key.",
   "settings.next.problem.no_model": "Choose a model.",
   "settings.next.problem.model_gone":
-    "The provider no longer offers the chosen model. Choose another model.",
+    "Ollama no longer has the chosen model. Choose another model.",
   "settings.next.problem.no_models": "There is no model to use yet.",
-  "settings.next.problem.unreachable": "The chosen AI cannot be reached.",
-  "settings.next.problem.rate_limited":
-    "The service is too busy, or your credit has run out.",
-  "settings.next.problem.error": "The service gave an unexpected answer.",
+  "settings.next.problem.unreachable":
+    "Ollama cannot be reached.",
+  "settings.next.problem.error":
+    "Ollama gave an unexpected answer.",
   "settings.next.speech": "The next analysis uses the speech model {name}.",
   "settings.next.speech_download":
     "It is not on your computer yet. The app will download it first ({size}).",
@@ -304,6 +310,9 @@ const settings: Record<keyof typeof nl, string> = {
   "settings.model.large-v3-turbo": "Extra large, faster",
   "settings.model.large-v3-turbo.help":
     "Almost as accurate as the largest model, but faster.",
+  "settings.model.voices-kitten": "Kitten, 16 voices",
+  "settings.model.voices-supertonic": "Supertonic, 20 voices",
+  "settings.model.voices-pokka": "Pokka, 12 voices",
   "settings.model.face_landmarker": "Finding faces",
   "settings.model.size": "{size} to download.",
   "settings.model.installed": "On your computer ({size}).",
@@ -315,8 +324,6 @@ const settings: Record<keyof typeof nl, string> = {
   "settings.model.background": "You can carry on in the meantime.",
   "settings.model.failed":
     "The download failed. Check your internet connection and try again.",
-  "settings.model.disk_full":
-    "There is not enough space on your computer. Free up some space and try again.",
   "settings.model.delete": "Delete",
   "settings.model.delete.label": "Delete {name}",
   "settings.model.delete.title": "Delete {name}?",
@@ -365,7 +372,7 @@ const settings: Record<keyof typeof nl, string> = {
   "settings.clips.wishes": "Your wishes",
   "settings.clips.topic": "What is your channel about?",
   "settings.clips.topic.help":
-    "A few words, not required. An AI looks at this when it chooses moments. If you choose an AI service, this text goes along.",
+    "A few words, not required. An AI looks at this when it chooses moments. This text then goes along.",
   "settings.clips.topic.example": "For example: gardening for beginners",
   "settings.clips.wishes.label": "What should the AI look for?",
   "settings.clips.wishes.help": "This only works if you have chosen an AI.",
@@ -393,7 +400,6 @@ const settings: Record<keyof typeof nl, string> = {
   "settings.export.pauses.all.help":
     "Also silences from half a second. Sounds quick, sometimes rushed.",
   "settings.export.folder": "Folder for your clips",
-  "settings.export.folder.default": "The default folder of TrendKnip",
   "settings.export.folder.choose": "Choose another folder",
   "settings.export.folder.reset": "Use the default folder",
   "settings.export.pattern": "File name",
@@ -426,25 +432,20 @@ const settings: Record<keyof typeof nl, string> = {
 
   // Postiz
   "settings.postiz.where": "Where does your Postiz run?",
-  "settings.postiz.intro": "Postiz is a separate service with its own account.",
-  "settings.postiz.cloud": "Postiz Cloud",
-  "settings.postiz.cloud.help":
-    "The easiest way to start. Check the price on the Postiz website first.",
-  "settings.postiz.own": "Own server",
-  "settings.postiz.own.help":
-    "Only if you or someone else installed Postiz yourselves.",
+  "settings.postiz.intro":
+    "Postiz posts your clips for you. The app works with Postiz on a server of your own, or of someone you know. Without it you post by hand.",
   "settings.postiz.address.help":
     "Usually the address of your Postiz with /api at the end.",
-  "settings.postiz.tiktok": "Good to know with your own server",
+  "settings.postiz.tiktok":
+    "Good to know",
   "settings.postiz.tiktok.text":
     "For TikTok you need your own TikTok app. Until TikTok has reviewed it, only you can see your posts. At most 5 people can then post per 24 hours, and their accounts have to be private.",
   "settings.postiz.youtube.text":
-    "For YouTube you need your own project at Google. With Postiz Cloud you need none of this.",
+    "For YouTube you need your own project at Google.",
   "settings.postiz.connect": "Connect",
   "settings.postiz.key": "Postiz key",
   "settings.postiz.key.help":
     "You find it in Postiz under Settings, Developers, Public API.",
-  "settings.postiz.open": "Open Postiz",
   "settings.postiz.test": "Test connection",
   "settings.postiz.test.ok": "The connection works.",
   "settings.postiz.test.key_missing": "There is no key yet. Paste it above.",
@@ -497,9 +498,10 @@ const settings: Record<keyof typeof nl, string> = {
   "settings.privacy.youtube": "Discover uses YouTube",
   "settings.privacy.youtube.text":
     "With your key, the app requests information about videos through the YouTube API Services. That way Google sees which countries and topics you ask for. By using TrendKnip you also agree to the YouTube Terms of Service. The Google privacy policy explains how Google handles your data.",
-  "settings.privacy.ai": "An AI service only gets text",
+  "settings.privacy.ai":
+    "An AI only gets text, on a computer you choose",
   "settings.privacy.ai.text":
-    "If you choose an AI service, the text of what is said goes to that service, with what you filled in about your channel and your wishes. The app tells you beforehand. You can also work without such a service.",
+    "If you choose Ollama, it gets the text of what is said, with what you filled in about your channel and your wishes. If Ollama is on another computer, the text goes to that one, and the app tells you beforehand. You can also work without an AI.",
   "settings.privacy.people": "People on screen have rights too",
   "settings.privacy.people.text":
     "The app finds where faces are and turns speech into text. Both happen on your own computer, and the app does not recognise who someone is. If people are recognisable, you may still need their consent, especially in the EU and in the US state of Illinois. Ask for it beforehand.",

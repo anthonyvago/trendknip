@@ -17,11 +17,12 @@ from helpers import make_client
 from media_files import make_audio, make_video, pitch_of, run_ffmpeg, samples_of, two_tracks
 
 from trendknip import app as app_module
-from trendknip import paths
+from trendknip import disk, paths
 from trendknip.db import publish_store, store
 from trendknip.db.models import Clip, Export, Job, Source, new_id
 from trendknip.db.publish_store import Publication
-from trendknip.importers import IMPORTERS, ImportRequest, files, run_import
+from trendknip.importers import IMPORTERS, ImportRequest, adding, files, run_import
+from trendknip.importers.base import ProgressFn
 from trendknip.jobs import previews
 from trendknip.pipeline import ffmpeg
 from trendknip.security import TOKEN_HEADER
@@ -70,6 +71,81 @@ class TestImport:
         assert video.exists()
         assert client.get("/api/sources").json() == [body]
         assert client.get(f"/api/sources/{body['id']}").json() == body
+
+    def test_the_same_file_again_asks_first(self, client: TestClient, video: Path) -> None:
+        first = import_path(client, video).json()
+        refused = import_path(client, video)
+        assert (refused.status_code, error_code(refused)) == (409, "already_added")
+        assert refused.json()["detail"]["source_id"] == first["id"]
+        assert refused.json()["detail"]["job_id"] is None
+        upload = {"file": (video.name, video.read_bytes())}
+        assert error_code(client.post("/api/sources/upload", files=upload)) == "already_added"
+        assert len(client.get("/api/sources").json()) == 1
+
+        again = {"path": str(video), "again": True}
+        assert client.post("/api/sources/import", json=again).status_code == 201
+        assert client.post("/api/sources/upload?again=true", files=upload).status_code == 201
+        assert len(client.get("/api/sources").json()) == 3
+
+    def test_another_file_with_the_same_name(
+        self, client: TestClient, video: Path, tmp_path: Path
+    ) -> None:
+        import_path(client, video)
+        other = make_video(tmp_path / video.name, size="640x360", duration_s=2)
+        assert import_path(client, other).status_code == 201
+
+    def test_tells_how_far_the_copy_is(
+        self, client: TestClient, video: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        seen: list[float | None] = []
+        check_media = files.check_media
+
+        def check(file: Path) -> ffmpeg.MediaInfo:
+            seen.append(adding.progress_of("mine"))
+            return check_media(file)
+
+        def ask() -> float | None:
+            return client.get("/api/sources/importing/mine").json()["progress"]
+
+        monkeypatch.setattr(files, "_clone", lambda *_: False)
+        monkeypatch.setattr(files, "check_media", check)
+        assert ask() is None
+        body = {"path": str(video), "import_id": "mine"}
+        assert client.post("/api/sources/import", json=body).status_code == 201
+        assert seen == [1.0]
+        assert ask() is None
+
+    def test_a_copy_counts_as_work_and_stops_at_once(
+        self, client: TestClient, video: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        reached, go_on = threading.Event(), threading.Event()
+        steps: list[int] = []
+
+        def slow(original: Path, target: Path, progress: ProgressFn) -> None:
+            for step in range(100):
+                target.write_bytes(b"x" * step)
+                progress(step / 100)
+                steps.append(step)
+                if step == 2:
+                    reached.set()
+                    assert go_on.wait(10)
+
+        monkeypatch.setattr(files, "_copy", slow)
+        body = {"path": str(video), "import_id": "mine"}
+        with ThreadPoolExecutor(1) as pool:
+            answer = pool.submit(client.post, "/api/sources/import", json=body)
+            assert reached.wait(10)
+            assert client.get("/api/health").json()["work"] == ["import"]
+            assert client.get("/api/sources/importing/mine").json()["progress"] == 0.02
+            assert client.delete("/api/sources/importing/mine").status_code == 204
+            go_on.set()
+            stopped = answer.result(10)
+        assert (stopped.status_code, error_code(stopped)) == (409, "cancelled")
+        assert steps == [0, 1, 2]
+        assert client.get("/api/health").json()["work"] == []
+        assert client.get("/api/sources").json() == []
+        assert media_files_left() == []
+        assert client.delete("/api/sources/importing/mine").status_code == 204
 
     def test_never_says_where_the_copy_is(
         self, client: TestClient, video: Path, trendknip_home: Path
@@ -146,7 +222,7 @@ class TestImport:
     def test_a_full_disk(
         self, client: TestClient, video: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        usage = type("Usage", (), {"free": files.RESERVE_BYTES})
+        usage = type("Usage", (), {"free": disk.RESERVE_BYTES})
         monkeypatch.setattr(files.shutil, "disk_usage", lambda _: usage)
         # On a Mac a copy on the same disk takes no space.
         monkeypatch.setattr(files, "_clone", lambda *_: False)
@@ -154,6 +230,9 @@ class TestImport:
         response = import_path(client, video)
 
         assert (response.status_code, error_code(response)) == (507, "disk_full")
+        detail = response.json()["detail"]
+        assert detail["needed_bytes"] == video.stat().st_size + disk.RESERVE_BYTES
+        assert detail["free_bytes"] == disk.RESERVE_BYTES
         assert media_files_left() == []
 
     @pytest.mark.parametrize("name", ["recording.webm", "recording.mkv"])
@@ -516,7 +595,25 @@ class TestPlayer:
 
         assert picture.headers["content-type"] == "image/jpeg"
         assert picture.content.startswith(b"\xff\xd8")
+        assert picture.headers["cache-control"] == "private, max-age=3600"
         assert client.get(sign(f"/media/thumbnail/{sound.id}")).status_code == 404
+
+    def test_a_picture_keeps_its_address_until_the_video_is_another(
+        self, client: TestClient, video: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The list of projects asks again every moment while something runs."""
+        job = self.job_of(client, video)
+
+        def address(now: float) -> str:
+            monkeypatch.setattr("trendknip.security.time.time", lambda: now)
+            return client.get("/api/jobs").json()[0]["thumbnail_url"]
+
+        first = address(1_800_000_000)
+        assert {address(1_800_000_000 + 1.5 * step) for step in range(6)} == {first}
+
+        source = store.get_source(job.source_id)
+        store.update_source(replace(source, size_bytes=source.size_bytes + 1))
+        assert address(1_800_000_009) != first
 
     def test_the_thumbnail_outlives_the_video(self, client: TestClient, video: Path) -> None:
         sign = client.app.state.security.sign

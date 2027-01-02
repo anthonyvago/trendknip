@@ -34,6 +34,8 @@ const errors = {
   'error.invalid_request':
     'De app kon dit niet verwerken. Controleer wat je hebt ingevuld en probeer het opnieuw.',
   'error.not_found': 'Dit bestaat niet meer. Ga terug en kies opnieuw.',
+  'error.cancelled': 'Dit is geannuleerd.',
+  'error.already_added': 'Dit bestand staat al bij je projecten.',
   'error.unsupported_format':
     'Dit soort bestand werkt niet. Kies een video (mp4, mov, mkv, webm, m4v) of geluid (mp3, wav, m4a).',
   'error.unreadable_media':
@@ -50,27 +52,19 @@ const errors = {
   'error.no_speech':
     'In deze video is geen spraak gevonden. Controleer of het geluid klopt, of kies een groter spraakmodel bij Instellingen.',
   'error.no_clips':
-    'Er is geen sterk moment gevonden, dus krijg je ook geen saaie clips. Probeer een video met een verhaal, een vraag of duidelijk advies. Bij Instellingen kun je een AI-dienst of een kortere minimale lengte kiezen.',
+    'Er is geen sterk moment gevonden, dus krijg je ook geen saaie clips. Probeer een video met een verhaal, een vraag of duidelijk advies. Bij Instellingen kun je Ollama of een kortere minimale lengte kiezen.',
   'error.model_missing':
     'Dit spraakmodel bestaat niet meer. Kies een ander model bij Instellingen.',
   'error.model_download_failed':
     'Het model kon niet worden gedownload. Controleer je internetverbinding en probeer het opnieuw.',
   'error.ai_notice_required':
-    'De tekst van je video gaat naar een AI-dienst. Lees bij Instellingen, onder Highlights kiezen, wat dat betekent.',
+    'De tekst van je video gaat naar een andere computer. Lees bij Instellingen, onder Highlights kiezen, wat dat betekent.',
   'error.cloud_model':
     'Dit model draait op de servers van Ollama, dus de tekst van je video zou je computer verlaten. Kies een model zonder cloud in de naam.',
-  'error.ai_no_key':
-    'Er is nog geen sleutel ingesteld voor deze AI-dienst. Voeg die toe bij Instellingen, of kies Zonder AI.',
-  'error.ai_bad_key':
-    'De AI-dienst accepteert je sleutel niet. Controleer de sleutel bij Instellingen.',
-  'error.ai_rate_limited':
-    'Je limiet of tegoed bij de AI-dienst is op. Wacht even, vul je tegoed aan of kies een andere methode.',
-  'error.ai_unreachable':
-    'De AI-dienst is niet bereikbaar. Controleer je internetverbinding. Gebruik je Ollama, kijk dan of het draait.',
+  'error.ai_ollama_unreachable':
+    'Ollama op {address} antwoordt niet. Zet die computer aan, start Ollama en probeer het opnieuw.',
   'error.ai_model_missing':
     'Er is geen AI-model gekozen, of het gekozen model bestaat niet meer. Kies een model bij Instellingen.',
-  'error.ai_refused':
-    'De AI-dienst wil deze video niet beoordelen. Probeer een andere dienst of kies Zonder AI.',
   'error.ai_bad_answer':
     'Het AI-model gaf geen bruikbaar antwoord. Probeer het opnieuw of kies een ander model.',
   'error.media_missing':
@@ -79,6 +73,15 @@ const errors = {
     'Er is niet genoeg ruimte voor al deze clips. Maak ruimte vrij, of exporteer ze een voor een.',
   'error.disk_full':
     'Je schijf is vol. Maak ruimte vrij en probeer het opnieuw.',
+  'error.disk_full.space':
+    'Niet genoeg ruimte op je schijf. Nodig: {needed}. Vrij: {free}. Maak ruimte vrij en probeer het opnieuw.',
+  'error.batch_disk_full.space':
+    'Niet genoeg ruimte voor al deze clips. Nodig: {needed}. Vrij: {free}. Maak ruimte vrij, of exporteer ze een voor een.',
+  'error.disk_full.storage': 'Opslag bekijken',
+  'error.create_failed':
+    'De app kon deze video niet in elkaar zetten. Je verhaal is bewaard. Probeer het opnieuw. Blijft het misgaan, maak dan een foutrapport.',
+  'error.export_failed':
+    'Deze clip kon niet worden geëxporteerd. Je video en je aanpassingen zijn veilig. Probeer het opnieuw. Blijft het misgaan, maak dan een foutrapport.',
   'error.ffmpeg_failed':
     'De video kon niet worden verwerkt. Misschien is het bestand beschadigd. Probeer een ander bestand.',
   'error.internal':
@@ -141,13 +144,9 @@ const errors = {
     'Dit adres klopt niet. Een adres begint met https:// en bevat geen naam of wachtwoord.',
   'error.https_required':
     'Dit adres begint met http, waardoor je sleutel leesbaar over internet gaat. Gebruik een adres dat met https begint.',
-  'error.no_subscription':
-    'Postiz kent je sleutel, maar je account heeft geen abonnement. Controleer dat in Postiz.',
   'error.postiz_error': 'Postiz heeft een storing. Probeer het later opnieuw.',
   'error.postiz_refused':
-    'Postiz weigert dit bericht. Controleer de tekst en de instellingen van het kanaal.',
-  'error.plan_limit':
-    'Je Postiz-abonnement staat deze maand niet meer berichten toe. Kijk in Postiz wat je kunt doen.',
+    'Postiz weigert dit bericht. Controleer de tekst en de instellingen van het kanaal, en kijk in Postiz of er nog berichten bij kunnen.',
   'error.rate_limited':
     'Postiz neemt maar een beperkt aantal berichten per uur aan. Probeer het later opnieuw. Je video hoeft dan niet nog eens geüpload te worden.',
   'error.platform_failed':
@@ -184,12 +183,14 @@ const errors = {
     'Het bestand is niet te openen. Controleer of je er toegang toe hebt.',
   'error.cannot_write':
     'Opslaan op deze plek lukt niet. Kies een andere map of maak ruimte vrij.',
+  'error.framing_failed':
+    'De app stopte twee keer terwijl hij gezichten zocht in deze clip. Het kader staat daarom in het midden. Kies zelf een kader als dat beter is.',
   'error.faces_unavailable':
     'De app kan nu geen gezichten zoeken, dus het kader staat in het midden. Controleer je internetverbinding en open de clip opnieuw, of kies zelf een kader.',
 
   // Links
   'error.module_off':
-    'De importmodule staat uit. Zet hem aan, of kies een bestand op je computer.',
+    'Video’s van internet ophalen staat uit. Zet het aan, of kies een bestand op je computer.',
   'error.bad_link':
     'Dit is geen link naar een video op internet. Kopieer het hele adres uit de browser. Het begint met https://.',
   'error.link_not_supported':
@@ -227,6 +228,71 @@ const errors = {
     'Een opname van je stem is weg. Haal die uit de clip of neem hem opnieuw op.',
   'error.voice_words_failed': 'Het lukte niet om op te schrijven wat je zei.',
   'error.voice_stopped': 'Dit stopte omdat de app sloot. Neem het opnieuw op.',
+
+  // Videos from a prompt
+  'error.story_too_alike':
+    'Dit verhaal bleef te veel lijken op een van de andere. Probeer het opnieuw, of schrijf het zelf.',
+  'error.story_unusable':
+    'De AI schreef drie keer iets waar geen video van te maken is. Probeer het opnieuw, of kies een ander model.',
+  'error.story_unsuitable':
+    'Het verhaal was niet geschikt voor een breed publiek. Verander je opdracht een beetje en probeer het opnieuw.',
+  'error.prompt_empty':
+    'Typ eerst wat voor video je wilt.',
+  'error.prompt_unsuitable':
+    'Hier maakt de app geen video van. Kies een onderwerp dat ook voor kinderen geschikt is, zonder echte personen.',
+  'error.ad_needs_name':
+    'Hoe heet het? Zet de naam tussen aanhalingstekens in je opdracht, zoals: voor mijn bedrijf "De Korenaar".',
+  'error.ad_needs_what':
+    'Wat doet het, en voor wie? Voeg één zin toe aan je opdracht, zoals: wij repareren fietsen aan huis.',
+  'error.ad_needs_when':
+    'Wanneer is het? Zet de dag in je opdracht, zoals: op zaterdag 6 juni om 14.00 uur.',
+  'error.writer_missing':
+    'Voor dit verhaal heeft de app Ollama nodig. Stel die in bij Instellingen, Highlights kiezen, of schrijf het verhaal zelf.',
+  'error.voice_model_missing':
+    'De stem staat nog niet op je computer. Probeer het opnieuw, dan downloadt de app hem.',
+  'error.voice_failed':
+    'Het voorlezen is mislukt. Probeer het opnieuw, of kies een andere stem.',
+  'error.footage_missing': 'Je hebt nog geen video’s toegevoegd, of ze zijn er niet meer.',
+  'error.footage_too_short': 'Deze video is korter dan 3 seconden. Kies een langere.',
+  'error.too_much_footage': 'De lijst is vol. Haal er eerst een video af.',
+  'error.no_picture': 'Dit bestand heeft alleen geluid. Kies een video.',
+  'error.pictures_missing':
+    'Er is nog geen bron met echt beeld. Koppel Pixabay, dat gratis is, bij Instellingen, Video’s uit een opdracht, en probeer het opnieuw. Of vraag om een getekende video.',
+  'error.picture_none': 'Hiervoor is geen echt beeld gevonden. Beschrijf in een paar Engelse woorden wat er te zien moet zijn.',
+  'error.voice_terms_required': 'Lees eerst de regels bij deze stem.',
+  'error.voice_download_required': 'De stem moet eerst worden gedownload.',
+  'error.story_too_long':
+    'Deze tekst is te lang voor één video. Maak hem korter, of verdeel hem over meer video’s.',
+  'error.story_missing':
+    'Er is nog geen verhaal. Wacht erop, of schrijf het zelf.',
+  'error.too_many_videos':
+    'Er passen hooguit tien video’s bij elkaar. Begin een nieuwe opdracht voor meer.',
+  'error.stock_no_key':
+    'Pexels of Pixabay heeft een gratis sleutel nodig. Vul hem in bij Instellingen, Video’s uit een opdracht.',
+  'error.stock_key_invalid':
+    'Pexels of Pixabay accepteert de sleutel niet. Controleer hem bij Instellingen, Video’s uit een opdracht.',
+  'error.stock_limit':
+    'Pexels of Pixabay geeft nu geen video’s meer. Probeer het over een uur opnieuw, of kies een andere bron.',
+  'error.video_busy':
+    'Deze video wordt gemaakt. Wacht tot hij klaar is.',
+  'error.picture_failed':
+    'Het beeld is niet gelukt. Probeer het opnieuw, of kies een andere bron.',
+  'error.picture_missing':
+    'Dit beeld is er niet meer. Kies een ander.',
+  'error.picture_source_missing':
+    'Deze bron van beeld kan nu niet worden gebruikt. Kijk bij Instellingen, Video’s uit een opdracht.',
+  'error.unsupported_example':
+    'Dit soort bestand werkt niet als voorbeeld. Kies een video, een plaatje of een tekst.',
+  'error.unreadable_picture':
+    'Dit plaatje kan niet worden gelezen. Kies een ander.',
+  'error.picture_too_large':
+    'Dit plaatje is te groot. Kies er een van hoogstens 40 MB en 50 miljoen beeldpunten.',
+  'error.unreadable_text':
+    'Deze tekst kan niet worden gelezen. Bewaar hem als gewone tekst en probeer het opnieuw.',
+  'error.link_no_preview':
+    'Deze pagina laat niets zien wat de app kan gebruiken. Maak een schermafbeelding en plak die hier.',
+  'error.too_many_saved':
+    'Er is geen plaats meer. Je kunt er hoogstens 200 bewaren.',
 }
 
 export default errors

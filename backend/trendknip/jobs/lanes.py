@@ -41,6 +41,11 @@ class Need:
     website: str = ""
     #: The source that is downloaded. Another job can bring the same one.
     source_id: str = ""
+    #: How far along the video is. What is nearly done goes first: the work stays the same,
+    #: and somebody has clips to look at sooner.
+    nearly_done: int = 0
+    #: The job needs the same place again within seconds, to finish what it began.
+    comes_back: bool = False
 
     @property
     def download(self) -> bool:
@@ -48,8 +53,18 @@ class Need:
         return bool(self.website)
 
 
-#: Work that wants the whole computer: speech recognition, framing, a language model here.
-COMPUTER = Need((Place("computer"),))
+#: Work that wants the whole computer, in the order a video goes through it.
+_COMPUTER = Place("computer")
+SPEECH = Need((_COMPUTER,))
+SPEECH_AND_ON = Need((_COMPUTER,), comes_back=True)
+MODEL_HERE = Need((_COMPUTER,), nearly_done=1)
+#: Clip by clip, so what the user puts first does not wait for all of them.
+FRAMING = Need((_COMPUTER,), nearly_done=2, comes_back=True)
+
+#: How long the computer is kept for a job that comes back. Choosing moments without AI takes
+#: less, also for a video of hours.
+COMES_BACK_S = 15.0
+
 PREPARE = Need((Place("prepare", 2),))
 NOTHING = Need()
 
@@ -84,12 +99,14 @@ class _Ask:
 
 @dataclass
 class Lanes:
-    """Gives places to jobs, the job that was started first before the others."""
+    """Gives places to jobs: what is nearly done first, and then in the order of their start."""
 
     _changed: threading.Condition = field(default_factory=threading.Condition)
     _waiting: list[_Ask] = field(default_factory=list)
     _held: list[_Ask] = field(default_factory=list)
     _rest_until: dict[str, float] = field(default_factory=dict)
+    #: Until when the computer is kept for a job.
+    _coming_back: dict[str, float] = field(default_factory=dict)
     _turn: dict[str, int] = field(default_factory=dict)
     _numbers: Iterator[int] = field(default_factory=lambda: itertools.count(1))
 
@@ -101,6 +118,13 @@ class Lanes:
     def leave(self, job_id: str) -> None:
         with self._changed:
             self._turn.pop(job_id, None)
+            self._coming_back.pop(job_id, None)
+            self._grant()
+
+    def expect(self, job_id: str) -> None:
+        """Keep the computer for work that is about to ask for it."""
+        with self._changed:
+            self._coming_back[job_id] = time.monotonic() + COMES_BACK_S
 
     def put_first(self, job_id: str) -> bool:
         """Let a job go before all others. What is running goes on."""
@@ -123,6 +147,25 @@ class Lanes:
         """The website a job waits for, or nothing."""
         with self._changed:
             return next((a.need.website for a in self._waiting if a.job_id == job_id), "")
+
+    def line(self, job_id: str) -> tuple[int, str | None] | None:
+        """The place of a waiting job among those that want the same, and who is busy there."""
+        with self._changed:
+            mine = next((ask for ask in self._waiting if ask.job_id == job_id), None)
+            if mine is None:
+                return None
+            names = {place.name for place in mine.need.places}
+
+            def wants_the_same(ask: _Ask) -> bool:
+                return any(place.name in names for place in ask.need.places)
+
+            turn = self._turn.get(job_id, 0)
+            before = sum(
+                self._turn.get(ask.job_id, 0) < turn and wants_the_same(ask)
+                for ask in self._waiting
+            )
+            busy = next((ask.job_id for ask in self._held if wants_the_same(ask)), None)
+            return before + 1, busy
 
     def _rest(self, name: str, seconds: float) -> None:
         until = time.monotonic() + seconds
@@ -152,6 +195,8 @@ class Lanes:
         ask = _Ask(job_id, need, alone)
         with self._changed:
             self._waiting.append(ask)
+            if _COMPUTER in need.places:
+                self._coming_back.pop(job_id, None)
             self._grant()
             must_wait = not ask.granted
         try:
@@ -173,9 +218,19 @@ class Lanes:
                 self._waiting.remove(ask)
             if ask in self._held:
                 self._held.remove(ask)
+                if ask.need.comes_back:
+                    self._coming_back[ask.job_id] = time.monotonic() + COMES_BACK_S
                 if ask.need.pause_s:
                     self._rest(ask.need.places[-1].name, ask.need.pause_s)
             self._grant()
+
+    def _is_put_first(self, ask: _Ask) -> bool:
+        return self._turn.get(ask.job_id, 0) < 0
+
+    def _order(self, ask: _Ask) -> tuple[bool, int, int]:
+        """What the user put first, then what is nearly done, then the order of the start."""
+        turn = self._turn.get(ask.job_id, 0)
+        return (not self._is_put_first(ask), -ask.need.nearly_done, turn)
 
     def _grant(self) -> None:
         """Hand out what is free. Only call this while holding the lock."""
@@ -183,7 +238,11 @@ class Lanes:
         used = Counter(place.name for ask in self._held for place in ask.need.places)
         passed_over: list[_Ask] = []
         changed = False
-        for ask in sorted(self._waiting, key=lambda ask: self._turn.get(ask.job_id, 0)):
+        kept = any(until > now for until in self._coming_back.values())
+        for ask in sorted(self._waiting, key=self._order):
+            begins = _COMPUTER in ask.need.places and not ask.need.nearly_done
+            if kept and begins and not self._is_put_first(ask):
+                continue
             if (ask.need.website and refusals.seconds_left(ask.need.website) > 0) or any(
                 self._rest_until.get(place.name, 0) > now for place in ask.need.places
             ):

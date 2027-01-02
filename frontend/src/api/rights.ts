@@ -3,7 +3,8 @@ import { useQuery } from '@tanstack/react-query'
 import { request } from './client'
 import type { Contribution, Job, Rights, Source } from './projects'
 
-export type Basis = Rights['basis']
+/** What a user can choose. */
+export type Basis = Exclude<Rights['basis'], 'made'>
 
 export interface ImportEstimate {
   /** Null when the website does not say. */

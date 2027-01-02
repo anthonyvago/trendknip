@@ -7,6 +7,7 @@ import { SaveProvider, useSave } from '../features/settings/save'
 import { SpeechModels } from '../features/settings/SpeechModels'
 import { Channel, Done, Language, Terms, Youtube } from '../features/onboarding/steps'
 import { useSetupState } from '../features/onboarding/useSetupState'
+import { wantVideo } from '../features/projects/useAddVideos'
 import { useI18n } from '../i18n'
 
 const STEPS = ['language', 'terms', 'youtube', 'channel', 'ai', 'speech', 'done'] as const
@@ -46,12 +47,17 @@ function Wizard() {
   const goTo = (target: number) => void navigate(`/welcome/${STEPS[target]}`)
   const next = () => {
     const onward = () => goTo(index + 1)
-    if (step === 'done') save({ general: { onboarding_done: true } })
+    if (step === 'done') finish(false)
     else if (step === 'terms' && !accepted) {
       save({ general: { terms_accepted_at: new Date().toISOString() } }, onward)
     } else if (step === 'language' && !settings.general.language) {
       save({ general: { language: setup.language } }, onward)
     } else onward()
+  }
+
+  const finish = (withVideo: boolean) => {
+    wantVideo(withVideo)
+    save({ general: { onboarding_done: true } })
   }
 
   const skippable = (step === 'youtube' && !setup.youtube) || (step === 'speech' && !setup.speech) || (step === 'channel' && !setup.channel)
@@ -127,12 +133,17 @@ function Wizard() {
             )}
             <Button
               className="ml-auto"
-              variant={skippable ? 'secondary' : 'primary'}
+              variant={skippable || step === 'done' ? 'secondary' : 'primary'}
               disabled={step === 'terms' && !agreed}
               onClick={next}
             >
               {nextLabel}
             </Button>
+            {step === 'done' && (
+              <Button variant="primary" onClick={() => finish(true)}>
+                {t('onboarding.add_video')}
+              </Button>
+            )}
           </div>
         </footer>
       </div>

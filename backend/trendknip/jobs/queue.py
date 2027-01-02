@@ -26,16 +26,18 @@ import threading
 import time
 import traceback
 from collections.abc import Callable, Iterator
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from typing import Any
 
-from .. import db, paths
+from .. import db, disk, paths
 from ..db import store
 from ..db.models import Job, JobStatus, utcnow
-from ..errors import JobCancelled, JobError, is_disk_full, is_locked
+from ..errors import JobCancelled, JobError, Space, describe, is_disk_full, is_locked
 from ..importers import refusals
-from ..pipeline import Stage, ffmpeg
+from ..pipeline import Stage, ffmpeg, prepare
+from ..pipeline.framing_turns import note_crashes
 from ..pipeline.runner import PipelineRunner, ProgressEvent
+from . import framer
 from .events import Event, broker
 from .lanes import POLL_S, Lanes, Need
 
@@ -116,6 +118,7 @@ class JobQueue:
         self._stopping = False
         self._lanes = Lanes()
         self._wakeup = asyncio.Event()
+        await asyncio.to_thread(framer.framer.start, self._lanes)
         self._task = asyncio.create_task(self._work(), name="trendknip-job-queue")
 
     async def stop(self) -> None:
@@ -127,6 +130,7 @@ class JobQueue:
                 await self._task
             self._task = None
         self._wakeup = None
+        await asyncio.to_thread(framer.framer.stop)
 
         active = list(self._active.values())
         tasks = {job.task for job in active if job.task is not None}
@@ -154,6 +158,11 @@ class JobQueue:
         """
         if self._wakeup is not None:
             self._wakeup.set()
+
+    @property
+    def lanes(self) -> Lanes:
+        """For other work that wants the same places, such as videos from a prompt."""
+        return self._lanes
 
     # -- control -----------------------------------------------------------
 
@@ -196,6 +205,11 @@ class JobQueue:
 
     def is_first(self, job_id: str) -> bool:
         return self._lanes.is_first(job_id)
+
+    def line(self, job_id: str) -> tuple[int, str | None] | None:
+        """See :meth:`Lanes.line`. The framing of a finished job counts as that job."""
+        found = self._lanes.line(job_id)
+        return found and (found[0], found[1] and found[1].removeprefix(framer.PREFIX))
 
     def paused_until(self, job_id: str) -> str | None:
         """The next attempt, for a job whose website refused another video."""
@@ -245,6 +259,11 @@ class JobQueue:
         process, so it is only a suspect when nothing else was going on.
         """
         working = store.list_jobs(status="running")
+        if note_crashes():
+            # The app was looking for faces then, so that is what stopped it.
+            for job in working:
+                store.update_job(job.id, status="queued")
+            return
         others = [job for job in working if job.current_stage != Stage.DOWNLOAD]
         suspects = {job.id for job in others or working}
         for job in working:
@@ -267,7 +286,15 @@ class JobQueue:
                 )
 
     def _begin(self, job: Job) -> None:
-        store.update_job(job.id, started_at=utcnow(), finished_at=None, error=None, error_code=None)
+        store.update_job(
+            job.id,
+            started_at=utcnow(),
+            finished_at=None,
+            error=None,
+            error_code=None,
+            needed_bytes=None,
+            free_bytes=None,
+        )
         active = _Active(job)
         self._active[job.id] = active
         self._lanes.join(job.id)
@@ -291,7 +318,7 @@ class JobQueue:
                 return
             active.ending = True
         job_id = active.id
-        error: dict[str, str] = {}
+        error: dict[str, str | int] = {}
         status: JobStatus
         if exc is None:
             status = "done"
@@ -299,6 +326,8 @@ class JobQueue:
             status = "failed"
             code, message = _describe(exc)
             error = {"error_code": code, "error": message}
+            if code == "disk_full":
+                error |= asdict(getattr(exc, "space", None) or _space_for(job_id))
             log.error("Job %s failed (%s): %s", job_id, code, message)
             if code == "internal":
                 # Only the places: the message can quote the transcript.
@@ -309,6 +338,11 @@ class JobQueue:
             status = "queued"
 
         saved = self._save(job_id, status=status, **error)
+        if saved and status == "done" and (job := store.get_job(job_id)) and not job.framed:
+            try:
+                await asyncio.to_thread(framer.framer.add, job)
+            except Exception as exc:  # The job is done. Each clip is framed when it is needed.
+                log.warning("Framing ahead of time does not start (%s).", describe(exc))
         # Also when saving fails: without this the interface waits forever.
         if status != "queued":
             broker.publish(Event(status, job_id, dict(error)))
@@ -429,8 +463,18 @@ def _progress(job_id: str, event: ProgressEvent) -> Event:
             "stage_progress": round(event.stage_progress, 4),
             "overall": round(event.overall, 4),
             "detail": event.detail,
+            "seconds_left": None if event.seconds_left is None else round(event.seconds_left),
+            "thinking": event.thinking,
         },
     )
+
+
+def _space_for(job_id: str) -> Space:
+    """For a disk that filled up on the way: what an analysis writes is mostly its sound."""
+    job = store.get_job(job_id)
+    source = store.get_source(job.source_id) if job else None
+    sound = prepare.AUDIO_BYTES_PER_S * source.duration_s if source else 0
+    return disk.space_for(paths.work_dir(), int(sound))
 
 
 def _describe(exc: BaseException) -> tuple[str, str]:

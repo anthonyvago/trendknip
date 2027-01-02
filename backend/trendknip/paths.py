@@ -10,7 +10,7 @@ Layout::
     <root>/
       media/<source_id>/   source videos
       work/<job_id>/       stage intermediates (audio, transcript, crop paths)
-      exports/             finished clips, unless the user picked another folder
+      exports/             finished clips, if there is no folder for videos to put them in
       models/              speech and face models, downloaded on demand
       backups/             database copies made before a migration
       logs/                rotating log files
@@ -83,6 +83,11 @@ def config_path() -> Path:
     return root() / "config.json"
 
 
+def creations_dir() -> Path:
+    """Sound and pictures of videos from a prompt, in a folder per creation."""
+    return root() / "creations"
+
+
 def job_work_dir(job_id: str) -> Path:
     """Return the per-job scratch directory for pipeline stage artifacts."""
     return work_dir() / job_id
@@ -96,7 +101,15 @@ def source_media_dir(source_id: str) -> Path:
 def ensure_layout() -> Path:
     """Create the directory tree if absent and return the root."""
     base = root()
-    for path in (base, media_dir(), work_dir(), exports_dir(), models_dir(), logs_dir()):
+    for path in (
+        base,
+        media_dir(),
+        work_dir(),
+        exports_dir(),
+        models_dir(),
+        logs_dir(),
+        creations_dir(),
+    ):
         path.mkdir(parents=True, exist_ok=True)
     return base
 

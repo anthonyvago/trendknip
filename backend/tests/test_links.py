@@ -22,7 +22,7 @@ from helpers import add_feed_video, enable_youtube_import, make_client
 from media_files import make_audio, make_video, run_ffmpeg
 
 from trendknip import app as app_module
-from trendknip import links, paths, rights
+from trendknip import disk, links, paths, rights
 from trendknip.api import links as links_api
 from trendknip.db import connection, feed_store, links_store, rights_store, store
 from trendknip.db.links_store import Link
@@ -893,8 +893,15 @@ print(json.dumps(w.website_problem({{"folder": {str(tmp_path)!r}, "ffmpeg_dir": 
     ],
 )
 def test_a_job_that_stops_at_the_download(
-    trendknip_home: Path, calls: Path, page: str, basis: str, expected: str
+    trendknip_home: Path,
+    calls: Path,
+    page: str,
+    basis: str,
+    expected: str,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    # The downloader runs in a process of its own and still sees the real disk.
+    monkeypatch.setattr(disk, "free", lambda *_, **__: 10**12)
     with make_client() as client:
         enable_youtube_import()
         link = check(client, f"{SITE}/{page}").json()

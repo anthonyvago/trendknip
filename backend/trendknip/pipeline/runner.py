@@ -21,17 +21,18 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
-from .. import addresses, files, models, paths, rights
+from .. import addresses, files, paths, rights
 from ..config import ExportSettings, Settings
 from ..db import store
-from ..db.models import Clip, Framing, Job, Source
+from ..db.models import Clip, Job, Source
 from ..db.models import Transcript as TranscriptRow
 from ..errors import JobCancelled, JobError
 from ..importers import ImportFailed, ImportRequest, refusals, run_import, website_of
 from ..jobs import lanes
 from ..jobs.lanes import Need
 from ..providers import LLMProvider, build_provider, detection_config
-from . import Stage, captions, ffmpeg, framing, highlights, prepare, quick, transcribe
+from . import Stage, captions, ffmpeg, highlights, prepare, quick, transcribe
+from .pace import Pace
 from .prepare import Silence
 from .transcript import Transcript
 
@@ -40,10 +41,9 @@ log = logging.getLogger(__name__)
 #: Weight of each stage in the overall progress bar. Rough proportions of wall
 #: time on a mid-range machine; transcription dominates.
 STAGE_WEIGHTS: dict[Stage, float] = {
-    Stage.PREPARE: 0.05,
-    Stage.TRANSCRIBE: 0.60,
-    Stage.HIGHLIGHTS: 0.13,
-    Stage.REFRAME: 0.20,
+    Stage.PREPARE: 0.06,
+    Stage.TRANSCRIBE: 0.76,
+    Stage.HIGHLIGHTS: 0.16,
     Stage.CAPTIONS: 0.02,
 }
 
@@ -63,6 +63,10 @@ class ProgressEvent:
     overall: float
     #: Explains an unusual wait, such as a model download (docs/API.md).
     detail: str | None = None
+    #: How long this step still takes, or None while nobody can tell.
+    seconds_left: float | None = None
+    #: What an AI is doing, with the model and the server that does it.
+    thinking: dict[str, Any] | None = None
 
 
 ProgressHandler = Callable[[ProgressEvent], None]
@@ -72,10 +76,6 @@ Enter = Callable[[Stage, Need], AbstractContextManager[None]]
 
 #: Import errors that say "leave me alone", so the next video of that website waits.
 REFUSALS = ("youtube_refused", "site_refused")
-
-#: How many projects may ask one AI service at once. The number of open questions has a
-#: limit of its own, for all projects together (``providers/limits.py``).
-JOBS_PER_SERVICE = 3
 
 
 def _weights(*, download: bool) -> dict[Stage, float]:
@@ -136,6 +136,8 @@ class PipelineRunner:
         self._current = Stage.PREPARE
         self._completed_weight = 0.0
         self._overall = 0.0
+        self._pace = Pace()
+        self._detail: str | None = None
 
     def run(self) -> list[Clip]:
         """Run every stage that has no result yet and return the clips.
@@ -155,11 +157,6 @@ class PipelineRunner:
                 self._highlights_need,
                 lambda: self._find_highlights(transcript, silences),
             )
-            self._stage(
-                Stage.REFRAME,
-                lambda: lanes.COMPUTER if self.source.has_video else lanes.NOTHING,
-                lambda: self._reframe(clips, transcript),
-            )
             self._stage(Stage.CAPTIONS, lambda: lanes.NOTHING, self._choose_captions)
         except ffmpeg.Cancelled as exc:
             raise JobCancelled("The job was cancelled.") from exc
@@ -172,6 +169,7 @@ class PipelineRunner:
         self._stop_if_cancelled()
         self._current = stage
         with self._enter(stage, needs()):
+            self._pace.restart(0.0)
             self._report(0.0)
             result = work()
             self._completed_weight += self._weights[stage]
@@ -184,10 +182,39 @@ class PipelineRunner:
 
     def _report(self, fraction: float, detail: str | None = None) -> None:
         fraction = max(0.0, min(1.0, fraction))
-        overall = self._completed_weight + self._weights[self._current] * fraction
-        self._emit(fraction, overall, detail)
+        if detail != self._detail:  # a download has a speed of its own
+            self._detail = detail
+            self._pace.restart(fraction)
+        left = None if detail else self._pace.seconds_left(fraction)
+        self._emit(fraction, self._overall_at(fraction), detail, left)
 
-    def _emit(self, fraction: float, overall: float, detail: str | None = None) -> None:
+    def _overall_at(self, fraction: float) -> float:
+        return self._completed_weight + self._weights[self._current] * fraction
+
+    def _report_thinking(self, provider: LLMProvider, now: highlights.Thinking) -> None:
+        fraction = (now.part - 1 + now.share) / now.parts
+        self._emit(
+            fraction,
+            self._overall_at(fraction),
+            "thinking",
+            now.seconds_left,
+            {
+                "part": now.part,
+                "parts": now.parts,
+                "seconds": round(now.seconds),
+                "model": provider.model,
+                "server": addresses.origin(provider.address),
+            },
+        )
+
+    def _emit(
+        self,
+        fraction: float,
+        overall: float,
+        detail: str | None = None,
+        seconds_left: float | None = None,
+        thinking: dict[str, Any] | None = None,
+    ) -> None:
         # Transcription starts over on the processor when the GPU fails; the
         # bar waits for it instead of running backwards.
         self._overall = max(self._overall, min(1.0, overall))
@@ -195,7 +222,11 @@ class PipelineRunner:
             self.job.id, current_stage=self._current.value, progress=round(self._overall, 4)
         )
         if self.on_progress:
-            self.on_progress(ProgressEvent(self._current, fraction, self._overall, detail))
+            self.on_progress(
+                ProgressEvent(
+                    self._current, fraction, self._overall, detail, seconds_left, thinking
+                )
+            )
 
     # -- stages ------------------------------------------------------------
 
@@ -268,7 +299,12 @@ class PipelineRunner:
         self._read_source()
         self._transcript = self._reuse(self.workspace.transcript, _load_transcript)
         has_text = self._transcript is not None or self.source.subtitles_path
-        return lanes.NOTHING if has_text else lanes.COMPUTER
+        if has_text:
+            return lanes.NOTHING
+        # Without AI the framing follows at once. Otherwise the computer would stand still
+        # while a service thinks.
+        at_once = self.job.provider == quick.PROVIDER_NAME and self.source.has_video
+        return lanes.SPEECH_AND_ON if at_once else lanes.SPEECH
 
     def _transcribe(self) -> Transcript:
         self._read_source()  # the user can have added subtitles during the wait
@@ -312,11 +348,9 @@ class PipelineRunner:
         provider.check_ready()
         if addresses.is_this_computer(provider.address):
             # A model here wants the same processor and memory as the speech recognition.
-            return lanes.COMPUTER
+            return lanes.MODEL_HERE
         # Someone's own server has as much trouble with two projects as this computer.
-        own = provider.concurrency == 1 or addresses.is_private(provider.address)
-        server = addresses.origin(provider.address)
-        return lanes.ask_server(server, jobs=1 if own else JOBS_PER_SERVICE)
+        return lanes.ask_server(addresses.origin(provider.address), jobs=1)
 
     def _find_highlights(self, transcript: Transcript, silences: list[Silence]) -> list[Clip]:
         if existing := store.list_clips(self.job.id):
@@ -324,15 +358,18 @@ class PipelineRunner:
 
         config = detection_config(self.settings)
 
-        if self._provider is None:
+        provider = self._provider
+        if provider is None:
             candidates = quick.select(transcript, config)
         else:
             detection = highlights.detect(
                 transcript,
-                self._provider,
+                provider,
                 config,
                 results=self.workspace.answers,
-                on_progress=self._report,
+                # What the AI is doing says more, and already comes every few seconds.
+                on_progress=lambda _: None,
+                on_thinking=lambda now: self._report_thinking(provider, now),
             )
             candidates = asyncio.run(self._until_cancelled(detection))
 
@@ -359,33 +396,14 @@ class PipelineRunner:
                 self._stop_if_cancelled()
         return task.result()
 
-    def _reframe(self, clips: list[Clip], transcript: Transcript) -> None:
-        if not self.source.has_video:
-            return
-        try:
-            models.ensure(models.FACE_LANDMARKER.id, cancelled=self.cancelled)
-        except models.ModelDownloadError as exc:
-            # A centred frame beats no clips at all, for example without internet.
-            log.warning("Framing without face detection: %s", exc)
-
-        for index, clip in enumerate(clips):
-            self._stop_if_cancelled()
-            framing.crop_path_for(
-                clip,
-                self.source,
-                transcript,
-                ratio=self.settings.export.ratio,
-                framing=Framing(),
-                workspace=self.workspace,
-                cancelled=self.cancelled,
-            )
-            self._report((index + 1) / len(clips))
-
     def _choose_captions(self) -> None:
-        """Settle the caption style that the clips read from the job.
+        """Settle the caption style that the clips read from the job, which is then ready.
+
+        The framing of the clips follows after that (``jobs/framer.py``).
 
         The chosen style can be gone by now, because users can delete their own.
         """
+        store.update_job(self.job.id, framed=not self.source.has_video)
         try:
             captions.get_style(self.settings.export.caption_style)
         except ValueError:

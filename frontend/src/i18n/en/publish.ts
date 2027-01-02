@@ -7,12 +7,13 @@ const publish = {
   'publish.retry': 'Try again',
   'publish.back': 'Back',
 
-  'publish.connect.title': 'Connect Postiz first',
+  'publish.connect.title': 'Post automatically with Postiz (optional)',
   'publish.connect.text':
     'Postiz is a separate service that manages your channels, such as YouTube, TikTok, and Instagram. TrendKnip prepares your clips there, and you decide if and when they go online.',
   'publish.connect.action': 'Set up Postiz',
-  'publish.file.title': 'Save as a file',
-  'publish.file.text': 'This always works, also without Postiz. You then post the video yourself.',
+  'publish.file.title': 'Post it yourself',
+  'publish.file.text':
+    'Show the file, drag it to the website or app of your channel, and paste the texts.',
   'publish.file.none': 'Approve a clip in your projects first. You can then save it here.',
   'publish.file.projects': 'Go to your projects',
 
@@ -31,7 +32,7 @@ const publish = {
   'publish.clips.more': 'Choose other clips',
   'publish.clips.less': 'Show only chosen clips',
   'publish.export.none': 'Not exported yet.',
-  'publish.export.changed': 'Changed since the export.',
+  'publish.export.changed': 'Changed since the export. The file is still the old version.',
   'publish.export.no_video':
     'The video of this clip is gone. Choose the file again in your project.',
   'publish.export.automatic': 'Exporting happens by itself when sending.',
@@ -416,6 +417,31 @@ const publish = {
   'publish.learn.voice': 'Your own voice',
   'publish.learn.voice.first': 'Clips with your own voice',
   'publish.learn.voice.second': 'Clips without your own voice',
+  'publish.view.hand': 'Post yourself',
+  'publish.hand.platform': 'Texts for',
+  'publish.hand.copy_title': 'Copy title',
+  'publish.hand.copy_title.label': 'Copy title: {title}',
+  'publish.hand.copy_text': 'Copy text and hashtags',
+  'publish.hand.copy_text.label': 'Copy text and hashtags: {title}',
+  'publish.hand.copied': 'Copied',
+  'publish.hand.failed': 'Copying does not work. Open the text below and select it yourself.',
+  'publish.hand.edit': 'View or change the texts',
+  'publish.hand.text': 'Text, with credit and hashtags',
+  'publish.hand.credit': 'The credit is gone. It is required: {credit}',
+  'publish.hand.reset': 'Go back to the suggestion of the app',
+  'publish.hand.posted': 'I have posted it',
+  'publish.hand.posted.label': 'I have posted it: {title}',
+  'publish.hand.posted.title': 'Posted on {platform}?',
+  'publish.hand.posted.text':
+    'The app only remembers this. The clip appears in your calendar, and a clip on YouTube also with its date under Results.',
+  'publish.hand.posted.day': 'When did you post it?',
+  'publish.hand.posted.wrong': 'Choose today or an earlier day.',
+  'publish.hand.posted.save': 'Remember',
+  'publish.hand.online': 'On {channel} since {day}',
+  'publish.post.by_hand': 'Posted by you on {day}',
+  'publish.post.changed':
+    'You changed the clip after that. This post has the clip from before the change.',
+  'publish.error.date_in_future': 'This moment still has to come. Choose today or an earlier day.',
 }
 
 export default publish

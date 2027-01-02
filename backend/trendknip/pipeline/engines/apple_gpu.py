@@ -14,20 +14,16 @@ import difflib
 import json
 import logging
 import platform
-import queue
 import re
-import subprocess
-import sys
 import tempfile
-import threading
 import time
 import wave
 import zlib
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from importlib.metadata import version
 from pathlib import Path
-from typing import IO, Any, Literal, get_args
+from typing import Any, Literal, get_args
 
 import numpy as np
 
@@ -35,13 +31,11 @@ from ... import files, paths, system
 from ...config import WhisperSettings
 from ...errors import JobCancelled, describe
 from ..transcript import Transcript
-from . import faster_whisper
+from . import faster_whisper, process
 from .faster_whisper import FasterWhisperEngine
 
 log = logging.getLogger(__name__)
 
-WORKER = Path(__file__).with_name("apple_gpu_worker.py")
-POLL_S = 0.2
 RATE = 16_000
 
 #: Passes the trial, but stops with an error later in a recording (CTranslate2 4.9.5,
@@ -64,7 +58,7 @@ MAX_MEDIAN_S = 0.05
 MAX_P95_S = 0.3
 
 #: Text that compresses better than this repeats itself. Whisper uses the same limit.
-MAX_COMPRESSION = 2.4
+MAX_COMPRESSION = faster_whisper.MAX_COMPRESSION
 
 
 class AppleGpuEngine:
@@ -176,12 +170,9 @@ def compare(
 
         clock = _Clock()
         processor = faster_whisper.cpu()
-        ours = faster_whisper.run(
-            audio,
-            model,
-            settings.language,
-            processor.device,
-            processor.compute_type,
+        ours = process.run(
+            process.Order(audio, model, processor.device, processor.compute_type),
+            process.Hearing(Transcript(language=settings.language, model=model.name)),
             lambda _: None,
             cancelled,
             on_ready=clock.start,
@@ -254,7 +245,8 @@ def _file() -> Path:
 
 def _key(model: str) -> str:
     libraries = " ".join(f"{name} {version(name)}" for name in ("ctranslate2", "faster-whisper"))
-    return f"{model}, {libraries}, macOS {platform.mac_ver()[0]}, {system.gpu().name}"
+    # "pieces": the processor became faster, so trials from before that say nothing now.
+    return f"{model}, pieces, {libraries}, macOS {platform.mac_ver()[0]}, {system.gpu().name}"
 
 
 def _read() -> dict[str, Any]:
@@ -287,7 +279,7 @@ def _remember(model: str, found: Answer) -> None:
 
 
 # --------------------------------------------------------------------------
-# The process
+# The chip
 # --------------------------------------------------------------------------
 
 
@@ -299,53 +291,8 @@ def run(
     cancelled: Callable[[], bool],
     *,
     on_ready: Callable[[], None] = lambda: None,
-    device: str = "mps",
-    compute_type: str = "float16",
 ) -> Transcript:
-    """Transcribe in a process of its own, so a crash of the driver does not end the app."""
-    # -I ignores the user's Python settings, -B adds nothing to the signed app.
-    command = [sys.executable, "-I", "-B", "-X", "utf8", str(WORKER)]
-    command += [str(audio), str(model), language, device, compute_type]
-    # A file for errors: a pipe that nobody reads would block the process when full.
-    with tempfile.TemporaryFile() as errors:
-        process = subprocess.Popen(
-            command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=errors
-        )
-        assert process.stdout is not None
-        try:
-            for event in _events(process.stdout, cancelled):
-                if "transcript" in event:
-                    return Transcript.from_dict(event["transcript"])
-                if "ready" in event:
-                    on_ready()
-                else:
-                    on_progress(event["progress"])
-            code = process.wait()
-        finally:
-            process.kill()
-            process.wait()
-        errors.seek(0)
-        last = errors.read().decode("utf-8", errors="replace").strip().splitlines()[-1:]
-    raise RuntimeError(f"The process stopped with code {code}. {' '.join(last)}")
-
-
-def _events(pipe: IO[bytes], cancelled: Callable[[], bool]) -> Iterator[dict[str, Any]]:
-    lines: queue.Queue[bytes] = queue.Queue()
-
-    def read() -> None:
-        with pipe:
-            for line in pipe:
-                lines.put(line)
-        lines.put(b"")
-
-    threading.Thread(target=read, daemon=True).start()
-    while True:
-        if cancelled():
-            raise JobCancelled("Transcription cancelled.")
-        try:
-            line = lines.get(timeout=POLL_S)
-        except queue.Empty:
-            continue
-        if not line:
-            return
-        yield json.loads(line)
+    """Transcribe on the chip, without a second attempt."""
+    order = process.Order(audio, model, "mps", "float16")
+    hearing = process.Hearing(Transcript(language=language, model=model.name))
+    return process.run(order, hearing, on_progress, cancelled, on_ready=on_ready)

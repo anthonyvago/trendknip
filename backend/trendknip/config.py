@@ -14,6 +14,7 @@ import contextlib
 import json
 import logging
 import os
+import re
 import stat
 import threading
 from collections.abc import Callable
@@ -22,7 +23,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field, ValidationError, model_validator
 
-from . import files, paths
+from . import files, paths, videos_folder
 from .addresses import AddressError, origin, with_scheme
 from .errors import describe
 
@@ -31,35 +32,40 @@ log = logging.getLogger(__name__)
 KEYRING_SERVICE = "TrendKnip"
 
 #: "quick" selects highlights without AI (SPECIFICATION.md, 7.4).
-ProviderName = Literal["quick", "anthropic", "openai", "gemini", "ollama"]
+ProviderName = Literal["quick", "ollama"]
 
-#: Providers that authenticate with an API key. Ollama runs locally and needs none.
-KEYED_PROVIDERS: tuple[str, ...] = ("anthropic", "openai", "gemini")
-
-AI_PROVIDERS: tuple[str, ...] = (*KEYED_PROVIDERS, "ollama")
+#: On a computer of the user, so none of them has a key.
+AI_PROVIDERS: tuple[str, ...] = ("ollama",)
 
 #: Every secret the app may store. Anything else is refused.
-SECRET_NAMES: tuple[str, ...] = (*KEYED_PROVIDERS, "youtube_api_key", "postiz_api_key")
+SECRET_NAMES: tuple[str, ...] = (
+    "youtube_api_key",
+    "postiz_api_key",
+    "pexels_api_key",
+    "pixabay_api_key",
+)
 
+#: AI services that the app used before.
+OLD_PROVIDERS: tuple[str, ...] = ("anthropic", "openai", "gemini")
+
+#: Of services that the app used before. Nothing reads what is in them: the user can see that
+#: they are there, and remove them.
+OLD_SECRET_NAMES: tuple[str, ...] = (*OLD_PROVIDERS, "elevenlabs_api_key")
 
 #: Where each service is, unless the user fills in another address.
 DEFAULT_ADDRESSES: dict[str, str] = {
-    "anthropic": "https://api.anthropic.com",
-    "openai": "https://api.openai.com/v1",
-    "gemini": "https://generativelanguage.googleapis.com",
     "ollama": "http://localhost:11434",
     "youtube_api_key": "https://youtube.googleapis.com/youtube/v3",
-    "postiz_api_key": "https://api.postiz.com/public/v1",
+    "pexels_api_key": "https://api.pexels.com",
+    "pixabay_api_key": "https://pixabay.com",
 }
 
 
 class ProviderSettings(BaseModel):
-    """Per-provider configuration. The API key itself is never stored here."""
+    """Per-provider configuration."""
 
     model: str = ""
-    #: Only meaningful for the OpenAI-compatible provider. Pointing this at
-    #: OpenRouter, Groq, DeepSeek, or a local LM Studio server is the supported
-    #: way to use any other vendor.
+    #: Where Ollama is, when that is another computer.
     base_url: str | None = None
 
 
@@ -101,8 +107,11 @@ class ExportSettings(BaseModel):
     crf: int = Field(default=18, ge=12, le=32)
     #: Also write a .srt sidecar next to each exported clip.
     write_srt: bool = False
-    #: Folder for finished clips. None means the exports folder in the data directory.
+    #: Folder for finished clips. None means the default one, see ``export_folder``.
     directory: str | None = None
+    #: "videos": a folder between the videos of the user. "app": the hidden data folder of
+    #: the app, as before version 0.1.2. "ask": the same, but the user can still be asked.
+    default_folder: Literal["videos", "app", "ask"] = "videos"
     #: Placeholders: {title}, {rank}, {ratio}, {date}, {project}.
     filename_pattern: str = Field(default="{title}_{ratio}", min_length=1, max_length=200)
 
@@ -115,6 +124,8 @@ class GeneralSettings(BaseModel):
     #: Servers for which the user saw that transcript text goes there, as
     #: :func:`trendknip.addresses.origin` writes them.
     ai_notice_accepted: list[str] = Field(default_factory=list)
+    #: The same for pictures: who agreed to text did not agree to those.
+    ai_pictures_accepted: list[str] = Field(default_factory=list)
     run_in_background: bool = False
 
 
@@ -153,7 +164,6 @@ class ImportSettings(BaseModel):
 
 
 class PublishSettings(BaseModel):
-    postiz_mode: Literal["cloud", "self_hosted"] = "cloud"
     postiz_url: str = ""
 
 
@@ -163,6 +173,33 @@ class AppearanceSettings(BaseModel):
     theme: str = "montage"
     light_theme: str = "daylight"
     dark_theme: str = "montage"
+
+
+class CreateVoices(BaseModel):
+    en: str | None = None
+    nl: str | None = None
+
+
+class CreateSettings(BaseModel):
+    """What a new video from a prompt uses when the user chooses nothing else."""
+
+    #: Ids of voices per language. None: the one that the app recommends for the prompt.
+    voices: CreateVoices = Field(default_factory=CreateVoices)
+    speed: float = Field(default=1.0, ge=0.8, le=1.3)
+    #: Those that the user marked or used.
+    favourite_voices: list[str] = Field(default_factory=list, max_length=100)
+    #: The app gets all sets of voices by itself.
+    auto_voices: bool = True
+    #: Sets that the user asked for, and those that they deleted, which stay away.
+    voice_sets: list[str] = Field(default_factory=list, max_length=10)
+    deleted_voice_sets: list[str] = Field(default_factory=list, max_length=10)
+    #: Sets with rules in their licence that the user agreed to.
+    voice_terms: list[str] = Field(default_factory=list, max_length=10)
+    #: The user reads the stories out.
+    own_voice: bool = False
+    #: Sources of pictures, the most wanted first.
+    pictures: list[str] = Field(default_factory=lambda: ["drawn"], max_length=10)
+    sound: Literal["none", "soft"] = "none"
 
 
 class UpdateSettings(BaseModel):
@@ -184,10 +221,6 @@ class Settings(BaseModel):
     active_provider: ProviderName = "quick"
     providers: dict[str, ProviderSettings] = Field(
         default_factory=lambda: {
-            # No model names in code: the app asks the provider for its list (7.4).
-            "anthropic": ProviderSettings(),
-            "openai": ProviderSettings(),
-            "gemini": ProviderSettings(),
             "ollama": ProviderSettings(base_url=DEFAULT_ADDRESSES["ollama"]),
         }
     )
@@ -200,6 +233,7 @@ class Settings(BaseModel):
     publish: PublishSettings = Field(default_factory=PublishSettings)
     appearance: AppearanceSettings = Field(default_factory=AppearanceSettings)
     updates: UpdateSettings = Field(default_factory=UpdateSettings)
+    create: CreateSettings = Field(default_factory=CreateSettings)
 
     model_config = {"extra": "ignore"}
 
@@ -235,7 +269,7 @@ class Settings(BaseModel):
         ``secret`` is the name of a key or of an AI provider. None when the address is
         not filled in yet.
         """
-        if secret == "postiz_api_key" and self.publish.postiz_mode == "self_hosted":  # noqa: S105
+        if secret == "postiz_api_key":  # noqa: S105
             url = self.publish.postiz_url.strip()
             return with_scheme(url) if url else None
         custom = self.provider(secret).base_url if secret in AI_PROVIDERS else None
@@ -282,6 +316,8 @@ def _parse(content: bytes) -> tuple[Settings, list[str]]:
         return Settings(), ["everything"]
 
     _forget_old_defaults(raw)
+    _forget_old_services(raw)
+    _keep_old_folder(raw)
     problems: list[str] = []
     while True:
         try:
@@ -309,6 +345,73 @@ def _forget_old_defaults(raw: Any) -> None:
     clips = raw.get("clips")
     if isinstance(clips, dict) and clips.get("min_duration_s") == 20:
         del clips["min_duration_s"]
+
+
+def _forget_old_services(raw: Any) -> None:
+    """A choice for a service that the app no longer uses becomes the free one."""
+    if not isinstance(raw, dict):
+        return
+    if raw.get("active_provider") in OLD_PROVIDERS:
+        raw["active_provider"] = "quick"
+    providers = raw.get("providers")
+    if isinstance(providers, dict):
+        for name in OLD_PROVIDERS:
+            providers.pop(name, None)
+    publish = raw.get("publish")
+    if isinstance(publish, dict) and publish.pop("postiz_mode", None) == "cloud":
+        # It was not in use, and the key that is stored is not for this address.
+        publish.pop("postiz_url", None)
+    create = raw.get("create")
+    if not isinstance(create, dict):
+        return
+    create.pop("image_service", None)
+    chosen = create.get("voices")
+    if isinstance(chosen, dict):
+        for language, voice in chosen.items():
+            if isinstance(voice, str) and OLD_VOICE.match(voice):
+                chosen[language] = None
+    favourites = create.get("favourite_voices")
+    if isinstance(favourites, list):
+        create["favourite_voices"] = [v for v in favourites if not OLD_VOICE.match(str(v))]
+    pictures = create.get("pictures")
+    if isinstance(pictures, list) and {"ai_image", "ai_video"} & set(map(str, pictures)):
+        # Whoever wanted pictures that look real gets the free ones, or the question for a key.
+        kept = [name for name in pictures if name not in ("ai_image", "ai_video")]
+        create["pictures"] = kept if set(kept) - {"drawn"} else ["pixabay", *kept]
+
+
+#: Voices of services that are gone.
+OLD_VOICE = re.compile(r"(?:elevenlabs|gemini):")
+
+
+def _keep_old_folder(raw: Any) -> None:
+    """Whoever used a version before 0.1.2 finds new clips where the earlier ones are."""
+    if isinstance(raw, dict):
+        export = raw.setdefault("export", {})
+        if isinstance(export, dict):
+            export.setdefault("default_folder", "ask")
+
+
+def videos_export_folder() -> Path | None:
+    """The folder for clips between the videos of the user, if there is one."""
+    videos = videos_folder.find()
+    return videos / paths.APP_DIR_NAME if videos else None
+
+
+def export_folder(settings: ExportSettings) -> Path:
+    """Where finished clips go. Not always there yet."""
+    if settings.directory:
+        return Path(settings.directory)
+    if settings.default_folder == "videos" and (folder := videos_export_folder()):
+        return folder
+    return paths.exports_dir()
+
+
+def suggested_export_folder(settings: ExportSettings) -> Path | None:
+    """A better place than the hidden folder, to offer once."""
+    if settings.directory or settings.default_folder != "ask":
+        return None
+    return videos_export_folder()
 
 
 def _remove(raw: Any, place: tuple[int | str, ...]) -> bool:
@@ -395,7 +498,7 @@ def get_secret(name: str, address: str | None = None) -> str | None:
     """
     found = _stored(name)
     try:
-        server = origin(address or DEFAULT_ADDRESSES[name])
+        server = origin(address or DEFAULT_ADDRESSES.get(name, ""))
     except AddressError:
         return None
     return found[1] if found and found[0] == server else None
@@ -409,7 +512,34 @@ def secret_origin(name: str) -> str | None:
 
 def secret_values() -> list[str]:
     """Every stored key, for removing them from a text."""
-    return [found[1] for name in SECRET_NAMES if (found := _stored(name))]
+    old = [value.rpartition(" ")[2] for value in _old_secrets().values()]
+    return [found[1] for name in SECRET_NAMES if (found := _stored(name))] + old
+
+
+#: Before, the key of Postiz could be for the service of Postiz itself.
+_OLD_POSTIZ = ("https://api.postiz.com ", f"{_NOWHERE} ")
+
+
+def old_secrets() -> list[str]:
+    """The names of the keys that are stored and that the app no longer uses."""
+    return list(_old_secrets())
+
+
+def _old_secrets() -> dict[str, str]:
+    kr = _keyring()
+    if kr is None:
+        return {}
+    found = {}
+    for name in (*OLD_SECRET_NAMES, "postiz_api_key"):
+        try:
+            value = _read_keyring(kr, name)
+        except SecretStorageError as exc:
+            log.warning("%s: %s", name, exc)
+            continue
+        # That of an own server is still used.
+        if value and (name in OLD_SECRET_NAMES or value.startswith(_OLD_POSTIZ)):
+            found[name] = value
+    return found
 
 
 def _stored(name: str) -> tuple[str, str] | None:
@@ -417,7 +547,8 @@ def _stored(name: str) -> tuple[str, str] | None:
     _check_name(name)
     # For development. Without a server in front it is for the service itself.
     if override := os.environ.get(f"TRENDKNIP_SECRET_{name.upper()}"):
-        return _unpack(override) or (origin(DEFAULT_ADDRESSES[name]), override)
+        server = DEFAULT_ADDRESSES.get(name) or load().address_for(name) or _NOWHERE
+        return _unpack(override) or (origin(server), override)
     try:
         return bind_secret(name)
     except SecretStorageError as exc:
@@ -438,7 +569,7 @@ def bind_secret(name: str) -> tuple[str, str] | None:
     if found := _unpack(raw):
         return found
     with _file_lock:  # so the address cannot change in between
-        address = load().address_for(name) or DEFAULT_ADDRESSES[name]
+        address = load().address_for(name) or DEFAULT_ADDRESSES.get(name, "")
         try:
             server = origin(address)
         except AddressError:
@@ -458,7 +589,7 @@ def set_secret(name: str, value: str, address: str | None = None) -> None:
     kr = _keyring()
     if kr is None:
         raise SecretStorageError("No OS keyring is available on this computer.")
-    _write_keyring(kr, name, origin(address or DEFAULT_ADDRESSES[name]), value)
+    _write_keyring(kr, name, origin(address or DEFAULT_ADDRESSES.get(name, "")), value)
 
 
 def delete_secret(name: str) -> None:
@@ -466,7 +597,8 @@ def delete_secret(name: str) -> None:
 
     Raises :class:`SecretStorageError` when the key may still be there.
     """
-    _check_name(name)
+    if name not in OLD_SECRET_NAMES:
+        _check_name(name)
     kr = _keyring()
     if kr is None:
         raise SecretStorageError("No OS keyring is available on this computer.")

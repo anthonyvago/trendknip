@@ -2,9 +2,13 @@
 
 A fixed volume does not work: in a soft recording laughter is quieter than the silence
 in a loud one. So everything is compared with the speech and with the background noise
-of the recording itself. A stretch is quiet when it is far below the speech, no louder
-than the background elsewhere, steady, and without tones. Laughter goes up and down, and
+of the recording itself. A stretch is quiet when it is far below the speech, about as soft
+as the background elsewhere, and without tones. In a real room somebody breathes in, or a
+chair creaks. One such sound may be in it. Laughter goes up and down several times, and
 music has tones or a rhythm. When in doubt, it is not quiet.
+
+The limits were chosen with the generated sounds of ``tests/test_quiet.py`` and with
+recordings of real rooms (SPECIFICATION.md, 8.4).
 """
 
 from __future__ import annotations
@@ -24,9 +28,20 @@ RUMBLE_HZ = (60, 100)
 #: In dB. How far under the speech a pause has to be.
 BELOW_SPEECH = 20
 #: How much louder than the background of the recording it may be.
-ABOVE_BACKGROUND = 6
-#: How much its volume may go up and down.
-STEADY = 6
+ABOVE_BACKGROUND = 10
+#: How much its volume may go up and down. More is a sound of its own.
+STEADY = 12
+#: The same next to a sound that is not just breathing, such as the rest after a laugh.
+STEADY_NEXT_TO_SOUND = 6
+
+#: A click or a creak: shorter than any word, so it may be louder.
+CLICK_S = 0.1
+#: A longer sound, such as breathing in, has to be this far below the speech.
+BREATH_BELOW_SPEECH = 24
+BREATH_S = 0.15
+#: How many sounds there may be, per second, and which part of the time. One is always fine.
+SOUNDS_PER_S = 1.0
+SOUNDS_SHARE = 0.4
 #: Below these levels nobody hears anything: absolute, and compared with the speech.
 INAUDIBLE = -75
 INAUDIBLE_BELOW_SPEECH = 50
@@ -43,6 +58,10 @@ MAINS_HZ = (50, 60)
 REST_S = 1.0
 #: How far from the word it may begin or end: words fade, and people breathe in.
 NEAR_WORD_S = 0.4
+
+#: A word with at least this much silence at its end is over before that. Speech models let
+#: the last word of a sentence last far into the silence after it, sometimes a second.
+SILENT_END_S = 0.3
 
 #: No clip has a longer pause, and longer parts take too much memory.
 LONGEST_S = 120
@@ -124,13 +143,12 @@ def find(
     inaudible = max(INAUDIBLE, loud - INAUDIBLE_BELOW_SPEECH)
     # The words have quiet moments too. That helps when most gaps hold a sound.
     background = max(inaudible, min(np.percentile(floors, 25), np.percentile(speech, 5)))
-    limit = min(float(background) + ABOVE_BACKGROUND, loud - BELOW_SPEECH)
 
     found: list[list[Span]] = []
     for gap, volume in zip(gaps, volumes, strict=True):
         volume = np.maximum(volume, inaudible)
         found.append([])
-        for start, end in _steady_parts(volume, limit):
+        for start, end in _quiet_parts(volume, loud, float(background)):
             # The last frame can end a little before the next word.
             at_word = end > (len(volume) - 1.5) * HOP_S + FRAME_S
             span = (gap[0] + start, gap[1] if at_word else gap[0] + end)
@@ -147,6 +165,23 @@ def silence_limit(recording: Recording, words: Sequence[Span]) -> float | None:
     """The volume below which nobody speaks, also in the shortest rest between words."""
     speech = _speech(recording, words)
     return _loudness(speech) - BELOW_SPEECH if speech.size else None
+
+
+def spoken_ends(recording: Recording, words: Sequence[Span], asked: Sequence[int]) -> list[float]:
+    """Where these words really end. Mostly that is where the speech model says it."""
+    limit = silence_limit(recording, words)
+    ends = []
+    for start, end in (words[index] for index in asked):
+        ends.append(end)
+        if limit is None or not SILENT_END_S < end - start <= LONGEST_S:
+            continue
+        heard = np.flatnonzero(recording.volume((start, end)) > limit)
+        # In a word without any sound the time is wrong altogether, so it says nothing.
+        if heard.size:
+            silent_from = start + int(heard[-1]) * HOP_S + FRAME_S
+            if end - silent_from >= SILENT_END_S:
+                ends[-1] = silent_from
+    return ends
 
 
 def _speech(recording: Recording, words: Sequence[Span]) -> np.ndarray:
@@ -168,14 +203,42 @@ def _from_word_to_word(span: Span, gap: Span) -> bool:
     return span[0] - gap[0] <= NEAR_WORD_S and gap[1] - span[1] <= NEAR_WORD_S
 
 
-def _steady_parts(volume: np.ndarray, limit: float) -> Iterator[Span]:
-    """Where the volume stays near the lowest of the gap, in seconds from its start."""
-    if not volume.size:
-        return
-    calm = volume <= min(_floor(volume) + STEADY, limit)
-    edges = np.flatnonzero(np.diff(np.concatenate([[False], calm, [False]]).astype(np.int8)))
-    for first, after in zip(edges[::2], edges[1::2], strict=True):
-        yield float(first * HOP_S), float((after - 1) * HOP_S + FRAME_S)
+def _runs(marked: np.ndarray) -> list[tuple[int, int]]:
+    """The first frame of every stretch that is marked, and the one after its last."""
+    edges = np.flatnonzero(np.diff(np.concatenate([[False], marked, [False]]).astype(np.int8)))
+    return [(int(a), int(b)) for a, b in zip(edges[::2], edges[1::2], strict=True)]
+
+
+def _quiet_parts(volume: np.ndarray, loud: float, background: float) -> Iterator[Span]:
+    """Where nothing is heard but the room, in seconds from the start of the gap."""
+    soft = volume <= loud - BELOW_SPEECH
+    for first, after in _runs(~soft):
+        inside = first > 0 and after < volume.size
+        if inside and (after - first) * HOP_S <= CLICK_S:
+            soft[first:after] = True
+    for first, after in _runs(soft):
+        part = volume[first:after]
+        floor = _floor(part)
+        if floor > background + ABOVE_BACKGROUND:
+            continue  # steady, but not the room: applause, for example
+        rests = [(0, part.size)]
+        if not _is_only_room(part, floor, loud):
+            rests = _runs(part <= floor + STEADY_NEXT_TO_SOUND)
+        for start, end in rests:
+            yield (first + start) * HOP_S, (first + end - 1) * HOP_S + FRAME_S
+
+
+def _is_only_room(part: np.ndarray, floor: float, loud: float) -> bool:
+    sounds = _runs(part > floor + STEADY)
+    for first, after in sounds:
+        is_long = (after - first) * HOP_S > BREATH_S
+        if is_long and part[first:after].max() > loud - BREATH_BELOW_SPEECH:
+            return False
+    # What fades at the words next to it does not count.
+    inside = [(first, after) for first, after in sounds if first > 0 and after < part.size]
+    length = part.size * HOP_S
+    busy = sum(after - first for first, after in inside) * HOP_S
+    return len(inside) <= max(1.0, SOUNDS_PER_S * length) and busy <= SOUNDS_SHARE * length
 
 
 def _has_tones(sound: np.ndarray, rate: int) -> bool:

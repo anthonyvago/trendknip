@@ -34,7 +34,8 @@ for dist in sorted(distributions(), key=lambda d: (d.metadata["Name"] or "").low
             except (OSError, UnicodeDecodeError):
                 continue
     own = TEXTS / f"{(meta['Name'] or '').lower()}.txt"
-    if not found and own.is_file():
+    if own.is_file():
+        # Also next to a text of its own, for the parts of others in a wheel.
         print("\n" + own.read_text(encoding="utf-8"))
     elif not found:
         missing.append(meta["Name"])

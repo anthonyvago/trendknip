@@ -77,9 +77,11 @@ class YoutubeImport:
         except Exception as exc:
             full = isinstance(exc, OSError) and is_disk_full(exc)
             log.exception("The download failed unexpectedly.")
-            raise ImportFailed(
-                "disk_full" if full else "download_failed", type(exc).__name__
-            ) from exc
+            if full:
+                room = 2 * int(source.duration_s * rights.NOMINAL_BYTES_PER_S)
+                space = disk.space_for(paths.media_dir(), room)
+                raise ImportFailed("disk_full", type(exc).__name__, space) from exc
+            raise ImportFailed("download_failed", type(exc).__name__) from exc
         finally:
             in_use.leave()
 
@@ -128,7 +130,10 @@ async def _download(source: Source, url: str, progress: ProgressFn) -> Source:
         log.warning("yt-dlp stopped with %s.", exc.code)
         if exc.size:
             links_store.set_size(url, exc.size)
-        raise ImportFailed(exc.code, "yt-dlp could not get the video.") from exc
+        space = exc.space
+        if exc.code == "disk_full" and space is None:
+            space = disk.space_for(folder, 2 * expected)
+        raise ImportFailed(exc.code, "yt-dlp could not get the video.", space) from exc
     except TimeoutError as exc:
         raise ImportFailed("download_failed", "The website took too long.") from exc
     finally:

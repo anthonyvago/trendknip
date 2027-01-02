@@ -4,6 +4,8 @@ import type { Clip, ClipStatus } from '../../api/clips'
 import { formatDuration } from '../../app/format'
 import { Button } from '../../components/ui'
 import { useI18n } from '../../i18n'
+import { Choice } from './Choice'
+import { FILTERS, LONG_LIST, type ClipFilter } from './clipFilter'
 import { ratingOf } from './opening'
 import { reasonText } from './reason'
 import type { ClipSelection } from './useSelection'
@@ -17,12 +19,19 @@ const STATUS_COLOR: Record<ClipStatus, string> = {
 
 export function ClipList({
   clips,
+  total,
+  filter,
+  onFilter,
   selectedId,
   onSelect,
   selection,
   onDecide,
 }: {
+  /** What the filter leaves. */
   clips: Clip[]
+  total: number
+  filter: ClipFilter
+  onFilter: (filter: ClipFilter) => void
   selectedId: string
   onSelect: (id: string) => void
   selection: ClipSelection
@@ -30,20 +39,26 @@ export function ClipList({
 }) {
   const { t } = useI18n()
   const list = useRef<HTMLOListElement>(null)
+  const focused = useRef<Element | null>(null)
   const quick = clips.some((clip) => clip.provider === 'quick')
 
   useEffect(() => {
     const item = list.current?.querySelector<HTMLElement>('[aria-current="true"]')
     item?.scrollIntoView({ block: 'nearest' })
     // Keep the keyboard on the clip when the arrow keys choose another one.
-    if (list.current?.contains(document.activeElement)) item?.focus()
+    // The clip before it can have left the list, for example when only new ones are shown.
+    const isGone = focused.current?.isConnected === false && document.activeElement === document.body
+    if (isGone || list.current?.contains(document.activeElement)) item?.focus()
   }, [selectedId])
+
+  // The list is one stop for the Tab key. The arrow keys go through it.
+  const stop = clips.some(({ id }) => id === selectedId) ? selectedId : clips[0]?.id
 
   return (
     <div className="grid min-h-44 flex-1 max-[44rem]:max-h-60 grid-rows-[auto_minmax(0,1fr)]">
       <header className="border-b border-line px-4 py-3">
         <h2 className="flex items-center justify-between gap-2 text-sm font-semibold">
-          {t('projects.clips', { count: clips.length })}
+          {t('projects.clips', { count: total })}
           {quick && (
             <span className="rounded-tk border border-line px-1.5 py-0.5 text-xs font-medium text-muted">
               {t('projects.method.quick')}
@@ -83,9 +98,29 @@ export function ClipList({
             </Button>
           </div>
         )}
+        {total > LONG_LIST && (
+          <div className="mt-2">
+            <Choice
+              label={t('editor.filter')}
+              className="grid-flow-col grid-cols-[auto_1fr] grid-rows-2"
+              options={FILTERS.map((value) => ({ value, label: t(`editor.filter.${value}`) }))}
+              value={filter}
+              onChange={onFilter}
+            />
+          </div>
+        )}
         {quick && <p className="mt-1.5 text-xs text-muted">{t('editor.quick.help')}</p>}
       </header>
-      <ol ref={list} className="overflow-y-auto p-2" aria-label={t('editor.clips')}>
+      <ol
+        ref={list}
+        className="overflow-y-auto p-2"
+        aria-label={t('editor.clips')}
+        onFocus={(event) => (focused.current = event.target)}
+        onBlur={() => (focused.current = null)}
+      >
+        {!clips.length && (
+          <li className="px-2 py-3 text-xs text-muted">{t('editor.filter.nothing')}</li>
+        )}
         {clips.map((clip) => {
           const selected = clip.id === selectedId
           const rating = ratingOf(clip)
@@ -94,6 +129,8 @@ export function ClipList({
             <li key={clip.id} className="relative">
               <input
                 type="checkbox"
+                // With the keyboard, S does this for the clip that is open.
+                tabIndex={-1}
                 aria-label={t('editor.select', { title: clip.title })}
                 checked={selection.ids.has(clip.id)}
                 onChange={({ nativeEvent }) => {
@@ -107,6 +144,7 @@ export function ClipList({
               <button
                 type="button"
                 aria-current={selected}
+                tabIndex={clip.id === stop ? 0 : -1}
                 onClick={(event) => {
                   if (event.shiftKey) selection.extendTo(clip.id)
                   else if (event.ctrlKey || event.metaKey) selection.add(clip.id)
@@ -121,10 +159,10 @@ export function ClipList({
                 <span
                   className="font-display text-base leading-5 font-bold tabular-nums"
                   aria-label={
-                    rating === 'own' ? undefined : t('editor.score', { score: clip.score })
+                    rating === 'own' || rating === 'made' ? undefined : t('editor.score', { score: clip.score })
                   }
                 >
-                  {rating === 'own' ? '' : clip.score}
+                  {rating === 'own' || rating === 'made' ? '' : clip.score}
                 </span>
                 <span className="min-w-0">
                   <span className={`font-medium ${selected ? '' : 'line-clamp-2'}`}>

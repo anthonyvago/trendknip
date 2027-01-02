@@ -53,7 +53,9 @@ class SourceOut(BaseModel):
     @classmethod
     def with_rights(cls, source: models.Source, rights: rights_store.Rights | None) -> SourceOut:
         # See rights.source_for_link: the database does not tell other websites apart.
-        kind = "link" if source.type == "youtube" and not source.video_id else source.type
+        kind: str = "link" if source.type == "youtube" and not source.video_id else source.type
+        if rights and rights.basis == "made":
+            kind = "made"
         return cls.model_validate({**vars(source), "type": kind, "rights": rights})
 
 
@@ -101,6 +103,9 @@ class ExportTaskOut(BaseModel):
     status: str
     progress: float
     error_code: str | None
+    #: With ``disk_full``.
+    needed_bytes: int | None
+    free_bytes: int | None
     export: ExportOut | None
 
     @classmethod
@@ -115,6 +120,8 @@ class ExportTaskOut(BaseModel):
             status=task.status,
             progress=round(task.progress, 3),
             error_code=task.error_code,
+            needed_bytes=task.space.needed_bytes if task.space else None,
+            free_bytes=task.space.free_bytes if task.space else None,
             export=ExportOut.of(task.export, is_current=_shows_clip(task)) if task.export else None,
         )
 

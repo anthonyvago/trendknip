@@ -15,8 +15,8 @@ from functools import partial
 #: Copying files. More at the same time does not make a disk faster.
 imports = ThreadPoolExecutor(max_workers=2, thread_name_prefix="import")
 
-#: Automatic framing, which does one clip at a time anyway.
-framing = ThreadPoolExecutor(max_workers=1, thread_name_prefix="framing")
+#: Automatic framing. It does one clip at a time, and the last one asked for goes first.
+framing = ThreadPoolExecutor(max_workers=8, thread_name_prefix="framing")
 
 #: Keeping recordings of the user's voice, one at a time: the speech model takes memory.
 voices = ThreadPoolExecutor(max_workers=1, thread_name_prefix="voice")

@@ -22,7 +22,7 @@ router = APIRouter(prefix="/api", tags=["settings"])
 
 
 #: Parts of the answer that are not settings, so they are ignored when they come back.
-_READ_ONLY = ("version", "keys_present", "key_servers", "ai_receivers")
+_READ_ONLY = ("version", "export_folder", "keys_present", "key_servers", "ai_receivers", "old_keys")
 
 
 def _settings_out(settings: config.Settings) -> dict[str, Any]:
@@ -30,12 +30,19 @@ def _settings_out(settings: config.Settings) -> dict[str, Any]:
         name: {"current": _server(settings, name), "stored": config.secret_origin(name)}
         for name in config.SECRET_NAMES
     }
+    suggested = config.suggested_export_folder(settings.export)
     return settings.model_dump(mode="json") | {
+        "export_folder": {
+            "path": str(config.export_folder(settings.export)),
+            "suggested": str(suggested) if suggested else None,
+        },
         "keys_present": {
             name: server["stored"] is not None and server["stored"] == server["current"]
             for name, server in servers.items()
         },
         "key_servers": servers,
+        #: Of services that the app no longer uses.
+        "old_keys": config.old_secrets(),
         "ai_receivers": {
             name: {
                 "server": settings.receiver(name),
@@ -168,7 +175,7 @@ async def put_secret(name: str, payload: SecretIn) -> None:
 
 @router.delete("/settings/secrets/{name}", status_code=204)
 async def delete_secret(name: str) -> None:
-    if name not in config.SECRET_NAMES:
+    if name not in (*config.SECRET_NAMES, *config.OLD_SECRET_NAMES):
         raise HTTPException(status_code=404, detail="Unknown secret.")
     await _keep(lambda: config.delete_secret(name))
 

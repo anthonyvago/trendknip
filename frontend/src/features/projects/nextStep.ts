@@ -9,15 +9,11 @@ export interface NextStep {
 }
 
 const STEPS: Record<string, NextStep> = {
-  ai_no_key: { settings: 'ai' },
-  ai_bad_key: { settings: 'ai' },
-  ai_rate_limited: { settings: 'ai' },
-  ai_unreachable: { settings: 'ai' },
+  ai_ollama_unreachable: { settings: 'ai' },
   ai_model_missing: { settings: 'ai' },
   ai_model_unusable: { settings: 'ai' },
   ai_model_slow: { settings: 'ai' },
   ai_ollama_settings: { settings: 'ai' },
-  ai_refused: { settings: 'ai' },
   ai_bad_answer: { settings: 'ai' },
   crashed: { settings: 'transcription' },
   model_missing: { settings: 'transcription' },

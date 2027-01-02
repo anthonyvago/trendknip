@@ -4,6 +4,7 @@ const onboarding = {
   'onboarding.back': 'Terug',
   'onboarding.skip': 'Nu overslaan',
   'onboarding.accept': 'Akkoord en verder',
+  'onboarding.add_video': 'Voeg je eerste video toe',
   'onboarding.finish': 'Naar de app',
   'onboarding.language.step': 'Taal',
   'onboarding.language.title': 'Welkom bij TrendKnip',
@@ -46,7 +47,8 @@ const onboarding = {
     'Werkt nog niet. YouTube accepteert je sleutel niet. Bij de stap YouTube-sleutel zie je waarom.',
   'onboarding.done.youtube_untested': 'Bewaard, maar nog niet getest.',
   'onboarding.done.youtube_none': 'Overgeslagen',
-  'onboarding.done.no_ai': 'Nog niet compleet. Er ontbreekt een sleutel, model of verbinding.',
+  'onboarding.done.no_ai':
+    'Nog niet compleet. Ollama antwoordt niet, of er is geen model gekozen.',
   'onboarding.done.speech_installed': 'Staat op je computer',
   'onboarding.done.speech_downloading': 'Wordt gedownload',
   'onboarding.done.speech_missing': 'Wordt gedownload bij je eerste analyse',

@@ -24,7 +24,8 @@ import logging
 import re
 import unicodedata
 from abc import ABC, abstractmethod
-from collections.abc import Awaitable
+from bisect import bisect_right
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -53,6 +54,19 @@ MAX_CLIPS_PER_WINDOW = 5
 
 #: The prompt asks to leave out what is worse than this.
 MIN_AI_SCORE = 50
+
+#: Names of languages for a model. Others are left to the model.
+LANGUAGES = {
+    "nl": "Dutch",
+    "en": "English",
+    "de": "German",
+    "fr": "French",
+    "es": "Spanish",
+    "it": "Italian",
+    "pt": "Portuguese",
+    "pl": "Polish",
+    "tr": "Turkish",
+}
 
 #: Keeps the parts of one emoji together.
 ZERO_WIDTH_JOINER = "\u200d"
@@ -155,6 +169,10 @@ class TranscriptWindow:
     words: list[str] = field(default_factory=list)
     #: Words that come back in the whole video, which show what it is about.
     subjects: list[str] = field(default_factory=list)
+    #: Of the transcript, such as "nl". Empty when it is not known.
+    language: str = ""
+    #: The first word of every line, when only those have a number in the text.
+    lines: list[int] = field(default_factory=list)
 
 
 @dataclass
@@ -189,39 +207,44 @@ class LLMProvider(ABC):
     #: Seconds of speech per request, and how many requests run side by side.
     window_s: float = 8 * 60
     concurrency: int = 3
+    #: Whether only the first word of a sentence gets a number, instead of every word.
+    by_line: bool = False
+    #: What helps against no answer depends on whose computer it is.
+    unreachable_code: str = "ai_unreachable"
+    prompt_version: str = PROMPT_VERSION
+    old_prompt_versions: tuple[str, ...] = OLD_PROMPT_VERSIONS
+    max_clips_per_window: int = MAX_CLIPS_PER_WINDOW
 
-    def __init__(self, model: str, *, api_key: str | None = None, base_url: str | None = None):
-        """``base_url`` is None for the address of the service itself.
-
-        Every provider names that address explicitly. Left to the SDKs, an
-        environment variable could send the key and the transcript elsewhere.
-        """
+    def __init__(self, model: str, *, base_url: str | None = None):
+        """``base_url`` is None for the usual address of the provider."""
         self.model = model
-        self.api_key = api_key
         self.base_url = base_url
 
     @property
     def address(self) -> str:
         return self.base_url or DEFAULT_ADDRESSES[self.name]
 
-    @property
-    def requires_key(self) -> bool:
-        return True
-
     def _http_options(self) -> dict[str, Any]:
         """Settings for the HTTP client of every provider.
 
-        A redirect would pass the transcript, and for some services the key, on to a
-        server nobody chose. A proxy from the settings of the computer has no business
-        between the app and an address in the user's own network.
+        A redirect would pass the transcript on to a server nobody chose. A proxy from the
+        settings of the computer has no business between the app and an address in the
+        user's own network.
         """
         return {"follow_redirects": False, "trust_env": not addresses.is_private(self.address)}
 
     # -- to implement ------------------------------------------------------
 
     @abstractmethod
-    async def _complete(self, system: str, user: str) -> str:
-        """Send one prompt and return the raw answer.
+    async def _complete(
+        self,
+        system: str,
+        user: str,
+        schema: dict[str, Any] | None = None,
+        images: Sequence[bytes] = (),
+    ) -> str:
+        """Send one prompt and return the raw answer. ``schema`` is by default the one for
+        highlights. ``images`` are JPEG files that go along with it.
 
         Raises :class:`BadAnswer` when the answer is incomplete, and
         :class:`ProviderError` for everything a second try would not fix.
@@ -229,20 +252,16 @@ class LLMProvider(ABC):
 
     @abstractmethod
     async def _list_models(self) -> list[ModelChoice]:
-        """Ask the provider which models it offers. Must not cost tokens."""
+        """Ask the provider which models it offers."""
 
     # -- shared behaviour --------------------------------------------------
 
     def _check_access(self) -> None:
-        if self.requires_key and not self.api_key:
-            raise ProviderError("ai_no_key", f"No API key is set for {self.name}.")
-        if self.api_key and not is_possible_key(self.api_key):
-            raise ProviderError("ai_bad_key", f"The key for {self.name} has impossible characters.")
         try:
             addresses.check(self.address)
         except addresses.AddressError as exc:
             raise ProviderError(
-                "ai_unreachable", f"The address for {self.name} is not usable: {exc}"
+                self.unreachable_code, f"The address for {self.name} is not usable: {exc}"
             ) from exc
 
     def check_ready(self) -> None:
@@ -257,18 +276,21 @@ class LLMProvider(ABC):
 
     def request_ids(self, window: TranscriptWindow, config: DetectionConfig) -> list[str]:
         """The same for the same question to the same model: first of this version, and
-        then of older ones, whose answers were paid for and can still be used."""
+        then of older ones, whose answers can still be used."""
         return [
-            self._request_id(load_prompt(version), render_window_prompt(window, config, version))
-            for version in (PROMPT_VERSION, *OLD_PROMPT_VERSIONS)
+            self._request_id(load_prompt(version), self._question(window, config, version))
+            for version in (self.prompt_version, *self.old_prompt_versions)
         ]
+
+    def _question(self, window: TranscriptWindow, config: DetectionConfig, version: str) -> str:
+        return render_window_prompt(window, config, version, max_clips=self.max_clips_per_window)
 
     def _request_id(self, system: str, user: str) -> str:
         question = [self.name, self.base_url, self.model, system, user]
         return hashlib.sha256(json.dumps(question).encode()).hexdigest()[:32]
 
     async def _guarded[T](self, request: Awaitable[T]) -> T:
-        """Turn whatever an odd answer causes in an SDK into a normal error."""
+        """Turn whatever an odd answer causes into a normal error."""
         try:
             return await request
         except (ProviderError, BadAnswer):
@@ -289,8 +311,8 @@ class LLMProvider(ABC):
         the validation error back so the model can correct itself.
         """
         self.check_ready()
-        system = load_prompt()
-        user = render_window_prompt(window, config)
+        system = load_prompt(self.prompt_version)
+        user = self._question(window, config, self.prompt_version)
         try:
             return parse_answer(await self._guarded(self._complete(system, user)), window)
         except BadAnswer as first:
@@ -301,6 +323,50 @@ class LLMProvider(ABC):
             )
         try:
             return parse_answer(await self._guarded(self._complete(system, user)), window)
+        except BadAnswer as second:
+            raise ProviderError(
+                "ai_bad_answer", f"{self.name} gave an unusable answer twice: {second}"
+            ) from second
+
+    async def can_see(self) -> bool:
+        """Whether the chosen model understands pictures. Must not cost tokens.
+
+        True when the service does not say: then the question itself shows it.
+        """
+        return True
+
+    async def ask[T](
+        self,
+        system: str,
+        user: str,
+        schema: dict[str, Any],
+        read: Callable[[Any], T],
+        images: Sequence[bytes] = (),
+    ) -> T:
+        """Ask something else than highlights.
+
+        ``read`` makes something of the JSON object, and raises :class:`BadAnswer` when it
+        cannot. Then there is one more attempt.
+        """
+        self.check_ready()
+        try:
+            return read(
+                extract_json_object(
+                    await self._guarded(self._complete(system, user, schema, images))
+                )
+            )
+        except BadAnswer as first:
+            log.warning("%s gave an unusable answer (%s); asking again.", self.name, str(first))
+            user += (
+                f"\n\nYour previous answer could not be used: {first}\n"
+                "Answer again with only the corrected JSON object."
+            )
+        try:
+            return read(
+                extract_json_object(
+                    await self._guarded(self._complete(system, user, schema, images))
+                )
+            )
         except BadAnswer as second:
             raise ProviderError(
                 "ai_bad_answer", f"{self.name} gave an unusable answer twice: {second}"
@@ -326,16 +392,20 @@ def load_prompt(version: str = PROMPT_VERSION) -> str:
 
 
 def render_window_prompt(
-    window: TranscriptWindow, config: DetectionConfig, version: str = PROMPT_VERSION
+    window: TranscriptWindow,
+    config: DetectionConfig,
+    version: str = PROMPT_VERSION,
+    *,
+    max_clips: int = MAX_CLIPS_PER_WINDOW,
 ) -> str:
     """Build the user message for one transcript window."""
     shortest, longest = f"{config.min_duration_s:.0f}", f"{config.max_duration_s:.0f}"
     parts = [f"The section holds words {window.first_word} to {window.last_word}."]
-    if version == PROMPT_VERSION:
+    old = version in OLD_PROMPT_VERSIONS
+    if not old:
         parts += [
             f"A moment lasts at least {shortest} and at most {longest} seconds.",
-            f"Return at most {min(config.max_clips, MAX_CLIPS_PER_WINDOW)} clips, "
-            "and only the best.",
+            f"Return at most {min(config.max_clips, max_clips)} clips, and only the best.",
         ]
     else:
         parts += [
@@ -344,14 +414,17 @@ def render_window_prompt(
         ]
     if window.speakers:
         parts.append(f"Speaker labels are shown inline: {', '.join(window.speakers)}.")
-    if window.subjects and version == PROMPT_VERSION:
+    if window.subjects and not old:
         subjects = without_tags(", ".join(window.subjects))
         parts.append(f"<subjects>\n{subjects}\n</subjects>")
-    if version == PROMPT_VERSION and (channel := without_tags(config.channel_topic).strip()):
+    if not old and (channel := without_tags(config.channel_topic).strip()):
         parts.append(f"<channel>\n{channel}\n</channel>")
     if wishes := without_tags(config.extra_instructions).strip():
         parts.append(f"<wishes>\n{wishes}\n</wishes>")
     parts.append(f"<transcript>\n{window.text}\n</transcript>")
+    if window.lines and (language := LANGUAGES.get(window.language)):
+        # A small model forgets this when it is only in the instructions.
+        parts.append(f"The transcript is in {language}, so write in {language}.")
     return "\n\n".join(parts)
 
 
@@ -429,6 +502,10 @@ def _find(
         said = False
     if index is None or not window.first_word <= index <= window.last_word:
         return None, said
+    if at_end and window.lines:
+        # The number of a line is that of its first word, and the point ends with its last.
+        following = bisect_right(window.lines, index)
+        index = window.lines[following] - 1 if following < len(window.lines) else window.last_word
     return index, said
 
 
@@ -484,7 +561,8 @@ def extract_json_object(raw: str) -> Any:
     if start == -1:
         raise BadAnswer("there is no JSON object in it")
     try:
-        return json.JSONDecoder().raw_decode(text, start)[0]
+        # Small models put real line ends inside a text.
+        return json.JSONDecoder(strict=False).raw_decode(text, start)[0]
     except json.JSONDecodeError as exc:
         raise BadAnswer(f"invalid JSON: {exc.msg} at character {exc.pos}") from None
     except (ValueError, RecursionError):  # endless digits, or endless brackets

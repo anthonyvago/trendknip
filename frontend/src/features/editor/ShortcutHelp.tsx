@@ -1,9 +1,18 @@
-import { Button, Dialog } from '../../components/ui'
+import { Button, Dialog, Toggle } from '../../components/ui'
 import { useI18n } from '../../i18n'
 import { isMac } from './platform'
 import { SHORTCUT_KEYS, type Shortcut } from './shortcuts'
 
-export function ShortcutHelp({ onClose }: { onClose: () => void }) {
+export function ShortcutHelp({
+  goOn,
+  onGoOn,
+  onClose,
+}: {
+  /** Whether the next new clip opens after a decision. */
+  goOn: boolean
+  onGoOn: (goOn: boolean) => void
+  onClose: () => void
+}) {
   const { t } = useI18n()
   const keys = (shortcut: Shortcut) =>
     SHORTCUT_KEYS[shortcut].split(' ').map((key) => {
@@ -34,6 +43,9 @@ export function ShortcutHelp({ onClose }: { onClose: () => void }) {
           </div>
         ))}
       </dl>
+      <div className="mt-5 border-t border-line pt-4">
+        <Toggle label={t('editor.go_on')} checked={goOn} onChange={onGoOn} />
+      </div>
     </Dialog>
   )
 }

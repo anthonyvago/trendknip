@@ -2,8 +2,7 @@
 
 ``install()`` replaces only what needs a key, the internet, or a lot of time:
 
-- The AI services and Ollama are a local server that speaks their protocols. A key
-  with "wrong" in it is refused, and a key with "limit" has no credit left. Every
+- Ollama is a local server that speaks its protocol. Every
   analysis gets clips spread over the video. Ollama cannot fetch ``bestaat-niet``.
 - Speech and face models are small files with real checksums, a thousand times
   smaller than the originals. The real downloader fetches them, a little slowly.
@@ -31,6 +30,8 @@ from trendknip import config, models
 from trendknip.errors import JobCancelled
 from trendknip.pipeline import reframe
 from trendknip.pipeline.engines.faster_whisper import FasterWhisperEngine
+from trendknip.pipeline.reframe.looking import Seen
+from trendknip.pipeline.reframe.scenes import Shot
 from trendknip.pipeline.transcript import Segment, Transcript, Word
 
 SHRINK = 1000
@@ -81,6 +82,10 @@ def scripted_words() -> list[Word]:
             now += length + (0.6 if text[-1] in ".!?" else 0.05)
         now += 1.5
     return words
+
+
+def _nobody(*_: object, start_s: float, end_s: float, **__: object) -> Seen:
+    return Seen([Shot(0, end_s - start_s)])
 
 
 def _transcribe(
@@ -157,7 +162,6 @@ def _send_file(request: Request) -> Reply:
 # AI services
 # --------------------------------------------------------------------------
 
-_CLOUD_MODELS = ("voorbeeld-groot", "voorbeeld-snel")
 _ollama_models = ["klein:1b"]
 
 #: Words per clip: around forty seconds of the scripted speech.
@@ -193,84 +197,6 @@ def _clips(prompt: str) -> str:
     return json.dumps({"clips": clips})
 
 
-def _refusal(request: Request) -> Reply | None:
-    # Which header holds the key differs per service, and per version of an SDK.
-    key = " ".join(
-        request.headers.get(name, "") for name in ("authorization", "x-api-key", "x-goog-api-key")
-    )
-    status = 401 if "wrong" in key else 429 if "limit" in key else None
-    if status is None:
-        return None
-    body = {"error": {"type": "error", "code": status, "message": "refused"}}
-    # Otherwise the SDKs keep trying for a while.
-    return Reply(status, body, {"x-should-retry": "false"})
-
-
-def _anthropic(request: Request) -> Reply:
-    if refusal := _refusal(request):
-        return refusal
-    if request.method == "GET":
-        listed = [
-            {
-                "type": "model",
-                "id": name,
-                "display_name": name.replace("-", " ").capitalize(),
-                "created_at": "2026-01-01T00:00:00Z",
-                "lifecycle": "active",
-                "capabilities": None,
-            }
-            for name in _CLOUD_MODELS
-        ]
-        return Reply(body={"data": listed, "has_more": False})
-    text = _clips(request.body["messages"][0]["content"])
-    return Reply(
-        body={
-            "id": "msg_1",
-            "type": "message",
-            "role": "assistant",
-            "model": request.body["model"],
-            "content": [{"type": "text", "text": text}],
-            "stop_reason": "end_turn",
-            "stop_sequence": None,
-            "usage": {"input_tokens": 1, "output_tokens": 1},
-        }
-    )
-
-
-def _openai(request: Request) -> Reply:
-    if refusal := _refusal(request):
-        return refusal
-    if request.method == "GET":
-        listed = [{"id": name, "object": "model"} for name in _CLOUD_MODELS]
-        return Reply(body={"object": "list", "data": listed})
-    text = _clips(request.body["messages"][-1]["content"])
-    message = {"role": "assistant", "content": text, "refusal": None}
-    return Reply(
-        body={
-            "id": "c",
-            "object": "chat.completion",
-            "created": 1,
-            "model": request.body["model"],
-            "choices": [{"index": 0, "message": message, "finish_reason": "stop"}],
-        }
-    )
-
-
-def _gemini(request: Request) -> Reply:
-    if refusal := _refusal(request):
-        return refusal
-    if request.method == "GET":
-        actions = ["generateContent"]
-        listed = [
-            {"name": f"models/{name}", "supportedGenerationMethods": actions}
-            for name in _CLOUD_MODELS
-        ]
-        return Reply(body={"models": listed})
-    text = _clips(json.dumps(request.body["contents"]))
-    content = {"role": "model", "parts": [{"text": text}]}
-    return Reply(body={"candidates": [{"content": content, "finishReason": "STOP"}]})
-
-
 def _ollama(request: Request) -> Reply:
     if request.path.endswith("/api/tags"):
         listed = [{"name": name} for name in _ollama_models]
@@ -280,7 +206,7 @@ def _ollama(request: Request) -> Reply:
         return Reply(body=_pull(request.body["model"]))
     text = _clips(request.body["messages"][-1]["content"])
     message = {"role": "assistant", "content": text}
-    return Reply(body={"message": message, "done_reason": "stop"})
+    return Reply(body={"message": message, "done": True, "done_reason": "stop"})
 
 
 def _pull(model: str) -> Iterator[bytes]:
@@ -302,13 +228,10 @@ def _pull(model: str) -> Iterator[bytes]:
 
 _SERVICES: dict[str, Callable[[Request], Reply]] = {
     "files": _send_file,
-    "anthropic": _anthropic,
-    "openai": _openai,
-    "gemini": _gemini,
     "ollama": _ollama,
 }
 
-# One server each, because keys and agreements belong to a server. They stop when their
+# One server each, because an agreement belongs to a server. They stop when their
 # context manager is cleaned up, so hold on to those.
 _servers = {
     name: serve(lambda request: _SERVICES[request.path.split("/")[1]](request))
@@ -318,15 +241,10 @@ _servers = {
 
 def install() -> None:
     urls = {name: server.__enter__().url for name, server in _servers.items()}
-    # Unlike an address in the settings, this leaves them cloud services for the rest of
-    # the app.
-    config.DEFAULT_ADDRESSES["anthropic"] = f"{urls['anthropic']}/anthropic"
-    config.DEFAULT_ADDRESSES["openai"] = f"{urls['openai']}/openai/v1"
-    config.DEFAULT_ADDRESSES["gemini"] = f"{urls['gemini']}/gemini"
     settings = config.load()
     settings.provider("ollama").base_url = f"{urls['ollama']}/ollama"
     config.save(settings)
 
     _shrink_models(urls["files"])
     FasterWhisperEngine.transcribe = _transcribe  # type: ignore[method-assign]
-    reframe.sample_faces = lambda *_, **__: []  # type: ignore[assignment]
+    reframe.look = _nobody  # type: ignore[assignment]

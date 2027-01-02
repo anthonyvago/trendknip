@@ -1,12 +1,14 @@
 import { Link } from 'react-router-dom'
 
-import { isActive, useCancelJob, usePutFirst, type Job, type Source } from '../../api/projects'
+import { isActive, useCancelJob, usePutFirst, useRetryJob, type Job, type Source } from '../../api/projects'
 import { formatDateTime, formatDuration } from '../../app/format'
 import { useFocusAfterChange } from '../../app/useFocusAfterChange'
 import { Button, ProgressBar, useErrorText } from '../../components/ui'
 import { useI18n } from '../../i18n'
+import { nextStep } from './nextStep'
 import { Thumbnail } from './Thumbnail'
-import { useWaitText } from './useWaitText'
+import { canRetry } from './stopped'
+import { useLineText, useWaitText } from './useWaitText'
 
 export function ProjectRow({
   source,
@@ -28,6 +30,7 @@ export function ProjectRow({
   const { t, language } = useI18n()
   const cancel = useCancelJob()
   const first = usePutFirst()
+  const retry = useRetryJob()
   const focus = useFocusAfterChange<HTMLLIElement>()
   const job = jobs[0]
 
@@ -58,7 +61,7 @@ export function ProjectRow({
           {jobs.length > 1 && `, ${t('projects.analyses.count', { count: jobs.length })}`}
         </p>
         <div className="mt-2 text-sm">
-          {job ? <JobStatus job={job} /> : <p className="text-muted">{t('projects.new')}</p>}
+          {job ? <JobStatus job={job} problem={retry.error} /> : <p className="text-muted">{t('projects.new')}</p>}
         </div>
       </div>
       <div className="relative flex items-center justify-end gap-1 max-[44rem]:col-span-2">
@@ -67,7 +70,26 @@ export function ProjectRow({
             {t('projects.start')}
           </Button>
         )}
-        {job?.status === 'done' && (
+        {job && canRetry(job) && (
+          <Button
+            busy={retry.isPending}
+            onClick={() => retry.mutate(job.id)}
+            aria-label={t('projects.retry.label', { title: source.title })}
+          >
+            {t('projects.retry')}
+          </Button>
+        )}
+        {job?.status === 'failed' && nextStep(job.error_code).settings && (
+          <Link
+            to={`/projects/${job.id}`}
+            className="btn btn-quiet"
+            aria-label={t('projects.help.label', { title: source.title })}
+          >
+            {t('projects.help')}
+          </Link>
+        )}
+        {/* A video from a prompt has no highlights to look for. */}
+        {job?.status === 'done' && source.type !== 'made' && (
           <Button
             variant="quiet"
             onClick={onAgain}
@@ -111,19 +133,22 @@ export function ProjectRow({
   )
 }
 
-function JobStatus({ job }: { job: Job }) {
+function JobStatus({ job, problem }: { job: Job; problem: unknown }) {
   const { t } = useI18n()
   const text = useErrorText()
   const waitText = useWaitText()
+  const lineText = useLineText()
 
   if (isActive(job)) {
     const stage = job.current_stage
     const waiting = job.status === 'queued'
     const working = stage ? t(`projects.stage.${stage}`) : t('projects.starting')
+    const line = lineText(job)
     const label = waiting ? waitText(stage, job) : working
     return (
       <div className="grid max-w-sm gap-1.5">
         <p className={waiting ? 'text-muted' : ''}>{label}</p>
+        {line && <p className="text-xs text-muted">{line}</p>}
         {/* A bar that stands still at the start says nothing. */}
         {(!waiting || job.progress > 0) && <ProgressBar value={job.progress} label={label} />}
       </div>
@@ -132,7 +157,16 @@ function JobStatus({ job }: { job: Job }) {
   if (job.status === 'done') {
     return (
       <p className="flex flex-wrap gap-x-3">
-        <span className="text-good">{t('projects.clips', { count: job.clip_count })}</span>
+        <span className="text-good">
+          {t('projects.clips', { count: job.clip_count })}
+          {job.approved_count > 0 &&
+            ` · ${t('projects.approved', { count: job.approved_count })}`}
+        </span>
+        {job.framing && (
+          <span className="text-muted">
+            {t('projects.framing', { count: job.framing.total - job.framing.done })}
+          </span>
+        )}
         {job.source?.file_state === 'removed' && (
           <span className="text-muted">{t('projects.file_removed')}</span>
         )}
@@ -140,7 +174,7 @@ function JobStatus({ job }: { job: Job }) {
     )
   }
   if (job.status === 'failed') {
-    return <p className="line-clamp-2 text-bad">{text(job.error_code)}</p>
+    return <p className="line-clamp-3 text-bad">{text(problem ?? job)}</p>
   }
   return <p className="text-muted">{t('projects.cancelled')}</p>
 }

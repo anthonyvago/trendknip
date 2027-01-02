@@ -8,19 +8,20 @@ import threading
 from collections.abc import AsyncIterator, Callable, Iterator
 from concurrent.futures import Future, ThreadPoolExecutor
 from datetime import UTC
+from functools import partial
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query
-from pydantic import AwareDatetime, BaseModel
+from pydantic import AwareDatetime, BaseModel, ConfigDict
 
 from ..db import publish_store, store
 from ..db.publish_store import Publication
-from ..publish import connection, service, suggestions
+from ..publish import by_hand, connection, service, suggestions
 from ..publish.client import RemoteChannel
 from ..publish.errors import PublishError
 from ..publish.providers import PROVIDERS
 from ..publish.sender import sender
-from ..publish.validation import Id, Problem, PublishRequest, find_problems
+from ..publish.validation import Id, Problem, PublishRequest, Text, find_problems
 from .errors import api_error
 
 
@@ -59,6 +60,7 @@ _STATUS = {
     "bad_address": 422,
     "https_required": 422,
     "invalid_request": 422,
+    "date_in_future": 422,
     "unreachable": 502,
     "postiz_error": 502,
 }
@@ -113,11 +115,22 @@ class PublicationOut(BaseModel):
     retry_at: str | None
     remote_url: str | None
     created_at: str
+    #: The clip looks or sounds different now than in this post.
+    clip_changed: bool
 
     @classmethod
-    def of(cls, publication: Publication) -> PublicationOut:
-        values = vars(publication) | {"progress": sender.progress(publication.id)}
+    def of(cls, publication: Publication, *, clip_changed: bool = False) -> PublicationOut:
+        values = vars(publication) | {
+            "progress": sender.progress(publication.id),
+            "clip_changed": clip_changed,
+        }
         return cls.model_validate(values)
+
+
+def _with_changes(publications: list[Publication]) -> list[PublicationOut]:
+    """For a worker thread: it looks at every clip."""
+    changed = service.changed_since(publications)
+    return [PublicationOut.of(p, clip_changed=p.id in changed) for p in publications]
 
 
 class TestOut(BaseModel):
@@ -135,6 +148,28 @@ class SuggestOut(BaseModel):
     content: str
     hashtags: list[str]
     attribution: str
+
+
+class TextsIn(BaseModel):
+    title: Text
+    content: Text
+
+
+class TextsOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    title: str
+    content: str
+    edited: bool
+    attribution: str
+    title_limit: int | None
+    text_limit: int
+
+
+class ByHandIn(BaseModel):
+    clip_id: Id
+    platform: str
+    posted_at: AwareDatetime
 
 
 class ProblemsOut(BaseModel):
@@ -204,6 +239,30 @@ async def suggest(payload: SuggestIn) -> SuggestOut:
     return SuggestOut(**vars(suggestion))
 
 
+@router.get("/texts/{clip_id}/{platform}")
+async def get_texts(clip_id: str, platform: str) -> TextsOut:
+    return TextsOut.model_validate(await _read(lambda: by_hand.texts(clip_id, platform)))
+
+
+@router.put("/texts/{clip_id}/{platform}")
+async def save_texts(clip_id: str, platform: str, payload: TextsIn) -> TextsOut:
+    save = partial(by_hand.save_texts, clip_id, platform, payload.title, payload.content)
+    return TextsOut.model_validate(await _read(save))
+
+
+@router.delete("/texts/{clip_id}/{platform}")
+async def forget_texts(clip_id: str, platform: str) -> TextsOut:
+    return TextsOut.model_validate(await _read(lambda: by_hand.forget_texts(clip_id, platform)))
+
+
+@router.post("/by-hand", status_code=201)
+async def record_by_hand(payload: ByHandIn) -> PublicationOut:
+    """The user posted the clip on the website or in the app of the platform."""
+    _stored(payload.posted_at)
+    record = partial(by_hand.record, payload.clip_id, payload.platform, payload.posted_at)
+    return PublicationOut.of(await _read(record))
+
+
 @router.post("/validate")
 async def validate(payload: PublishRequest) -> ProblemsOut:
     return ProblemsOut(
@@ -228,13 +287,12 @@ async def calendar(
         with _explained():
             # Shielded: one browser that gives up must not stop it for the others.
             await asyncio.shield(asyncio.wrap_future(_refresh.start()))
-    publications = await _read(lambda: service.calendar(since, until))
-    return [PublicationOut.of(publication) for publication in publications]
+    return await _read(lambda: _with_changes(service.calendar(since, until)))
 
 
 @router.get("/{publication_id}")
 async def get_publication(publication_id: str) -> PublicationOut:
-    return PublicationOut.of(await _read(lambda: service.get(publication_id)))
+    return (await _read(lambda: _with_changes([service.get(publication_id)])))[0]
 
 
 @router.post("/{publication_id}/retry")

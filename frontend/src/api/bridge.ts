@@ -111,6 +111,13 @@ export async function pickFile(filters: FileFilter[]): Promise<string | null> {
   return open({ multiple: false, directory: false, filters })
 }
 
+/** The same for one or more files. The prompt of a browser takes them with | in between. */
+export async function pickFiles(filters: FileFilter[]): Promise<string[]> {
+  if (!isDesktop) return window.prompt('Paths of the files')?.split('|') ?? []
+  const { open } = await import('@tauri-apps/plugin-dialog')
+  return (await open({ multiple: true, directory: false, filters })) ?? []
+}
+
 export async function pickFolder(): Promise<string | null> {
   if (!isDesktop) return window.prompt('Path of the folder')
   const { open } = await import('@tauri-apps/plugin-dialog')
@@ -146,12 +153,21 @@ export async function openPostizCalendar(url: string): Promise<void> {
   await invoke('open_postiz', { address: url })
 }
 
-/** Files dropped on the window. Browsers do not reveal paths, so this is desktop only. */
-export function onFileDrop(onDrop: (paths: string[]) => void): () => void {
+/** Files dragged over and dropped on the window. Browsers do not reveal paths, so desktop only. */
+export function onFileDrag({
+  onOver,
+  onDrop,
+}: {
+  onOver: (over: boolean) => void
+  onDrop: (paths: string[]) => void
+}): () => void {
   if (!isDesktop) return () => undefined
   const stop = import('@tauri-apps/api/webview').then(({ getCurrentWebview }) =>
-    getCurrentWebview().onDragDropEvent((event) => {
-      if (event.payload.type === 'drop') onDrop(event.payload.paths)
+    getCurrentWebview().onDragDropEvent(({ payload }) => {
+      // Without paths something else is dragged, such as text.
+      if (payload.type === 'enter') onOver(payload.paths.length > 0)
+      if (payload.type === 'leave') onOver(false)
+      if (payload.type === 'drop') onDrop(payload.paths)
     }),
   )
   return () => void stop.then((unlisten) => unlisten())

@@ -312,14 +312,10 @@ def _refusal(answer: _Answer) -> PublishError:
         # Postiz always explains a refused key; anything else is another server.
         if not message:
             return PublishError("bad_address", "The server is not a Postiz API.")
-        if "subscription" in message.lower():
-            return PublishError("no_subscription", message)
         return PublishError("key_invalid", message)
-    if status == 402:
-        return PublishError("plan_limit", message or "The plan does not allow more posts.")
     if status == 413 or "too large" in message.lower():
         return PublishError("file_too_large", message or "The server refuses files this large.")
-    if status == 400:
+    if status in (400, 402):
         return PublishError("postiz_refused", message or "Postiz refused the post.")
     if status < 500:
         return PublishError("bad_address", f"Unexpected answer {status}.")

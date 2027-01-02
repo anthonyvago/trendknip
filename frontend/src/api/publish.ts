@@ -57,6 +57,8 @@ export interface Publication {
   /** When Postiz accepts posts again, with `rate_limited`. */
   retry_at: string | null
   created_at: string
+  /** The clip looks or sounds different now than in this post. */
+  clip_changed: boolean
 }
 
 export type ChannelSettings = Record<string, string | boolean>
@@ -286,7 +288,11 @@ export function useDeletePublication() {
     /** With `localOnly` Postiz is not told, so a planned post there stays planned. */
     mutationFn: ({ id, localOnly }: { id: string; localOnly: boolean }) =>
       request<void>('DELETE', `/api/publish/${id}${localOnly ? '?local_only=true' : ''}`),
-    onSuccess: () => queries.invalidateQueries({ queryKey: [KEY, 'calendar'] }),
+    onSuccess: () =>
+      Promise.all([
+        queries.invalidateQueries({ queryKey: [KEY, 'calendar'] }),
+        queries.invalidateQueries({ queryKey: ['results'] }),
+      ]),
     // The backend may have found out that the post is online by now.
     onError: () => showChanges(queries),
   })

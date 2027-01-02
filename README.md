@@ -4,7 +4,7 @@
 
 TrendKnip keeps a feed of popular YouTube videos, finds the strongest moments in a video, and turns them into 9:16 clips with captions that follow the speech. You schedule approved clips on your social channels through Postiz. Everything goes through the interface, you do not need a terminal.
 
-> **Status: all parts have been built, there is no release yet.** The app has only been tested on Linux, with imitated answers of YouTube, Postiz, and AI services. No build has been tested on macOS or Windows yet. The installers are not signed, so both systems give a warning or block the app at the first start (decision B3 in [DECISIONS.md](docs/DECISIONS.md)).
+> **Status: all parts have been built, there is no release yet.** The app has only been tested on Linux, with imitated answers of YouTube, Postiz, and Ollama. No build has been tested on macOS or Windows yet. The installers are not signed, so both systems give a warning or block the app at the first start (decision B3 in [DECISIONS.md](docs/DECISIONS.md)).
 
 | Document | For |
 |---|---|
@@ -50,7 +50,7 @@ Macs with an Intel processor are not supported in version 1. The reason is in [S
 
 ## Privacy and rights
 
-- Your videos stay on your computer until you publish something yourself. If you choose an AI service, only the text of the transcript goes there.
+- Your videos stay on your computer until you publish something yourself. No AI company gets anything. If you choose Ollama on another computer of yours, the text of the transcript goes there.
 - The app and its components send no usage data. A test checks this. See the [privacy policy](docs/PRIVACY.md).
 - Only use videos that are yours or that you have permission for. Fetching from YouTube is off by default, because it conflicts with the terms of YouTube. The details are in [SPECIFICATION.md, chapter 3](SPECIFICATION.md#3-legal-and-platform-limits).
 

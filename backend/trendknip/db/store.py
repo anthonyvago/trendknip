@@ -8,6 +8,7 @@ wrap them in ``asyncio.to_thread``.
 from __future__ import annotations
 
 import json
+import sqlite3
 from dataclasses import asdict, dataclass
 from typing import Any
 
@@ -103,6 +104,17 @@ NEVER_STARTED = (
 )
 
 
+def find_same_file(filename: str, size_bytes: int) -> Source | None:
+    """A project with this file: the same name and exactly the same size."""
+    with connection() as conn:
+        row = conn.execute(
+            "SELECT * FROM sources WHERE filename = ? AND size_bytes = ?"
+            " AND file_state = 'present' ORDER BY created_at DESC, rowid DESC LIMIT 1",
+            (filename, size_bytes),
+        ).fetchone()
+    return Source.from_row(row) if row else None
+
+
 def list_sources() -> list[Source]:
     """All projects of the user, newest first, without videos whose analysis was never started."""
     with connection() as conn:
@@ -165,6 +177,16 @@ def list_jobs(status: JobStatus | None = None) -> list[Job]:
     return [Job.from_row(r) for r in rows]
 
 
+def list_unframed() -> list[Job]:
+    """Finished jobs whose clips still wait for their framing, newest first."""
+    with connection() as conn:
+        rows = conn.execute(
+            "SELECT * FROM jobs WHERE status = 'done' AND framed = 0"
+            " ORDER BY created_at DESC, rowid DESC"
+        ).fetchall()
+    return [Job.from_row(row) for row in rows]
+
+
 def list_job_ids() -> set[str]:
     with connection() as conn:
         return {row["id"] for row in conn.execute("SELECT id FROM jobs")}
@@ -200,8 +222,11 @@ def update_job(
     settings: dict[str, Any] | None = None,
     crashes: int | None = None,
     put_first: int | None = None,
+    framed: bool | None = None,
     error: str | None | _Unset = UNSET,
     error_code: str | None | _Unset = UNSET,
+    needed_bytes: int | None | _Unset = UNSET,
+    free_bytes: int | None | _Unset = UNSET,
     started_at: str | None | _Unset = UNSET,
     finished_at: str | None | _Unset = UNSET,
 ) -> None:
@@ -221,13 +246,16 @@ def update_job(
         ("settings_json", None if settings is None else json.dumps(settings)),
         ("crashes", crashes),
         ("put_first", put_first),
+        ("framed", framed),
     ):
         if value is not None:
             fields[name] = value
 
-    nullable: tuple[tuple[str, str | None | _Unset], ...] = (
+    nullable: tuple[tuple[str, str | int | None | _Unset], ...] = (
         ("error", error),
         ("error_code", error_code),
+        ("needed_bytes", needed_bytes),
+        ("free_bytes", free_bytes),
         ("started_at", started_at),
         ("finished_at", finished_at),
     )
@@ -296,47 +324,107 @@ def replace_clips(job_id: str, clips: list[Clip]) -> list[Clip]:
     """
     with connection() as conn:
         conn.execute("DELETE FROM clips WHERE job_id = ?", (job_id,))
-        conn.executemany(
-            """
-            INSERT INTO clips (id, job_id, rank, start_s, end_s, start_word, end_word,
-                               title, hook, score, reason, status, user_trimmed, created_at,
-                               provider, found_start_s, found_end_s, found_start_word,
-                               found_end_word, titles_json, opening_text, description,
-                               hashtags_json, payoff_word, clear_captions)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            [
-                (
-                    c.id,
-                    c.job_id,
-                    c.rank,
-                    c.start_s,
-                    c.end_s,
-                    c.start_word,
-                    c.end_word,
-                    c.title,
-                    c.hook,
-                    c.score,
-                    c.reason,
-                    c.status,
-                    int(c.user_trimmed),
-                    c.created_at,
-                    c.provider,
-                    c.start_s,
-                    c.end_s,
-                    c.start_word,
-                    c.end_word,
-                    json.dumps(c.titles, ensure_ascii=False),
-                    c.opening_text,
-                    c.description,
-                    json.dumps(c.hashtags, ensure_ascii=False),
-                    c.payoff_word,
-                    c.clear_captions,
-                )
-                for c in clips
-            ],
-        )
+        _insert_clips(conn, clips)
     return clips
+
+
+def put_clip(clip: Clip) -> Clip:
+    """Add a clip with everything it has, or give one that is there another part of the video.
+
+    What the user chose for it stays, except what points at words of the earlier part.
+    """
+    with connection() as conn:
+        if conn.execute("SELECT 1 FROM clips WHERE id = ?", (clip.id,)).fetchone() is None:
+            _insert_clips(conn, [clip])
+            return clip
+        conn.execute(
+            """
+            UPDATE clips SET start_s = :start_s, end_s = :end_s, start_word = :start_word,
+                end_word = :end_word, found_start_s = :start_s, found_end_s = :end_s,
+                found_start_word = :start_word, found_end_word = :end_word,
+                payoff_word = :payoff_word, user_trimmed = 0
+            WHERE id = :id
+            """,
+            vars(clip),
+        )
+        conn.execute(
+            """
+            UPDATE clip_edits SET edited_words_json = '{}', kept_pauses_json = '[]',
+                kept_fillers_json = '[]'
+            WHERE clip_id = ?
+            """,
+            (clip.id,),
+        )
+    return clip
+
+
+def trim_made_clip(clip_id: str, first: int, last: int, start_s: float, end_s: float) -> None:
+    """Keep the trim of the user after another voice read the same words."""
+    with connection() as conn:
+        conn.execute(
+            "UPDATE clips SET start_word = ?, end_word = ?, start_s = ?, end_s = ?,"
+            " user_trimmed = 1 WHERE id = ?",
+            (first, last, start_s, end_s, clip_id),
+        )
+
+
+def describe_clip(clip_id: str, *, title: str, description: str, hashtags: list[str]) -> None:
+    """The texts for viewers, of a clip that the app wrote itself."""
+    with connection() as conn:
+        conn.execute(
+            "UPDATE clips SET title = ?, titles_json = ?, description = ?, hashtags_json = ?"
+            " WHERE id = ?",
+            (
+                title,
+                json.dumps([title], ensure_ascii=False),
+                description,
+                json.dumps(hashtags, ensure_ascii=False),
+                clip_id,
+            ),
+        )
+
+
+def _insert_clips(conn: sqlite3.Connection, clips: list[Clip]) -> None:
+    conn.executemany(
+        """
+        INSERT INTO clips (id, job_id, rank, start_s, end_s, start_word, end_word,
+                           title, hook, score, reason, status, user_trimmed, created_at,
+                           provider, found_start_s, found_end_s, found_start_word,
+                           found_end_word, titles_json, opening_text, description,
+                           hashtags_json, payoff_word, clear_captions)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        [
+            (
+                c.id,
+                c.job_id,
+                c.rank,
+                c.start_s,
+                c.end_s,
+                c.start_word,
+                c.end_word,
+                c.title,
+                c.hook,
+                c.score,
+                c.reason,
+                c.status,
+                int(c.user_trimmed),
+                c.created_at,
+                c.provider,
+                c.start_s,
+                c.end_s,
+                c.start_word,
+                c.end_word,
+                json.dumps(c.titles, ensure_ascii=False),
+                c.opening_text,
+                c.description,
+                json.dumps(c.hashtags, ensure_ascii=False),
+                c.payoff_word,
+                c.clear_captions,
+            )
+            for c in clips
+        ],
+    )
 
 
 def add_clip(clip: Clip) -> Clip:

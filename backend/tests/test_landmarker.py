@@ -12,8 +12,14 @@ import pytest
 from drawn_face import draw_face
 
 from trendknip import models
+from trendknip.pipeline.reframe import faces
 from trendknip.pipeline.reframe import landmarker as landmarker_module
-from trendknip.pipeline.reframe.faces import FaceObservation, _faces_in_squares
+from trendknip.pipeline.reframe.faces import (
+    FaceFinder,
+    FaceObservation,
+    _faces_in_squares,
+    _to_observation,
+)
 from trendknip.pipeline.reframe.landmarker import FaceLandmarker
 from trendknip.pipeline.reframe.tflite import UnsupportedModel, _Converter, to_onnx
 
@@ -29,7 +35,8 @@ def landmarker(model_file: Path) -> FaceLandmarker:
 
 
 def look(landmarker: FaceLandmarker, image: np.ndarray, size: float = 1.0) -> list[FaceObservation]:
-    return sorted(_faces_in_squares(image, size, landmarker), key=lambda face: face.cx)
+    found = [_to_observation(points) for points in _faces_in_squares(image, size, landmarker)]
+    return sorted(found, key=lambda face: face.cx)
 
 
 @pytest.mark.models
@@ -138,3 +145,51 @@ class TestCut:
         result = self.cut(0, 0, 20, 0, 20)
         assert result[0, 0] == pytest.approx(self.IMAGE[0, 0], abs=0.01)
         assert result[-1, 0] == pytest.approx(self.IMAGE[9, 0], abs=0.01)
+
+
+@pytest.mark.models
+class TestFollowing:
+    """Somebody who was there a moment ago is not looked for everywhere again."""
+
+    @pytest.fixture
+    def finder(self, landmarker: FaceLandmarker, monkeypatch: pytest.MonkeyPatch) -> FaceFinder:
+        monkeypatch.setattr(faces.models, "ensure", lambda *_, **__: None)
+        monkeypatch.setattr(faces, "FaceLandmarker", lambda _: landmarker)
+        return FaceFinder()
+
+    @pytest.fixture
+    def looks(self, monkeypatch: pytest.MonkeyPatch) -> list[float]:
+        """Every time the whole image was searched."""
+        found: list[float] = []
+
+        def count(frame: np.ndarray, size: float, landmarker: FaceLandmarker) -> list[np.ndarray]:
+            found.append(size)
+            return _faces_in_squares(frame, size, landmarker)
+
+        monkeypatch.setattr(faces, "_faces_in_squares", count)
+        return found
+
+    def test_somebody_who_walks(self, finder: FaceFinder, looks: list[float]) -> None:
+        for step in range(11):
+            x = 200 + 12 * step
+            (face,) = finder.find(draw_face(x=x, mouth=0.02 * step), change=3)
+            assert face.cx == pytest.approx(x, abs=6)
+        assert len(looks) == 3, "once a second"
+
+    def test_nobody_new_is_missed_for_long(self, finder: FaceFinder) -> None:
+        alone = draw_face(width=960, x=250)
+        together = np.where(np.arange(960)[None, :, None] < 480, alone, draw_face(width=960, x=700))
+        seen = [len(finder.find(alone if i < 2 else together, change=3)) for i in range(8)]
+        assert seen[-1] == 2
+
+    def test_a_cut_and_somebody_who_leaves(self, finder: FaceFinder) -> None:
+        finder.find(draw_face(x=150))
+        (face,) = finder.find(draw_face(x=400), change=40)
+        assert face.cx == pytest.approx(400, abs=6)
+        assert finder.find(np.full((540, 540, 3), 90, dtype=np.uint8), change=20) == []
+
+    def test_the_same_picture_costs_nothing(self, finder: FaceFinder, looks: list[float]) -> None:
+        image = draw_face()
+        first = finder.find(image)
+        assert [finder.find(image, change=0.0) for _ in range(20)] == [first] * 20
+        assert len(looks) == 1

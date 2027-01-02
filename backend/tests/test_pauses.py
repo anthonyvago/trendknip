@@ -205,7 +205,7 @@ class TestAfterAnUpdate:
         assert self.again() == found
         # An older version of the app can still read it.
         content = json.loads((folder / "pauses.json").read_text())
-        assert content["made_from"][0] == 2
+        assert content["made_from"][0] == pauses.VERSION
 
     def test_new_rules_never_drop_what_cannot_be_measured_again(
         self, folder: Path, monkeypatch: pytest.MonkeyPatch

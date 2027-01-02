@@ -9,6 +9,7 @@ import { SaveProvider } from '../features/settings/save'
 import { About } from '../features/settings/sections/About'
 import { Appearance } from '../features/settings/sections/Appearance'
 import { Clips } from '../features/settings/sections/Clips'
+import { Create } from '../features/settings/sections/Create'
 import { Discover } from '../features/settings/sections/Discover'
 import { Export } from '../features/settings/sections/Export'
 import { Imports } from '../features/settings/sections/Imports'
@@ -27,6 +28,7 @@ const SECTIONS = {
   discover: Discover,
   imports: Imports,
   ai: AiMethod,
+  create: Create,
   transcription: Transcription,
   clips: Clips,
   captions: StyleSettings,
@@ -39,9 +41,16 @@ type SectionId = keyof typeof SECTIONS
 const GROUPS = [
   { id: 'app', sections: ['appearance', 'storage', 'updates', 'about'] },
   { id: 'videos', sections: ['discover', 'imports'] },
-  { id: 'making', sections: ['ai', 'transcription', 'clips', 'captions', 'logo', 'export'] },
+  { id: 'making', sections: ['ai', 'create', 'transcription', 'clips', 'captions', 'logo', 'export'] },
   { id: 'publishing', sections: ['postiz'] },
 ] as const satisfies { id: string; sections: SectionId[] }[]
+
+const returnText = (path: string) =>
+  path.startsWith('/discover/')
+    ? 'settings.return.video'
+    : /^\/projects\/./.test(path)
+      ? 'settings.return.project'
+      : 'settings.return'
 
 /** Every section has its own address, so other screens can link to it: /settings/<section>. */
 export function Settings() {
@@ -87,7 +96,7 @@ export function Settings() {
                 to={returnTo}
                 className="-mb-4 justify-self-start rounded-tk text-sm font-medium text-muted hover:text-text"
               >
-                ← {t(returnTo.startsWith('/discover/') ? 'settings.return.video' : 'settings.return')}
+                ← {t(returnText(returnTo))}
               </Link>
             )}
             <PageHeader title={t(`settings.section.${id}`)} intro={t(`settings.section.${id}.intro`)} />

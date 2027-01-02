@@ -29,7 +29,7 @@ from pathlib import Path
 
 from trendknip.db.models import Clip
 from trendknip.pipeline import quick
-from trendknip.pipeline.highlights import build_clips
+from trendknip.pipeline.highlights import _lines, build_clips
 from trendknip.pipeline.language import plain, word_set
 from trendknip.pipeline.prepare import Silence
 from trendknip.pipeline.transcript import Transcript, Word
@@ -199,12 +199,15 @@ def clips_of(case: Case, choose: Choose, config: DetectionConfig | None = None) 
 # --------------------------------------------------------------------------
 
 
-def _answer(case: Case, clips: list[dict[str, object]]) -> list[base.ClipCandidate]:
+def _answer(
+    case: Case, clips: list[dict[str, object]], *, by_line: bool = False
+) -> list[base.ClipCandidate]:
     window = TranscriptWindow(
         "",
         0,
         len(case.transcript.words) - 1,
         words=[word.text for word in case.transcript.words],
+        lines=_lines(case.transcript) if by_line else [],
     )
     return base.parse_answer(json.dumps({"clips": clips}), window)
 
@@ -255,6 +258,22 @@ def sloppy_ai(case: Case, _: DetectionConfig) -> list[base.ClipCandidate]:
             del clip["description"]
         clips.append(clip)
     return _answer(case, clips)
+
+
+def line_ai(case: Case, _: DetectionConfig) -> list[base.ClipCandidate]:
+    """A small model at home, which only sees a number per line and quotes half of the time."""
+    chance = random.Random(case.name)
+    lines = _lines(case.transcript)
+    clips = []
+    for moment in case.moments:
+        clip = _good(case, moment)
+        clip["start_word_index"] = max(i for i in lines if i <= moment.starts[0])
+        clip["payoff_word_index"] = max(i for i in lines if i <= moment.ends[0])
+        if chance.random() < 0.5:
+            clip["payoff"] = "in other words"
+        del clip["opening_text"], clip["description"]
+        clips.append(clip)
+    return _answer(case, clips, by_line=True)
 
 
 def wrong_ai(case: Case, _: DetectionConfig) -> list[base.ClipCandidate]:
@@ -375,6 +394,7 @@ METHODS: dict[str, Choose] = {
     "Without AI": without_ai,
     "Perfect AI": perfect_ai,
     "Sloppy AI": sloppy_ai,
+    "AI with a number per line": line_ai,
     "Wrong AI": wrong_ai,
 }
 

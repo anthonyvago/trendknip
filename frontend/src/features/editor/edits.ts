@@ -13,7 +13,7 @@ interface Change {
 }
 
 interface Step {
-  /** One clip, or several that were approved or rejected together. */
+  /** One clip, or several that were changed together. */
   changes: readonly Change[]
   at: number
   /** A run of small steps, such as typing or a slider, becomes one step. */
@@ -101,17 +101,17 @@ export function edit(
   return { ...change(state, clipId, after), past, future: [] }
 }
 
-/** Approve or reject several clips, as one step. Clips that already are, stay as they are. */
-export function setStatus(
+/** Changes to several clips, as one step. A clip that already is like that stays as it is. */
+export function editAll(
   state: EditState,
-  clipIds: readonly string[],
-  status: 'kept' | 'discarded',
+  wanted: readonly { clipId: string; edits: Edits }[],
   now: number,
 ): EditState {
-  const changes = clipIds.flatMap((clipId): Change[] => {
+  const changes = wanted.flatMap(({ clipId, edits: after }): Change[] => {
     const clip = currentClip(state, clipId)
-    if (!clip || choosable(clip).status === status) return []
-    return [{ clipId, before: choosable({ status: clip.status }), after: { status } }]
+    if (!clip) return []
+    const before = choosable(pick(clip, after))
+    return same(before, pick({ ...clip, ...after }, after)) ? [] : [{ clipId, before, after }]
   })
   if (!changes.length) return state
   const past = [...state.past, { changes, at: now, continuous: false }].slice(-MAX_STEPS)

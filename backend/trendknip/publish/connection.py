@@ -17,17 +17,13 @@ def connect() -> PostizClient:
     chosen = settings.address_for("postiz_api_key")
     if chosen is None:
         raise PublishError("bad_address", "The address of the server is not filled in.")
-    own_server = settings.publish.postiz_mode == "self_hosted"
-    urls = address.candidates(chosen) if own_server else [chosen]
 
     key = config.get_secret("postiz_api_key", chosen)
     if key is None:
         raise PublishError("key_missing", "There is no Postiz key for this server.")
-    if not own_server:
-        return PostizClient(chosen, key)
     base_url = _found.get(chosen)
     if base_url is None:
-        _found[chosen] = base_url = _find(urls, key)
+        _found[chosen] = base_url = _find(address.candidates(chosen), key)
     return PostizClient(base_url, key)
 
 
@@ -43,7 +39,7 @@ def _find(urls: list[str], key: str) -> str:
         try:
             PostizClient(url, key).check()
         except PublishError as exc:
-            if exc.code in ("key_invalid", "no_subscription", "unreachable"):
+            if exc.code in ("key_invalid", "unreachable"):
                 raise
             continue
         return url

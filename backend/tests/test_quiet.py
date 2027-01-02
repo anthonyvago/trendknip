@@ -118,6 +118,44 @@ def test_a_sound_in_one_gap_only(name: str, peak: float, tmp_path: Path) -> None
         assert min(before, after) > 0.9, below
 
 
+#: In dB, against the loudest point of the speech. The room of a hall, not of a studio.
+ROOM = -42
+
+
+def in_a_room(sound: np.ndarray) -> np.ndarray:
+    """In the second gap, on top of a room that is never quite steady."""
+    swell = 1 + 0.6 * np.sin(2 * np.pi * 0.7 * TIMES)
+    return speech(-9) + at(noise(0.5) * swell, -9 + ROOM) + sound
+
+
+def in_the_gap(after_s: float, length_s: float) -> np.ndarray:
+    """A sound that swells and fades, from this long after the last word."""
+    start = GAPS[1][0] + after_s
+    inside = (start <= TIMES) & (start + length_s > TIMES)
+    return inside * np.sin(np.pi * np.clip((TIMES - start) / length_s, 0, 1))
+
+
+@pytest.mark.parametrize(
+    ("sound", "goes"),
+    [
+        # Real recordings are full of these. They used to keep nearly every pause in.
+        (at(noise() * in_the_gap(0.8, 0.35), -9 - 28), True),  # breathing in
+        (at(noise() * in_the_gap(0.7, 0.08), -9 - 14), True),  # a click
+        # But these are something to hear.
+        (at(noise() * in_the_gap(0.6, 0.5), -9 - 14), False),  # a loud sigh
+        (at(tones(150, 300, 450) * in_the_gap(0.7, 0.3), -9 - 14), False),  # a soft word
+        (at(noise() * sum(in_the_gap(t, 0.2) for t in (0.3, 0.65, 1.0)), -9 - 20), False),
+    ],
+)
+def test_one_small_sound_does_not_keep_a_pause(
+    sound: np.ndarray, goes: bool, tmp_path: Path
+) -> None:
+    before, there, after = cut(in_a_room(sound), tmp_path)
+
+    assert min(before, after) > 0.9
+    assert there > 0.9 if goes else there < 0.6
+
+
 def test_steady_applause_stays(tmp_path: Path) -> None:
     start, end = GAPS[1]
     inside = (start <= TIMES) & (end > TIMES)
@@ -153,3 +191,17 @@ def test_a_silence_never_reaches_into_a_sound(tmp_path: Path) -> None:
         bang = at(noise(), -20) * ((end - early <= TIMES) & (end > TIMES))
         there = cut(speech(-15) + bang, tmp_path)[1]
         assert there * (end - start) <= end - early - start + 0.011
+
+
+def test_where_a_word_really_ends(tmp_path: Path) -> None:
+    """A speech model can count the silence after a sentence as a part of its last word."""
+    file = tmp_path / "sound.wav"
+    write_wav(file, speech(-15) + at(noise(0.5), -60))
+    (start, end), (after, _) = WORDS[0], WORDS[1]
+    too_late = [(start, after - 0.1), *WORDS[1:]]
+    silent = [(end + 0.1, after - 0.1), *WORDS[1:]]
+    with quiet.Recording(file) as recording:
+        assert quiet.spoken_ends(recording, WORDS, [0, 1]) == [end, WORDS[1][1]]
+        assert quiet.spoken_ends(recording, too_late, [0])[0] == pytest.approx(end, abs=0.12)
+        # Without any sound the word is somewhere else, so nothing is known.
+        assert quiet.spoken_ends(recording, silent, [0]) == [after - 0.1]

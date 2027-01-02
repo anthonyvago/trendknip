@@ -172,6 +172,8 @@ class TestDownload:
             await fetch(source)
 
         assert error.value.code == "disk_full"
+        assert error.value.space is not None
+        assert error.value.space.needed_bytes > error.value.space.free_bytes
 
     async def test_an_unreadable_result_is_not_accepted(self, calls: Path) -> None:
         source = new_source("bad-file-01")

@@ -6,6 +6,7 @@ const onboarding: Record<keyof typeof nl, string> = {
   'onboarding.back': 'Back',
   'onboarding.skip': 'Skip for now',
   'onboarding.accept': 'Agree and continue',
+  'onboarding.add_video': 'Add your first video',
   'onboarding.finish': 'Go to the app',
   'onboarding.language.step': 'Language',
   'onboarding.language.title': 'Welcome to TrendKnip',
@@ -48,7 +49,8 @@ const onboarding: Record<keyof typeof nl, string> = {
     'Does not work yet. YouTube does not accept your key. The step YouTube key shows why.',
   'onboarding.done.youtube_untested': 'Saved, but not tested yet.',
   'onboarding.done.youtube_none': 'Skipped',
-  'onboarding.done.no_ai': 'Not complete yet. A key, model, or connection is missing.',
+  'onboarding.done.no_ai':
+    'Not complete yet. Ollama does not answer, or no model is chosen.',
   'onboarding.done.speech_installed': 'On your computer',
   'onboarding.done.speech_downloading': 'Downloading',
   'onboarding.done.speech_missing': 'Will be downloaded during your first analysis',

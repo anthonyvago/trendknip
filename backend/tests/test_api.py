@@ -105,21 +105,21 @@ class TestSettings:
         assert response.status_code == 422
 
     def test_secrets_are_never_returned(self, client: TestClient, fake_keyring) -> None:
-        client.put("/api/settings/secrets/anthropic", json={"value": "sk-secret-value"})
+        client.put("/api/settings/secrets/pexels_api_key", json={"value": "sk-secret-value"})
 
         body = client.get("/api/settings").json()
 
         assert "sk-secret-value" not in str(body)
-        assert body["keys_present"]["anthropic"] is True
+        assert body["keys_present"]["pexels_api_key"] is True
 
     def test_without_a_keyring_the_key_is_refused(self, client: TestClient, no_keyring) -> None:
-        response = client.put("/api/settings/secrets/anthropic", json={"value": "sk-x"})
+        response = client.put("/api/settings/secrets/pexels_api_key", json={"value": "sk-x"})
 
         assert response.status_code == 503
         assert response.json()["detail"]["code"] == "keyring_unavailable"
 
     def test_empty_secret_is_rejected(self, client: TestClient, fake_keyring) -> None:
-        response = client.put("/api/settings/secrets/anthropic", json={"value": "   "})
+        response = client.put("/api/settings/secrets/pexels_api_key", json={"value": "   "})
 
         assert response.status_code == 400
 
@@ -129,15 +129,15 @@ class TestSettings:
         assert response.status_code == 404
 
     def test_secret_can_be_deleted(self, client: TestClient, fake_keyring) -> None:
-        client.put("/api/settings/secrets/openai", json={"value": "sk-x"})
-        client.delete("/api/settings/secrets/openai")
+        client.put("/api/settings/secrets/pexels_api_key", json={"value": "sk-x"})
+        client.delete("/api/settings/secrets/pexels_api_key")
 
-        assert client.get("/api/settings").json()["keys_present"]["openai"] is False
+        assert client.get("/api/settings").json()["keys_present"]["pexels_api_key"] is False
 
 
 class TestSecretsNeverLeak:
     def test_settings_response_has_no_secret_values(self, client: TestClient, fake_keyring) -> None:
-        for key in ("anthropic", "openai", "gemini"):
+        for key in ("youtube_api_key", "pexels_api_key"):
             client.put(f"/api/settings/secrets/{key}", json={"value": f"sk-{key}-DEADBEEF"})
 
         payload = str(client.get("/api/settings").json())
@@ -147,10 +147,10 @@ class TestSecretsNeverLeak:
     def test_config_file_has_no_secrets_when_keyring_works(
         self, client: TestClient, fake_keyring, trendknip_home
     ) -> None:
-        client.put("/api/settings/secrets/anthropic", json={"value": "sk-DEADBEEF"})
+        client.put("/api/settings/secrets/pexels_api_key", json={"value": "sk-DEADBEEF"})
         client.put("/api/settings", json={"whisper": {"model": "medium"}})
 
         from trendknip import paths
 
         assert "DEADBEEF" not in paths.config_path().read_text(encoding="utf-8")
-        assert config.get_secret("anthropic") == "sk-DEADBEEF"
+        assert config.get_secret("pexels_api_key") == "sk-DEADBEEF"

@@ -11,11 +11,9 @@ from ..db.results_store import Figures, Result
 from ..jobs import exports
 from ..jobs.traits import of_export, score_of
 from ..pipeline import editing
+from .by_hand import BY_HAND
 from .errors import PublishError
 from .learning import Comparison, compare, filled
-
-#: For a clip that the user uploaded without Postiz.
-BY_HAND = ""
 
 
 @dataclass(frozen=True)
@@ -24,7 +22,7 @@ class Row:
     channel_id: str
     clip_title: str
     source_title: str
-    #: None for a clip that was uploaded by hand: the app does not know when.
+    #: None when the user did not say that they posted it.
     published_at: str | None
     remote_url: str | None
     figures: Figures | None
@@ -54,7 +52,8 @@ def overview() -> list[ChannelResults]:
             continue
         channel = publication.integration_id
         sent.add(clip.id)
-        names[channel] = publication.channel_name
+        if channel != BY_HAND:
+            names[channel] = publication.channel_name
         moment = publication.scheduled_at or publication.created_at
         # Published more than once: the figures are about the latest.
         rows.setdefault(channel, {})[clip.id] = _row(
@@ -63,6 +62,8 @@ def overview() -> list[ChannelResults]:
 
     for job in store.list_jobs():
         for clip in store.list_clips(job.id):
+            if clip.id in rows.get(BY_HAND, {}):
+                continue
             filled_in = (clip.id, BY_HAND) in figures
             if filled_in or (clip.status == "exported" and clip.id not in sent):
                 rows.setdefault(BY_HAND, {})[clip.id] = _row(clip, BY_HAND, figures, None, None)
@@ -100,18 +101,18 @@ def save(clip_id: str, channel_id: str, figures: Figures) -> None:
     if figures == Figures():
         results_store.delete(clip_id, channel_id)
         return
-    if channel_id == BY_HAND:
-        # The app cannot see which one was uploaded, so it takes the latest.
+    published = _published_export(clip_id, channel_id)
+    export = published
+    if published is None and channel_id == BY_HAND:
+        # The user did not say when they uploaded it, so the app takes the latest.
         export = next(iter(store.list_exports(clip_id)), None)
-    else:
-        export = _published_export(clip_id, channel_id)
     results_store.save(
         clip_id,
         channel_id,
         figures,
         _traits_of(clip, export),
         # Posted again since: the figures are about the new post.
-        new_traits=channel_id != BY_HAND and export is not None,
+        new_traits=published is not None,
     )
 
 

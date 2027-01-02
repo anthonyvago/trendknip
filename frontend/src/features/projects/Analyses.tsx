@@ -7,13 +7,6 @@ import { Button } from '../../components/ui'
 import { useI18n } from '../../i18n'
 import { FindAgain } from './FindAgain'
 
-const SERVICES: Record<string, string> = {
-  anthropic: 'Anthropic',
-  openai: 'OpenAI',
-  gemini: 'Gemini',
-  ollama: 'Ollama',
-}
-
 /** Every analysis of the same video, and the way to make another one. */
 export function Analyses({ job, className = '' }: { job: Job; className?: string }) {
   const { t, language } = useI18n()
@@ -23,10 +16,14 @@ export function Analyses({ job, className = '' }: { job: Job; className?: string
   const method = (provider: string) =>
     provider === 'quick'
       ? t('projects.method.quick')
-      : t('projects.analyses.ai', { name: SERVICES[provider] ?? provider })
+      : provider === 'ollama'
+        ? t('projects.analyses.ai', { name: 'Ollama' })
+        : t('projects.analyses.ai_before')
   const state = ({ status, clip_count }: Job) =>
     status === 'done' ? t('projects.clips', { count: clip_count }) : t(`projects.state.${status}`)
 
+  // A video from a prompt has no highlights to look for.
+  if (job.source?.type === 'made') return null
   if (all.length < 2 && job.status !== 'done') return null
   return (
     <section aria-label={t('projects.analyses')} className={`grid gap-2 text-xs ${className}`}>

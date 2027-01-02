@@ -6,17 +6,17 @@ import asyncio
 from collections.abc import Callable
 from pathlib import Path
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict
 
-from .. import recordings
+from .. import disk, paths, recordings
 from ..db import store
 from ..errors import JobCancelled, describe, is_disk_full
 from ..recordings import BadRecording, Recording
 from ..security import Security
 from ..threads import run_in, voices
-from .errors import api_error
+from .errors import api_error, disk_full
 from .schemas import PathIn
 from .uploads import receive_file
 
@@ -83,7 +83,7 @@ async def add_recording(job_id: str, request: Request) -> RecordingOut:
             return _out(job_id, await _work(lambda: recordings.add(job_id, received)), request)
     except OSError as exc:
         if is_disk_full(exc):
-            raise api_error(507, "disk_full", "The disk is full.") from exc
+            raise _no_space() from exc
         raise
 
 
@@ -106,6 +106,10 @@ async def recording_sound(job_id: str, recording_id: str) -> FileResponse:
     return FileResponse(file, media_type="audio/wav")
 
 
+def _no_space() -> HTTPException:
+    return disk_full(disk.space_for(paths.work_dir(), recordings.ROOM_BYTES))
+
+
 async def _known(job_id: str) -> None:
     if await asyncio.to_thread(store.get_job, job_id) is None:
         raise api_error(404, "not_found", "There is no such job.")
@@ -115,11 +119,13 @@ async def _work(work: Callable[[], Recording]) -> Recording:
     try:
         return await run_in(voices, work)
     except BadRecording as exc:
-        status = {"disk_full": 507, "media_missing": 404}.get(exc.code, 422)
+        if exc.code == "disk_full":
+            raise _no_space() from exc
+        status = {"media_missing": 404}.get(exc.code, 422)
         raise api_error(status, exc.code, str(exc)) from exc
     except JobCancelled as exc:
         raise api_error(503, "voice_stopped", "The app closes.") from exc
     except OSError as exc:
         if is_disk_full(exc):
-            raise api_error(507, "disk_full", "The disk is full.") from exc
+            raise _no_space() from exc
         raise api_error(422, "cannot_read", describe(exc)) from exc

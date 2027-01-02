@@ -10,6 +10,7 @@ TrendKnip cuts short vertical clips with captions out of long videos. This manua
 - [Making a clip from your own video](#making-a-clip-from-your-own-video)
 - [Making a clip from a video in Discover](#making-a-clip-from-a-video-in-discover)
 - [Making a clip from a link](#making-a-clip-from-a-link)
+- [Making a video from a prompt](#making-a-video-from-a-prompt)
 - [Consent of people in the video](#consent-of-people-in-the-video)
 - [Choosing and editing clips](#choosing-and-editing-clips)
 - [Saving a clip as a file](#saving-a-clip-as-a-file)
@@ -33,7 +34,7 @@ TrendKnip cuts short vertical clips with captions out of long videos. This manua
 
 Not sure about your Mac? Click the Apple logo in the top left corner and then "About This Mac". The chip should say "Apple".
 
-You also need free space. The recommended speech model is about 0.5 GB. The app keeps a copy of every video you use.
+You also need free space. The speech model is about 0.5 GB, and a larger one 1.6 GB. The app keeps a copy of every video you use.
 
 ## Installing on a Mac
 
@@ -75,7 +76,7 @@ The first start takes longer than usual. After that the app helps you in seven s
 | **Your channel** | Say in a few words what your channel is about and add the channel itself. Both can be skipped. |
 | **Choosing highlights** | Leave **Without AI** selected to start right away. |
 | **Speech model** | Click **Download**. You can continue in the meantime. If you skip this, the app downloads the model with your first video. |
-| **Done** | See what is set up and click **Go to the app**. |
+| **Done** | See what is set up and click **Add your first video** or **Go to the app**. |
 
 You can change everything later under **Settings**.
 
@@ -166,7 +167,7 @@ The app cannot ask this when you shut down the computer, or when you choose Quit
 
 ![The window in which you say why you may use a video](images/rights.png)
 
-1. Open **Projects** and click **Add video**. You can also drag a file to the window.
+1. Open **Projects** and click **Add video**. You can also drag files to the window, on any screen. Choose several files to add them one after the other: you can do something else meanwhile. Then the app asks once why you may use them, with the same answer for all videos or one per video. If a file is there already, the app asks before it adds it again. **Cancel** stops a copy, and **Skip this one** goes on with the next file. If you close the app meanwhile, it asks first.
 2. Under **Why may you use this video?** choose **It is my own video**.
 3. Do you already have a subtitle file? Add it under **Subtitle file (.srt)**. The app then does not have to write out the speech. The captions will follow the words a little less precisely.
 4. Click **Find highlights**.
@@ -176,6 +177,9 @@ The app now goes through all steps, from **Preparing** to **Ready**. You can do 
 - This works with mp4, mov, mkv, webm, m4v, mp3, wav, and m4a.
 - How long it takes depends on your computer and the length of the video. Without an NVIDIA graphics card, a long video can take a lot of time. On a Mac you can try **Use the graphics chip (experimental)** under **Settings** → **Transcription**.
 - You can start several videos. The app downloads, prepares, and finds highlights for some of them at the same time. Work that needs your whole computer, such as speech recognition, happens for one video at a time. Every project shows what it is doing, or what it is waiting for.
+- The menu shows on every screen how many videos the app is working on and how far they are. A video that waits shows its place in line.
+- Did a video stop? Click **Try again** in the list, or **What can I do?** for the settings that help. If several stopped for the same reason, **Try all again** starts them together. If the AI is the problem, **Continue without AI** also works.
+- With eight or more projects you can search, and show only what is busy, needs attention, or is ready.
 - Is one video more important? Click **Do this first** in the list of projects.
 - **Cancel** stops the work. **Continue** goes on later where it stopped. If you close the app during the search, it goes on by itself when you open it again.
 
@@ -231,6 +235,27 @@ Did you find a video yourself, on YouTube or on another website? You do not need
 - Wrong link? **Cancel** stops the search, and you can paste another one right away.
 - Does the website refuse? The app tries once and does not work around anything. Click **Choose file** and choose the video on your computer.
 
+## Making a video from a prompt
+
+1. Click **Create** and type what you want, such as "a video of 20 seconds about an old lighthouse". Say how many, how long, and in which language, or leave it out. Without a number you get one video.
+2. Below the field you see how the app understood it. Click a part to change it: the number, length, language, voice, or pictures.
+3. Click **Make video**, or press Ctrl+Enter (Windows) or Cmd+Enter (Mac).
+
+You see the story, the voice, the pictures, and the video appear. You can do something else meanwhile. With **Change story** you change sentences and pictures, or ask for **A different story**. **Open in the editor** gives you captions, titles, and everything else you can do with a clip.
+
+- For an ad, say the name between quotation marks, what the company does, and for whom: `an ad for my bakery "Sweet Corner" in Leeds, we bake fresh bread every morning`. An offer, a website, or a telephone number comes back in the ad. The app makes nothing up about the company, and needs no AI for this. An invitation needs a day too.
+- For a general prompt, such as "a funny story" or "a Roblox video, come up with a story yourself", the app has stories of its own. Others can get the same one, so change something in it. For a subject of your own the app needs an AI: see [Better highlights with AI](#better-highlights-with-ai). Without one, click **Write or paste the story yourself**.
+- Under **Inspiration** you give an example: a link, a file, or a pasted screenshot. YouTube does not allow the app to look at a video of someone else: play it there, make a screenshot, and paste it. The app takes colours, mood, and style from it, not the pictures or characters of someone else. You can change the look, make characters, and save both to use again.
+- Read the story before you post it. Under **Good to know before you post** you see what YouTube asks about videos like this.
+- The app chooses a voice that fits. It gets all voices by itself after you start it for the first time, 990 MB together, while you go on. The menu shows how far that is. Do you make a video before that? It waits for its voice. The voices work on your computer, so your text stays there.
+- With **Voice** you hear every voice for a finished video, also in the editor under **Story voice**. All of them read exactly the same story. Behind a voice with **Ready** you hear all of it at once; the app prepares them while it has nothing else to do. Click **Use this voice** to change the video, which takes some seconds. **Swap with the previous voice** goes back.
+- Is a voice still coming? You hear a short example. Choose it, and it goes before the others.
+- Before you use a voice of Supertonic for the first time you see rules of its maker. You agree to them with your click. One of them: say that a computer made the voice. The app puts that in the description, so leave it there.
+- Do you need space, or do you pay for your internet by the amount? Under **Settings** → **Videos from a prompt**, **Voices on your computer**, you switch off **Get all voices automatically** or delete voices. Deleted voices stay away until you download them again. Your videos stay as they are.
+- You can also record your own voice: choose **I record it myself**.
+- **Style** says whether a video is realistic or drawn. The app reads it from your prompt, and you change it with one click. Real pictures need a source once: a free key of Pixabay is enough. Pexels has given out no new keys since late 2026; one that you already have still works.
+- Under **Settings** → **Videos from a prompt** you choose the voice and where pictures come from.
+
 ## Consent of people in the video
 
 Can people be recognised by sight or voice? Then you may need their consent too, besides that of the maker. Ask for it beforehand: before you record, process, or post.
@@ -273,6 +298,10 @@ If the app says **No strong moment found**, you can do the same there. Did you s
 ### Approving or rejecting
 
 Click **Approve** if you want to use a clip, or **Reject** if you do not. You can only export after approving.
+
+The next new clip then opens by itself. Did you make a mistake? Click **Undo**. Would you rather stay at the same clip? Click the question mark at the top and turn off **Open the next new clip after approving or rejecting**. When you have seen them all, the app offers to export the approved ones.
+
+With more than 10 clips you can choose above the list which ones you see: **All**, **New**, **Approved**, or **Exported**.
 
 To decide about several clips at once, tick the boxes in the list, or hold Shift and click the last one. Then click **Approve** or **Reject** above the list. **Undo** takes back all of them together.
 
@@ -334,13 +363,15 @@ The app only offers words that have silence around them, and that are in the tra
 1. Double-click the word in the **Transcript**.
 2. Type the right word and press Enter.
 
+Does the same word stand in other clips too, such as a name? Then the app says so. Click **Correct everywhere** to correct them all. Clips you already exported are then out of date, so export them again.
+
 If you leave the box empty, the word disappears from the captions. The sound does not change.
 
 ### Changing how the captions look
 
 Choose a style under **Captions** and move the **Height** up or down. **Default** resets the height.
 
-Shorts, Reels, and TikTok put their own buttons and text over your video. The captions of a new clip stand above that, and above the face if they would cover it. Tick **Show where apps put their buttons** to see those places in the preview; they are never in the exported clip. If a caption is in the wrong place, click **Move them above it**. A style of your own stays where you put it.
+Shorts, Reels, and TikTok put their own buttons and text over your video. The captions of a new clip stand above that, and above the face, or above a picture that is shown small, if they would cover it. Tick **Show where apps put their buttons** to see those places in the preview; they are never in the exported clip. If a caption is in the wrong place, click **Move them above it**. A style of your own stays where you put it.
 
 ### Showing a logo or a text
 
@@ -352,12 +383,13 @@ For a text at the top of the picture, choose **First 4 seconds** or **Whole clip
 
 Choose one of these buttons under **Frame**:
 
-- **Automatic**: the frame follows whoever is speaking. If two people talk at the same time and do not fit in the frame together, you see the whole picture.
+- The clips open as soon as they are found. The app then looks for the faces in each clip. Until that is done you see the centre of the picture. The clip you open goes first, and you can already approve and export it.
+- **Automatic**: the frame follows whoever is speaking. If two people talk at the same time and do not fit in the frame together, you see the whole picture. You also see all of a slide, and of a wide shot in which it is not clear who is talking.
 - **Centre**: the frame stays in the middle.
 - **Choose**: drag the picture to the right place.
 - **Whole picture**: everything fits in the clip, with a blurred background.
 
-The app is sometimes wrong about who is speaking. Use **Choose** then. Above these buttons you choose between vertical (9:16), square (1:1), and wide (16:9).
+The app is sometimes wrong about who is speaking. Use **Choose** then. After an update of the app, a clip keeps the frame it had. For a new one, click **Centre** and then **Automatic**. Above these buttons you choose between vertical (9:16), square (1:1), and wide (16:9).
 
 ### Choosing a title
 
@@ -383,6 +415,7 @@ Click the curved arrows at the top to undo something or to do it again. The app 
 | X | **Reject**, all selected clips if there are any |
 | Ctrl Z, on a Mac ⌘ Z | **Undo** |
 | Shift Ctrl Z, on a Mac Shift ⌘ Z | **Redo** |
+| S | Select this clip, or not |
 | ? | Show all shortcuts |
 
 ## Saving a clip as a file
@@ -390,6 +423,8 @@ Click the curved arrows at the top to undo something or to do it again. The app 
 1. Approve the clip.
 2. Click **Export clip**.
 3. When the clip is ready, click **Show in Finder** (Mac) or **Show in Explorer** (Windows).
+
+Your clips are in the folder `TrendKnip` with your videos. **Publish** shows the full path at the top, with **Open folder**. Did you use TrendKnip before version 0.1.2? Then they are still in the hidden TrendKnip folder, and the app offers once to put new clips with your videos.
 
 Under **Export options** you choose another folder. Turn on **Also make a subtitle file** there if you need the captions separately too. More choices, such as the file name and the sound level, are under **Settings** → **Exporting**.
 
@@ -399,15 +434,27 @@ If you change the clip later, click **Export again**. The old file stays.
 
 Click the button "Export all approved clips" below the list. The number shows how many clips it will export. Clips that you exported before and did not change are skipped. A change is also another logo, text on screen, choice for pauses, or recording of your voice. If one clip fails, the others go on. **Cancel all** stops everything that is not ready yet.
 
+## Posting a clip yourself
+
+You do not need another service for this.
+
+1. Open **Publish**. If Postiz is connected, click **Post yourself** there.
+2. Under **Texts for**, choose where you post the clip.
+3. Click **Show file** and drag the file to the website or app of your channel.
+4. Click **Copy title** and paste it. Do the same with **Copy text and hashtags**. The credit is already in it. Under **View or change the texts** you can write your own, and the app remembers that.
+5. Click **I have posted it** and choose the day. The app only remembers this. The clip then appears under **Calendar**, and a clip on YouTube also with its date under **Results**.
+
+If you change the clip after that, the app says that the clip online is the one from before the change.
+
 ## Posting a clip through Postiz
 
-Postiz is a separate service that posts to your channels, such as YouTube, TikTok, and Instagram. You need an account there. Check the price on the Postiz website first. Without Postiz you can simply save your clips and post them yourself.
+Postiz is a separate program that posts to your channels, such as YouTube, TikTok, and Instagram. It runs on a server of your own, or of someone you know. It is optional: you can also [post your clips yourself](#posting-a-clip-yourself).
 
 ### Connecting Postiz, once
 
 1. Add your channels in Postiz.
 2. In TrendKnip, go to **Settings** → **Postiz**.
-3. Choose **Postiz Cloud**. Only choose **Own server** if you or someone else installed Postiz yourselves.
+3. Fill in the address of your Postiz under **Address**.
 4. Copy the key in Postiz. You find it under "Settings", "Developers", "Public API".
 5. Paste it under **Postiz key** and click **Save**.
 6. Click **Test connection**.
@@ -464,7 +511,7 @@ Under **Publish**, click **Calendar**. **Refresh status** asks Postiz what is on
 
 The other posts are fine. Click **Try again** at the post that failed. The app first checks whether the post is in Postiz already. If it says **Unclear**, look in Postiz and on your channel yourself. Then choose what is right.
 
-### TikTok with your own server
+### TikTok and your server
 
 Has TikTok not approved the app of your own Postiz server yet? Then your posts are only visible in private. At most 5 users can post per 24 hours, with accounts that are set to private.
 
@@ -474,32 +521,26 @@ YouTube and Facebook give less reach to channels that mostly repost videos of ot
 
 ## Better highlights with AI
 
-Without AI the app looks at how a part opens, where its subject ends, and words that often matter. An AI looks at what is said, finds stories better, and writes titles. Both only offer parts that stand out. If there are none, the app says so. Then try a video with a story, a question, or clear advice. Without AI it works best when the speaker pauses between subjects. Otherwise use an AI service, or choose a part yourself. Go to **Settings** → **Choosing highlights**. The top always shows what the next analysis uses.
+Without AI the app looks at how a part opens, where its subject ends, and words that often matter. Expect to adjust or skip most clips then: in our test with 12 real recordings, 14% of the clips were right as they were. An AI looks at what is said, finds stories better, and writes titles. Both only offer parts that stand out. If there are none, the app says so. Then try a video with a story, a question, or clear advice. Without AI it works best when the speaker pauses between subjects. Otherwise use an AI, or choose a part yourself. Go to **Settings** → **Choosing highlights**. The top always shows what the next analysis uses.
 
-| Choice | Cost | What leaves your computer |
-|---|---|---|
-| **Without AI** | Free | Nothing |
-| **AI on your own computer (Ollama)** | Free | Nothing, as long as Ollama runs on your own computer |
-| **Claude by Anthropic** | The prices of Anthropic | The text of what is said |
-| **OpenAI or a similar service** | The prices of the service | The text of what is said |
-| **Gemini by Google** | The prices of Google | The text of what is said |
+| Choice | What leaves your computer |
+|---|---|
+| **Without AI** | Nothing |
+| **Your own AI, at home (Ollama)** | Nothing with Ollama on this computer. With Ollama on another computer, the text goes to that one |
 
-### Using an AI service
+### Keys that the app no longer uses
 
-1. Choose the service, read the notice, and click **Understood, use this AI**.
-2. Click **Create a key on the website** and make a key there.
-3. Paste the key in TrendKnip and click **Save**.
-4. Choose a **Model**.
-
-The notice names the server that gets the text. If you fill in another address, the app shows it again.
+Earlier versions could use other services. If a key for one of those is still stored, you see **Keys that the app no longer uses** at the top of **Choosing highlights**. Click **Remove** to delete it.
 
 ### Using Ollama
 
-1. Choose **AI on your own computer (Ollama)** and click **Get Ollama**.
+1. Choose **Your own AI, at home (Ollama)** and click **Get Ollama**.
 2. Install and start Ollama. In TrendKnip, click **Check again**.
 3. Click **Download another model** and enter the name of a model. Take one that is smaller than the memory of your computer.
 
-Ollama can also run on another computer in your home, for example as an add-on of Home Assistant. Fill in its address under **Ollama runs somewhere else**. The text of your video then goes to that computer. Ollama itself asks for no password, so only use it in your own network. If TrendKnip says that two settings of Ollama do not fit together, set `OLLAMA_FLASH_ATTENTION` to 1 there and start Ollama again.
+Ollama can also run on another computer in your home, for example as an add-on of Home Assistant. Choose **On another computer in my network** and fill in its name or number, such as `homeserver` or `192.168.1.20`. The app adds the rest, and says right below it whether Ollama answers. The text of your video then goes to that computer. Ollama itself asks for no password, so only use it in your own network. If TrendKnip says that two settings of Ollama do not fit together, set `OLLAMA_FLASH_ATTENTION` to 1 there and start Ollama again.
+
+While the AI works, the app says which part of the video it is thinking about. On a computer without a fast graphics card that can take minutes per part. If Ollama does not answer when you want to start, the app says so first. You then choose **Fix this** or **This time without AI**.
 
 Ollama also offers models that run on its own servers. TrendKnip does not use those, because your text would leave your computer.
 
@@ -602,7 +643,7 @@ Do not delete files from the TrendKnip folder yourself. The app will no longer f
 | Your key was not stored or removed | Unlock the keychain of your computer and try again. |
 | The app asks for a key again | You changed the address. A key only goes to the server you entered it for. Paste the key for the new address, or go back to the old one. |
 | Your computer has too little space | See [Freeing up space](#freeing-up-space). |
-| Postiz cannot be reached | Check your internet connection. If you use your own server, check the address. |
+| Postiz cannot be reached | Check your internet connection. Check the address of your server. |
 | You cannot choose a channel | Connect it again in Postiz and then refresh the list of channels. |
 
 ### Asking for help
@@ -615,7 +656,7 @@ The app and your data are separate. If you only remove the app, your projects ar
 
 ### First, if you also want to delete your data
 
-1. Move clips you want to keep to another folder. If you did not choose a folder, they are in the TrendKnip folder.
+1. Move clips you want to keep to another folder. Under **Settings** → **Exporting** you see where they are. If that is inside the TrendKnip folder, they would be deleted too.
 2. Remove your keys under **Settings**, in **Trends**, **Choosing highlights**, and **Postiz**.
 3. Also revoke the keys on the websites where you made them.
 4. Under **Settings** → **Storage**, click **Show folder**. Then you know which folder you will delete.

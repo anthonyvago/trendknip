@@ -21,7 +21,11 @@ from . import __version__, activity, db, paths, recordings
 from .api import api_router
 from .api.errors import InternalErrorMiddleware, add_error_handlers
 from .cleanup import remove_leftovers
-from .db import feed_store
+from .create import readings
+from .create.inspiration import reader as inspirations
+from .create.maker import maker
+from .create.voices.fetching import fetcher
+from .db import feed_store, look_store
 from .discover import planning
 from .discover.service import feed_service
 from .importers import refusals
@@ -30,6 +34,7 @@ from .jobs.events import broker
 from .jobs.exports import exports
 from .jobs.previews import previews
 from .jobs.queue import queue
+from .pipeline import framing_turns
 from .retention import clean_up
 from .security import TOKEN_HEADER, Security, SecurityMiddleware
 
@@ -48,6 +53,7 @@ async def _clean_up_daily() -> None:
         await asyncio.sleep(CLEAN_UP_EVERY_S)
         try:
             await asyncio.to_thread(clean_up)
+            await asyncio.to_thread(inspirations.clean_up)
         except Exception:
             log.exception("The daily clean-up failed.")
 
@@ -60,6 +66,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     feed_store.cleanup(planning.now_utc())
     refusals.load()
     broker.bind_loop(asyncio.get_running_loop())
+    framing_turns.turns.open()
     exports.start()
     previews.start()
     recordings.start()
@@ -68,6 +75,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         remove_leftovers,
         remove_partial_downloads,
         recordings.remove_unused,
+        readings.remove_old,
+        look_store.interrupted_inspirations,
+        inspirations.clean_up,
         clean_up,
         db.empty_log,
     ):
@@ -82,6 +92,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         feed_service.start()
         if app.state.start_jobs:
             await queue.start()
+            await asyncio.to_thread(maker.start)
+            readings.readings.start()
+            fetcher.start()
 
     daily = asyncio.create_task(_clean_up_daily())
     log.info("TrendKnip backend %s ready.", __version__)
@@ -90,7 +103,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     finally:
         daily.cancel()
         await feed_service.stop()
+        await inspirations.stop()
         recordings.stop()
+        framing_turns.turns.close()
+        await asyncio.to_thread(fetcher.stop)
+        await asyncio.to_thread(readings.readings.stop)
+        await asyncio.to_thread(maker.stop)
         await asyncio.to_thread(exports.stop)
         await asyncio.to_thread(previews.stop)
         await queue.stop()

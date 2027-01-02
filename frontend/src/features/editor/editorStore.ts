@@ -44,8 +44,9 @@ export class EditorStore {
     this.saveLater(SAVE_DELAY_MS)
   }
 
-  setStatus = (clipIds: readonly string[], status: 'kept' | 'discarded') => {
-    this.set(edits.setStatus(this.state, clipIds, status, this.now()))
+  /** Change several clips, as one step to undo. */
+  editAll = (changes: readonly { clipId: string; edits: Edits }[]) => {
+    this.set(edits.editAll(this.state, changes, this.now()))
     this.saveLater(SAVE_DELAY_MS)
   }
 

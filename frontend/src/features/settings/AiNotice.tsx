@@ -2,7 +2,6 @@ import { ApiError } from '../../api/client'
 import { useSettings, useUpdateSettings, type ProviderName, type Settings } from '../../api/settings'
 import { Button, Dialog, ErrorNote } from '../../components/ui'
 import { useI18n } from '../../i18n'
-import { isOwnNetwork } from './validate'
 
 export type AiService = Exclude<ProviderName, 'quick'>
 
@@ -24,10 +23,13 @@ export function noticeFor(error: unknown): AiService | null {
  */
 export function AiNotice({
   provider,
+  about = 'video',
   onAccepted,
   onCancel,
 }: {
   provider: AiService
+  /** What the user wanted to send. One answer counts for both kinds of text. */
+  about?: 'video' | 'prompt'
   onAccepted: () => void
   onCancel: () => void
 }) {
@@ -36,10 +38,7 @@ export function AiNotice({
   const accepted = settings?.general.ai_notice_accepted ?? []
   // The user agrees to this server only. Another address asks again.
   const server = settings?.ai_receivers[provider].server ?? ''
-  const host = server && new URL(server).host
-  const custom = provider === 'ollama' || Boolean(settings?.providers[provider]?.base_url)
-  const service = custom ? host : `${t(`settings.ai.service.${provider}`)} (${host})`
-  const paid = provider !== 'ollama' && !(custom && isOwnNetwork(server))
+  const service = server && new URL(server).host
   const update = useUpdateSettings()
   const accept = () =>
     update.mutate(
@@ -49,7 +48,7 @@ export function AiNotice({
 
   return (
     <Dialog
-      title={t('settings.ai.notice.title')}
+      title={t(about === 'video' ? 'settings.ai.notice.title' : 'create.notice.title')}
       onClose={onCancel}
       footer={
         <>
@@ -60,9 +59,8 @@ export function AiNotice({
         </>
       }
     >
-      <p>{t('settings.ai.notice.text', { service })}</p>
+      <p>{t(about === 'video' ? 'settings.ai.notice.text' : 'create.notice.text', { service })}</p>
       <p>{t('settings.ai.notice.people')}</p>
-      {paid && <p className="text-muted">{t('settings.ai.notice.cost')}</p>}
       <ErrorNote error={update.error} />
     </Dialog>
   )

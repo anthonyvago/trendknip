@@ -32,6 +32,9 @@ export function statusKey(publication: Publication): MessageKey {
   return `publish.status.${publication.status}`
 }
 
+/** Posted by the user, without Postiz. */
+export const isByHand = ({ integration_id: id }: Publication) => id === ''
+
 /** When it goes or went online, else when it was made. */
 export const momentOf = ({ scheduled_at, created_at }: Publication) =>
   new Date(scheduled_at ?? created_at)
@@ -75,6 +78,10 @@ function Explanation({ publication }: { publication: Publication }) {
       </div>
     )
   if (isOnItsWay(publication)) return <p>{t('publish.post.sent')}</p>
+  if (isByHand(publication)) {
+    const day = momentOf(publication).toLocaleDateString(language, { dateStyle: 'full' })
+    return <p>{t('publish.post.by_hand', { day })}</p>
+  }
   if (publication.status === 'draft')
     return (
       <div className="grid justify-items-start gap-2">
@@ -320,9 +327,11 @@ function Content({ publication }: { publication: Publication }) {
   const { title, content, provider, settings } = publication
   return (
     <>
-      <p className="text-muted">
-        {t('publish.post.audience', { audience: t(audienceKey(provider, settings)) })}
-      </p>
+      {!isByHand(publication) && (
+        <p className="text-muted">
+          {t('publish.post.audience', { audience: t(audienceKey(provider, settings)) })}
+        </p>
+      )}
       <div
         role="group"
         aria-label={t('publish.post.text')}
@@ -381,7 +390,10 @@ export function PublicationCard({
         <div className="min-w-0">
           <h3 className="line-clamp-2 font-semibold break-words">{publication.clip_title}</h3>
           <p className="break-words text-muted">
-            {channel} · {platformName(publication.provider)}
+            {channel} ·{' '}
+            {isByHand(publication)
+              ? t('publish.figures.by_hand')
+              : platformName(publication.provider)}
           </p>
         </div>
         <span
@@ -393,6 +405,7 @@ export function PublicationCard({
       </div>
       {found && !isUnknown(publication) && <p role="status">{t('publish.unknown.found')}</p>}
       <Explanation publication={publication} />
+      {publication.clip_changed && <p className="text-muted">{t('publish.post.changed')}</p>}
       <Content publication={publication} />
       {publication.provider === 'youtube' && ['scheduled', 'published'].includes(status) && (
         <details>

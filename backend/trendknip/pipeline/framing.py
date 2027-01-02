@@ -9,14 +9,15 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
-import threading
 from collections.abc import Callable
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Literal, Protocol
 
-from ..db.models import Clip, Framing, Source
-from . import ffmpeg
+from .. import paths
+from ..db.models import Clip, Framing, Job, Source
+from . import editing, ffmpeg
+from .framing_turns import Urgency, gave_up, noting, turns
 from .reframe import CropPath, FaceDetectionUnavailable, build_crop_path
 from .reframe.croppath import CropKeyframe, CropSegment, Strategy, centre_crop, target_crop_size
 from .transcript import Transcript
@@ -33,17 +34,14 @@ RATIOS: dict[str, tuple[int, int]] = {
 }
 
 #: Raise this when the automatic framing changes, so old results are not reused.
-AUTO_VERSION = 2
-
-#: Looking for faces keeps the processor busy, so do it for one clip at a time. It also
-#: makes a second request for the same clip wait for the first result.
-_auto_lock = threading.Lock()
-
-#: How often someone who waits for that checks whether they were cancelled.
-_POLL_S = 0.1
+AUTO_VERSION = 3
+#: Results of these versions stay for a clip that has one, until its user asks again.
+OLD_AUTO_VERSIONS = (2,)
 
 #: The faces could not be looked for, so the frame is in the centre.
 FACES_UNAVAILABLE = "faces_unavailable"
+#: The app stopped twice while it looked for them in this clip.
+FRAMING_FAILED = "framing_failed"
 
 
 class Workspace(Protocol):
@@ -60,6 +58,7 @@ def crop_path_for(
     framing: Framing,
     workspace: Workspace,
     cancelled: Callable[[], bool] | None = None,
+    urgency: Urgency = Urgency.EXPORT,
 ) -> CropPath:
     """The crop path for the current range of a clip.
 
@@ -72,7 +71,7 @@ def crop_path_for(
 
     size = (source.width, source.height)
     if framing.mode == "auto":
-        return _auto(clip, source, transcript, size, ratio, workspace, cancelled)
+        return _auto(clip, source, transcript, size, ratio, workspace, cancelled, urgency)
     if framing.mode == "fit":
         return _single(size, clip.duration_s, size, (0.0, 0.0), fit=True)
     if framing.mode == "center":
@@ -125,27 +124,30 @@ def _auto(
     ratio: str,
     workspace: Workspace,
     cancelled: Callable[[], bool] | None,
+    urgency: Urgency,
 ) -> CropPath:
     cache = _cache_file(clip, source, ratio, workspace)
-    if (cached := _load(cache)) is not None:
-        return cached
+    for version in (AUTO_VERSION, *OLD_AUTO_VERSIONS):
+        if (cached := _load(_cache_file(clip, source, ratio, workspace, version))) is not None:
+            return cached
 
-    while not _auto_lock.acquire(timeout=_POLL_S):
-        if cancelled is not None and cancelled():
-            raise ffmpeg.Cancelled("Cancelled.")
-    try:
+    # Also makes a second request for the same clip wait for the first result.
+    with turns.take(cache.stem, urgency, cancelled or (lambda: False)) as stopped:
         if (cached := _load(cache)) is not None:
             return cached
+        if gave_up(cache):
+            return replace(_centred(size, clip.duration_s, ratio), warning=FRAMING_FAILED)
         try:
-            path = build_crop_path(
-                Path(source.path),
-                start_s=clip.start_s,
-                end_s=clip.end_s,
-                source_size=size,
-                aspect=RATIOS[ratio],
-                transcript=transcript,
-                cancelled=cancelled,
-            )
+            with noting(cache):
+                path = build_crop_path(
+                    Path(source.path),
+                    start_s=clip.start_s,
+                    end_s=clip.end_s,
+                    source_size=size,
+                    aspect=RATIOS[ratio],
+                    transcript=transcript,
+                    cancelled=stopped,
+                )
         except (FaceDetectionUnavailable, ffmpeg.FFmpegError) as exc:
             # Not cached: it works once the model is there.
             log.warning("No automatic framing (%s); using the centre.", type(exc).__name__)
@@ -156,13 +158,35 @@ def _auto(
             # Mostly a full disk. The result is fine, it only has to be made again.
             log.warning("The framing could not be kept: %s", exc)
         return path
-    finally:
-        _auto_lock.release()
 
 
-def _cache_file(clip: Clip, source: Source, ratio: str, workspace: Workspace) -> Path:
+def has_crop_path(clip: Clip, source: Source, job: Job) -> bool:
+    """Whether showing or exporting this clip needs no looking for faces anymore."""
+    if not source.has_video or not source.width or not source.height:
+        return True
+    edit = editing.edit_for(clip, job)
+    if edit.framing.mode != "auto":
+        return True
+    workspace = _JobFolder(paths.job_work_dir(clip.job_id))
+    return _cache_file(clip, source, edit.ratio, workspace).exists()
+
+
+@dataclass(frozen=True)
+class _JobFolder:
+    root: Path
+
+
+def frame_again(clip: Clip, workspace: Workspace) -> None:
+    """Forget the automatic framing, so it is made again the next time it is needed."""
+    for file in (workspace.root / "crops").glob(f"{clip.id}-*.json"):
+        file.unlink(missing_ok=True)
+
+
+def _cache_file(
+    clip: Clip, source: Source, ratio: str, workspace: Workspace, version: int = AUTO_VERSION
+) -> Path:
     """The name covers everything the result depends on, so a trim never reuses an old path."""
-    key = [AUTO_VERSION, source.id, source.size_bytes, ratio, clip.start_s, clip.end_s]
+    key = [version, source.id, source.size_bytes, ratio, clip.start_s, clip.end_s]
     digest = hashlib.sha256(json.dumps(key).encode()).hexdigest()[:16]
     return workspace.root / "crops" / f"{clip.id}-{digest}.json"
 

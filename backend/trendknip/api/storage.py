@@ -31,7 +31,7 @@ def _measure() -> StorageOut:
         root=str(paths.root()),
         free_bytes=shutil.disk_usage(paths.root()).free,
         media_bytes=_size(paths.media_dir()),
-        work_bytes=_size(paths.work_dir()),
+        work_bytes=_size(paths.work_dir()) + _size(paths.creations_dir()),
         exports_bytes=_size(paths.exports_dir()) + sum(p.stat().st_size for p in elsewhere),
         models_bytes=_size(paths.models_dir()),
     )

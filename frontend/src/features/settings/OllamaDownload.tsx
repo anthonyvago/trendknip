@@ -19,7 +19,7 @@ export function OllamaDownload({ onDone }: { onDone: (model: string) => void }) 
   const code = pull.error instanceof ApiError ? pull.error.code : ''
   const problem = !pull.error
     ? undefined
-    : ['cloud_model', 'ai_unreachable', 'backend_unreachable'].includes(code)
+    : ['cloud_model', 'ai_ollama_unreachable', 'backend_unreachable'].includes(code)
       ? errorText(pull.error)
       : t('settings.ollama.failed', { model: pull.variables })
 

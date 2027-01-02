@@ -43,7 +43,7 @@ test('shows the own channel first, one click away from the question of rights', 
 
 test('offers a file and a link just as clearly without a key', async ({ page, request }) => {
   await setYoutubeKey(request, null)
-  await page.goto('/')
+  await page.goto('/#/discover')
   await page.getByRole('button', { name: 'Mijn video’s', exact: true }).click()
   await expect(page.getByLabel('Je eigen kanaal')).toHaveCount(0)
   const main = page.getByRole('main')

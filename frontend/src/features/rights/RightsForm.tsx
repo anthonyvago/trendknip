@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, type FormEvent, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 
 import type { Source } from '../../api/projects'
-import { saveRights, type Basis } from '../../api/rights'
+import { saveRights, type Basis, type RightsChoice } from '../../api/rights'
 import { Button, Field, TextInput } from '../../components/ui'
 import { useFocusAfterRemoval } from '../../components/useFocusAfterRemoval'
 import { useI18n } from '../../i18n'
@@ -12,6 +12,7 @@ import { ContributionField } from './ContributionField'
 import { useRightsDraft, type Choice } from './drafts'
 import { MAKE_CLIPS, type NewVideo } from './newVideo'
 import { StartError } from './StartError'
+import { isAboutAi, StartFailed } from './startFailed'
 
 const CHOICES: Choice[] = ['own', 'permission', 'creative_commons', 'none']
 
@@ -24,6 +25,11 @@ type Props = {
   suggestedCredit?: string
   /** The user came back to change the choice. */
   takeFocus?: boolean
+  question?: string
+  /** Text on the button. */
+  startLabel?: string
+  /** Stores the answer in another way than with this one source. */
+  save?: (answer: RightsChoice) => Promise<Source>
 } & (
   | { source: Source; video?: undefined }
   | { video: NewVideo; source?: Source }
@@ -79,11 +85,11 @@ function Option({
  * Asks why the user may use a video, and stores the answer with the source.
  * Without an answer no analysis starts (SPECIFICATION.md, 3.3).
  */
-export function RightsForm({ source, video, onConfirmed, children, suggestedCredit, takeFocus = false }: Props) {
+export function RightsForm({ source, video, onConfirmed, children, suggestedCredit, takeFocus = false, question, startLabel, save }: Props) {
   const { t } = useI18n()
   const name = useId()
   const { choice, note, contribution, change } = useRightsDraft(video?.draftId ?? source!.id, {
-    choice: source?.rights?.basis ?? null,
+    choice: source?.rights && source.rights.basis !== 'made' ? source.rights.basis : null,
     note: source?.rights?.note ?? '',
     contribution: source?.rights?.contribution ?? null,
   })
@@ -124,9 +130,11 @@ export function RightsForm({ source, video, onConfirmed, children, suggestedCred
         ...(basis !== 'own' && contribution && { contribution }),
       }
       await onConfirmed(
-        video
-          ? await video.createSource(answer)
-          : await saveRights(source.id, answer),
+        save
+          ? await save(answer)
+          : video
+            ? await video.createSource(answer)
+            : await saveRights(source.id, answer),
       )
     },
   })
@@ -138,7 +146,7 @@ export function RightsForm({ source, video, onConfirmed, children, suggestedCred
   return (
     <form ref={form} onSubmit={submit} onFocus={onFocus} className="grid grid-cols-1 gap-4">
       <fieldset className="grid min-w-0 grid-cols-1 gap-2" disabled={confirm.isPending}>
-        <legend className="mb-2 text-sm font-medium">{t('rights.question')}</legend>
+        <legend className="mb-2 text-sm font-medium">{question ?? t('rights.question')}</legend>
         {choices.map((option) => {
           const unavailable = option === 'creative_commons' && !mayUseCreativeCommons
           return (
@@ -211,12 +219,12 @@ export function RightsForm({ source, video, onConfirmed, children, suggestedCred
           </Link>
         </div>
       ) : (
-        children
+        <StartFailed.Provider value={isAboutAi(confirm.error)}>{children}</StartFailed.Provider>
       )}
 
       <StartError error={confirm.error} onSolved={confirm.reset} />
       <Button ref={button} type="submit" variant="primary" disabled={!ready} busy={confirm.isPending}>
-        {t(confirm.isPending ? 'rights.starting' : 'rights.start')}
+        {confirm.isPending ? t('rights.starting') : (startLabel ?? t('rights.start'))}
       </Button>
       {choice !== 'none' && <p className="text-xs text-muted">{t('rights.people')}</p>}
     </form>

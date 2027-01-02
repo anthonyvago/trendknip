@@ -12,4 +12,6 @@ spec.loader.exec_module(worker)
 worker.is_public = lambda address: address == "127.0.0.1"
 if free := os.environ.get("TEST_FREE_BYTES"):
     worker.shutil.disk_usage = lambda _: shutil._ntuple_diskusage(int(free), 0, int(free))
+# The test server has no certificate.
+worker.PREVIEW_SCHEMES = {"http"}
 worker.main()

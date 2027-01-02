@@ -9,24 +9,17 @@ import { fakeThumbnails } from './thumbnails'
 const open = (page: Page, section: string) => page.goto(`/#/settings/${section}`)
 const saved = (page: Page) => expect(page.getByText('Opgeslagen', { exact: true })).toBeVisible()
 
-const backend = `http://127.0.0.1:${8737 + Number(process.env.TK_PORT_OFFSET ?? 0)}`
-
-const headers = { 'X-TrendKnip-Token': 'dev-token-not-secret' }
-
 // A test should not depend on what the one before it left behind.
 test.beforeEach(async ({ request }) => {
   await saveSettings(request, {
     general: { language: 'nl', ai_notice_accepted: [] },
     active_provider: 'quick',
     providers: {
-      anthropic: { model: '' },
       ollama: { model: '' },
-      openai: { model: '', base_url: null },
     },
     appearance: { follow_system: true },
     discover: { region: 'NL', interval_hours: 3 },
   })
-  await request.delete(`${backend}/api/settings/secrets/anthropic`, { headers })
 })
 
 test('every section opens from the menu and has its own address', async ({ page }) => {
@@ -218,56 +211,13 @@ async function listen(): Promise<{ url: string; keys: string[]; stop: () => void
   return { url: `http://127.0.0.1:${port}`, keys, stop: () => server.close() }
 }
 
-test('a stored AI key does not go to another address', async ({ page, request }) => {
-  await saveSettings(request, {
-    general: { ai_notice_accepted: ['openai'] },
-    providers: { openai: { base_url: null } },
-  })
-  await setKey(request, 'openai', 'sk-of-openai')
-  const other = await listen()
-
-  await open(page, 'ai')
-  await page.getByRole('radio', { name: 'OpenAI' }).check()
-  await expect(page.getByText('Ingesteld en veilig bewaard')).toBeVisible()
-  await page.getByText('Een andere dienst gebruiken').click()
-  const address = page.getByLabel('Adres')
-  await address.fill(`${other.url}/v1`)
-  await address.press('Enter')
-
-  // The server at home answers, without ever seeing the key.
-  const host = new URL(other.url).host
-  await expect(page.getByText(`De app stuurt hem niet naar ${host}.`)).toBeVisible()
-  // The first list of models takes long on a busy computer: it loads every AI library.
-  await expect(page.getByLabel('Model', { exact: true })).toContainText('thuis', {
-    timeout: 20_000,
-  })
-  expect(other.keys.length).toBeGreaterThan(0)
-  expect(other.keys.join()).not.toContain('sk-of-openai')
-
-  const key = page.getByLabel('Sleutel van de dienst').and(page.locator('input'))
-  await key.fill('sk-of-home')
-  await key.press('Enter')
-  await expect(page.getByText('Ingesteld en veilig bewaard')).toBeVisible()
-  await expect.poll(() => other.keys.at(-1)).toBe('Bearer sk-of-home')
-
-  // Back to OpenAI: now the key of the other server stays behind.
-  await address.fill('')
-  await address.press('Enter')
-  await expect(page.getByText(`Je opgeslagen sleutel hoort bij ${host}.`)).toBeVisible()
-  await page.getByRole('button', { name: 'Opgeslagen sleutel verwijderen' }).click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Sleutel verwijderen' }).click()
-  await expect(page.getByText('Je opgeslagen sleutel hoort bij')).toHaveCount(0)
-  other.stop()
-})
-
-test('the key of Postiz Cloud does not go to an own server', async ({ page, request }) => {
-  await saveSettings(request, { publish: { postiz_mode: 'cloud', postiz_url: '' } })
-  await setKey(request, 'postiz_api_key', 'cloud-key')
+test('the key of one Postiz server does not go to another', async ({ page, request }) => {
+  const { publish } = await callApi<{ publish: object }>(request, 'GET', '/settings')
+  await saveSettings(request, { publish: { postiz_url: 'https://eerst.invalid/api' } })
+  await setKey(request, 'postiz_api_key', 'first-key')
   const own = await listen()
 
   await open(page, 'postiz')
-  await page.getByRole('radio', { name: 'Eigen server' }).check()
-  await expect(page.getByText('Vul eerst het adres van de server in.')).toBeVisible()
   await page.getByLabel('Adres').fill(own.url)
   await page.getByLabel('Adres').press('Enter')
   await expect(page.getByText('Je opgeslagen sleutel hoort bij')).toBeVisible()
@@ -281,53 +231,44 @@ test('the key of Postiz Cloud does not go to an own server', async ({ page, requ
   expect(new Set(own.keys)).toEqual(new Set(['own-key']))
 
   await setKey(request, 'postiz_api_key', null)
-  await saveSettings(request, { publish: { postiz_mode: 'cloud', postiz_url: '' } })
+  await saveSettings(request, { publish })
   own.stop()
 })
 
-test('a cloud AI is only used after the notice', async ({ page }) => {
+test('an AI on another computer is only used after the notice', async ({ page, request }) => {
+  const { providers } = await callApi<{ providers: object }>(request, 'GET', '/settings')
+  await saveSettings(request, { providers: { ollama: { base_url: 'https://ollama.invalid' } } })
   await open(page, 'ai')
   await expect(page.getByText('De volgende analyse kiest highlights zonder AI.')).toBeVisible()
-  const claude = page.getByRole('radio', { name: 'Claude van Anthropic' })
-  await claude.click()
+  const ollama = page.getByRole('radio', { name: 'Je eigen AI, thuis (Ollama)' })
+  await ollama.click()
   const notice = page.getByRole('dialog', { name: 'De tekst van je video gaat naar buiten' })
   await notice.getByRole('button', { name: 'Annuleren' }).click()
-  await expect(claude).not.toBeChecked()
+  await expect(ollama).not.toBeChecked()
 
-  await claude.click()
+  await ollama.click()
   await notice.getByRole('button', { name: 'Begrepen, deze AI gebruiken' }).click()
-  await expect(claude).toBeChecked()
-  await expect(page.getByText('Er ontbreekt nog een sleutel.')).toBeVisible()
+  await expect(ollama).toBeChecked()
 
   // The notice was read, so it does not come back.
   await page.getByRole('button', { name: 'Verder zonder AI' }).click()
   await expect(page.getByRole('radio', { name: 'Zonder AI' })).toBeChecked()
-  await claude.check()
+  await ollama.check()
   await expect(notice).toHaveCount(0)
+  await saveSettings(request, { active_provider: 'quick', providers })
 })
 
 test('the user always knows what the next analysis will use', async ({ page }) => {
   await open(page, 'ai')
-  await page.getByRole('radio', { name: 'Claude van Anthropic' }).click()
-  await page.getByRole('button', { name: 'Begrepen, deze AI gebruiken' }).click()
-  await page.getByLabel('Sleutel van de dienst').fill('good-key')
-  await page.getByRole('button', { name: 'Bewaren' }).click()
-  await expect(page.getByText('Verbonden', { exact: true })).toBeVisible()
+  await page.getByRole('radio', { name: 'Je eigen AI, thuis (Ollama)' }).click()
   await expect(page.getByText('Zo lukt de volgende analyse niet.')).toBeVisible()
-  await page.getByLabel('Model', { exact: true }).selectOption('voorbeeld-snel')
-  const ready = page.getByText(
-    'De volgende analyse gebruikt Claude van Anthropic met het model Voorbeeld snel.',
-  )
+  await page.getByLabel('Model', { exact: true }).selectOption('klein:1b')
+  const ready = page.getByText('De volgende analyse gebruikt Ollama met het model klein:1b.')
   await expect(ready).toBeVisible()
   await page.reload()
   await expect(ready).toBeVisible()
-
-  await page.getByRole('button', { name: 'Vervangen' }).click()
-  await page.getByLabel('Sleutel van de dienst').fill('wrong-key')
-  await page.getByRole('button', { name: 'Bewaren' }).click()
-  await expect(page.getByText('De dienst accepteert je sleutel niet.')).toBeVisible()
+  await page.getByRole('radio', { name: 'Zonder AI' }).click()
   await expect(ready).toHaveCount(0)
-  await page.getByRole('button', { name: 'Verder zonder AI' }).click()
 })
 
 test('a choice does not jump back when the computer is slow', async ({ page }) => {
@@ -341,7 +282,7 @@ test('a choice does not jump back when the computer is slow', async ({ page }) =
     if (!saves) await page.waitForTimeout(800)
     await route.fulfill({ response })
   })
-  const ollama = page.getByRole('radio', { name: 'AI op je eigen computer (Ollama)' })
+  const ollama = page.getByRole('radio', { name: 'Je eigen AI, thuis (Ollama)' })
   await ollama.click()
   await saved(page)
   await page.waitForTimeout(1000)
@@ -351,66 +292,34 @@ test('a choice does not jump back when the computer is slow', async ({ page }) =
   await saved(page)
 })
 
-test('an address outside the own network asks for the notice after all', async ({ page }) => {
+test('an address outside the own network asks for the notice after all', async ({
+  page,
+  request,
+}) => {
+  const { providers } = await callApi<{ providers: { ollama: { base_url: string } } }>(
+    request,
+    'GET',
+    '/settings',
+  )
   await open(page, 'ai')
-  await page.getByRole('radio', { name: 'AI op je eigen computer (Ollama)' }).check()
-  await page.getByText('Ollama draait ergens anders').click()
+  await page.getByRole('radio', { name: 'Je eigen AI, thuis (Ollama)' }).check()
+  await page.getByRole('radio', { name: 'Op een andere computer in mijn netwerk' }).check()
   const address = page.getByLabel('Adres')
-  const own = await address.inputValue()
   await address.fill('https://ollama.invalid')
   await address.press('Enter')
   await expect(page.getByText('Lees eerst wat er naar deze AI gaat.')).toBeVisible()
   await page.getByRole('button', { name: 'Lees wat er naar buiten gaat' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Annuleren' }).click()
-  await address.fill(own)
-  await address.press('Enter')
+  await page.getByRole('radio', { name: 'Op deze computer' }).check()
   await expect(page.getByText('Lees eerst wat er naar deze AI gaat.')).toHaveCount(0)
   await page.getByRole('radio', { name: 'Zonder AI' }).check()
-})
-
-test('the notice names the server, and another server asks again', async ({ page, request }) => {
-  // Reserved names: nothing answers there.
-  await saveSettings(request, {
-    active_provider: 'openai',
-    providers: { openai: { base_url: 'https://een.invalid/v1' } },
-  })
-  const unread = page.getByText('Lees eerst wat er naar deze AI gaat.')
-  const read = page.getByRole('button', { name: 'Lees wat er naar buiten gaat' })
-  const dialog = page.getByRole('dialog', { name: 'De tekst van je video gaat naar buiten' })
-  const agree = dialog.getByRole('button', { name: 'Begrepen, deze AI gebruiken' })
-  const address = page.getByLabel('Adres')
-  const go = async (to: string) => {
-    await address.fill(to)
-    await address.press('Enter')
-  }
-
-  await open(page, 'ai')
-  await read.click()
-  await expect(dialog).toContainText('als tekst, naar een.invalid.')
-  await agree.click()
-  await expect(unread).toHaveCount(0)
-
-  await page.getByText('Een andere dienst gebruiken').click()
-  await go('https://twee.invalid/v1')
-  await read.click()
-  await expect(dialog).toContainText('als tekst, naar twee.invalid.')
-  await dialog.getByRole('button', { name: 'Annuleren' }).click()
-
-  // The text leaves this computer here too.
-  await go('http://nas.invalid.local:1234/v1')
-  await read.click()
-  await expect(dialog).toContainText('als tekst, naar nas.invalid.local:1234.')
-  await agree.click()
-  await expect(unread).toHaveCount(0)
-
-  await go('https://een.invalid/v2')
   await saved(page)
-  await expect(unread).toHaveCount(0)
+  await saveSettings(request, { providers: { ollama: providers.ollama } })
 })
 
 test('an Ollama model can be downloaded, but not one in the cloud', async ({ page }) => {
   await open(page, 'ai')
-  await page.getByRole('radio', { name: 'AI op je eigen computer (Ollama)' }).check()
+  await page.getByRole('radio', { name: 'Je eigen AI, thuis (Ollama)' }).check()
   const model = page.getByLabel('Model', { exact: true })
   await expect(model.getByRole('option')).toHaveText(['Kies een model', 'klein:1b'])
 
@@ -427,7 +336,7 @@ test('an Ollama model can be downloaded, but not one in the cloud', async ({ pag
   await download.click()
   await expect(page.getByRole('progressbar')).toBeVisible()
   await expect(model).toHaveValue('voorbeeld:7b')
-  await expect(page.getByText('(Ollama) met het model voorbeeld:7b.')).toBeVisible()
+  await expect(page.getByText('Ollama met het model voorbeeld:7b.')).toBeVisible()
   await page.getByRole('radio', { name: 'Zonder AI' }).check()
 })
 
@@ -490,8 +399,8 @@ test('YouTube import stays off until the user has read the warning', async ({ pa
 })
 
 test('an own Postiz server needs a safe address', async ({ page, request }) => {
+  const { publish } = await callApi<{ publish: object }>(request, 'GET', '/settings')
   await open(page, 'postiz')
-  await page.getByRole('radio', { name: 'Eigen server' }).check()
   await expect(page.getByText('hooguit 5 mensen per 24 uur')).toBeVisible()
   const address = page.getByLabel('Adres')
   await address.fill('http://postiz.example.com/api')
@@ -515,7 +424,7 @@ test('an own Postiz server needs a safe address', async ({ page, request }) => {
   await test.click()
   await expect(page.getByText('De verbinding werkt.')).toBeVisible()
   await setKey(request, 'postiz_api_key', null)
-  await page.getByRole('radio', { name: 'Postiz Cloud' }).check()
+  await saveSettings(request, { publish })
 })
 
 test('an error report is saved where the user wants it', async ({ page }, info) => {

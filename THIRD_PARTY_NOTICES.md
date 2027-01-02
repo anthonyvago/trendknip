@@ -89,6 +89,10 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+### OKLab, by Björn Ottosson (public domain)
+
+The two matrices in `backend/trendknip/create/inspiration/measure.py` come from [A perceptual color space for image processing](https://bottosson.github.io/posts/oklab/), whose code is in the public domain.
+
 ## 2. Bundled fonts (SIL Open Font License 1.1)
 
 | Font | Files | License text |
@@ -106,6 +110,19 @@ under GPL-3.0. See `scripts/licenses/`.
 
 yt-dlp is used as a Python package. Its ready-made programs are GPL-3.0 and are not used.
 `mutagen`, a GPL package yt-dlp can use for thumbnails in audio files, is left out.
+
+The app has a sample of each voice, `backend/trendknip/create/voices/samples/`, made with the
+models in section 5 by `scripts/make_voice_samples.py`. Those of Pokka are made after these
+recordings, which were cleaned and used as an example for a computer:
+
+- **CSTR VCTK Corpus** (CC BY 4.0): Christophe Veaux, Junichi Yamagishi, Kirsten MacDonald,
+  University of Edinburgh. Hailey, Carter, Oliver, Poppy, Lachlan
+- **LibriSpeech** (CC BY 4.0): Vassil Panayotov and others, enhanced by Kyutai. Logan
+- **Hi-Fi Multi-Speaker English TTS** (CC BY 4.0): Evelina Bakhturina and others, NVIDIA. Arthur
+- **FLEURS-R** (CC BY 4.0): Yuma Koizumi and others, Google. Ruben
+- **Kyutai Unmute Voice Donation** and **Voice-Zero** (CC0): Amber, Ines, Hugo, George
+
+CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
 
 ## 4. Licence texts in the installed app
 
@@ -142,7 +159,14 @@ Exact versions are in `backend/uv.lock`, `frontend/package-lock.json`, and
 | Whisper models in CTranslate2 format (Systran, dropbox-dash) | MIT | Speech models, downloaded by the app |
 | ONNX Runtime | MIT | Runs the face models and finds speech. Its usage reports are switched off |
 | MediaPipe Face Landmarker models (Google) | Apache-2.0 | Face landmarks, downloaded by the app and converted to ONNX on the computer of the user. MediaPipe itself is not shipped |
+| Kitten TTS 2 Mini (KittenML) | Apache-2.0 | 16 voices, downloaded by the app |
+| Supertonic 3 (Supertone) | Model: BigScience Open RAIL-M, code: MIT | 20 voices, downloaded by the app together with the licence, whose rules the app shows before the first use. `create/voices/engines.py` follows their example code |
+| Pokka 1.1 and `pokka-tts` (bgub) | Apache-2.0; voices CC BY 4.0 or CC0 | 12 voices, downloaded by the app together with their attributions. The program reads them out, and tells the kind of an English word. Its Rust packages and the makers of the recordings are in `scripts/license_texts_python/pokka-tts.txt` |
+| graphemes_to_phonemes_en_us (PeterReid) | Apache-2.0 | The small model for English words that are in no dictionary, downloaded with Kitten |
+| misaki (hexgrad) | Apache-2.0 | The dictionary of English sounds, and the rules in `create/voices/english.py`, rewritten from Python to our own code without spaCy |
 | pysubs2, fontTools | MIT | Subtitles |
+| certifi (Mozilla) | MPL-2.0 | The list of trusted certificates for secure connections, unchanged |
+| skia-python, with Skia (Google) | BSD-3-Clause | Draws the pictures of videos from a prompt. Holds FreeType (FreeType Project License), HarfBuzz and Expat (MIT), ICU (Unicode), libjpeg-turbo (IJG, BSD-3-Clause, zlib), libpng, zlib, libwebp (BSD-3-Clause), and Wuffs (Apache-2.0 or MIT). On macOS also Adobe's DNG SDK (its own licence) and Piex (Apache-2.0), which the app does not use. The texts are in `scripts/license_texts_python/skia-python.txt` |
 | yt-dlp, yt-dlp-ejs | Unlicense (yt-dlp-ejs also contains MIT and ISC code) | Optional import of a video |
 | Deno | MIT | JavaScript runtime for yt-dlp, a separate program |
 | React, Vite, Tailwind CSS, TanStack Query | MIT | Interface |

@@ -40,7 +40,7 @@ TrendKnip is a desktop app for macOS and Windows. The user sees a feed of popula
 | Part | Feasible? | Explanation |
 |---|---|---|
 | Trending feed that updates itself | Yes, with a limitation | There is no general trending list any more. The official list contains music, films and games [1]. Your own topics add to that. |
-| Finding highlights | Yes | Existing open code already does this, locally or with an AI service [2]. |
+| Finding highlights | Yes | Existing open code already does this, locally [2]. |
 | Vertical clips with captions | Yes | Same [2]. |
 | Importing a trending video with yt-dlp | Technically often, according to the rules no | YouTube refuses many anonymous downloads [2]. See 3.1, 7.2 and decision B1. |
 | Publishing through Postiz | Yes | TikTok posts through your own app that has not been approved stay private [3]. |
@@ -74,12 +74,20 @@ TrendKnip is a desktop app for macOS and Windows. The user sees a feed of popula
 5. The user adjusts clips and approves them.
 6. The app exports the clips or puts them in Postiz.
 
+**Free**
+
+TrendKnip only uses what is free. Nothing in the app can lead to a bill, and no screen speaks of prices, plans, or paying. (Decision B6.) In practice:
+
+- A service is only used when its own pages say that it is free for exactly what the app asks. For AI that leaves Ollama, on a computer of the user. Nothing of the user goes to an AI company.
+- When a service stops being free, it goes out of the app, and a choice for it becomes the free one in silence: without AI, a voice of the computer, or free stock videos. Finished videos keep the voice and the pictures they have.
+- Keys of services that are gone are not used and not deleted in silence. The settings show them, with a button to remove them.
+
 **Not in version 1**
 
 - Mobile apps, a web version and working together with several users
 - Synchronising between computers. "Synchronising" here means that the feed updates itself.
 - Fully automatic publishing without approval
-- A full timeline editor, AI voices and generated video
+- A full timeline editor, copies of someone's voice, and generated video
 - Circumventing DRM, paywalls or access restrictions. This will not come later either.
 
 ---
@@ -256,7 +264,7 @@ Pinned to commit `5d0eac36fa615b79dd2104083bf273a96f8d68bb`. Copy the code to ou
 | Existing module | Action |
 |---|---|
 | `pipeline/` (transcribe, highlights, boundaries, captions, export, reframe, runner) | Take over |
-| `providers/` (Anthropic, OpenAI-compatible, Gemini, Ollama) | Take over, do not fix model names in code |
+| `providers/` (Ollama) | Take over, without the AI companies (B6, B7) |
 | `jobs/`, `db/`, `config.py`, `paths.py` | Take over and extend, `paths.py` with the folders from 4.2 |
 | `pipeline/ingest.py` | Split: take over file import, YouTube part to the optional module from 7.2 |
 | `frontend/` | `ClipPlayer`, `TrimBar` and `CaptionEditor` as a base, design the rest anew |
@@ -270,7 +278,7 @@ Pinned to commit `5d0eac36fa615b79dd2104083bf273a96f8d68bb`. Copy the code to ou
 - The frame jumps at a new scene and does not slide across a cut.
 - The app runs one video at a time.
 
-**Still to be verified.** The base code calls itself pre-1.0 and has not checked the quality of the framing against a fixed test set [2]. For this specification the code was read, not run. The framing was replaced in phase 2 and is measured with a fixed test set, see [docs/FRAMING.md](docs/FRAMING.md).
+**Still to be verified.** The base code calls itself pre-1.0 and has not checked the quality of the framing against a fixed test set [2]. For this specification the code was read, not run. The framing was replaced in phase 2 and is measured with a fixed test set, see [docs/FRAMING.md](docs/FRAMING.md). Since 0.1.2 automatic framing shows a slide as a whole when the frame would cut through it, and treats a fade as a cut. A clip keeps the frame of an older version until its range changes or the user chooses **Automatic** again.
 
 ### 5.4 Folder layout
 
@@ -294,7 +302,7 @@ trendknip/
 Closing the window, **Quit** in the system tray, and Cmd+Q on a Mac all follow the same rule:
 
 - Nothing is running: the app closes at once.
-- An analysis, export, model download, update of yt-dlp, or post is running, or a recording of the user is being written down: the app says what is running and what happens to it, and offers **Keep working in the background**, **Close anyway** and **Cancel**. An analysis resumes by itself at the next start. An export stops, and the user has to start it again.
+- A video is being added or still waits for that, an analysis, export, model download, update of yt-dlp, or post is running, or a recording of the user is being written down: the app says what is running and what happens to it, and offers **Keep working in the background**, **Close anyway** and **Cancel**. An analysis resumes by itself at the next start. An export stops, and the user has to start it again.
 - **Keep working in the background** hides the window and shows the icon in the system tray. The app closes by itself once the work is done, unless the user opened the window again. If the backend stops for good before that, the window comes back with the error.
 - With "Stay active in the background" on, closing the window only hides it, without a question. Quitting from the tray does ask.
 - The shell gives the interface 5 seconds to react. If the interface or the backend does not answer, the app closes anyway, so nobody gets stuck.
@@ -311,16 +319,20 @@ Asked for by the owner on 31 December 2026: a video that waits should already do
 | Downloading | One per website, three in all. See 7.2 for the rest between downloads and after a refusal |
 | Preparing: sound and silences | Two |
 | The whole computer: speech recognition, framing, and an AI model on this computer | One |
-| An AI service on the internet | Three videos, and together at most as many open questions as one video had before (3), so the limits of the service count as before |
-| An AI server at another address in the user's own network | One video. It runs next to the speech recognition here |
+| An AI server at another address | One video. It runs next to the speech recognition here |
+| Framing the clips ahead of time | One clip, in the same place as speech recognition. See below |
 | Ready answers: subtitles instead of transcribing, "without AI", results of an earlier attempt | No limit |
 
-- **Order:** per lane, the video that was started first goes first. **Do this first** puts a waiting video before all others. What is running is not interrupted. The app remembers this order when it closes.
+- **Order:** per lane, the video that was started first goes first. For the whole computer, a video that is nearly done goes before a new speech recognition: first the framing of its clips, then an AI model on this computer. The amount of work stays the same, and the first clips are ready sooner. Without AI the framing follows within seconds, so the computer waits for it, at most 15 seconds. **Do this first** puts a waiting video before all others. What is running is not interrupted. The app remembers this order when it closes.
+- **A project opens as soon as its clips exist.** Then it is done: the user gets the message that it is ready, and can watch, trim, approve, export, and post. The framing follows, per clip, when somebody needs it. The clip that is open goes first, also next to a speech recognition, and until its framing is there the user sees the centre and a line that says so. An export makes the framing of its own clip first, so "Export all" and posts wait for nothing else.
+- **The other clips are framed in the background,** one by one and before the next speech recognition. They give way to a clip that is opened or exported. Rejected clips are skipped. The list of projects and the menu say how many are left. Closing the app and installing an update do not wait for this, because nothing gets lost: it goes on at the next start. Deleting the project stops it.
+- **A crash while the app looks for faces** is blamed on that clip and not on a video that is being worked on. After two crashes in the same clip it keeps the centre, and the editor says so, until there is a new version.
 - **Exports** have a queue of their own, next to all this (chapter 8).
+- **What the user sees:** a waiting video says its place in line and which video is busy. The menu shows on every screen how many videos are being worked on and how far they are.
 - **Cancelling** works in every lane, also while waiting, within about a second. Speech recognition stops at the end of the sentence it is in.
 - **Closing the app** stops all videos. Each goes on at the next start with the step it was in.
 - **After a crash** it is not known which of the running videos caused it. Those that were working become suspects, and those that only waited do not. A download is a suspect only when nothing else was working, because it runs in a program of its own. A suspect works without other videos next to it, apart from downloads. If the app then stops again, one video is left to blame, and the app does not start that one again. A video that happened to be there is never given up. A video counts as working only while it has a place in a lane, so not between two steps.
-- **Disk space:** before something large is written, the room that running downloads and exports still need counts as used. Whoever asked first goes first.
+- **Disk space:** before something large is written, the room that running downloads and exports still need counts as used. Whoever asked first goes first. The app also keeps 500 MB free. Every message about a full disk says how much is needed, those 500 MB included, and how much is free, with a button to **Storage**.
 - **Rights and settings** of the import module are checked when the turn of a download comes, not only when the user clicks.
 - **The same video twice:** when a second analysis of a video waits for its download, it goes on as soon as the first one has the file. The app never downloads it twice. Pasting the link of a video that is being worked on opens that project.
 - **Subtitles** that the user adds while a video downloads or waits still replace the transcribing.
@@ -418,6 +430,8 @@ class SourceImporter(Protocol):
 | `linked_file` | Yes | Link a file to a video from the feed, so that title and credit come along |
 | `youtube_ytdlp` | Yes, from phase 4 | A video from the feed, or from a link that the user pastes. See 7.2 |
 
+**Several files at once** (31 December 2026): the user can choose or drop several files, on every screen. One list for the whole app copies them one by one, and shows which one it is and how far. Leaving a screen changes nothing, and files that arrive meanwhile join the list. A file that is in the app already is not added again without asking. Afterwards the app asks once for the right: the same answer for all videos, or one per video. Nothing is filled in beforehand.
+
 ### 7.2 Import module `youtube_ytdlp`
 
 Chosen in decision B1. The module conflicts with the terms from 3.1. The app explains that and never presents the module as approved by YouTube.
@@ -499,24 +513,38 @@ Measured with `scripts/measure_speech.py` on a GitHub computer, with 10 minutes 
 
 whisper.cpp was not taken over: it was slower here, needs its own model files, and adds a package.
 
-The default model is `small`. The app recommends a model based on the computer and shows the download size in advance. Supplying an `.srt` file is also allowed. That skips the transcription, with less precise word times.
+**In pieces.** The app cuts a recording into pieces of at most 30 seconds with speech, at a breath or a silence, and hears them one by one. Each piece is a stretch of the recording as it is, so a word cannot end up on the wrong side of a long silence. Each also stands by itself, because Whisper otherwise keeps the style of the piece before: a text without periods stays without. A piece that repeats itself, or that the model is not sure of, is heard again in Whisper's slower way. This happens in a process of its own. Cancelling therefore works within a second or two, and when an NVIDIA card fails, the processor goes on from there.
+
+Measured on two real recordings with `small`, on the processor:
+
+| | Before | In pieces |
+|---|---|---|
+| Processor time, Dutch, 6 minutes | 141 s | 101 s |
+| Memory | 1.1 GB | 0.8 to 0.9 GB |
+| Sentence ends in an English podcast of 21 minutes | 14 | 196 |
+| Words before a gap in that podcast that were placed in silence | 15 of 32 gaps | 0 of 36 gaps |
+
+Hearing 4 or 8 pieces at once saved another 10%, but took 1.7 to 2.0 GB and made the first words come later. So the app does not do that. Transcripts that exist already do not change.
+
+The default model is `small`. The app recommends a model based on the computer and shows the download size in advance. Without an NVIDIA card it recommends `large-v3-turbo` from 16 GB of memory and 8 processor threads. In two Dutch recordings `small` differed from it in 8 and 16% of the words, and most differences that were read were mistakes of `small`. It takes about 2.5 times as long and 2.3 GB. The choice of the user never changes by itself. Supplying an `.srt` file is also allowed. That skips the transcription, with less precise word times.
 
 ### 7.4 Highlights
 
 | Method | Cost | Quality `[inference]` | Data leaving the computer |
 |---|---|---|---|
-| AI service with your own key | Per use | Highest | Only transcript text |
-| Ollama, local | Free | Depends on the model | Nothing |
+| Ollama, on a computer of the user | Free | Depends on the model | Nothing, or only transcript text to that other computer |
 | Quick selection without AI | Free | Lowest, but usable right away | Nothing |
 
-- **AI models:** the app fetches the list of models from the provider. Do not fix model names in the code.
-- **Ollama:** the app detects whether Ollama is running and can download a model with a button.
+- **AI models:** the app fetches the list of models from Ollama. Do not fix model names in the code.
+- **Ollama:** runs on this computer or on another one in the user's network. The app adds `http://` and port 11434 to an address, tells what answers there, and can download a model with a button.
+- **Ollama on a processor is slow**, so its questions are shorter: one number per sentence instead of per word, at most 3 clips per part, and no description. A question with a part of 4 minutes went from about 5,000 to 1,900 tokens (measured with the tokenizer of Gemma 3). The app reads the answer while it is written. It gives up when the first word takes 15 minutes or the next one 3 minutes, and after about a minute when that computer no longer answers at all `[inference]`.
+- **Check before the start:** the screen that starts an analysis says when the chosen AI does not work, and offers to do without it once. It never waits for that check.
 - **A clip ends with its point.** The end is the last word of the sentence that is the punchline, the answer or the advice, plus a short breath. A clip is never made longer to reach a length, and an ending is never cut off. A moment that is too long starts later, at a good sentence. If that is not possible, or if it is too short, it is left out.
 - **Quick selection:** choose stretches of whole sentences with a strong opening (a question, a number, a contrast, something at stake), one subject, and an end where the subject ends. Greetings, talk about the channel and sentences that lean on what was said before are no opening. Label the result clearly as "Without AI".
 - **Nothing strong, no clips.** A stretch that scores below 50 is not offered. If nothing is left, the app says that no strong moment was found and what the user can try.
 - **Output per clip:** start word and last word of the point, three titles, opening text, description, at most three hashtags, opening sentence, score from 0 to 100 and a reason in one sentence. All texts are whole phrases in the language of the video and do not give the ending away. Without AI the titles are the speaker's own phrases, and there are no hashtags.
 - **Default settings:** 8 to 90 seconds, at most 10 clips. The shortest length was 20 seconds. That made good moments of 10 seconds disappear, or filled them up with chatter. An update replaces a saved 20, because older versions wrote every default down as if it was chosen. Other values stay.
-- **What the channel is about:** a few optional words, asked at the first start and changeable in the settings. They go along as context for the choice, also to an AI service. The notice for that service says so.
+- **What the channel is about:** a few optional words, asked at the first start and changeable in the settings. They go along as context for the choice, also to an Ollama on another computer. The notice says so.
 - **Prompt:** the text is in a separate file with a version number. Answers to an older version are used again when an analysis goes on after an update. The user can give extra instructions, such as "Mostly look for funny moments".
 - **Repairing answers:** the AI also quotes the first and last words. Those correct wrong word numbers. A missing or unusable text is replaced, and never loses a clip. A moment of which neither quote was said is refused.
 - **Quality:** a fixed set of 68 texts in Dutch and English measures the choices, see [docs/MOMENTS.md](docs/MOMENTS.md). Targets run in CI.
@@ -525,7 +553,7 @@ The default model is `small`. The app recommends a model based on the computer a
 
 ### 7.5 Progress and errors
 
-Steps: prepare, transcribe, highlights, framing, captions, ready. Every step shows the progress. A video that waits says what it waits for, such as "Waiting for speech recognition". Several videos can be busy at once (5.6), and each has its own bar. Cancelling and resuming is always possible. Every error message says what went wrong and what the user can do.
+Steps: prepare, transcribe, highlights, captions, ready. The framing follows after that (5.6). Every step shows the progress. It shows a percentage, and about how long the step still takes once that can be estimated: after 20 seconds and 5% of the step, or after the first part for an AI `[inference]`. While an AI thinks, the app names the model, the computer, and the part of the video, and how long it has been busy. A video that waits says what it waits for, such as "Waiting for speech recognition". Several videos can be busy at once (5.6), and each has its own bar. Cancelling and resuming is always possible. Every error message says what went wrong and what the user can do.
 
 ---
 
@@ -537,13 +565,16 @@ Steps: prepare, transcribe, highlights, framing, captions, ready. Every step sho
 - Player in 9:16 with a live preview of frame and captions
 - Trimming at word level through the transcript, or with handles on the timeline
 - Frame: automatic, fixed centre, moving it manually, or fitted with a blurred background
-- Captions: correct text per word, choose style and position
+- Captions: correct text per word, choose style and position. After a correction the editor says in how many other clips the same word stands, and corrects it everywhere with one click and as one step to undo. A name gets its capital everywhere, and every place keeps its own punctuation. The editor does not offer this for short words, for words that were left out, or when only a capital was removed
 - Pauses: leave them, remove the long ones, or remove all, and remove filler words, see 8.4
 - Logo and text on screen: on or off per clip, see 8.5
 - The first 3 seconds, choosing a title, and choosing a part yourself: see 8.6
 - The user's own voice: an introduction before the clip and comments over it, see 8.7
 - Undo and redo, with automatic saving
 - The choices are in sections that fold, in this order: what a viewer hears (the first 3 seconds, the user's own voice, pauses), what they see (captions, logo and text on screen, frame), and the title that goes with it. A folded section shows what is chosen, and the app remembers which ones the user opened. At first only the first 3 seconds are open, and in a low window all are folded, so everything stays in view.
+- After approving or rejecting a new clip, the editor opens the next new one and says "Approved. Undo". The user can turn that off in the window with the keys. When no new clip is left, it says so and offers to export the approved ones
+- What takes longer than 300 ms to load says so, instead of an empty screen. When a removed video comes back, the app makes its sound right away, so the project opens without that wait
+- With more than 10 clips the list can show only the new, the approved, or the exported ones. For the keyboard the list is one stop: the arrow keys go through it, and S selects the open clip
 - One hint at a time, so a first clip does not start with a pile of notes. First that apps cover the captions of this clip, then once that the app removes pauses by itself, and then what the user wanted to add to a video of someone else. That last one leads to the section for the voice, and goes away once the clip has the user's voice.
 
 ### 8.2 Caption styles
@@ -558,6 +589,7 @@ The preview in the app and the export must match. A test therefore compares imag
 
 - The whole block, all lines and the outline included, stands 1% above the 35% at the bottom. It leaves 20% free on both sides, so it is clear of the buttons on the right and stays in the middle. More captions get a second line because of that.
 - If that covers a face, the captions go above the face when there is room below the area at the top. One place for the whole clip, chosen by where the faces are for most of it. The chin may be touched by 10% of the height of the face. This uses what automatic framing already found, so it does not work with another frame, or with a video that is upright itself. If the clip shows a title, the title gets that place and the captions stay below.
+- When automatic framing shows the whole picture small, for most of the clip, that picture counts as a face: the captions go above it. Below it is where the apps put their own texts.
 - A height that the user chooses always counts.
 - The user's own styles keep their place and width. The style editor and the editor say so when a caption is in a covered area, and the editor can move it with one click.
 - Clips and exports from before version 0.1.1 keep their place, with the same hint.
@@ -574,9 +606,23 @@ A strongest word in a colour of its own was tried and left out: next to the spok
 | Encoding | Hardware if a real test encoding succeeds, otherwise `libx264` |
 | Extra | Optional `.srt` |
 | File name | Adjustable pattern, safe for macOS and Windows |
-| Folder | Your own choice, with the button "Show in Finder" or "Show in Explorer" |
+| Folder | `TrendKnip` in the folder for videos, or your own choice, with the button "Show in Finder" or "Show in Explorer" |
 
 1:1 and 16:9 are also possible.
+
+**The folder.** The app asks the system where the folder for videos is, because people move it to OneDrive or another drive. On a Mac it is `~/Movies`. Without such a folder, clips go to `exports` in the data folder. That was the only default before version 0.1.2, and it is hidden on both systems. Existing users keep it, and get the offer once to put new clips with their videos. Clips that are already there do not move. Settings, the export options, and **Publish** show the full path. A trial with a data folder of its own never writes to the folders of the user.
+
+**An export that fails** says that the video and the edits are safe. It does not blame the file: other clips from it may have worked.
+
+**Encoding without a hardware encoder.** Measured with parts of 8 seconds of real videos, with libx264 from FFmpeg 9.1. The table shows the averages of four videos:
+
+| Preset | Processor time | SSIM | Megabits per second |
+|---|---|---|---|
+| `veryfast`, CRF 18, until version 0.1.1 | 100% | 0.9900 | 7.1 |
+| `superfast`, CRF 19, from version 0.1.2 | 58% | 0.9904 | 9.3 |
+| `superfast`, CRF 20 | 56% | 0.9893 | 8.0 |
+
+A whole export, with captions, a moving frame, and sound, takes 30 to 38% less processor time. In enlarged pictures there is no visible difference `[inference]`. The files are 30 to 70% larger. That costs time when uploading, but the platforms encode them again. Scaling only the part of the picture that is needed saves another 5% at most, and was left out because it makes the moving frame harder to keep smooth. Hardware encoders keep their settings: they were not measured.
 
 **Several clips at once.** The user can select several clips in the ranked list, with the mouse or the keyboard, and approve or reject them together. That is one step to undo. "Export all approved clips" exports the approved clips of a project one after another:
 
@@ -598,12 +644,15 @@ A clip plays tighter without its long silences. By default new clips lose the lo
 
 - **What counts as a pause:** a place between two words of the clip where nothing else is heard. The app compares the sound there with the recording itself, so it works the same for loud and soft recordings. A pause meets all of these conditions `[inference]`:
   - at least 20 dB below the speech;
-  - at most 6 dB above the background noise of the recording, such as hiss or a fan;
-  - steady: the volume goes up and down by less than 6 dB;
+  - at its softest at most 10 dB above the background noise of the recording, such as hiss or a fan;
+  - no more than breathing in, or a creak, goes above that by 12 dB: one sound, or one per second in a long pause, and together at most 40% of the time. It is at least 24 dB below the speech, or shorter than 0.15 seconds. A click shorter than 0.1 seconds may be louder;
   - no tones, except the hum of the mains (50 or 60 Hz and multiples);
   - a silence shorter than 1 second runs from word to word, with at most 0.4 seconds to each. A rest between two bursts of laughter is not a pause;
   - at most 2 minutes between the two words.
+- **Where a word ends:** speech recognition sometimes counts the silence after a sentence as a part of its last word, up to more than a second. When the last 0.3 seconds or more of a word are at least 20 dB below the speech, the pause begins where the sound stops. A word without any sound keeps its times.
 - **When in doubt, it stays:** laughter and music that can be heard above the background noise stay. Two limits remain. A sound that is about as soft as the background noise can disappear with the pause. And in a recording with loud hum, above roughly 25 dB below the speech, pauses can stay.
+- **Measured on 11 real recordings** (2 hours and 20 minutes, Dutch and English, from halls and studios): the first rules, which asked for one steady stretch, took hardly anything out of a recording in a room. These rules take out more than twice as much. A sound classifier (YAMNet) heard no laughter, applause, or music in any of the cuts, and with music under the speech nothing goes. Most of what stays holds a sound, such as somebody in the audience.
+- **Older projects keep their pauses.** A clip that somebody already watched or exported does not get shorter by an update. Choosing highlights again in the same video uses the new rules.
 - **When it is measured:** the first time a clip needs it, from the sound that the analysis keeps. So it works for older projects without a new transcription. The result is saved, and stays in use after the clean-up of 7.2 and after an update: a finished clip never changes because the sound is gone. Without the sound and without a saved result the app removes nothing.
 - **What stays of a pause:** 0.18 seconds after the last word and 0.12 seconds before the next, like a normal breath.
 - **Exceptions:** the user sees how many seconds disappear, can listen to every pause, and can keep a single one.
@@ -718,6 +767,90 @@ Since 1 October 2026 YouTube gives less distribution to channels that mainly upl
 
 **Storage:** in the work folder of the project, so recordings go away together with the project. One that no clip uses is removed at the next start, once it is a day old. Until then undo can bring it back.
 
+### 8.8 Videos from a prompt
+
+The user types what they want, such as "5 short videos based on Roblox stories, all different". The app writes the stories, reads them out, puts pictures behind them, and makes a normal project of it with one clip per video. Everything in this document about clips then counts for them: editing, captions, title, export, publishing, and results. The app promises no views.
+
+**Understanding the prompt.** The prompt decides everything it mentions. How many, how long, which language, and which tone is read by rules in Dutch and English, so it also works without an AI and is the same every time. The rest of the sentence is the subject. What the prompt does not mention gets a default: **one** video, about 35 seconds, in the language of the prompt. A number in the subject is not a number of videos: "5 tips for sleeping" is one video. "Come up with a story yourself" is not a question that is still open, but a story that the user does give is followed, and a text after "use this story:" is used word for word. A word such as "viral" is about the style, and never comes back in a video. `backend/tests/data/prompts.json` holds the examples that this is measured with. The app shows what it understood, and the user can change all of it: 1 to 10 videos, 15 to 90 seconds, the language, the voice, the style, and the pictures. What the prompt does not say gets the form that is known to hold viewers (`docs/MOMENTS.md`): it opens on the strange thing, has one subject, builds up, and stops at the point.
+
+**The stories.** Written by the AI the user chose for highlights; it gets the prompt and never anything else of the user. One question per video. That question names a kind of story that the app picks, another one each time, and the main character, place, and ending of the videos that are there already. The app checks every answer: whole sentences, long enough for the wanted length, an opening sentence that is short, no lesson or call at the end, suitable for children, and not like the others in its characters, its place, or its words. Otherwise it asks again, at most twice, and says what was wrong. The user can also type or paste the stories.
+
+A model on the computer of the user is often too small to write a whole answer well, and it cannot think of a plot. So the app has plots of its own (`backend/trendknip/prompts/plots_en_v1.txt` and `plots_nl_v1.txt`), written for it: a promise in the first line, a want, an obstacle, a clue that is planted early, a turn, and a last line that answers the first. Every video gets another one, which fits the subject, the tone, and the length, and was not used in the last twenty prompts. The app also picks the names. **Without an AI** the app tells the plot itself, in Dutch or English: names and details are filled in, and lines that the story can do without are left out until it fits the length. That needs a prompt that a plot is an answer to: "a Roblox video, come up with a story", "a funny story", or a subject that is in a plot, such as a lighthouse. For any other subject the app says that it needs an AI, or a story of the user. A small model on the user's computer is not asked when the app can tell the story; the plot is better than what it makes of it. Otherwise a small model retells the plot in the world of the prompt, one field per part, and the schema says how long each part is at least. When the user says what happens, that is the plot. Rules then check that the clue comes back, that the story plays in the world of the prompt, that no thing appears without a use, and the punctuation and the language. These rules can be wrong, so after three attempts the app tells the plot itself, or takes the last story that only these rules refused. A larger model gets one plot as an example of how a good story is built, and makes its own. What is drawn follows from the sentences, and a second short question describes the pictures only when stock videos were chosen.
+
+Tips, facts, and history can be wrong when an AI writes them. The app then says that the user has to check them before posting.
+
+**Ads, invitations, and announcements.** When the prompt asks for one, or names something of the user, such as "my new company called X", the app reads the facts out of it by rules: the name, what it does, for whom, the offer, the place, the time, a website or telephone number, and proof such as "since 1998". What is missing it asks for in one line; without a name, or without what it does, it makes nothing. The app writes the text itself, in Dutch and English, in one of eight shapes: a problem that people recognise, what that costs them, the turn with the name, what they get, the offer, and what to do now with the name once more. The problems are about the viewer, for sixteen trades (`create/ads.py`). Nothing about the company is made up: no prices, numbers, customers, or results. The name is said at least twice. In a drawn ad it stands on a title card at the start and on signs, and in a realistic one as clean text over the picture where it is said first, and at the end with where to go. An ad is about 25 seconds unless the prompt says otherwise. A larger or cloud model writes its own; the same rules then check the name, every fact, the call to act, empty phrases, and claims that the user did not make, and after three times, or when the answer cannot be read, the app's own text is used. Pictures show no logo and no look of a known app.
+
+**The voice.** Made on this computer, or by the user (8.7). No text goes to a company for it. A voice is a replaceable part (`create/voices/`): allowed for commercial use, offered for this by its maker, Dutch or English. No cloning, and no voices of famous people. There are 32 natural voices for English and 16 for Dutch, in three sets that the app downloads: Kitten (98 MB), Supertonic (401 MB), and Pokka (492 MB). The voices of Windows and macOS sound like a machine and come last. Why these three, and what their licences ask, is in `docs/DECISIONS.md`.
+
+*Downloading.* The app gets all three sets by itself from its first start on, 990 MB together: the owner wants the voices to be in the program without a question or a button. They are not in the installer, because every update would then be that much larger. Each has a fixed version, is checked, and stays when the app is updated.
+- **Order:** a set that a video waits for, then the one of a voice that the user chose, then Kitten, Supertonic, and Pokka. One at a time. Speech and face models go first.
+- **Quietly:** one line in the menu with a percentage, and nothing to click away. It goes on where it was after the app closed, so closing the app and an app update do not wait for it. Without internet it tries again by itself, after 15 seconds and then less and less often, up to every 5 minutes. For a video that waits that is every 30 seconds.
+- **Space:** a set is skipped when less than 3 GB would stay free, and the screen says how much to free up. A set that a video needs may use more, up to what the app always leaves free.
+- **A video that is made meanwhile** waits for its voice and shows how far that is. A voice whose set is still coming plays its sample.
+- **In the settings:** the size in use, delete for each set, and a switch "Get all voices automatically", on by default. A set that the user deleted stays away until they ask for it again. With the switch off, the app asks for each set as it comes, with the size next to the button.
+
+*The rules of Supertonic.* Its licence passes rules on to everybody who uses the model. Getting the files needs no click. The app shows the rules next to the button before the first use of such a voice, and that click accepts them. Until then no story is read with it, also not in the background. They can always be read in the settings. A video with such a voice says in its description that a computer made the voice.
+
+*Choosing.* The user does not have to. The app takes the voice that fits the tone of the prompt, by rule: friendly and clear for an ad, low and calm for something scary. When the videos of a prompt are different stories, they get different voices. One line in the plan says which voice it is and can change it. Once the video is there, the card and the editor show all voices of that language: the one in use and the recommended one first and marked, then favourites, women, men, other accents, and those of the system. What the user chooses becomes a favourite; the recommendation stays visible.
+
+*Listening.* A voice whose set is there reads the story of the user. Of another set a short sample is heard that comes with the app.
+
+*Reading ahead.* When a video is finished, the other voices read the same story in the background, sentence by sentence: the recommended set first, then the other sets that are there and whose rules were accepted. It waits while the app does anything else or the computer runs on its battery, ends when the app closes, and goes on later. A voice that the user plays goes first. This sound is kept next to the video, without loss and compressed, 400 MB for all videos together. Above that the oldest videos lose it, except the voice they have. It goes with the video, counts in the used space, and stays away when less than 3 GB of the disk is free.
+
+*Numbers, addresses, and names.* The app writes out what a voice cannot read, such as "030-1234567", "www.loods12.nl", "7 am", and "20%". The captions keep what was written. The times of the words come from the voice where it gives them, and otherwise from the speech recognition.
+
+*What was said is kept* by voice and sentence, so a sentence that did not change is not made again. When a voice fails, the app says so and does not take another one halfway.
+
+*Another voice afterwards.* For one video, or for all of a prompt. Every voice reads exactly the same text. The story is not written, checked, or changed, no AI is asked, and no other picture is looked for or drawn. Only the speech, the captions, and the lengths of the pictures change: a piece of the video is cut shorter, or goes on with the same clip or its last picture. So a voice that is ready takes seconds. The title, style, logo, corrected words, comments, and trim stay too. Undo goes back to the voice before, which was kept. After a changed sentence only that sentence is read again, for the voice in use first.
+
+**Realistic or drawn.** The prompt decides, by the same kind of rules. A game, a cartoon, or an animation is drawn. An ad, an explanation, tips, and facts are about real things, so they are realistic: real people and real things. A made-up story that says nothing about it goes by the settings. The screen shows the style, and one click changes it for this video; that choice wins over everything else. A realistic video never becomes a drawn one in silence. Without a source of real pictures the app stops before it makes anything, and offers in the same place: a free key of Pexels or Pixabay, the user's own footage, or to draw it anyway. When nothing is found for a scene, the app searches in other words, then takes something from the search of a scene close by, and then shows the words on a plain card in the colours of the video.
+
+**The pictures.** Per scene the text says what is to be seen, and a source of pictures delivers it. For drawing, the writer chooses from fixed lists: the place, who is there, what they do, with which things, the time of day, and the view. So the picture shows what is said: the first picture belongs to the first sentence, the place stays the same unless the story moves, and a view without anybody comes at most once and never first. Free words go along for sources that understand them. The sources are replaceable parts too: drawn by the app, the user's own footage, and free stock videos. Drawn by the app always works, without a key and without internet, and is only for videos that may be drawn. Footage of the user is only read, never copied, moved, or changed; when it is gone later, the finished video stays.
+
+*Drawn by the app.* A scene is put together from the words above: a place, at most two things, people, and what they do. The colours follow the mood or the look the user chose, and the people are the same in the whole video. Rules in Dutch and English read the same from the text when no AI filled it in, and check it otherwise: what is said wins, a thing that is gone is not drawn, a lamp that goes out goes out, and the faces follow the words. What the app has no drawing of shows as a surprised face. The important things stay above the captions. Drawing happens in processes of their own with a low priority, on at most four cores, and one core stays free. The library for it is [Skia](https://skia.org).
+
+*Your own footage.* The files stay where they are. Every scene gets another part, without its sound; parts that were in no video yet go first.
+
+*Free stock videos.* Pexels and Pixabay, each with the user's own free key. At most five words about the picture go there. Answers are kept for a day and files for 30 days without use, at most 3 GB. Of what is found, the app takes what the address of the page says the same words about, upright and by daylight when it can, and no clip twice in one creation. Ads have a concrete wish for every scene, for sixteen trades (`create/ad_scenes.py`), so this works without an AI. A mild warm tone brings clips of different makers closer together. The app says once that the people in the clips do not know the company, so a video may not look as if they recommend it. The maker and the link go into the description. The app only fetches from the servers of these websites, follows no redirect, and checks every file like one of the user. The terms are in `docs/DECISIONS.md`.
+
+A story about a brand gets no logos, characters, or music of that brand.
+
+**Putting it together.** 1080 × 1920, 30 pictures per second. A scene lasts as long as its sentence, plus a short breath. The finished video is at most 15% shorter or longer than was asked, measured on the voice; the app speaks a little faster or slower for that, and otherwise has the story written again. Still pictures move slowly. The only text in the picture is the name in a realistic ad and a card without a picture, both changeable per scene; captions stay adjustable in the editor. The text is known, so the captions never contain a word that was heard wrong; only its times are measured. The voice is at −14 LUFS.
+
+**The project.** All videos of one prompt are one project. Its file grows: every finished video is added at the end, also when it is made again. What was already there keeps its place, so the changes the user made to other clips stay right. The clip then points at the new part. Trimming stays within the part of the clip. The project's basis is "made with TrendKnip": nobody has to claim a right, and it says that the app made it.
+
+**Several at once and stopping.** Each video goes through story, voice, pictures, and video, and says which of those it is at. One that fails does not stop the others. Everything can be cancelled, per creation. What is finished stays. After closing the app, the work goes on where it was.
+
+**Changing.** Texts, picture wishes, and chosen pictures can be changed per scene, and a story can be written again. Only what depends on it is made again.
+
+**Honest and safe**
+
+- What is made up is not presented as true: no "true story" in the text, title, or description.
+- Nothing sexual, no violence that is shown, no real private persons, nothing dangerous to copy. The app checks this with rules, and the question to the AI says it. Neither is perfect, so the user reads the story before posting; the screen says that once.
+- YouTube wants a mark at realistic pictures or sound that were made or changed. It names animation, what is clearly unreal, a script by an AI, and a clone of the own voice as cases without a mark [46]. It does not name a computer voice that is nobody's. So the app answers yes for a video with a picture that an AI made, because that can look real, and no for one with only drawn pictures or real footage. The user can change the answer. Its rules for earning money leave out videos that are mass-produced or nearly the same [47]. The app explains both in plain words with a link, and prepares the choice at posting.
+
+### 8.9 Inspiration, looks, and characters
+
+Under the prompt the user can give examples: links, videos, pictures, and texts. The app makes a **look** of them: colours, light, kinds of places, camera, pace, place of the captions, and tone. If an AI that can see finds people in the example, it also proposes figures with clothes in the same colours. The user sees all of it as a card and can change every part, save it under **My looks**, and use it again.
+
+- **It is a look, not a copy.** A look has only words from fixed lists, colours, numbers, and one sentence. No picture, sound, name, logo, or text of the example gets into a video.
+- **Characters** are figures the user puts together: skin, hair or something on the head, face, clothes, backpack, and colours. Saved under **My characters**, one keeps its appearance in every video. The shapes are fixed and generic, so a known character cannot be copied.
+
+**Without an AI**, everything happens on the computer. The app measures up to 24 moments of a video, or the picture itself: the colours that a person would name, with their place (sky, horizon, ground, light, and what stands out), brightness, contrast, detail, the time between cuts, and where captions stand. Black bars, title cards, the empty page around a screenshot, and buttons or watermarks that stand still are left out. A text gives places, weather, light, mood, and tone, by lists of Dutch and English words.
+
+**With an AI that can see**, it gets one small picture with four moments next to each other, and a fixed question whose answer has to come from the same lists. It decides on places, light, weather, mood, tone, camera, and figures; the colours and the pace stay measured. The sentence it writes is kept without quotes and words with a capital. For Ollama the app asks the model first whether it can see. Sending pictures needs its own agreement, apart from the one for text (13.3). If there is no usable answer, the measured look is used.
+
+**Links**
+
+| Link | What the app does |
+|---|---|
+| A video that the user has in the app, with a choice of rights | Measures the file |
+| Another YouTube video | Reads and sends nothing. It keeps the address, shows the official player, and asks for a screenshot or an own recording. The rules of YouTube forbid more, see [the decisions](docs/DECISIONS.md) |
+| Another website | One request for the page and one for the picture that the page offers for previews (Open Graph), only over `https`, without cookies or scripts, through the guarded connections of 7.2 |
+
+**Attachments**: mp4, mov, mkv, webm, m4v, png, jpg, webp, bmp, gif, txt, md, and srt. A file is opened where it is, never as a playlist, up to 50 million pixels and 200 kB of text. What stays is at most four pictures of 320 pixels, made anew, and the words and colours. An example goes with the last creation that uses it, or after a day when none does.
+
 ---
 
 ## 9. Publishing through Postiz
@@ -726,22 +859,21 @@ Checked on 30 December 2026 in the documentation [25] and in the source code of 
 
 ### 9.1 Connection
 
-The user chooses Postiz Cloud or their own server and pastes an API key. The app tests the connection and shows the channels.
+Postiz is open source, and the app works with a server of the user or of somebody they know. The service that Postiz itself offers is left out, because that is a subscription. Without Postiz the user posts by hand (9.4). The user fills in the address and pastes an API key. The app tests the connection and shows the channels.
 
 | | Value |
 |---|---|
-| Base address cloud | `https://api.postiz.com/public/v1` [25] |
-| Base address self-hosted | `https://<server>/api/public/v1` [25]. With a separate address for the backend: `https://<backend>/public/v1` [10]. The Postiz node for n8n asks for the part up to and including `/api` [26]. The app finds the right address itself. |
+| Base address | `https://<server>/api/public/v1` [25]. With a separate address for the backend: `https://<backend>/public/v1` [10]. The Postiz node for n8n asks for the part up to and including `/api` [26]. The app finds the right address itself. |
 | Encryption | `https` is mandatory. Only on the user's own computer and in the home network is `http` allowed, and then never through a proxy: it could read the key. IP addresses in a different notation, such as `127.1`, are refused. An address without a scheme gets `https`. The user has to type `http://` for a server at home. |
 | Logging in | Key in the header `Authorization`, without "Bearer" [25] |
-| Limit | Only on `POST /posts`: 100 per hour in the cloud, 90 per hour self-hosted [25]. The supplied `docker-compose.yaml` sets `API_LIMIT` to 30 [10]. The app therefore follows the headers `X-RateLimit-Remaining`, `X-RateLimit-Reset` and `Retry-After`, and does not calculate with a fixed number. |
+| Limit | Only on `POST /posts`: 90 per hour [25]. The supplied `docker-compose.yaml` sets `API_LIMIT` to 30 [10]. The app therefore follows the headers `X-RateLimit-Remaining`, `X-RateLimit-Reset` and `Retry-After`, and does not calculate with a fixed number. |
 | Uploading | Only mp4, up to 1 GB per video [10] |
 
 **Calls used**
 
 | Call | Purpose |
 |---|---|
-| `GET /is-connected` | Test the connection. Returns `{"connected": true}`. An unknown key returns 401 with an explanation in `msg`, also if there is no subscription. |
+| `GET /is-connected` | Test the connection. Returns `{"connected": true}`. An unknown key returns 401 with an explanation in `msg`. |
 | `GET /integrations` | Fetch channels, with among other things `id`, `name`, `identifier`, `picture`, `disabled` and `refreshNeeded` |
 | `POST /upload` | Upload a clip as `multipart/form-data`, field `file`. Returns `id` and `path`. |
 | `POST /posts` | Create a post with type `draft`, `schedule` or `now`. Returns `[{"postId", "integration"}]`. |
@@ -793,7 +925,6 @@ The app shows other channels as "not supported" `[inference]`. Each has its own 
 - **TikTok with `UPLOAD`:** the video arrives in the inbox of the TikTok app, without text and settings. The user finishes it there within 24 hours [10].
 - **YouTube:** for self-hosted Postiz you need your own Google project with OAuth [27].
 - **Own server:** Instagram fetches the video through the address in `path` [10]. A server that can only be reached at home therefore does not work there `[inference]`.
-- **Easiest route** `[inference]`: Postiz Cloud, because your own developer apps are not needed then. Check price and terms beforehand.
 
 ### 9.4 Flow
 
@@ -808,6 +939,13 @@ The app shows other channels as "not supported" `[inference]`. Each has its own 
 9. After "Post now" the app only says that Postiz accepted the post. For 5 minutes it asks Postiz every 10 seconds whether the post is online.
 10. With several clips the user can choose the order and spread them: one per day, one every two days, or on chosen weekdays, at the same local time. All dates are in view before anything is sent, and each can be changed. Every clip then has its own `scheduled_at`. Optionally the app adds "Part 1 of 3" to the title, or to the first line where there is no title. With more than 30 posts at once the app warns about the hourly limit of 9.1. What Postiz refuses stays in the list, to be sent with **Try again**.
 11. For a clip on YouTube the app explains how to link to the full video with "Related video" in YouTube Studio [43]. The API of Postiz has no field for it `[inference]`.
+
+**Posting without Postiz.** Without Postiz this comes first under **Publish**, and connecting Postiz is optional. With Postiz it is a view of its own, **Post yourself**.
+
+- For every approved clip: show the file, copy the title, and copy the text with the credit and the hashtags. A choice of platform (YouTube, TikTok, Instagram, Facebook, LinkedIn) sets the shape and the limits, as in 9.2. The user can change the texts. The app remembers them per clip and platform, and can go back to its suggestion. If the required credit is gone from the text, the app says so.
+- Copying puts text on the clipboard only after a click. The app never reads the clipboard. If the window lacks the modern way to copy, the app uses the older one, and if that fails too it says so.
+- **I have posted it** stores the platform and the day. The app sends nothing. The clip then appears in the calendar, and a clip on YouTube also with its date in 9.7. The app takes the newest export of that moment as the file that was posted. Saying it again for the same file and platform corrects the day.
+- If a clip looks or sounds different now than in a post that is planned or online, the app says so at the clip and in the calendar.
 
 ### 9.5 Never posting twice
 
@@ -840,7 +978,7 @@ Under **Publish**, **Results**, the user fills in what YouTube Studio shows per 
 
 **Comparison:** per channel, and only between the user's own clips, on seven traits: opening with a question, an opening without a warning of the app, text on screen, the user's own voice, pauses cut out, length, and the score of the app.
 
-**What people saw:** the traits are stored with every export, because a clip can change after publishing. The figures of a post belong to the export that was sent. For a clip uploaded by hand the app takes the latest export before the figures were first filled in. An export of an older version has no traits. If the clip did not change since, the app takes them from the clip. Otherwise only the score is certain, and the rest does not count.
+**What people saw:** the traits are stored with every export, because a clip can change after publishing. The figures of a post belong to the export that was sent. For a clip uploaded by hand the app takes the export of the day the user says they posted it, or else the latest one before the figures were first filled in. An export of an older version has no traits. If the clip did not change since, the app takes them from the clip. Otherwise only the score is certain, and the rest does not count.
 
 A clip does not count for a trait that says nothing about it:
 
@@ -877,6 +1015,7 @@ A clip does not count for a trait that says nothing about it:
 | First start | Language, privacy and terms, YouTube key, your channel (own channel and what it is about), AI method, download model. Every step can be skipped, except the agreement. |
 | Discover | Feed, filters, managing topics, status of the synchronisation |
 | Video detail | Player, data, rights choice, source, "Find highlights" |
+| Create | Videos from a prompt: one field, how the app understood it, inspiration, and the videos while they are made. One video gets the screen to itself (8.8) |
 | Projects | All videos with progress and results |
 | Edit | Ranked list, player, transcript, style |
 | Publish | Clips, texts per channel, calendar |
@@ -1085,6 +1224,12 @@ CREATE TABLE clip_results (              -- typed in by the user, see 9.7
   PRIMARY KEY (clip_id, channel_id)
 );
 
+CREATE TABLE post_texts (                -- only what the user changed for posting without Postiz, see 9.4
+  clip_id TEXT NOT NULL REFERENCES clips(id) ON DELETE CASCADE,
+  platform TEXT NOT NULL, title TEXT NOT NULL, content TEXT NOT NULL,
+  PRIMARY KEY (clip_id, platform)
+);
+
 CREATE TABLE publications (              -- no references: stays when clip and export are gone
   id TEXT PRIMARY KEY,                -- also the marker by which the app recognises the post in Postiz
   batch_id TEXT NOT NULL,             -- publications from one request share the upload
@@ -1132,6 +1277,48 @@ A recording is a sound file with a JSON file of its words, in the folder `voice`
 
 The user's themes and caption styles are JSON files in the data folder, so that they are easy to share.
 
+```sql
+-- Videos from a prompt, see 8.8
+CREATE TABLE creations (
+  id TEXT PRIMARY KEY,
+  prompt TEXT NOT NULL,
+  plan_json TEXT NOT NULL,            -- what the app understood, with the changes of the user
+  options_json TEXT NOT NULL,         -- voice, pictures, background sound
+  status TEXT NOT NULL CHECK (status IN ('working','asks','done','cancelled')),
+  cost_json TEXT,                     -- not used any more, like the status 'asks'
+  allowed_json TEXT NOT NULL DEFAULT '{}',  -- not used any more
+  job_id TEXT REFERENCES jobs(id) ON DELETE SET NULL,   -- the project, from the first finished video on
+  created_at TEXT NOT NULL
+);
+CREATE TABLE creation_videos (
+  id TEXT PRIMARY KEY,
+  creation_id TEXT NOT NULL REFERENCES creations(id) ON DELETE CASCADE,
+  position INTEGER NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('waiting','working','needs_voice','done','failed','cancelled')),
+  step TEXT NOT NULL DEFAULT '',      -- '', 'download', 'story', 'voice', 'pictures' or 'video'
+  step_done INTEGER NOT NULL DEFAULT 0, step_of INTEGER NOT NULL DEFAULT 0,
+  error_code TEXT,
+  outdated INTEGER NOT NULL DEFAULT 0,  -- changed since it was made
+  story_json TEXT,                    -- texts, scenes with their pictures and times
+  wish TEXT NOT NULL DEFAULT '',      -- what the next story has to do differently
+  clip_id TEXT REFERENCES clips(id) ON DELETE SET NULL
+);
+
+CREATE TABLE looks (id TEXT PRIMARY KEY, look_json TEXT NOT NULL, created_at TEXT NOT NULL);
+CREATE TABLE characters (id TEXT PRIMARY KEY, character_json TEXT NOT NULL, created_at TEXT NOT NULL);
+CREATE TABLE inspirations (
+  id TEXT PRIMARY KEY,
+  kind TEXT NOT NULL,             -- link | video | picture | text
+  name TEXT NOT NULL, url TEXT,
+  status TEXT NOT NULL,           -- reading | ready | failed
+  error_code TEXT, limited INTEGER NOT NULL, seen_by_ai INTEGER NOT NULL,
+  finding_json TEXT,              -- only words, colours, and numbers
+  created_at TEXT NOT NULL
+);
+```
+
+`source_rights.basis` also takes `made`. Sound and pictures of a creation are files in the folder `creations` of the data folder, and the small pictures of examples in `inspiration`.
+
 ### 12.2 Internal API
 
 All routes are under `/api` and require the session token.
@@ -1158,9 +1345,11 @@ All routes are under `/api` and require the session token.
 
 ### 12.3 Keys
 
-`youtube_api_key`, `anthropic`, `openai`, `gemini` and `postiz_api_key` are in Keychain (macOS) or Credential Manager (Windows). The interface only shows whether a key has been set. If storing or removing it there fails, the app reports that. It never silently stores the key as readable text.
+`youtube_api_key`, `postiz_api_key`, `pexels_api_key`, and `pixabay_api_key` are in Keychain (macOS) or Credential Manager (Windows). The interface only shows whether a key has been set. If storing or removing it there fails, the app reports that. It never silently stores the key as readable text.
 
 A key belongs to the server it was entered for: scheme, host and port. The app never sends it to another server. When the address changes, the app says which server the stored key belongs to and asks for a new one. A new key replaces the stored one. A key from an older version belongs to the address in the settings, or else to the service itself.
+
+Keys of services that the app used before (`anthropic`, `openai`, `gemini`, `elevenlabs_api_key`, and a key for the service of Postiz itself) are never used or deleted in silence. The settings list them while they are there, with a button to remove them. The uninstaller for Windows removes those too.
 
 ---
 
@@ -1190,7 +1379,8 @@ A website in the user's browser can try to reach the local server. Therefore:
 
 - No telemetry, also not from bundled libraries. ONNX Runtime reports its use to Microsoft unless `ORT_DISABLE_TELEMETRY` is set. The app sets it before every start. A test checks that transcribing and framing make no connection at all.
 - "Create error report" saves a file that the user can view and send themselves.
-- Before the first use of an AI service the app states that transcript text goes there, and names the server. Consent counts for that server only: another address asks again, also in the user's own network. Only a server on the computer itself needs no notice. Above every button that starts an analysis it says which method is used, whether text leaves the computer, and whether that costs money. The app does not estimate the amount.
+- Before the first use of an AI on another computer the app states that transcript text goes there, and names the server. Consent counts for that server only: another address asks again, also in the user's own network. Only a server on the computer itself needs no notice. Above every button that starts an analysis it says which method is used, and whether text leaves the computer.
+- Pictures of an example (8.9) go to an AI on another computer only after a consent of their own, which names the server and says that pictures go there.
 - "Delete all YouTube data" also removes channel names from projects. Deleted data also leaves the write-ahead log and the backups. A backup that cannot be cleaned is deleted.
 - "Delete all YouTube data" deletes the feed, the cache, saved and hidden videos and followed channels. The user's own topics and projects stay. After that, the feed only fills again at the next synchronisation.
 - Recordings of the user's own voice stay on the computer, see 8.7. They only leave it as part of an exported clip.
@@ -1261,6 +1451,10 @@ The working agreements for the session are in [CLAUDE.md](CLAUDE.md). A cloud se
 |---|---|---|---|
 | **B1** | A trending video gets into the app through import with yt-dlp, after a rights choice per video. Choosing your own file always remains possible. | 30 December 2026 | The easiest to use. Known and accepted: this conflicts with the terms from 3.1, also with Creative Commons, and can cost API access `[inference]`. Reconsider this before a public release. |
 | **B2** | The repo is public. Until then it was private. | 31 December 2026 | Building installers is free, and apps can fetch updates from the releases of this repo. It cannot really be undone: others may have a copy. |
+| **B8** | 48 natural voices that run on the computer, offered when the video is finished. All of them read the same story, and the app sets the one that fits. The app gets them by itself at the first start, without a question. | 1 January 2027 | The owner heard them, wants all of them, and wants them in the program by default. Cost: 990 MB of traffic and disk for every user, who can switch it off. |
+| **B7** | Google is out as well, for text and for voices. | 1 January 2027 | The owner does not like the voices. It also settles the question whether the terms of Google allow its free tier in an app for users in Europe, see `docs/DECISIONS.md`. Given up: an AI for who has no Ollama. YouTube's own free key for Discover is another service, and stays. |
+| **B6** | Only what is free. Services that cost money are not in the app, and no screen speaks of prices or plans. | 1 January 2027 | The owner wants to pay nothing. Given up: Claude, OpenAI, and services like it, voices of ElevenLabs, voices from a description, and pictures and video made by an AI. |
+| **B4** | Postiz only on an own server. | 1 January 2027 | Follows from B6: the service of Postiz is a subscription. The user needs their own apps at TikTok and Google then. Posting by hand always works. |
 | **B5** | The name is TrendKnip. | 30 December 2026 | Searching by name gave no GitHub repos. Domains and trademarks have not been checked. |
 
 ### 15.2 Open
@@ -1268,7 +1462,6 @@ The working agreements for the session are in [CLAUDE.md](CLAUDE.md). A cloud se
 | No. | Decision | Options | Advice `[inference]` | Needed before |
 |---|---|---|---|---|
 | **B3** | Signing | None, only Apple, or both | None for your own use. Apple as soon as others install the app. | Phase 7 |
-| **B4** | Postiz Cloud or self-hosting? | Cloud, own server | Cloud to start with, because of the TikTok review | Phase 5 |
 
 ---
 
@@ -1341,3 +1534,5 @@ Consulted on 30 December 2026, unless stated otherwise. A few pages came from an
 43. YouTube Help: [add a related video to a Short](https://support.google.com/youtube/answer/14075157?hl=en), consulted on 31 December 2026
 44. YouTube: [prioritizing original content on Shorts](https://support.google.com/youtube/blog/470890423/prioritizing-original-content-on-shorts), 1 October 2026
 45. WebKit: [which pages count as secure](https://github.com/WebKit/WebKit/blob/main/Source/WebCore/page/SecurityOrigin.cpp), Tauri: [`on_permission_request`](https://docs.rs/tauri/2.13.1/tauri/webview/struct.WebviewWindowBuilder.html#method.on_permission_request), consulted on 31 December 2026
+46. YouTube Help: [disclosing altered or synthetic content](https://support.google.com/youtube/answer/14328491?hl=en), consulted on 31 December 2026
+47. YouTube Help: [channel monetization policies, inauthentic content](https://support.google.com/youtube/answer/1311392?hl=en), consulted on 31 December 2026

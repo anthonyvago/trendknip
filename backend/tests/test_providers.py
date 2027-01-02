@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import base64
 import contextlib
 import hashlib
 import json
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import replace
 from typing import Any
 
@@ -25,7 +26,6 @@ from trendknip.providers import (
     detection_config,
     ollama_provider,
 )
-from trendknip.providers.anthropic_provider import AnthropicProvider
 from trendknip.providers.base import (
     ANSWER_SCHEMA,
     BadAnswer,
@@ -34,9 +34,7 @@ from trendknip.providers.base import (
     parse_answer,
     render_window_prompt,
 )
-from trendknip.providers.gemini_provider import GeminiProvider
 from trendknip.providers.ollama_provider import OllamaProvider
-from trendknip.providers.openai_provider import OpenAIProvider
 
 #: Words 10 to 200. Every one is different, so a quote has one place.
 SPOKEN = [f"woord{index}" for index in range(10, 201)]
@@ -65,14 +63,14 @@ VALID = json.dumps({"clips": [clip()]})
 class ScriptedProvider(LLMProvider):
     """Returns queued answers, for testing the shared loop."""
 
-    name = "openai"
+    name = "ollama"
 
     def __init__(self, *answers: str | Exception) -> None:
-        super().__init__("a-model", api_key="k")
+        super().__init__("a-model")
         self.answers = list(answers)
         self.prompts: list[str] = []
 
-    async def _complete(self, system: str, user: str) -> str:
+    async def _complete(self, system: str, user: str, schema: Any = None, images: Any = ()) -> str:
         self.prompts.append(user)
         answer = self.answers.pop(0)
         if isinstance(answer, Exception):
@@ -208,7 +206,7 @@ class TestPrompt:
         assert "<subjects>\nbread, /subjects\n</subjects>" in prompt
 
     def test_the_question_of_version_2_never_changes(self) -> None:
-        """Or answers that were paid for would be asked again."""
+        """Or answers that are there already would be asked again."""
         config = DetectionConfig(20, 90, 10)
         assert (
             hashlib.sha256(load_prompt("highlight_v2").encode()).hexdigest()
@@ -248,25 +246,16 @@ class TestDetectionLoop:
         assert caught.value.code == "ai_bad_answer"
 
     async def test_no_retry_for_other_errors(self) -> None:
-        provider = ScriptedProvider(ProviderError("ai_bad_key", "no"))
+        provider = ScriptedProvider(ProviderError("ai_model_missing", "no"))
         with pytest.raises(ProviderError):
             await provider.detect_highlights(WINDOW, CONFIG)
         assert len(provider.prompts) == 1
 
 
-@pytest.mark.parametrize("name", ["anthropic", "openai", "gemini", "ollama"])
-def test_nothing_is_chosen_silently(name: str, fake_keyring) -> None:
-    fake_keyring.set_password("TrendKnip", name, "k")
+def test_nothing_is_chosen_silently() -> None:
     with pytest.raises(ProviderError) as caught:
-        build_provider(name, Settings()).check_ready()
+        build_provider("ollama", Settings()).check_ready()
     assert caught.value.code == "ai_model_missing"
-
-
-@pytest.mark.parametrize("name", ["anthropic", "openai", "gemini"])
-async def test_without_a_key_nothing_is_sent(name: str, no_keyring) -> None:
-    with pytest.raises(ProviderError) as caught:
-        await build_provider(name, Settings()).list_models()
-    assert caught.value.code == "ai_no_key"
 
 
 # --------------------------------------------------------------------------
@@ -274,46 +263,11 @@ async def test_without_a_key_nothing_is_sent(name: str, no_keyring) -> None:
 # --------------------------------------------------------------------------
 
 
-def anthropic_answer(text: str = VALID, stop: str = "end_turn") -> dict[str, Any]:
-    return {
-        "id": "msg_1",
-        "type": "message",
-        "role": "assistant",
-        "model": "m",
-        "content": [
-            {"type": "thinking", "thinking": "", "signature": "s"},
-            {"type": "text", "text": text},
-        ],
-        "stop_reason": stop,
-        "stop_sequence": None,
-        "usage": {"input_tokens": 1, "output_tokens": 1},
-    }
-
-
-def openai_answer(text: str = VALID, stop: str = "stop") -> dict[str, Any]:
-    message = {"role": "assistant", "content": text, "refusal": None}
-    return {
-        "id": "c",
-        "object": "chat.completion",
-        "created": 1,
-        "model": "m",
-        "choices": [{"index": 0, "message": message, "finish_reason": stop}],
-    }
-
-
-def gemini_answer(text: str = VALID, stop: str = "STOP") -> dict[str, Any]:
-    content = {"role": "model", "parts": [{"text": text}]}
-    return {"candidates": [{"content": content, "finishReason": stop}]}
-
-
 def ollama_answer(text: str = VALID, stop: str = "stop") -> dict[str, Any]:
-    return {"message": {"role": "assistant", "content": text}, "done_reason": stop}
+    return {"message": {"role": "assistant", "content": text}, "done": True, "done_reason": stop}
 
 
 SERVICES: dict[type[LLMProvider], Callable[..., dict[str, Any]]] = {
-    AnthropicProvider: anthropic_answer,
-    OpenAIProvider: openai_answer,
-    GeminiProvider: gemini_answer,
     OllamaProvider: ollama_answer,
 }
 
@@ -321,14 +275,7 @@ EVERY_SERVICE = pytest.mark.parametrize("service", SERVICES)
 
 
 def connect(service: type[LLMProvider], fake: FakeService) -> LLMProvider:
-    return service("some-model", api_key="k", base_url=fake.url)
-
-
-@pytest.fixture(autouse=True)
-def quick_retries(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The SDKs wait between attempts, which only costs time here."""
-    monkeypatch.setattr("anthropic._base_client.MAX_RETRY_DELAY", 0.01)
-    monkeypatch.setattr("openai._base_client.MAX_RETRY_DELAY", 0.01)
+    return service("some-model", base_url=fake.url)
 
 
 async def error_code(service: type[LLMProvider], reply: Reply) -> str:
@@ -351,38 +298,43 @@ async def test_answer(service: type[LLMProvider]) -> None:
 
 
 @EVERY_SERVICE
+async def test_a_picture_goes_along(service: type[LLMProvider]) -> None:
+    schema = {"type": "object", "properties": {"place": {"type": "string"}}}
+    with serve(lambda _: Reply(body=SERVICES[service]('{"place": "sea"}'))) as fake:
+        answer = await connect(service, fake).ask(
+            "Look.", "Where is it?", schema, lambda found: found["place"], images=[b"jpeg!"]
+        )
+    assert answer == "sea"
+    (request,) = fake.requests
+    sent = json.dumps(request.body)
+    assert base64.b64encode(b"jpeg!").decode() in sent
+    assert "Where is it?" in sent
+
+
 @pytest.mark.parametrize(
-    ("status", "code"),
-    [
-        (401, "ai_bad_key"),
-        (403, "ai_bad_key"),
-        (404, "ai_model_missing"),
-        (429, "ai_rate_limited"),
-        (503, "ai_unreachable"),
-    ],
+    ("skills", "sees"), [(["completion", "vision"], True), (["completion"], False)]
 )
-async def test_errors(service: type[LLMProvider], status: int, code: str) -> None:
-    if service is OllamaProvider and status != 404:
-        pytest.skip("Ollama has no keys or limits, and its other errors have their own test.")
-    body = {"error": {"type": "e", "code": "e", "message": "m"}}
-    assert await error_code(service, Reply(status, body)) == code
+async def test_whether_a_model_of_ollama_can_see(skills: list[str], sees: bool) -> None:
+    with serve(lambda _: Reply(body={"capabilities": skills})) as fake:
+        assert await connect(OllamaProvider, fake).can_see() is sees
+
+
+@EVERY_SERVICE
+async def test_the_model_is_gone(service: type[LLMProvider]) -> None:
+    assert await error_code(service, Reply(404, {"error": "m"})) == "ai_model_missing"
 
 
 @EVERY_SERVICE
 async def test_nobody_answers(service: type[LLMProvider]) -> None:
-    provider = service("some-model", api_key="k", base_url="http://127.0.0.1:9")
+    provider = service("some-model", base_url="http://127.0.0.1:9")
     with pytest.raises(ProviderError) as caught:
         await provider.detect_highlights(WINDOW, CONFIG)
-    assert caught.value.code == "ai_unreachable"
+    assert caught.value.code == service.unreachable_code
 
 
 @pytest.mark.parametrize(
     ("service", "stop"),
     [
-        (AnthropicProvider, "max_tokens"),
-        (AnthropicProvider, "schema_enforcement_failed"),
-        (OpenAIProvider, "length"),
-        (GeminiProvider, "MAX_TOKENS"),
         (OllamaProvider, "length"),
     ],
 )
@@ -391,56 +343,14 @@ async def test_incomplete_answers_are_not_used(service: type[LLMProvider], stop:
     assert await error_code(service, Reply(body=SERVICES[service](stop=stop))) == "ai_bad_answer"
 
 
-@pytest.mark.parametrize(
-    ("service", "stop"),
-    [
-        (AnthropicProvider, "refusal"),
-        (OpenAIProvider, "content_filter"),
-        (GeminiProvider, "PROHIBITED_CONTENT"),
-    ],
-)
-async def test_refusals(service: type[LLMProvider], stop: str) -> None:
-    assert await error_code(service, Reply(body=SERVICES[service](stop=stop))) == "ai_refused"
-
-
-async def test_gemini_blocks_the_prompt() -> None:
-    reply = Reply(body={"promptFeedback": {"blockReason": "SAFETY"}})
-    assert await error_code(GeminiProvider, reply) == "ai_refused"
-
-
-async def test_gemini_answers_400_for_a_wrong_key() -> None:
-    details = [{"@type": "ErrorInfo", "reason": "API_KEY_INVALID"}]
-    body = {"error": {"code": 400, "status": "INVALID_ARGUMENT", "details": details}}
-    assert await error_code(GeminiProvider, Reply(400, body)) == "ai_bad_key"
-
-
-async def test_anthropic_without_credit() -> None:
-    body = {"type": "error", "error": {"type": "billing_error", "message": "m"}}
-    assert await error_code(AnthropicProvider, Reply(402, body)) == "ai_rate_limited"
-
-
-async def test_compatible_servers_without_schema_support() -> None:
-    def answer(request: Request) -> Reply:
-        if "response_format" in request.body:
-            return Reply(400, {"error": {"message": "unknown parameter"}})
-        return Reply(body=openai_answer())
-
-    with serve(answer) as fake:
-        clips = await connect(OpenAIProvider, fake).detect_highlights(WINDOW, CONFIG)
-    assert len(clips) == 1
-    assert [r.body.get("response_format", {}).get("type") for r in fake.requests] == [
-        "json_schema",
-        "json_object",
-        None,
-    ]
-
-
 async def test_ollama_gets_a_context_that_fits() -> None:
     """Ollama cuts off a prompt that is too long, without an error."""
     window = TranscriptWindow(text="[1234]woord " * 1000, first_word=10, last_word=200)
     with serve(lambda _: Reply(body=ollama_answer())) as fake:
         await connect(OllamaProvider, fake).detect_highlights(window, CONFIG)
     assert fake.requests[0].body["options"]["num_ctx"] > 8 * 1000
+    # Thinking first would use up the room for the answer.
+    assert fake.requests[0].body["think"] is False
 
 
 # --------------------------------------------------------------------------
@@ -448,46 +358,7 @@ async def test_ollama_gets_a_context_that_fits() -> None:
 # --------------------------------------------------------------------------
 
 
-def anthropic_model(model_id: str, *, structured: bool = True, **changes: Any) -> dict[str, Any]:
-    return {
-        "type": "model",
-        "id": model_id,
-        "display_name": model_id.upper(),
-        "created_at": "2026-01-01T00:00:00Z",
-        "lifecycle": "active",
-        "capabilities": {"structured_outputs": {"supported": structured}},
-    } | changes
-
-
 MODEL_LISTS = {
-    AnthropicProvider: {
-        "data": [
-            anthropic_model("good"),
-            anthropic_model("gone", lifecycle="retired"),
-            anthropic_model("old", structured=False),
-        ],
-        "has_more": False,
-        "first_id": "good",
-        "last_id": "old",
-    },
-    OpenAIProvider: {
-        "object": "list",
-        "data": [
-            {"id": "older", "object": "model", "created": 1, "owned_by": "o"},
-            {"id": "text-embedding-9", "object": "model", "created": 5, "owned_by": "o"},
-            {"id": "newer", "object": "model", "created": 2, "owned_by": "o"},
-        ],
-    },
-    GeminiProvider: {
-        "models": [
-            {
-                "name": "models/good",
-                "displayName": "Good",
-                "supportedGenerationMethods": ["generateContent"],
-            },
-            {"name": "models/embed", "supportedGenerationMethods": ["embedContent"]},
-        ]
-    },
     OllamaProvider: {"models": [{"name": "b:7b"}, {"name": "a:7b"}]},
 }
 
@@ -495,9 +366,6 @@ MODEL_LISTS = {
 @pytest.mark.parametrize(
     ("service", "expected"),
     [
-        (AnthropicProvider, [("good", "GOOD")]),
-        (OpenAIProvider, [("newer", "newer"), ("older", "older")]),
-        (GeminiProvider, [("good", "Good")]),
         (OllamaProvider, [("a:7b", "a:7b"), ("b:7b", "b:7b")]),
     ],
 )
@@ -534,7 +402,7 @@ async def test_ollama_has_settings_that_do_not_fit_together() -> None:
 
 
 async def test_ollama_answers_too_slowly(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(ollama_provider, "_REQUEST_TIMEOUT", httpx.Timeout(0.2))
+    monkeypatch.setattr(ollama_provider, "_FIRST_WORD_S", 0.2)
 
     def slow(_: Request) -> Reply:
         time.sleep(1)
@@ -543,6 +411,93 @@ async def test_ollama_answers_too_slowly(monkeypatch: pytest.MonkeyPatch) -> Non
     with serve(slow) as fake, pytest.raises(ProviderError) as caught:
         await connect(OllamaProvider, fake).detect_highlights(WINDOW, CONFIG)
     assert caught.value.code == "ai_model_slow"
+
+
+def spoken_answer(pause_s: float = 0.0) -> Iterator[bytes]:
+    """The way Ollama sends an answer: a few letters at a time."""
+    for start in range(0, len(VALID), 20):
+        time.sleep(pause_s)
+        part = {"message": {"role": "assistant", "content": VALID[start : start + 20]}}
+        yield json.dumps({**part, "done": False}).encode() + b"\n"
+    yield json.dumps({"message": {"content": ""}, "done": True, "done_reason": "stop"}).encode()
+
+
+async def test_an_answer_of_ollama_may_take_long_while_it_writes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(ollama_provider, "_FIRST_WORD_S", 0.5)
+    monkeypatch.setattr(ollama_provider, "_NEXT_WORD_S", 0.5)
+    started = time.monotonic()
+    with serve(lambda _: Reply(body=spoken_answer(0.06))) as fake:
+        clips = await connect(OllamaProvider, fake).detect_highlights(WINDOW, CONFIG)
+    assert clips[0].titles[0] == "Title"
+    assert time.monotonic() - started > 0.5
+    assert fake.requests[0].body["stream"] is True
+
+
+async def test_ollama_falls_silent_halfway(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(ollama_provider, "_NEXT_WORD_S", 0.2)
+
+    def halting() -> Iterator[bytes]:
+        yield next(spoken_answer())
+        time.sleep(1)
+
+    with serve(lambda _: Reply(body=halting())) as fake, pytest.raises(ProviderError) as caught:
+        await connect(OllamaProvider, fake).detect_highlights(WINDOW, CONFIG)
+    assert caught.value.code == "ai_model_slow"
+
+
+async def test_a_computer_that_is_turned_off_is_noticed_long_before_the_limit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(ollama_provider, "_ALIVE_EVERY_S", 0.05)
+    monkeypatch.setattr(ollama_provider, "_LIST_TIMEOUT", httpx.Timeout(0.1))
+
+    def dead(request: Request) -> Reply:
+        time.sleep(4)  # a busy computer needs more than a second to notice
+        return Reply(500)
+
+    with serve(dead) as fake, pytest.raises(ProviderError) as caught:
+        started = time.monotonic()
+        await connect(OllamaProvider, fake).detect_highlights(WINDOW, CONFIG)
+    assert caught.value.code == "ai_ollama_unreachable"
+    assert time.monotonic() - started < 3.5
+
+
+async def test_ollama_reports_a_problem_during_the_answer() -> None:
+    body = iter([b'{"error": "llama runner process has terminated"}\n'])
+    assert await error_code(OllamaProvider, Reply(body=body)) == "ai_model_unusable"
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        Reply(404, {}),
+        Reply(401, {}),
+        Reply(body=b"<html>"),
+        Reply(body={"models": None}),
+        Reply(body=[]),
+    ],
+)
+async def test_another_program_at_the_address_of_ollama(reply: Reply) -> None:
+    with serve(lambda _: reply) as fake, pytest.raises(ProviderError) as caught:
+        await connect(OllamaProvider, fake).list_models()
+    assert caught.value.code == "ai_not_ollama"
+
+
+async def test_https_for_an_ollama_that_only_speaks_http() -> None:
+    with serve(lambda _: Reply(body=MODEL_LISTS[OllamaProvider])) as fake:
+        secure = OllamaProvider("m", base_url=fake.url.replace("http://", "https://"))
+        with pytest.raises(ProviderError) as caught:
+            await secure.list_models()
+    assert caught.value.code == "ai_ollama_http"
+
+
+def test_http_is_only_offered_in_the_own_network() -> None:
+    assert ollama_provider.without_https("https://homeserver") == "http://homeserver:11434"
+    assert ollama_provider.without_https("https://192.168.1.2:1/x") == "http://192.168.1.2:1/x"
+    assert ollama_provider.without_https("https://ollama.example.com") is None
+    assert ollama_provider.without_https("http://homeserver") is None
 
 
 # --------------------------------------------------------------------------
@@ -576,7 +531,7 @@ async def test_odd_answers_are_normal_errors(service: type[LLMProvider], answer:
         provider = connect(service, fake)
         with pytest.raises(ProviderError) as caught:
             await provider.detect_highlights(WINDOW, CONFIG)
-        assert caught.value.code in ("ai_bad_answer", "ai_refused")
+        assert caught.value.code in ("ai_bad_answer", "ai_model_unusable")
         # A list may also come out empty. Anything but another kind of exception is fine.
         with contextlib.suppress(ProviderError):
             await provider.list_models()
@@ -593,49 +548,17 @@ def test_endless_values(raw: str) -> None:
     "address", ["http://localhost:99999", "http://[::1", "localhost:11434", "ftp://x", "http://"]
 )
 async def test_impossible_addresses(service: type[LLMProvider], address: str) -> None:
-    provider = service("m", api_key="k", base_url=address)
+    provider = service("m", base_url=address)
     with pytest.raises(ProviderError) as caught:
         await provider.list_models()
-    assert caught.value.code == "ai_unreachable"
-
-
-@pytest.mark.parametrize("service", [AnthropicProvider, OpenAIProvider, GeminiProvider])
-async def test_a_key_that_cannot_be_sent(service: type[LLMProvider]) -> None:
-    with pytest.raises(ProviderError) as caught:
-        await service("m", api_key="sk-“quoted”").list_models()
-    assert caught.value.code == "ai_bad_key"
-
-
-@pytest.mark.parametrize("service", [AnthropicProvider, OpenAIProvider, GeminiProvider])
-async def test_environment_variables_do_not_redirect_requests(
-    service: type[LLMProvider], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    with (
-        serve(lambda _: Reply(body=SERVICES[service]())) as official,
-        serve(lambda _: Reply(500)) as elsewhere,
-    ):
-        monkeypatch.setitem(DEFAULT_ADDRESSES, service.name, official.url)
-        for name in (
-            "ANTHROPIC_BASE_URL",
-            "OPENAI_BASE_URL",
-            "GOOGLE_GEMINI_BASE_URL",
-            "GOOGLE_VERTEX_BASE_URL",
-        ):
-            monkeypatch.setenv(name, elsewhere.url)
-        monkeypatch.setenv("GOOGLE_GENAI_USE_VERTEXAI", "true")
-        monkeypatch.setenv("GOOGLE_GENAI_USE_ENTERPRISE", "true")
-        provider = service("some-model", api_key="k")
-        assert len(await provider.detect_highlights(WINDOW, CONFIG)) == 1
-    assert elsewhere.requests == []
+    assert caught.value.code == service.unreachable_code
 
 
 def test_the_official_addresses() -> None:
     """The tests replace these, so nothing else would notice a mistake."""
     assert DEFAULT_ADDRESSES == {
-        "anthropic": "https://api.anthropic.com",
-        "openai": "https://api.openai.com/v1",
-        "gemini": "https://generativelanguage.googleapis.com",
         "ollama": "http://localhost:11434",
         "youtube_api_key": "https://youtube.googleapis.com/youtube/v3",
-        "postiz_api_key": "https://api.postiz.com/public/v1",
+        "pexels_api_key": "https://api.pexels.com",
+        "pixabay_api_key": "https://pixabay.com",
     }

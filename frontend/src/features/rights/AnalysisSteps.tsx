@@ -24,7 +24,8 @@ export function AnalysisSteps({
   /** See RightsForm. */
   suggestedCredit?: string
 } & ({ source: Source; video?: undefined } | { video: NewVideo; source?: Source })) {
-  const flow = useStartAnalysis(onStarted, undefined, true)
+  const [withoutAi, setWithoutAi] = useState(false)
+  const flow = useStartAnalysis(onStarted, undefined, true, undefined, withoutAi)
   const { pending, setPending, start, choose, resume } = flow
   const [returned, setReturned] = useState(false)
 
@@ -45,7 +46,7 @@ export function AnalysisSteps({
     <div className="grid grid-cols-1 gap-4">
       <RightsForm {...subject} takeFocus={returned} onConfirmed={start}>
         {children}
-        <MethodNote />
+        <MethodNote withoutAi={withoutAi} onWithoutAi={setWithoutAi} />
       </RightsForm>
       {pending?.step !== 'confirm' && (
         <StartError

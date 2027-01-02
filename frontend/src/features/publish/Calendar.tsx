@@ -19,7 +19,7 @@ import {
   timeZoneName,
   weekDays,
 } from './dates'
-import { isOnItsWay, momentOf, PublicationCard, statusKey } from './PublicationCard'
+import { isByHand, isOnItsWay, momentOf, PublicationCard, statusKey } from './PublicationCard'
 import { PublishError } from './parts'
 
 type View = 'month' | 'week'
@@ -41,7 +41,12 @@ function Chip({ publication, view }: { publication: Publication; view: View }) {
   const { t, language } = useI18n()
   // A draft has no moment. It is listed on the day it was made.
   const isDraft = publication.status === 'draft'
-  const label = isDraft ? t('publish.status.draft') : formatTime(momentOf(publication), language)
+  const label = isDraft
+    ? t('publish.status.draft')
+    : // The user only said the day.
+      isByHand(publication)
+      ? publication.channel_name
+      : formatTime(momentOf(publication), language)
   return (
     <span className={`block border-l-2 pl-1.5 text-[0.6875rem] leading-snug min-[1100px]:text-xs ${chipStyle(publication)}`}>
       <span className="block truncate">
@@ -202,10 +207,13 @@ function Grid({
 export function Calendar({
   day,
   onDay,
+  connected,
   arrival,
 }: {
   day: Date
   onDay: (day: Date) => void
+  /** Without Postiz there is no status to ask for. */
+  connected: boolean
   arrival: string | null
 }) {
   const { t, language } = useI18n()
@@ -217,7 +225,9 @@ export function Calendar({
   const { mutate: refresh, isPending: refreshing, error: refreshError } = useRefreshStatus()
 
   // The last known status shows at once, the current one follows from Postiz.
-  useEffect(() => refresh({ from, to }), [refresh, from, to])
+  useEffect(() => {
+    if (connected) refresh({ from, to })
+  }, [connected, refresh, from, to])
 
   useWatchUntilOnline(calendar.data?.some(isOnItsWay) ?? false)
 
@@ -262,9 +272,11 @@ export function Calendar({
             ›
           </Button>
         </div>
-        <Button busy={refreshing} onClick={() => refresh({ from, to })}>
-          {t(refreshing ? 'publish.calendar.refreshing' : 'publish.calendar.refresh')}
-        </Button>
+        {connected && (
+          <Button busy={refreshing} onClick={() => refresh({ from, to })}>
+            {t(refreshing ? 'publish.calendar.refreshing' : 'publish.calendar.refresh')}
+          </Button>
+        )}
       </div>
       <PublishError error={calendar.error} />
       {refreshError && !calendar.error && (
