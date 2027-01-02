@@ -155,5 +155,5 @@ The example pictures of the video styles "90s" and "Modern", in
 `frontend/src/features/create/pictures/`, are photos from the
 [WordPress Photo Directory](https://wordpress.org/photos/). They are dedicated to the public
 domain under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), so naming them is a
-courtesy. They were cropped, and those of the 90s got the look of a video tape. The page of each
+courtesy. They were cropped, and those of the 90s got the look of analogue film. The page of each
 photo is in `scripts/style_pictures/photos.json`. The other pictures were made for TrendKnip.

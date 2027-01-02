@@ -547,10 +547,10 @@ The screen starts with the styles, each with three example pictures. Only after 
 |---|---|
 | 2D animation | A drawn cartoon with clean outlines and flat, bright colours |
 | Block world | A game world of blocks, with square figures like plastic toys. Asked for as "Roblox style". The app does not use that name, because it is a trademark of somebody else |
-| 90s | Lifelike footage, as a home video on tape: faded colours, grain, and clothes and rooms of that time |
+| 90s | Lifelike footage, as a fashion magazine of that time on analogue film: much grain, a romantic mood, soft golden light, and warm, faded colours |
 | Modern | Lifelike footage of today: sharp, with natural light and true colours |
 
-- The examples show the same three subjects in every style: a person, a street, and an animal. Those of 2D animation and block world are drawn for TrendKnip. Those of 90s and modern are photos under CC0 without faces, from the WordPress Photo Directory [49]. The app adds the look of a tape to the ones of the 90s. They come with the app, so they are there before ComfyUI is connected. `scripts/style_pictures/` makes them again. The screen says that they are drawings and photos, and that the result of the model can differ.
+- The examples show the same kind of subjects in every style: a person, a street, and an animal. The 90s have a rose instead of the animal. Those of 2D animation and block world are drawn for TrendKnip. Those of 90s and modern are photos under CC0 without faces, from the WordPress Photo Directory [49]. Those of the 90s got the grain, glow, and colours of analogue film. They come with the app, so they are there before ComfyUI is connected. `scripts/style_pictures/` makes them again. The screen says that they are drawings and photos, and that the result of the model can differ.
 - **Own examples:** for every style the user can have the three pictures made by their own model. Those replace the ones of the app, and the user can go back.
 
 **A style made with AI**

@@ -10,7 +10,7 @@ import modernFigure from './pictures/modern-figure.webp'
 import modernAnimal from './pictures/modern-animal.webp'
 import modernStreet from './pictures/modern-street.webp'
 import ninetiesFigure from './pictures/nineties-figure.webp'
-import ninetiesAnimal from './pictures/nineties-animal.webp'
+import ninetiesRose from './pictures/nineties-rose.webp'
 import ninetiesStreet from './pictures/nineties-street.webp'
 
 type FixedId = 'animation' | 'blocks' | 'nineties' | 'modern'
@@ -19,7 +19,7 @@ type FixedId = 'animation' | 'blocks' | 'nineties' | 'modern'
 const EXAMPLES: Record<FixedId, string[]> = {
   animation: [animationFigure, animationStreet, animationAnimal],
   blocks: [blocksFigure, blocksStreet, blocksAnimal],
-  nineties: [ninetiesFigure, ninetiesStreet, ninetiesAnimal],
+  nineties: [ninetiesFigure, ninetiesStreet, ninetiesRose],
   modern: [modernFigure, modernStreet, modernAnimal],
 }
 

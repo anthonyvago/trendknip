@@ -17,7 +17,7 @@ const create = {
   'create.style.blocks': 'Blokkenwereld',
   'create.style.blocks.text': 'Vierkante figuren in een wereld van blokken, zoals in games.',
   'create.style.nineties': 'Jaren 90',
-  'create.style.nineties.text': 'Levensechte homevideo op band, met ruis en warme kleuren.',
+  'create.style.nineties.text': 'Romantische modestijl op korrelige film, in warm licht.',
   'create.style.modern': 'Modern',
   'create.style.modern.text': 'Levensecht en scherp, met natuurlijk licht.',
   'create.style.example': 'Voorbeeld {number} van {name}',

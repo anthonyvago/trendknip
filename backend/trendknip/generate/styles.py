@@ -21,9 +21,10 @@ FIXED: dict[str, str] = {
         "clear daylight, blue sky"
     ),
     "nineties": (
-        "photorealistic live-action footage of real life, 1990s home video recorded with a "
-        "camcorder on VHS tape, slightly faded warm colours, soft focus, grain, scan lines, "
-        "colour bleeding, handheld camera, clothes, cars, and interiors of the nineties"
+        "photorealistic live-action footage, 1990s fashion magazine editorial shot on 35mm "
+        "analogue film, heavy visible film grain, romantic and intimate mood, soft golden light, "
+        "gentle glow around highlights, warm muted colours, slightly faded blacks, shallow depth "
+        "of field, elegant minimalist nineties clothing, slow dreamy camera movement"
     ),
     "modern": (
         "photorealistic live-action footage of real life, present day, sharp natural detail, "

@@ -19,7 +19,7 @@ const create: Record<keyof typeof nl, string> = {
   'create.style.blocks': 'Block world',
   'create.style.blocks.text': 'Square characters in a world of blocks, like in games.',
   'create.style.nineties': '90s',
-  'create.style.nineties.text': 'Lifelike home video on tape, with grain and warm colours.',
+  'create.style.nineties.text': 'Romantic fashion look on grainy film, in warm light.',
   'create.style.modern': 'Modern',
   'create.style.modern.text': 'Lifelike and sharp, with natural light.',
   'create.style.example': 'Example {number} of {name}',

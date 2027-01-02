@@ -41,7 +41,7 @@ const page = await browser.newPage({ viewport: { width: 1280, height: 1280 } })
 await page.addScriptTag({ content: outputFiles[0].text })
 
 for (const style of ['animation', 'blocks', 'nineties', 'modern']) {
-  for (const subject of ['figure', 'street', 'animal']) {
+  for (const subject of ['figure', 'street', style === 'nineties' ? 'rose' : 'animal']) {
     const name = `${style}-${subject}`
     if (only && !name.startsWith(only)) continue
     const png = join(work, `${name}.png`)
@@ -55,18 +55,18 @@ for (const style of ['animation', 'blocks', 'nineties', 'modern']) {
     } else if (style === 'blocks') {
       save(png, await page.evaluate((s) => window.blocks(s), subject))
     } else {
-      const { file, crop, tape } = photos[name]
+      const { file, crop, film } = photos[name]
       const answer = await fetch(file)
       if (!answer.ok) throw new Error(`${file}: ${answer.status}`)
       const original = join(work, `${name}.jpg`)
       writeFileSync(original, Buffer.from(await answer.arrayBuffer()))
       execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', original, '-vf', `crop=${crop},scale=1280:1280:flags=lanczos`, png])
-      if (tape) {
+      if (film) {
         const photo = `data:image/png;base64,${readFileSync(png, 'base64')}`
-        save(png, await page.evaluate(([p, t]) => window.taped(p, t), [photo, tape]))
+        save(png, await page.evaluate((p) => window.onFilm(p), photo))
       }
     }
-    execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', png, '-vf', 'scale=560:560:flags=lanczos', '-c:v', 'libwebp', '-quality', '80', '-map_metadata', '-1', join(target, `${name}.webp`)])
+    execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', png, '-vf', 'scale=560:560:flags=lanczos', '-c:v', 'libwebp', '-quality', style === 'nineties' ? '88' : '80', '-map_metadata', '-1', join(target, `${name}.webp`)])
     console.log(name)
   }
 }

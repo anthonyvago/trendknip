@@ -236,7 +236,7 @@ Asked for by the owner on 2 January 2027, see [chapter 7.6](../SPECIFICATION.md#
 
 **Done**
 
-- **First the style:** four fixed styles (2D animation, block world, 90s, and modern), each with three example pictures. Those of 90s and modern are real photos (CC0), and both styles ask for lifelike footage. The user can have the examples made by their own model as well.
+- **First the style:** four fixed styles (2D animation, block world, 90s, and modern), each with three example pictures. Those of 90s and modern are real photos (CC0), and both styles ask for lifelike footage. The 90s look like a romantic fashion magazine on grainy film. The user can have the examples made by their own model as well.
 - **A style made with AI:** an idea in a few words becomes a name and a description, by the AI that also chooses highlights, and then three examples. The user can change and delete it. Without an AI the words of the user count.
 - **Then the video:** a description, shape, length, and quality. ComfyUI makes it on another computer in the user's own network, with Wan 2.2 5B.
 - It becomes a project with one clip, for the user's own voice, text, logo, export, and posting, with a reminder to say that it was made with AI.

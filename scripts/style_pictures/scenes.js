@@ -1,5 +1,5 @@
 // Example pictures of the fixed video styles: the block world, made with three.js, and the
-// look of a tape for the photos of the 90s. See render.mjs.
+// look of analogue film for the photos of the 90s. See render.mjs.
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 
@@ -204,50 +204,54 @@ const blocks = {
   },
 }
 
-/** What a camcorder and a worn tape do to a picture. */
-function tape(source, label) {
-  const small = Object.assign(document.createElement('canvas'), { width: 400, height: 400 })
-  const pen = small.getContext('2d', { willReadFrequently: true })
-  pen.filter = 'blur(0.7px) saturate(1.15) contrast(0.94)'
-  pen.drawImage(source, 0, 0, 400, 400)
+/** Analogue film of a fashion magazine: clear grain, a soft glow, and warm, faded colours. */
+function film(source) {
+  const size = 560 // that of the app, because making the picture smaller would take the grain out
+  const canvas = Object.assign(document.createElement('canvas'), { width: size, height: size })
+  const pen = canvas.getContext('2d', { willReadFrequently: true })
+  pen.filter = 'saturate(.74) contrast(.96) brightness(1.02)'
+  pen.drawImage(source, 0, 0, size, size)
+  // Bright parts glow, a little red, as on film without a layer against it.
+  pen.globalCompositeOperation = 'screen'
+  pen.globalAlpha = 0.34
+  pen.filter = 'blur(13px) brightness(.8) contrast(1.5) sepia(.55) saturate(1.5)'
+  pen.drawImage(source, 0, 0, size, size)
+  pen.globalCompositeOperation = 'source-over'
+  pen.globalAlpha = 1
   pen.filter = 'none'
-  const from = pen.getImageData(0, 0, 400, 400), to = pen.createImageData(400, 400)
-  for (let y = 0; y < 400; y++) {
-    const shift = Math.round(Math.sin(y / 23) * 0.8 + (y > 384 ? between(-9, 9) : 0) + (Math.abs(y - 262) < 3 ? 6 : 0))
-    for (let x = 0; x < 400; x++) {
-      const at = (dx) => (y * 400 + Math.min(399, Math.max(0, x + shift + dx))) * 4
-      const i = (y * 400 + x) * 4, noise = between(-11, 11) + (y > 388 ? between(0, 70) : 0), line = y % 2 ? 0.93 : 1.03
-      to.data[i] = (from.data[at(-2)] * 0.95 + 20 + noise) * line
-      to.data[i + 1] = (from.data[at(0) + 1] * 0.94 + 13 + noise) * line
-      to.data[i + 2] = (from.data[at(3) + 2] * 0.88 + 16 + noise) * line
-      to.data[i + 3] = 255
-    }
+
+  // Grains are larger than a pixel, so noise is averaged with its neighbours.
+  const noise = Float32Array.from({ length: size * size }, () => between(-1, 1) + between(-1, 1))
+  const grain = (x, y) => {
+    const at = (dx, dy) => noise[((y + dy + size) % size) * size + ((x + dx + size) % size)]
+    return at(0, 0) * 0.6 + (at(1, 0) + at(-1, 0) + at(0, 1) + at(0, -1)) * 0.22
   }
-  pen.putImageData(to, 0, 0)
-  const out = Object.assign(document.createElement('canvas'), { width: SIZE, height: SIZE })
-  const big = out.getContext('2d')
-  big.drawImage(small, 0, 0, SIZE, SIZE)
-  big.font = '600 50px monospace'
-  big.shadowColor = '#000'
-  big.shadowOffsetX = big.shadowOffsetY = 4
-  big.fillStyle = '#f6f3e6'
-  big.fillText(label, 64, SIZE - 84)
-  big.fillText('PLAY ►', 64, 110)
-  const edge = big.createRadialGradient(SIZE / 2, SIZE / 2, SIZE * 0.45, SIZE / 2, SIZE / 2, SIZE * 0.78)
+  const picture = pen.getImageData(0, 0, size, size), { data } = picture
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      const i = (y * size + x) * 4
+      const light = (data[i] * 0.3 + data[i + 1] * 0.59 + data[i + 2] * 0.11) / 255
+      const speck = grain(x, y) * (12 + 16 * (1 - Math.abs(light - 0.45) * 1.5))
+      // Black is not quite black, and the light is warm.
+      data[i] = 25 + data[i] * 0.9 + 7 * light + speck
+      data[i + 1] = 19 + data[i + 1] * 0.875 + speck
+      data[i + 2] = 21 + data[i + 2] * 0.79 + speck
+    }
+  pen.putImageData(picture, 0, 0)
+  const edge = pen.createRadialGradient(size / 2, size / 2, size * 0.42, size / 2, size / 2, size * 0.78)
   edge.addColorStop(0, 'transparent')
-  edge.addColorStop(1, 'rgba(20,10,0,.5)')
-  big.shadowColor = 'transparent'
-  big.fillStyle = edge
-  big.fillRect(0, 0, SIZE, SIZE)
-  return out
+  edge.addColorStop(1, 'rgba(30,12,6,.36)')
+  pen.fillStyle = edge
+  pen.fillRect(0, 0, size, size)
+  return canvas
 }
 
-/** A photo, as a data URL, the way a tape of the nineties would show it. */
-window.taped = async (photo, label) => {
+/** A photo, as a data URL, the way a fashion magazine of the nineties would print it. */
+window.onFilm = async (photo) => {
   seed = 7
   const image = Object.assign(new Image(), { src: photo })
   await image.decode()
-  return tape(image, label).toDataURL('image/png')
+  return film(image).toDataURL('image/png')
 }
 
 window.blocks = (subject) => {
