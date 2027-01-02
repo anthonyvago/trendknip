@@ -362,7 +362,10 @@ class Smoke:
 
             voices = ask("GET", "/create/voices?language=en")
             print(f"    Voices: {[voice['name'] for voice in voices]}")
-            check(any(v["source"] == "system" for v in voices), "The system has no voice.")
+            # The app knows those of macOS and Windows. Linux only runs this to test the test.
+            sources = ["kitten"] if sys.platform == "linux" else ["kitten", "system"]
+            for source in sources:
+                check(any(v["source"] == source for v in voices), f"No voice of {source}.")
 
             def states() -> dict[str, str]:
                 return {s["id"]: s["state"] for s in ask("GET", "/create/voice-sets")["sets"]}
@@ -400,7 +403,7 @@ class Smoke:
             print(f"    Voices that came by themselves: {states()}")
             story = make(STORY_PROMPT, "drawn")
             check(states()["kitten"] == "ready", f"The voices did not come: {states()}")
-            for source in ("kitten", "system"):
+            for source in sources:
                 now = story["videos"][0]["voice"]["id"]
                 other = next(v for v in voices if v["source"] == source and v["id"] != now)
                 begun = time.monotonic()
