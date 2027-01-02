@@ -21,11 +21,14 @@ const settings = {
   "settings.section.imports": "Importeren",
   "settings.section.imports.intro":
     "Bepaal hoe video’s in de app komen en hoelang ze blijven staan.",
-  "settings.section.create": "Video’s maken",
-  "settings.section.create.intro": "Laat je eigen grafische kaart video’s maken van een tekst.",
+  "settings.section.generate": "Grafische kaart",
+  "settings.section.generate.intro": "Laat je eigen grafische kaart video’s maken van een tekst.",
   "settings.section.ai": "Highlights kiezen",
   "settings.section.ai.intro":
     "Kies wie de beste momenten uit een video haalt. Je kunt dit altijd wijzigen.",
+  "settings.section.create": "Video’s uit een opdracht",
+  "settings.section.create.intro":
+    "Dit geldt voor nieuwe video’s. Bij elke opdracht kun je het nog wijzigen.",
   "settings.section.transcription": "Transcriptie",
   "settings.section.transcription.intro":
     "De app zet spraak om in tekst op je eigen computer. Die tekst wordt gebruikt voor highlights en ondertitels.",
@@ -85,6 +88,7 @@ const settings = {
   "settings.theme": "Thema",
 
   "settings.return": "Terug",
+  "settings.return.project": "Terug naar het project",
   "settings.return.video": "Terug naar de video",
 
   // Trends
@@ -193,63 +197,70 @@ const settings = {
     "Geteld vanaf de laatste keer dat je de video gebruikte. Zolang je er geen clip van hebt geëxporteerd, blijft de video staan.",
 
   // AI
+  "settings.old_keys":
+    "Sleutels die de app niet meer gebruikt",
+  "settings.old_keys.help":
+    "Ze staan nog in de kluis van je computer. Niets gebruikt ze, dus je kunt ze verwijderen.",
+  "settings.old_keys.remove":
+    "Verwijderen",
+  "settings.old_keys.remove_name":
+    "Sleutel voor {name} verwijderen",
   "settings.ai.method": "Manier om highlights te kiezen",
   "settings.ai.quick": "Zonder AI",
   "settings.ai.quick.help":
-    "Gratis en meteen klaar. Kijkt naar spreektempo, vragen en stiltes. Er gaat niets naar buiten.",
-  "settings.ai.ollama": "AI op je eigen computer (Ollama)",
-  "settings.ai.ollama.help":
-    "Gratis, en er gaat niets naar buiten. Je hebt het programma Ollama en een vlotte computer nodig.",
-  "settings.ai.anthropic": "Claude van Anthropic",
-  "settings.ai.anthropic.help":
-    "Begrijpt de inhoud goed. Je betaalt Anthropic per gebruik en stuurt de tekst van de video mee.",
-  "settings.ai.openai": "OpenAI of een vergelijkbare dienst",
-  "settings.ai.openai.help":
-    "Begrijpt de inhoud goed. Je betaalt de dienst per gebruik en stuurt de tekst van de video mee.",
-  "settings.ai.gemini": "Gemini van Google",
-  "settings.ai.gemini.help":
-    "Begrijpt de inhoud goed. Gebruik gaat via je Google-account. Je stuurt de tekst van de video mee.",
-  "settings.ai.service.anthropic": "Anthropic",
-  "settings.ai.service.openai": "OpenAI",
-  "settings.ai.service.gemini": "Google",
+    "Meteen klaar. Kijkt naar spreektempo, vragen en stiltes. Er gaat niets naar buiten.",
   "settings.ai.notice.title": "De tekst van je video gaat naar buiten",
   "settings.ai.notice.text":
     "Bij elke analyse stuurt de app wat er in de video wordt gezegd, als tekst, naar {service}. Ook waar je kanaal over gaat en je wensen voor clips gaan mee, als je die hebt ingevuld. Beeld en geluid blijven op je computer.",
   "settings.ai.notice.people":
     "Zeggen mensen in de video iets persoonlijks of vertrouwelijks, vraag dan eerst of dit mag.",
-  "settings.ai.notice.cost":
-    "De dienst rekent kosten via je eigen account en heeft een eigen privacybeleid.",
   "settings.ai.notice.accept": "Begrepen, deze AI gebruiken",
-  "settings.ai.key": "Sleutel van de dienst",
-  "settings.ai.key.open": "Sleutel aanmaken op de website",
   "settings.ai.checking": "Verbinding controleren…",
   "settings.ai.retry": "Opnieuw controleren",
-  "settings.ai.status.ok": "Verbonden",
-  "settings.ai.status.bad_key":
-    "De dienst accepteert deze sleutel niet. Kopieer hem opnieuw en kies Vervangen.",
-  "settings.ai.status.unreachable":
-    "De dienst is niet bereikbaar. Controleer je internetverbinding en het adres.",
-  "settings.ai.status.no_models":
-    "De dienst antwoordt, maar biedt geen modellen aan. Controleer je account of het adres.",
-  "settings.ai.status.rate_limited":
-    "De dienst is even te druk, of je tegoed is op. Controleer je account of probeer het later opnieuw.",
   "settings.ai.status.error":
-    "De dienst gaf een onverwacht antwoord. Probeer het later opnieuw.",
-  "settings.ai.status.ollama.ok": "Ollama werkt op deze computer.",
-  "settings.ai.status.ollama.unreachable":
-    "Ollama is niet gevonden. Installeer het, start het en controleer daarna opnieuw.",
-  "settings.ai.status.ollama.no_models":
-    "Ollama werkt, maar heeft nog geen model. Download er hieronder een.",
+    "Ollama gaf een onverwacht antwoord. Probeer het later opnieuw.",
   "settings.ai.model": "Model",
   "settings.ai.model.choose": "Kies een model",
-  "settings.ai.model.help": "Deze lijst komt rechtstreeks van de aanbieder.",
-  "settings.ai.address.openai": "Een andere dienst gebruiken",
-  "settings.ai.address.openai.help":
-    "Voor diensten die werken zoals OpenAI. Laat leeg voor OpenAI zelf.",
-  "settings.ai.address.ollama": "Ollama draait ergens anders",
-  "settings.ai.address.ollama.help":
-    "Alleen nodig als Ollama op een andere computer staat.",
+  "settings.ai.model.help":
+    "Dit zijn de modellen die Ollama heeft.",
   "settings.ollama.get": "Ollama downloaden",
+  "settings.ai.ollama": "Je eigen AI, thuis (Ollama)",
+  "settings.ai.ollama.help":
+    "Begrijpt beter wat er wordt gezegd. Ollama is een programma op deze computer of op een andere bij jou thuis. Je tekst gaat niet naar een bedrijf.",
+  "settings.ollama.where": "Waar draait Ollama?",
+  "settings.ollama.here": "Op deze computer",
+  "settings.ollama.elsewhere": "Op een andere computer in mijn netwerk",
+  "settings.ollama.address.help":
+    "De naam of het nummer van die computer, zoals homeserver of 192.168.1.20. De app vult de rest aan.",
+  "settings.ollama.place.here": "deze computer",
+  "settings.ollama.connected": "Verbonden met Ollama op {place}",
+  "settings.ollama.text.here":
+    "De tekst van je video blijft op deze computer.",
+  "settings.ollama.text.network":
+    "De tekst van je video gaat naar {place} en blijft binnen je eigen netwerk.",
+  "settings.ollama.text.away":
+    "De tekst van je video gaat naar {place}, via internet.",
+  "settings.ollama.no_models":
+    "Ollama heeft nog geen model. Download er hieronder een.",
+  "settings.ollama.http_only":
+    "Ollama op {place} antwoordt, maar alleen zonder https. Dat is prima binnen je eigen netwerk.",
+  "settings.ollama.use": "{address} gebruiken",
+  "settings.ollama.not_ollama":
+    "Op dit adres antwoordt iets, maar dat is niet Ollama. Controleer het getal na de dubbele punt. Meestal is dat 11434.",
+  "settings.ollama.silent.here":
+    "Ollama is niet gevonden op deze computer. Installeer het, start het en controleer daarna opnieuw.",
+  "settings.ollama.silent": "Ollama op {place} antwoordt niet. Kijk dit na:",
+  "settings.ollama.check.on": "Staat die computer aan?",
+  "settings.ollama.check.runs": "Draait Ollama daar?",
+  "settings.ollama.check.host":
+    "Mogen andere computers erbij? Dan staat OLLAMA_HOST in Ollama op 0.0.0.0.",
+  "settings.ollama.check.firewall":
+    "Laat de firewall van die computer poort 11434 door?",
+  "settings.ollama.manual": "Handleiding van Ollama openen",
+  "settings.next.problem.not_ollama":
+    "Op het adres van Ollama antwoordt een ander programma.",
+  "settings.next.problem.http_only":
+    "Ollama antwoordt alleen zonder https.",
   "settings.ollama.pull": "Nog een model downloaden",
   "settings.ollama.pull.help":
     "Zoek een model op de website van Ollama en neem de naam over. Kies er een dat kleiner is dan het geheugen van je computer. Modellen met cloud in de naam werken hier niet, omdat je tekst dan je computer verlaat.",
@@ -260,8 +271,6 @@ const settings = {
   "settings.ollama.stop": "Download stoppen",
   "settings.ollama.failed":
     "{model} is niet gedownload. Controleer de naam en je internetverbinding.",
-  "settings.ai.key.not_needed":
-    "Deze dienst staat op je eigen computer, dus een sleutel is niet nodig.",
 
   // What the next analysis uses
   "settings.next.quick": "De volgende analyse kiest highlights zonder AI.",
@@ -271,16 +280,14 @@ const settings = {
   "settings.next.without_ai": "Verder zonder AI",
   "settings.next.read": "Lees wat er naar buiten gaat",
   "settings.next.problem.notice": "Lees eerst wat er naar deze AI gaat.",
-  "settings.next.problem.no_key": "Er ontbreekt nog een sleutel.",
-  "settings.next.problem.bad_key": "De dienst accepteert je sleutel niet.",
   "settings.next.problem.no_model": "Kies nog een model.",
   "settings.next.problem.model_gone":
-    "De aanbieder biedt het gekozen model niet meer aan. Kies een ander model.",
+    "Ollama heeft het gekozen model niet meer. Kies een ander model.",
   "settings.next.problem.no_models": "Er is nog geen model om te gebruiken.",
-  "settings.next.problem.unreachable": "De gekozen AI is niet bereikbaar.",
-  "settings.next.problem.rate_limited":
-    "De dienst is te druk, of je tegoed is op.",
-  "settings.next.problem.error": "De dienst gaf een onverwacht antwoord.",
+  "settings.next.problem.unreachable":
+    "Ollama is niet bereikbaar.",
+  "settings.next.problem.error":
+    "Ollama gaf een onverwacht antwoord.",
   "settings.next.speech":
     "De volgende analyse gebruikt het spraakmodel {name}.",
   "settings.next.speech_download":
@@ -308,6 +315,9 @@ const settings = {
   "settings.model.large-v3-turbo": "Heel groot, versneld",
   "settings.model.large-v3-turbo.help":
     "Bijna zo nauwkeurig als het grootste model, maar sneller.",
+  "settings.model.voices-kitten": "Kitten, 16 stemmen",
+  "settings.model.voices-supertonic": "Supertonic, 20 stemmen",
+  "settings.model.voices-pokka": "Pokka, 12 stemmen",
   "settings.model.face_landmarker": "Gezichten vinden",
   "settings.model.size": "{size} om te downloaden.",
   "settings.model.installed": "Staat op je computer ({size}).",
@@ -319,8 +329,6 @@ const settings = {
   "settings.model.background": "Je kunt intussen gewoon verder.",
   "settings.model.failed":
     "Downloaden is niet gelukt. Controleer je internetverbinding en probeer het opnieuw.",
-  "settings.model.disk_full":
-    "Er is te weinig ruimte op je computer. Maak ruimte vrij en probeer het opnieuw.",
   "settings.model.delete": "Verwijderen",
   "settings.model.delete.label": "{name} verwijderen",
   "settings.model.delete.title": "{name} verwijderen?",
@@ -368,7 +376,7 @@ const settings = {
   "settings.clips.wishes": "Jouw wensen",
   "settings.clips.topic": "Waar gaat je kanaal over?",
   "settings.clips.topic.help":
-    "Een paar woorden, niet verplicht. Een AI let hierop bij het kiezen van momenten. Kies je een AI-dienst, dan gaat deze tekst mee.",
+    "Een paar woorden, niet verplicht. Een AI let hierop bij het kiezen van momenten. Deze tekst gaat dan mee.",
   "settings.clips.topic.example": "Bijvoorbeeld: tuinieren voor beginners",
   "settings.clips.wishes.label": "Waar moet de AI op letten?",
   "settings.clips.wishes.help": "Dit werkt alleen als je een AI hebt gekozen.",
@@ -396,7 +404,6 @@ const settings = {
   "settings.export.pauses.all.help":
     "Ook stiltes vanaf een halve seconde. Klinkt vlot, soms gehaast.",
   "settings.export.folder": "Map voor je clips",
-  "settings.export.folder.default": "De standaardmap van TrendKnip",
   "settings.export.folder.choose": "Andere map kiezen",
   "settings.export.folder.reset": "Standaardmap gebruiken",
   "settings.export.pattern": "Bestandsnaam",
@@ -429,25 +436,20 @@ const settings = {
 
   // Postiz
   "settings.postiz.where": "Waar draait je Postiz?",
-  "settings.postiz.intro": "Postiz is een aparte dienst met een eigen account.",
-  "settings.postiz.cloud": "Postiz Cloud",
-  "settings.postiz.cloud.help":
-    "Het makkelijkst om mee te beginnen. Bekijk vooraf de prijs op de website van Postiz.",
-  "settings.postiz.own": "Eigen server",
-  "settings.postiz.own.help":
-    "Alleen als jij of iemand anders Postiz zelf heeft geïnstalleerd.",
+  "settings.postiz.intro":
+    "Postiz plaatst je clips voor je. De app werkt met Postiz op een eigen server, of die van iemand die je kent. Zonder Postiz plaats je met de hand.",
   "settings.postiz.address.help":
     "Meestal het adres van je Postiz met /api erachter.",
-  "settings.postiz.tiktok": "Let op bij een eigen server",
+  "settings.postiz.tiktok":
+    "Goed om te weten",
   "settings.postiz.tiktok.text":
     "Voor TikTok heb je een eigen TikTok-app nodig. Zolang TikTok die niet heeft gecontroleerd, zijn je berichten alleen voor jezelf zichtbaar. Er kunnen dan hooguit 5 mensen per 24 uur plaatsen, en hun account moet op privé staan.",
   "settings.postiz.youtube.text":
-    "Voor YouTube heb je een eigen project bij Google nodig. Met Postiz Cloud is dit allemaal niet nodig.",
+    "Voor YouTube heb je een eigen project bij Google nodig.",
   "settings.postiz.connect": "Verbinden",
   "settings.postiz.key": "Sleutel van Postiz",
   "settings.postiz.key.help":
     "Je vindt hem in Postiz onder Settings, Developers, Public API.",
-  "settings.postiz.open": "Postiz openen",
   "settings.postiz.test": "Verbinding testen",
   "settings.postiz.test.ok": "De verbinding werkt.",
   "settings.postiz.test.key_missing":
@@ -502,9 +504,10 @@ const settings = {
   "settings.privacy.youtube": "Ontdekken gebruikt YouTube",
   "settings.privacy.youtube.text":
     "De app vraagt met jouw sleutel gegevens over video’s op via de YouTube API Services. Google ziet daardoor welke landen en onderwerpen je opvraagt. Door TrendKnip te gebruiken ga je ook akkoord met de servicevoorwaarden van YouTube. Hoe Google met je gegevens omgaat, staat in het privacybeleid van Google.",
-  "settings.privacy.ai": "Een AI-dienst krijgt alleen tekst",
+  "settings.privacy.ai":
+    "Een AI krijgt alleen tekst, op een computer die jij kiest",
   "settings.privacy.ai.text":
-    "Kies je een AI-dienst, dan gaat de tekst van wat er wordt gezegd naar die dienst, met wat je invulde over je kanaal en je wensen. De app vertelt je dat vooraf. Je kunt ook zonder zo’n dienst werken.",
+    "Kies je Ollama, dan krijgt die de tekst van wat er wordt gezegd, met wat je invulde over je kanaal en je wensen. Draait Ollama op een andere computer, dan gaat de tekst daarheen, en de app vertelt je dat vooraf. Je kunt ook zonder AI werken.",
   "settings.privacy.people": "Mensen in beeld hebben ook rechten",
   "settings.privacy.people.text":
     "De app zoekt waar gezichten zijn en zet spraak om in tekst. Dat gebeurt allebei op je eigen computer, en de app herkent niet wie iemand is. Zijn mensen herkenbaar, dan kan hun toestemming toch nodig zijn, vooral in de EU en in de Amerikaanse staat Illinois. Vraag die vooraf.",

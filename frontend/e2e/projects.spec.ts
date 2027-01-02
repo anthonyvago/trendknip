@@ -2,22 +2,23 @@ import { readFileSync } from 'node:fs'
 
 import { expect, test, type Page } from '@playwright/test'
 
-import { callApi, projectSources, saveSettings, setKey, startJob } from './backend'
-import { chooseFile, filePath, openProject } from './helpers'
+import { callApi, projectSources, saveSettings, startJob } from './backend'
+import { chooseFile, filePath, openProject, stayOnClip } from './helpers'
 
 /** A real import and analysis, on a computer that may be busy. */
 const ANALYSIS_MS = 40_000
 
 const chooseOwn = (page: Page) => page.getByLabel('Het is mijn eigen video').check()
 
-const row = (page: Page, title: string) => page.getByRole('listitem').filter({ hasText: title })
+const row = (page: Page, title: string) =>
+  page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: title }) })
 
 test('takes a video from file to clips', async ({ page }) => {
   await page.goto('/#/projects')
-  chooseFile(page, 'Eerste gesprek.mp4')
+  chooseFile(page, 'Van begin tot eind.mp4')
   await page.getByRole('button', { name: 'Video toevoegen' }).click()
 
-  const dialog = page.getByRole('dialog', { name: 'Eerste gesprek' })
+  const dialog = page.getByRole('dialog', { name: 'Van begin tot eind' })
   chooseFile(page, 'gesprek.srt')
   await dialog.getByRole('button', { name: 'Bestand kiezen' }).click()
   await expect(dialog.getByText('Transcriberen is niet nodig')).toBeVisible()
@@ -34,7 +35,7 @@ test('takes a video from file to clips', async ({ page }) => {
   })
 
   await page.goto('/#/projects')
-  await expect(row(page, 'Eerste gesprek')).toContainText(/\d clips?/)
+  await expect(row(page, 'Van begin tot eind')).toContainText(/\d clips?/)
 })
 
 test('says what is wrong with a file and keeps working', async ({ page }) => {
@@ -63,6 +64,117 @@ test('accepts a dropped file', async ({ page }) => {
   await expect(row(page, 'Gesleept')).toContainText('Klaar om highlights te zoeken')
 })
 
+test('copies several videos in one list, also on other screens, and asks once for the right', async ({
+  page,
+}) => {
+  // The second file goes slowly, so there is time to look.
+  let release = () => {}
+  const held = new Promise<void>((resolve) => (release = resolve))
+  await page.route('**/api/sources/import', async (route) => {
+    if (route.request().postDataJSON().path.includes('Reeks 2')) await held
+    await route.continue()
+  })
+  await page.goto('/#/projects')
+  page.once('dialog', (dialog) => void dialog.accept(['Reeks 1.mp4', 'Reeks 2.mp4'].map(filePath).join('|')))
+  await page.getByRole('button', { name: 'Video toevoegen' }).click()
+  const status = page.getByRole('status').filter({ hasText: 'toevoegen:' })
+  await expect(status).toContainText('2 van 2 toevoegen: Reeks 2.mp4')
+  await expect(row(page, 'Reeks 1')).toBeVisible()
+
+  // Another one joins, and leaving the screen changes nothing.
+  chooseFile(page, 'Reeks 3.mp4')
+  await page.getByRole('button', { name: 'Video toevoegen' }).click()
+  await expect(status).toContainText('2 van 3 toevoegen')
+  await page.getByRole('link', { name: 'Publiceren', exact: true }).click()
+  await page.getByRole('link', { name: 'Projecten', exact: true }).click()
+  await expect(status).toContainText('2 van 3 toevoegen')
+  release()
+
+  const dialog = page.getByRole('dialog', { name: 'Waarom mag je deze 3 video’s gebruiken?' })
+  await expect(dialog).toBeVisible({ timeout: 15_000 })
+  const go = dialog.getByRole('button', { name: 'Highlights zoeken in 3 video’s' })
+  await expect(go).toBeDisabled()
+  await chooseOwn(page)
+  await go.click()
+  await expect(dialog).toBeHidden()
+  await expect(page).toHaveURL(/projects$/)
+  for (const name of ['Reeks 1', 'Reeks 2', 'Reeks 3']) {
+    await expect(row(page, name)).toContainText(/\d clips?/, { timeout: ANALYSIS_MS })
+  }
+
+  // The same file again is a question, not a second project.
+  chooseFile(page, 'Reeks 1.mp4')
+  await page.getByRole('button', { name: 'Video toevoegen' }).click()
+  const known = page.getByRole('status').filter({ hasText: 'staat al bij je projecten' })
+  await expect(known).toBeVisible()
+  await expect(row(page, 'Reeks 1')).toHaveCount(1)
+  await known.getByRole('link', { name: 'Project openen' }).click()
+  await expect(page.getByRole('region', { name: 'Transcript' })).toBeVisible()
+})
+
+test('skips one file or stops the whole list, and leaves nothing behind', async ({ page, request }) => {
+  const before = (await projectSources(request)).length
+  const held: (() => void)[] = []
+  const stopped: string[] = []
+  await page.route('**/api/sources/import', async (route) => {
+    await new Promise<void>((resolve) => held.push(resolve))
+    await route.fulfill({ status: 409, json: { detail: { code: 'cancelled', message: '' } } })
+  })
+  await page.route('**/api/sources/importing/*', (route) => {
+    if (route.request().method() === 'DELETE') {
+      stopped.push(route.request().url())
+      held.shift()?.()
+    }
+    return route.fulfill({ json: { progress: 0.4 } })
+  })
+  await page.goto('/#/projects')
+  page.once('dialog', (dialog) => void dialog.accept('/a/een.mp4|/a/twee.mp4|/a/drie.mp4'))
+  await page.getByRole('button', { name: 'Video toevoegen' }).click()
+  const status = page.getByRole('status').filter({ hasText: 'toevoegen:' })
+  await expect(status).toContainText('1 van 3 toevoegen: een.mp4')
+  await status.getByRole('button', { name: 'Deze overslaan' }).click()
+  await expect(status).toContainText('2 van 3 toevoegen: twee.mp4')
+  await status.getByRole('button', { name: 'Alles annuleren' }).click()
+  await expect(status).toHaveCount(0)
+  expect(stopped).toHaveLength(2)
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  expect(await projectSources(request)).toHaveLength(before)
+})
+
+test('asks for the right per video, and skips one', async ({ page }) => {
+  await page.goto('/#/projects')
+  page.once('dialog', (dialog) => void dialog.accept(['Apart 1.mp4', 'Apart 2.mp4'].map(filePath).join('|')))
+  await page.getByRole('button', { name: 'Video toevoegen' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('radio', { name: 'Per video' }).check()
+  await expect(dialog.getByText('Video 1 van 2: Apart 1')).toBeVisible()
+  await dialog.getByRole('button', { name: 'Deze video overslaan' }).click()
+  await expect(dialog.getByText('Video 2 van 2: Apart 2')).toBeVisible()
+  await expect(dialog.getByLabel('Het is mijn eigen video')).not.toBeChecked()
+  await dialog.getByLabel('Ik heb toestemming').check()
+  await dialog.getByLabel('Waar blijkt de toestemming uit?').fill('Mail van 6 mei')
+  await dialog.getByRole('button', { name: 'Highlights zoeken in 1 video' }).click()
+  await expect(row(page, 'Apart 2')).toContainText(/\d clips?/, { timeout: ANALYSIS_MS })
+  await expect(row(page, 'Apart 1')).toContainText('Klaar om highlights te zoeken')
+})
+
+test('accepts a dropped file on another screen', async ({ page }) => {
+  await page.goto('/#/publish')
+  const transfer = await page.evaluateHandle((video) => {
+    const bytes = Uint8Array.from(atob(video), (letter) => letter.charCodeAt(0))
+    const data = new DataTransfer()
+    data.items.add(new File([bytes], 'Van elders.mp4', { type: 'video/mp4' }))
+    return data
+  }, readFileSync(filePath('video.mp4')).toString('base64'))
+  const main = page.getByRole('main')
+  await main.dispatchEvent('dragover', { dataTransfer: transfer })
+  await expect(page.getByText('Laat los om toe te voegen')).toBeVisible()
+  await main.dispatchEvent('drop', { dataTransfer: transfer })
+  await expect(page.getByRole('dialog', { name: 'Van elders' })).toBeVisible()
+  await expect(page).toHaveURL(/projects$/)
+})
+
 test('explains a failure and continues where it stopped', async ({ page }) => {
   await page.goto('/#/projects')
   chooseFile(page, 'no-speech.mp4')
@@ -71,8 +183,13 @@ test('explains a failure and continues where it stopped', async ({ page }) => {
   await page.getByRole('dialog').getByRole('button', { name: 'Highlights zoeken' }).click()
 
   await expect(page.getByRole('alert')).toBeVisible({ timeout: ANALYSIS_MS })
-  await expect(page.getByRole('link', { name: 'Andere video kiezen' })).toBeVisible()
-  await page.getByRole('button', { name: 'Opnieuw proberen' }).click()
+  const project = page.url()
+  const asked = page.waitForEvent('dialog')
+  await page.getByRole('link', { name: 'Andere video kiezen' }).click({ noWaitAfter: true })
+  await (await asked).dismiss()
+  await expect(page).toHaveURL(/projects$/)
+  await page.goto(project)
+  await page.getByRole('button', { name: 'Opnieuw proberen', exact: true }).click()
   await expect(page.getByRole('region', { name: 'Transcript' })).toBeVisible({
     timeout: ANALYSIS_MS,
   })
@@ -84,6 +201,9 @@ test('points to the settings when the AI key is wrong', async ({ page }) => {
     'href',
     '#/settings/ai',
   )
+  await page.getByRole('link', { name: 'Naar instellingen' }).click()
+  await page.getByRole('link', { name: 'Terug naar het project' }).click()
+  await expect(page.getByRole('button', { name: 'Verder zonder AI' })).toBeVisible()
 })
 
 test('cancels and resumes an analysis', async ({ page }) => {
@@ -133,19 +253,19 @@ test('says what to do when there is nothing yet', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Video toevoegen' })).toHaveCount(1)
 })
 
-test('asks before the text of a video goes to an AI service', async ({ page, request }) => {
-  await setKey(request, 'anthropic', 'good-key')
+test('asks before the text of a video goes to another computer', async ({ page, request }) => {
+  const { providers } = await callApi<{ providers: object }>(request, 'GET', '/settings')
   await saveSettings(request, {
-    active_provider: 'anthropic',
-    providers: { anthropic: { model: 'm' } },
+    active_provider: 'ollama',
+    providers: { ollama: { model: 'm', base_url: 'https://ollama.invalid' } },
     general: { ai_notice_accepted: [] },
   })
   try {
     await page.goto('/#/projects')
-    chooseFile(page, 'Lang verhaal.mp4')
+    chooseFile(page, 'Naar de AI.mp4')
     await page.getByRole('button', { name: 'Video toevoegen' }).click()
     const start = page
-      .getByRole('dialog', { name: 'Lang verhaal' })
+      .getByRole('dialog', { name: 'Naar de AI' })
       .getByRole('button', { name: 'Highlights zoeken' })
     await chooseOwn(page)
     await start.click()
@@ -157,12 +277,10 @@ test('asks before the text of a video goes to an AI service', async ({ page, req
 
     await start.click()
     await notice.getByRole('button', { name: 'Begrepen' }).click()
-    await expect(page.getByRole('region', { name: 'Transcript' })).toBeVisible({
-      timeout: ANALYSIS_MS,
-    })
+    await expect(notice).toBeHidden()
+    await expect(page.getByRole('progressbar').first()).toBeVisible()
   } finally {
-    await saveSettings(request, { active_provider: 'quick' })
-    await setKey(request, 'anthropic', null)
+    await saveSettings(request, { active_provider: 'quick', providers })
   }
 })
 
@@ -187,8 +305,9 @@ test('asks for the rights of a project that has none, also through the API', asy
 })
 
 test('keeps clips without their video, and works again with the file', async ({ page }) => {
+  await stayOnClip(page)
   await page.goto('/#/projects')
-  await expect(row(page, 'Gesprek met de boswachter')).toContainText('Videobestand opgeruimd')
+  await expect(row(page, 'Gesprek met de boswachter')).toContainText('Video verwijderd om ruimte te besparen')
   await openProject(page, 'Gesprek met de boswachter')
   const missing = page.getByRole('region', { name: 'Het videobestand is opgeruimd' })
   await expect(missing).toBeVisible()
@@ -230,7 +349,9 @@ test('several projects each say what they do or wait for', async ({ page, reques
   }
   await page.route('**/api/jobs', async (route) => {
     const response = await route.fetch()
-    const jobs = (await response.json()) as { source: { title: string } }[]
+    const jobs = (await response.json()) as { id: string; source: { title: string } }[]
+    const busy = jobs.find(({ source }) => source.title === 'Archief 1')!.id
+    states['Archief 3'] = { place: 2, waits_for: busy, ...states['Archief 3'] }
     await route.fulfill({
       response,
       json: jobs.map((job) => ({ ...job, ...states[job.source.title] })),
@@ -246,13 +367,16 @@ test('several projects each say what they do or wait for', async ({ page, reques
     page.getByRole('listitem').filter({ has: page.getByRole('link', { name: title, exact: true }) })
   try {
     await page.goto('/#/projects')
-    await expect(project('Archief 1')).toContainText('Transcriberen')
+    await expect(project('Archief 1')).toContainText('Spraak omzetten in tekst')
     await expect(project('Archief 2')).toContainText('Downloaden')
     await expect(project('Archief 3')).toContainText('Wacht op de spraakherkenning')
     const time = later.toLocaleTimeString('nl', { timeStyle: 'short' })
     await expect(project('Archief 4')).toContainText('Deze website weigerde net een video')
     await expect(project('Archief 4')).toContainText(time)
     await expect(project('Archief 0')).toContainText('Wacht op zijn beurt')
+    await expect(project('Archief 3')).toContainText(/Nummer 2 in de rij. Nu bezig met: Archief 1 \(\d+\s?%\)/)
+    const menu = page.getByRole('navigation', { name: 'Hoofdmenu' })
+    await expect(menu.getByRole('link', { name: /^Bezig met \d video’s, \d+\s?%$/ })).toBeVisible()
     // One bar for each that has begun.
     await expect(page.getByRole('progressbar')).toHaveCount(3)
     await expect(page.getByRole('progressbar', { name: 'Wacht op de spraakherkenning' })).toHaveCount(1)
@@ -270,6 +394,38 @@ test('several projects each say what they do or wait for', async ({ page, reques
     await page.unrouteAll({ behavior: 'ignoreErrors' })
     await callApi(request, 'DELETE', '/test/projects')
   }
+})
+
+test('opens the clips while their faces are still being looked for', async ({ page }) => {
+  let release = () => {}
+  const held = new Promise<void>((resolve) => (release = resolve))
+  await page.route('**/api/clips/*/crop-path', async (route) => {
+    await held
+    await route.continue()
+  })
+  await page.route('**/api/jobs', async (route) => {
+    const response = await route.fetch()
+    const jobs = (await response.json()) as { source: { title: string } }[]
+    const framing = (title: string) =>
+      title === 'Podcast aflevering 12' ? { done: 1, total: 4 } : null
+    await route.fulfill({
+      response,
+      json: jobs.map((job) => ({ ...job, framing: framing(job.source.title) })),
+    })
+  })
+  await page.goto('/#/projects')
+  await expect(row(page, 'Podcast aflevering 12')).toContainText('Bij nog 3 clips')
+  await expect(page.getByRole('navigation')).toContainText('Gezichten volgen: nog 3 clips')
+  await openProject(page, 'Podcast aflevering 12')
+  const busy = page.getByText('De app zoekt de gezichten in deze clip')
+  await expect(busy).toBeVisible()
+  if (process.env.TK_SHOTS) await page.screenshot({ path: `${process.env.TK_SHOTS}/framing.png` })
+  // Nothing has to wait for it.
+  await expect(page.getByRole('button', { name: 'Goedkeuren' })).toBeEnabled()
+  await page.getByRole('button', { name: 'Afspelen' }).click()
+  await expect(page.getByRole('button', { name: 'Pauzeren' })).toBeVisible()
+  release()
+  await expect(busy).toHaveCount(0)
 })
 
 test('a file goes before a download that waits after a refusal', async ({ page, request }) => {
@@ -338,6 +494,65 @@ test('shows every project, and comes back to the same place', async ({ page, req
   }
 })
 
+test('finds projects by name and by what they need', async ({ page, request }) => {
+  await callApi(request, 'POST', '/test/projects', { count: 8 })
+  try {
+    await page.goto('/#/projects')
+    await page.getByRole('searchbox', { name: 'Zoek een project' }).fill('archief 3')
+    const list = page.getByRole('list', { name: 'Projecten' }).getByRole('listitem')
+    await expect(list).toHaveCount(1)
+    await expect(list).toContainText('1 clip · 1 goedgekeurd')
+    await page.getByRole('button', { name: /^Vraagt aandacht/ }).click()
+    await expect(page.getByText('Geen projecten gevonden.')).toBeVisible()
+    await page.getByRole('button', { name: 'Alles tonen' }).click()
+    await page.getByRole('button', { name: /^Vraagt aandacht/ }).click()
+    await expect(row(page, 'Archief 3')).toHaveCount(0)
+    await page.getByRole('button', { name: /^Klaar/ }).click()
+    await expect(row(page, 'Archief 3')).toBeVisible()
+    await page.getByRole('button', { name: /^Alle / }).click()
+  } finally {
+    await callApi(request, 'DELETE', '/test/projects')
+  }
+})
+
+test('tries projects again from the list, one or all that stopped together', async ({
+  page,
+  request,
+}) => {
+  await callApi(request, 'POST', '/test/projects', { count: 3 })
+  let failed = true
+  await page.route('**/api/jobs', async (route) => {
+    const response = await route.fetch()
+    const jobs: { source: { title: string } }[] = await response.json()
+    const changed = jobs.map((job) =>
+      failed && job.source.title.startsWith('Archief')
+        ? { ...job, status: 'failed', error_code: 'ai_bad_answer' }
+        : job,
+    )
+    await route.fulfill({ response, json: changed })
+  })
+  const calls: string[] = []
+  await page.route('**/api/jobs/*/retry', (route) => {
+    calls.push(route.request().url())
+    failed = calls.length < 4
+    return route.fulfill({ json: {} })
+  })
+  try {
+    await page.goto('/#/projects')
+    await expect(row(page, 'Archief 1').getByRole('link', { name: /^Wat kan ik doen/ })).toBeVisible()
+    await page.getByRole('button', { name: 'Archief 1 opnieuw proberen' }).click()
+    await expect.poll(() => calls.length).toBe(1)
+    const together = page.getByRole('region', { name: '3 projecten zijn om dezelfde reden gestopt.' })
+    await together.getByRole('button', { name: 'Allemaal opnieuw proberen' }).click()
+    await expect.poll(() => new Set(calls).size).toBe(3)
+    expect(calls).toHaveLength(4)
+    await expect(together).toBeHidden()
+  } finally {
+    await page.unrouteAll({ behavior: 'ignoreErrors' })
+    await callApi(request, 'DELETE', '/test/projects')
+  }
+})
+
 test('names the posts that stay in Postiz when a project is deleted', async ({ page, request }) => {
   const key = '/settings/secrets/postiz_api_key'
   await callApi(request, 'POST', '/test/publish')
@@ -389,7 +604,7 @@ test('finds highlights again next to the clips that are there', async ({ page })
 
 test('says elsewhere in the app that an analysis has finished', async ({ page }) => {
   await page.goto('/#/projects')
-  chooseFile(page, 'Eerste gesprek.mp4')
+  chooseFile(page, 'Even weg.mp4')
   await page.getByRole('button', { name: 'Video toevoegen' }).click()
   await chooseOwn(page)
   await page.getByRole('dialog').getByRole('button', { name: 'Highlights zoeken' }).click()
@@ -397,7 +612,7 @@ test('says elsewhere in the app that an analysis has finished', async ({ page })
 
   const menu = page.getByRole('navigation', { name: 'Hoofdmenu' })
   await menu.getByRole('link', { name: 'Instellingen' }).click()
-  await expect(menu.getByRole('status')).toContainText('De highlights van Eerste gesprek zijn klaar', {
+  await expect(menu.getByRole('status')).toContainText('De highlights van Even weg zijn klaar', {
     timeout: ANALYSIS_MS,
   })
   await expect(menu.getByRole('link', { name: 'Projecten' })).toContainText('1 ding klaar')
@@ -412,4 +627,21 @@ test('shows no broken picture when a still is missing', async ({ page }) => {
   await page.goto('/#/projects')
   await expect(row(page, 'Podcast aflevering 12')).toBeVisible()
   await expect(page.locator('main img')).toHaveCount(0)
+})
+
+test('fetches a picture once, however often the list asks again', async ({ page }) => {
+  const pictures: string[] = []
+  page.on('request', (sent) => {
+    if (sent.url().includes('/media/thumbnail/')) pictures.push(sent.url())
+  })
+  await page.goto('/#/projects')
+  await expect(page.getByRole('list').first()).toBeVisible()
+  for (let time = 0; time < 3; time++) {
+    // As while an analysis runs: another second, so another moment in the answer.
+    await page.waitForTimeout(1100)
+    await page.getByRole('link', { name: 'Ontdekken' }).click()
+    await page.getByRole('link', { name: 'Projecten' }).click()
+  }
+  expect(pictures.length).toBeGreaterThan(0)
+  expect(new Set(pictures).size).toBe(new Set(pictures.map((url) => url.split('?')[0])).size)
 })

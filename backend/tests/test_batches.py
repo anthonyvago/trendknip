@@ -44,7 +44,7 @@ class Renderer:
                 raise ffmpeg.Cancelled("Cancelled.")
         self.rendered.append(clip.id)
         if "fails" in clip.title:
-            raise ExportError("ffmpeg_failed", "broken")
+            raise ExportError("export_failed", "broken")
         path = paths.exports_dir() / f"{new_id()}.mp4"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(b"video")
@@ -150,12 +150,17 @@ def test_checks_the_space_for_all_of_them(
 ) -> None:
     one = batches.expected_bytes(10)
     # Enough for three clips, so a check per clip would start.
-    monkeypatch.setattr(disk.shutil, "disk_usage", lambda _: SimpleNamespace(free=3 * one))
+    monkeypatch.setattr(
+        disk.shutil, "disk_usage", lambda _: SimpleNamespace(free=disk.RESERVE_BYTES + 3 * one)
+    )
     response = client.post(f"/api/jobs/{project}/export")
     assert response.status_code == 507
     detail = response.json()["detail"]
     assert detail["code"] == "batch_disk_full"
-    assert (detail["needed_bytes"], detail["free_bytes"]) == (5 * one, 3 * one)
+    assert (detail["needed_bytes"], detail["free_bytes"]) == (
+        disk.RESERVE_BYTES + 5 * one,
+        disk.RESERVE_BYTES + 3 * one,
+    )
     assert client.get("/api/exports/tasks").json() == []
 
 
@@ -184,7 +189,7 @@ def test_the_space_counts_without_the_pauses(
 ) -> None:
     pause = Pause(start_s=2, end_s=7, word=1, long=True)
     monkeypatch.setattr("trendknip.pipeline.pauses.of_job", lambda _job: Found((pause,)))
-    free = batches.expected_bytes(26)
+    free = disk.RESERVE_BYTES + batches.expected_bytes(26)
     monkeypatch.setattr(disk.shutil, "disk_usage", lambda _: SimpleNamespace(free=free))
     # Four clips of ten seconds, and one more in the work folder.
     assert client.post(f"/api/jobs/{project}/export").status_code == 507

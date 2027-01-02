@@ -10,6 +10,7 @@ import {
   type Source,
   type Stage,
 } from '../../api/projects'
+import { useUpdateSettings } from '../../api/settings'
 import { useFocusAfterChange } from '../../app/useFocusAfterChange'
 import { Button, Dialog, ErrorNote, PageHeader, ProgressBar } from '../../components/ui'
 import { useI18n, type MessageKey } from '../../i18n'
@@ -18,14 +19,17 @@ import { ImportProblem, isImportProblem } from '../rights/ImportProblem'
 import { PendingDialogs } from '../rights/PendingDialogs'
 import { RightsForm } from '../rights/RightsForm'
 import { useStartAnalysis, type AnalysisFlow } from '../rights/useStartAnalysis'
+import { useReturnState } from '../settings/returnTo'
 import { Analyses } from './Analyses'
 import { Credit } from './Credit'
 import { nextStep } from './nextStep'
 import { Thumbnail } from './Thumbnail'
 import { useJobProgress } from './useJobProgress'
-import { useWaitText } from './useWaitText'
+import { ADD_VIDEO } from './useAddVideos'
+import { useStepText } from './useStepText'
+import { useLineText, useWaitText } from './useWaitText'
 
-const STAGES: Stage[] = ['prepare', 'transcribe', 'highlights', 'reframe', 'captions']
+const STAGES: Stage[] = ['prepare', 'transcribe', 'highlights', 'captions']
 
 const INTRO: Record<Exclude<JobStatus, 'done'>, MessageKey> = {
   queued: 'projects.queued.help',
@@ -54,6 +58,8 @@ export function Progress({ job }: { job: Job }) {
   const focus = useFocusAfterChange<HTMLDivElement>('.btn')
   const progress = useJobProgress(job)
   const waitText = useWaitText()
+  const lineText = useLineText()
+  const stepText = useStepText()
   const waiting = isActive(job) && progress.waiting
   const intro = isActive(job) ? (waiting ? 'queued' : 'running') : job.status
   const { source } = job
@@ -87,14 +93,12 @@ export function Progress({ job }: { job: Job }) {
             <StageRow
               key={stage}
               label={t(`projects.stage.${stage}`)}
-              note={
+              notes={
                 index !== current
-                  ? undefined
+                  ? []
                   : waiting
-                    ? waitText(progress.stage, job)
-                    : progress.detail === 'model_download'
-                      ? t('projects.stage.model')
-                      : undefined
+                    ? [[waitText(progress.stage, job), lineText(job)].filter(Boolean).join(' · ')]
+                    : stepText(progress)
               }
               state={index < current ? 'done' : index === current ? 'current' : 'waiting'}
               running={isActive(job) && !waiting}
@@ -134,6 +138,8 @@ export function Progress({ job }: { job: Job }) {
 function Problem({ job, source, flow }: { job: Job; source: Source; flow: AnalysisFlow }) {
   const { t } = useI18n()
   const { pending, resume, start } = flow
+  const returnState = useReturnState()
+  const update = useUpdateSettings()
   const step = nextStep(job.error_code)
   // Continuing can show that the file is gone since the first attempt.
   const code = pending?.step === 'file' ? 'file_required' : job.error_code
@@ -155,26 +161,43 @@ function Problem({ job, source, flow }: { job: Job; source: Source; flow: Analys
         (code === 'no_clips' ? (
           <NoMoment job={job} />
         ) : (
-          <ErrorNote error={code ?? 'internal'}>
+          <ErrorNote error={code === job.error_code && code ? job : (code ?? 'internal')}>
             {job.error_code === 'license_changed' && (
               <Button variant="primary" onClick={() => setChoosing(true)}>
                 {t('rights.choose_again')}
               </Button>
             )}
             {step.settings && (
-              <Link to={`/settings/${step.settings}`} className="btn btn-secondary">
+              <Link
+                to={`/settings/${step.settings}`}
+                state={returnState}
+                className="btn btn-secondary"
+              >
                 {t('projects.settings')}
               </Link>
             )}
+            {code?.startsWith('ai_') && (
+              <Button
+                busy={update.isPending || resume.isPending}
+                onClick={() =>
+                  update.mutate(
+                    { active_provider: 'quick' },
+                    { onSuccess: () => resume.mutate({ source, confirmLarge: false }) },
+                  )
+                }
+              >
+                {t('settings.next.without_ai')}
+              </Button>
+            )}
             {step.otherFile && (
-              <Link to="/projects" className="btn btn-secondary">
+              <Link to="/projects" state={ADD_VIDEO} className="btn btn-secondary">
                 {t('projects.other')}
               </Link>
             )}
           </ErrorNote>
         ))
       )}
-      {pending?.step !== 'confirm' && !needsRights && <ErrorNote error={resume.error} />}
+      {pending?.step !== 'confirm' && !needsRights && <ErrorNote error={update.error ?? resume.error} />}
       {!step.noRetry && (
         <Button
           variant={needsFile || code === 'no_clips' ? 'secondary' : 'primary'}
@@ -202,13 +225,13 @@ function Problem({ job, source, flow }: { job: Job; source: Source; flow: Analys
 
 function StageRow({
   label,
-  note,
+  notes,
   state,
   running,
   progress,
 }: {
   label: string
-  note: string | undefined
+  notes: string[]
   state: 'done' | 'current' | 'waiting'
   running: boolean
   progress: number | null
@@ -228,10 +251,14 @@ function StageRow({
         {label}
         {state === 'done' && <span className="sr-only">, {t('projects.stage.done')}</span>}
       </span>
-      {state === 'current' && (running || note) && (
+      {state === 'current' && (running || notes.length > 0) && (
         <div className="col-start-2 grid gap-1.5 py-1.5">
           {running && <ProgressBar value={progress} label={label} />}
-          {note && <p className="text-xs text-muted">{note}</p>}
+          {notes.map((note, index) => (
+            <p key={index} className="text-xs text-muted">
+              {note}
+            </p>
+          ))}
         </div>
       )}
     </li>

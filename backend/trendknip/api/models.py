@@ -10,7 +10,10 @@ from fastapi import APIRouter
 from pydantic import BaseModel
 
 from .. import config, models, system
+from ..create.voices import fetching
+from ..create.voices.local import SETS, LocalVoices
 from ..db import store
+from ..jobs.framer import framer
 from ..pipeline.engines import apple_gpu
 from .errors import api_error
 
@@ -20,11 +23,14 @@ router = APIRouter(prefix="/api", tags=["models"])
 class DownloadOut(BaseModel):
     progress: float
     error_code: str | None
+    #: With ``disk_full``.
+    needed_bytes: int | None
+    free_bytes: int | None
 
 
 class ModelOut(BaseModel):
     id: str
-    kind: Literal["speech", "face"]
+    kind: Literal["speech", "face", "voice"]
     size_bytes: int
     installed: bool
     recommended: bool
@@ -57,6 +63,7 @@ def _recommended_model() -> str:
 
 def _model_out(spec: models.ModelSpec, recommended: str) -> ModelOut:
     download = models.current_download(spec.id)
+    space = download.error.space if download and download.error else None
     return ModelOut(
         id=spec.id,
         kind=spec.kind,
@@ -67,6 +74,8 @@ def _model_out(spec: models.ModelSpec, recommended: str) -> ModelOut:
         download=DownloadOut(
             progress=round(download.progress, 4),
             error_code=download.error.code if download.error else None,
+            needed_bytes=space.needed_bytes if space else None,
+            free_bytes=space.free_bytes if space else None,
         )
         if download
         else None,
@@ -99,7 +108,10 @@ async def download_model(model_id: str) -> ModelOut:
 
     def start() -> ModelOut:
         if not models.is_installed(model_id):
-            models.start_download(model_id)
+            if voices := _voices_of(model_id):
+                fetching.ask_for([voices.id])
+            else:
+                models.start_download(model_id)
         return _model_out(spec, _recommended_model())
 
     return await asyncio.to_thread(start)
@@ -111,12 +123,21 @@ async def delete_model(model_id: str) -> None:
     spec = _spec(model_id)
 
     def remove() -> None:
+        if spec.kind == "face" and framer.is_working():
+            raise api_error(409, "busy", "The app is looking for faces.")
         for job in store.list_jobs(status="running"):
             if spec.kind == "face" or job.settings["whisper"]["model"] == model_id:
                 raise api_error(409, "busy", "A running job uses this model.")
+        if voices := _voices_of(model_id):
+            fetching.forget(voices.id)
+            voices.stop()
         models.remove(model_id)
 
     await asyncio.to_thread(remove)
+
+
+def _voices_of(model_id: str) -> LocalVoices | None:
+    return next((one for one in SETS if one.model_id == model_id), None)
 
 
 @router.get("/system")

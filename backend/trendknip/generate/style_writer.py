@@ -6,6 +6,7 @@ import asyncio
 import json
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Any
 
 from ..config import Settings
 from ..errors import JobCancelled
@@ -57,23 +58,16 @@ async def _until_cancelled(idea: str, settings: Settings, cancelled: Callable[[]
 
 async def _ask(idea: str, settings: Settings) -> Written:
     provider = build_provider(settings.active_provider, settings)
-    system = load_prompt(PROMPT_VERSION)
+    provider.unload_after = True
     question = f"Idea for a style:\n{json.dumps(idea, ensure_ascii=False)}"
-    for _attempt in range(2):
-        try:
-            return parse(await provider.ask(system, question, SCHEMA))
-        except BadAnswer:
-            question += "\n\nAnswer with only the JSON object."
-    raise ProviderError("ai_bad_answer", "The AI gave no usable style.")
+    return await provider.ask(load_prompt(PROMPT_VERSION), question, SCHEMA, parse)
 
 
-def parse(answer: str) -> Written:
-    """Small models put text around the object, or forget a part of it."""
-    start, end = answer.find("{"), answer.rfind("}")
+def parse(data: Any) -> Written:
+    """Small models forget a part of the answer."""
     try:
-        data = json.loads(answer[start : end + 1])
         name, look = clean_text(str(data["name"])), clean_text(str(data["look"]))
-    except (ValueError, KeyError, TypeError) as exc:
+    except (KeyError, TypeError) as exc:
         raise BadAnswer("it is not the object that was asked for") from exc
     if not name or len(look) < 10:
         raise BadAnswer("a part is empty")

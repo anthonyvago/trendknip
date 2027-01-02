@@ -6,7 +6,7 @@ import { expect, test, type Page, type TestInfo } from '@playwright/test'
 
 import { saveSettings } from './backend'
 import type { CaptionScene } from './captions-page'
-import { drawLogo, folder, openProject, unfold } from './helpers'
+import { drawLogo, folder, openProject, stayOnClip, unfold } from './helpers'
 import { TITLE_START_S, type LogoLook } from '../src/features/editor/branding/layout'
 import type { Frame } from '../src/features/editor/captions/layout'
 import { toClip, toSource, type Cut } from '../src/features/editor/clipTime'
@@ -234,6 +234,7 @@ test('a title and removed pauses go together', async ({ page }, info) => {
 })
 
 test('choose a logo, place it, and see it in the editor and in a real export', async ({ page, request }) => {
+  await stayOnClip(page)
   test.setTimeout(180_000)
   await page.goto('/#/settings/logo')
   const { file } = await drawLogo(page, 'mine', 300, 150)

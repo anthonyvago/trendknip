@@ -41,7 +41,7 @@ export function DeleteProject({
     >
       <p className="font-medium break-words">{source.title}</p>
       <p>{t('projects.delete.text', { count: clipCount })}</p>
-      <p className="text-muted">{t(generated ? 'create.delete.copy' : 'projects.delete.exports')}</p>
+      <p className="text-muted">{t(generated ? 'generate.delete.copy' : 'projects.delete.exports')}</p>
       {posts.data && posts.data.length > 0 && <WaitingPosts posts={posts.data} />}
       <ErrorNote error={remove.error ?? posts.error} />
     </Dialog>

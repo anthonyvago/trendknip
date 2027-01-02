@@ -4,8 +4,10 @@ import {
   checkAddress,
   checkFilenamePattern,
   checkNumber,
+  completeOllamaAddress,
   checkOwnServer,
   exampleFilename,
+  withoutHttps,
 } from './validate'
 
 describe('checkNumber', () => {
@@ -64,6 +66,35 @@ describe('checkAddress', () => {
     'does not send a key unprotected to %s',
     (address) => expect(checkAddress(address)?.key).toBe('settings.problem.https'),
   )
+})
+
+describe('address of Ollama', () => {
+  it.each([
+    ['192.168.1.20:11434', 'http://192.168.1.20:11434'],
+    ['homeserver:11434', 'http://homeserver:11434'],
+    [' homeserver ', 'http://homeserver:11434'],
+    ['nas.local/', 'http://nas.local:11434'],
+    ['http://homeserver', 'http://homeserver:11434'],
+    ['homeserver:8080', 'http://homeserver:8080'],
+    ['[fd00::1]', 'http://[fd00::1]:11434'],
+    ['https://homeserver', 'https://homeserver'],
+    ['ollama.example.com', 'https://ollama.example.com'],
+    ['http://ollama.example.com:11434', 'http://ollama.example.com:11434'],
+    ['', ''],
+  ])('%j becomes %s', (typed, address) => expect(completeOllamaAddress(typed)).toBe(address))
+
+  it('stays safe outside the own network', () => {
+    const problem = (text: string) => checkAddress(completeOllamaAddress(text))?.key
+    expect(problem('192.168.1.20')).toBeUndefined()
+    expect(problem('http://ollama.example.com')).toBe('settings.problem.https')
+    expect(problem('https://me:secret@homeserver')).toBe('settings.problem.address')
+    expect(problem('')).toBe('settings.problem.address')
+  })
+
+  it('can do without https', () => {
+    expect(withoutHttps('https://homeserver')).toBe('http://homeserver:11434')
+    expect(withoutHttps('https://192.168.1.2:1234')).toBe('http://192.168.1.2:1234')
+  })
 })
 
 describe('file name pattern', () => {

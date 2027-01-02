@@ -5,7 +5,7 @@ as the code. The background is in [SPECIFICATION.md, chapter 12](../SPECIFICATIO
 
 ## Conventions
 
-- Every path starts with `/api` and needs the header `X-TrendKnip-Token`. Media paths start with `/media/` and carry a signature (`request.app.state.security.sign(path)`), because `<video>` and `<iframe>` cannot send headers.
+- Every path starts with `/api` and needs the header `X-TrendKnip-Token`. Media paths start with `/media/` and carry a signature (`request.app.state.security.sign(path)`), because `<video>` and `<iframe>` cannot send headers. A link works for 5 to 6 hours. It ends at a whole hour, so asking again gives the same link and the browser can keep a picture.
 - Times are ISO 8601 in UTC. Durations and positions in a video are seconds as a number.
 - Errors: `{"detail": {"code": "snake_case", "message": "English, for logs", ...extra}}`. Raise them with `api_error(status, code, message, **extra)` from `trendknip.api.errors`. The interface translates `error.<code>`. Any route can answer `404 not_found`, `422 invalid_request {fields}`, and `500 internal`.
 - `PATCH` and `PUT /settings` merge: fields left out stay the same.
@@ -20,38 +20,41 @@ not fit the quota at a new `discover.interval_hours`.
 ```ts
 interface Settings {
   general: { language: 'nl' | 'en' | null; terms_accepted_at: string | null; onboarding_done: boolean
-             ai_notice_accepted: string[]    // servers, such as https://api.openai.com
+             ai_notice_accepted: string[]    // servers, such as http://192.168.1.20:11434
              run_in_background: boolean }
-  active_provider: 'quick' | 'anthropic' | 'openai' | 'gemini' | 'ollama'   // 'quick' = without AI
+  active_provider: 'quick' | 'ollama'   // 'quick' = without AI
   providers: Record<string, { model: string; base_url: string | null }>
   whisper: { model: string; language: string; use_gpu: boolean; use_apple_gpu: boolean; compute_type: string }
   clips: { min_duration_s: number; max_duration_s: number; max_clips: number; extra_instructions: string
            channel_topic: string }
   export: { ratio: Ratio; caption_style: string; pauses: PauseStrength; loudness_lufs: number; prefer_hardware_encoder: boolean
-            crf: number; write_srt: boolean; directory: string | null; filename_pattern: string }
+            crf: number; write_srt: boolean; directory: string | null; filename_pattern: string
+            default_folder: 'videos' | 'app' | 'ask' }   // without a directory. ask: the hidden folder of before 0.1.2, and the user can be asked
+  export_folder: { path: string; suggested: string | null }   // read only: where clips go, and a better place to offer once
   branding: { logo: { id: string; width: number; height: number } | null   // read only, see "Your own look"
             logo_default: boolean; logo_size: number; logo_margin: number; logo_opacity: number
             logo_corner: 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right' }
   discover: { region: string; interval_hours: 2 | 3 | 4 | 6; hide_live: boolean; hide_shorter_than_s: number }
   imports: { youtube_enabled: boolean; youtube_consent_at: string | null; delete_sources_after_days: number | null }
   generate: { comfyui_url: string }   // empty: not set up
-  publish: { postiz_mode: 'cloud' | 'self_hosted'; postiz_url: string }
+  publish: { postiz_url: string }
   appearance: { follow_system: boolean; theme: string; light_theme: string; dark_theme: string }
   updates: { auto_check: boolean; auto_download: boolean; channel: 'stable' | 'beta' }
   keys_present: Record<SecretName, boolean>      // read only: a key for key_servers.current is stored
   key_servers: Record<SecretName, { current: string | null; stored: string | null }>   // read only
-  ai_receivers: Record<'anthropic' | 'openai' | 'gemini' | 'ollama',                   // read only
+  ai_receivers: Record<'ollama',              // read only
                        { server: string | null; needs_notice: boolean }>
+  old_keys: string[]                             // read only: stored keys of services that the app no longer uses
 }
-type SecretName = 'anthropic' | 'openai' | 'gemini' | 'youtube_api_key' | 'postiz_api_key'
+type SecretName = 'youtube_api_key' | 'postiz_api_key' | 'pexels_api_key' | 'pixabay_api_key'
 ```
 
 | Route | Purpose |
 |---|---|
-| `PUT /settings/secrets/{name}` `{value, server?}` | Store a key in the OS keyring, for the server the settings point to now. `server` is the one the user saw (`key_servers.current`); `409 address_changed` if it is another one by now. `422 address_missing` for an own Postiz server without an address, `503 keyring_unavailable`, `422 invalid_key` for characters that no key has. |
-| `DELETE /settings/secrets/{name}` | Remove a key, whatever server it is for. `503 keyring_unavailable` when it may still be there |
+| `PUT /settings/secrets/{name}` `{value, server?}` | Store a key in the OS keyring, for the server the settings point to now. `server` is the one the user saw (`key_servers.current`); `409 address_changed` if it is another one by now. `422 address_missing` for Postiz without an address, `503 keyring_unavailable`, `422 invalid_key` for characters that no key has. |
+| `DELETE /settings/secrets/{name}` | Remove a key, whatever server it is for. Also one of `old_keys`; such a name can only be removed. `503 keyring_unavailable` when it may still be there |
 
-**A key belongs to one server**: the scheme, host, and port it was entered for, such as `https://api.openai.com`. The app never sends it to another one. When the address changes, `keys_present` becomes false, `key_servers.stored` still names the server of the stored key, and the user is asked for a new key. Going back to the old address makes the stored key work again. A new key replaces the stored one. Keys stored by an older version belong to the address in the settings at that moment, or else to the service itself.
+**A key belongs to one server**: the scheme, host, and port it was entered for, such as `https://postiz.example.com`. The app never sends it to another one. When the address changes, `keys_present` becomes false, `key_servers.stored` still names the server of the stored key, and the user is asked for a new key. Going back to the old address makes the stored key work again. A new key replaces the stored one. Keys stored by an older version belong to the address in the settings at that moment, or else to the service itself.
 
 **Addresses** in `providers.*.base_url` and `publish.postiz_url` are checked when they change: `422 bad_address {fields}` for anything but http or https, for a name or password in the address, and for IP addresses in another notation, `422 https_required {fields}` for http outside the user's own network. `503 keyring_unavailable` when an old key cannot be tied to its server first. An address without a scheme gets https.
 
@@ -60,17 +63,21 @@ type SecretName = 'anthropic' | 'openai' | 'gemini' | 'youtube_api_key' | 'posti
 ## Sources, jobs, and clips (phase 2)
 
 ```ts
-interface Source { id: string; type: 'upload' | 'youtube' | 'link'; title: string; url: string | null; video_id: string | null
+interface Source { id: string; type: 'upload' | 'youtube' | 'link' | 'made'; title: string; url: string | null; video_id: string | null
   filename: string | null; channel: string | null; duration_s: number; width: number | null; height: number | null
   fps: number | null; has_audio: boolean; has_video: boolean
   file_state: 'present' | 'pending' | 'removed'      // pending: not downloaded or chosen yet
   size_bytes: number; created_at: string; rights: Rights | null }   // rights: phase 4
 
 interface Job { id: string; source_id: string; status: 'queued' | 'running' | 'failed' | 'done' | 'cancelled'
-  current_stage: '' | 'download' | 'prepare' | 'transcribe' | 'highlights' | 'reframe' | 'captions'
+  current_stage: '' | 'download' | 'prepare' | 'transcribe' | 'highlights' | 'captions'
   paused_until: string | null; is_first: boolean
+  // While it waits: its place among those that want the same (1 is next), and the job that is busy there
+  place: number | null; waits_for: string | null
   progress: number; error_code: string | null; error: string | null; provider: string
+  needed_bytes: number | null; free_bytes: number | null   // with disk_full; needed_bytes includes the 500 MB that stay free
   created_at: string; updated_at: string; started_at: string | null; finished_at: string | null
+  framing: { done: number; total: number } | null     // clips framed ahead of time; null once nothing goes on
   clip_count: number; approved_count: number          // approved_count: clips that are kept or exported
   thumbnail_url: string | null; source: Source | null }   // thumbnail_url: signed
 
@@ -105,7 +112,8 @@ interface TranscriptWord { index: number; text: string; original: string; start:
 interface CropPath { source_width: number; source_height: number; segments: { start_s: number; end_s: number
   width: number; height: number; keyframes: { t: number; x: number; y: number }[]; fit: boolean; strategy: string }[]
   // faces_unavailable: automatic framing was asked for, but faces cannot be looked for now. The frame is centred
-  warning: 'faces_unavailable' | null
+  // framing_failed: the app stopped twice while it looked for faces in this clip
+  warning: 'faces_unavailable' | 'framing_failed' | null
   faces: [number, number] | null }   // top and bottom of the faces for most of the clip, as fractions of the frame
 
 interface Export { id: string; clip_id: string; path: string; filename: string; exists: boolean; ratio: Ratio
@@ -115,7 +123,8 @@ interface ExportTask { id: string; clip_id: string; clip_title: string; job_id: 
   for_post: boolean         // part of sending a post, not started by the user
   batch: string | null      // the same for exports that were started together
   status: 'queued' | 'running' | 'done' | 'failed' | 'cancelled'
-  progress: number; error_code: string | null; export: Export | null }
+  progress: number; error_code: string | null; export: Export | null
+  needed_bytes: number | null; free_bytes: number | null }   // with disk_full
 
 interface CaptionStyle { id: string; name: string; builtin: boolean; font: 'Anton' | 'Inter' | 'Archivo'
   size: number              // font size as a fraction of the frame height
@@ -156,16 +165,18 @@ How captions are drawn, in the preview and in the export (`H` is the frame heigh
 
 | Route | Purpose |
 |---|---|
-| `POST /sources/import` `{path}` | Copy a local file chosen in the system dialog. `415 unsupported_format`, `422 no_audio`, `422 unreadable_media`, `507 disk_full` |
-| `POST /sources/upload` (multipart `file`) | The same for a dropped or browser file |
+| `POST /sources/import` `{path, import_id?, again?}` | Copy a local file chosen in the system dialog. `409 already_added` `{source_id, job_id}`: a file with this name and size is here already; `again: true` adds it anyway. `415 unsupported_format`, `422 no_audio`, `422 unreadable_media`, `507 disk_full` |
+| `GET /sources/importing/{import_id}` → `{progress}` | How far the copy is, 0..1. null: not started, or finished. `import_id` is made up by the caller |
+| `DELETE /sources/importing/{import_id}` | Stop the copy. `POST /sources/import` then answers `409 cancelled` and leaves nothing behind |
+| `POST /sources/upload?again` (multipart `file`) | The same for a dropped or browser file |
 | `POST /sources/{id}/subtitles` `{path}` | Attach an `.srt`; transcription is skipped. `422 bad_subtitles` |
 | `GET /sources`, `GET /sources/{id}`, `DELETE /sources/{id}` | Lists are complete, newest first. `GET /sources` leaves out videos from the feed whose analysis was never started. `DELETE` removes the media, jobs, and clips, never exported files or posts. `409 busy` while a job runs |
 | `GET /sources/{id}/posts` → `Publication[]` | Posts with clips of this source that still wait in Postiz: drafts, posts on their way there, and scheduled posts whose moment has not passed |
-| `POST /jobs` `{source_id, confirm_large?}` → `201 Job` | Start the analysis with the current settings. The job keeps its own copy of them. A source can have several jobs; each has its own clips, and an earlier one never changes. The transcript of an earlier job is used again when the speech model, the language, and the file are the same. `404 source_not_found`. `409 ai_notice_required` `{provider, server}`: text would go to a server that is not in `general.ai_notice_accepted`; show `AiNotice` and start again. Another address is another server, also in the own network. Only an Ollama or OpenAI-compatible server on this computer needs no notice. Older versions stored the name of the provider; that counts for the address in the settings at that moment. `409 ai_no_key` and `409 ai_model_missing` `{provider}`: the chosen AI is not set up |
+| `POST /jobs` `{source_id, confirm_large?, without_ai?}` → `201 Job` | Start the analysis with the current settings. The job keeps its own copy of them. `without_ai` chooses moments without AI for this job only. A source can have several jobs; each has its own clips, and an earlier one never changes. The transcript of an earlier job is used again when the speech model, the language, and the file are the same. `404 source_not_found`. `409 ai_notice_required` `{provider, server}`: text would go to a server that is not in `general.ai_notice_accepted`; show `AiNotice` and start again. Another address is another server, also in the own network. Only a server on this computer needs no notice. Older versions stored the name of the provider; that counts for the address in the settings at that moment. `409 ai_model_missing` `{provider}`: no model is chosen |
 | `GET /jobs`, `GET /jobs/{id}` | All jobs, newest first. Several can be `running`. A job is `queued` whenever it waits for its turn, also halfway: `current_stage` is then the step it waits for, and `progress` what is done. `paused_until`: a website refused another download, and this one is tried after that moment. `is_first`: the user put it before the others, also after a restart |
 | `POST /jobs/{id}/first` → `Job` | Let a waiting job go before all others in every lane. What is running goes on. `409 job_not_waiting` |
-| `GET /jobs/{id}/events` | SSE: `snapshot` (Job), `progress` `{stage, stage_progress, overall, detail}`, `waiting` `{stage}` (waits for its turn to do this step), `done`, `failed` `{error_code, error}`, `cancelled`, `heartbeat`. `detail`: `model_download` while the speech model is fetched, else null. The stream ends after `done`, `failed`, `cancelled`, or the snapshot of a job that has ended |
-| `POST /jobs/{id}/cancel`, `POST /jobs/{id}/retry` | A running job answers `running` until it has stopped, then the `cancelled` event follows. A waiting job is `cancelled` at once. Retry resumes at the stage that stopped. Parts of the text that an AI service already judged are not sent, or paid for, again. While there are no clips yet it takes over the current settings, because a missing key or model is fixed there; then the same `409` answers as for a start apply. `409 job_not_active`, `409 job_active` |
+| `GET /jobs/{id}/events` | SSE: `snapshot` (Job), `progress` `{stage, stage_progress, overall, detail, seconds_left, thinking}`, `waiting` `{stage}` (waits for its turn to do this step), `done`, `failed` `{error_code, error}`, `cancelled`, `heartbeat`. `detail`: `model_download` while the speech model is fetched, `thinking` while an AI works, else null. `seconds_left`: for this step, null until that can be said honestly. `thinking`, every 3 seconds: `{part, parts, seconds, model, server}`, with how long the AI has been busy with this part. The stream ends after `done`, `failed`, `cancelled`, or the snapshot of a job that has ended |
+| `POST /jobs/{id}/cancel`, `POST /jobs/{id}/retry` | A running job answers `running` until it has stopped, then the `cancelled` event follows. A waiting job is `cancelled` at once. Retry resumes at the stage that stopped. Parts of the text that an AI already judged are not sent again. While there are no clips yet it takes over the current settings, because a missing key or model is fixed there; then the same `409` answers as for a start apply. `409 job_not_active`, `409 job_active` |
 | `GET /jobs/{id}/clips` | Ranked |
 | `GET /jobs/{id}/media` → `{video_url \| null, progress \| null}` | Signed path for the player. Not every webview plays mkv, webm, HEVC, or 10-bit video, so those get a copy in H.264 of at most 720p. `video_url` is null while it is being made: ask again. Because of that copy, place the crop with fractions of `source_width` and `source_height`. `404 media_missing` |
 | `/media/source/{id}`, `/media/thumbnail/{id}` | Signed. The id of a job or a source. Supports ranges. `404 media_missing`, `409 not_ready` while a playable copy is being made |
@@ -180,19 +191,22 @@ How captions are drawn, in the preview and in the export (`H` is the frame heigh
 | `POST /clips/{id}/export` → `202 ExportTask` | Renders the clip as it is saved now, in the background, one at a time. Asking again while the same export waits gives the same task. `409 media_missing`, `422 unknown_style` |
 | `POST /jobs/{id}/export` → `202 {tasks: ExportTask[], skipped}` | Renders every approved clip, one after another. `skipped`: clips that already have a file that matches. `507 batch_disk_full` `{needed_bytes, free_bytes}` when they do not all fit; then nothing starts. `409 media_missing`, `422 unknown_style`, `404 job_not_found` |
 | `POST /exports/batches/{batch}/cancel` → `ExportTask[]` | Cancels what is not finished yet. An export that a post waits for as well goes on, outside the batch |
+| `POST /exports/folder` → `{show}` | Makes the folder for clips when needed. `show`: its newest clip, or the folder itself while it is empty; showing that in Finder or Explorer opens the folder. `409 folder_unavailable` |
 | `GET /exports/tasks`, `POST /exports/tasks/{id}/cancel` | Poll while a task is active |
-| `GET /exports/{id}/media` → `{video_url}` | Signed path of an exported file. Only when it is unchanged, and in the current or the standard folder for exports. `404 media_missing` |
+| `GET /exports/{id}/media` → `{video_url}` | Signed path of an exported file. Only when it is unchanged, and in the current folder for exports or one of the default ones. `404 media_missing` |
 | `GET /caption-styles` → `CaptionStyle[]` | The built-in styles, then those of the user (phase 6) |
-| `GET /ai/providers` → `{name, requires_key, has_key, available, detail_code, models: {id, name}[]}[]` | `detail_code`: `ok`, `no_key`, `bad_key`, `unreachable`, `no_models`, `rate_limited`, `error`. Ollama models that run in the cloud are left out. `requires_key` is false for a server in the user's own network. Providers do not follow redirects (`unreachable`), and use no proxy for the own network |
+| `GET /ai/providers` → `{name, available, detail_code, models: {id, name}[]}[]` | `detail_code`: `ok`, `unreachable`, `no_models`, `error`, `not_ollama` (another program answers) and `http_only` (https at a server in the own network that only has http). `GET /ai/providers/{name}` does this for one provider. Ollama models that run in the cloud are left out. Providers do not follow redirects (`unreachable`), and use no proxy for the own network |
 | `POST /ai/ollama/pull` `{model}` | `422 cloud_model`. SSE: `progress` `{completed, total, status}`, `done`, `failed` `{error_code}`. Closing the connection stops the download |
-| `GET /models` → `Model[]`, `POST /models/{id}/download` → `202 Model`, `DELETE /models/{id}` | `Model = {id, kind: 'speech' \| 'face', size_bytes, installed, recommended, download: {progress, error_code} \| null, chip: {outcome: 'chip' \| 'slower' \| 'different' \| 'failed', gain: number \| null} \| null}`. `chip` says how the trial of a Mac's graphics chip ended. For speech models `id` is the value of `whisper.model`. Poll while `download` is set without an `error_code`. `DELETE` also stops a download. `409 busy` when a running job uses the model |
-| `GET /health` → `{status, version, busy, work}` | `work`: what is running, any of `analysis`, `export`, `voice`, `post`, `model_download`, `ytdlp_update`. `busy`: whether that is anything. An app update waits for it, and closing the app asks first (SPECIFICATION.md, 5.5). A job that only waits until `paused_until` does not count. New kinds of work are added in `backend/trendknip/activity.py` |
+| `GET /models` → `Model[]`, `POST /models/{id}/download` → `202 Model`, `DELETE /models/{id}` | `Model = {id, kind: 'speech' \| 'face' \| 'voice', size_bytes, installed, recommended, download: {progress, error_code} \| null, chip: {outcome: 'chip' \| 'slower' \| 'different' \| 'failed', gain: number \| null} \| null}`. `chip` says how the trial of a Mac's graphics chip ended. For speech models `id` is the value of `whisper.model`. Poll while `download` is set without an `error_code`. `DELETE` also stops a download. `409 busy` when a running job uses the model |
+| `GET /health` → `{status, version, busy, work}` | `work`: what is running, any of `import`, `create`, `analysis`, `export`, `voice`, `post`, `model_download` (not the voices that the app gets by itself), `ytdlp_update`. `busy`: whether that is anything. An app update waits for it, and closing the app asks first (SPECIFICATION.md, 5.5). A job that only waits until `paused_until` does not count. New kinds of work are added in `backend/trendknip/activity.py` |
 | `GET /system` | What this computer can do: versions, graphics card, hardware encoding |
-| `GET /storage` → `{root, free_bytes, media_bytes, work_bytes, exports_bytes, models_bytes}` | |
+| `GET /storage` → `{root, free_bytes, media_bytes, work_bytes, exports_bytes, models_bytes}` | `work_bytes`: also what videos from a prompt are made of, with the voices that read ahead |
 
-Export task error codes: `disk_full`, `ffmpeg_failed`, `folder_unavailable`, `voice_missing` (a recording is gone), `internal`. An unknown id gives `404 not_found`.
+Every `507 disk_full` has `needed_bytes`, including the 500 MB that stay free, and `free_bytes`. A model download that stopped for that reason has them too.
 
-Job error codes: `rights_required`, `bad_subtitles`, `no_speech`, `no_clips`, `model_missing`, `model_download_failed`, `ai_no_key`, `ai_bad_key`, `ai_rate_limited`, `ai_unreachable`, `ai_model_missing`, `ai_model_slow` (Ollama did not answer in time), `ai_ollama_settings` (a quantized cache without flash attention), `ai_model_unusable` (does not fit or work on this computer), `ai_refused`, `ai_bad_answer`, `media_missing`, `disk_full`, `ffmpeg_failed`, `crashed` (the app stopped twice during this job), `internal`.
+Export task error codes: `disk_full`, `export_failed`, `folder_unavailable`, `voice_missing` (a recording is gone), `internal`. An unknown id gives `404 not_found`.
+
+Job error codes: `rights_required`, `bad_subtitles`, `no_speech`, `no_clips`, `model_missing`, `model_download_failed`, `ai_ollama_unreachable`, `ai_model_missing`, `ai_model_slow` (Ollama did not answer in time), `ai_ollama_settings` (a quantized cache without flash attention), `ai_model_unusable` (does not fit or work on this computer), `ai_bad_answer`, `media_missing`, `disk_full`, `ffmpeg_failed`, `crashed` (the app stopped twice during this job), `internal`.
 
 `Clip.reason` of a clip that was chosen without AI (`provider: 'quick'`) is a list of codes instead of a sentence, for example `quick:question,number,ending`. There is always at least one:
 
@@ -249,7 +263,7 @@ change of the region or of the YouTube key, the interface calls `POST /discover/
 ## From trend to clip (phase 4)
 
 ```ts
-interface Rights { basis: 'own' | 'permission' | 'creative_commons'; note: string; attribution: string; confirmed_at: string
+interface Rights { basis: 'own' | 'permission' | 'creative_commons' | 'made'; note: string; attribution: string; confirmed_at: string
   // What the user adds to a video of someone else. null: did not say, []: nothing yet
   contribution: ('voice' | 'intro' | 'own_material')[] | null }
 interface ImportEstimate { duration_s: number | null; estimated_bytes: number | null   // null: the website does not say
@@ -300,7 +314,8 @@ interface Publication { id: string; export_id: string; clip_id: string; clip_tit
   progress: number | null          // 0..1 while the clip is uploading
   error_code: string | null; error: string | null   // error: the text of Postiz or the platform, if any
   retry_at: string | null          // only with rate_limited
-  remote_url: string | null; created_at: string }
+  remote_url: string | null; created_at: string
+  clip_changed: boolean }          // the clip is different now than in this post; only set by the calendar and GET /publish/{id}
 interface PublishItem { clip_id: string; integration_id: string
   content: string                  // the final text, hashtags and attribution included
   title?: string; settings?: Record<string, string | boolean>
@@ -309,7 +324,7 @@ interface PublishItem { clip_id: string; integration_id: string
 
 | Route | Purpose |
 |---|---|
-| `POST /publish/test` → `{ok, code}` | `ok`, `key_missing` (also when the stored key is for another server), `key_invalid`, `no_subscription`, `unreachable`, `bad_address`, `https_required`, `postiz_error` |
+| `POST /publish/test` → `{ok, code}` | `ok`, `key_missing` (also when the stored key is for another server), `key_invalid`, `unreachable`, `bad_address`, `https_required`, `postiz_error` |
 | `GET /publish/channels` → `Channel[]` | Same codes as errors: `502` for `unreachable` and `postiz_error`, `422` for `bad_address` and `https_required`, otherwise `409` |
 | `POST /publish/suggest` `{clip_id, provider}` → `{title, content, hashtags, attribution}` | `content` ends with `attribution` when the rights require it, and does not contain the hashtags. `hashtags`: `string[]`, with `#` |
 | `POST /publish/validate` and `POST /publish` `{mode, scheduled_at?, confirmed?, own_contribution?, items: PublishItem[]}` | `validate` → `{problems: {index, field, code, limit?}[]}`. `publish` → `202 Publication[]`; `422 validation_failed {problems}`, `409 not_confirmed` for `now` |
@@ -348,7 +363,23 @@ Required settings, for drafts too. The backend adds `__type` and the title:
 
 A problem with `scheduled_at` has the index of the item when that item has its own moment.
 
-Error codes of a failed publication: `unknown_outcome` (the post may exist or be online; `error` can be empty), `interrupted` (the app closed before it was sent), `rate_limited`, `plan_limit`, `postiz_refused`, `platform_failed`, `remote_missing` (deleted in Postiz), `export_changed`, `not_exported`, those of an export task, `file_too_large`, `date_in_past`, `internal`, and the connection codes above. A post with mode `now` stays `scheduled` until a refresh sees that the platform published it. A draft that the user plans in Postiz becomes `scheduled`, with that moment.
+Error codes of a failed publication: `unknown_outcome` (the post may exist or be online; `error` can be empty), `interrupted` (the app closed before it was sent), `rate_limited`, `postiz_refused`, `platform_failed`, `remote_missing` (deleted in Postiz), `export_changed`, `not_exported`, those of an export task, `file_too_large`, `date_in_past`, `internal`, and the connection codes above. A post with mode `now` stays `scheduled` until a refresh sees that the platform published it. A draft that the user plans in Postiz becomes `scheduled`, with that moment.
+
+### Posting without Postiz
+
+```ts
+interface PostTexts { title: string; content: string   // content: complete, with credit and hashtags
+  edited: boolean; attribution: string; title_limit: number | null; text_limit: number }
+```
+
+`platform`: `youtube`, `tiktok`, `instagram`, `facebook`, `linkedin`; another one: `422 invalid_request`.
+
+| Route | Purpose |
+|---|---|
+| `GET /publish/texts/{clip_id}/{platform}` → `PostTexts` | The texts of the user, or else a suggestion |
+| `PUT /publish/texts/{clip_id}/{platform}` `{title, content}` → `PostTexts` | Remembers them |
+| `DELETE /publish/texts/{clip_id}/{platform}` → `PostTexts` | Back to the suggestion |
+| `POST /publish/by-hand` `{clip_id, platform, posted_at}` → `201 Publication` | The user posted the clip. Sends nothing. The publication is `published`, with an empty `integration_id`. The same file on the same platform again corrects the date. `409 not_exported`, `422 date_in_future` |
 
 ## Results
 
@@ -440,7 +471,198 @@ How they are heard, in the preview and in the export, in the time of the finishe
 - The export brings the clip to the chosen loudness first, mixes the voice in at the same loudness, and then measures and corrects the whole.
 - The code is in `backend/trendknip/pipeline/voice.py` and `frontend/src/features/editor/voice/layout.ts`. `backend/tests/data/voice.json` holds both to the same answers.
 
-## Creating a video
+## Videos from a prompt
+
+```ts
+interface Plan { subject: string            // the prompt without what is said below
+  count: number                            // 1..10. One when the prompt names no number
+  seconds: number                          // 15..90, per video
+  language: 'en' | 'nl'
+  different: boolean                       // every video a story of its own. Always true for more than one
+  tone: '' | 'funny' | 'scary' | 'exciting' | 'sad' | 'calm'   // when the prompt says so
+  story: string | null                     // a text in the prompt that has to be used as it is, such as "use this story: ..."
+  kind: 'story' | 'ad' | 'invitation' | 'announcement'; facts: Facts | null   // see create/facts.py
+  style: '' | 'realistic' | 'drawn'        // '': the prompt does not say, so `pictures` decides
+  said: ('count' | 'seconds' | 'language')[] }   // which of these the prompt named; the rest is a default
+
+interface CreationOptions {
+  voice: { kind: 'computer'; id: string; speed: number }   // id: see Voices, empty: the one that fits the prompt. speed: 0.8..1.3
+       | { kind: 'own' }                   // the user records or chooses a file per video
+  pictures: string[]                       // sources that may be used, the most wanted first. see `Plan.style` for which of them count
+  sound: 'none' | 'soft'                   // soft: quiet sound under the voice, made by the app
+  look: Look | null                        // null: the app chooses, another one for every video
+  characters: Character[]                  // 0..4, the main character first. Empty: the app chooses
+  inspirations: string[] }                 // what the look was made from, see "Looks"
+
+type CreationStatus = 'working' | 'done' | 'cancelled'
+interface Creation { id: string; prompt: string; plan: Plan; options: CreationOptions; status: CreationStatus
+  job_id: string | null                    // the project, from the first finished video on
+  created_at: string; videos: CreationVideo[] }
+
+interface CreationVideo { id: string; position: number            // from 1
+  status: 'waiting' | 'working' | 'needs_voice' | 'done' | 'failed' | 'cancelled'
+  step: '' | 'download' | 'story' | 'voice' | 'pictures' | 'video'
+  step_done: number; step_of: number       // for the words: scene 3 of 8. step_of 0: not known
+  waits: boolean                           // for its turn, because other work is busy
+  error_code: string | null
+  preview: { url: string; start_s: number; end_s: number } | null   // signed: the file of the project and the part of this video.
+                                           // Keeps the old part while the video is made again
+  disclose: boolean                        // the answer for YouTube about altered or synthetic content: a picture of it is synthetic
+  outdated: boolean                        // changed since it was made. POST .../make makes it again
+  story: Story | null; clip_id: string | null }
+
+interface Story { title: string; description: string; hashtags: string[]
+  hero: string; place: string; ending: string    // what the app compares the videos by; ending is a spoiler
+  to_check: boolean                        // tips, facts, or history: the user has to check it
+  scenes: Scene[] }
+interface Scene { id: string; text: string        // what is said, 1..300 characters
+  wish: string                             // what the picture should show, in English, 0..300
+  title: string                            // clean text over the picture, at most two lines: the name in an ad, 0..120
+  shows: Shows | null                      // what the app draws. null: it follows from the text
+  picture: Picture | null; start_s: number | null; end_s: number | null }   // in the finished video
+interface Shows { place: string; things: { kind: string; colour: string | null; word: string }[]   // at most two; word: on a sign
+  who: 'nobody' | 'one' | 'two' | 'group'; action: string   // one: the main character
+  time: 'day' | 'evening' | 'night' | null; shot: 'wide' | 'close' | 'behind' | 'low' | null }   // the lists are in create/shows.py
+interface Picture { source: string; ref: string   // ref: what the source itself knows it by
+  kind: 'image' | 'video'; from_s: number  // video: where the used part starts
+  credit: string                           // maker and link, when the terms of the source ask for it
+  synthetic: boolean                       // made by an AI, in videos of older versions
+  chosen: boolean                          // by the user, so it is not replaced when the story changes
+  thumbnail_url: string | null }           // signed
+
+interface CreateChoices {
+  writer: { provider: string; model: string; server: string | null; ready: boolean; error_code: string | null; notice: boolean }
+  pictures: { id: string; ready: boolean; error_code: string | null; needs_key: boolean; online: boolean }[] }
+```
+
+| Route | Purpose |
+|---|---|
+| `GET /create/choices` → `CreateChoices` | What can be used on this computer |
+| `POST /create/understand` `{prompt}` → `Plan & { stories: number; longest_s: number \| null; missing: ('name' \| 'what' \| 'when')[]; voice: { id; name; varied: boolean } }` | By rules, without an AI and at once. `stories`: how many different ones the app can tell without an AI. `longest_s`: how long those can last at most, about; null when an AI writes them. `voice`: the recommended one. `varied`: the other videos of the prompt get other ones. `missing`: what an ad or invitation still needs; `POST /create` then gives `422 ad_needs_name`, `ad_needs_what`, or `ad_needs_when`. For showing it while the user types |
+| `POST /create` `{prompt, plan?, options?, stories?: string[], confirm_download?, accept_terms?}` → `201 Creation` | Starts. `plan` can hold a part: what is left out is read from the prompt. `options` left out: `settings.create`. A voice that is still coming is waited for. `confirm_download` and `accept_terms`: the yes to `409 voice_download_required` and `409 voice_terms_required`, see Voices. `stories`: texts of the user, one per video, used as they are; then no AI is needed and `count` follows. `422 prompt_empty`, `422 prompt_unsuitable`, `409 ai_notice_required` `{provider, server}`, `409 ai_model_missing`, `409 writer_missing` (no AI is chosen, and there are no `stories`), `409 pictures_missing` (`plan.style` is `realistic` and no source of real pictures is ready; nothing was made), `507 disk_full` |
+| `GET /create` → `Creation[]`, `GET /create/{id}` | The newest 20, newest first. Poll once a second while the status is `working` |
+| `POST /create/{id}/cancel`, `POST /create/{id}/resume` | What is finished stays |
+| `POST /create/{id}/videos/{video}/cancel` → `Creation` | Stops one video, the others go on. `.../make` starts it again |
+| `DELETE /create/{id}` | Also its files. The project stays |
+| `POST /create/{id}/videos` → `Creation` | One more video on the same prompt |
+| `PATCH /create/{id}/videos/{video}` `{title?, description?, hashtags?, scenes?}` | `scenes` replaces the list: `{id?, text, wish, title?, shows?}[]`, 1 to 20. Without `title` it stays what it was. A new text without a new `wish` or `shows` clears both, so the picture follows the text. A scene that keeps its id and text keeps its voice, and with the same `wish` its picture. The title, description, and hashtags also go to the clip, unless the user changed them there. `409 busy` while this video is being made |
+| `POST /create/{id}/videos/{video}/rewrite` `{wish?}` | Another story. `wish`: what has to be different |
+| `POST /create/{id}/videos/{video}/make` | Makes it (again) with what it has now. Also after `failed` |
+| `POST /create/{id}/videos/{video}/voice` `{path}`, `.../voice/upload` (multipart `file`) | The user's own voice for a video, see "Your own voice". The errors are the same |
+| `GET /create/footage` → `{id, filename, duration_s, size_bytes, missing}[]` | The user's own footage, for the source `own`. `missing`: the file is not where it was |
+| `POST /create/footage` `{path}` → `201` | Uses a file where it is, without copying it. `404 file_missing`, `422 unsupported_format`, `unreadable_media`, `no_picture`, `footage_too_short` (under 3 seconds), `too_much_footage` (200 files) |
+| `POST /create/footage/upload` (multipart `file`) → `201` | The same for a browser, which has no paths. The app keeps this copy. Also `507 disk_full` |
+| `DELETE /create/footage/{id}` | Forgets it. The file of the user stays |
+| `POST /create/{id}/videos/{video}/scenes/{scene}/picture` `{source, ref, from_s?}` or `{source}` or `{}` | Chooses a picture, asks a source for another one, or lets the app pick again. `404 picture_missing`, `409 picture_source_missing` |
+
+Error codes of a video: `story_too_alike`, `story_unusable`, `story_unsuitable` (after three attempts), the `ai_` codes of a job, `voice_model_missing`, `model_download_failed`, `voice_failed`, `create_failed` (drawing or joining went wrong), `picture_failed`, `picture_missing`, `pictures_missing` (no source of real pictures is ready), `picture_none` (none of them had anything for any scene), `stock_no_key` (a stock site without its key), `ffmpeg_failed`, `disk_full`, `internal`.
+
+### Voices
+
+| Route | Purpose |
+|---|---|
+| `GET /create/voices?language=` → `Voice[]` | Every voice for that language, also of a set that is not there. Those of the system last |
+| `GET /create/voice-sets` → `VoiceSets` | Which sets are there and how far the others are. The app gets them by itself, see `create/voices/fetching.py` |
+| `POST /create/voice-sets` `{ids: string[]}` → `202 VoiceSets` | The user wants these sets, also when they deleted them. `POST /models/{id}/download` does the same. `DELETE /models/{id}` keeps a set away from then on |
+| `POST /create/voice-sets/first` `{ids}` → `202 VoiceSets` | The user looks at a voice of this set, so it goes before the others. A set that is `away` stays away |
+| `POST /create/voice-sets/terms` `{ids}` → `VoiceSets` | The user saw the rules of these sets and agrees |
+| `POST /create/{id}/videos/{video}/speak` `{voice: {id, speed}, all?, confirm_download?, accept_terms?}` → `Creation` | The same story, word for word, in another voice; `all`: every video that has a story. No AI and no source of pictures is asked |
+| `POST /create/{id}/videos/{video}/speak/undo` → `Creation` | Back to the voice before, which was kept |
+| `GET /create/{id}/videos/{video}/readings` → `{ ready: string[] }` | Voices that have read the whole story as it is now. The app lets them do that in the background |
+| `POST /create/{id}/videos/{video}/sample` `{voice_id}` → sound | The whole story for a voice that is ready. Otherwise the first sentence, and the rest is then read before anything else. `409 voice_model_missing`, `409 voice_terms_required` |
+| `GET /create?job_id=` | The creation that made a project, or an empty list |
+
+```ts
+interface Voice { id: string; source: 'kitten' | 'supertonic' | 'pokka' | 'system'; name: string
+  language: 'en' | 'nl'; gender: 'f' | 'm' | ''; accent: string; styles: string[]
+  sample_url: string }                                 // comes with the app, except for the system
+interface VoiceSets { automatic: boolean; sets: VoiceSet[] }  // automatic: settings.create.auto_voices
+interface VoiceSet { id: string; model_id: string; size_bytes: number; progress: number
+  state: 'ready' | 'coming' | 'queued' | 'retrying' | 'no_space' | 'away'
+  // retrying: after an error, by itself. away: deleted, or the app may not get it by itself
+  needed_bytes: number | null; free_bytes: number | null   // with no_space
+  needs_terms: boolean; accepted: boolean }            // its licence has rules for users
+// A video has: voice: { id; name; source } | null (null: a recording of the user),
+// recommended_voice: string, and can_undo_voice: boolean
+// The source can also be one that is gone, in a video of an older version
+```
+
+Codes: `voice_missing`, `voice_model_missing`, `voice_failed`, `video_busy`, and from everything that needs a voice: `409 voice_download_required` `{sets: string[]}` when its set is `away`: show the size, call `POST /create/voice-sets`, and ask again; `409 voice_terms_required` `{sets}` before the first use of a set with rules: show them, call `.../terms`, and ask again.
+
+`settings.create` = `{ voices: { en: string | null; nl: string | null }, speed: number, favourite_voices: string[], auto_voices: boolean, voice_sets: string[], deleted_voice_sets: string[], voice_terms: string[], own_voice: boolean, pictures: string[], sound: 'none' | 'soft' }`: what a new creation uses when the user chooses nothing else. A voice that is null is the recommended one. `voice_sets`: those that the user asked for. `deleted_voice_sets`: stay away. `voice_terms`: whose rules were accepted.
+
+The length: `seconds` is that of the finished video. It is measured on the voice. More than 15% off is put right by speaking a little faster or slower, and otherwise by writing the story again.
+
+The clips have the status `kept`, so `POST /jobs/{id}/export` exports all of them. `GET /health` names the work `create`.
+
+The project of a creation is a normal source and job. `Source.type` and `Rights.basis` are `made`, and the job has `provider: 'made'` and `status: 'done'`. `GET /clips/{id}/words` gives no words outside the video of the clip, and trimming goes no further than that. A video that is made again is added to the end of the file: the clip keeps its id and style, and loses corrections of words, kept pauses, and its trim.
+
+A source can deliver a file that is not of the app: the original of the user, or a shared copy. The app only reads it. When it has moved or was changed later, the finished video stays as it is. Only making that scene again needs it: then the scene gets another picture, or, when the user had chosen it, the video fails with `picture_missing`.
+
+**The sources**
+
+| `id` | What it is | `error_code` when it is not ready |
+|---|---|---|
+| `drawn` | Drawn by the app. Always works | |
+| `own` | Another part of the user's own footage for every scene. Parts that were in no video yet go first, and no part comes twice in one creation | `footage_missing` |
+| `pexels`, `pixabay` | Free videos, with the user's own key (`pexels_api_key`, `pixabay_api_key` in the settings). At most five words of `Scene.wish` go there, without brands | `stock_no_key`, `keyring_unavailable` |
+
+**Realistic or drawn.** `Plan.style` decides, whatever `settings.create.pictures` says. Only a `plan.style` in `POST /create` overrules the prompt. `drawn`: `own` when it is in `options.pictures`, then `drawn`. `realistic`: the ready sources of `options.pictures` without `drawn`, and when none is left, `pexels` and `pixabay` when they have a key. Nothing is drawn then: a scene for which nothing is found is searched for in other words, then gets something from the search of a scene close by, and then `Picture.source` is `card`: the words in the colours of the video, with `Picture.error_code` `picture_none`. A video of only cards is not made. `''`: `options.pictures` in order, then `drawn`.
+
+They can also stop with `stock_key_invalid` and `stock_limit` (no searches left for now), `offline`, `picture_missing`, `picture_failed`, and `disk_full`.
+
+**Sources of pictures** are classes in `backend/trendknip/create/pictures/`, see `base.py` there: `id`, `state()`, `find(wish, used)`, `fetch(picture, folder)`. The core asks the sources of `options.pictures` as said above. It places what it gets in 1080 × 1920 with slow movement for a still, and puts `Scene.title` over it.
+
+## Looks, characters, and inspiration
+
+A look says how the videos of a creation look, in words and colours that the drawn scenes can use. It holds no picture and no text of the example it was made from. The shapes are in `backend/trendknip/create/look.py` and `frontend/src/api/look.ts`.
+
+```ts
+type Colour = string                       // "#rrggbb", small letters
+interface Look { id: string; name: string
+  palette: { sky: Colour; horizon: Colour  // high up, and near the horizon. Indoors the walls
+             ground: Colour; light: Colour // light: the sun, lamps, windows
+             accents: Colour[] }           // 1..6, for clothes, roofs, blocks, and signs, the most important first
+  light: 'day' | 'evening' | 'night'; weather: 'clear' | 'rain' | 'snow'
+  mood: 'calm' | 'happy' | 'tense' | 'sad' | 'mysterious' | 'exciting'
+  places: ('course' | 'town' | 'street' | 'forest' | 'hills' | 'room' | 'corridor' | 'sea' | 'space')[]   // 0..4, the best first
+  camera: { height: 'low' | 'normal' | 'high'; distance: 'near' | 'normal' | 'far'; pace: number }        // pace: 0.6..1.6
+  shot_s: number | null                    // 1..15, how long a picture stays. null: as the story needs it
+  captions: 'top' | 'middle' | 'bottom' | null   // null: as in the settings
+  tone: 'funny' | 'scary' | 'warm' | 'epic' | 'calm' | 'factual' | null          // for the AI that writes
+  words: string }                          // the look in one English sentence, for an AI that makes pictures
+interface Character { id: string; name: string   // name: what the user calls it, never read from an example
+  skin: Colour; head: 'none' | 'short' | 'long' | 'curly' | 'ponytail' | 'cap' | 'beanie' | 'hood'; hair_colour: Colour
+  face: 'plain' | 'smile' | 'glasses' | 'freckles'
+  jacket: Colour; trousers: Colour; shoes: Colour; bag: Colour | null
+  size: number }                           // 0.8..1.15
+interface Inspiration { id: string; kind: 'link' | 'video' | 'picture' | 'text'; name: string; url: string | null
+  status: 'reading' | 'ready' | 'failed'; error_code: string | null
+  limited: boolean                         // of a link only the preview of the page was used, and of a YouTube video nothing
+  seen_by_ai: boolean                      // an AI that can see looked at it as well
+  thumbnails: string[]                     // signed: small copies of what was looked at
+  embed_url: string | null }               // signed: the official player, for a video of YouTube
+```
+
+| Route | Purpose |
+|---|---|
+| `POST /create/inspiration` `{url}`, `{path}`, or `{text}` → `201 Inspiration` | Starts reading an example. Several at once are several calls. Poll while the status is `reading`. `409 ai_notice_required` `{provider, server, about: 'pictures'}`: pictures would go to a server for which the user agreed to text only; send `{pictures_to_ai: false}` to go on without that. An AI that cannot see is not asked at all |
+| `POST /create/inspiration/upload?pictures_to_ai=` (multipart `file`) → `201 Inspiration` | The same for a dropped or pasted file |
+| `GET /create/inspiration/{id}`, `DELETE /create/inspiration/{id}` | One that no creation uses is removed after a day |
+| `POST /create/look` `{inspirations: string[]}` → `{look: Look, characters: Character[]}` | One look from several examples. Nothing is saved |
+| `POST /create/figure` `Character` → PNG with a clear background | For the live figure in the editor, drawn by the code that draws the videos |
+| `GET, POST /create/looks`, `PUT, DELETE /create/looks/{id}` | "My looks" |
+| `GET, POST /create/characters`, `PUT, DELETE /create/characters/{id}` | "My characters" |
+
+A YouTube link of somebody else is `ready` at once, with `limited: true` and no thumbnails: ask for a screenshot or a recording. A link to a video that is in the app with a choice of rights is read completely.
+
+Errors of the two `POST` routes: `404 file_missing`, `422 bad_link`, `unsupported_example`, `unreadable_text`, `507 disk_full`. `POST /create/look`: `409 not_ready` while one is still being read. An example that `failed` has one of `unreadable_media`, `unreadable_picture`, `picture_too_large` (over 40 MB or 50 million pixels), `no_picture` (sound only), `unreadable_text`, `link_no_preview` (the page offers nothing), `link_not_supported`, `bad_link`, `site_refused`, `video_unavailable`, `site_unreachable`, or `internal`. `422 too_many_saved`: at most 200 looks and 200 characters.
+
+Agreeing to pictures: add the `server` of the `409` to `general.ai_pictures_accepted` in the settings.
+
+`POST /create` takes the look, characters, and inspirations in `options`. They are copied, so changing "my look" later changes no video.
+
+## Footage from the user's own graphics card
 
 ```ts
 interface Generation { id: string; style_id: string; prompt: string

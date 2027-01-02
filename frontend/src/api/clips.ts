@@ -5,6 +5,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
+import { useEffect } from 'react'
 
 import { request } from './client'
 import type { PauseStrength, Ratio } from './settings'
@@ -126,7 +127,7 @@ export interface CropPath {
   source_height: number
   segments: CropSegment[]
   /** Why this is not the framing that was asked for. */
-  warning: 'faces_unavailable' | null
+  warning: 'faces_unavailable' | 'framing_failed' | null
   /** Between which heights the faces are, as fractions of the frame. */
   faces: [top: number, bottom: number] | null
 }
@@ -157,6 +158,9 @@ export interface ExportTask {
   status: 'queued' | 'running' | 'done' | 'failed' | 'cancelled'
   progress: number
   error_code: string | null
+  /** With `disk_full`. */
+  needed_bytes: number | null
+  free_bytes: number | null
   export: Export | null
 }
 
@@ -266,8 +270,9 @@ export const useClipWords = ({ id, start_word, end_word }: SavedRange) =>
   })
 
 /** The whole transcript, for choosing a part by hand. */
-export const useJobWords = (jobId: string) =>
+export const useJobWords = (jobId: string, enabled = true) =>
   useQuery({
+    enabled,
     queryKey: ['words', 'job', jobId],
     queryFn: () => request<TranscriptWord[]>('GET', `/api/jobs/${jobId}/words`),
     staleTime: Infinity,
@@ -310,12 +315,17 @@ export interface PlacedCropPath {
 }
 
 /** The automatic framing. The other modes follow from the clip itself. */
-export const useCropPath = (
+export function useCropPath(
   { id, start_word, end_word, start_s }: SavedRange,
   ratio: Ratio,
   enabled: boolean,
-) =>
-  useQuery({
+) {
+  const queries = useQueryClient()
+  // Whoever chooses it anew gets it anew, made by the current version of the app.
+  useEffect(() => {
+    if (!enabled) queries.removeQueries({ queryKey: ['crop-path', id] })
+  }, [enabled, id, queries])
+  return useQuery({
     queryKey: ['crop-path', id, ratio, start_word, end_word],
     queryFn: async (): Promise<PlacedCropPath> => ({
       path: await request<CropPath>('GET', `/api/clips/${id}/crop-path`),
@@ -327,6 +337,7 @@ export const useCropPath = (
     placeholderData: (previous, query) =>
       query?.queryKey[1] === id && query.queryKey[2] === ratio ? previous : undefined,
   })
+}
 
 export const useCaptionStyles = () =>
   useQuery({
@@ -351,6 +362,10 @@ export function useExportClip() {
 }
 
 /** Every approved clip of a project that has no matching file yet. */
+/** What to show in Finder or Explorer to open the folder for clips. */
+export const useExportFolder = () =>
+  useMutation({ mutationFn: () => request<{ show: string }>('POST', '/api/exports/folder') })
+
 export function useExportApproved() {
   const queries = useQueryClient()
   return useMutation({
@@ -373,6 +388,9 @@ export const isApproved = ({ status }: Clip) => status === 'kept' || status === 
 /** Only the latest export counts, as everywhere in the editor. */
 export const hasCurrentFile = ({ exports: [latest] }: Clip) =>
   Boolean(latest?.exists && latest.is_current)
+
+/** Approved, and without a file that shows the clip as it is now. */
+export const waitsForExport = (clip: Clip) => isApproved(clip) && !hasCurrentFile(clip)
 
 /** Exports that were started together, the oldest first. */
 export function batchesOf(tasks: readonly ExportTask[]) {

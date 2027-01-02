@@ -1,162 +1,327 @@
 import { expect, test, type Page } from '@playwright/test'
 
-import { callApi, saveSettings, setKey } from './backend'
+import { filePath } from './helpers'
+import {
+  character,
+  doneVideo,
+  fakeCreate,
+  look,
+  makeCreation,
+  makeStory,
+  makeVideo,
+  type FakeCreate,
+} from './fakeCreate'
 
-const COMFY = `http://127.0.0.1:${8837 + Number(process.env.TK_PORT_OFFSET ?? 0)}`
-
+/* The screen itself, with imitated answers. See fakeCreate.ts. */
 test.use({ locale: 'nl-NL' })
-test.beforeEach(async ({ request }) => {
-  await saveSettings(request, {
-    general: { language: 'nl', onboarding_done: true },
-    generate: { comfyui_url: COMFY },
-    active_provider: 'quick',
-  })
-})
-test.afterEach(async ({ request }) => {
-  await callApi(request, 'DELETE', '/test/publish')
-  await setKey(request, 'postiz_api_key', null)
-  for (const { id, status } of await callApi<{ id: string; status: string }[]>(request, 'GET', '/generate')) {
-    if (status === 'queued' || status === 'running') await callApi(request, 'POST', `/generate/${id}/cancel`)
-  }
-  await saveSettings(request, { generate: { comfyui_url: '' }, active_provider: 'quick' })
+
+let fake: FakeCreate
+test.beforeEach(async ({ page }) => {
+  fake = await fakeCreate(page)
 })
 
-const style = (page: Page, name: string) => page.getByRole('radio', { name, exact: true })
-const card = (page: Page, name: string) =>
-  page.getByRole('list', { name: 'Kies een stijl' }).getByRole('listitem').filter({ has: style(page, name) })
-const describeVideo = (page: Page) => page.getByLabel('Wat is er te zien?')
-const start = (page: Page) => page.getByRole('button', { name: 'Video maken', exact: true })
-const row = (page: Page, text: string) =>
-  page.getByRole('list', { name: 'Gemaakte video’s' }).getByRole('listitem').filter({ hasText: text })
+const field = (page: Page) => page.getByRole('textbox', { name: 'Wat voor video wil je?' })
+const understood = (page: Page) => page.getByRole('group', { name: 'Zo begrijpt de app je opdracht' })
+const sent = (call: string) => fake.calls.filter((item) => item.call === call).map(({ body }) => body)
 
-/** Pictures that are really there, not broken ones. */
-const loaded = (page: Page, name: string) =>
-  card(page, name)
-    .getByRole('img')
-    .evaluateAll((all) => all.filter((img) => (img as HTMLImageElement).naturalWidth > 0).length)
-
-test('shows four styles with pictures, also before ComfyUI is connected', async ({ page, request }) => {
-  await saveSettings(request, { generate: { comfyui_url: '' } })
-  await page.goto('/')
-  await page.getByRole('link', { name: 'Maken' }).click()
-  for (const name of ['2D-animatie', 'Blokkenwereld', 'Jaren 90', 'Modern']) {
-    await expect.poll(() => loaded(page, name)).toBe(3)
-  }
-  await expect(page.getByText('Kies hierboven eerst een stijl.')).toBeVisible()
-  await style(page, 'Blokkenwereld').check()
-  await describeVideo(page).fill('Een vos')
-  await expect(start(page)).toBeDisabled()
-
-  // The way to the settings and back.
-  await page.getByRole('link', { name: 'ComfyUI verbinden' }).click()
-  const address = page.getByLabel('Adres van ComfyUI')
-  await address.fill('https://comfy.example.com')
-  await address.press('Enter')
-  await expect(page.getByText('Vul een adres in je eigen netwerk in')).toBeVisible()
-  await address.fill(COMFY.replace('http://', ''))
-  await address.press('Enter')
-  await expect(address).toHaveValue(COMFY)
-  await page.getByRole('button', { name: 'Verbinding testen' }).click()
-  await expect(page.getByText(/Het werkt. ComfyUI 0.50.0 gebruikt .*6950 XT/)).toBeVisible()
-  await page.getByRole('link', { name: /Terug/ }).click()
-  await expect(describeVideo(page)).toHaveValue('Een vos')
-  await expect(start(page)).toBeEnabled()
-})
-
-test('makes a video in a style, edits it, and exports it', async ({ page, request }) => {
-  await callApi(request, 'POST', '/test/publish')
-  await setKey(request, 'postiz_api_key', 'test-key-0123456789')
+test('one sentence and one click make one video, which fills while it is made', async ({ page }) => {
   await page.goto('/#/create')
-  await style(page, 'Jaren 90').check()
-  await describeVideo(page).fill('A fox jumps over a fence')
-  await page.getByRole('button', { name: '2 seconden' }).click()
-  await start(page).click()
-  const video = row(page, 'A fox jumps over a fence').first()
-  await expect(video).toContainText('Jaren 90 · 9:16 · 2 seconden · Proef')
-  await expect(video).toContainText('Klaar', { timeout: 20_000 })
-  await video.getByRole('link', { name: /bewerken/ }).click()
+  await expect(field(page)).toBeFocused()
+  const make = page.getByRole('button', { name: 'Video maken', exact: true })
+  await expect(make).toBeDisabled()
+  await page.keyboard.type('Een Roblox-video, ongeveer 20 seconden, verzin zelf iets')
+  await expect(understood(page)).toContainText('Zelf bedacht verhaal over: Roblox')
+  await expect(understood(page).getByLabel('Lengte')).toHaveValue('20')
+  await expect(understood(page)).toContainText('Stem: Sanne (aanbevolen)')
+  await expect(page.getByText(/^De stem komt er nog aan \(34%\)/)).toBeVisible()
+  await expect(page.getByRole('link', { name: /^Stemmen downloaden, \d+\s?%$/ })).toBeVisible()
+  await page.keyboard.press('Control+Enter')
 
-  await expect(page.getByRole('heading', { level: 1, name: 'A fox jumps over a fence' })).toBeVisible()
-  await expect(page.getByRole('listitem').getByText('Gemaakt met AI')).toBeVisible()
-  // Nothing is said, so nothing about words.
-  await expect(page.getByRole('region', { name: 'Je eigen stem' })).toBeVisible()
-  await expect(page.getByRole('region', { name: 'De eerste 3 seconden' })).toHaveCount(0)
-  await expect(page.getByRole('slider', { name: 'Begin van de clip' })).toHaveCount(0)
-  await expect(page.getByRole('alert')).toHaveCount(0)
-  await expect.poll(() => page.locator('video').first().evaluate((v: HTMLVideoElement) => v.duration)).toBeGreaterThan(1.9)
+  // The plan has nothing that the user did not say. The voice is the one on the screen.
+  await expect.poll(() => sent('POST /create')).toMatchObject([
+    {
+      prompt: 'Een Roblox-video, ongeveer 20 seconden, verzin zelf iets',
+      plan: {},
+      options: { voice: { kind: 'computer', id: '' } },
+      confirm_download: false,
+    },
+  ])
+  await expect(field(page)).toHaveValue('')
+  const video = page.getByRole('article')
+  await expect(video).toBeInViewport()
+  await expect(video).toContainText('Wacht op zijn beurt')
 
-  await page.getByRole('button', { name: 'Goedkeuren', exact: true }).click()
-  await page.getByRole('button', { name: 'Clip exporteren' }).click()
-  await expect(page.getByText(/Geëxporteerd/).first()).toBeVisible({ timeout: 30_000 })
+  fake.creations[0]!.videos = [
+    makeVideo(0, { status: 'working', step: 'voice', step_done: 1, step_of: 3, story: makeStory(0) }),
+  ]
+  await expect(page.getByRole('heading', { name: 'De toren zonder uitgang' })).toBeVisible()
+  await expect(video).toContainText('Het verhaal wordt voorgelezen (2 van 3)')
 
-  // Posting reminds of the rule about AI.
-  await page.getByRole('main').getByRole('link', { name: 'Publiceren', exact: true }).click()
-  await page.getByRole('checkbox', { name: /Mijn kanaal/ }).check()
-  await expect(page.getByText('Deze video is met AI gemaakt')).toBeVisible()
+  // The work goes on elsewhere in the app, and leads back.
+  await page.getByRole('link', { name: 'Publiceren', exact: true }).click()
+  await page.getByRole('link', { name: /^1 video maken, \d+\s?%$/ }).click()
 
-  await page.goto('/#/projects')
-  const project = page.getByRole('listitem').filter({ hasText: 'A fox jumps over a fence' }).first()
-  await expect(project).toContainText('Gemaakt met AI')
-  await expect(project.getByRole('button', { name: /opnieuw/ })).toHaveCount(0)
+  fake.creations[0] = { ...fake.creations[0]!, status: 'done', job_id: 'job-1', videos: [doneVideo(0)] }
+  await expect(video.getByRole('link', { name: /openen in de editor$/ })).toHaveAttribute(
+    'href',
+    '#/projects/job-1?clip=clip-1',
+  )
+  await expect(video.getByRole('button', { name: 'Exporteren' })).toBeVisible()
+  await video.getByRole('button', { name: /afspelen$/ }).click()
+  await expect(video.getByRole('button', { name: /pauzeren$/ })).toBeVisible()
+  // It stops at the end of its own part of the file.
+  await expect(video.getByRole('button', { name: /afspelen$/ })).toBeVisible({ timeout: 10_000 })
 })
 
-test('makes a style of an idea with AI, and uses it', async ({ page, request }) => {
-  await saveSettings(request, { active_provider: 'ollama', providers: { ollama: { model: 'llama3.2' } } })
+test('every part of what the app understood can be changed in place', async ({ page }) => {
   await page.goto('/#/create')
-  await page.getByRole('button', { name: 'Stijl maken met AI' }).click()
+  await field(page).fill('iets over een vuurtoren')
+  const line = understood(page)
+  await line.getByLabel('Aantal').selectOption('3')
+  await expect(page.getByRole('button', { name: '3 video’s maken' })).toBeVisible()
+  await line.getByLabel('Taal').selectOption('en')
+  await line.getByRole('button', { name: 'Stem die bij de video past' }).click()
+  const voices = page.getByRole('dialog', { name: 'Kies een stem' })
+  await expect(voices.getByRole('button', { name: 'Luisteren naar Danny' })).toBeEnabled()
+  await voices.getByRole('searchbox').fill('vrouw brits')
+  await expect(voices.getByRole('radio')).toHaveCount(1)
+  await voices.getByRole('radio', { name: /^Poppy/ }).check()
+  await voices.getByRole('button', { name: 'Klaar' }).click()
+  await line.getByRole('button', { name: /^Beeld kiezen/ }).click()
   const dialog = page.getByRole('dialog')
-  await dialog.getByLabel('Hoe moet het eruitzien?').fill('iets met verf')
-  await expect(dialog.getByRole('switch', { name: 'Laat Ollama mijn idee uitwerken' })).toBeChecked()
-  await dialog.getByRole('button', { name: 'Stijl maken' }).click()
-  await expect(dialog).toHaveCount(0)
-
-  await expect(style(page, 'Waterverf')).toBeChecked({ timeout: 15_000 })
-  await expect.poll(() => loaded(page, 'Waterverf'), { timeout: 15_000 }).toBe(3)
-  await expect(page.getByText('Stijl: Waterverf')).toBeVisible()
-
-  await card(page, 'Waterverf').getByRole('button', { name: /^Aanpassen/ }).click()
-  await expect(dialog.getByLabel('Wat het model te lezen krijgt')).toHaveValue(/loose watercolour/)
-  await dialog.getByLabel('Naam').fill('Aquarel')
-  await dialog.getByRole('button', { name: 'Opslaan' }).click()
-  await expect(style(page, 'Aquarel')).toBeChecked()
-
-  await card(page, 'Aquarel').getByRole('button', { name: /^Verwijderen/ }).click()
-  await dialog.getByRole('button', { name: 'Verwijderen' }).click()
-  await expect(style(page, 'Aquarel')).toHaveCount(0)
-  await expect(page.getByText('Kies hierboven eerst een stijl.')).toBeVisible()
+  await expect(dialog.getByRole('checkbox', { name: /^Getekend/ })).toBeDisabled()
+  await expect(dialog.getByRole('checkbox', { name: /^Pexels/ })).toBeDisabled()
+  await dialog.getByRole('checkbox', { name: /^Je eigen opnames/ }).check()
+  await dialog.getByRole('button', { name: 'Klaar' }).click()
+  await page.getByRole('button', { name: '3 video’s maken' }).click()
+  await expect.poll(() => sent('POST /create')).toMatchObject([
+    {
+      plan: { count: 3, language: 'en' },
+      options: { voice: { id: 'pokka:en/en-gb-f' }, pictures: ['own', 'drawn'] },
+    },
+  ])
 })
 
-test('makes examples of a fixed style with the own model, and puts the first ones back', async ({ page }) => {
+test('without an AI it says what helps, and makes the story of the user', async ({ page }) => {
+  fake.choices.writer = { ...fake.choices.writer, provider: 'quick', ready: false, error_code: 'writer_missing' }
   await page.goto('/#/create')
-  const blocks = card(page, 'Blokkenwereld')
-  const first = blocks.getByRole('img').first()
-  const drawing = await first.getAttribute('src')
-  await blocks.getByRole('button', { name: /^Voorbeelden met mijn model/ }).click()
-  await expect(first).toHaveAttribute('src', /\/media\/style\/blocks/, { timeout: 15_000 })
-  await expect.poll(() => loaded(page, 'Blokkenwereld')).toBe(3)
-  await blocks.getByRole('button', { name: /^Eerste voorbeelden terugzetten/ }).click()
-  await expect(first).toHaveAttribute('src', drawing!)
+  await field(page).fill('een video over de zee')
+  await expect(page.getByRole('button', { name: 'Video maken', exact: true })).toBeDisabled()
+  await expect(page.getByRole('link', { name: 'Ollama instellen' })).toHaveAttribute('href', '#/settings/ai')
+  await page.getByRole('button', { name: 'Zelf het verhaal schrijven of plakken' }).click()
+  await page.getByRole('textbox', { name: 'Verhaal 1' }).fill('Er klopte iemand op de vuurtoren.')
+  await page.getByRole('button', { name: 'Nog een verhaal' }).click()
+  await page.getByRole('textbox', { name: 'Verhaal 2' }).fill('Het licht ging uit.')
+  await page.getByRole('button', { name: '2 video’s maken' }).click()
+  await expect.poll(() => sent('POST /create')).toMatchObject([
+    { stories: ['Er klopte iemand op de vuurtoren.', 'Het licht ging uit.'] },
+  ])
 })
 
-test('explains what went wrong, and stops when asked', async ({ page }) => {
+test('one of five that fails does not stop the others, and each can be changed', async ({ page }) => {
+  fake.creations = [
+    makeCreation({
+      prompt: '5 video’s over Roblox',
+      job_id: 'job-1',
+      videos: [
+        doneVideo(0),
+        makeVideo(1, { status: 'failed', step: 'story', error_code: 'story_too_alike', story: makeStory(1) }),
+        makeVideo(2, { status: 'working', step: 'story' }),
+        makeVideo(3),
+        makeVideo(4),
+      ],
+    }),
+  ]
   await page.goto('/#/create')
-  await style(page, 'Modern').check()
-  await describeVideo(page).fill('te weinig geheugen')
-  await start(page).click()
-  const failed = row(page, 'te weinig geheugen').first()
-  await expect(failed).toContainText('De grafische kaart heeft te weinig geheugen', { timeout: 15_000 })
-  await failed.getByRole('button', { name: /^Weghalen/ }).click()
-  await expect(row(page, 'te weinig geheugen')).toHaveCount(0)
+  const cards = page.getByRole('list', { name: 'Video’s' }).getByRole('listitem')
+  await expect(cards).toHaveCount(5)
+  await expect(cards.nth(1).getByRole('alert')).toContainText('te veel lijken op een van de andere')
+  await cards.nth(1).getByRole('button', { name: /opnieuw maken$/ }).click()
+  await cards.nth(2).getByRole('button', { name: 'Video 3 annuleren' }).click()
+  await expect.poll(() => fake.calls.map(({ call }) => call)).toEqual([
+    'POST /create/creation-1/videos/video-2/make',
+    'POST /create/creation-1/videos/video-3/cancel',
+  ])
 
-  await describeVideo(page).fill('heel traag')
-  await start(page).click()
-  const slow = row(page, 'heel traag').first()
-  await expect(slow).toContainText('De grafische kaart is bezig, al')
-  await expect(page.getByText('Je kunt de app gewoon sluiten')).toBeVisible()
-  await slow.getByRole('button', { name: /^Stoppen met maken/ }).click()
-  await expect(slow).toContainText('Geannuleerd')
-  await describeVideo(page).fill('')
-  await slow.getByRole('button', { name: /^Beschrijving opnieuw/ }).click()
-  await expect(describeVideo(page)).toHaveValue('heel traag')
-  await expect(describeVideo(page)).toBeFocused()
+  // Only what changed goes along, and then that video is made again.
+  fake.calls.length = 0
+  await cards.nth(0).getByRole('button', { name: /wijzigen$/ }).click()
+  const dialog = page.getByRole('dialog', { name: 'Het verhaal wijzigen' })
+  await dialog.getByRole('textbox', { name: 'Zin 2', exact: true }).fill('Beneden was alles wit.')
+  await dialog.getByRole('button', { name: 'Bewaren en bijwerken' }).click()
+  await expect(dialog).toBeHidden()
+  expect(fake.calls.map(({ call }) => call)).toEqual([
+    'PATCH /create/creation-1/videos/video-1',
+    'POST /create/creation-1/videos/video-1/make',
+  ])
+  expect(fake.calls[0]!.body).toMatchObject({ scenes: [{ id: 'scene-0-0' }, { text: 'Beneden was alles wit.' }, {}] })
+  expect(fake.calls[0]!.body).not.toHaveProperty('title')
+
+  await page.getByRole('button', { name: 'Alles annuleren' }).click()
+  await expect.poll(() => sent('POST /create/creation-1/cancel')).toHaveLength(1)
+})
+
+test('makes a look from an example, which the user can change and use again', async ({ page }) => {
+  await page.goto('/#/create')
+  await page.getByText('Inspiratie').click()
+  await page.getByPlaceholder(/^Plak een link/).fill('youtu.be/abcdefghijk')
+  await page.keyboard.press('Enter')
+  await expect(page.getByText(/^De app bekijkt dit/)).toBeVisible()
+  expect(sent('POST /create/inspiration')).toEqual([{ url: 'https://youtu.be/abcdefghijk' }])
+  expect(sent('POST /create')).toEqual([])
+  // Of a video by somebody else there is only the player, so no look is made of it.
+  Object.assign(fake.inspirations[0]!, { status: 'ready', embed_url: '/media/fake/player.html' })
+  await expect(page.getByText(/^YouTube staat niet toe dat de app deze video bekijkt/)).toBeVisible()
+  await expect(page.getByTitle(/^YouTube-speler/)).toBeVisible()
+  expect(sent('POST /create/look')).toEqual([])
+  page.once('dialog', (dialog) => void dialog.accept('/a/schermafbeelding.png'))
+  await page.getByRole('button', { name: 'Bestanden kiezen' }).click()
+  await expect.poll(() => fake.inspirations.length).toBe(2)
+  Object.assign(fake.inspirations[1]!, { status: 'ready', thumbnails: ['/media/fake/1.svg'] })
+  await expect.poll(() => sent('POST /create/look')).toEqual([{ inspirations: ['inspiration-2'] }])
+
+  const card = page.getByRole('region', { name: 'Stijl' })
+  await expect(card).toContainText('avond · vol actie · hindernisbaan · dorp of stad')
+  await card.getByRole('button', { name: 'Stijl wijzigen' }).click()
+  await page.getByRole('dialog').getByLabel('Tijd van de dag').selectOption('night')
+  await page.getByRole('dialog').getByRole('button', { name: 'Gebruiken' }).click()
+  await expect(card).toContainText('nacht')
+
+  await page.getByRole('button', { name: 'Zip wijzigen' }).click()
+  await page.getByRole('dialog').getByLabel('Haar of hoofddeksel', { exact: true }).selectOption('hood')
+  await page.getByRole('dialog').getByRole('button', { name: 'Bewaren bij Mijn personages' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  expect(sent('POST /create/characters')).toMatchObject([{ name: 'Zip', head: 'hood' }])
+
+  await field(page).fill('een video over een toren')
+  await page.getByRole('button', { name: 'Video maken', exact: true }).click()
+  await expect.poll(() => sent('POST /create')).toMatchObject([
+    {
+      options: {
+        look: { ...look, light: 'night' },
+        characters: [{ ...character, head: 'hood' }],
+        inspirations: ['inspiration-1', 'inspiration-2'],
+      },
+    },
+  ])
+  // For the next video of the series.
+  await expect(card).toContainText('nacht')
+})
+
+test('asks before an AI on another computer sees a picture', async ({ page }) => {
+  fake.answer('POST /create/inspiration', {
+    status: 409,
+    json: { detail: { code: 'ai_notice_required', message: '', provider: 'ollama', server: 'http://192.168.1.20:11434', about: 'pictures' } },
+  })
+  await page.goto('/#/create')
+  await page.getByText('Inspiratie').click()
+  page.once('dialog', (dialog) => void dialog.accept(filePath('kamer.png')))
+  await page.getByRole('button', { name: 'Bestanden kiezen' }).click()
+  const question = page.getByRole('dialog', { name: 'Mag een AI je voorbeelden zien?' })
+  await expect(question).toContainText('http://192.168.1.20:11434')
+  await question.getByRole('button', { name: 'Nee, zonder AI' }).click()
+  await expect.poll(() => sent('POST /create/inspiration').at(-1)).toMatchObject({ pictures_to_ai: false })
+})
+
+test('a pasted screenshot and a dropped file are examples, not new projects', async ({ page }) => {
+  await page.goto('/#/create')
+  const files = await page.evaluateHandle(() => {
+    const data = new DataTransfer()
+    data.items.add(new File(['x'], 'scherm.png', { type: 'image/png' }))
+    return data
+  })
+  await field(page).evaluate((element, data) => {
+    element.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
+  }, files)
+  await expect.poll(() => sent('POST /create/inspiration/upload')).toHaveLength(1)
+  await field(page).dispatchEvent('dragover', { dataTransfer: files })
+  await expect(page.getByText('Laat los om als voorbeeld te gebruiken')).toBeVisible()
+  await field(page).dispatchEvent('drop', { dataTransfer: files })
+  await expect.poll(() => sent('POST /create/inspiration/upload')).toHaveLength(2)
+  await expect(page).toHaveURL(/create$/)
+})
+
+test('waits for the voice of the user when they record it themselves', async ({ page }) => {
+  fake.creations = [makeCreation({ videos: [makeVideo(0, { status: 'needs_voice', step: 'voice', story: makeStory(0) })] })]
+  await page.goto('/#/create')
+  await page.getByRole('button', { name: 'Je stem opnemen' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toContainText('Toen hoorde hij zijn eigen stem.')
+  page.once('dialog', (asked) => void asked.accept('/a/stem.wav'))
+  await dialog.getByRole('button', { name: 'Geluidsbestand kiezen' }).click()
+  await expect.poll(() => sent('POST /create/creation-1/videos/video-1/voice')).toEqual([{ path: '/a/stem.wav' }])
+})
+
+test('real pictures need a source once, and nothing is drawn in silence', async ({ page }) => {
+  fake.plan = { ...fake.plan, subject: 'Social Media Kit', style: 'realistic' }
+  for (const source of fake.choices.pictures) source.ready = source.id === 'drawn'
+  await page.goto('/#/create')
+  await field(page).fill('Een reclame voor mijn bedrijf "Social Media Kit"')
+  const ways = page.getByRole('region', { name: 'Waar haalt de app echt beeld vandaan?' })
+  await expect(ways).toContainText('Plak hem hier')
+  await expect(ways.getByLabel('Sleutel voor Pexels')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Video maken', exact: true })).toBeDisabled()
+
+  await ways.getByRole('button', { name: 'Toch getekend maken' }).click()
+  await expect(ways).toBeHidden()
+  await expect(understood(page).getByLabel('Stijl')).toHaveValue('drawn')
+  await page.getByRole('button', { name: 'Video maken', exact: true }).click()
+  await expect.poll(() => sent('POST /create')).toMatchObject([
+    { plan: { style: 'drawn' }, options: { pictures: ['drawn'] } },
+  ])
+})
+
+test('every voice reads the finished story, and one click changes the voice', async ({ page }) => {
+  fake.ready = ['kitten:nl/sanne', 'kitten:nl/daan']
+  fake.sets[0] = { ...fake.sets[0]!, state: 'ready', progress: 1 }
+  fake.sets[1] = { ...fake.sets[1]!, state: 'coming', progress: 0.12 }
+  fake.creations = [makeCreation({ status: 'done', job_id: 'job-1', videos: [doneVideo(0)] })]
+  await page.goto('/#/create')
+  const video = page.getByRole('article')
+  await video.getByRole('button', { name: /^Stem kiezen voor/ }).click()
+  const dialog = page.getByRole('dialog', { name: 'Kies een stem' })
+  await expect(dialog.getByRole('radio')).toHaveCount(8)
+  const first = dialog.getByRole('region', { name: 'Past bij je video' })
+  await expect(first).toContainText('Sanne')
+  await expect(first).toContainText('Aanbevolen')
+  await expect(first).toContainText('Nu in je video')
+  await expect(dialog.getByRole('region', { name: 'Mannen' })).toContainText('Klaar')
+  await expect(dialog.getByText('Komt eraan, 12%')).toHaveCount(2)
+  await expect(dialog.getByRole('button', { name: /downloaden/i })).toHaveCount(0)
+
+  // A voice that is still coming goes first, and its rules stand there before the first use.
+  const use = dialog.getByRole('button', { name: 'Deze stem gebruiken' })
+  await expect(use).toBeDisabled()
+  await dialog.getByRole('radio', { name: /^Nora/ }).check()
+  await expect.poll(() => sent('POST /create/voice-sets/first')).toEqual([{ ids: ['supertonic'] }])
+  await expect(dialog.getByText(/regels van de maker/)).toBeVisible()
+  await expect(dialog.getByText(/Discrimineer niemand/)).toBeAttached()
+  await use.click()
+  await expect
+    .poll(() => sent('POST /create/creation-1/videos/video-1/speak'))
+    .toEqual([
+      {
+        voice: { id: 'supertonic:nl/F1', speed: 1 },
+        all: false,
+        confirm_download: false,
+        accept_terms: true,
+      },
+    ])
+  await expect(dialog).toBeHidden()
+})
+
+test('a deleted voice only comes back after a click, and then the work goes on', async ({ page }) => {
+  fake.sets[0] = { ...fake.sets[0]!, state: 'away', progress: 0 }
+  const video = makeVideo(0, { status: 'cancelled', story: makeStory(0) })
+  fake.creations = [makeCreation({ status: 'cancelled', videos: [video] })]
+  const make = 'POST /create/creation-1/videos/video-1/make'
+  fake.answer(make, {
+    status: 409,
+    json: { detail: { code: 'voice_download_required', message: '', sets: ['kitten'] } },
+  })
+  await page.goto('/#/create')
+  await page.getByRole('button', { name: /De toren zonder uitgang.*maken$/ }).click()
+  await page.getByRole('button', { name: 'Downloaden en verdergaan' }).click()
+  await expect.poll(() => sent('POST /create/voice-sets')).toEqual([{ ids: ['kitten'] }])
+  await expect.poll(() => sent(make)).toHaveLength(2)
 })

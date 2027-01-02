@@ -5,8 +5,12 @@ import { checkYoutubeKey, refreshDiscover } from './discover'
 
 export type PauseStrength = 'keep' | 'long' | 'all'
 export type Ratio = '9:16' | '1:1' | '16:9'
-export type ProviderName = 'quick' | 'anthropic' | 'openai' | 'gemini' | 'ollama'
-export type SecretName = 'anthropic' | 'openai' | 'gemini' | 'youtube_api_key' | 'postiz_api_key'
+export type ProviderName = 'quick' | 'ollama'
+export type SecretName =
+  | 'youtube_api_key'
+  | 'postiz_api_key'
+  | 'pexels_api_key'
+  | 'pixabay_api_key'
 
 /** See docs/API.md. */
 export interface Settings {
@@ -15,6 +19,8 @@ export interface Settings {
     terms_accepted_at: string | null
     onboarding_done: boolean
     ai_notice_accepted: string[]
+    /** The same for pictures, which is another question. */
+    ai_pictures_accepted: string[]
     run_in_background: boolean
   }
   active_provider: ProviderName
@@ -35,7 +41,10 @@ export interface Settings {
     prefer_hardware_encoder: boolean
     crf: number
     write_srt: boolean
+    /** Null is the default folder, which `default_folder` tells apart. */
     directory: string | null
+    /** `ask`: still in the hidden folder of an older version, and the user can be asked. */
+    default_folder: 'videos' | 'app' | 'ask'
     filename_pattern: string
   }
   branding: {
@@ -46,6 +55,18 @@ export interface Settings {
     logo_margin: number
     logo_corner: 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right'
     logo_opacity: number
+  }
+  /** Defaults for videos from a prompt. A voice of null is the first one of that language. */
+  create: {
+    voices: { en: string | null; nl: string | null }
+    speed: number
+    own_voice: boolean
+    /** How many voices to choose from, 1 to 100. */
+    favourite_voices: string[]
+    /** The app gets all voices by itself. */
+    auto_voices: boolean
+    pictures: string[]
+    sound: 'none' | 'soft'
   }
   discover: {
     region: string
@@ -60,13 +81,17 @@ export interface Settings {
   }
   /** Server of ComfyUI, or empty. The backend completes what the user typed. */
   generate: { comfyui_url: string }
-  publish: { postiz_mode: 'cloud' | 'self_hosted'; postiz_url: string }
+  publish: { postiz_url: string }
   appearance: { follow_system: boolean; theme: string; light_theme: string; dark_theme: string }
   updates: { auto_check: boolean; auto_download: boolean; channel: 'stable' | 'beta' }
+  /** Read only. Where clips go now, and a better place to offer once. */
+  export_folder: { path: string; suggested: string | null }
   /** Whether there is a key for the server in `key_servers.current`. */
   keys_present: Record<SecretName, boolean>
   /** Where a key goes now, and the server the stored key belongs to. It never goes anywhere else. */
   key_servers: Record<SecretName, { current: string | null; stored: string | null }>
+  /** Stored keys of services that the app no longer uses. */
+  old_keys: string[]
   /** Who gets the text of a video, and whether the user still has to be told. */
   ai_receivers: Record<
     Exclude<ProviderName, 'quick'>,
@@ -75,7 +100,7 @@ export interface Settings {
 }
 
 type DeepPartial<T> = T extends unknown[] ? T : { [K in keyof T]?: DeepPartial<T[K]> }
-export type SettingsPatch = DeepPartial<Omit<Settings, 'keys_present' | 'key_servers' | 'ai_receivers'>>
+export type SettingsPatch = DeepPartial<Omit<Settings, 'keys_present' | 'key_servers' | 'ai_receivers' | 'export_folder'>>
 
 const KEY = ['settings']
 
@@ -118,7 +143,8 @@ export function useSetSecret() {
       value,
       server,
     }: {
-      name: SecretName
+      /** One of `old_keys` can only be removed. */
+      name: SecretName | (string & {})
       value: string | null
       server?: string
     }) =>

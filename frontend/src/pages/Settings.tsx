@@ -12,6 +12,7 @@ import { Clips } from '../features/settings/sections/Clips'
 import { Create } from '../features/settings/sections/Create'
 import { Discover } from '../features/settings/sections/Discover'
 import { Export } from '../features/settings/sections/Export'
+import { Generate } from '../features/settings/sections/Generate'
 import { Imports } from '../features/settings/sections/Imports'
 import { Logo } from '../features/settings/sections/Logo'
 import { Postiz } from '../features/settings/sections/Postiz'
@@ -27,8 +28,9 @@ const SECTIONS = {
   about: About,
   discover: Discover,
   imports: Imports,
-  create: Create,
   ai: AiMethod,
+  create: Create,
+  generate: Generate,
   transcription: Transcription,
   clips: Clips,
   captions: StyleSettings,
@@ -40,10 +42,17 @@ type SectionId = keyof typeof SECTIONS
 
 const GROUPS = [
   { id: 'app', sections: ['appearance', 'storage', 'updates', 'about'] },
-  { id: 'videos', sections: ['discover', 'imports', 'create'] },
-  { id: 'making', sections: ['ai', 'transcription', 'clips', 'captions', 'logo', 'export'] },
+  { id: 'videos', sections: ['discover', 'imports'] },
+  { id: 'making', sections: ['ai', 'create', 'generate', 'transcription', 'clips', 'captions', 'logo', 'export'] },
   { id: 'publishing', sections: ['postiz'] },
 ] as const satisfies { id: string; sections: SectionId[] }[]
+
+const returnText = (path: string) =>
+  path.startsWith('/discover/')
+    ? 'settings.return.video'
+    : /^\/projects\/./.test(path)
+      ? 'settings.return.project'
+      : 'settings.return'
 
 /** Every section has its own address, so other screens can link to it: /settings/<section>. */
 export function Settings() {
@@ -89,7 +98,7 @@ export function Settings() {
                 to={returnTo}
                 className="-mb-4 justify-self-start rounded-tk text-sm font-medium text-muted hover:text-text"
               >
-                ← {t(returnTo.startsWith('/discover/') ? 'settings.return.video' : 'settings.return')}
+                ← {t(returnText(returnTo))}
               </Link>
             )}
             <PageHeader title={t(`settings.section.${id}`)} intro={t(`settings.section.${id}.intro`)} />

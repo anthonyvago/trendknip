@@ -102,6 +102,11 @@ class Job:
     crashes: int = 0
     #: Above 0: the user put it before the others. The highest goes first.
     put_first: int = 0
+    #: False while the app still looks for the faces in its clips.
+    framed: bool = True
+    #: With ``disk_full``: how much room it takes, and how much there was.
+    needed_bytes: int | None = None
+    free_bytes: int | None = None
 
     @classmethod
     def from_row(cls, row: sqlite3.Row) -> Job:
@@ -121,6 +126,9 @@ class Job:
             finished_at=row["finished_at"],
             crashes=row["crashes"],
             put_first=row["put_first"],
+            framed=bool(row["framed"]),
+            needed_bytes=row["needed_bytes"],
+            free_bytes=row["free_bytes"],
         )
 
 

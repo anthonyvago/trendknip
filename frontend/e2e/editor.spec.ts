@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
 import type { TranscriptWord } from '../src/api/clips'
-import { openProject, unfold } from './helpers'
+import { openProject, stayOnClip, unfold } from './helpers'
 
 // The tests change the same clips, so they use different ones where it matters.
 
@@ -142,6 +142,7 @@ const EXPORT_MS = 120_000
 
 test('approves, exports, and says when the file is outdated', async ({ page }) => {
   test.setTimeout(2 * EXPORT_MS)
+  await stayOnClip(page)
   await openProject(page, 'Podcast aflevering 12')
   await choose(page, 2)
   await page.keyboard.press('x')
@@ -179,6 +180,7 @@ test('approves, exports, and says when the file is outdated', async ({ page }) =
 
 test('says elsewhere in the app that an export has finished', async ({ page }) => {
   test.setTimeout(2 * EXPORT_MS)
+  await stayOnClip(page)
   await openProject(page, 'Podcast aflevering 12')
   await choose(page, 1)
   await page.getByRole('button', { name: 'Goedkeuren' }).click()

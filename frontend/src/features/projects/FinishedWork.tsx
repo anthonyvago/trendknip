@@ -52,10 +52,10 @@ const ofBatch = (batch: BatchItem): Finished => ({
 
 const ofGeneration = (video: Generation): Finished => ({
   id: video.id,
-  text: video.status === 'done' ? 'create.finished' : 'create.finished.failed',
+  text: video.status === 'done' ? 'generate.finished' : 'generate.finished.failed',
   title: video.prompt,
   projectId: video.job_id ?? '',
-  to: video.job_id ? `/projects/${video.job_id}` : '/create',
+  to: video.job_id ? `/projects/${video.job_id}` : '/create/card',
 })
 
 const hasEnded = ({ status }: { status: string }) => status === 'done' || status === 'failed'
@@ -87,7 +87,7 @@ export function useFinishedWork() {
   const { pathname } = useLocation()
   const [items, setItems] = useState<Finished[]>([])
   const isSeen = ({ projectId, text }: Finished) =>
-    (pathname === '/create' && text.startsWith('create.')) ||
+    (pathname === '/create/card' && text.startsWith('generate.')) ||
     pathname === '/projects' || pathname === `/projects/${projectId}`
 
   const add = (ended: Finished[]) => {
@@ -100,7 +100,7 @@ export function useFinishedWork() {
     // A finished one is a new project.
     void queries.invalidateQueries({ queryKey: ['jobs'] })
     void queries.invalidateQueries({ queryKey: ['sources'] })
-    if (pathname !== '/create') add(videos.map(ofGeneration))
+    if (pathname !== '/create/card') add(videos.map(ofGeneration))
   })
   const { data: tasks } = useExportTasks()
   useEnded(tasks, isRendering, (ended) =>

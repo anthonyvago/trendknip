@@ -1,5 +1,7 @@
+import { QueryClientContext } from '@tanstack/react-query'
 import {
   forwardRef,
+  useContext,
   useId,
   useLayoutEffect,
   useRef,
@@ -11,7 +13,8 @@ import {
 } from 'react'
 
 import { ApiError } from '../api/client'
-import { formatTime } from '../app/format'
+import type { Settings } from '../api/settings'
+import { formatBytes, formatTime } from '../app/format'
 import { hasMessage, useI18n } from '../i18n'
 
 type Variant = 'primary' | 'secondary' | 'quiet' | 'danger'
@@ -113,25 +116,71 @@ export function EmptyState({
   )
 }
 
+/** Something in the background that failed, such as an analysis or an export. */
+export interface Failure {
+  error_code: string | null
+  /** With a full disk. */
+  needed_bytes?: number | null
+  free_bytes?: number | null
+}
+
+const isFailure = (error: unknown): error is Failure =>
+  typeof error === 'object' && error !== null && 'error_code' in error
+
+/** The code of an error from the backend, and what came along with it. */
+function readError(error: unknown): { code: string; data: Record<string, unknown> } {
+  if (error instanceof ApiError) return { code: error.code, data: error.data }
+  if (isFailure(error)) return { code: error.error_code ?? '', data: { ...error } }
+  return { code: typeof error === 'string' ? error : '', data: {} }
+}
+
+const isDiskFull = (code: string) => code === 'disk_full' || code === 'batch_disk_full'
+
 /** Message key for an error from the backend. Unknown codes get a general message. */
+/** An address the way people say it, without http://. */
+export const shortAddress = (address: string | null | undefined) =>
+  (address ?? '').replace(/^https?:\/\//, '')
+
 export function useErrorText() {
   const { t, language } = useI18n()
+  // Only read, never fetched: some errors name the computer that has to be turned on.
+  const queries = useContext(QueryClientContext)
   return (error: unknown): string => {
-    const until = error instanceof ApiError ? error.data.paused_until : null
+    const { code, data } = readError(error)
+    const { paused_until: until, needed_bytes: needed, free_bytes: free } = data
+    if (isDiskFull(code) && typeof needed === 'number' && typeof free === 'number') {
+      return t(code === 'disk_full' ? 'error.disk_full.space' : 'error.batch_disk_full.space', {
+        needed: formatBytes(needed, language),
+        free: formatBytes(free, language),
+      })
+    }
+    const settings = queries?.getQueryData<Settings>(['settings'])
+    const address = shortAddress(settings?.providers?.ollama?.base_url)
     const time = typeof until === 'string' ? formatTime(until, language) : ''
-    const code = error instanceof ApiError ? error.code : typeof error === 'string' ? error : ''
     const key = `error.${code}`
-    return t(hasMessage(key) ? key : 'error.unknown', { time })
+    return t(hasMessage(key) ? key : 'error.unknown', { time, address })
   }
 }
 
 export function ErrorNote({ error, children }: { error: unknown; children?: ReactNode }) {
+  const { t } = useI18n()
   const text = useErrorText()
   if (!error) return null
+  const diskFull = isDiskFull(readError(error).code)
   return (
     <div role="alert" className="grid gap-3 rounded-tk border border-bad px-4 py-3 text-sm">
       <p>{text(error)}</p>
-      {children && <div className="flex flex-wrap gap-2">{children}</div>}
+      {(children || diskFull) && (
+        <div className="flex flex-wrap gap-2">
+          {children}
+          {/* Not a Link: a message can stand outside the router. */}
+          {diskFull && (
+            <a href="#/settings/storage" className="btn btn-secondary">
+              {t('error.disk_full.storage')}
+            </a>
+          )}
+        </div>
+      )}
     </div>
   )
 }

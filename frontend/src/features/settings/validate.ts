@@ -38,6 +38,29 @@ export function isOwnNetwork(address: string | null): boolean {
   }
 }
 
+export const OLLAMA_PORT = 11434
+export const LOCAL_OLLAMA = `http://localhost:${OLLAMA_PORT}`
+
+/** What somebody means with an address of Ollama such as `homeserver` or `192.168.1.20:11434`. */
+export function completeOllamaAddress(text: string): string {
+  const typed = text.trim().replace(/\/+$/, '')
+  if (!typed) return ''
+  const [, scheme, rest = ''] = /^(?:(\w+):\/\/)?(.*)$/.exec(typed) ?? []
+  // On the internet only https is allowed.
+  const http = `http://${rest}`
+  const full = scheme ? typed : isOwnNetwork(http) ? http : `https://${rest}`
+  const host = rest.split('/')[0]!
+  const hasPort = /:\d+$/.test(host)
+  if (!full.startsWith('http://') || hasPort) return full
+  return full.replace(host, `${host}:${OLLAMA_PORT}`)
+}
+
+/** The same address with http, for an Ollama that has no https. */
+export function withoutHttps(address: string): string {
+  const url = new URL(address)
+  return `http://${url.hostname}:${url.port || OLLAMA_PORT}`
+}
+
 /** Keys travel to this address, so outside the own network it has to be https. */
 export function checkAddress(text: string): Problem {
   let url: URL

@@ -14,6 +14,11 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
+from .errors import Space
+
+#: What the app leaves free, so the computer itself keeps working.
+RESERVE_BYTES = 500_000_000
+
 
 @dataclass(eq=False)
 class Promise:
@@ -53,6 +58,19 @@ def promised(place: Path, *, before: Promise | None = None) -> int:
 def free(place: Path, *, before: Promise | None = None) -> int:
     """What new work can use, or the work that made this promise. ``place`` has to exist."""
     return max(0, shutil.disk_usage(place).free - promised(place, before=before))
+
+
+def space_for(place: Path, size: int, *, before: Promise | None = None) -> Space:
+    """What ``size`` more bytes on this drive take, and what there is."""
+    while not place.exists() and place != place.parent:
+        place = place.parent
+    return Space(size + RESERVE_BYTES, free(place, before=before))
+
+
+def missing(place: Path, size: int, *, before: Promise | None = None) -> Space | None:
+    """The numbers when ``size`` more bytes do not fit, otherwise None."""
+    space = space_for(place, size, before=before)
+    return space if space.free_bytes < space.needed_bytes else None
 
 
 @contextlib.contextmanager

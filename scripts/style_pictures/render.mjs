@@ -21,7 +21,7 @@ const { chromium } = require('playwright')
 const esbuild = require('esbuild')
 
 const here = dirname(fileURLToPath(import.meta.url))
-const target = process.argv[2] ?? join(here, '../../frontend/src/features/create/pictures')
+const target = process.argv[2] ?? join(here, '../../frontend/src/features/generate/pictures')
 const only = process.argv[3]
 const work = mkdtempSync(join(tmpdir(), 'style-pictures-'))
 mkdirSync(target, { recursive: true })

@@ -16,6 +16,7 @@ from ..config import load as load_settings
 from ..db import rights_store, store
 from ..db.models import Job, new_id
 from ..jobs.events import FINAL_EVENTS, broker
+from ..jobs.framer import framer
 from ..jobs.queue import queue
 from ..pipeline.reuse import copy_transcript, forget_transcript, same_speech_settings
 from ..providers import ProviderError, build_provider, needs_notice
@@ -33,6 +34,13 @@ class JobCreateIn(BaseModel):
     source_id: str
     #: The user agreed to import an unusually large video.
     confirm_large: bool = False
+    #: Choose moments without AI, for this analysis only.
+    without_ai: bool = False
+
+
+class FramingOut(BaseModel):
+    done: int
+    total: int
 
 
 class JobOut(BaseModel):
@@ -44,15 +52,23 @@ class JobOut(BaseModel):
     paused_until: str | None
     #: The user put this job before the others.
     is_first: bool
+    #: While it waits: its place among those that wait for the same, and the job that is busy.
+    place: int | None
+    waits_for: str | None
     progress: float
     error_code: str | None
     error: str | None
+    #: With ``disk_full``.
+    needed_bytes: int | None
+    free_bytes: int | None
     provider: str
     created_at: str
     updated_at: str
     started_at: str | None
     finished_at: str | None
     clip_count: int
+    #: Clips whose framing is ready, and of how many. None once nothing goes on.
+    framing: FramingOut | None
     approved_count: int
     thumbnail_url: str | None
     source: SourceOut | None
@@ -61,6 +77,8 @@ class JobOut(BaseModel):
 def _job_out(
     job: Job, source: SourceOut | None, clips: store.ClipCounts, security: Security
 ) -> JobOut:
+    place, waits_for = queue.line(job.id) or (None, None)
+    framing = framer.progress(job.id)
     return JobOut(
         id=job.id,
         source_id=job.source_id,
@@ -68,15 +86,20 @@ def _job_out(
         current_stage=job.current_stage,
         paused_until=queue.paused_until(job.id),
         is_first=queue.is_first(job.id),
+        place=place,
+        waits_for=waits_for,
         progress=job.progress,
         error_code=job.error_code,
         error=job.error,
+        needed_bytes=job.needed_bytes,
+        free_bytes=job.free_bytes,
         provider=job.provider,
         created_at=job.created_at,
         updated_at=job.updated_at,
         started_at=job.started_at,
         finished_at=job.finished_at,
         clip_count=clips.total,
+        framing=FramingOut(done=framing[0], total=framing[1]) if framing else None,
         approved_count=clips.approved,
         thumbnail_url=thumbnail_url(security, source) if source else None,
         source=source,
@@ -99,12 +122,14 @@ async def _respond(job_id: str, request: Request) -> JobOut:
     return await asyncio.to_thread(read)
 
 
-def _settings_to_start() -> Settings:
+def _settings_to_start(*, without_ai: bool = False) -> Settings:
     """The current settings, or a 409 when an analysis with them cannot succeed.
 
     Without this check a missing key would only show after minutes of transcribing.
     """
     settings = load_settings()
+    if without_ai:
+        settings.active_provider = "quick"
     provider = settings.active_provider
     if needs_notice(settings):
         raise api_error(
@@ -127,7 +152,7 @@ async def create_job(payload: JobCreateIn, request: Request) -> JobOut:
     """Queue an analysis. The job keeps its own copy of the settings."""
 
     def create() -> str:
-        settings = _settings_to_start()
+        settings = _settings_to_start(without_ai=payload.without_ai)
         job = Job(
             id=new_id(),
             source_id=payload.source_id,
@@ -232,6 +257,8 @@ async def retry_job(job_id: str, request: Request) -> JobOut:
                 status="queued",
                 error=None,
                 error_code=None,
+                needed_bytes=None,
+                free_bytes=None,
                 finished_at=None,
                 crashes=0,
                 put_first=0,

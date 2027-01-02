@@ -22,6 +22,7 @@ from spoken import strong_words
 from trendknip import files, models, server
 from trendknip.pipeline import ffmpeg, framing
 from trendknip.pipeline.engines.faster_whisper import FasterWhisperEngine
+from trendknip.pipeline.reframe import CropPath
 from trendknip.pipeline.transcript import Transcript
 
 CALLS = Path(os.environ["TK_CALLS"])
@@ -92,10 +93,11 @@ def fake_fsync(descriptor: int) -> None:
     flush(descriptor)
 
 
-def fake_framing(*_: Any, **__: Any) -> None:
+def fake_framing(*_: Any, **__: Any) -> CropPath:
     record("reframe")
     if HANG_AT == "reframe":
         hang()
+    return CropPath(source_width=128, source_height=72)
 
 
 ffmpeg.run = fake_ffmpeg

@@ -1,30 +1,26 @@
-import { useEffect, useState } from 'react'
+import type { Creation, CreationVideo } from '../../api/create'
 
-import { isMaking, type Generation } from '../../api/generate'
-import { formatDuration } from '../../app/format'
-import { useI18n } from '../../i18n'
+export const STEPS = ['story', 'voice', 'pictures', 'video'] as const
 
-/** What is happening with a video or the examples of a style, in words. */
-export function useProgressText(work: Generation | null, kind: 'video' | 'pictures') {
-  const { t } = useI18n()
-  const started = work?.status === 'running' && work.stage === 'working' ? work.started_at : null
-  const seconds = useSecondsSince(started)
-  if (!work || !isMaking(work)) return ''
-  if (!work.stage) return t('create.stage.queued')
-  if (work.stage === 'working' && seconds !== null) {
-    return t('create.stage.working.time', { time: formatDuration(seconds) })
-  }
-  if (work.stage === 'fetching' && kind === 'pictures') return t('create.stage.fetching.pictures')
-  return t(`create.stage.${work.stage}`)
+/** How far a video is, over all its steps together. */
+export function progressOf({ step, step_done, step_of }: CreationVideo): number {
+  if (!step) return 0
+  // The voice is on its way, which its own text says with a percentage.
+  if (step === 'download') return STEPS.indexOf('voice') / STEPS.length
+  const inStep = step_of ? Math.min(1, step_done / step_of) : 0
+  return (STEPS.indexOf(step) + inStep) / STEPS.length
 }
 
-function useSecondsSince(iso: string | null) {
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    if (!iso) return
-    setNow(Date.now())
-    const timer = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(timer)
-  }, [iso])
-  return iso ? Math.max(0, (now - Date.parse(iso)) / 1000) : null
+export const isBeingMade = ({ status }: CreationVideo) =>
+  status === 'working' || status === 'waiting'
+
+/** For the menu: all videos that are being made now, and how far they are together. */
+export function runningCreations(creations: Creation[]) {
+  const videos = creations
+    .filter(({ status }) => status === 'working')
+    .flatMap((creation) => creation.videos)
+    .filter(({ status }) => status !== 'cancelled' && status !== 'failed')
+  if (!videos.some(isBeingMade)) return null
+  const done = videos.reduce((sum, video) => sum + (isBeingMade(video) ? progressOf(video) : 1), 0)
+  return { count: videos.length, progress: done / videos.length }
 }

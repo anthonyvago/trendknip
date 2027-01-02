@@ -8,7 +8,7 @@ Use this list to test TrendKnip on a real Mac and a real Windows PC. The app was
 - For every ✗, write down what you saw and add an error report (**Settings** → **About** → **Create error report**).
 - The column Automatic names the test that already covers this part. "No" means that only you can check it.
 
-Most automatic tests run on Linux, with imitated answers of YouTube, Postiz, and AI services. Nothing has been tested with a real YouTube, Postiz, or AI account.
+Most automatic tests run on Linux, with imitated answers of YouTube, Postiz, and Ollama. Nothing has been tested with a real YouTube or Postiz account.
 
 ## Preparation
 
@@ -26,7 +26,7 @@ You need:
 - A user on the computer who has never had TrendKnip
 - The installer of this version. For the update test also a newer version. See [BUILDING.md](BUILDING.md).
 - A video of your own of 5 to 15 minutes, with one or two speakers and at least one change of camera. Have someone visibly clap their hands at the start.
-- A YouTube key, a Postiz account with a test channel, and possibly a key of an AI service
+- A YouTube key, a Postiz account with a test channel, and possibly Ollama on another computer
 
 Only use videos you have the rights to. If others can be recognised in them, ask for their consent beforehand. In the EU and Illinois the rules for recordings and biometric data are strict.
 
@@ -65,7 +65,7 @@ Do 1.13 and 1.14 last.
 
 | No. | Steps | Expected | Automatic | Mac | Win |
 |---|---|---|---|---|---|
-| 2.1 | Add your test video with **Add video**. Then drag a second video to the window. | Both videos are under **Projects**. | `projects.spec.ts` | | |
+| 2.1 | Add your test video with **Add video**. Then drag two other videos to the window together, while you are in **Settings**. | A sign shows that you can let go. The files are copied one by one, with the progress in the menu, and the app asks for the right once. All videos are under **Projects**. | `projects.spec.ts` | | |
 | 2.2 | Choose **It is my own video** and click **Find highlights**, with **Without AI**. | Every step shows progress. Then the clips appear, marked "Without AI". | `analysis.spec.ts`, `test_quick.py`, `test_pipeline_e2e.py` | | |
 | 2.3 | Play three clips in the app. | The frame is 9:16. Captions follow the speech and are readable. At a change of camera the frame jumps and does not glide through it. | `test_framing.py`, `test_reframe.py`, `captions.spec.ts` | | |
 | 2.4 | Change the start and end, correct a word, and choose another style. Click **Undo**. Close the project and open it again. | Everything works and was saved. | `editor.spec.ts` | | |
@@ -91,6 +91,10 @@ Do 1.13 and 1.14 last.
 | 2.24 | Use a video in which you clearly say "um" a few times. Under **Pauses**, tick "Remove filler words" if you see it. Play the clip and export it. | The words in the list are gone from the sound and the captions, without a cut-off word. An "um" that is not in the transcript stays. | `test_fillers.py`, `pauses.spec.ts`, with a computer voice | | |
 | 2.25 | Start four videos right after each other, with links from at least two websites if you can. Watch **Projects**. Click **Do this first** for the last one. | Several videos have a moving bar. Each video that waits says for what. One speech recognition runs at a time, and the last video is the next to get it. The computer stays usable. | `test_parallel_jobs.py`, `projects.spec.ts`, with imitated work | | |
 | 2.26 | Close the app while several videos are busy, with **Close anyway**, and open it again. | All of them go on. What was done is not done again. | `test_parallel_jobs.py` | | |
+| 2.27 | Install on a computer, or for a user, that never had TrendKnip, and export a clip. If you can, move the folder for videos to OneDrive or another drive first. Open **Publish** and click **Open folder**. | The clip is in `TrendKnip` in your folder for videos, wherever that is. The path on the screen is right. | `test_videos_folder.py`, on Windows only when the tests run there | | |
+| 2.28 | Update from an older version with exported clips. Open **Publish**. | The path of the old folder is there, with an offer. **Put new clips with my videos** changes the path; the old clips stay where they are and still play. | `test_videos_folder.py`, `ExportFolder.test.tsx` | | |
+| 2.29 | Approve and reject the clips of a project one after another with A and X. Undo one. | The next new clip opens every time. Undo goes back to the clip it is about. At the end the app offers the export. | `batch.spec.ts` | | |
+| 2.30 | Correct a name that is in several clips, and click **Correct everywhere**. Look at the captions of another clip. | The name is right there too, with its capital and the right punctuation. | `batch.spec.ts`, `everywhere.test.ts` | | |
 
 ## Phase 3: discover
 
@@ -124,19 +128,19 @@ Do 1.13 and 1.14 last.
 | 4.8 | Cancel a running download. | The download stops. No half file or process stays behind. | `test_youtube_import.py` | | |
 | 4.9 | Choose **I have permission** and answer **What do you add yourself?** | The answer shows above the editor, and next to the same question when you post. | `own-content.spec.ts`, `publish.spec.ts` | | |
 
-### Creating a video
+### Footage from your graphics card
 
 You need a computer in your own network with ComfyUI, set up as in the [manual](MANUAL.md#connecting-your-graphics-card-once).
 
 | No. | Steps | Expected | Automatic | Mac | Win |
 |---|---|---|---|---|---|
-| 4.10 | Under **Settings** → **Creating videos**, fill in the address and click **Test the connection**. | The app names your graphics card, or the files that are missing. | `create.spec.ts`, `test_generate.py`, and by hand with a real ComfyUI without a graphics card | | |
-| 4.11 | Under **Create**, choose each fixed style in turn and create a **Draft** of 2 seconds with the same description. | You get four videos that differ in style as the examples suggest. **90s** and **Modern** look like real footage. Write down how long each takes, and the type of graphics card. | Not with a real model | | |
+| 4.10 | Under **Settings** → **Graphics card**, fill in the address and click **Test the connection**. | The app names your graphics card, or the files that are missing. | `generate.spec.ts`, `test_generate.py`, and by hand with a real ComfyUI without a graphics card | | |
+| 4.11 | Under **Create** → **With your graphics card**, choose each fixed style in turn and create a **Draft** of 2 seconds with the same description. | You get four videos that differ in style as the examples suggest. **90s** and **Modern** look like real footage. Write down how long each takes, and the type of graphics card. | Not with a real model | | |
 | 4.12 | Create a video of 5 seconds in **Full** quality. | It works, or the app says that the graphics card has too little memory. | Not with a real model | | |
-| 4.13 | Create your own style with an AI, and then a video with it. | You get a name, a description, and three examples that fit your idea. | `create.spec.ts`, with imitated answers | | |
+| 4.13 | Create your own style with an AI, and then a video with it. | You get a name, a description, and three examples that fit your idea. | `generate.spec.ts`, with imitated answers | | |
 | 4.14 | Close TrendKnip while the graphics card is working, and open it again after a few minutes. | The same video goes on or is ready. It was not made twice. | `test_generate.py` | | |
 | 4.15 | Cancel a video while the graphics card is working. | ComfyUI stops too, within a few seconds. | `test_generate.py`, and by hand with a real ComfyUI | | |
-| 4.16 | Click **Edit**, record an introduction, and export the clip. | Picture and voice are right. | `create.spec.ts`, without the voice | | |
+| 4.16 | Click **Edit**, record an introduction, and export the clip. | Picture and voice are right. | `generate.spec.ts`, without the voice | | |
 
 Only do 4.6 if you accept the risk of decision B1 in [DECISIONS.md](DECISIONS.md). The module conflicts with the terms of YouTube, also for your own videos.
 
@@ -153,6 +157,7 @@ Only do 4.6 if you accept the risk of decision B1 in [DECISIONS.md](DECISIONS.md
 | 5.7 | Prepare a clip of a Creative Commons video. | The credit is already in it, and you have to fill in what you add yourself. | `test_publish_validation.py` | | |
 | 5.8 | Choose three clips and **Schedule**. Under **Order and spreading**, choose one per day and **This is a series**. | All dates are in view before sending. In Postiz each clip is on its own day at the same local time, with "Part 1 of 3" in the title. | With imitated answers: `test_publish_sending.py`, `publish.spec.ts` | | |
 | 5.9 | Open YouTube Studio next to the app. Fill in the figures of a Short under **Publish**, **Results**. | The explanation matches what YouTube Studio shows. After a restart the figures are still there. | Without YouTube Studio: `test_results.py`, `publish.spec.ts` | | |
+| 5.10 | Remove the Postiz key. Under **Publish**, click **Copy title** and **Copy text and hashtags**, and paste both in another app. | The button says **Copied**, and the right text is pasted, with its line breaks. | In a browser: `publish.spec.ts` | | |
 
 Delete the test posts afterwards.
 
@@ -171,6 +176,25 @@ Delete the test posts afterwards.
 | 6.9 | Open **Settings** → **Updates** with **Fetch videos with yt-dlp** on. Update yt-dlp and click **Previous version**. | Both succeed and the app shows the right version. | `test_ytdlp_updates.py`, `customise.spec.ts` | | |
 | 6.10 | Go to **Settings** → **Logo** and choose your own logo. Turn on a title for one clip and export it in 9:16. Post it where only you can see it, on TikTok, Reels, and Shorts. | Logo and title are where the preview shows them. The buttons of the apps do not cover them. | `branding.spec.ts`, `test_branding.py`, without the apps | | |
 
+## Videos from a prompt
+
+You need an AI for the stories, such as Ollama.
+
+| No. | Steps | Expected | Automatic | Mac | Win |
+|---|---|---|---|---|---|
+| V1 | Under **Settings**, **Videos from a prompt**, look at the list of voices and listen to one in English and one in Dutch. | You hear all of them, also before anything is downloaded. Those of Windows or macOS are at the bottom. | `test_local_voices.py`, `VoicePicker.test.tsx` | | |
+| V2 | On a Mac, download a voice with "Premium" or "Enhanced" in its name under "Accessibility", "Read & Speak". Open the list again. | The voice is at the top. | No | | n/a |
+| V3 | Create: "I want a Roblox video, a viral one, come up with a story yourself, make the video approximately 20 seconds". | One video of 17 to 23 seconds. The captions are exactly what is said, on time. The pictures belong to the story. | `test_create_api.py`, with imitated stories and a robot voice | | |
+| V4 | Create: "generate me 5 short videos to post on YouTube Shorts based on Roblox stories. All 5 must be different stories." Meanwhile, close the app and open it again. | It goes on where it was. Five different stories in one project. | `test_create_api.py` | | |
+| V5 | Choose your own voice, record the story, and make the video. | The scenes change with what you say. | `test_create_api.py`, with generated sound | | |
+| V6 | Change one sentence and make the video again. In another clip of this project you had chosen another caption style. | Only this sentence is made again. The other clip stays as it was. | `test_create_api.py` | | |
+| V7 | Start the app for the first time and make a video at once. | One line in the menu says how far the voices are. Nothing asks for anything. The video waits for its voice with a percentage, and is finished. | `test_voice_fetching.py`, `test_create_api.py`, and `smoke_installed.py` with the real download | | |
+| V8 | Wait some minutes after a video is finished, click **Voice**, and play a voice with **Ready** and one without. Then **Use this voice**. | The same story, word for word. The video changes in some seconds, with the same pictures. | `test_create_api.py`, with imitated voices | | |
+| V9 | Use a voice of Supertonic for the first time. Make the video and open the texts for posting. Then choose another voice of Supertonic. | The rules are shown the first time only. The description says that a computer made the voice. With a voice of Kitten that sentence is gone. | `test_create_api.py`, `create.spec.ts`; the description: no | | |
+| V10 | Let an ad say a web address, a telephone number, a time, and a percentage, in Dutch and English. | Everything is said as you would say it. The captions show what you wrote. | `test_local_voices.py` | | |
+| V11 | Close the app while the voices are coming, switch off the internet, start it, and switch the internet on again. | Closing asks nothing. The download goes on where it was, within 5 minutes, without a click. | `test_voice_fetching.py`, with an imitated server | | |
+| V12 | Delete a group of voices under Settings and start the app again. | It stays away. **Download** there brings it back. | `test_voice_fetching.py` | | |
+
 ## Phase 7: documents and privacy
 
 | No. | Steps | Expected | Automatic | Mac | Win |
@@ -178,7 +202,7 @@ Delete the test posts afterwards.
 | 7.1 | Have someone without technical knowledge make a clip with only the [manual](MANUAL.md). | That works without help. Write down where they get stuck. | No | | |
 | 7.2 | Make an error report and read it. | It holds no keys, titles, transcript text, or folder names. | `test_reports.py` | | |
 | 7.3 | Store a key. Search for it in the data folder of TrendKnip. | The key is only in Keychain or Credential Manager, not in a file. | `test_config.py`, with an imitated keychain | | |
-| 7.4 | Choose an AI service for the first time. | The app says beforehand that the text leaves your computer. | `settings.spec.ts` | | |
+| 7.4 | Choose Ollama on another computer for the first time. | The app says beforehand that the text leaves this computer, and names the other one. | `settings.spec.ts` | | |
 | 7.5 | Under **Settings** → **Trends**, click **Delete all YouTube data**. | The list, saved videos, and followed channels are gone. Projects are still there. | `settings.spec.ts`, `test_discover_sync.py`, `test_backups.py` | | |
 
 ## Quality goals
@@ -192,7 +216,7 @@ See [chapter 13.4](../SPECIFICATION.md#134-quality-goals-inference). Fill in the
 | K3 | Open Discover with a filled list, without internet. Loading thumbnails does not count. | At most 1 second | No | | |
 | K4 | Look at the size of the installer. | At most 500 MB | The build stops when it is larger | | |
 | K5 | Export a clip with the hand clap. Look at it frame by frame in a video editor with a sound wave. | Picture and sound differ by at most 80 milliseconds. That is just over 2 frames at 30 per second. | `test_export_render.py` | | |
-| K6 | Force the app to quit during **Framing** and start it again. | The job goes on at framing. Transcribing is not done again. | `test_resume.py`, `test_pipeline_e2e.py` | | |
+| K6 | Open a project as soon as its clips are there, while the list still says that faces are being followed. Approve and export a clip. Force the app to quit and start it again. | The open clip gets its framing first. The export has the right frame. After the start the app goes on with the clips that are left, and transcribes nothing again. | `test_resume.py`, `test_pipeline_e2e.py` | | |
 
 ## What the automatic tests cover
 

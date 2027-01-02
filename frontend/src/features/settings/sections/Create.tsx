@@ -1,89 +1,108 @@
-import { useMutation } from '@tanstack/react-query'
-
-import { testComfy } from '../../../api/generate'
-import { Button, useErrorText } from '../../../components/ui'
+import type { CreateLanguage } from '../../../api/create'
+import { Button, Field, Select, Toggle } from '../../../components/ui'
 import { useI18n } from '../../../i18n'
-import { Group, LinkButton, Note, TextSetting } from '../fields'
-import { LINKS } from '../links'
+import { createSettings } from '../../create/options'
+import { PictureSources } from '../../create/PictureSources'
+import { useVoices } from '../../../api/voices'
+import { VoicePicker } from '../../voices/VoicePicker'
+import { Group } from '../fields'
+import { VoiceSets } from '../SpeechModels'
 import { useSave } from '../save'
-import { checkOwnServer } from '../validate'
 
-const STEPS = [1, 2, 3, 4] as const
+const LANGUAGES: CreateLanguage[] = ['en', 'nl']
+const SPEEDS = [0.8, 0.9, 1, 1.1, 1.2, 1.3]
 
-/** The connection with ComfyUI, which makes the videos. */
-export function Create() {
+/** One voice for every new video, instead of the one that fits the prompt. */
+function FixedVoice({
+  language,
+  value,
+  onChange,
+}: {
+  language: CreateLanguage
+  value: string | null
+  onChange: (id: string | null) => void
+}) {
   const { t } = useI18n()
-  const { settings, save } = useSave()
-  const address = settings.generate.comfyui_url
-
+  const name = useVoices(language).data?.find(({ id }) => id === value)?.name
   return (
-    <>
-      <Group title="ComfyUI" intro={t('create.settings.intro')}>
-        <TextSetting
-          label={t('create.settings.address')}
-          help={t('create.settings.address.help')}
-          value={address}
-          check={checkOwnServer}
-          onSave={(comfyui_url) => save({ generate: { comfyui_url } })}
-          inputMode="url"
-          spellCheck={false}
-          placeholder="192.168.1.20"
-        />
-        {address && <Connection key={address} />}
-      </Group>
-      <Group title={t('create.settings.how')}>
-        <ol className="grid list-decimal gap-2 pl-5 text-sm">
-          {STEPS.map((step) => (
-            <li key={step}>{t(`create.settings.how.${step}`)}</li>
-          ))}
-        </ol>
-        <div className="flex flex-wrap gap-2">
-          <LinkButton href={LINKS.comfyui}>{t('create.settings.download')}</LinkButton>
-          <LinkButton href={LINKS.comfyuiModel}>{t('create.settings.models')}</LinkButton>
-        </div>
-        <Note>
-          <p>{t('create.settings.safety')}</p>
-        </Note>
-      </Group>
-    </>
+    <details className="rounded-tk border border-line px-3 py-2">
+      <summary className="cursor-pointer rounded-tk text-sm font-medium">
+        {t(`create.settings.voice.${language}`)}{' '}
+        <span className="font-normal text-muted">{name ?? t('create.settings.voice.fits')}</span>
+      </summary>
+      <div className="grid gap-3 pt-3">
+        {name && (
+          <div>
+            <Button onClick={() => onChange(null)}>{t('create.settings.voice.reset')}</Button>
+          </div>
+        )}
+        <VoicePicker language={language} value={value} onChange={({ id }) => onChange(id)} />
+      </div>
+    </details>
   )
 }
 
-function Connection() {
-  const { t } = useI18n()
-  const errorText = useErrorText()
-  const test = useMutation({ mutationFn: testComfy })
-  const result = test.isPending ? undefined : test.data
+/** Defaults for videos from a prompt. */
+export function Create() {
+  const { t, language: interfaceLanguage } = useI18n()
+  const { settings, save } = useSave()
+  const create = createSettings(settings)
   return (
-    <div className="grid justify-items-start gap-3">
-      <Button busy={test.isPending} onClick={() => test.mutate()}>
-        {test.isPending ? t('settings.test.running') : t('create.settings.test')}
-      </Button>
-      <div role="status" className="grid gap-2 text-sm">
-        {result?.ok && (
-          <p className="text-good">
-            {t('create.settings.ok', {
-              version: result.version ?? '',
-              device: result.device ?? '',
-            })}
-          </p>
-        )}
-        {result && !result.ok && (
-          <p className="text-bad">
-            {result.missing.length ? t('create.settings.missing') : errorText(result.code)}
-          </p>
-        )}
-        {result && result.missing.length > 0 && (
-          <ul className="grid list-disc gap-1 pl-5">
-            {result.missing.map((file) => (
-              <li key={file} className="break-all">
-                <code>{file}</code>
-              </li>
-            ))}
-          </ul>
-        )}
-        {test.error && <p className="text-bad">{errorText(test.error)}</p>}
-      </div>
-    </div>
+    <>
+      <Group title={t('create.settings.voice')} intro={t('create.settings.voice.intro')}>
+        {LANGUAGES.map((language) => (
+          <FixedVoice
+            key={language}
+            language={language}
+            value={create.voices[language]}
+            onChange={(id) => save({ create: { voices: { [language]: id } } })}
+          />
+        ))}
+        <Field label={t('create.settings.speed')}>
+          {(props) => (
+            <Select
+              {...props}
+              className="max-w-40"
+              value={create.speed}
+              onChange={(event) => save({ create: { speed: Number(event.target.value) } })}
+            >
+              {SPEEDS.map((speed) => (
+                <option key={speed} value={speed}>
+                  {speed.toLocaleString(interfaceLanguage, { style: 'percent' })}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Field>
+        <Toggle
+          label={t('create.settings.own_voice')}
+          help={t('create.settings.own_voice.help')}
+          checked={create.own_voice}
+          onChange={(own_voice) => save({ create: { own_voice } })}
+        />
+        <Toggle
+          label={t('create.sound.soft')}
+          help={t('create.settings.sound.help')}
+          checked={create.sound === 'soft'}
+          onChange={(on) => save({ create: { sound: on ? 'soft' : 'none' } })}
+        />
+      </Group>
+      <Group title={t('voices.sets')} intro={t('voices.sets.intro')}>
+        <Toggle
+          label={t('voices.automatic')}
+          help={t('voices.automatic.help')}
+          checked={create.auto_voices}
+          onChange={(auto_voices) => save({ create: { auto_voices } })}
+        />
+        <VoiceSets />
+      </Group>
+      <Group title={t('create.settings.pictures')} intro={t('create.pictures.intro')}>
+        <PictureSources
+          withSettings
+          value={create.pictures}
+          onChange={(pictures) => save({ create: { pictures } })}
+        />
+      </Group>
+    </>
   )
 }

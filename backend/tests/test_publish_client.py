@@ -127,11 +127,11 @@ class TestConnection:
 
         assert _test_code() == "key_invalid"
 
-    def test_no_subscription(self, fake_postiz: FakePostiz) -> None:
+    def test_a_server_that_speaks_of_a_subscription(self, fake_postiz: FakePostiz) -> None:
         body = {"msg": "No subscription found"}
         fake_postiz.answer("GET /is-connected", 401, body, phase="received")
 
-        assert _test_code() == "no_subscription"
+        assert _test_code() == "key_invalid"
 
     def test_a_server_that_is_off(self, fake_postiz: FakePostiz) -> None:
         with socket.socket() as free:
@@ -307,7 +307,7 @@ class _Sink:
     ("status", "body", "code", "uncertain"),
     [
         (400, {"message": "post is too long"}, "postiz_refused", False),
-        (402, {"message": "Upgrade"}, "plan_limit", False),
+        (402, {"message": "Upgrade"}, "postiz_refused", False),
         (413, {}, "file_too_large", False),
         (429, {"message": "ThrottlerException"}, "rate_limited", False),
         (404, {}, "bad_address", False),

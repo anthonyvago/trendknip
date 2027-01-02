@@ -3,7 +3,9 @@ import { Link, useLocation, useSearchParams } from 'react-router-dom'
 
 import { useApprovedClips, type Publication } from '../api/publish'
 import { useSettings } from '../api/settings'
+import { ExportFolder } from '../components/ExportFolder'
 import { Button, PageHeader } from '../components/ui'
+import { ByHand } from '../features/publish/ByHand'
 import { Calendar } from '../features/publish/Calendar'
 import { Compose } from '../features/publish/Compose'
 import { dayKey, parseDay } from '../features/publish/dates'
@@ -18,6 +20,7 @@ import { useI18n } from '../i18n'
 
 const VIEWS = [
   { name: null, label: 'publish.view.prepare' },
+  { name: 'hand', label: 'publish.view.hand' },
   { name: 'calendar', label: 'publish.view.calendar' },
   { name: 'results', label: 'publish.view.results' },
 ] as const
@@ -25,6 +28,7 @@ const VIEWS = [
 /**
  * `/publish?clips=<id,id>` starts with those clips.
  * `/publish?view=calendar&day=2027-01-15` opens the calendar on a day.
+ * `/publish?view=hand` is for posting without Postiz. Without Postiz that is the first view.
  * `/publish?view=results` is for the figures of YouTube Studio, also without Postiz.
  * `/publish?edit=<id>` changes a post that was sent before.
  * With `focus` in the state, the screen takes the keyboard focus from what is gone.
@@ -41,7 +45,9 @@ export function Publish() {
   const connected = settings.data?.keys_present.postiz_api_key === true
   const view = params.get('view')
   const showResults = view === 'results'
-  const showCalendar = connected && view === 'calendar'
+  const showCalendar = view === 'calendar'
+  const showHand = connected && view === 'hand'
+  const shown = showResults || showCalendar || showHand ? view : null
   const requested = params.get('clips')
   const edited = params.get('edit')
 
@@ -110,8 +116,8 @@ export function Publish() {
     <div className="mx-auto grid max-w-6xl gap-6 p-6">
       <PageHeader title={t('publish.title')}>
         <nav aria-label={t('publish.views')} className="flex gap-1 rounded-tk bg-surface p-1">
-          {VIEWS.filter(({ name }) => connected || name !== 'calendar').map(({ name, label }) => {
-            const isShown = name === (showResults ? 'results' : showCalendar ? 'calendar' : null)
+          {VIEWS.filter(({ name }) => connected || name !== 'hand').map(({ name, label }) => {
+            const isShown = name === shown
             return (
               <Link
                 key={label}
@@ -125,23 +131,26 @@ export function Publish() {
           })}
         </nav>
       </PageHeader>
+      {!showResults && edited === null && <ExportFolder label={t('publish.folder')} />}
       {showResults && <FiguresView />}
-      {!connected && !showResults && settings.data && <NotConnected approved={clips} />}
+      {!connected && shown === null && settings.data && <NotConnected approved={clips} />}
+      {showHand && clips && <ByHand approved={clips} />}
       {connected && (
         <>
           {/* Stays in place behind the calendar, so results and open fields are kept. */}
-          <div hidden={showCalendar || showResults || edited !== null}>{prepare()}</div>
+          <div hidden={shown !== null || edited !== null}>{prepare()}</div>
           {edited !== null && clips && (
             <EditPost id={edited} approved={clips} onClose={closeEdit} />
           )}
-          {showCalendar && (
-            <Calendar
-              day={parseDay(params.get('day') ?? '') ?? new Date()}
-              onDay={openDay}
-              arrival={(state as { focus?: boolean } | null)?.focus ? key : null}
-            />
-          )}
         </>
+      )}
+      {showCalendar && settings.data && (
+        <Calendar
+          day={parseDay(params.get('day') ?? '') ?? new Date()}
+          onDay={openDay}
+          connected={connected}
+          arrival={(state as { focus?: boolean } | null)?.focus ? key : null}
+        />
       )}
     </div>
   )

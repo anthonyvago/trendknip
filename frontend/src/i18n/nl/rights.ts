@@ -46,9 +46,10 @@ const rights = {
   'rights.method.network':
     'De tekst van de video gaat naar {service} en blijft binnen je eigen netwerk.',
   'rights.method.sends': 'De tekst van de video gaat naar {service}. Beeld en geluid niet.',
-  'rights.method.cost':
-    'Dit kost geld: {service} rekent het af op je eigen account. Een langere video kost meer.',
   'rights.method.change': 'Andere manier kiezen',
+  'rights.ai.fix': 'Oplossen',
+  'rights.ai.without': 'Deze keer zonder AI',
+  'rights.ai.with': 'Toch de AI gebruiken',
   'rights.ai_settings': 'Naar de AI-instellingen',
   'rights.choose_again': 'Recht opnieuw kiezen',
   'rights.live': 'Deze uitzending is nog niet afgelopen. Daarna kun je er clips van maken.',

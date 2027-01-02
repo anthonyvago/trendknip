@@ -49,7 +49,7 @@ Updated with every phase. The build plan is in [SPECIFICATION.md, chapter 14](..
 
 - Adding a video with a button or by dragging, optionally with an `.srt` file
 - Analysis in steps: prepare, transcribe, highlights, framing, captions. After a crash or quitting it goes on at the last finished step.
-- Highlights without AI, or with Ollama, Anthropic, Gemini, or a service that works like OpenAI
+- Highlights without AI, or with Ollama
 - Editor with a ranked list, live preview, trimming by word, captions, frame, undo, and automatic saving
 - Export in 9:16, 1:1, and 16:9, at -14 LUFS, with safe file names
 - First start and settings, in Dutch and English
@@ -230,9 +230,122 @@ The app promises nothing about results. It builds on what YouTube itself says, a
 1. **Choosing without AI leans on a pause around a story.** With a pause of 1.1 seconds it got 19 of 24 written moments right, and without a pause 1 of 24. See [MOMENTS.md](MOMENTS.md#an-independent-measurement).
 2. Other patterns that often go wrong without AI: conversations in questions and answers, long stories that are cut at a quiet turning point, calm stories, jokes whose set-up sounds ordinary, and speech without punctuation.
 
-## Creating a video from a text
+## Version 0.1.2: posting by hand
 
-Asked for by the owner on 2 January 2027, see [chapter 7.6](../SPECIFICATION.md#76-creating-a-video-from-a-text). Branch `claude/epic-mccarthy-jnh07k`.
+**Done**
+
+- Without Postiz, every clip has its file, title, and text with credit and hashtags ready to copy. Your changes are remembered per platform.
+- **I have posted it** puts a clip in the calendar and gives it a date in Results.
+- The app says when a clip changed after it was posted
+- No broken picture in Publish when a video has no thumbnail any more
+
+**Not tested:** copying in the windows of the installed app on macOS and Windows. The library for those windows describes that it works after a click, and there is a second way if it does not.
+
+## Version 0.1.2: exporting
+
+- The list of projects no longer fetches every picture again while something runs.
+- An export that fails no longer blames the file. A full disk comes with what is needed and what is free, and a button to **Storage**.
+- New installations put clips in `TrendKnip` in the folder for videos. Existing users get the offer once. The full path is always shown.
+- Exporting without a hardware encoder takes about a third less time, for larger files. See [chapter 8.3](../SPECIFICATION.md#83-export).
+- **Not tested:** asking Windows for the folder for videos, on a real Windows computer.
+
+## Version 0.1.2: the editor and the order of the work
+
+- After approving or rejecting, the next new clip opens, with "Undo" at hand. The app says when all clips are checked and offers the export.
+- A corrected word can be corrected everywhere in the clips of a project, as one step to undo.
+- A long list can show only the new, approved, or exported clips, and is one stop for the keyboard.
+- One click plays the new ending after **End after the point**. Loading says what is loading. No summary is cut off in a narrow window.
+- A video that is nearly done gets the computer before a new speech recognition, so the first clips are ready sooner.
+- A project opens as soon as its clips exist. The app frames the clip that is open first, and the others in the background.
+- Pauses are now also removed in recordings from a real room, where somebody breathes or a chair creaks. Projects you already have keep their clips as they are.
+- **Left out for now:** framing next to speech recognition. That needs a measurement on a quiet computer.
+
+## Version 0.1.2: what a newcomer ran into
+
+**Adding and following videos** (`next/adding`)
+
+- Several videos at once, chosen or dropped on any screen, in one list with real progress. One question about the rights, and a warning for a file that is there already
+- Running work in the menu of every screen, and the place in line of a video that waits
+- Trying again from the list, one or all that stopped together. The settings lead back to the project
+- Search and filters from eight projects. The first start ends with the first video
+- Not tested: dragging files in the real app on macOS and Windows
+
+## Version 0.1.2: your own AI on another computer
+
+- **Where Ollama runs** is the first choice. An address such as `homeserver` or `192.168.1.20` is enough, and the answer is right below it: connected, another program, only without https, or a short list of what to check.
+- **Before the start**, the app says when the chosen AI does not work. You then solve it, or do without AI once.
+- **During the work** you see a percentage, about how long a step still takes, and what the AI is thinking about.
+- **Shorter questions to Ollama:** about 1,900 instead of 5,000 tokens per part. The app also notices within about a minute that the other computer was turned off.
+- **Gemma 3 4B, a small model, still ends most clips too early.** Choosing without AI did better on our texts ([figures](MOMENTS.md#a-real-small-model)).
+- **Tested on Linux** with imitated Ollama servers. **Not tested:** a real Ollama on another computer, and an https address with a certificate of its own.
+
+## Version 0.1.2: framing on real recordings
+
+- Slides and screens as a whole, fades as cuts, no jumping to a helper or to a face in a photo, and the speaker kept behind a hand. About half the processor time. Measured in [FRAMING.md](FRAMING.md#slides-fades-and-helpers-012).
+- Captions go above a picture that is shown small.
+- Existing clips keep their frame until the user chooses **Automatic** again.
+- Choosing without AI scored 14% on real recordings, see [MOMENTS.md](MOMENTS.md#on-real-recordings).
+- Not tested: macOS and Windows, other languages than Dutch for the framing, and a whole export of a real recording.
+
+## Version 0.1.2: speech recognition
+
+- **In pieces of at most 30 seconds**, each by itself: about 28% less processor time, periods and capitals stay, and words are no longer placed seconds too early around a long silence ([figures](../SPECIFICATION.md#73-transcription))
+- **Cancelling** stops the speech recognition at once, also in the middle of a piece
+- "Dr.", "prof.", "d.w.z.", and initials no longer end a sentence. This also counts for projects that exist already.
+- **Settings** recommends the model "Extra large, faster" on a computer with 16 GB and 8 processor threads
+- **Not tested:** an NVIDIA card, Windows, and the graphics chip of a Mac. The trial of that chip is done once more, because the processor became faster.
+
+## Only what is free
+
+- Out of the app, with their screens, texts, and packages: Anthropic, OpenAI and services like it, Google Gemini for text and voices, ElevenLabs, voices from a description, pictures and video made by an AI, Postiz Cloud, and everything that asked for a yes to costs
+- Settings and videos of earlier versions still load. Old keys are shown with a button to remove them
+- The question about the terms of Google in Europe is settled by that, see [why Google is out](DECISIONS.md#why-google-is-out)
+- **Not tested:** an update from an installed version on Windows and macOS
+
+## Videos from a prompt: ads
+
+- The app reads the facts out of a prompt for an ad, invitation, or announcement, asks for what is missing, and writes the text itself in Dutch or English
+- Tried on eleven prompts of small businesses. Not tried: a larger or cloud model that writes the ad
+
+## Videos from a prompt: the voices
+
+- 48 natural voices on the computer itself, in three sets, and a recommended one that fits the prompt. See [the voice](DECISIONS.md#the-voice-for-videos-from-a-prompt)
+- The app gets all three sets by itself from the first start on. It makes way for other downloads, goes on after closing, and tries again without internet. One switch and delete per set in the settings
+- Every voice reads a finished story in the background. Changing the voice uses the same text and the same pictures
+- **Measured here** (4 cores, without a graphics card) with an ad of 24 seconds: 5 to 7 seconds for a voice that is ready, and 14 for one that still has to read it. All 32 English voices had read it after 4 minutes, in 22 MB
+- The installer grows by about 8 MB
+- **The real download** of all three sets ran here through the app's own code, closed halfway once: 990 MB in 56 seconds, and the second start went on at 50%
+- **Not tested:** macOS and Windows, and how the voices sound to somebody else than the owner. The smoke test in GitHub Actions makes a video with a downloaded voice, and changes it
+- To do by the owner: V1 and the last six of the V series in the [test plan](TESTPLAN.md)
+
+## Videos from a prompt: from prompt to clips
+
+- The app understands the prompt by rules, in English and Dutch, tells one of its own 37 stories or lets the AI of the user write one, reads it out, finds a picture per scene, and puts it together as a normal project. The user can also type or paste the stories
+- Tested on Linux with a robot voice, which is not in the app. Not tested: the voices of macOS and Windows, real cloud services, and how a viewer likes the result
+
+## Videos from a prompt: the screen
+
+- One field, how the app understood it, and the videos while they are made. Inspiration, looks, and characters. Settings for the voice and the pictures
+- Tested on Linux, with imitated answers and with the real routes up to a finished video in the editor (own story, own voice). Not yet with a real AI and a computer voice, nor on macOS and Windows
+
+## Videos from a prompt: the pictures
+
+- Drawn by the app: 16 places, 25 things, and people who do what the text says, in the colours of the mood or the look
+- The user's own footage, and free videos of Pexels and Pixabay with the user's own key
+- Tested on Linux. The websites and AI services only as imitations, because we have no keys. Not tested: drawing on macOS and Windows, and whether a real story fits its pictures often enough
+- Realistic or drawn follows from the prompt: an ad shows real people and real things, and never becomes a drawing by itself.
+- To test by the owner: an ad with a real key of Pexels, and whether the clips fit the words
+- AI pictures made on the computer itself are left out, see [the decision](DECISIONS.md#pictures-for-videos-from-a-prompt)
+
+## Videos from a prompt: inspiration
+
+- Examples become a look: colours, light, pace, and place of the captions are measured on the computer. An AI that can see adds places, mood, and figures
+- Of a YouTube video of somebody else the app reads nothing, because the rules forbid it. See [the decision](DECISIONS.md#examples-from-youtube)
+- Tested on Linux with free films and recordings, and with imitated AI services and websites. Not tested: real cloud services, real websites, macOS, and Windows
+
+## Footage from the user's own graphics card
+
+Asked for by the owner on 2 January 2027, see [chapter 7.6](../SPECIFICATION.md#76-footage-from-the-users-own-graphics-card). Branch `claude/epic-mccarthy-jnh07k`.
 
 **Done**
 
@@ -264,7 +377,7 @@ Asked for by the owner on 2 January 2027, see [chapter 7.6](../SPECIFICATION.md#
   - make a YouTube key with the steps in the app, add your own channel under **My videos**, watch for a few days whether the feed updates itself, and try the player
   - fetch a YouTube video of your own, or use **Choose file** if YouTube refuses
   - fill in the figures of a few Shorts under **Results**, and check whether YouTube Studio looks as described
-  - connect a Postiz account, send a draft, and then post something only you can see. Check the price of Postiz first.
+  - if you have a Postiz server: connect it, send a draft, and then post something only you can see.
   - make an own theme and caption style, and see whether the colour picker opens
 - [ ] Have someone without technical knowledge follow the manual
 

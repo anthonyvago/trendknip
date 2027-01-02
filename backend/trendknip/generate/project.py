@@ -47,7 +47,7 @@ def make(generation: Generation, video: Path, *, cancelled: Callable[[], bool]) 
             size_bytes=info.path.stat().st_size,
         )
     )
-    rights_store.save(source.id, Rights("own"))
+    rights_store.save(source.id, Rights("made"))
     make_thumbnail(source)
     previews.get(source)
     _add_clip(generation, source, title)

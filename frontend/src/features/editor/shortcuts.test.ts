@@ -21,6 +21,7 @@ describe('shortcuts', () => {
     expect(press('', ' ')).toBe('play')
     expect(press('', 'A')).toBe('approve')
     expect(press('', 'ArrowDown')).toBe('nextClip')
+    expect(press('', 's')).toBe('toggleSelection')
     expect(press('', 'z', { ctrlKey: true })).toBe('undo')
     expect(press('', 'Z', { metaKey: true, shiftKey: true })).toBe('redo')
     expect(press('', 'a', { ctrlKey: true })).toBe('selectAll')

@@ -86,7 +86,7 @@ export function LinkDialog({
     mutationFn: async () => {
       const path = await pickFile([{ name: t('projects.files'), extensions: VIDEO_EXTENSIONS }])
       if (!path) return
-      const source = await importSource(path)
+      const source = await importSource(path, { again: true })
       await refresh()
       setStep({ name: 'file', source })
     },

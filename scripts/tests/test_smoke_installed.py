@@ -28,6 +28,7 @@ while :; do sleep 0.05; done
 
 class FakePlatform(smoke_installed.Platform):
     app_text = APP
+    has_backend = False
     license_files = smoke_installed.LICENSE_FILES
     program = property(lambda self: self.folder / "app")
     resources = property(lambda self: self.folder / "resources")

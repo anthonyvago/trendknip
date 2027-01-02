@@ -317,7 +317,9 @@ def check_start(source: Source, *, confirm_large: bool = False) -> None:
     if confirm_large:
         rights_store.confirm_large(source.id)
     estimate = estimate_source(source)
-    if estimate.free_bytes < (estimate.estimated_bytes or 0):
-        raise RightsError("disk_full", "Not enough free disk space.", asdict(estimate))
+    # Picture and sound exist twice while they are merged.
+    if space := disk.missing(paths.ensure_layout(), 2 * (estimate.estimated_bytes or 0)):
+        details = asdict(estimate) | asdict(space)
+        raise RightsError("disk_full", "Not enough free disk space.", details)
     if estimate.needs_confirmation:
         raise RightsError("confirm_large", "This is a large video.", asdict(estimate))

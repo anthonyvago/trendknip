@@ -22,6 +22,7 @@ from media_files import (
     two_tracks,
 )
 
+from trendknip import disk
 from trendknip.config import ExportSettings
 from trendknip.pipeline import captions, encoders, export, ffmpeg, prepare
 from trendknip.pipeline.framing import RATIOS
@@ -766,7 +767,7 @@ class TestFailures:
         with pytest.raises(export.ExportError) as error:
             render(broken, folder)
 
-        assert error.value.code == "ffmpeg_failed"
+        assert error.value.code == "export_failed"
         assert self.files(folder) == []
 
     def test_a_missing_drive_is_not_created(self, source: Path, tmp_path: Path) -> None:
@@ -786,6 +787,9 @@ class TestFailures:
             render(source, tmp_path)
 
         assert error.value.code == "disk_full"
+        assert error.value.space is not None
+        assert error.value.space.free_bytes == 1000
+        assert error.value.space.needed_bytes > disk.RESERVE_BYTES
 
     def test_a_folder_on_another_drive(
         self, source: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch

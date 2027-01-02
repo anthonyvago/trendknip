@@ -20,11 +20,13 @@ from trendknip import app as app_module
 from trendknip import config, own_clips, paths
 from trendknip.db import store
 from trendknip.db.models import Clip, ClipEdit, Export, Framing, Job, new_id
+from trendknip.errors import Space
 from trendknip.jobs.exports import MediaMissing, fingerprint, is_current, render_clip
 from trendknip.pipeline import encoders, ffmpeg
 from trendknip.pipeline.captions import get_style
 from trendknip.pipeline.export import ExportError
 from trendknip.pipeline.reframe import FaceDetectionUnavailable
+from trendknip.pipeline.runner import JobWorkspace
 from trendknip.pipeline.transcript import Transcript, Word
 
 #: Word i is spoken from i to i + 0.8 seconds.
@@ -38,7 +40,7 @@ def client(trendknip_home: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Te
         raise FaceDetectionUnavailable("not in this test")
 
     monkeypatch.setenv(app_module.ENV_NO_WORKER, "1")
-    monkeypatch.setattr("trendknip.pipeline.reframe.sample_faces", no_faces)
+    monkeypatch.setattr("trendknip.pipeline.reframe.look", no_faces)
     monkeypatch.setattr(encoders, "hardware_encoder", lambda: None)
     fast = encoders.Encoder("libx264", ("-preset", "ultrafast", "-crf", "{q}"))
     monkeypatch.setattr(encoders, "SOFTWARE", fast)
@@ -573,12 +575,14 @@ class TestExport:
         assert Path(export.path).is_file()
 
         def fail(*_: object, **__: object):
-            raise ExportError("disk_full", "full")
+            raise ExportError("disk_full", "full", Space(900, 100))
 
         monkeypatch.setattr("trendknip.jobs.exports.export.export_clip", fail)
         with pytest.raises(ExportError) as error:
             render_clip(clip)
         assert error.value.code == "disk_full"
+        task = client.get("/api/exports/tasks").json()[-1]
+        assert (task["needed_bytes"], task["free_bytes"]) == (900, 100)
         with pytest.raises(MediaMissing):
             render_clip("nope")
 
@@ -699,3 +703,20 @@ class TestOwnClip:
         words = [Word(word, i, i + 0.8) for i, word in enumerate(text.split())]
         title = own_clips._title(Transcript(words=words), 0, len(words) - 1)
         assert title == "Dit is een zin die echt veel te lang is om helemaal in een"
+
+
+def test_choosing_automatic_again_makes_a_new_frame(client: TestClient, clip: str) -> None:
+    def choose(mode: str) -> None:
+        response = client.patch(f"/api/clips/{clip}", json={"framing": {"mode": mode}})
+        assert response.status_code == 200
+
+    crops = JobWorkspace(client.get(f"/api/clips/{clip}").json()["job_id"]).root / "crops"
+    crops.mkdir(parents=True, exist_ok=True)
+    old = crops / f"{clip}-old.json"
+    old.write_text("{}")
+    choose("auto")
+    assert old.exists(), "it was automatic already"
+    choose("center")
+    assert old.exists()
+    choose("auto")
+    assert not old.exists()

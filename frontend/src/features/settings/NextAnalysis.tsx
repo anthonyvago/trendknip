@@ -29,7 +29,7 @@ export function NextAi() {
   if (!problem) {
     return (
       <Next>
-        {t('settings.next.ai', { service: t(`settings.ai.${method}`), model: model ?? '' })}
+        {t('settings.next.ai', { service: 'Ollama', model: model ?? '' })}
       </Next>
     )
   }

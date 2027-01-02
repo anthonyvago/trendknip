@@ -10,6 +10,8 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from . import models, recordings
+from .create.maker import maker
+from .importers import adding
 from .jobs.exports import exports
 from .jobs.queue import queue
 from .publish.sender import sender
@@ -23,6 +25,8 @@ def _analysing() -> bool:
 
 #: Kind of work, as in docs/API.md, and whether it is being done.
 WORK: dict[str, Callable[[], bool]] = {
+    "import": adding.is_working,
+    "create": maker.is_working,
     "analysis": _analysing,
     "export": exports.is_working,
     "voice": recordings.is_working,

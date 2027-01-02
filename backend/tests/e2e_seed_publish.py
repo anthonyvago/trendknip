@@ -209,5 +209,11 @@ def many(payload: dict[str, int]) -> None:
 
 
 def install() -> None:
-    config.DEFAULT_ADDRESSES["postiz_api_key"] = fake.start().url
+    url = fake.start().url
+
+    def use(settings: config.Settings) -> config.Settings:
+        settings.publish.postiz_url = url
+        return settings
+
+    config.update(use)
     api_router.include_router(router)

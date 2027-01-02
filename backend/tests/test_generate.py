@@ -152,7 +152,7 @@ class TestMaking:
         project_job = client.get(f"/api/jobs/{made['job_id']}").json()
         assert project_job["status"] == "done" and project_job["provider"] == "generated"
         assert project_job["source"]["title"] == "A red fox in the snow."
-        assert project_job["source"]["rights"]["basis"] == "own"
+        assert project_job["source"]["rights"]["basis"] == "made"
         (clip,) = client.get(f"/api/jobs/{made['job_id']}/clips").json()
         assert clip["duration_s"] == pytest.approx(49 / 24, abs=0.1)
         assert clip["framing"]["mode"] == "center" and clip["ratio"] == "9:16"

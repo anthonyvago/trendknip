@@ -31,12 +31,12 @@ async function toError(response: Response): Promise<ApiError> {
   return new ApiError(response.status, 'unknown', typeof detail === 'string' ? detail : '')
 }
 
-export async function request<T>(
+async function send(
   method: string,
   path: string,
   body?: unknown,
   signal?: AbortSignal,
-): Promise<T> {
+): Promise<Response> {
   let response: Response
   try {
     response = await fetch(baseUrl + path, {
@@ -55,8 +55,22 @@ export async function request<T>(
     throw new ApiError(0, 'backend_unreachable', String(error))
   }
   if (!response.ok) throw await toError(response)
+  return response
+}
+
+export async function request<T>(
+  method: string,
+  path: string,
+  body?: unknown,
+  signal?: AbortSignal,
+): Promise<T> {
+  const response = await send(method, path, body, signal)
   return (response.status === 204 ? undefined : await response.json()) as T
 }
+
+/** For an answer that is a picture. */
+export const requestBlob = async (...call: Parameters<typeof send>): Promise<Blob> =>
+  (await send(...call)).blob()
 
 /** Turn a signed path from the backend into a full address for `<video>` or `<img>`. */
 export const mediaUrl = (signedPath: string) => baseUrl + signedPath

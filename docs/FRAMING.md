@@ -56,16 +56,56 @@ Before and **after** the improvement of December 2026.
 | A flash | 100% → **100%** | 3 → **0** | 0.6 → **0.0** | 0 → **0** | 0% → **0%** |
 | Nobody in the picture | 100% → **100%** | 0 → **0** | 0.0 → **0.0** | 0 → **0** | 0% → **0%** |
 
+### Slides, fades, and helpers (0.1.2)
+
+A test with real recordings showed what the scenes above miss, so these were added. Before and **after** 0.1.2. For a slide, "in frame" means that all of it is visible. The scenes above score the same as before.
+
+| Scene | In frame | Changes of person or frame | Whole picture |
+|---|---|---|---|
+| A helper bends down behind the speaker, twice | 100% → **100%** | 4 → **0** | 29% → **0%** |
+| A hand before the face, next to a listener | 69% → **100%** | 2 → **0** | 0% → **0%** |
+| Turned away for most of the shot | 100% → **100%** | 0 → **0** | 0% → **0%** |
+| Someone walks past an empty stage | 100% → **92%** | 0 → **0** | 0% → **0%** |
+| Wide shot of a stage, nobody clearly talks | 71% → **100%** | 0 → **0** | 0% → **100%** |
+| Wide shot of a stage, one of two talks | 100% → **100%** | 0 → **0** | 0% → **0%** |
+| A slide with a photo of somebody | 0% → **100%** | 0 → **0** | 0% → **100%** |
+| A slide | 0% → **100%** | 0 → **0** | 0% → **100%** |
+| A slide, then the speaker | 58% → **100%** | 0 → **0** | 0% → **42%** |
+| The speaker small in a corner of a slide | 0% → **100%** | 0 → **0** | 0% → **100%** |
+| The speaker in front of a slide | 100% → **100%** | 0 → **0** | 0% → **0%** |
+| One picture fades over into another | 99% → **100%** | 1 → **1** | 0% → **0%** |
+| The speaker fades over into a slide | 52% → **100%** | 0 → **1** | 0% → **50%** |
+
+One thing got worse on purpose: when someone walks past an empty stage, the frame no longer follows them.
+
+### On real recordings
+
+We compared the frames of 17 clips from three Dutch talks, before and after, and looked at pictures of 10 of them `[inference]`. The last adjustment, for the helper, was checked on two of the three talks.
+
+- Slides that were cut through are now shown as a whole, also with the speaker small in a corner.
+- In one clip of 53 seconds a helper worked behind the speaker. The frame went to the whole picture twice, and now stays with the speaker.
+- On a wide shot of a stage with small faces, the app often showed the wrong person. It now shows the whole stage when it is not clear who talks. So there is more whole picture than before.
+- Still wrong: a speaker who points at a slide with a photo, seen from the side. The frame then showed the photo for three seconds.
+
+Finding faces and shots takes about half the work it did, because the video is read once instead of twice and a known face is followed instead of searched for:
+
+| Recording | Length of the clips | Processor time |
+|---|---|---|
+| 1080p, 3 clips | 108 s | 79 → **43 s** |
+| 576p, 4 clips | 84 s | 36 → **20 s** |
+| 576p, 10 clips | 161 s | 72 → **41 s** |
+
 To measure again yourself: `cd backend && uv run python tests/framing_scenes.py`.
 
 ## How the app chooses
 
-1. **Shots.** Every cut gets a frame of its own. The frame never glides through a cut.
-2. **Who.** Mouth movement only counts while something is being said, and is weighed together with how long and how large someone is in the picture. Changing costs points, so a short remark changes nothing. If it is not clear who is talking, the app shows everyone.
-3. **Moving.** The app knows the whole clip beforehand and looks for the calmest movement that keeps the face in the frame. All limits are a share of the frame, so 4K and 720p move the same way.
+1. **Shots.** Every cut gets a frame of its own, and so does a picture that fades or slides over into the next. The frame never glides through a cut.
+2. **Who.** Mouth movement only counts while something is being said, and is weighed together with how long and how large someone is in the picture. Changing costs points, so a short remark changes nothing. Somebody who hardly talks in the whole shot counts for less. If it is not clear who is talking, the app shows everyone.
+3. **Slides.** A slide or a screen that the frame would cut through is shown as a whole, small, unless somebody stands in front of it. The app recognises one by few colours, little movement, and edges outside the frame.
+4. **Moving.** The app knows the whole clip beforehand and looks for the calmest movement that keeps the face in the frame. All limits are a share of the frame, so 4K and 720p move the same way.
 
 ## What this does not measure
 
 - Whether face detection finds a face, for example in the dark, with a face mask, or from the side.
 - Whether someone who laughs or chews is taken for a speaker.
-- Real recordings. Judge a few clips of those yourself, and use **Choose** when the frame is not right.
+- Real recordings in CI. We do not keep recordings of real people in the project. Judge a few clips of those yourself, and use **Choose** when the frame is not right.

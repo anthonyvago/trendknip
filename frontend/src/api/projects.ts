@@ -4,7 +4,8 @@ import { ApiError, follow, request, type StreamEvent } from './client'
 
 /** See docs/API.md. */
 export interface Rights {
-  basis: 'own' | 'permission' | 'creative_commons'
+  /** `made`: by TrendKnip, which nobody chooses. */
+  basis: 'own' | 'permission' | 'creative_commons' | 'made'
   note: string
   attribution: string
   confirmed_at: string
@@ -15,7 +16,7 @@ export type Contribution = 'voice' | 'intro' | 'own_material'
 
 export interface Source {
   id: string
-  type: 'upload' | 'youtube' | 'link'
+  type: 'upload' | 'youtube' | 'link' | 'made'
   title: string
   url: string | null
   video_id: string | null
@@ -34,7 +35,7 @@ export interface Source {
 }
 
 export type JobStatus = 'queued' | 'running' | 'failed' | 'done' | 'cancelled'
-export type Stage = 'download' | 'prepare' | 'transcribe' | 'highlights' | 'reframe' | 'captions'
+export type Stage = 'download' | 'prepare' | 'transcribe' | 'highlights' | 'captions'
 
 export interface Job {
   id: string
@@ -46,15 +47,23 @@ export interface Job {
   paused_until: string | null
   /** The user put this job before the others. */
   is_first: boolean
+  /** While it waits: its place among those that want the same, and the job that is busy there. */
+  place: number | null
+  waits_for: string | null
   progress: number
   error_code: string | null
   error: string | null
+  /** With `disk_full`. */
+  needed_bytes: number | null
+  free_bytes: number | null
   provider: string
   created_at: string
   updated_at: string
   started_at: string | null
   finished_at: string | null
   clip_count: number
+  /** Clips whose framing is ready, while the app still works on the rest in the background. */
+  framing: { done: number; total: number } | null
   /** Clips that are ready to publish: approved, or exported already. */
   approved_count: number
   thumbnail_url: string | null
@@ -67,7 +76,20 @@ export interface JobProgress {
   stage_progress: number
   overall: number
   /** What the stage is doing, when that takes long for another reason. */
-  detail?: 'model_download' | null
+  detail?: 'model_download' | 'thinking' | null
+  /** For this step. Null while nobody can tell. */
+  seconds_left?: number | null
+  thinking?: Thinking | null
+}
+
+/** What an AI is busy with. */
+export interface Thinking {
+  part: number
+  parts: number
+  /** How long it has been busy with this part. */
+  seconds: number
+  model: string
+  server: string
 }
 
 export const isActive = (job: Pick<Job, 'status'>) =>
@@ -91,7 +113,8 @@ export const useJobs = () =>
   useQuery({
     queryKey: JOBS,
     queryFn: () => request<Job[]>('GET', '/api/jobs'),
-    refetchInterval: (query) => (query.state.data?.some(isActive) ? LIST_INTERVAL_MS : false),
+    refetchInterval: (query) =>
+      query.state.data?.some((job) => isActive(job) || job.framing) ? LIST_INTERVAL_MS : false,
   })
 
 export const useJob = (id: string) =>
@@ -102,13 +125,26 @@ export const useJob = (id: string) =>
       query.state.data && isActive(query.state.data) ? LIST_INTERVAL_MS : false,
   })
 
-export const importSource = (path: string) =>
-  request<Source>('POST', '/api/sources/import', { path })
+export const importSource = (path: string, options: { importId?: string; again: boolean }) =>
+  request<Source>('POST', '/api/sources/import', {
+    path,
+    import_id: options.importId,
+    again: options.again,
+  })
 
-export function uploadSource(file: File) {
+/** How far a running import is, or null when it has not started or has ended. */
+export const importProgress = async (importId: string) =>
+  (await request<{ progress: number | null }>('GET', `/api/sources/importing/${importId}`)).progress
+
+export const cancelImport = (importId: string) =>
+  request<void>('DELETE', `/api/sources/importing/${importId}`)
+
+export const deleteSource = (id: string) => request<void>('DELETE', `/api/sources/${id}`)
+
+export function uploadSource(file: File, again: boolean, signal?: AbortSignal) {
   const form = new FormData()
   form.append('file', file)
-  return request<Source>('POST', '/api/sources/upload', form)
+  return request<Source>('POST', `/api/sources/upload?again=${again}`, form, signal)
 }
 
 export const attachSubtitles = (sourceId: string, path: string) =>
@@ -117,8 +153,12 @@ export const attachSubtitles = (sourceId: string, path: string) =>
 export const attachFile = (sourceId: string, path: string) =>
   request<Source>('POST', `/api/sources/${sourceId}/file`, { path })
 
-export const startJob = (sourceId: string, confirmLarge = false) =>
-  request<Job>('POST', '/api/jobs', { source_id: sourceId, confirm_large: confirmLarge })
+export const startJob = (sourceId: string, confirmLarge = false, withoutAi = false) =>
+  request<Job>('POST', '/api/jobs', {
+    source_id: sourceId,
+    confirm_large: confirmLarge,
+    without_ai: withoutAi || undefined,
+  })
 
 export const retryJob = (id: string) => request<Job>('POST', `/api/jobs/${id}/retry`)
 
@@ -137,10 +177,12 @@ function useProjectMutation<Input, Output>(run: (input: Input) => Promise<Output
 }
 
 export const useDeleteSource = () =>
-  useProjectMutation((id: string) => request<void>('DELETE', `/api/sources/${id}`))
+  useProjectMutation(deleteSource)
 
 export const usePutFirst = () =>
   useProjectMutation((id: string) => request<Job>('POST', `/api/jobs/${id}/first`))
+
+export const useRetryJob = () => useProjectMutation(retryJob)
 
 export const useCancelJob = () =>
   useProjectMutation((id: string) => request<Job>('POST', `/api/jobs/${id}/cancel`))

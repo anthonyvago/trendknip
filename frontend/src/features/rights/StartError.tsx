@@ -1,10 +1,10 @@
 import { useNavigate } from 'react-router-dom'
 
-import { ApiError } from '../../api/client'
 import { useUpdateSettings } from '../../api/settings'
 import { Button, ErrorNote } from '../../components/ui'
 import { useI18n } from '../../i18n'
 import { useReturnState } from '../settings/returnTo'
+import { isAboutAi } from './startFailed'
 
 /** Why an analysis did not start. Trouble with the AI comes with the two ways out. */
 export function StartError({ error, onSolved }: { error: unknown; onSolved: () => void }) {
@@ -12,11 +12,10 @@ export function StartError({ error, onSolved }: { error: unknown; onSolved: () =
   const navigate = useNavigate()
   const returnState = useReturnState()
   const update = useUpdateSettings()
-  const aboutAi = error instanceof ApiError && error.code.startsWith('ai_')
 
   return (
     <ErrorNote error={update.error ?? error}>
-      {aboutAi && (
+      {isAboutAi(error) && (
         <>
           <Button onClick={() => void navigate('/settings/ai', { state: returnState })}>
             {t('rights.ai_settings')}

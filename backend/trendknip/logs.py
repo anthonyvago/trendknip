@@ -101,5 +101,5 @@ def configure(level: int = logging.INFO) -> None:
 
     logging.basicConfig(level=level, handlers=[file_handler, stream_handler], force=True)
     # Request URLs of outgoing calls carry API keys as query parameters.
-    for noisy in ("httpx", "httpcore", "httpx2", "urllib3", "google_genai"):
+    for noisy in ("httpx", "httpcore", "urllib3"):
         logging.getLogger(noisy).setLevel(logging.WARNING)

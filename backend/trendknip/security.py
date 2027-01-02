@@ -35,6 +35,9 @@ SIGNED_PREFIX = "/media/"
 #: Long enough to scrub through a clip for an afternoon, short enough that a
 #: leaked link is worthless tomorrow.
 SIGNATURE_TTL_S = 6 * 60 * 60
+#: The end is a whole number of these, so asking again gives the same link. With another
+#: link every second the browser would fetch the same picture again and again.
+SIGNATURE_BLOCK_S = 60 * 60
 
 
 class Security:
@@ -56,10 +59,13 @@ class Security:
         return hmac.new(self._signing_key, message, hashlib.sha256).hexdigest()
 
     def sign(self, path: str, *, ttl_s: int = SIGNATURE_TTL_S) -> str:
-        """Return ``path`` with an expiry and signature appended."""
+        """Return ``path`` with an expiry and signature appended.
+
+        It works for at most ``ttl_s`` seconds, and up to one block less.
+        """
         if not path.startswith(SIGNED_PREFIX):
             raise ValueError(f"Only paths below {SIGNED_PREFIX} can be signed.")
-        expires = int(time.time()) + ttl_s
+        expires = (int(time.time()) + ttl_s) // SIGNATURE_BLOCK_S * SIGNATURE_BLOCK_S
         query = urlencode({"exp": expires, "sig": self._signature(path, expires)})
         return f"{quote(path)}?{query}"
 

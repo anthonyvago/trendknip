@@ -25,9 +25,9 @@ def is_intact(export: Export) -> bool:
     return path.is_file() and path.stat().st_size == export.size_bytes
 
 
-def is_current(export: Export, clip: Clip) -> bool:
+def is_current(export: Export, clip: Clip, look: export_jobs.Look | None = None) -> bool:
     edit = editing.edit_for(clip, store.get_job(clip.job_id))
-    return export_jobs.is_current(export, clip, edit)
+    return export_jobs.is_current(export, clip, edit, look)
 
 
 def can_render(clip: Clip) -> bool:

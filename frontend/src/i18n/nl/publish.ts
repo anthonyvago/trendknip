@@ -7,13 +7,13 @@ const publish = {
   'publish.retry': 'Opnieuw proberen',
   'publish.back': 'Terug',
 
-  'publish.connect.title': 'Koppel eerst Postiz',
+  'publish.connect.title': 'Automatisch plaatsen met Postiz (hoeft niet)',
   'publish.connect.text':
     'Postiz is een aparte dienst die je kanalen beheert, zoals YouTube, TikTok en Instagram. TrendKnip zet je clips daar klaar, en jij bepaalt of en wanneer ze online komen.',
   'publish.connect.action': 'Postiz instellen',
-  'publish.file.title': 'Opslaan als bestand',
+  'publish.file.title': 'Zelf plaatsen',
   'publish.file.text':
-    'Dit kan altijd, ook zonder Postiz. Je plaatst de video dan zelf op je kanaal.',
+    'Toon het bestand, sleep het naar de website of app van je kanaal en plak de teksten erbij.',
   'publish.file.none': 'Keur eerst een clip goed bij je projecten. Daarna kun je die hier opslaan.',
   'publish.file.projects': 'Naar je projecten',
 
@@ -32,7 +32,7 @@ const publish = {
   'publish.clips.more': 'Andere clips kiezen',
   'publish.clips.less': 'Alleen gekozen clips tonen',
   'publish.export.none': 'Nog niet geëxporteerd.',
-  'publish.export.changed': 'Gewijzigd sinds de export.',
+  'publish.export.changed': 'Gewijzigd sinds de export. Het bestand is nog de oude versie.',
   'publish.export.no_video':
     'De video van deze clip is weg. Kies het bestand opnieuw in je project.',
   'publish.export.automatic': 'Exporteren gaat vanzelf bij het versturen.',
@@ -420,6 +420,31 @@ const publish = {
   'publish.learn.voice': 'Je eigen stem',
   'publish.learn.voice.first': 'Clips met je eigen stem',
   'publish.learn.voice.second': 'Clips zonder je eigen stem',
+  'publish.view.hand': 'Zelf plaatsen',
+  'publish.hand.platform': 'Teksten voor',
+  'publish.hand.copy_title': 'Titel kopiëren',
+  'publish.hand.copy_title.label': 'Titel kopiëren: {title}',
+  'publish.hand.copy_text': 'Tekst en hashtags kopiëren',
+  'publish.hand.copy_text.label': 'Tekst en hashtags kopiëren: {title}',
+  'publish.hand.copied': 'Gekopieerd',
+  'publish.hand.failed': 'Kopiëren lukt niet. Open de tekst hieronder en selecteer hem zelf.',
+  'publish.hand.edit': 'Teksten bekijken of aanpassen',
+  'publish.hand.text': 'Tekst, met bronvermelding en hashtags',
+  'publish.hand.credit': 'De bronvermelding is weg. Die is verplicht: {credit}',
+  'publish.hand.reset': 'Voorstel van de app terugzetten',
+  'publish.hand.posted': 'Ik heb hem geplaatst',
+  'publish.hand.posted.label': 'Ik heb hem geplaatst: {title}',
+  'publish.hand.posted.title': 'Geplaatst op {platform}?',
+  'publish.hand.posted.text':
+    'De app onthoudt dit alleen. De clip komt in je kalender, en een clip op YouTube ook met de datum bij Resultaten.',
+  'publish.hand.posted.day': 'Wanneer heb je hem geplaatst?',
+  'publish.hand.posted.wrong': 'Kies vandaag of een eerdere dag.',
+  'publish.hand.posted.save': 'Onthouden',
+  'publish.hand.online': 'Staat op {channel} sinds {day}',
+  'publish.post.by_hand': 'Door jezelf geplaatst op {day}',
+  'publish.post.changed':
+    'Je hebt de clip daarna gewijzigd. In dit bericht zit de clip van vóór die wijziging.',
+  'publish.error.date_in_future': 'Dit moment moet nog komen. Kies vandaag of een eerdere dag.',
 }
 
 export default publish

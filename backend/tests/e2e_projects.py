@@ -46,7 +46,11 @@ WIDTH, HEIGHT, DURATION_S, SCENE_S = 480, 270, 85, 12
 LEFT, RIGHT = 0.27, 0.70
 
 #: Files the tests can import, in the folder ``e2e`` of the data directory.
-IMPORTABLE = ("Eerste gesprek", "no-speech", "Lang verhaal", "Weg ermee")
+IMPORTABLE = (
+    *("Eerste gesprek", "no-speech", "Lang verhaal", "Weg ermee", "Naar de AI", "Even weg"),
+    *("Van begin tot eind", "Zonder AI", "Trage AI"),
+    *("Reeks 1", "Reeks 2", "Reeks 3", "Apart 1", "Apart 2"),
+)
 #: Not the video that any clips came from.
 OTHER_LENGTH = "Te kort"
 
@@ -219,7 +223,7 @@ def _add_clips(job: Job, sentences: list[tuple[int, int]], reason: str) -> None:
 def _seed(video: Path) -> None:
     db.init()
     interview = _add_project(
-        "Ondernemen zonder investeerder", 29, video, "anthropic", status="done", progress=1.0
+        "Ondernemen zonder investeerder", 29, video, "ollama", status="done", progress=1.0
     )
     _add_clips(
         interview,
@@ -229,8 +233,8 @@ def _seed(video: Path) -> None:
     podcast = _add_project("Podcast aflevering 12", 27, video, "quick", status="done", progress=1.0)
     _add_clips(podcast, [(4, 9), (14, 18), (21, 24)], "quick:question,number")
     _add_project(
-        *("Lezing over luisteren", 26, video, "openai"),
-        **{"status": "failed", "error_code": "ai_bad_key"},
+        *("Lezing over luisteren", 26, video, "ollama"),
+        **{"status": "failed", "error_code": "ai_model_unusable"},
         **{"current_stage": "highlights", "progress": 0.4},
     )
 
@@ -267,11 +271,11 @@ def add_archive(payload: dict[str, int]) -> None:
 
 
 @router.post("/batch", status_code=204)
-def add_batch() -> None:
+def add_batch(times: int = 1) -> None:
     """Four short clips, each with a pause. The third fails, see ``_failing_export``."""
     video = paths.root() / "e2e" / "video.mp4"
-    job = _add_project(BATCH, 28, video, "anthropic", status="done", progress=1.0)
-    _add_clips(job, [(4, 6), (5, 7), (6, 8), (7, 9)], "")
+    job = _add_project(BATCH, 28, video, "ollama", status="done", progress=1.0)
+    _add_clips(job, [(4, 6), (5, 7), (6, 8), (7, 9)] * times, "")
     for clip in store.list_clips(job.id):
         store.update_clip(clip.id, title=f"Deel {clip.rank}")
 
@@ -280,7 +284,7 @@ def add_batch() -> None:
 def add_story() -> None:
     """A clip that starts weakly and stops before the point, and a video without a clip."""
     video = paths.root() / "e2e" / "video.mp4"
-    job = _add_project(STORY_TITLE, 28, video, "anthropic", status="done", progress=1.0)
+    job = _add_project(STORY_TITLE, 28, video, "ollama", status="done", progress=1.0)
     rights = Rights("permission", note="Mail van 5 mei", contribution=["voice", "own_material"])
     rights_store.save(job.source_id, rights)
     transcript = _transcript(STORY)
@@ -299,7 +303,7 @@ def add_story() -> None:
 
     def clip(rank: int, first: int, last: int, **fields: Any) -> Clip:
         times = {"start_s": words[first].start, "end_s": words[last].end}
-        chosen = {"start_word": first, "end_word": last, "provider": "anthropic"}
+        chosen = {"start_word": first, "end_word": last, "provider": "ollama"}
         return Clip(new_id(), job.id, rank=rank, **times, **chosen, **fields)
 
     store.replace_clips(
@@ -330,7 +334,7 @@ def _failing_export() -> None:
 
     def fail_sometimes(request: export.ExportRequest, **options: Any) -> Path:
         if request.name.startswith("Deel 3"):
-            raise export.ExportError("ffmpeg_failed", "This clip always fails.")
+            raise export.ExportError("export_failed", "This clip always fails.")
         return export_clip(request, **options)
 
     export.export_clip = fail_sometimes

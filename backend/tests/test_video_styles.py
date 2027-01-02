@@ -12,7 +12,8 @@ from fake_http import Reply, Request, serve
 from fastapi.testclient import TestClient
 from generate_fixtures import client, comfy, create, until, until_status
 
-from trendknip.db import store, styles_store
+from trendknip.db import schema, store, styles_store
+from trendknip.db.migrations import generations, local_voices
 from trendknip.db.styles_store import OwnStyle
 from trendknip.generate import style_writer, styles
 
@@ -143,7 +144,9 @@ class TestStyleByAi:
             state["asked"].append(request.body)
             if state["content"] is None:
                 return Reply(500, {"error": "no memory"})
-            return Reply(body={"message": {"content": state["content"]}, "done_reason": "stop"})
+            return Reply(
+                body={"message": {"content": state["content"]}, "done": True, "done_reason": "stop"}
+            )
 
         with serve(handle) as ollama:
             own = {"ollama": {"base_url": ollama.url, "model": "small"}}
@@ -188,8 +191,14 @@ class TestStyleByAi:
         assert answers["asked"] == []
 
     def test_reads_what_small_models_write(self) -> None:
-        text = 'Sure!\n```json\n{"name": " Ink ", "look": "black ink on rough paper"}\n```'
-        assert style_writer.parse(text) == style_writer.Written("Ink", "black ink on rough paper")
-        long = json.dumps({"name": "n" * 99, "look": "l" * 999})
+        found = style_writer.parse({"name": " Ink ", "look": "black ink on rough paper"})
+        assert found == style_writer.Written("Ink", "black ink on rough paper")
+        long = {"name": "n" * 99, "look": "l" * 999}
         assert len(style_writer.parse(long).name) == 40
         assert len(style_writer.parse(long).look) == 600
+
+
+def test_data_of_version_0_2_1_is_kept() -> None:
+    """That version was released with 29 changes of the database, so this one comes after."""
+    assert schema.MIGRATIONS.index(local_voices.SQL) + 1 == 29
+    assert schema.MIGRATIONS.index(generations.SQL) + 1 == 30

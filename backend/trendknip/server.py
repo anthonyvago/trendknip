@@ -19,6 +19,7 @@ Protocol with the shell:
 from __future__ import annotations
 
 import argparse
+import asyncio
 import json
 import logging
 import os
@@ -31,6 +32,9 @@ import uvicorn
 
 from . import db, logs
 from .app import create_app
+from .create.maker import maker
+from .create.readings import readings
+from .create.voices.fetching import fetcher
 from .jobs.queue import queue
 from .security import APP_ORIGINS, Security
 
@@ -63,6 +67,9 @@ class _Server(uvicorn.Server):
             _tell_shell(READY_PREFIX, {"port": self._port})
             # Last, because a job can take the process down. See JobQueue.start.
             await queue.start()
+            await asyncio.to_thread(maker.start)
+            readings.start()
+            fetcher.start()
 
 
 def _bind(port: int) -> socket.socket:

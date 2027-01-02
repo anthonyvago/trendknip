@@ -19,10 +19,11 @@ from pathlib import Path
 from typing import Any, Literal
 
 from .. import logo, paths, recordings
-from ..config import ExportSettings, Settings
+from ..config import ExportSettings, Settings, export_folder
 from ..config import load as load_settings
 from ..db import store
 from ..db.models import Clip, ClipEdit, Export, Source, new_id
+from ..errors import Space
 from ..pipeline import editing, export, ffmpeg, filenames, pauses, safe_area, voice
 from ..pipeline.branding import TITLE_START_S, Branding, Logo, LogoLook
 from ..pipeline.captions import CaptionStyle, get_style
@@ -81,6 +82,8 @@ class ExportTask:
     status: Status = "queued"
     progress: float = 0.0
     error_code: str | None = None
+    #: With ``disk_full``: how much room it takes, and how much there was.
+    space: Space | None = None
     export: Export | None = None
     #: Part of sending a post, which reports on its own.
     for_post: bool = False
@@ -214,6 +217,7 @@ class ExportQueue:
         except export.ExportError as exc:
             log.warning("Export of clip %s failed (%s): %s", task.order.clip.id, exc.code, str(exc))
             task.error_code = exc.code
+            task.space = exc.space
             task.status = "failed"
         except Exception:
             log.exception("Export of clip %s failed.", task.order.clip.id)
@@ -303,7 +307,7 @@ def _render(task: ExportTask, work_dir: Path) -> Export:
 
     request = export.ExportRequest(
         source=Path(source.path),
-        directory=_directory(order.settings),
+        directory=export_folder(order.settings),
         name=_name(order),
         timeline=pauses.timeline_of(clip, edit),
         crop_path=crop_path,
@@ -378,10 +382,6 @@ def _mark_exported(order: Order) -> None:
             store.update_clip(clip.id, status="exported")
 
 
-def _directory(settings: ExportSettings) -> Path:
-    return Path(settings.directory) if settings.directory else paths.exports_dir()
-
-
 def _name(order: Order) -> str:
     return filenames.fill_pattern(
         order.settings.filename_pattern,
@@ -446,9 +446,9 @@ def fingerprint(
     return hashlib.sha256(json.dumps(look, sort_keys=True).encode()).hexdigest()
 
 
-def is_current(exported: Export, clip: Clip, edit: ClipEdit) -> bool:
+def is_current(exported: Export, clip: Clip, edit: ClipEdit, look: Look | None = None) -> bool:
     """Whether the export still shows the clip as it is now. Says nothing about the file."""
-    look = Look.now()
+    look = look or Look.now()
     return exported.fingerprint == fingerprint(
         clip,
         edit,
@@ -477,4 +477,4 @@ def render_clip(clip_id: str) -> Export:
         return task.export
     if task.status == "cancelled":
         raise ffmpeg.Cancelled("Cancelled.")
-    raise export.ExportError(task.error_code or "internal", "The export failed.")
+    raise export.ExportError(task.error_code or "internal", "The export failed.", task.space)

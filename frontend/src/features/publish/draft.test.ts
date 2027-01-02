@@ -117,11 +117,8 @@ it('writes every type of channel as a name', () => {
 })
 
 it('opens the calendar of the Postiz that is used', () => {
-  expect(postizCalendar({ postiz_mode: 'cloud', postiz_url: 'https://own.example' })).toBe(
-    'https://platform.postiz.com/launches',
-  )
   expect(
-    postizCalendar({ postiz_mode: 'self_hosted', postiz_url: 'https://own.example:5000/api' }),
+    postizCalendar({ postiz_url: 'https://own.example:5000/api' }),
   ).toBe('https://own.example:5000/launches')
-  expect(postizCalendar({ postiz_mode: 'self_hosted', postiz_url: '' })).toBeNull()
+  expect(postizCalendar({ postiz_url: '' })).toBeNull()
 })

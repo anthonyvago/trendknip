@@ -1,15 +1,15 @@
 """LLM providers for highlight detection.
 
-Four adapters behind one interface. ``openai`` is the widest of them: because
-its base URL is configurable, it also serves OpenRouter, Groq, DeepSeek,
-Together, and any local OpenAI-compatible server.
+Ollama on a computer of the user, behind an interface that leaves room for another one.
 """
 
 from __future__ import annotations
 
+from typing import Literal
+
 from ..addresses import is_this_computer
 from ..config import AI_PROVIDERS as PROVIDER_NAMES
-from ..config import Settings, get_secret
+from ..config import Settings
 from .base import (
     ClipCandidate,
     DetectionConfig,
@@ -34,20 +34,6 @@ __all__ = [
 
 
 def _provider_class(name: str) -> type[LLMProvider]:
-    # Imported on first use: together the SDKs take seconds to load, and most
-    # starts of the app do not need them.
-    if name == "anthropic":
-        from .anthropic_provider import AnthropicProvider
-
-        return AnthropicProvider
-    if name == "openai":
-        from .openai_provider import OpenAIProvider
-
-        return OpenAIProvider
-    if name == "gemini":
-        from .gemini_provider import GeminiProvider
-
-        return GeminiProvider
     if name == "ollama":
         from .ollama_provider import OllamaProvider
 
@@ -56,31 +42,29 @@ def _provider_class(name: str) -> type[LLMProvider]:
 
 
 def build_provider(name: str, settings: Settings) -> LLMProvider:
-    """Construct a provider with its settings and, if it uses one, its API key."""
+    """Construct a provider with its settings."""
     chosen = settings.provider(name)
-    return _provider_class(name)(
-        chosen.model,
-        # Only a key that was entered for this very server.
-        api_key=None if name == "ollama" else get_secret(name, chosen.base_url or None),
-        base_url=chosen.base_url or None,
-    )
+    return _provider_class(name)(chosen.model, base_url=chosen.base_url or None)
 
 
-def needs_notice(settings: Settings, name: str | None = None) -> bool:
-    """Whether text would go to a server the user was not told about (13.3).
+def needs_notice(
+    settings: Settings, name: str | None = None, *, about: Literal["text", "pictures"] = "text"
+) -> bool:
+    """Whether text or pictures would go to a server the user was not told about (13.3).
 
     Only a server on this computer needs no notice. In the user's own network the text
-    still leaves the computer. The services themselves always need one.
+    still leaves the computer.
     """
     name = name or settings.active_provider
     if name == "quick":
         return False
     server = settings.receiver(name)
     # Without a usable address nothing is sent. The start of the analysis explains that.
-    if server is None or server in settings.general.ai_notice_accepted:
+    general = settings.general
+    told = general.ai_pictures_accepted if about == "pictures" else general.ai_notice_accepted
+    if server is None or server in told:
         return False
-    chosen = name == "ollama" or bool(settings.provider(name).base_url)
-    return not (chosen and is_this_computer(server))
+    return not is_this_computer(server)
 
 
 def detection_config(settings: Settings) -> DetectionConfig:

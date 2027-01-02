@@ -4,11 +4,17 @@ import { request } from "./client";
 
 export interface Model {
   id: string;
-  kind: "speech" | "face";
+  kind: "speech" | "face" | "voice";
   size_bytes: number;
   installed: boolean;
   recommended: boolean;
-  download: { progress: number; error_code: string | null } | null;
+  download: {
+    progress: number;
+    error_code: string | null;
+    /** With `disk_full`. */
+    needed_bytes: number | null;
+    free_bytes: number | null;
+  } | null;
   /** How the trial of a Mac's graphics chip ended. Null before it, and on other computers. */
   chip: {
     outcome: "chip" | "slower" | "different" | "failed";
@@ -33,7 +39,12 @@ function useModelAction(action: (id: string) => Promise<void>) {
   const queries = useQueryClient();
   return useMutation({
     mutationFn: action,
-    onSettled: () => queries.invalidateQueries({ queryKey: KEY }),
+    onSettled: () =>
+      Promise.all(
+        [KEY, ["voice-sets"]].map((queryKey) =>
+          queries.invalidateQueries({ queryKey }),
+        ),
+      ),
   });
 }
 

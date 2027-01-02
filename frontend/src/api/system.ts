@@ -23,8 +23,19 @@ export interface SystemReport {
   compute_type: string
 }
 
-export const getHealth = ({ signal }: { signal?: AbortSignal } = {}) =>
-  request<Health>('GET', '/api/health', undefined, signal)
+/** Work that only this window knows of, such as files that wait to be copied. */
+const localWork = new Set<string>()
+
+export function setLocalWork(kind: string, working: boolean) {
+  if (working) localWork.add(kind)
+  else localWork.delete(kind)
+}
+
+export async function getHealth({ signal }: { signal?: AbortSignal } = {}): Promise<Health> {
+  const health = await request<Health>('GET', '/api/health', undefined, signal)
+  const work = [...new Set([...localWork, ...health.work])]
+  return { ...health, work, busy: work.length > 0 }
+}
 export const getSystem = () => request<SystemReport>('GET', '/api/system')
 
 /** The version of the app. Undefined until the backend answers. */

@@ -23,6 +23,7 @@ import e2e_world
 import fake_youtube
 
 from trendknip import config, server
+from trendknip.create.voices import fetching
 
 FAKES: list[Callable[[], None]] = [
     e2e_world.install,
@@ -61,6 +62,7 @@ def main() -> None:
     for fake in FAKES:
         fake()
 
+    os.environ[fetching.ENV_OFF] = "1"
     sys.argv = ["trendknip.server", "--dev"]
     server.main()
 

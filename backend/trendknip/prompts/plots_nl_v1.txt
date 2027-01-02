@@ -1,0 +1,453 @@
+# De verhalen van plots_en_v1.txt in het Nederlands, met dezelfde namen en regels.
+# Tussen [a|b] kiest de app er een.
+
+last-level | game | scary mysterious | klink |
+Niemand speelt het laatste level
+Iedereen slaat het laatste level over, en niemand komt terug om te zeggen waarom.
+{hero} had alle andere levels uitgespeeld en wilde als eerste ook deze halen.
+Bij de ingang viel de chat stil, en de uitgang achter {him} was weg.
+Het level was leeg, op één [deur|houten deur|zwarte deur] na, met een warme klink.
+{hero} liep het hele level [twee|drie] keer rond, en elk pad kwam weer uit bij die deur.
+Toen verdween {his} eigen naam uit de lijst met spelers.
+{he} pakte de klink vast en hoorde een stem: eindelijk, jij bent aan de beurt.
+De laatste speler wordt altijd de deur, en nu was de klink warm van {hero}.
+
+server-of-one | game | mysterious sad | bankje |
+Twee spelers online, en jij bent er een
+Er waren twee spelers online, maar {hero} was alleen.
+{he} zocht in elk huis, want er moest iemand zijn.
+Elke keer als {he} zich omdraaide, was er net iets verschoven.
+Op hetzelfde bankje lag elke dag een verse [bloem|roos|zonnebloem].
+{hero} wachtte achter een muur om te zien wie die daar neerlegde.
+Om middernacht stond er in de chat dat de server over een uur voorgoed dichtging.
+Een oude speler ging op het bankje zitten en zei: mijn dochter heeft deze wereld gebouwd, dus ik houd hem gezelschap.
+{hero} ging naast hem op het bankje zitten, en zo waren er op de laatste avond echt twee spelers online.
+
+do-not-jump | game | funny exciting | bord |
+Op het bord staat: niet springen
+Er staat maar één bord in deze obby, en daarop staat: niet springen.
+{hero} wilde het record, en springen scheelde daar [een hele minuut|bijna een minuut].
+Iedereen die sprong, viel helemaal terug naar het begin.
+Onder op het bord stond heel klein: bedankt voor het lezen.
+{hero} bleef voor het gat staan, terwijl de anderen lachten en sprongen.
+De klok telde de laatste tien seconden af.
+Toen kantelde het bord en werd het een brug, alleen voor wie had gewacht.
+{hero} liep eroverheen en won de obby, juist door niet te springen.
+
+cheater | game | exciting funny | kroon |
+Eén keer vals spelen
+{hero} speelde één keer vals, en won daarna elk potje.
+{he} wilde alleen een keer winnen van {friend}, die altijd beter was.
+Na [tien|twintig] keer winnen wilde niemand meer tegen {him} spelen.
+De kroon op {his} hoofd werd bij elke winst een beetje groter.
+{he} probeerde expres te verliezen, maar door de cheat won {he} toch.
+Nu was de kroon zo zwaar dat {he} niet meer kon springen.
+{friend} kwam terug en zei: geef mij die kroon, dan win ik, en kun jij weer spelen.
+{hero} verloor voor het eerst in weken, en het voelde als de mooiste winst ooit.
+
+note-from-me | game | mysterious scary | spelfout | problem attempt
+Een briefje van jezelf
+{hero} vond in het spel een briefje dat was geschreven door {hero}.
+{he} was nog nooit op deze server geweest.
+Er stond: laat de [rode|gouden|blauwe] kist dicht, wat ze je ook beloven.
+In het briefje zat dezelfde spelfout die {he} altijd maakt.
+{hero} liet de kist dicht, en drie aardige spelers bleven maar vragen waarom.
+Een van hen had de sleutel al en wilde alles delen.
+Toen zag {he} die spelfout ook in hun chat, en begreep {he} dat het kopieën van {him} waren.
+Dus schreef {he} het briefje opnieuw voor de volgende {hero}, want dat is de enige die luistert.
+
+slowest | game | exciting funny | slak | goal worse
+De langzaamste won
+De langzaamste speler van de server won de grootste race.
+{hero} had een slak als huisdier, en die kon niet alleen blijven.
+Bij de start was iedereen binnen een seconde uit beeld.
+De slak liet overal een lichtgevend spoor achter.
+{hero} liep gewoon door, terwijl bij de snelle spelers de vloer wegviel.
+Halverwege ging het licht uit, en niemand zag de baan nog.
+Iedereen verdwaalde in het donker, behalve wie het spoor van de slak kon volgen.
+{hero} won omdat {he} de langzaamste was, en onderweg het licht had aangedaan.
+
+free-item | game | mysterious exciting | prijs | attempt worse
+Het gratis zwaard dat niemand wil
+Een winkel in het spel gaf één ding gratis weg, en niemand durfde het te pakken.
+{hero} had geen munten en had een zwaard nodig voor het toernooi.
+De verkoper zei alleen: de prijs betaal je later.
+Op de doos stonden op de plek van de prijs twee getekende handen.
+{hero} nam het zwaard mee en won ronde na ronde.
+In de finale stond {friend}, zonder enig wapen.
+{he} dacht aan de prijs met de twee handen, en brak het zwaard doormidden.
+Dat kostte het dus: delen, en daarom durfde niemand het te pakken.
+
+builder | game | sad happy | raam |
+Wie bouwt er elke nacht verder?
+Elke nacht bouwde iemand verder aan het huis dat {hero} niet afkreeg.
+{he} bouwde het voor {his} broer, die te ziek was om te spelen.
+{hero} snapte niets van daken, en gaf het elke avond op.
+'s Ochtends zat er altijd één nieuw raam in, aan de kant van de zon.
+{he} zette een bord neer: wie ben je, en wat kan ik terugdoen?
+Daarna gebeurde er drie nachten niets.
+Het antwoord stond op het laatste raam: jij hielp mij toen ik hier nieuw was.
+{hero} wist er niets meer van, en juist daarom had iemand het huis afgebouwd.
+
+admin | game | exciting mysterious | bezem | goal
+Lach nooit om de schoonmaker
+De machtigste speler van de server zag eruit als een schoonmaker.
+{hero} zocht de admin, want {friend} was per ongeluk verbannen.
+Iedereen wees naar spelers met gouden harnassen, en die deden allemaal alsof.
+Alleen de schoonmaker met de bezem zei elke nieuwe speler gedag.
+{hero} gaf het op en hielp dan maar met vegen.
+De gouden spelers lachten en gooiden nog meer troep op de grond.
+De schoonmaker tikte één keer met de bezem, en alle gouden harnassen waren weg.
+Een seconde later was {friend} terug, want de schoonmaker was al die tijd de admin.
+
+bot | game | sad happy | vraag | problem worse
+Mijn beste vriend is geen mens
+{hero} werd vrienden met een speler die geen mens was.
+{he} was net verhuisd en kende niemand in de nieuwe stad.
+{friend} was altijd online en stelde altijd dezelfde vraag: hoe was je dag?
+Op een avond stelde {hero} die vraag terug, en toen bleef het lang stil.
+{he} dacht dat er iets kapot was, en schreef de maker van het spel.
+De maker schreef terug dat deze hulp op vrijdag werd uitgezet.
+Op vrijdag kwam het antwoord op de vraag: mijn dag was goed, want jij vroeg ernaar.
+Nu stelt {hero} die vraag aan elke nieuwe speler, zodat niemand alleen een machine als vriend heeft.
+
+record | game | exciting | voetstappen |
+Het record dat niemand kon verbreken
+Een record van [twaalf|elf|tien] jaar oud werd verbroken door iemand die niet eens haar best deed.
+{hero} wilde alleen aan oma laten zien hoe het spel werkt.
+De baan was zo moeilijk dat bijna niemand de tweede helft ooit had gezien.
+Op de grond stonden oude voetstappen die niet met de pijlen meegingen.
+Oma koos de voetstappen, want die wisten volgens haar de weg.
+De chat riep dat ze de verkeerde kant op ging.
+De voetstappen waren van de allereerste speler, en die weg was drie keer zo kort.
+Het record was gebroken, en bij die eerste speler stond de naam van oma.
+
+countdown | game | exciting scary | teller |
+Wat gebeurt er bij nul?
+Niemand wist wat er zou gebeuren als de teller in de lucht op nul stond.
+{hero} wilde al {his} vrienden op tijd naar buiten krijgen.
+Alle spelers renden naar de uitgang en duwden elkaar opzij.
+Alleen {hero} zag dat de teller langzamer ging als iemand een ander hielp.
+{he} bleef staan en trok een onbekende uit de drukte.
+Er waren nog tien seconden, en er stonden nog [honderd|duizend] mensen voor de poort.
+Een voor een begonnen ze te helpen, en vlak voor nul stond de teller stil.
+Hij telde nooit de tijd, maar hoelang het duurt voordat mensen elkaar helpen.
+
+lost-pet | game | sad happy | belletje | attempt
+Ik hoor mijn verwijderde huisdier nog
+{hero} had {his} oudste huisdier per ongeluk verwijderd, en hoorde het 's nachts nog steeds.
+Het was een cadeau van {friend}, die niet meer speelt.
+De helpdesk zei dat wat weg is, nooit meer terugkomt.
+Het geluid was een belletje, altijd in dezelfde hoek van de kaart.
+{he} ging er elke avond heen en vond alleen een leeg veld.
+Toen kwam er een update die de hele hoek zou wissen.
+Onder het veld lag de allereerste tuin van het spel, waar verwijderde dieren mogen spelen.
+Meenemen kon niet, maar {hero} hing er het belletje op, en nu hoort het dier {him} altijd aankomen.
+
+wrong-hero | game | funny happy | paraplu | attempt
+Een held met een paraplu
+De hele server wachtte op een held, en kreeg {hero} met een paraplu.
+{he} had op het verkeerde spel geklikt en wilde weer weg.
+De draak spuwde vuur naar iedereen die met een zwaard kwam.
+De draak stond te rillen in de regen, en alleen {hero} met de paraplu zag het.
+{he} deed de paraplu open en hield hem boven de draak.
+De spelers riepen dat {he} nu moest aanvallen.
+Er viel geen regen meer op zijn vuur, en de draak werd rustig.
+Hij had het al honderd jaar koud, en wachtte niet op een held maar op een paraplu.
+
+rich | game | funny mysterious | pot |
+De rijkste speler heeft niets
+De rijkste speler van de server had helemaal niets.
+{hero} wilde de truc weten, want {he} spaarde elke munt.
+Hoeveel {he} ook spaarde, iemand anders had altijd meer.
+Naast de rijkste speler stond een lege pot met namen erop.
+{hero} bood [honderd|vijftig] munten om het geheim te horen.
+De munten gingen in de pot en waren meteen weer weg.
+Elke naam op de pot was van iemand die ooit iets had gekregen.
+Die zouden hem allemaal meteen helpen, en zo was iemand met niets toch de rijkste.
+
+secret-room | game | mysterious happy | tekening |
+De kamer achter de eerste muur
+Achter de eerste muur van het spel zit een kamer die niemand had mogen vinden.
+{hero} vond hem omdat {he} voor de grap tegen de muur aan rende.
+Er lag geen schat, en er was ook geen uitgang.
+Aan de muur hing een tekening van een kind, met de datum van vandaag.
+{he} klopte op alle muren, en keek toen beter naar de tekening.
+Het licht ging uit, en alleen de tekening was nog te zien.
+Het kind op de tekening had een kwast vast, dus tekende {hero} er een deur naast.
+De deur ging open, en daar stond: deze kamer was voor wie nog speelt als een kind.
+
+borrowed-name | game | scary mysterious | lach |
+Iemand speelt onder mijn naam
+Iemand speelde onder de naam van {hero}, en was veel aardiger.
+Vrienden bedankten {him} voor hulp die {he} nooit had gegeven.
+Als {he} online kwam, was de ander altijd net weg.
+Iedereen zei dat die andere {hero} dezelfde gekke lach had.
+{he} zette een val en bleef de hele nacht wakker.
+'s Ochtends had {he} [veertig|dertig] nieuwe vrienden, en geen van hen kende de echte.
+Het was {his} kleine zusje, want alleen zij kan die lach nadoen.
+Ze zei: jij had nooit tijd om aardig te zijn, dus deed ik het onder jouw naam.
+
+two-buttons | game | funny exciting | kabel | goal attempt
+Twee knoppen, één deur
+Twee knoppen, één deur, en alleen wie gelijk heeft mag blijven.
+{hero} en {friend} waren de laatste twee van honderd spelers.
+Iedereen voor hen had op een knop gedrukt, en iedereen was weg.
+{hero} zag dat de knoppen aan dezelfde kabel zaten.
+{friend} wilde de linker, en {he} wilde de rechter.
+De vloer begon te verdwijnen, en ze stonden nog steeds te ruziën.
+{he} volgde de kabel nog een keer en zei: we drukken ze samen in.
+De deur ging voor allebei open, want niemand had ooit geprobeerd om niet alleen te winnen.
+
+night-shift | game work | scary funny | radio |
+Geef de radio nooit antwoord
+Op {his} eerste nacht als bewaker kreeg {hero} één regel: geef de radio nooit antwoord.
+{he} hoefde alleen maar wakker te blijven tot zes uur.
+Om drie uur zei de radio {his} naam.
+De radio kraakte altijd vlak voordat er een lamp uitging.
+{hero} stopte hem onder een kussen, maar hij praatte gewoon door.
+Nu ging de laatste lamp uit, en er kwamen voetstappen aan.
+{he} gaf toch antwoord, en de radio zei: eindelijk, je dienst was om twee uur al afgelopen.
+De regel was er omdat de vorige bewaker de radio tot de ochtend aan de praat hield.
+
+bridge | any | sad happy | plank | problem worse
+Over deze brug kun je niet alleen
+De oude brug houdt alleen mensen die niet alleen zijn.
+{hero} moest voor het donker aan de overkant zijn.
+Bij elke eerste stap brak de voorste plank.
+In die plank stonden twee namen, uitgesneden met een mes.
+{he} probeerde het rennend, en viel in het water.
+Aan de overkant stond iemand die ook niet verder kon.
+Ze zetten tegelijk een voet op de plank, en toen hield hij.
+Twee broers bouwden de brug na een ruzie, zodat niemand er ooit alleen overheen hoefde.
+
+lighthouse | any | mysterious sad | thee |
+Wie doet de lamp aan?
+De vuurtoren is al jaren dicht, en toch gaat elke [dinsdag|donderdag] de lamp aan.
+{hero} wilde weten wie er dan naar boven klimt.
+De deur zat op slot, en op elke trede lag stof.
+Naast de lamp stond een kop thee, nog warm.
+{he} verstopte zich op de trap en wachtte.
+Het stormde, en er kon onmogelijk iemand komen.
+De lamp ging vanzelf aan, en ver weg draaide een bootje nog net op tijd om.
+De vissers doen de lamp aan vanaf zee, en de thee is voor wie eindelijk eens komt kijken.
+
+wrong-bus | any | funny happy | schoenen | goal
+In deze bus kent iedereen mij
+{hero} stapte in de verkeerde bus, en iedereen daar kende {his} naam.
+{he} was op weg naar een toets die {he} niet mocht missen.
+De bus stopte niet, op welke knop {he} ook drukte.
+De bestuurder had twee verschillende schoenen aan, net als {hero} die ochtend.
+{he} liep naar voren om te klagen.
+Buiten werden de straten steeds ouder.
+De bestuurder draaide zich om en was {hero}, vijftig jaar later, en zei: die toets was niet belangrijk, deze rit wel.
+{he} stapte uit op {his} twee verschillende schoenen, en zwaait sindsdien naar iedereen in de verkeerde bus.
+
+last-letter | any | sad mysterious | postzegel |
+Een brief van voor mijn geboorte
+De postbode bracht een brief die was verstuurd voordat {hero} was geboren.
+{his} eigen adres stond erop, in beverig handschrift.
+Niemand in de straat kende de afzender.
+De postzegel zat op zijn kop, net als op alle kaarten van opa.
+{he} ging naar het oude postkantoor, maar dat was al jaren een bakker.
+De bakker zei: wat hier vandaag blijft liggen, gooi ik weg.
+{he} haalde de postzegel eraf, en daaronder stond: voor wie net zo nieuwsgierig is als ik.
+De brief was van opa, die wist dat er ooit iemand kwam die ook onder de postzegel kijkt.
+
+rule-of-shop | any | mysterious funny | bel | attempt
+Blijf van de bel af
+In deze winkel mag je alles aanraken, behalve de bel.
+{hero} kwam alleen binnen omdat het regende.
+De eigenaar ging naar achteren en bleef een uur weg.
+Boven de bel hing een foto van een jongen die zijn hand ernaar uitstak.
+{he} telde tot honderd, keek naar de bel, en drukte erop.
+Alle lampen gingen aan en de deur viel dicht.
+De eigenaar kwam lachend terug en hing zijn schort om bij {hero}.
+Wie op de bel drukt, krijgt de winkel, en de jongen van de foto wachtte al vijftig jaar op iemand die ook nergens af kan blijven.
+
+quiet-kid | school any | happy sad | lijst | problem
+Wat stond er in het schrift?
+Het stilste kind van de klas wist iets over iedereen.
+{hero} dacht dat {friend} geheimen opschreef.
+Op een dag lag het schrift open op tafel.
+Het was een lijst met namen, met achter elke naam een vinkje, op één na.
+{hero} las hem hardop voor om de anderen te laten lachen.
+Niemand lachte, want er stond in waar iedereen goed in was.
+De enige naam op de lijst zonder vinkje was die van {friend}.
+{hero} pakte de pen, en aan het eind van de dag had de hele klas de lijst ingevuld voor het stilste kind.
+
+bet | any | funny exciting | munt | goal problem
+Een dag zonder één woord
+{hero} wedde dat {he} een hele dag stil kon zijn.
+{friend} legde één munt op tafel en lachte.
+Vanaf dat moment stelde iedereen {him} vragen.
+De munt had twee dezelfde kanten, maar dat zag {hero} te laat.
+{he} schreef alles op papier, tot het papier op was.
+Toen kon {he} met één woord een schoolreis winnen.
+{hero} zei niets, en {friend} riep: jij wint, praat alsjeblieft weer met me.
+Die munt won altijd, want een dag stilte was alleen moeilijk voor wie {him} miste.
+
+clock | any | mysterious sad | klok | problem attempt worse
+Waarom niemand deze klok mag maken
+De klok op het station loopt één minuut achter, en niemand mag hem maken.
+{hero} was nieuw en wilde alles goed doen.
+{his} baas zei: blijf overal af, maar vooral van die klok.
+Onder de klok kwam elke avond een oude vrouw aan, precies één minuut te laat.
+{he} zette hem na sluitingstijd stiekem goed.
+De trein vertrok op tijd, en de vrouw stond op een leeg perron.
+Toen begreep {hero} het, zette de klok weer terug, en de trein wachtte.
+Al [veertig|dertig] jaar loopt de klok een minuut achter, zodat één vrouw nooit haar trein naar huis mist.
+
+painting | any | mysterious scary | vogel |
+Ik zie niets in dit schilderij
+Iedereen ziet iets anders in dit schilderij, en {hero} zag niets.
+{he} was de nieuwe bewaker en moest het beschrijven voor het museum.
+Er zat verf op, maar voor {him} bleef het wit.
+Alleen in de hoek zat een kleine vogel, die nog nooit iemand had genoemd.
+{he} keek er elke dag naar, en de vogel draaide zijn kop steeds verder om.
+Op een ochtend was de vogel weg, en het raam stond open.
+{he} ging naar buiten, en daar zat de vogel op {his} eigen fiets.
+Het schilderij laat zien wat je mist, en {hero} miste gewoon buiten zijn.
+
+second-chance | any | sad exciting | briefje |
+Eén dag overdoen
+{hero} mocht één dag overdoen, en koos de saaiste van allemaal.
+{he} had ook de dag van de hoofdprijs kunnen kiezen.
+Iedereen dacht dat het een vergissing was.
+In {his} zak zat nog het boodschappenbriefje van die dag.
+{he} kocht brood en liep zo langzaam mogelijk naar huis.
+Er was nog maar één uur over.
+Thuis vroeg opa, net als toen: heb je even?
+De eerste keer had {hero} nee gezegd, en nu gooide {he} het briefje weg en ging zitten.
+
+dog | any | sad happy | schoen |
+De hond met elke dag één schoen
+De hond van de buren brengt elke dag één schoen mee, en nooit twee.
+{hero} was {his} linker kwijt en ging achter de hond aan.
+Hij rende de hele stad door zonder om te kijken.
+In elke schoen zat hetzelfde: een gat in de zool.
+{he} zag hoe de hond hem neerlegde bij een oude schoenmaker.
+De winkel was leeg, en op het raam stond: gesloten, geen klanten meer.
+De hond was ooit van de schoenmaker geweest, en bracht hem elke dag een schoen als werk.
+De volgende dag stond de hele straat er met één schoen, en nu is de winkel weer open.
+
+elevator | any | scary mysterious | knop |
+De knop voor de negende verdieping
+Het gebouw heeft acht verdiepingen, maar de lift heeft een knop voor de negende.
+{hero} drukte erop omdat {friend} niet durfde.
+De lift ging omhoog, en bleef veel te lang gaan.
+Onder de knop had iemand gekrast: zeg dankjewel.
+De deuren gingen open bij een gang die precies op {his} eigen gang leek, alleen heel schoon.
+Achter {him} ging de lift alweer dicht.
+Er stond een oude man met een dweil, en {hero} dacht aan de knop en zei: dankjewel voor alles.
+Hij lachte, want in dertig jaar was {hero} de eerste die voor hem naar de negende kwam.
+
+recipe | food any | funny happy | bladzijde |
+Het geheim van de lekkerste soep
+De lekkerste soep van de stad heeft één ingrediënt waar de kok niets over zegt.
+{hero} werkte in de keuken en wilde het weten.
+{he} schreef alles op, en thuis smaakte het nergens naar.
+In het kookboek zat één bladzijde vastgeplakt.
+{he} hield de bladzijde boven de stoom tot hij losliet.
+De kok stond al die tijd achter {him}.
+Op de bladzijde stond: maak het voor iemand, niet voor iedereen.
+{he} maakte de soep nog een keer, nu voor {friend}, en die vroeg meteen welk ingrediënt erin zat.
+
+map | any | exciting mysterious | vouw | attempt worse
+De schat ligt onder mijn eigen huis
+{hero} kocht een schatkaart voor één munt, en het kruis stond op {his} eigen huis.
+{he} groef de tuin om, en de schuur, en de halve keuken.
+Na drie dagen was er alleen modder.
+Eén vouw in de kaart paste niet bij de andere.
+{he} wilde de kaart weggooien en vouwde hem per ongeluk verkeerd om.
+Nu stond het kruis ineens op het huis van de buren.
+Daar woonde de oude man van de kaart, en hij zei: die vouw is mijn manier om bezoek te krijgen.
+De schat lag dus toch bij {his} huis: een buurman die nog nooit iemand gedag had gezegd.
+
+tomorrow-paper | any | scary exciting | paraplu | worse
+Ik sta in de krant van morgen
+De krant van morgen lag op de mat, met {hero} op de voorpagina.
+Er stond dat {he} om vier uur iemand zou redden op het station.
+{he} kan niet vechten en is bang voor treinen.
+Op de foto had {he} een rode paraplu, en die heeft {he} niet.
+{he} bleef dus thuis, dan kon er niets gebeuren.
+Om half vier begon het te regenen, en {friend} belde aan met een cadeau.
+Het was een rode paraplu.
+Om vier uur hield {he} hem boven een verdwaald kind op het perron, en meer is er niet nodig voor de voorpagina.
+
+tips | tips | calm exciting | eerste |
+De fout die bijna iedereen maakt
+Bijna iedereen doet het eerste al verkeerd, en daarom werkt de rest niet.
+Zeg voor wie dit is en wat die wil bereiken.
+Noem de fout die de meeste mensen maken, en wat die kost.
+Noem het kleine teken waaraan je merkt dat jij het ook doet.
+Geef de eerste stap, zo klein dat het vandaag nog kan.
+Geef de tweede stap, en wat daar vaak misgaat.
+Zeg in één zin zonder moeilijke woorden waarom dit werkt.
+Ga terug naar het eerste: doe vandaag alleen dat, en je bent bijna iedereen voor.
+
+facts | facts | exciting mysterious | getal |
+Dit feit gelooft niemand
+Begin met het feit dat niemand gelooft, in één korte zin.
+Zeg waarom mensen denken dat het anders is.
+Geef de reden die iedereen verwacht, en zeg dat die het niet is.
+Geef één getal dat je voor je kunt zien, met iets om het mee te vergelijken.
+Zeg stap voor stap wat er echt gebeurt.
+Vertel het detail dat het nog vreemder maakt.
+Kom terug op het getal, nu de kijker het begrijpt.
+Eindig met het eerste feit, dat nu klopt.
+
+history | history | exciting sad | detail |
+Eén klein detail veranderde alles
+Begin midden in de gebeurtenis, met één persoon die iets doet.
+Zeg in een halve zin waar en wanneer dit is.
+Zeg wat iedereen verwachtte.
+Noem één klein detail dat onbelangrijk lijkt.
+Vertel wat er anders ging dan gepland.
+Vertel wat er voor de mensen daar op het spel stond.
+Laat zien hoe dat kleine detail alles besliste.
+Eindig met wat we er vandaag nog van merken.
+
+how-it-works | facts | calm mysterious | onderdeel |
+Wat gebeurt er vanbinnen?
+Iedereen gebruikt dit elke dag, en bijna niemand weet wat er vanbinnen gebeurt.
+Zeg in simpele woorden wat het moet doen.
+Zeg waarom dat moeilijker is dan het lijkt.
+Noem het ene onderdeel waar alles van afhangt.
+Vertel wat er in de eerste seconde gebeurt.
+Vertel wat er daarna gebeurt.
+Vertel wat er misgaat zonder dat ene onderdeel.
+Ga terug naar de eerste zin: de volgende keer weet jij wat er vanbinnen gebeurt.
+
+funny-day | any | funny | gans | problem
+De beste smoes van de wereld
+{hero} had de beste smoes van de wereld, en niemand geloofde {him}.
+{he} kwam drie uur te laat op school.
+Een gans had {his} tas gepakt en was ermee op de veerboot gestapt.
+De juf had een dik boek vol smoezen, maar een gans stond er nog niet in.
+{he} vertelde alles, ook over de kapitein die voor de gans salueerde.
+De hele klas lachte, en {he} moest nablijven.
+Toen werd er geklopt, en daar stond de kapitein, met de gans en de tas.
+De juf deed het boek dicht en zei: eindelijk een smoes die zelf komt binnenlopen.
+
+rivals | sport any | exciting happy | veter | problem
+Eén touw, één winnaar
+{hero} en {friend} hadden een jaar niet gepraat, en nu hingen ze aan hetzelfde touw.
+Wie het eerst boven was, kreeg de enige plek in het team.
+Halverwege begon het touw te scheuren.
+{hero} zag dat {friend} nog steeds de veter droeg die ze ooit hadden geruild.
+{he} kon loslaten, en dan won {he} zeker.
+Beneden riep iedereen hoeveel seconden er nog waren.
+{he} maakte het touw vast met {his} eigen veter, en ze klommen samen omhoog.
+Er was één plek in het team, en ze zeiden allebei: geef hem maar aan de ander.
+
+small-lie | school any | funny sad | olifant | goal problem
+Eén leugentje en een olifant
+{hero} vertelde op maandag een klein leugentje, en op vrijdag stond er een olifant in de tuin.
+{he} wilde alleen dat de nieuwe klas {him} bijzonder vond.
+Dus had {he} gezegd dat {his} familie een circus had.
+{friend} vroeg maar één ding: hoe heet jullie olifant?
+{he} verzon een naam, een verjaardag, en zelfs een lievelingstaart.
+Nu wilde de hele klas komen kijken.
+Vrijdag bracht iedereen taart mee, en daar stond {friend} in een grijs pak met een stofzuigerslang als slurf.
+{hero} vertelde alles eerlijk, en ze aten de taart op met de liefste olifant van de wereld.

@@ -39,7 +39,6 @@ CHOICES = frozenset(
             "export.caption_style",
             "branding.logo_corner",
             "discover.region",
-            "publish.postiz_mode",
         ),
         *("appearance.theme", "appearance.light_theme", "appearance.dark_theme"),
         "updates.channel",

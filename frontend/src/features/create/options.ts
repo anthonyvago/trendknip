@@ -1,0 +1,80 @@
+import type { CreateChoices, CreateLanguage, CreationOptions, Plan } from '../../api/create'
+import type { Settings } from '../../api/settings'
+import type { Voice } from '../../api/voices'
+
+/** Always works, without a key and without internet. */
+export const DRAWN = 'drawn'
+
+type SomeVoice = Pick<Voice, 'id' | 'name'>
+
+/** What the settings say, for a video in this language. */
+export function defaultOptions(
+  settings: Settings['create'],
+  voices: SomeVoice[],
+  language: CreateLanguage,
+): CreationOptions {
+  const wanted = settings.voices[language]
+  // Without a name: the one that the app recommends for the prompt.
+  const { id, name } = voices.find((voice) => voice.id === wanted) ?? { id: '', name: '' }
+  return {
+    voice: settings.own_voice
+      ? { kind: 'own' }
+      : { kind: 'computer', id, name, speed: settings.speed },
+    pictures: settings.pictures.length ? settings.pictures : [DRAWN],
+    sound: settings.sound,
+    look: null,
+    characters: [],
+    inspirations: [],
+  }
+}
+
+/** Websites with real videos. Free, so a key is enough to use them. */
+const STOCK = ['pixabay', 'pexels']
+
+/** What a prompt without a word about it gets: what the settings put first. */
+export const styleOf = (plan: Plan, pictures: string[]): 'realistic' | 'drawn' =>
+  plan.style || (pictures[0] === DRAWN ? 'drawn' : 'realistic')
+
+/**
+ * The sources for this video. The style of the prompt decides, whatever the settings say:
+ * empty when real pictures were asked for and there is no source of them. The backend
+ * (`allowed_sources` in maker.py) does the same.
+ */
+export function picturesFor(
+  style: Plan['style'],
+  pictures: string[],
+  sources: CreateChoices['pictures'],
+): string[] {
+  const chosen = pictures.filter((id) => id !== DRAWN)
+  if (style === 'drawn') return [...chosen.filter((id) => !STOCK.includes(id)), DRAWN]
+  if (style !== 'realistic') return pictures
+  const ready = (ids: string[]) => ids.filter((id) => sources.find((s) => s.id === id)?.ready)
+  const usable = ready(chosen)
+  return usable.length ? usable : ready(STOCK)
+}
+
+/** What the user chose for this prompt, as far as it still fits the language. */
+export function effectiveOptions(
+  defaults: CreationOptions,
+  changes: Partial<CreationOptions>,
+  voices: SomeVoice[],
+): CreationOptions {
+  const { voice, ...others } = changes
+  const fits =
+    voice &&
+    (voice.kind === 'own' ||
+      voice.id === '' ||
+      voices.some((available) => available.id === voice.id))
+  return { ...defaults, ...others, ...(fits && { voice }) }
+}
+
+const FIRST_SETTINGS: Settings['create'] = {
+  voices: { en: null, nl: null },
+  speed: 1,
+  own_voice: false,
+  favourite_voices: [],
+  auto_voices: true,
+  pictures: [DRAWN],
+  sound: 'soft',
+}
+export const createSettings = (settings: Settings | undefined) => settings?.create ?? FIRST_SETTINGS

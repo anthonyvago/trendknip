@@ -8,7 +8,6 @@ import {
   useExportClip,
   useExportTasks,
   type Clip,
-  type ClipStatus,
   type Export,
   type ExportTask,
 } from '../../api/clips'
@@ -29,12 +28,12 @@ function exportState(latest: Export | undefined, task: ExportTask | undefined): 
 /** The next step for a clip: approve it, export it, and then show the file. */
 export function ClipActions({
   clip,
-  onStatus,
+  onDecide,
   saveFirst,
   canExport,
 }: {
   clip: Clip
-  onStatus: (status: ClipStatus) => void
+  onDecide: (status: 'kept' | 'discarded') => void
   /** Export uses what is saved. False when saving failed. */
   saveFirst: () => Promise<boolean>
   /** False while the video file is missing. */
@@ -70,12 +69,12 @@ export function ClipActions({
     </Button>
   )
   const rejectButton = (
-    <Button onClick={() => onStatus('discarded')}>{t('editor.reject')}</Button>
+    <Button onClick={() => onDecide('discarded')}>{t('editor.reject')}</Button>
   )
 
   return (
     <div {...panel} className="grid gap-2">
-      <ErrorNote error={exportClip.error ?? cancel.error ?? failed?.error_code} />
+      <ErrorNote error={exportClip.error ?? cancel.error ?? failed} />
       {/* Always there: screen readers only announce changes in a region they already know. */}
       <p role="status" className="text-xs break-words text-muted empty:hidden">
         {message && t(message, { name: latest?.filename ?? '' })}
@@ -91,7 +90,7 @@ export function ClipActions({
       )}
       {!running && !approved && (
         <div className="flex flex-wrap gap-2">
-          <Button variant="primary" className="flex-1" onClick={() => onStatus('kept')}>
+          <Button variant="primary" className="flex-1" onClick={() => onDecide('kept')}>
             {t('editor.approve')}
           </Button>
           {clip.status === 'candidate' && rejectButton}

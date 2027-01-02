@@ -1,6 +1,5 @@
 /** What a viewer notices first, and the few steps in which the app shows a score. */
 import type { Clip } from '../../api/clips'
-import { GENERATED } from '../../api/generate'
 import type { TimedWord } from './captions/layout'
 import { lengthOf, toClip, type Timeline } from './clipTime'
 import { commentsOf, type Placed } from './voice/layout'
@@ -53,7 +52,7 @@ export function repeatsCaptions(text: string, words: readonly TimedWord[]): bool
   return shown.length > 0 && shown.filter((word) => heard.has(word)).length > shown.length / 2
 }
 
-export type Rating = 'strong' | 'good' | 'fair' | 'weak_start' | 'own' | 'generated'
+export type Rating = 'strong' | 'good' | 'fair' | 'weak_start' | 'own' | 'made' | 'generated'
 
 const STRONG = 75
 const GOOD = 65
@@ -64,8 +63,8 @@ const GOOD = 65
  */
 export function ratingOf(clip: Clip): Rating {
   const { score, provider, opening } = clip
-  if (provider === 'own') return 'own'
-  if (provider === GENERATED) return 'generated'
+  // Nobody judged a moment that the user chose, or a video that the app made.
+  if (provider === 'own' || provider === 'made' || provider === 'generated') return provider
   if (opening.warnings.length && !introOf(clip)) return 'weak_start'
   return score >= STRONG ? 'strong' : score >= GOOD ? 'good' : 'fair'
 }

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 
 import { pickFolder } from '../../../api/bridge'
 import type { Ratio } from '../../../api/settings'
+import { ExportFolder } from '../../../components/ExportFolder'
 import { Button, Field, Select, TextInput, Toggle } from '../../../components/ui'
 import { useI18n } from '../../../i18n'
 import { Choices, Group, More } from '../fields'
@@ -62,17 +63,17 @@ export function Export() {
         />
       </Group>
       <Group title={t('settings.export.folder')}>
-        <div className="flex flex-wrap items-center gap-3">
-          <p className="min-w-0 flex-1 basis-60 text-sm break-words">
-            {options.directory ?? t('settings.export.folder.default')}
-          </p>
+        <ExportFolder>
           <Button onClick={() => void chooseFolder()}>{t('settings.export.folder.choose')}</Button>
           {options.directory && (
-            <Button variant="quiet" onClick={() => save({ export: { directory: null } })}>
+            <Button
+              variant="quiet"
+              onClick={() => save({ export: { directory: null, default_folder: 'videos' } })}
+            >
               {t('settings.export.folder.reset')}
             </Button>
           )}
-        </div>
+        </ExportFolder>
       </Group>
       <Group title={t('settings.export.pattern')}>
         <FilenamePattern

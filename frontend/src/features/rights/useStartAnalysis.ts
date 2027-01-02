@@ -42,6 +42,8 @@ export function useStartAnalysis(
   explainsFile = false,
   /** Makes the project free for a file, such as stopping a download that still waits. */
   beforeFile?: () => Promise<unknown>,
+  /** Choose moments without AI, for this analysis only. */
+  withoutAi = false,
 ) {
   const refresh = useRefreshProjects()
   const chooseFile = useChooseFile()
@@ -51,7 +53,7 @@ export function useStartAnalysis(
     let job: Job
     try {
       // A confirmed download is always a new job: only starting one can confirm it.
-      job = await (jobId && !confirmLarge ? retryJob(jobId) : startJob(source.id, confirmLarge))
+      job = await (jobId && !confirmLarge ? retryJob(jobId) : startJob(source.id, confirmLarge, withoutAi))
     } catch (error) {
       const next = missing(error, { source, confirmLarge })
       if (!next) throw error

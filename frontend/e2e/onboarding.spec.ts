@@ -92,6 +92,53 @@ test('saves a pasted key when moving on, and downloads the model in the backgrou
   await expect(page.getByText('Je bent akkoord gegaan op')).toBeVisible()
 })
 
+test('ends with the first video, and opens on the projects without a key', async ({ page, request }) => {
+  await setYoutubeKey(request, null)
+  await setGeneral(request, '2026-12-30T12:00:00Z', false)
+  await page.goto('/#/welcome/done')
+  const asked = page.waitForEvent('dialog')
+  await page.getByRole('button', { name: 'Voeg je eerste video toe' }).click({ noWaitAfter: true })
+  await (await asked).dismiss()
+  await expect(page).toHaveURL(/projects$/)
+  await page.goto('/')
+  await expect(page).toHaveURL(/projects$/)
+  await expect(page.getByRole('button', { name: 'Video toevoegen' }).first()).toBeVisible()
+})
+
+test('asks for the first video on a slow computer too', async ({ page, request }) => {
+  await setGeneral(request, '2026-12-30T12:00:00Z', false)
+  await page.addInitScript(() => {
+    window.prompt = () => {
+      document.title = 'asked'
+      return null
+    }
+  })
+  // Navigation has a low priority, so on a slow computer the saved setting used to win.
+  // Saving answers at once here, to give it the best chance.
+  let settings = {}
+  await page.route('**/api/settings', async (route) => {
+    if (route.request().method() === 'PUT') {
+      return route.fulfill({ headers: { 'Access-Control-Allow-Origin': '*' }, json: settings })
+    }
+    const response = await route.fetch()
+    const stored = await response.json()
+    settings = { ...stored, general: { ...stored.general, onboarding_done: true } }
+    return route.fulfill({ response })
+  })
+  const chrome = await page.context().newCDPSession(page)
+  for (let attempt = 0; attempt < 6; attempt++) {
+    await page.goto('about:blank')
+    await page.goto('/#/welcome/done')
+    const button = page.getByRole('button', { name: 'Voeg je eerste video toe' })
+    await expect(button).toBeVisible()
+    await chrome.send('Emulation.setCPUThrottlingRate', { rate: 6 })
+    await button.click()
+    await expect(page.getByRole('heading', { name: 'Projecten' })).toBeVisible()
+    await expect(page).toHaveTitle('asked')
+    await chrome.send('Emulation.setCPUThrottlingRate', { rate: 1 })
+  }
+})
+
 test('tests the key by itself, and never calls a refused key set up', async ({ page, request }) => {
   await setYoutubeKey(request, null)
   await setGeneral(request, '2026-12-30T12:00:00Z', false)

@@ -1,6 +1,7 @@
 /** Finding words by time, for trimming and for the transcript. */
 import type { Clip, TranscriptWord } from '../../api/clips'
 import type { TimedWord } from './captions/layout'
+import { endsSentence } from './sentences'
 import { toClip, type Timeline } from './clipTime'
 
 export interface Range {
@@ -41,7 +42,7 @@ export function paragraphs(words: readonly TranscriptWord[]) {
   let current: TranscriptWord[] = []
   words.forEach((word, position) => {
     current.push(word)
-    const ends = /[.!?…]["'”’)]*$/.test(word.original) && current.length >= PARAGRAPH_WORDS
+    const ends = endsSentence(word.original) && current.length >= PARAGRAPH_WORDS
     if (ends || current.length >= LONGEST_PARAGRAPH || position === words.length - 1) {
       result.push({ offset: position + 1 - current.length, words: current })
       current = []

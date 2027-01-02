@@ -75,6 +75,14 @@ def test_a_good_answer_of_an_ai_is_not_made_worse() -> None:
     assert result.opens == result.clips - 1
 
 
+@pytest.mark.parametrize("load_set", [load, load_spoken], ids=["written", "spoken"])
+def test_a_number_per_line_loses_nothing(load_set: Callable[[str], list[Case]]) -> None:
+    """The short question for a slow computer, with half of the quotes missing."""
+    cases = everything(load_set)
+    short, full = (measure(cases, METHODS[n]) for n in ("AI with a number per line", "Perfect AI"))
+    assert (short.found, short.right, short.clips) == (full.found, full.right, full.clips)
+
+
 def test_a_sloppy_answer_is_repaired() -> None:
     result = measure(everything(load), METHODS["Sloppy AI"])
     assert result.found == result.moments

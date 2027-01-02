@@ -7,13 +7,16 @@ the file open.
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import re
 import shutil
 from pathlib import Path
 
 from . import paths
-from .db import store
+from .create import footage
+from .create.pictures import stock
+from .db import creation_store, store
 from .files import remove_temporary
 from .importers.files import STAGING_PREFIX
 
@@ -29,7 +32,33 @@ def remove_leftovers() -> None:
         _remove(folder)
     _remove_unknown(paths.media_dir(), store.list_source_ids())
     _remove_unknown(paths.work_dir(), store.list_job_ids())
+    _remove_unknown(paths.creations_dir(), creation_store.list_ids())
     remove_temporary(paths.media_dir())
+    footage.remove_leftovers()
+    stock.clean_up()
+    _remove_unused()
+
+
+#: Where earlier versions kept pictures, videos, and voices that an AI made.
+_OLD_FOLDERS = ("ai-pictures", "ai-videos", "voice-previews")
+
+
+def _remove_unused() -> None:
+    """Files of earlier versions that no video has in it. The others stay, so a finished video
+    can still be made with another voice."""
+    used = {
+        Path(scene.picture.file)
+        for creation in creation_store.list_all()
+        for video in creation.videos
+        if video.story
+        for scene in video.story.scenes
+        if scene.picture and scene.picture.file
+    }
+    for name in _OLD_FOLDERS:
+        for file in (paths.root() / name).glob("**/*"):
+            if file.is_file() and file not in used:
+                with contextlib.suppress(OSError):
+                    file.unlink()
 
 
 def _remove_unknown(parent: Path, known: set[str]) -> None:

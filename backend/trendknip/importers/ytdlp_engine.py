@@ -16,6 +16,7 @@ from typing import Any
 
 from deno import find_deno_bin
 
+from ..errors import Space
 from ..pipeline import ffmpeg
 from .windows_job import ProcessGroup
 
@@ -69,11 +70,15 @@ looking_up = threading.Lock()
 class WorkerError(RuntimeError):
     """yt-dlp stopped with a reason. ``code`` is explained in docs/API.md."""
 
-    def __init__(self, code: str, message: str, size: int = 0) -> None:
+    def __init__(
+        self, code: str, message: str, size: int = 0, needed: int = 0, free: int = 0
+    ) -> None:
         super().__init__(message)
         self.code = code
         #: With ``confirm_large``: what is known about the real size.
         self.size = size
+        #: With ``disk_full``, when yt-dlp knew what it needs.
+        self.space = Space(needed, free) if needed else None
 
 
 #: How long a website may take to tell about a video, before any media is fetched.
@@ -135,7 +140,13 @@ async def run_worker(
                         if on_size and event["size"]:
                             on_size(event["size"])
                     elif event["event"] == "error":
-                        raise WorkerError(event["code"], event["message"], event["size"])
+                        raise WorkerError(
+                            event["code"],
+                            event["message"],
+                            event["size"],
+                            event["needed"],
+                            event["free"],
+                        )
                     elif event["event"] == "done":
                         return event
             raise WorkerError("download_failed", "yt-dlp stopped without an answer.")

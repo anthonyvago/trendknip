@@ -31,6 +31,8 @@ const errors: Record<keyof typeof nl, string> = {
   'error.invalid_request':
     'The app could not process this. Check what you entered and try again.',
   'error.not_found': 'This no longer exists. Go back and choose again.',
+  'error.cancelled': 'This was cancelled.',
+  'error.already_added': 'This file is already in your projects.',
   'error.unsupported_format':
     'This kind of file does not work. Choose a video (mp4, mov, mkv, webm, m4v) or audio (mp3, wav, m4a).',
   'error.unreadable_media': 'This file cannot be read. It may be damaged. Try another file.',
@@ -46,27 +48,19 @@ const errors: Record<keyof typeof nl, string> = {
   'error.no_speech':
     'No speech was found in this video. Check the sound, or choose a larger speech model in Settings.',
   'error.no_clips':
-    'No strong moment was found, so there are no dull clips either. Try a video with a story, a question, or clear advice. In Settings you can choose an AI service or a shorter minimum length.',
+    'No strong moment was found, so there are no dull clips either. Try a video with a story, a question, or clear advice. In Settings you can choose Ollama or a shorter minimum length.',
   'error.model_missing':
     'This speech model no longer exists. Choose another model in Settings.',
   'error.model_download_failed':
     'The model could not be downloaded. Check your internet connection and try again.',
   'error.ai_notice_required':
-    'The text of your video goes to an AI service. Read what that means in Settings, under Choosing highlights.',
+    'The text of your video goes to another computer. Read what that means in Settings, under Choosing highlights.',
   'error.cloud_model':
     'This model runs on the servers of Ollama, so the text of your video would leave your computer. Choose a model without cloud in its name.',
-  'error.ai_no_key':
-    'There is no key for this AI service yet. Add one in Settings, or choose Without AI.',
-  'error.ai_bad_key':
-    'The AI service does not accept your key. Check the key in Settings.',
-  'error.ai_rate_limited':
-    'Your limit or credit at the AI service is used up. Wait a moment, add credit, or choose another method.',
-  'error.ai_unreachable':
-    'The AI service cannot be reached. Check your internet connection. If you use Ollama, check that it is running.',
+  'error.ai_ollama_unreachable':
+    'Ollama at {address} does not answer. Turn on that computer, start Ollama, and try again.',
   'error.ai_model_missing':
     'No AI model is chosen, or the chosen model no longer exists. Choose a model in Settings.',
-  'error.ai_refused':
-    'The AI service does not want to judge this video. Try another service or choose Without AI.',
   'error.ai_bad_answer':
     'The AI model gave no usable answer. Try again or choose another model.',
   'error.media_missing':
@@ -75,6 +69,15 @@ const errors: Record<keyof typeof nl, string> = {
     'There is not enough space for all these clips. Free up some space, or export them one by one.',
   'error.disk_full':
     'Your disk is full. Free up some space and try again.',
+  'error.disk_full.space':
+    'Not enough space on your disk. Needed: {needed}. Free: {free}. Free up some space and try again.',
+  'error.batch_disk_full.space':
+    'Not enough space for all these clips. Needed: {needed}. Free: {free}. Free up some space, or export them one by one.',
+  'error.disk_full.storage': 'Look at storage',
+  'error.create_failed':
+    'The app could not put this video together. Your story is safe. Try again. If it keeps happening, make an error report.',
+  'error.export_failed':
+    'This clip could not be exported. Your video and your edits are safe. Try again. If it keeps happening, make an error report.',
   'error.ffmpeg_failed':
     'The video could not be processed. The file may be damaged. Try another file.',
   'error.internal':
@@ -135,13 +138,9 @@ const errors: Record<keyof typeof nl, string> = {
     'This address is not valid. It starts with https:// and holds no name or password.',
   'error.https_required':
     'This address starts with http, so your key would be readable on the internet. Use an address that starts with https.',
-  'error.no_subscription':
-    'Postiz knows your key, but your account has no subscription. Check this in Postiz.',
   'error.postiz_error': 'Postiz has a problem. Try again later.',
   'error.postiz_refused':
-    'Postiz refuses this post. Check the text and the settings of the channel.',
-  'error.plan_limit':
-    'Your Postiz plan does not allow more posts this month. See in Postiz what you can do.',
+    'Postiz refuses this post. Check the text and the settings of the channel, and look in Postiz whether it takes more posts.',
   'error.rate_limited':
     'Postiz only takes a limited number of posts per hour. Try again later. Your video will not have to be uploaded again.',
   'error.platform_failed': 'The platform refused this post. Change it or try again.',
@@ -176,12 +175,14 @@ const errors: Record<keyof typeof nl, string> = {
     'The file cannot be opened. Check that you have access to it.',
   'error.cannot_write':
     'Saving here does not work. Choose another folder or free up space.',
+  'error.framing_failed':
+    'The app stopped twice while it looked for faces in this clip. The frame is therefore in the centre. Choose a frame yourself if that is better.',
   'error.faces_unavailable':
     'The app cannot look for faces right now, so the frame is in the centre. Check your internet connection and open the clip again, or choose a frame yourself.',
 
   // Links
   'error.module_off':
-    'The import module is off. Turn it on, or choose a file on your computer.',
+    'Getting videos from the internet is off. Turn it on, or choose a file on your computer.',
   'error.bad_link':
     'This is not a link to a video on the internet. Copy the whole address from the browser. It starts with https://.',
   'error.link_not_supported':
@@ -217,6 +218,71 @@ const errors: Record<keyof typeof nl, string> = {
     'A recording of your voice is gone. Remove it from the clip or record it again.',
   'error.voice_words_failed': 'Writing down what you said did not work.',
   'error.voice_stopped': 'This stopped because the app closed. Record it again.',
+
+  // Videos from a prompt
+  'error.story_too_alike':
+    'This story stayed too much like one of the others. Try again, or write it yourself.',
+  'error.story_unusable':
+    'Three times the AI wrote something that cannot become a video. Try again, or choose another model.',
+  'error.story_unsuitable':
+    'The story was not suitable for everyone. Change your prompt a little and try again.',
+  'error.prompt_empty':
+    'First type what video you want.',
+  'error.prompt_unsuitable':
+    'The app does not make a video of this. Choose a subject that is suitable for children too, without real people.',
+  'error.ad_needs_name':
+    'What is it called? Add the name to your prompt between quotation marks, such as: for my company "Sweet Corner".',
+  'error.ad_needs_what':
+    'What does it do, and for whom? Add one line to your prompt, such as: we repair bikes at your home.',
+  'error.ad_needs_when':
+    'When is it? Add the day to your prompt, such as: on Saturday 6 June at 2 pm.',
+  'error.writer_missing':
+    'For this story the app needs Ollama. Set it up under Settings, Choosing highlights, or write the story yourself.',
+  'error.voice_model_missing':
+    'The voice is not on your computer yet. Try again, and the app downloads it.',
+  'error.voice_failed':
+    'Reading out the story did not work. Try again, or choose another voice.',
+  'error.footage_missing': 'You have not added any videos yet, or they are no longer there.',
+  'error.footage_too_short': 'This video is shorter than 3 seconds. Choose a longer one.',
+  'error.too_much_footage': 'The list is full. Remove a video first.',
+  'error.no_picture': 'This file only has sound. Choose a video.',
+  'error.pictures_missing':
+    'There is no source of real pictures yet. Connect Pixabay, which is free, at Settings, Videos from a prompt, and try again. Or ask for a drawn video.',
+  'error.picture_none': 'No real picture was found for this. Describe in a few English words what should be seen.',
+  'error.voice_terms_required': 'Read the rules of this voice first.',
+  'error.voice_download_required': 'The voice has to be downloaded first.',
+  'error.story_too_long':
+    'This text is too long for one video. Make it shorter, or spread it over more videos.',
+  'error.story_missing':
+    'There is no story yet. Wait for it, or write it yourself.',
+  'error.too_many_videos':
+    'At most ten videos fit together. Start a new prompt for more.',
+  'error.stock_no_key':
+    'Pexels or Pixabay needs a free key. Add it under Settings, Videos from a prompt.',
+  'error.stock_key_invalid':
+    'Pexels or Pixabay does not accept the key. Check it under Settings, Videos from a prompt.',
+  'error.stock_limit':
+    'Pexels or Pixabay gives no more videos for now. Try again in an hour, or choose another source.',
+  'error.video_busy':
+    'This video is being made. Wait until it is done.',
+  'error.picture_failed':
+    'The pictures did not work. Try again, or choose another source.',
+  'error.picture_missing':
+    'This picture is no longer there. Choose another one.',
+  'error.picture_source_missing':
+    'This source of pictures cannot be used now. Look in Settings, Videos from a prompt.',
+  'error.unsupported_example':
+    'This kind of file does not work as an example. Choose a video, a picture, or a text.',
+  'error.unreadable_picture':
+    'This picture cannot be read. Choose another one.',
+  'error.picture_too_large':
+    'This picture is too large. Choose one of at most 40 MB and 50 million pixels.',
+  'error.unreadable_text':
+    'This text cannot be read. Save it as plain text and try again.',
+  'error.link_no_preview':
+    'This page shows nothing the app can use. Make a screenshot and paste it here.',
+  'error.too_many_saved':
+    'There is no room left. You can save at most 200.',
   'error.comfyui_not_set':
     'First fill in the address of ComfyUI in the settings.',
   'error.comfyui_unreachable':
