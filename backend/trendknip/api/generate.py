@@ -78,7 +78,7 @@ class GenerationOut(BaseModel):
 class StyleOut(BaseModel):
     id: str
     fixed: bool
-    #: None for a fixed style: the interface has those names, and drawings to go with them.
+    #: None for a fixed style: the interface has those names, and examples to go with them.
     name: str | None
     idea: str | None
     look: str
@@ -191,7 +191,7 @@ async def make_pictures(style_id: str, request: Request) -> StyleOut:
 
 @router.delete("/styles/{style_id}/pictures", status_code=204)
 async def remove_pictures(style_id: str) -> None:
-    """Show the drawings of a fixed style again."""
+    """Show the examples of the app again."""
     await _change(lambda: styles.remove_pictures(_style(style_id).id))
 
 

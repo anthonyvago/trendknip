@@ -126,7 +126,7 @@ test('makes a style of an idea with AI, and uses it', async ({ page, request }) 
   await expect(page.getByText('Kies hierboven eerst een stijl.')).toBeVisible()
 })
 
-test('makes examples of a fixed style with the own model, and puts the drawings back', async ({ page }) => {
+test('makes examples of a fixed style with the own model, and puts the first ones back', async ({ page }) => {
   await page.goto('/#/create')
   const blocks = card(page, 'Blokkenwereld')
   const first = blocks.getByRole('img').first()
@@ -134,7 +134,7 @@ test('makes examples of a fixed style with the own model, and puts the drawings 
   await blocks.getByRole('button', { name: /^Voorbeelden met mijn model/ }).click()
   await expect(first).toHaveAttribute('src', /\/media\/style\/blocks/, { timeout: 15_000 })
   await expect.poll(() => loaded(page, 'Blokkenwereld')).toBe(3)
-  await blocks.getByRole('button', { name: /^Tekeningen terugzetten/ }).click()
+  await blocks.getByRole('button', { name: /^Eerste voorbeelden terugzetten/ }).click()
   await expect(first).toHaveAttribute('src', drawing!)
 })
 

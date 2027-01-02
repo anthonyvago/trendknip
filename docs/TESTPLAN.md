@@ -131,7 +131,7 @@ You need a computer in your own network with ComfyUI, set up as in the [manual](
 | No. | Steps | Expected | Automatic | Mac | Win |
 |---|---|---|---|---|---|
 | 4.10 | Under **Settings** → **Creating videos**, fill in the address and click **Test the connection**. | The app names your graphics card, or the files that are missing. | `create.spec.ts`, `test_generate.py`, and by hand with a real ComfyUI without a graphics card | | |
-| 4.11 | Under **Create**, choose each fixed style in turn and create a **Draft** of 2 seconds with the same description. | You get four videos that differ in style as the drawings suggest. Write down how long each takes, and the type of graphics card. | Not with a real model | | |
+| 4.11 | Under **Create**, choose each fixed style in turn and create a **Draft** of 2 seconds with the same description. | You get four videos that differ in style as the examples suggest. **90s** and **Modern** look like real footage. Write down how long each takes, and the type of graphics card. | Not with a real model | | |
 | 4.12 | Create a video of 5 seconds in **Full** quality. | It works, or the app says that the graphics card has too little memory. | Not with a real model | | |
 | 4.13 | Create your own style with an AI, and then a video with it. | You get a name, a description, and three examples that fit your idea. | `create.spec.ts`, with imitated answers | | |
 | 4.14 | Close TrendKnip while the graphics card is working, and open it again after a few minutes. | The same video goes on or is ready. It was not made twice. | `test_generate.py` | | |

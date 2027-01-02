@@ -11,7 +11,7 @@ import {
 import { Button, ErrorNote, ProgressBar } from '../../components/ui'
 import { useI18n, type MessageKey } from '../../i18n'
 import { useProgressText } from './progress'
-import { drawingsOf, nameOf, noteOf } from './styles'
+import { examplesOf, nameOf, noteOf } from './styles'
 
 /** A style to choose, with its examples and what can be done with it. */
 export function StyleCard({
@@ -115,9 +115,9 @@ export function StyleCard({
 
 function Examples({ style, name }: { style: VideoStyle; name: string }) {
   const { t } = useI18n()
-  const drawings = drawingsOf(style)
+  const examples = examplesOf(style)
   const label = (index: number) => t('create.style.example', { number: index + 1, name })
-  if (!drawings.length && !style.pictures.length) {
+  if (!examples.length && !style.pictures.length) {
     const busy = style.work !== null && isMaking(style.work)
     return (
       <span className="grid aspect-[3/1] place-items-center rounded-tk border border-dashed border-line px-3 text-center text-xs text-muted">
@@ -127,7 +127,7 @@ function Examples({ style, name }: { style: VideoStyle; name: string }) {
   }
   return (
     <span className="grid grid-cols-3 gap-1.5">
-      {drawings.map((url, index) => (
+      {examples.map((url, index) => (
         <img key={url} src={url} alt={label(index)} className={PICTURE} />
       ))}
       {style.pictures.map((url, index) => (

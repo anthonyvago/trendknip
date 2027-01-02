@@ -547,11 +547,11 @@ The screen starts with the styles, each with three example pictures. Only after 
 |---|---|
 | 2D animation | A drawn cartoon with clean outlines and flat, bright colours |
 | Block world | A game world of blocks, with square figures like plastic toys. Asked for as "Roblox style". The app does not use that name, because it is a trademark of somebody else |
-| 90s | A home video on tape: faded colours, grain, and clothes and rooms of that time |
-| Modern | Clean 3D with smooth shapes, soft light, and calm colours |
+| 90s | Lifelike footage, as a home video on tape: faded colours, grain, and clothes and rooms of that time |
+| Modern | Lifelike footage of today: sharp, with natural light and true colours |
 
-- The examples of the fixed styles are drawn for TrendKnip, with the same three subjects in every style: a person, a street, and a fox. They come with the app, so they are there before ComfyUI is connected. `scripts/style_pictures/` makes them again. The screen says that they are drawings and that the result of the model can differ.
-- **Own examples:** for every style the user can have the three pictures made by their own model. Those replace the drawings, and the user can go back.
+- The examples show the same three subjects in every style: a person, a street, and an animal. Those of 2D animation and block world are drawn for TrendKnip. Those of 90s and modern are photos under CC0 without faces, from the WordPress Photo Directory [49]. The app adds the look of a tape to the ones of the 90s. They come with the app, so they are there before ComfyUI is connected. `scripts/style_pictures/` makes them again. The screen says that they are drawings and photos, and that the result of the model can differ.
+- **Own examples:** for every style the user can have the three pictures made by their own model. Those replace the ones of the app, and the user can go back.
 
 **A style made with AI**
 
@@ -1453,3 +1453,4 @@ Consulted on 30 December 2026, unless stated otherwise. A few pages came from an
 46. [Comfy-Org/ComfyUI](https://github.com/Comfy-Org/ComfyUI), commit `756a14f` (version 0.50.0): `server.py`, `LICENSE`, and `docs/installation.md`, consulted and run on 2 January 2027
 47. ComfyUI: [Wan 2.2](https://docs.comfy.org/tutorials/video/wan/wan2_2), and the template `video_wan2_2_5B_ti2v` in the package `comfyui-workflow-templates` 0.11.145, consulted on 2 January 2027
 48. YouTube Help: [disclosing use of GenAI content](https://support.google.com/youtube/answer/14328491), consulted on 2 January 2027
+49. [WordPress Photo Directory](https://wordpress.org/photos/): [licence](https://wordpress.org/photos/license/) and [guidelines](https://wordpress.org/photos/guidelines/), consulted on 2 January 2027. The photos used are in `scripts/style_pictures/photos.json`

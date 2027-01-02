@@ -25,7 +25,7 @@ For your own use you can go on with these decisions. **Before a public release y
 | The code is under the MIT licence | 30 December 2026 | This was the proposal in the README. The code taken from others is MIT too. |
 | Figures from YouTube Studio are typed in by hand | 31 December 2026 | The useful percentages need a login with Google, and the rules of YouTube forbid new figures made from API data. See [chapter 9.7](../SPECIFICATION.md#97-learning-from-results). |
 | The style with blocks is called "Block world" and not "Roblox" | 2 January 2027 | The owner asked for a Roblox style. Roblox is a trademark of another company `[unverified]`, so the app describes the look without the name. |
-| The examples of the fixed styles are drawings made with code | 2 January 2027 | They are there before ComfyUI is connected, and need no licence of others. A paid service for pictures would have cost credit. |
+| The examples of 2D animation and block world are drawings made with code. Those of 90s and modern are photos from the WordPress Photo Directory | 2 January 2027 | The owner wants lifelike pictures for these two. The photos are CC0 and show no faces, and nothing had to be paid. |
 
 ## To settle before a public release
 

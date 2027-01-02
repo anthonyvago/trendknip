@@ -139,7 +139,9 @@ class TestMaking:
         sent = comfy.work[job]
         # The style comes first, and then the description.
         text = sent["wanted"]["inputs"]["text"]
-        assert text.startswith("modern clean 3D") and text.endswith(". A red fox in the snow.")
+        assert text.startswith("photorealistic live-action") and text.endswith(
+            ". A red fox in the snow."
+        )
         assert sent["empty"]["inputs"]["width"] == 704
         comfy.jobs[job] = "completed"
 

@@ -148,3 +148,12 @@ Exact versions are in `backend/uv.lock`, `frontend/package-lock.json`, and
 | React, Vite, Tailwind CSS, TanStack Query | MIT | Interface |
 | Tauri and plugins | MIT or Apache-2.0 | Desktop shell |
 | python-build-standalone | MPL-2.0 (build), PSF-2.0 (Python) | Bundled Python |
+
+## 6. Photos
+
+The example pictures of the video styles "90s" and "Modern", in
+`frontend/src/features/create/pictures/`, are photos from the
+[WordPress Photo Directory](https://wordpress.org/photos/). They are dedicated to the public
+domain under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), so naming them is a
+courtesy. They were cropped, and those of the 90s got the look of a video tape. The page of each
+photo is in `scripts/style_pictures/photos.json`. The other pictures were made for TrendKnip.

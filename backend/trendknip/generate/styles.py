@@ -9,7 +9,7 @@ from .. import files, paths
 from ..db import styles_store
 from ..pipeline import ffmpeg
 
-#: What the model is told. The interface has the names and its own drawings.
+#: What the model is told. The interface has the names and its own examples.
 FIXED: dict[str, str] = {
     "animation": (
         "2D animated cartoon, hand-drawn look, clean bold outlines, flat bright colours, "
@@ -21,17 +21,18 @@ FIXED: dict[str, str] = {
         "clear daylight, blue sky"
     ),
     "nineties": (
-        "1990s home video recorded with a camcorder on VHS tape, slightly faded warm colours, "
-        "soft focus, film grain, scan lines, colour bleeding, on-camera light, handheld camera, "
-        "clothes and interiors of the nineties"
+        "photorealistic live-action footage of real life, 1990s home video recorded with a "
+        "camcorder on VHS tape, slightly faded warm colours, soft focus, grain, scan lines, "
+        "colour bleeding, handheld camera, clothes, cars, and interiors of the nineties"
     ),
     "modern": (
-        "modern clean 3D animation, smooth rounded shapes, soft studio light, calm "
-        "contemporary colours, fine detail, shallow depth of field, slow smooth camera movement"
+        "photorealistic live-action footage of real life, present day, sharp natural detail, "
+        "realistic skin and materials, natural light, true colours, shallow depth of field, "
+        "high-end camera, slow smooth camera movement"
     ),
 }
 
-#: The same as in the drawings, so styles can be compared.
+#: The same for every style, so they can be compared.
 SUBJECTS = (
     "A cheerful young person stands in the middle of the picture and waves at the camera.",
     "A street with shops and houses, and one car driving by.",

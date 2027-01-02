@@ -1,12 +1,13 @@
 /**
- * Draws the example pictures of the fixed video styles (SPECIFICATION.md, 7.6) again.
+ * Makes the example pictures of the fixed video styles (SPECIFICATION.md, 7.6) again.
  *
  * The app does not need this, so the tools are not in package.json. In an empty folder:
  *
  *   npm install three@0.188.0 esbuild playwright
  *   NODE_PATH=$PWD/node_modules node <repository>/scripts/style_pictures/render.mjs
  *
- * FFmpeg makes the pictures smaller. Everything in them is made for TrendKnip.
+ * FFmpeg makes the pictures smaller. The drawings are made for TrendKnip. The photos come from
+ * the WordPress Photo Directory, where everything is CC0 and has no faces; see photos.json.
  */
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
@@ -31,6 +32,8 @@ const { outputFiles } = esbuild.buildSync({
   write: false,
   nodePaths: [join(process.cwd(), 'node_modules')],
 })
+const photos = JSON.parse(readFileSync(join(here, 'photos.json'), 'utf8'))
+const save = (file, data) => writeFileSync(file, Buffer.from(data.split(',')[1], 'base64'))
 const browser = await chromium.launch({
   args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
 })
@@ -38,7 +41,7 @@ const page = await browser.newPage({ viewport: { width: 1280, height: 1280 } })
 await page.addScriptTag({ content: outputFiles[0].text })
 
 for (const style of ['animation', 'blocks', 'nineties', 'modern']) {
-  for (const subject of ['figure', 'street', 'fox']) {
+  for (const subject of ['figure', 'street', 'animal']) {
     const name = `${style}-${subject}`
     if (only && !name.startsWith(only)) continue
     const png = join(work, `${name}.png`)
@@ -49,9 +52,19 @@ for (const style of ['animation', 'blocks', 'nineties', 'modern']) {
       )
       await drawing.screenshot({ path: png })
       await drawing.close()
+    } else if (style === 'blocks') {
+      save(png, await page.evaluate((s) => window.blocks(s), subject))
     } else {
-      const data = await page.evaluate(([s, t]) => window.picture(s, t), [style, subject])
-      writeFileSync(png, Buffer.from(data.split(',')[1], 'base64'))
+      const { file, crop, tape } = photos[name]
+      const answer = await fetch(file)
+      if (!answer.ok) throw new Error(`${file}: ${answer.status}`)
+      const original = join(work, `${name}.jpg`)
+      writeFileSync(original, Buffer.from(await answer.arrayBuffer()))
+      execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', original, '-vf', `crop=${crop},scale=1280:1280:flags=lanczos`, png])
+      if (tape) {
+        const photo = `data:image/png;base64,${readFileSync(png, 'base64')}`
+        save(png, await page.evaluate(([p, t]) => window.taped(p, t), [photo, tape]))
+      }
     }
     execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', png, '-vf', 'scale=560:560:flags=lanczos', '-c:v', 'libwebp', '-quality', '80', '-map_metadata', '-1', join(target, `${name}.webp`)])
     console.log(name)

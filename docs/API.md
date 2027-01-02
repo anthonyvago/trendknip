@@ -454,7 +454,7 @@ interface VideoStyle { id: string; fixed: boolean
   name: string | null; idea: string | null  // null for the fixed ones: animation, blocks, nineties, modern
   look: string                           // what the model is told. Empty: the AI still has to answer
   written_by: 'ai' | 'user' | 'failed' | null  // failed: no usable answer, so the words of the user
-  pictures: string[]                     // signed. Made by the user's own model. Empty: show the drawings
+  pictures: string[]                     // signed. Made by the user's own model. Empty: show the examples of the app
   work: Generation | null }              // pictures that are being made, or that failed
 ```
 
@@ -468,7 +468,7 @@ interface VideoStyle { id: string; fixed: boolean
 | `POST /generate/styles` `{idea, use_ai}` → `201 VideoStyle` | Also starts making its pictures. `409 comfyui_not_set`, `409 style_ai_not_ready` when there is no AI, or its server is not in `general.ai_notice_accepted` |
 | `PATCH /generate/styles/{id}` `{name?, look?}` → `VideoStyle`, `DELETE /generate/styles/{id}` → `204` | Only for styles of the user; `404` for a fixed one. `409 generation_changed` while it is being written, or, for deleting, while its pictures are being made |
 | `POST /generate/styles/{id}/pictures` → `201 VideoStyle` | New pictures, also for a fixed style. The old ones stay until these are there. `409 generation_changed` when they are already being made |
-| `DELETE /generate/styles/{id}/pictures` → `204` | Back to the drawings |
+| `DELETE /generate/styles/{id}/pictures` → `204` | Back to the examples of the app |
 | `/media/style/{id}/{name}` | Signed. JPEG |
 
 Error codes: `comfyui_unreachable`, `comfyui_odd` (something else answers there), `comfyui_too_old`, `comfyui_files_missing`, `comfyui_refused`, `comfyui_memory` (too little on the graphics card), `comfyui_failed`, `comfyui_lost` (ComfyUI was started again), `comfyui_stopped` (somebody cancelled it there), `comfyui_no_video`, `disk_full`, `internal`.

@@ -33,7 +33,7 @@ AVOID = (
 
 #: The node whose result is the video.
 SAVE = "save"
-#: For the pictures of a style. They are square, like the drawings in the app.
+#: For the pictures of a style. They are square, like the examples in the app.
 PICTURE_SIZE = (960, 960)
 
 Part = Literal["model", "text", "vae"]

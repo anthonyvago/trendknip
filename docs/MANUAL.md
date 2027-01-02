@@ -253,7 +253,7 @@ ComfyUI asks for no password. Anyone in your network can use it while it runs wi
 
 ### Choosing a style
 
-There are four fixed styles: **2D animation**, **Block world**, **90s**, and **Modern**. The examples are drawings that show the idea. Your model gives every style its own look. Click **Examples with my model** to see that. **Put the drawings back** undoes it.
+There are four fixed styles: **2D animation**, **Block world**, **90s**, and **Modern**. The first two are drawn. The last two are lifelike, like real footage. The examples are drawings and photos that show the idea. Your model gives every style its own look. Click **Examples with my model** to see that. **Put the first examples back** undoes it.
 
 ### Creating your own style
 
