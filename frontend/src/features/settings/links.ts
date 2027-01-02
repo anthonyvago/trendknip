@@ -13,6 +13,8 @@ export const LINKS = {
   ollamaNetwork: 'https://docs.ollama.com/faq',
   ollamaModels: 'https://ollama.com/search',
   youtubeStudio: 'https://studio.youtube.com/',
+  comfyui: 'https://github.com/Comfy-Org/ComfyUI/releases/latest',
+  comfyuiModel: 'https://docs.comfy.org/tutorials/video/wan/wan2_2',
   pexelsKey: 'https://www.pexels.com/api/',
   supertonicLicence: 'https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE',
   pixabayKey: 'https://pixabay.com/api/docs/',

@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| Version | 1.2, draft |
-| Date | 30 December 2026 |
+| Version | 1.3, draft |
+| Date | 2 January 2027 |
 | Status | Ready to build from phase 0. Decision B1 has been taken: import with yt-dlp after the rights choice (chapter 15). |
 | Purpose of this document | A developer or AI session can use it to continue building independently. |
 
@@ -87,7 +87,7 @@ TrendKnip only uses what is free. Nothing in the app can lead to a bill, and no 
 - Mobile apps, a web version and working together with several users
 - Synchronising between computers. "Synchronising" here means that the feed updates itself.
 - Fully automatic publishing without approval
-- A full timeline editor, copies of someone's voice, and generated video
+- A full timeline editor and copies of someone's voice. Generated video was on this list until decision B9, see 7.6.
 - Circumventing DRM, paywalls or access restrictions. This will not come later either.
 
 ---
@@ -321,6 +321,7 @@ Asked for by the owner on 31 December 2026: a video that waits should already do
 | The whole computer: speech recognition, framing, and an AI model on this computer | One |
 | An AI server at another address | One video. It runs next to the speech recognition here |
 | Framing the clips ahead of time | One clip, in the same place as speech recognition. See below |
+| Creating a video with ComfyUI on another computer (7.6) | One video. It has a queue of its own and holds up nothing else |
 | Ready answers: subtitles instead of transcribing, "without AI", results of an earlier attempt | No limit |
 
 - **Order:** per lane, the video that was started first goes first. For the whole computer, a video that is nearly done goes before a new speech recognition: first the framing of its clips, then an AI model on this computer. The amount of work stays the same, and the first clips are ready sooner. Without AI the framing follows within seconds, so the computer waits for it, at most 15 seconds. **Do this first** puts a waiting video before all others. What is running is not interrupted. The app remembers this order when it closes.
@@ -554,6 +555,78 @@ The default model is `small`. The app recommends a model based on the computer a
 ### 7.5 Progress and errors
 
 Steps: prepare, transcribe, highlights, captions, ready. The framing follows after that (5.6). Every step shows the progress. It shows a percentage, and about how long the step still takes once that can be estimated: after 20 seconds and 5% of the step, or after the first part for an AI `[inference]`. While an AI thinks, the app names the model, the computer, and the part of the video, and how long it has been busy. A video that waits says what it waits for, such as "Waiting for speech recognition". Several videos can be busy at once (5.6), and each has its own bar. Cancelling and resuming is always possible. Every error message says what went wrong and what the user can do.
+
+### 7.6 Footage from the user's own graphics card
+
+Asked for by the owner on 2 January 2027 (B9). This is the second tab of **Create**, next to the videos from a prompt (8.8). That one makes a finished video with a story and a voice, and this one makes loose footage of a few seconds. The two do not use each other yet: footage of this tab can be a source of pictures for 8.8 later. The user first chooses a style, then describes a video, and a model makes the footage. The model runs on a computer in the user's own network that has a suitable graphics card, and not on the computer with TrendKnip. That works like the connection with Ollama in 7.4, but with another program: **ComfyUI** [48]. The app only calls its HTTP API. ComfyUI is GPL-3.0, and none of its code is taken over or shipped.
+
+**Connection**
+
+- Off until the user fills in an address in the settings. Without `http://` the app adds it, and without a port it adds 8188, the default of ComfyUI.
+- Only addresses on this computer or in the user's own network. ComfyUI has no password `[inference]`, so the app refuses an address on the internet, also with `https`. No proxy, and no redirects.
+- **Test connection** asks for the version, the graphics card, and the model files, and names every file that is missing.
+- ComfyUI only accepts connections from its own computer until the user starts it with `--listen`. The manual explains that, and says to let only the computer with TrendKnip through the firewall.
+
+**First the style**
+
+The screen starts with the styles, each with three example pictures. Only after choosing one can the user describe the video. The app puts the text of the style before the description.
+
+| Fixed style | What the model is told `[inference]` |
+|---|---|
+| 2D animation | A drawn cartoon with clean outlines and flat, bright colours |
+| Block world | A game world of blocks, with square figures like plastic toys. Asked for as "Roblox style". The app does not use that name, because it is a trademark of somebody else |
+| 90s | Lifelike footage, as a fashion magazine of that time on analogue film: much grain, a romantic mood, soft golden light, and warm, faded colours |
+| Modern | Lifelike footage of today: sharp, with natural light and true colours |
+
+- The examples show the same kind of subjects in every style: a person, a street, and an animal. The 90s have a rose instead of the animal. Those of 2D animation and block world are drawn for TrendKnip. Those of 90s and modern are photos under CC0 without faces, from the WordPress Photo Directory [51]. Those of the 90s got the grain, glow, and colours of analogue film. They come with the app, so they are there before ComfyUI is connected. `scripts/style_pictures/` makes them again. The screen says that they are drawings and photos, and that the result of the model can differ.
+- **Own examples:** for every style the user can have the three pictures made by their own model. Those replace the ones of the app, and the user can go back.
+
+**A style made with AI**
+
+1. The user types an idea, such as "watercolour picture book". The AI that chooses highlights (7.4) turns it into a name and a description in English. It gets only the idea. The same consent as in 13.3 counts.
+2. ComfyUI makes the three example pictures with that description. That is the video model with a single frame, so no other model file is needed.
+3. The style stands next to the fixed ones. The user can change its name and description, have new pictures made, or delete it.
+
+Without an AI, or when it fails, the app uses the words of the user as they are, and says so. Ollama is asked to release its memory at once, because it can share the graphics card with ComfyUI.
+
+**Model and settings**
+
+- Wan 2.2 TI2V 5B, with the nodes and values of the template that ComfyUI itself supplies [49]: 20 steps, cfg 5, `uni_pc`, shift 8, 24 frames per second. What works there by hand then works from the app `[inference]`. One thing differs: the template tells the model to avoid "style", "artwork" and "painting". The app leaves those words out, because they work against a style `[inference]`. The licence is Apache 2.0 [49].
+- Three files: `wan2.2_ti2v_5B`, `umt5_xxl`, and `wan2.2_vae`. The app takes the names as ComfyUI lists them, so another precision or a subfolder is fine. The user downloads them in ComfyUI. TrendKnip downloads nothing.
+- The user chooses the shape (9:16, 16:9, 1:1), the length (2 to 5 seconds), and the quality:
+
+| Quality | 9:16 | 16:9 | 1:1 |
+|---|---|---|---|
+| Draft, to try out a text | 480 × 832 | 832 × 480 | 640 × 640 |
+| Full | 704 × 1280 | 1280 × 704 | 960 × 960 |
+
+**Sequence**
+
+1. The user chooses a style, types a description, and clicks **Create video**. Each video gets a new random start number, so the same text gives another video.
+2. The app makes one thing at a time, a video or the pictures of a style. Others wait in its own queue.
+3. The app shows what is happening and for how long. ComfyUI's API for jobs gives no percentage, so there is none.
+4. The app fetches the file, checks it with ffprobe, and adds a silent sound track, because the model makes no sound and the rest of the app expects one.
+5. The result is a project with one clip, which opens in the editor.
+
+**Nothing twice, nothing lost**
+
+- The app chooses the ID of the job itself and stores it before it sends the job. When the answer never came, it first asks ComfyUI whether it knows that ID.
+- Closing TrendKnip does not stop the other computer. At the next start the app goes on with the same job. So this does not hold up closing or an app update (5.5, chapter 11).
+- When the other computer stops answering, the app keeps trying for 10 minutes `[inference]`. After that the user can click **Try again**, and a video that was finished meanwhile is still fetched.
+- **Cancel** stops only the job of TrendKnip, and not other work in ComfyUI.
+- When nothing is waiting any more, the app asks ComfyUI to release the memory of the graphics card, so Ollama on the same card has room again. ComfyUI loads the model again for the next video.
+
+**In the editor**
+
+- There is no speech, so the transcript, the check of the first 3 seconds, pauses, and choosing a part are left out, and the clip always is the whole video. The user's own voice, text on screen, logo, framing, and export work as with every clip.
+- The clip has no score. Nobody compared it with others.
+- The file is not cleaned up after 14 days (7.2), because there is no original elsewhere.
+
+**Rights and honesty**
+
+- The basis of the project is "made with TrendKnip", as in 8.8. Whether somebody has copyright on a generated video differs per country and is not settled `[unverified]`.
+- YouTube wants the user to tell viewers about realistic content that is made with AI [50]. The publishing screen reminds the user of that.
+- The screen says not to show real, recognisable people without their consent.
 
 ---
 
@@ -1015,11 +1088,11 @@ A clip does not count for a trait that says nothing about it:
 | First start | Language, privacy and terms, YouTube key, your channel (own channel and what it is about), AI method, download model. Every step can be skipped, except the agreement. |
 | Discover | Feed, filters, managing topics, status of the synchronisation |
 | Video detail | Player, data, rights choice, source, "Find highlights" |
-| Create | Videos from a prompt: one field, how the app understood it, inspiration, and the videos while they are made. One video gets the screen to itself (8.8) |
+| Create | Videos from a prompt: one field, how the app understood it, inspiration, and the videos while they are made. One video gets the screen to itself (8.8). On a second tab, footage from the user's own graphics card: style, description, and the videos that are being made (7.6) |
 | Projects | All videos with progress and results |
 | Edit | Ranked list, player, transcript, style |
 | Publish | Clips, texts per channel, calendar |
-| Settings | App: appearance, storage, updates, about. Finding videos: trends, importing. Making clips: choosing highlights, transcription, clips, captions, logo, exporting. Publishing: Postiz. |
+| Settings | App: appearance, storage, updates, about. Finding videos: trends, importing. Making clips: choosing highlights, videos from a prompt, graphics card, transcription, clips, captions, logo, exporting. Publishing: Postiz. |
 
 ```
 Discover
@@ -1275,6 +1348,35 @@ ALTER TABLE clip_edits ADD COLUMN voice_json TEXT NOT NULL  -- {"parts": [{"reco
 
 A recording is a sound file with a JSON file of its words, in the folder `voice` of the analysis in the work folder.
 
+```sql
+CREATE TABLE video_styles (              -- styles of the user, see 7.6. The fixed ones are in the code
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  idea TEXT NOT NULL,                 -- what the user typed
+  look TEXT NOT NULL,                 -- what the model is told. Empty: the AI still has to answer
+  written_by TEXT NOT NULL CHECK (written_by IN ('ai','user','failed')),
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE generations (               -- what ComfyUI makes, see 7.6
+  id TEXT PRIMARY KEY,                -- also the id of the source that is made of it
+  kind TEXT NOT NULL CHECK (kind IN ('video','pictures')),  -- pictures: the examples of a style
+  style_id TEXT NOT NULL,             -- of a fixed style or one of the user
+  look TEXT NOT NULL,                 -- the text of the style when it was asked for
+  prompt TEXT NOT NULL,
+  ratio TEXT NOT NULL, seconds INTEGER NOT NULL, quality TEXT NOT NULL,
+  seed INTEGER NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('queued','running','done','failed','cancelled')),
+  server TEXT,                        -- where it was sent
+  remote_id TEXT,                     -- ID of the job in ComfyUI, stored before sending
+  error_code TEXT,
+  source_id TEXT REFERENCES sources(id) ON DELETE CASCADE,  -- filled in when it is done
+  created_at TEXT NOT NULL, started_at TEXT, finished_at TEXT
+);
+```
+
+The example pictures that ComfyUI made are in the folder `video_styles` of the data folder, without the texts that ComfyUI writes in its files.
+
 The user's themes and caption styles are JSON files in the data folder, so that they are easy to share.
 
 ```sql
@@ -1338,6 +1440,8 @@ All routes are under `/api` and require the session token.
 | `GET, PATCH /clips/{id}` | Read and edit a clip |
 | `POST /clips/{id}/export` | Export |
 | `GET /publish/channels`, `POST /publish`, `GET /publish/calendar` | Postiz, in full in [docs/API.md](docs/API.md) |
+| `GET, POST /generate`, `POST /generate/test` | Create a video from a text, and test the connection with ComfyUI |
+| `GET, POST /generate/styles`, `PATCH, DELETE /generate/styles/{id}` | Styles for a video |
 | `GET, PUT /settings`, `PUT, DELETE /settings/secrets/{name}` | Settings, keys are write-only |
 | `GET /updates`, `POST /updates/ytdlp` | Update yt-dlp. The shell updates the app itself |
 
@@ -1378,6 +1482,7 @@ A website in the user's browser can try to reach the local server. Therefore:
 ### 13.3 Privacy
 
 - No telemetry, also not from bundled libraries. ONNX Runtime reports its use to Microsoft unless `ORT_DISABLE_TELEMETRY` is set. The app sets it before every start. A test checks that transcribing and framing make no connection at all.
+- The description of a video to create goes to the ComfyUI server in the user's own network, and nowhere else. The screen names that server. ComfyUI keeps its own copy of the description and the video.
 - "Create error report" saves a file that the user can view and send themselves.
 - Before the first use of an AI on another computer the app states that transcript text goes there, and names the server. Consent counts for that server only: another address asks again, also in the user's own network. Only a server on the computer itself needs no notice. Above every button that starts an analysis it says which method is used, and whether text leaves the computer.
 - Pictures of an example (8.9) go to an AI on another computer only after a consent of their own, which names the server and says that pictures go there.
@@ -1451,6 +1556,7 @@ The working agreements for the session are in [CLAUDE.md](CLAUDE.md). A cloud se
 |---|---|---|---|
 | **B1** | A trending video gets into the app through import with yt-dlp, after a rights choice per video. Choosing your own file always remains possible. | 30 December 2026 | The easiest to use. Known and accepted: this conflicts with the terms from 3.1, also with Creative Commons, and can cost API access `[inference]`. Reconsider this before a public release. |
 | **B2** | The repo is public. Until then it was private. | 31 December 2026 | Building installers is free, and apps can fetch updates from the releases of this repo. It cannot really be undone: others may have a copy. |
+| **B9** | The app can create a video from a text, with ComfyUI on a computer in the user's own network. | 2 January 2027 | Free per video, and nothing goes to a service. Expected to be slow on the card of the owner, an AMD Radeon RX 6950 XT, and not measured yet. It fits B6: nothing has to be paid. |
 | **B8** | 48 natural voices that run on the computer, offered when the video is finished. All of them read the same story, and the app sets the one that fits. The app gets them by itself at the first start, without a question. | 1 January 2027 | The owner heard them, wants all of them, and wants them in the program by default. Cost: 990 MB of traffic and disk for every user, who can switch it off. |
 | **B7** | Google is out as well, for text and for voices. | 1 January 2027 | The owner does not like the voices. It also settles the question whether the terms of Google allow its free tier in an app for users in Europe, see `docs/DECISIONS.md`. Given up: an AI for who has no Ollama. YouTube's own free key for Discover is another service, and stays. |
 | **B6** | Only what is free. Services that cost money are not in the app, and no screen speaks of prices or plans. | 1 January 2027 | The owner wants to pay nothing. Given up: Claude, OpenAI, and services like it, voices of ElevenLabs, voices from a description, and pictures and video made by an AI. |
@@ -1481,6 +1587,8 @@ The working agreements for the session are in [CLAUDE.md](CLAUDE.md). A cloud se
 | Framing follows the wrong person | Medium | Unusable clip | Manual frame, fixed test set |
 | APIs of YouTube, Postiz or TikTok change | Medium | Part stops working | Separate modules, contract tests, updates |
 | WebView2 on Windows blocks requests to 127.0.0.1 [39] | Medium `[inference]` | App does not get past the start screen, also in installed copies, because WebView2 updates itself | Test with the check turned on (test plan, E3), follow the announcements, grant the permission in the shell once Tauri offers it by name |
+| The model does not run, or runs too slowly, on the user's graphics card | Medium | Creating a video does not work | First try it in ComfyUI itself, draft quality, a clear message when memory runs out |
+| ComfyUI changes its API or its nodes | Medium | Creating a video stops working | Separate module, test of the connection, the nodes of its own template |
 | Base code is no longer maintained | Medium | Maintaining it ourselves | Code is in our own repo, small enough |
 
 ---
@@ -1536,3 +1644,7 @@ Consulted on 30 December 2026, unless stated otherwise. A few pages came from an
 45. WebKit: [which pages count as secure](https://github.com/WebKit/WebKit/blob/main/Source/WebCore/page/SecurityOrigin.cpp), Tauri: [`on_permission_request`](https://docs.rs/tauri/2.13.1/tauri/webview/struct.WebviewWindowBuilder.html#method.on_permission_request), consulted on 31 December 2026
 46. YouTube Help: [disclosing altered or synthetic content](https://support.google.com/youtube/answer/14328491?hl=en), consulted on 31 December 2026
 47. YouTube Help: [channel monetization policies, inauthentic content](https://support.google.com/youtube/answer/1311392?hl=en), consulted on 31 December 2026
+48. [Comfy-Org/ComfyUI](https://github.com/Comfy-Org/ComfyUI), commit `756a14f` (version 0.50.0): `server.py`, `LICENSE`, and `docs/installation.md`, consulted and run on 2 January 2027
+49. ComfyUI: [Wan 2.2](https://docs.comfy.org/tutorials/video/wan/wan2_2), and the template `video_wan2_2_5B_ti2v` in the package `comfyui-workflow-templates` 0.11.145, consulted on 2 January 2027
+50. YouTube Help: [disclosing use of GenAI content](https://support.google.com/youtube/answer/14328491), consulted on 2 January 2027
+51. [WordPress Photo Directory](https://wordpress.org/photos/): [licence](https://wordpress.org/photos/license/) and [guidelines](https://wordpress.org/photos/guidelines/), consulted on 2 January 2027. The photos used are in `scripts/style_pictures/photos.json`

@@ -124,6 +124,7 @@ export function ClipList({
         {clips.map((clip) => {
           const selected = clip.id === selectedId
           const rating = ratingOf(clip)
+          const scored = !['own', 'made', 'generated'].includes(rating)
           const reason = reasonText(clip.reason, t)
           return (
             <li key={clip.id} className="relative">
@@ -159,10 +160,10 @@ export function ClipList({
                 <span
                   className="font-display text-base leading-5 font-bold tabular-nums"
                   aria-label={
-                    rating === 'own' || rating === 'made' ? undefined : t('editor.score', { score: clip.score })
+                    scored ? t('editor.score', { score: clip.score }) : undefined
                   }
                 >
-                  {rating === 'own' || rating === 'made' ? '' : clip.score}
+                  {scored ? clip.score : ''}
                 </span>
                 <span className="min-w-0">
                   <span className={`font-medium ${selected ? '' : 'line-clamp-2'}`}>

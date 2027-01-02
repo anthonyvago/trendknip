@@ -14,6 +14,7 @@ from . import (
     discover,
     exports,
     footage,
+    generate,
     jobs,
     links,
     look,
@@ -58,3 +59,4 @@ api_router.include_router(footage.router)
 api_router.include_router(create_voices.router)
 api_router.include_router(create_voices.media)
 api_router.include_router(create.router)
+api_router.include_router(generate.router)

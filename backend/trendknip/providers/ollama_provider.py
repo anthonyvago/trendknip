@@ -102,7 +102,7 @@ class OllamaProvider(LLMProvider):
         images: Sequence[bytes] = (),
     ) -> str:
         pictures = {"images": [base64.b64encode(i).decode() for i in images]} if images else {}
-        payload = {
+        payload: dict[str, Any] = {
             "model": self.model,
             "messages": [
                 {"role": "system", "content": system},
@@ -117,6 +117,9 @@ class OllamaProvider(LLMProvider):
                 "num_predict": _ANSWER_TOKENS,
             },
         }
+        if self.unload_after:
+            # Another program may want the graphics card next, such as ComfyUI.
+            payload["keep_alive"] = 0
         written: list[str] = []
         try:
             async with self._client(_REQUEST_TIMEOUT) as client:

@@ -13,6 +13,7 @@ from .. import config
 from ..addresses import AddressError, check, origin, with_scheme
 from ..discover import planning
 from ..discover.service import feed_service
+from ..generate import address as comfyui_address
 from ..providers import needs_notice
 from ..providers.base import is_possible_key
 from .errors import api_error, too_many_topics
@@ -109,6 +110,10 @@ def _changed(current: config.Settings, payload: dict[str, Any]) -> config.Settin
     # Only a new file changes the logo, see trendknip/logo.py.
     settings.branding.logo = current.branding.logo
     _check_addresses(current, settings)
+    try:
+        settings.generate.comfyui_url = comfyui_address.normalise(settings.generate.comfyui_url)
+    except AddressError as exc:
+        raise api_error(422, exc.code, str(exc), fields=["generate.comfyui_url"]) from exc
     if settings.clips.min_duration_s >= settings.clips.max_duration_s:
         raise api_error(
             422,

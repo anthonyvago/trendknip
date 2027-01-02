@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 
+import { GENERATED } from '../../api/generate'
 import { isActive, useCancelJob, usePutFirst, useRetryJob, type Job, type Source } from '../../api/projects'
 import { formatDateTime, formatDuration } from '../../app/format'
 import { useFocusAfterChange } from '../../app/useFocusAfterChange'
@@ -162,6 +163,9 @@ function JobStatus({ job, problem }: { job: Job; problem: unknown }) {
           {job.approved_count > 0 &&
             ` · ${t('projects.approved', { count: job.approved_count })}`}
         </span>
+        {job.provider === GENERATED && (
+          <span className="text-muted">{t('generate.made')}</span>
+        )}
         {job.framing && (
           <span className="text-muted">
             {t('projects.framing', { count: job.framing.total - job.framing.done })}

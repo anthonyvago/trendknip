@@ -4,6 +4,7 @@ import { useSettings } from '../api/settings'
 import { isVideoWanted } from '../features/projects/useAddVideos'
 import { Create } from '../pages/Create'
 import { Discover } from '../pages/Discover'
+import { Generate } from '../pages/Generate'
 import { Onboarding } from '../pages/Onboarding'
 import { Project } from '../pages/Project'
 import { Projects } from '../pages/Projects'
@@ -36,6 +37,7 @@ export function AppRoutes() {
         <Route path="/discover" element={<Discover />} />
         <Route path="/discover/:videoId" element={<VideoDetail />} />
         <Route path="/create" element={<Create />} />
+        <Route path="/create/card" element={<Generate />} />
         <Route path="/projects" element={<Projects />} />
         <Route path="/projects/:jobId" element={<Project />} />
         <Route path="/publish" element={<Publish />} />

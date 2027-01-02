@@ -52,7 +52,7 @@ export function repeatsCaptions(text: string, words: readonly TimedWord[]): bool
   return shown.length > 0 && shown.filter((word) => heard.has(word)).length > shown.length / 2
 }
 
-export type Rating = 'strong' | 'good' | 'fair' | 'weak_start' | 'own' | 'made'
+export type Rating = 'strong' | 'good' | 'fair' | 'weak_start' | 'own' | 'made' | 'generated'
 
 const STRONG = 75
 const GOOD = 65
@@ -64,7 +64,7 @@ const GOOD = 65
 export function ratingOf(clip: Clip): Rating {
   const { score, provider, opening } = clip
   // Nobody judged a moment that the user chose, or a video that the app made.
-  if (provider === 'own' || provider === 'made') return provider
+  if (provider === 'own' || provider === 'made' || provider === 'generated') return provider
   if (opening.warnings.length && !introOf(clip)) return 'weak_start'
   return score >= STRONG ? 'strong' : score >= GOOD ? 'good' : 'fair'
 }

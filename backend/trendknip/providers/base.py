@@ -214,6 +214,8 @@ class LLMProvider(ABC):
     prompt_version: str = PROMPT_VERSION
     old_prompt_versions: tuple[str, ...] = OLD_PROMPT_VERSIONS
     max_clips_per_window: int = MAX_CLIPS_PER_WINDOW
+    #: Let go of the memory right after the answer, where the provider can.
+    unload_after: bool = False
 
     def __init__(self, model: str, *, base_url: str | None = None):
         """``base_url`` is None for the usual address of the provider."""

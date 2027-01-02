@@ -12,6 +12,7 @@ import { Clips } from '../features/settings/sections/Clips'
 import { Create } from '../features/settings/sections/Create'
 import { Discover } from '../features/settings/sections/Discover'
 import { Export } from '../features/settings/sections/Export'
+import { Generate } from '../features/settings/sections/Generate'
 import { Imports } from '../features/settings/sections/Imports'
 import { Logo } from '../features/settings/sections/Logo'
 import { Postiz } from '../features/settings/sections/Postiz'
@@ -29,6 +30,7 @@ const SECTIONS = {
   imports: Imports,
   ai: AiMethod,
   create: Create,
+  generate: Generate,
   transcription: Transcription,
   clips: Clips,
   captions: StyleSettings,
@@ -41,7 +43,7 @@ type SectionId = keyof typeof SECTIONS
 const GROUPS = [
   { id: 'app', sections: ['appearance', 'storage', 'updates', 'about'] },
   { id: 'videos', sections: ['discover', 'imports'] },
-  { id: 'making', sections: ['ai', 'create', 'transcription', 'clips', 'captions', 'logo', 'export'] },
+  { id: 'making', sections: ['ai', 'create', 'generate', 'transcription', 'clips', 'captions', 'logo', 'export'] },
   { id: 'publishing', sections: ['postiz'] },
 ] as const satisfies { id: string; sections: SectionId[] }[]
 

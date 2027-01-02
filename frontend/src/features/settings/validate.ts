@@ -78,6 +78,15 @@ export function checkAddress(text: string): Problem {
   return null
 }
 
+/** The server of ComfyUI, like generate/address.py. Without `http://` is fine, and empty is off. */
+export function checkOwnServer(text: string): Problem {
+  if (!text) return null
+  const address = text.includes('://') ? text : `http://${text}`
+  const problem = checkAddress(address)
+  if (problem?.key === 'settings.problem.address') return problem
+  return isOwnNetwork(address) ? null : { key: 'settings.problem.own_network' }
+}
+
 export const PLACEHOLDERS = ['title', 'rank', 'ratio', 'date', 'project'] as const
 export type Placeholder = (typeof PLACEHOLDERS)[number]
 

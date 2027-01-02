@@ -5,6 +5,7 @@ import {
   checkFilenamePattern,
   checkNumber,
   completeOllamaAddress,
+  checkOwnServer,
   exampleFilename,
   withoutHttps,
 } from './validate'
@@ -20,6 +21,20 @@ describe('checkNumber', () => {
       params: { min: 5, max: 10 },
     })
   })
+})
+
+describe('checkOwnServer', () => {
+  it.each(['', '192.168.1.20', 'gaming-pc:8188', 'http://10.0.0.5:8188', 'https://pc.lan'])(
+    'accepts "%s"',
+    (text) => expect(checkOwnServer(text)).toBeNull(),
+  )
+  it.each(['https://comfy.example.com', '8.8.8.8', 'comfy.example.com:8188'])(
+    'refuses %s, which is not in the own network',
+    (text) => expect(checkOwnServer(text)?.key).toBe('settings.problem.own_network'),
+  )
+  it.each(['http://', 'http://me:key@192.168.1.20', 'a b'])('does not understand %s', (text) =>
+    expect(checkOwnServer(text)?.key).toBe('settings.problem.address'),
+  )
 })
 
 describe('checkAddress', () => {

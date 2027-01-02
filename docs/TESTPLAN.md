@@ -128,6 +128,20 @@ Do 1.13 and 1.14 last.
 | 4.8 | Cancel a running download. | The download stops. No half file or process stays behind. | `test_youtube_import.py` | | |
 | 4.9 | Choose **I have permission** and answer **What do you add yourself?** | The answer shows above the editor, and next to the same question when you post. | `own-content.spec.ts`, `publish.spec.ts` | | |
 
+### Footage from your graphics card
+
+You need a computer in your own network with ComfyUI, set up as in the [manual](MANUAL.md#connecting-your-graphics-card-once).
+
+| No. | Steps | Expected | Automatic | Mac | Win |
+|---|---|---|---|---|---|
+| 4.10 | Under **Settings** → **Graphics card**, fill in the address and click **Test the connection**. | The app names your graphics card, or the files that are missing. | `generate.spec.ts`, `test_generate.py`, and by hand with a real ComfyUI without a graphics card | | |
+| 4.11 | Under **Create** → **With your graphics card**, choose each fixed style in turn and create a **Draft** of 2 seconds with the same description. | You get four videos that differ in style as the examples suggest. **90s** and **Modern** look like real footage. Write down how long each takes, and the type of graphics card. | Not with a real model | | |
+| 4.12 | Create a video of 5 seconds in **Full** quality. | It works, or the app says that the graphics card has too little memory. | Not with a real model | | |
+| 4.13 | Create your own style with an AI, and then a video with it. | You get a name, a description, and three examples that fit your idea. | `generate.spec.ts`, with imitated answers | | |
+| 4.14 | Close TrendKnip while the graphics card is working, and open it again after a few minutes. | The same video goes on or is ready. It was not made twice. | `test_generate.py` | | |
+| 4.15 | Cancel a video while the graphics card is working. | ComfyUI stops too, within a few seconds. | `test_generate.py`, and by hand with a real ComfyUI | | |
+| 4.16 | Click **Edit**, record an introduction, and export the clip. | Picture and voice are right. | `generate.spec.ts`, without the voice | | |
+
 Only do 4.6 if you accept the risk of decision B1 in [DECISIONS.md](DECISIONS.md). The module conflicts with the terms of YouTube, also for your own videos.
 
 ## Phase 5: publish

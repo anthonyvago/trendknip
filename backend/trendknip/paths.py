@@ -10,6 +10,7 @@ Layout::
     <root>/
       media/<source_id>/   source videos
       work/<job_id>/       stage intermediates (audio, transcript, crop paths)
+      video_styles/<id>/   example pictures of a style, made by the user's own model
       exports/             finished clips, if there is no folder for videos to put them in
       models/              speech and face models, downloaded on demand
       backups/             database copies made before a migration

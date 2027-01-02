@@ -1,0 +1,8 @@
+{
+  "nineties-figure": {"page": "https://wordpress.org/photos/photo/3076a19824/", "file": "https://pd.w.org/2026/05/3076a1982433f65c5.66633829.jpg", "crop": "2250:2250:620:774", "film": true},
+  "nineties-street": {"page": "https://wordpress.org/photos/photo/90164ee470/", "file": "https://pd.w.org/2023/08/90164ee47016be8c2.74053080.jpeg", "crop": "2700:2700:200:0", "film": true},
+  "nineties-rose": {"page": "https://wordpress.org/photos/photo/5486afdbe1/", "file": "https://pd.w.org/2026/11/5486afdbe1f4d4ae4.50804528.jpeg", "crop": "2500:2500:320:250", "film": true},
+  "modern-figure": {"page": "https://wordpress.org/photos/photo/706a2994fe/", "file": "https://pd.w.org/2026/06/706a2994feb1e4c1.79471217.jpg", "crop": "2600:2600:480:1560"},
+  "modern-street": {"page": "https://wordpress.org/photos/photo/73069d766e/", "file": "https://pd.w.org/2026/04/73069d766eba5e771.32413621.jpeg", "crop": "3024:3024:0:900"},
+  "modern-animal": {"page": "https://wordpress.org/photos/photo/543630f779/", "file": "https://pd.w.org/2022/08/543630f77912b0ab9.15072073.jpg", "crop": "3240:3240:1080:0"}
+}

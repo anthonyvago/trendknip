@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useCreations, type Creation } from '../api/create'
 import { formatDateTime } from '../app/format'
 import { Button, ErrorNote, PageHeader } from '../components/ui'
+import { CreateTabs } from '../features/create/CreateTabs'
 import { CreationView } from '../features/create/CreationView'
 import { PromptForm } from '../features/create/PromptForm'
 import { useI18n } from '../i18n'
@@ -22,6 +23,7 @@ export function Create() {
 
   return (
     <div className="mx-auto grid max-w-6xl grid-cols-1 gap-8 p-8">
+      <CreateTabs />
       <div className="grid max-w-3xl grid-cols-1 gap-5">
         <PageHeader title={t('nav.create')} intro={t('create.intro')} />
         <PromptForm creations={all} onStarted={({ id }) => setStarted(id)} />

@@ -127,7 +127,8 @@ def has_clips(source_id: str) -> bool:
 def list_unused_since(moment: str) -> list[Source]:
     """Exported sources whose file nobody needed since ``moment``.
 
-    Choosing or downloading the file, an analysis, and an export all count as use.
+    Choosing or downloading the file, an analysis, and an export all count as use. Not videos
+    that were made from a text: for those there is no original elsewhere.
     """
     with connection() as conn:
         rows = conn.execute(
@@ -138,6 +139,7 @@ def list_unused_since(moment: str) -> list[Source]:
             LEFT JOIN exports ON exports.clip_id = clips.id
             WHERE file_state = 'present'
                 AND file_changed_at < :moment
+                AND sources.id NOT IN (SELECT source_id FROM generations WHERE source_id NOTNULL)
             GROUP BY sources.id
             HAVING MAX(exports.created_at) < :moment
                 AND MAX(COALESCE(jobs.finished_at, jobs.created_at)) < :moment

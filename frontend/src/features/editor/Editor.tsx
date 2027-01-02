@@ -14,6 +14,7 @@ import {
   type ClipEdits,
 } from '../../api/clips'
 import { mediaUrl } from '../../api/client'
+import { GENERATED } from '../../api/generate'
 import { useRecordings, type Recording, type VoicePart } from '../../api/voice'
 import type { Job } from '../../api/projects'
 import { Loading } from '../../components/Loading'
@@ -193,6 +194,8 @@ function ClipEditor({
   const transcript = useClipWords(saved)
   const words = transcript.data ?? NO_WORDS
   const hasVideo = job.source?.has_video ?? true
+  // Nothing is said in a video that the graphics card made from a text.
+  const hasSpeech = job.provider !== GENERATED
   const automatic = hasVideo && clip.framing.mode === 'auto'
   const hasFile = job.source?.file_state === 'present'
   const cropPath = useCropPath(
@@ -401,12 +404,14 @@ function ClipEditor({
           selection={selection}
           onDecide={decide}
         />
-        <div className="shrink-0 border-t border-line px-4 py-3">
-          <Button className="btn-small" onClick={() => setOwn(true)}>
-            {t('editor.own')}
-          </Button>
-          {own && <OwnClip job={job} onClose={() => setOwn(false)} />}
-        </div>
+        {hasSpeech && (
+          <div className="shrink-0 border-t border-line px-4 py-3">
+            <Button className="btn-small" onClick={() => setOwn(true)}>
+              {t('editor.own')}
+            </Button>
+            {own && <OwnClip job={job} onClose={() => setOwn(false)} />}
+          </div>
+        )}
         <BatchExport
           jobId={job.id}
           clips={clips}
@@ -510,32 +515,36 @@ function ClipEditor({
 
       <div className="flex min-h-0 flex-col border-l border-line max-[44rem]:border-t max-[44rem]:border-l-0">
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-          <Transcript
-            key={clip.id}
-            playback={playback}
-            words={words}
-            range={range}
-            edits={clip.word_edits}
-            onEdits={setWordEdits}
-            onEdge={moveTo}
-            note={
-              everywhere && (
-                <EverywhereNote found={everywhere} onAccept={() => store.editAll(everywhere.changes)} />
-              )
-            }
-          />
-          <OpeningCheck
-            clip={clip}
-            isSaved={clip.start_word === saved.start_word}
-            words={words}
-            spoken={spoken}
-            timeline={timeline}
-            placed={placed}
-            playback={playback}
-            onStart={(word) => moveTo('start', word)}
-            onEnd={(word) => moveTo('end', word)}
-            onTitleCard={(title_card) => edit({ title_card })}
-          />
+          {hasSpeech && (
+            <>
+              <Transcript
+                key={clip.id}
+                playback={playback}
+                words={words}
+                range={range}
+                edits={clip.word_edits}
+                onEdits={setWordEdits}
+                onEdge={moveTo}
+                note={
+                  everywhere && (
+                    <EverywhereNote found={everywhere} onAccept={() => store.editAll(everywhere.changes)} />
+                  )
+                }
+              />
+              <OpeningCheck
+                clip={clip}
+                isSaved={clip.start_word === saved.start_word}
+                words={words}
+                spoken={spoken}
+                timeline={timeline}
+                placed={placed}
+                playback={playback}
+                onStart={(word) => moveTo('start', word)}
+                onEnd={(word) => moveTo('end', word)}
+                onTitleCard={(title_card) => edit({ title_card })}
+              />
+            </>
+          )}
           {job.provider === 'made' && <MadeVoiceSection jobId={job.id} clip={clip} />}
           <VoiceSettings
             key={`voice-${clip.id}`}
@@ -548,16 +557,18 @@ function ClipEditor({
             onChange={(voice, continuous) => edit({ voice }, continuous)}
             onAdd={addVoice}
           />
-          <PauseSettings
-            clip={clip}
-            range={range}
-            pauses={pauses.data ?? NO_PAUSES}
-            fillers={fillers.data ?? NO_FILLERS}
-            words={words}
-            playback={playback}
-            onChange={edit}
-            onNoteClosed={hint === 'pauses' ? pauseNote.close : undefined}
-          />
+          {hasSpeech && (
+            <PauseSettings
+              clip={clip}
+              range={range}
+              pauses={pauses.data ?? NO_PAUSES}
+              fillers={fillers.data ?? NO_FILLERS}
+              words={words}
+              playback={playback}
+              onChange={edit}
+              onNoteClosed={hint === 'pauses' ? pauseNote.close : undefined}
+            />
+          )}
           <CaptionSettings
             styles={styles.data ?? []}
             styleId={clip.caption_style}
@@ -597,7 +608,9 @@ function ClipEditor({
               onRatio={(ratio) => edit({ ratio })}
             />
           )}
-          <TitleChoice clip={clip} words={words} onTitle={(title) => edit({ title })} />
+          {hasSpeech && (
+            <TitleChoice clip={clip} words={words} onTitle={(title) => edit({ title })} />
+          )}
         </div>
         <div ref={actions} className="border-t border-line p-4">
           <DecisionNote

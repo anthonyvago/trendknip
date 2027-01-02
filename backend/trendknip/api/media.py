@@ -18,6 +18,7 @@ from ..config import export_folder, videos_export_folder
 from ..config import load as load_settings
 from ..db import store
 from ..db.models import Source
+from ..generate import styles
 from ..jobs.previews import make_thumbnail, previews
 from ..security import SIGNATURE_BLOCK_S, Security
 from .errors import api_error
@@ -79,6 +80,24 @@ async def thumbnail(item_id: str) -> FileResponse:
     if file is None:
         raise api_error(404, "media_missing", "This source has no picture.")
     return FileResponse(file, media_type="image/jpeg", headers={"Cache-Control": THUMBNAIL_CACHE})
+
+
+@router.get("/media/style/{style_id}/{name}")
+async def style_picture(style_id: str, name: str) -> FileResponse:
+    """An example of a style, made by the user's own model."""
+    found = await asyncio.to_thread(
+        lambda: next(
+            (
+                file
+                for file in (styles.pictures(style_id) if styles.find(style_id) else ())
+                if file.stem == name
+            ),
+            None,
+        )
+    )
+    if found is None:
+        raise api_error(404, "media_missing", "There is no such picture.")
+    return FileResponse(found, media_type="image/jpeg")
 
 
 def _exported_file(export_id: str) -> Path:

@@ -21,6 +21,8 @@ const settings = {
   "settings.section.imports": "Importeren",
   "settings.section.imports.intro":
     "Bepaal hoe video’s in de app komen en hoelang ze blijven staan.",
+  "settings.section.generate": "Grafische kaart",
+  "settings.section.generate.intro": "Laat je eigen grafische kaart video’s maken van een tekst.",
   "settings.section.ai": "Highlights kiezen",
   "settings.section.ai.intro":
     "Kies wie de beste momenten uit een video haalt. Je kunt dit altijd wijzigen.",
@@ -56,6 +58,7 @@ const settings = {
   "settings.problem.too_long": "Gebruik niet meer dan {max} tekens.",
   "settings.problem.address":
     "Dit is geen geldig adres. Een adres begint met https://.",
+  "settings.problem.own_network": "Vul een adres in je eigen netwerk in, zoals 192.168.1.20.",
   "settings.problem.https":
     "Gebruik een adres dat begint met https://. Anders is je sleutel onderweg leesbaar voor anderen.",
 

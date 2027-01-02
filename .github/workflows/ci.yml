@@ -80,8 +80,9 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - name: Install FFmpeg
-        run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
+      # The app draws figures with Skia, which needs libEGL.
+      - name: Install FFmpeg and what drawing needs
+        run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg libegl1 libgl1
       - run: uv sync --project ../backend --frozen
       - run: npm ci --no-fund
       - run: npx playwright install --with-deps chromium
@@ -114,7 +115,7 @@ jobs:
         run: >
           sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends
           libwebkit2gtk-4.1-dev libxdo-dev libayatana-appindicator3-dev librsvg2-dev
-          gcc-mingw-w64-x86-64 xvfb openbox wmctrl dbus ffmpeg
+          gcc-mingw-w64-x86-64 xvfb openbox wmctrl dbus ffmpeg libegl1 libgl1
       - name: Install Rust
         run: |
           source ../scripts/pins.env

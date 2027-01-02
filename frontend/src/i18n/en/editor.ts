@@ -199,6 +199,7 @@ const editor: Record<keyof typeof nl, string> = {
   'editor.rating.weak_start': 'Weak start',
   'editor.rating.own': 'Your own choice',
   'editor.rating.made': 'From your prompt',
+  'editor.rating.generated': 'Made with AI',
   'editor.opening': 'The first 3 seconds',
   'editor.opening.weak': 'Weak',
   'editor.opening.fine': 'Fine',

@@ -25,6 +25,8 @@ const settings: Record<keyof typeof nl, string> = {
   "settings.section.imports": "Importing",
   "settings.section.imports.intro":
     "Decide how videos get into the app and how long they stay.",
+  "settings.section.generate": "Graphics card",
+  "settings.section.generate.intro": "Let your own graphics card make videos from a text.",
   "settings.section.ai": "Choosing highlights",
   "settings.section.ai.intro":
     "Choose who picks the best moments from a video. You can always change this.",
@@ -58,6 +60,7 @@ const settings: Record<keyof typeof nl, string> = {
   "settings.problem.too_long": "Use no more than {max} characters.",
   "settings.problem.address":
     "This is not a valid address. An address starts with https://.",
+  "settings.problem.own_network": "Fill in an address in your own network, such as 192.168.1.20.",
   "settings.problem.https":
     "Use an address that starts with https://. Otherwise others can read your key along the way.",
 

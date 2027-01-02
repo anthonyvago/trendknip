@@ -54,4 +54,5 @@ it('puts a weak start above the number', () => {
   expect(ratingOf(makeClip('a', { score: 90, opening, voice }))).toBe('strong')
   expect(ratingOf(makeClip('a', { score: 0, provider: 'own', opening }))).toBe('own')
   expect(ratingOf(makeClip('a', { score: 0, provider: 'made' }))).toBe('made')
+  expect(ratingOf(makeClip('a', { score: 0, provider: 'generated' }))).toBe('generated')
 })

@@ -1,6 +1,6 @@
 # TrendKnip privacy policy
 
-Version of 31 December 2026. [Nederlandse versie](PRIVACY.nl.md)
+Version of 2 January 2027. [Nederlandse versie](PRIVACY.nl.md)
 
 > This is not legal advice. No lawyer has checked this text.
 
@@ -13,6 +13,7 @@ Version of 31 December 2026. [Nederlandse versie](PRIVACY.nl.md)
 - No AI company gets anything of you. If you choose Ollama on another computer, the text of what is said goes to that computer, together with what you filled in about your channel and your wishes. Sound does not, and pictures only of the examples you give under Inspiration, after you agreed to that separately.
 - For a video from a prompt, your prompt, your wishes, the names of your characters, and the stories of the other videos of that prompt go to the AI that you chose. The voice that reads the story runs on your own computer, so the text stays there.
 - From the first start on the app gets the voices for videos from Hugging Face, without a question. You can switch that off. Hugging Face then sees your IP address, and nothing of your videos or texts.
+- If you have a video made from a text, your description goes to the ComfyUI program that you set up in your own network.
 - The app looks for faces to keep people in the frame. It does not recognise who someone is.
 
 ## TrendKnip uses YouTube
@@ -27,6 +28,7 @@ The app does not ask for access to your Google or YouTube account. It only uses 
 |---|---|---|
 | Copies of your videos | To make clips | Until you delete the project. Once you have exported a clip, the app deletes the copy earlier: when you have not used the video for 14 days. Choosing or fetching the video, an analysis, and an export all count as use. You can change this under **Settings**, **Importing**. |
 | Transcript, clips, titles, and positions of the frame | To edit | Until you delete the project |
+| Descriptions of videos you have made, and your own styles with their examples | To make them, and to use them again | Until you delete the project or the style. Both are removed from the backups too. |
 | Exported clips | For you | Until you delete them yourself |
 | Prompts, stories, voices, and pictures of videos from a prompt | Making the video and changing it later | Until you delete the prompt. The project with the clips stays |
 | Recordings of your own voice, and the text of what you say | To put them in a clip, with captions | Until you delete the project. A recording that no clip uses goes at the next start of the app, once it is a day old. |
@@ -72,6 +74,7 @@ Every service the app connects to sees your IP address. The table shows what els
 | [**Pexels**](https://www.pexels.com/privacy-policy/) and [**Pixabay**](https://pixabay.com/service/privacy/) | Only with a key of that website, and when you allow it as a source of pictures for a video from a prompt | Your key, at most five words about each picture, and which video the app fetches. Not the story, your prompt, or your own footage. |
 | **Ollama**, a program on your own computer or on another one of yours | If you choose it. The text is only sent once you have started an analysis, or a video from a prompt. Is Ollama on another computer, then the app first says so and names that server. It also asks Ollama for the list of models. | The text of the transcript, what your channel is about, your own wishes, and the clip length and number of clips you want, or your prompt. No sound or video title. For an example under Inspiration: one small picture with at most four moments of it, and to another computer only after you agreed to that. People in it can be recognisable. Ollama also offers [cloud models](https://docs.ollama.com/faq). TrendKnip does not use those. |
 | **The website of a link under Inspiration** | When you add the link. Not for YouTube: of a YouTube link the app only opens the player | The address. The app fetches the page and the picture that the page offers for previews, without cookies or a login |
+| **ComfyUI** | Only if you enter its address. When you test the connection, and when you have a video or the examples of a style made | The description of the video and of the style. The app only accepts an address on your own computer or in your own network. ComfyUI keeps a copy of the description and the video in its own folder. TrendKnip does not delete those. |
 | [**Hugging Face**](https://huggingface.co/privacy) | From the first start on, without a question: the app gets the voices for videos from there. You can switch that off under **Settings**, **Videos from a prompt**. Also when you download a speech model, or when one is still missing during an analysis | Your IP address and which files you get. The files can come from `huggingface.co` and its servers for large files (`*.hf.co`). Never your text |
 | **Google storage** (`storage.googleapis.com`) | When the app downloads the model that finds faces | Which file you download |
 | [**PyPI**](https://policies.python.org/pypi.org/Privacy-Notice/) | Only if fetching with yt-dlp is on: when checking for and installing a new yt-dlp, automatically at most once a day. You can turn the automatic check off. | Which version the app requests |
@@ -115,6 +118,8 @@ Whether these laws apply to your video depends on your situation. Ask a lawyer w
 | A project | **Projects**, **Delete**. This deletes the copy of the video, the transcript, the clips, the figures you filled in, recordings of your voice, and your choice of rights, also from the backups. Exported clips and posts for Postiz stay. |
 | Data from YouTube | **Settings**, **Trends**, **Delete all YouTube data**. This deletes the list, saved and hidden videos, followed and hidden channels, and the channel name in your projects, also from the backups. Your topics, key, and projects stay, with the title, link, and credit. Nothing changes on YouTube itself. |
 | A key | **Settings**, at the service, **Remove**. Then revoke it at the service as well. For YouTube you do that in [Google Cloud](https://console.cloud.google.com/apis/credentials). |
+| A video you had made | **Projects**, **Delete**. This deletes the description too. If making it failed: **Create**, **With your graphics card**, **Remove**. Delete the copy of ComfyUI in its own folder `output`. |
+| A style of your own | **Create**, **With your graphics card**, at the style, **Delete** |
 | A speech model | **Settings**, **Transcription**, **Delete** |
 | A post for Postiz | **Publish**, at the post, **Delete** |
 | Log files | They are in the folder `logs` within the TrendKnip folder. Quit the app before you delete them. |

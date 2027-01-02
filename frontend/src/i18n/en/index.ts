@@ -14,6 +14,7 @@ import voice from './voice'
 import create from './create'
 import pictures from './pictures'
 import voices from './voices'
+import generate from './generate'
 import errors from './errors'
 
 const en = {
@@ -32,6 +33,7 @@ const en = {
   ...create,
   ...pictures,
   ...voices,
+  ...generate,
   ...errors,
 }
 

@@ -1,6 +1,6 @@
 # Decisions
 
-Updated on 31 December 2026. The background is in [SPECIFICATION.md, chapter 15](../SPECIFICATION.md#15-decisions).
+Updated on 2 January 2027. The background is in [SPECIFICATION.md, chapter 15](../SPECIFICATION.md#15-decisions).
 
 For your own use you can go on with these decisions. **Before a public release you first have to settle the [open points](#to-settle-before-a-public-release).**
 
@@ -15,6 +15,7 @@ For your own use you can go on with these decisions. **Before a public release y
 | **B5** | The name is TrendKnip. | 30 December 2026 | Owner | A search for the name found no GitHub repositories. Domains and trademarks have not been checked. |
 | **B6** | Only what is free. Nothing in the app can lead to a bill, and no screen speaks of prices or plans. | 1 January 2027 | Owner | "I am going to pay 0 dollars." Out went: Anthropic and OpenAI, voices of ElevenLabs, voices from a description, and pictures and video made by an AI. |
 | **B8** | 48 natural voices on the computer itself, all offered when the video is finished, with the same story. The app gets them by itself at its first start. See [the voice](#the-voice-for-videos-from-a-prompt). | 1 January 2027 | Owner | "can we just add all voices", after listening to them, "a story doesnt need to be regenerated", and "set the voices by default in the program". |
+| **B9** | The app can create a video from a text, with ComfyUI on a computer in the user's own network. First the user chooses one of four fixed styles, or makes one with AI. | 2 January 2027 | Owner | Free per video, and nothing goes to a service. How fast and how good it is on the card of the owner (AMD Radeon RX 6950 XT) has not been measured yet. |
 | **B7** | Google is out as well, for text and for voices. AI is now Ollama or nothing. | 1 January 2027 | Owner | The owner does not like the voices. It also settles an open point: see [why Google is out](#why-google-is-out). |
 
 **B3 is still open in chapter 15.2 of the specification.** It follows its advice, and the owner can still change it. Signing costs money, so it does not fit B6 as it is now.
@@ -27,6 +28,8 @@ For your own use you can go on with these decisions. **Before a public release y
 | The code is under the MIT licence | 30 December 2026 | This was the proposal in the README. The code taken from others is MIT too. |
 | Figures from YouTube Studio are typed in by hand | 31 December 2026 | The useful percentages need a login with Google, and the rules of YouTube forbid new figures made from API data. See [chapter 9.7](../SPECIFICATION.md#97-learning-from-results). |
 | A look is not made from a YouTube video of somebody else | 31 December 2026 | See [below](#examples-from-youtube). |
+| The style with blocks is called "Block world" and not "Roblox" | 2 January 2027 | The owner asked for a Roblox style. Roblox is a trademark of another company `[unverified]`, so the app describes the look without the name. |
+| The examples of 2D animation and block world are drawings made with code. Those of 90s and modern are photos from the WordPress Photo Directory | 2 January 2027 | The owner wants lifelike pictures for these two, and for the 90s a romantic fashion look with much grain instead of a home video. The photos are CC0 and show no faces, and nothing had to be paid. |
 
 ### Examples from YouTube
 

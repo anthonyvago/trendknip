@@ -1,7 +1,9 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 
 import { batchesOf, isRendering, useExportTasks, type ExportTask } from '../../api/clips'
+import { isMaking, useGenerations, type Generation } from '../../api/generate'
 import { isActive, useJobs, type Job } from '../../api/projects'
 import { useI18n, type MessageKey } from '../../i18n'
 
@@ -48,6 +50,14 @@ const ofBatch = (batch: BatchItem): Finished => ({
   to: `/projects/${batch.projectId}`,
 })
 
+const ofGeneration = (video: Generation): Finished => ({
+  id: video.id,
+  text: video.status === 'done' ? 'generate.finished' : 'generate.finished.failed',
+  title: video.prompt,
+  projectId: video.job_id ?? '',
+  to: video.job_id ? `/projects/${video.job_id}` : '/create/card',
+})
+
 const hasEnded = ({ status }: { status: string }) => status === 'done' || status === 'failed'
 
 /** The items that were being worked on the last time and have ended since. */
@@ -70,13 +80,14 @@ function useEnded<T extends { id: string; status: string }>(
 }
 
 /**
- * Analyses and exports that ended while the user was looking at something else. They
+ * Analyses, created videos, and exports that ended while the user was looking at something else. They
  * count as seen once the user opens the project, or the list of projects.
  */
 export function useFinishedWork() {
   const { pathname } = useLocation()
   const [items, setItems] = useState<Finished[]>([])
-  const isSeen = ({ projectId }: Finished) =>
+  const isSeen = ({ projectId, text }: Finished) =>
+    (pathname === '/create/card' && text.startsWith('generate.')) ||
     pathname === '/projects' || pathname === `/projects/${projectId}`
 
   const add = (ended: Finished[]) => {
@@ -84,6 +95,13 @@ export function useFinishedWork() {
     if (unseen.length) setItems((known) => [...known, ...unseen])
   }
   useEnded(useJobs().data, isActive, (jobs) => add(jobs.map(ofJob)))
+  const queries = useQueryClient()
+  useEnded(useGenerations().data, isMaking, (videos) => {
+    // A finished one is a new project.
+    void queries.invalidateQueries({ queryKey: ['jobs'] })
+    void queries.invalidateQueries({ queryKey: ['sources'] })
+    if (pathname !== '/create/card') add(videos.map(ofGeneration))
+  })
   const { data: tasks } = useExportTasks()
   useEnded(tasks, isRendering, (ended) =>
     // Sending a post has its own progress on the Publish screen.

@@ -28,6 +28,7 @@ from .create.voices.fetching import fetcher
 from .db import feed_store, look_store
 from .discover import planning
 from .discover.service import feed_service
+from .generate.service import generator
 from .importers import refusals
 from .importers.youtube_ytdlp import remove_partial_downloads
 from .jobs.events import broker
@@ -90,6 +91,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # instead of racing off.
     if os.environ.get(ENV_NO_WORKER) != "1":
         feed_service.start()
+        generator.start()
         if app.state.start_jobs:
             await queue.start()
             await asyncio.to_thread(maker.start)
@@ -105,6 +107,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await feed_service.stop()
         await inspirations.stop()
         recordings.stop()
+        await asyncio.to_thread(generator.stop)
         framing_turns.turns.close()
         await asyncio.to_thread(fetcher.stop)
         await asyncio.to_thread(readings.readings.stop)

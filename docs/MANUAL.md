@@ -11,6 +11,7 @@ TrendKnip cuts short vertical clips with captions out of long videos. This manua
 - [Making a clip from a video in Discover](#making-a-clip-from-a-video-in-discover)
 - [Making a clip from a link](#making-a-clip-from-a-link)
 - [Making a video from a prompt](#making-a-video-from-a-prompt)
+- [Making footage with your graphics card](#making-footage-with-your-graphics-card)
 - [Consent of people in the video](#consent-of-people-in-the-video)
 - [Choosing and editing clips](#choosing-and-editing-clips)
 - [Saving a clip as a file](#saving-a-clip-as-a-file)
@@ -255,6 +256,49 @@ You see the story, the voice, the pictures, and the video appear. You can do som
 - You can also record your own voice: choose **I record it myself**.
 - **Style** says whether a video is realistic or drawn. The app reads it from your prompt, and you change it with one click. Real pictures need a source once: a free key of Pixabay is enough. Pexels has given out no new keys since late 2026; one that you already have still works.
 - Under **Settings** → **Videos from a prompt** you choose the voice and where pictures come from.
+
+## Making footage with your graphics card
+
+Under **Create**, on the tab **With your graphics card**, you have a short video made from a description, in a style you choose. Your own graphics card does the work, so it costs nothing per video. You get loose footage of a few seconds. For a finished video with a story and a voice, see [Making a video from a prompt](#making-a-video-from-a-prompt). You need a computer with a good graphics card in your own network. That can be another computer than the one with TrendKnip.
+
+![The screen for creating a video, with the styles and their examples](images/graphics-card.png)
+
+### Connecting your graphics card, once
+
+The videos are made by ComfyUI, a free program.
+
+1. On the computer with the graphics card, download ComfyUI from [its website](https://github.com/Comfy-Org/ComfyUI/releases/latest). For an AMD card on Windows that is `ComfyUI_windows_portable_amd.7z`. Unpack it.
+2. Start `run_amd_gpu.bat`. Your browser opens ComfyUI. Look for the template "Wan 2.2 5B video generation" and open it. Download the files it asks for. They take about 20 GB `[unverified]`.
+3. Make one video there. If that works, TrendKnip can do it too. Does it not work? Then TrendKnip cannot do it either, so solve that first.
+4. Close ComfyUI. Open `run_amd_gpu.bat` with Notepad and put ` --listen` at the end of the first line. Save the file and start it again. If Windows asks whether ComfyUI may be reached in your network, allow that for private networks only.
+5. Look up the address of that computer. On Windows, open the Command Prompt, type `ipconfig`, and look for "IPv4 Address", such as 192.168.1.20.
+6. In TrendKnip, go to **Settings** → **Graphics card**, fill in that address under **Address of ComfyUI**, and click **Test the connection**. The app says which files are missing, if any.
+
+ComfyUI asks for no password. Anyone in your network can use it while it runs with `--listen`. Never open its port to the internet.
+
+### Choosing a style
+
+There are four fixed styles: **2D animation**, **Block world**, **90s**, and **Modern**. The first two are drawn. The last two are lifelike, like real footage. The examples are drawings and photos that show the idea. Your model gives every style its own look. Click **Examples with my model** to see that. **Put the first examples back** undoes it.
+
+### Creating your own style
+
+1. Click **Create a style with AI** and type what it should look like, such as "a picture book in watercolour".
+2. Did you choose an AI under **Choosing highlights**, such as Ollama? Then it works out your idea. Without an AI the app uses your own words. English works best for that.
+3. Click **Create style**. After a while you see three examples, made by your own model.
+
+Not happy? Click **Change** and adjust the description, and then **New examples**.
+
+### Making the video
+
+1. Choose a style.
+2. Under **What is there to see?**, describe who or what is in the picture, what happens, and where. English usually works best.
+3. Choose the shape, the length, and the quality. Start with **Draft**. That is faster.
+4. Click **Create video**. This can take from minutes to much longer, depending on your graphics card. You can close TrendKnip in the meantime. The other computer goes on, and the app fetches the video when you open it again.
+5. Click **Edit**. The video has no sound. Add your own voice, a text, or your logo, and save or post it like any other clip.
+
+Does the graphics card have too little memory? Choose **Draft** or a shorter video. On an AMD card you can also start ComfyUI with `run_amd_gpu_enable_dynamic_vram.bat`, with the same ` --listen` in it. If Ollama runs on the same graphics card, wait until it is done: together they may not fit.
+
+**This video was made with AI**: you see this reminder when you post it. YouTube wants you to tell viewers when realistic images were made with AI. Do not show real, recognisable people without their consent.
 
 ## Consent of people in the video
 
@@ -620,6 +664,7 @@ If the app fetches videos from YouTube, the download program has its own updates
 
 - You delete a video under **Projects** with **Delete**. Your own file and the clips you exported stay.
 - The app cleans up the copy of a video by itself, once you have exported a clip from it and then have not used it for 14 days. Your clips and texts are kept. Change this under **Settings** → **Importing**.
+- The app never cleans up a video you created by itself, because there is no original elsewhere. ComfyUI keeps its own copy in its folder `output`, until you delete it there.
 - You delete a speech model you do not use under **Settings** → **Transcription**.
 
 Do you see **The video file was cleaned up**? Click **Choose file** and choose the same video again. Then you can watch and export again.
@@ -643,6 +688,8 @@ Do not delete files from the TrendKnip folder yourself. The app will no longer f
 | Your key was not stored or removed | Unlock the keychain of your computer and try again. |
 | The app asks for a key again | You changed the address. A key only goes to the server you entered it for. Paste the key for the new address, or go back to the old one. |
 | Your computer has too little space | See [Freeing up space](#freeing-up-space). |
+| ComfyUI cannot be reached | Check that the other computer is on and that ComfyUI was started with `--listen`. Also check the firewall of that computer, and the address under **Settings** → **Graphics card**. |
+| Footage from your graphics card fails | Try the template Wan 2.2 5B in ComfyUI itself. Its window says what goes wrong. |
 | Postiz cannot be reached | Check your internet connection. Check the address of your server. |
 | You cannot choose a channel | Connect it again in Postiz and then refresh the list of channels. |
 

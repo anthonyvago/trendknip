@@ -32,6 +32,7 @@ from .migrations import (
     exports,
     footage,
     free_only,
+    generations,
     links,
     local_voices,
     looks,
@@ -85,6 +86,7 @@ MIGRATIONS: list[str] = [
     made_voices.SQL,
     free_only.SQL,
     local_voices.SQL,
+    generations.SQL,
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -162,6 +164,14 @@ def change_backups(changes: Changes, parameters: tuple[str, ...] = ()) -> None:
 def remove_source_from_backups(source_id: str) -> None:
     """Remove a project with everything that belongs to it."""
     change_backups([(base.SQL, ["DELETE FROM sources WHERE id = ?"])], (source_id,))
+
+
+def remove_generation_from_backups(generation_id: str) -> None:
+    change_backups([(generations.SQL, generations.REMOVE_ONE)], (generation_id,))
+
+
+def remove_style_from_backups(style_id: str) -> None:
+    change_backups([(generations.SQL, generations.REMOVE_STYLE)], (style_id,))
 
 
 class NewerDataError(RuntimeError):
