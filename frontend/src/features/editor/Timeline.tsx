@@ -20,6 +20,7 @@ const MARGIN_S = 12
 const KEYS: Record<string, number> = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }
 
 type Edge = 'start' | 'end'
+const EDGES: Edge[] = ['start', 'end']
 
 /** The spoken words around the clip, with a handle on each side that snaps to them. */
 export function Timeline({
@@ -150,7 +151,7 @@ export function Timeline({
           ref={playhead}
           className="pointer-events-none absolute inset-y-0 w-0.5 -translate-x-1/2 bg-text"
         />
-        {(['start', 'end'] as const).map((edge) => (
+        {EDGES.filter(() => words.length > 0).map((edge) => (
           <div
             key={edge}
             role="slider"

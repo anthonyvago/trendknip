@@ -189,6 +189,10 @@ class LLMProvider(ABC):
     #: Seconds of speech per request, and how many requests run side by side.
     window_s: float = 8 * 60
     concurrency: int = 3
+    #: What the answer has to look like, see :meth:`ask`.
+    answer_schema: dict[str, Any] = ANSWER_SCHEMA
+    #: Let go of the memory right after the answer, where the provider can.
+    unload_after: bool = False
 
     def __init__(self, model: str, *, api_key: str | None = None, base_url: str | None = None):
         """``base_url`` is None for the address of the service itself.
@@ -254,6 +258,17 @@ class LLMProvider(ABC):
     async def list_models(self) -> list[ModelChoice]:
         self._check_access()
         return await self._guarded(self._list_models())
+
+    async def ask(self, system: str, user: str, schema: dict[str, Any]) -> str:
+        """One question about something else than highlights.
+
+        Raises :class:`BadAnswer` or :class:`ProviderError`. The caller checks the answer: not
+        every model keeps to the schema.
+        """
+        self.check_ready()
+        self.answer_schema = schema
+        self.unload_after = True
+        return await self._guarded(self._complete(system, user))
 
     def request_ids(self, window: TranscriptWindow, config: DetectionConfig) -> list[str]:
         """The same for the same question to the same model: first of this version, and

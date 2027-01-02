@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 
 import { pickFile } from '../api/bridge'
+import { GENERATED } from '../api/generate'
 import { isActive, useJobs, useSources, VIDEO_EXTENSIONS, type Job, type Source } from '../api/projects'
 import { useRememberedScroll } from '../app/useRememberedScroll'
 import { Button, Dialog, EmptyState, ErrorNote, PageHeader, ProgressBar } from '../components/ui'
@@ -131,6 +132,7 @@ export function Projects() {
         <DeleteProject
           source={deleting}
           clipCount={jobsOf(deleting).reduce((sum, job) => sum + job.clip_count, 0)}
+          generated={jobsOf(deleting).some(({ provider }) => provider === GENERATED)}
           onClose={() => setDeleting(null)}
         />
       )}

@@ -84,6 +84,8 @@ PRIVATE_COLUMNS = frozenset(
             "content",
         ),
         *("channel", "channel_title", "channel_name", "clip_title"),
+        # Of a video that was made from a text, and of its style.
+        *("prompt", "idea", "look", "name"),
     }
 )
 #: This many words in a row from a transcript are a quote, not a coincidence.

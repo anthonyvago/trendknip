@@ -13,7 +13,6 @@ from typing import Any
 import httpx
 
 from .base import (
-    ANSWER_SCHEMA,
     BadAnswer,
     LLMProvider,
     ModelChoice,
@@ -61,16 +60,19 @@ class OllamaProvider(LLMProvider):
         return httpx.AsyncClient(base_url=self.address, timeout=timeout, **self._http_options())
 
     async def _complete(self, system: str, user: str) -> str:
-        payload = {
+        payload: dict[str, Any] = {
             "model": self.model,
             "messages": [
                 {"role": "system", "content": system},
                 {"role": "user", "content": user},
             ],
             "stream": False,
-            "format": ANSWER_SCHEMA,
+            "format": self.answer_schema,
             "options": {"num_ctx": _context_size(system + user)},
         }
+        if self.unload_after:
+            # Another program may want the graphics card next, such as ComfyUI.
+            payload["keep_alive"] = 0
         try:
             async with self._client(_REQUEST_TIMEOUT) as client:
                 response = await client.post("/api/chat", json=payload)

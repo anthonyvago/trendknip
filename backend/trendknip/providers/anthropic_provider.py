@@ -6,7 +6,7 @@ import logging
 
 import anthropic
 
-from .base import ANSWER_SCHEMA, BadAnswer, LLMProvider, ModelChoice, ProviderError, is_redirect
+from .base import BadAnswer, LLMProvider, ModelChoice, ProviderError, is_redirect
 
 # With ANTHROPIC_LOG=debug the SDK would write whole transcripts to the log.
 logging.getLogger("anthropic").setLevel(logging.WARNING)
@@ -36,7 +36,7 @@ class AnthropicProvider(LLMProvider):
                     max_tokens=MAX_TOKENS,
                     system=system,
                     messages=[{"role": "user", "content": user}],
-                    output_config={"format": {"type": "json_schema", "schema": ANSWER_SCHEMA}},
+                    output_config={"format": {"type": "json_schema", "schema": self.answer_schema}},
                 )
         except anthropic.APIError as exc:
             raise _translate(exc) from exc

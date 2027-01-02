@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from .. import own_clips
+from .. import generate, own_clips
 from ..db.models import Clip, ClipEdit, Traits
 from ..pipeline import openings, pauses, voice
 from ..pipeline.branding import Branding
@@ -14,10 +14,12 @@ def of_export(clip: Clip, edit: ClipEdit, branding: Branding) -> Traits:
     opening = openings.of_clip(clip)
     timeline = pauses.timeline_of(clip, edit)
     has_intro = timeline.intro_s > 0
+    # Nothing is said in a video that was made from a text, so nothing opens it either.
+    silent = clip.provider == generate.PROVIDER
     question = opening.text.rstrip().rstrip("\"')\u201d\u2019").endswith("?")
     return Traits(
-        opens_with_question=None if has_intro else question,
-        opens_well=None if has_intro else not opening.warnings,
+        opens_with_question=None if has_intro or silent else question,
+        opens_well=None if has_intro or silent else not opening.warnings,
         duration_s=round(timeline.duration_s, 1),
         pauses_cut=_pauses_cut(clip, edit),
         text_on_screen=bool(branding.title),
@@ -28,8 +30,8 @@ def of_export(clip: Clip, edit: ClipEdit, branding: Branding) -> Traits:
 
 
 def score_of(clip: Clip) -> int | None:
-    """The score of a part the user marked is always 0, which is not a judgement."""
-    return None if clip.provider == own_clips.PROVIDER else clip.score
+    """The score of a clip that nobody judged is always 0, which says nothing."""
+    return None if clip.provider in (own_clips.PROVIDER, generate.PROVIDER) else clip.score
 
 
 def _pauses_cut(clip: Clip, edit: ClipEdit) -> bool | None:

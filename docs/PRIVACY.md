@@ -1,6 +1,6 @@
 # TrendKnip privacy policy
 
-Version of 31 December 2026. [Nederlandse versie](PRIVACY.nl.md)
+Version of 2 January 2027. [Nederlandse versie](PRIVACY.nl.md)
 
 > This is not legal advice. No lawyer has checked this text.
 
@@ -11,6 +11,7 @@ Version of 31 December 2026. [Nederlandse versie](PRIVACY.nl.md)
 - The components from other makers in the app send no usage data either. See [Components from other makers](#components-from-other-makers).
 - Your videos stay on your computer until you send a clip through Postiz.
 - If you choose an AI service, the text of what is said goes to that service, together with what you filled in about your channel and your wishes. Picture and sound do not.
+- If you have a video made from a text, your description goes to the ComfyUI program that you set up in your own network.
 - The app looks for faces to keep people in the frame. It does not recognise who someone is.
 
 ## TrendKnip uses YouTube
@@ -25,6 +26,7 @@ The app does not ask for access to your Google or YouTube account. It only uses 
 |---|---|---|
 | Copies of your videos | To make clips | Until you delete the project. Once you have exported a clip, the app deletes the copy earlier: when you have not used the video for 14 days. Choosing or fetching the video, an analysis, and an export all count as use. You can change this under **Settings**, **Importing**. |
 | Transcript, clips, titles, and positions of the frame | To edit | Until you delete the project |
+| Descriptions of videos you have made, and your own styles with their examples | To make them, and to use them again | Until you delete the project or the style. Both are removed from the backups too. |
 | Exported clips | For you | Until you delete them yourself |
 | Recordings of your own voice, and the text of what you say | To put them in a clip, with captions | Until you delete the project. A recording that no clip uses goes at the next start of the app, once it is a day old. |
 | A copy of your logo | To put it in your clips | Until you remove or replace it |
@@ -61,8 +63,9 @@ Every service the app connects to sees your IP address. The table shows what els
 | **YouTube player** (Google, `youtube-nocookie.com`) | When you open the page of a video | Which video you open, your language, and that you use TrendKnip. If you play the video, YouTube also collects data about viewing. YouTube can show ads and store data in the window, for example with cookies. |
 | **YouTube, through yt-dlp** | Only if you turn on **Fetch videos with yt-dlp**. When you look up a YouTube link that Discover does not know, and when you have chosen a right and click **Find highlights** | Which video you look up or download. Your key and your Google account are not included. |
 | **The website of a link you paste** | Only if you turn on **Fetch videos with yt-dlp**. When you look up the link, and when you have chosen a right and click **Find highlights** | The address you pasted, and which video you download. The app connects to that website itself and to the servers it gets its video from, which can belong to others. The app sends no cookies from your browser and no login. The privacy rules of that website apply. |
-| **AI service**: [Anthropic](https://www.anthropic.com/legal/privacy), [OpenAI](https://openai.com/policies/privacy-policy/), [Google](https://policies.google.com/privacy), or another service whose address you enter | The text is only sent once you have chosen that service, confirmed the notice for that server, and started an analysis. If you have stored a key for that service, or the address is in your own network, the app also requests the list of models. | Your key, the text of the transcript, what your channel is about, your own wishes, and the clip length and number of clips you want. No picture, sound, or video title. |
+| **AI service**: [Anthropic](https://www.anthropic.com/legal/privacy), [OpenAI](https://openai.com/policies/privacy-policy/), [Google](https://policies.google.com/privacy), or another service whose address you enter | The text is only sent once you have chosen that service, confirmed the notice for that server, and started an analysis or had a style for a video worked out. If you have stored a key for that service, or the address is in your own network, the app also requests the list of models. | Your key, the text of the transcript, what your channel is about, your own wishes, and the clip length and number of clips you want. For a style only the idea you typed. No picture, sound, or video title. |
 | **Ollama** | If you choose it | The same as with an AI service, but to the Ollama program on your own computer. Ollama also offers [cloud models](https://docs.ollama.com/faq). TrendKnip does not use those. If you enter the address of another computer, the text goes there. The app warns you first, also when that computer is in your own network. |
+| **ComfyUI** | Only if you enter its address. When you test the connection, and when you have a video or the examples of a style made | The description of the video and of the style. The app only accepts an address on your own computer or in your own network. ComfyUI keeps a copy of the description and the video in its own folder. TrendKnip does not delete those. |
 | [**Hugging Face**](https://huggingface.co/privacy) | When you download a speech model, or when it is still missing during an analysis | Which model you download |
 | **Google storage** (`storage.googleapis.com`) | When the app downloads the model that finds faces | Which file you download |
 | [**PyPI**](https://policies.python.org/pypi.org/Privacy-Notice/) | Only if fetching with yt-dlp is on: when checking for and installing a new yt-dlp, automatically at most once a day. You can turn the automatic check off. | Which version the app requests |
@@ -106,6 +109,8 @@ Whether these laws apply to your video depends on your situation. Ask a lawyer w
 | A project | **Projects**, **Delete**. This deletes the copy of the video, the transcript, the clips, the figures you filled in, recordings of your voice, and your choice of rights, also from the backups. Exported clips and posts for Postiz stay. |
 | Data from YouTube | **Settings**, **Trends**, **Delete all YouTube data**. This deletes the list, saved and hidden videos, followed and hidden channels, and the channel name in your projects, also from the backups. Your topics, key, and projects stay, with the title, link, and credit. Nothing changes on YouTube itself. |
 | A key | **Settings**, at the service, **Remove**. Then revoke it at the service as well. For YouTube you do that in [Google Cloud](https://console.cloud.google.com/apis/credentials). |
+| A video you had made | **Projects**, **Delete**. This deletes the description too. If making it failed: **Create**, **Remove**. Delete the copy of ComfyUI in its own folder `output`. |
+| A style of your own | **Create**, at the style, **Delete** |
 | A speech model | **Settings**, **Transcription**, **Delete** |
 | A post for Postiz | **Publish**, at the post, **Delete** |
 | Log files | They are in the folder `logs` within the TrendKnip folder. Quit the app before you delete them. |

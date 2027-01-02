@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { mediaUrl } from '../../api/client'
+import { GENERATED } from '../../api/generate'
 import { useExportMedia, useJobMedia } from '../../api/clips'
 import {
   suggestionQuery,
@@ -348,6 +349,12 @@ export function ClipTexts({
               contentError={sharedError('content')}
               titleError={sharedError('title')}
             />
+          </div>
+        )}
+        {clip.provider === GENERATED && (
+          <div className="grid gap-1 rounded-tk border border-line px-4 py-3 text-sm">
+            <h4 className="font-semibold">{t('create.publish.title')}</h4>
+            <p className="text-xs text-muted">{t('create.publish.text')}</p>
           </div>
         )}
         {isFromOthers(clip) && (

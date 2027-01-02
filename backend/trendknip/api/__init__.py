@@ -11,6 +11,7 @@ from . import (
     customise,
     discover,
     exports,
+    generate,
     jobs,
     links,
     media,
@@ -48,3 +49,4 @@ api_router.include_router(reports.router)
 api_router.include_router(branding.router)
 api_router.include_router(results.router)
 api_router.include_router(voice.router)
+api_router.include_router(generate.router)

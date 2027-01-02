@@ -24,6 +24,7 @@ from .cleanup import remove_leftovers
 from .db import feed_store
 from .discover import planning
 from .discover.service import feed_service
+from .generate.service import generator
 from .importers import refusals
 from .importers.youtube_ytdlp import remove_partial_downloads
 from .jobs.events import broker
@@ -80,6 +81,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # instead of racing off.
     if os.environ.get(ENV_NO_WORKER) != "1":
         feed_service.start()
+        generator.start()
         if app.state.start_jobs:
             await queue.start()
 
@@ -91,6 +93,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         daily.cancel()
         await feed_service.stop()
         recordings.stop()
+        await asyncio.to_thread(generator.stop)
         await asyncio.to_thread(exports.stop)
         await asyncio.to_thread(previews.stop)
         await queue.stop()

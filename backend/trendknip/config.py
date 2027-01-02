@@ -157,6 +157,11 @@ class PublishSettings(BaseModel):
     postiz_url: str = ""
 
 
+class GenerateSettings(BaseModel):
+    #: Server of ComfyUI, as ``generate.address.normalise`` writes it. Empty: not set up.
+    comfyui_url: str = ""
+
+
 class AppearanceSettings(BaseModel):
     follow_system: bool = True
     #: Used when follow_system is off.
@@ -198,6 +203,7 @@ class Settings(BaseModel):
     discover: DiscoverSettings = Field(default_factory=DiscoverSettings)
     imports: ImportSettings = Field(default_factory=ImportSettings)
     publish: PublishSettings = Field(default_factory=PublishSettings)
+    generate: GenerateSettings = Field(default_factory=GenerateSettings)
     appearance: AppearanceSettings = Field(default_factory=AppearanceSettings)
     updates: UpdateSettings = Field(default_factory=UpdateSettings)
 

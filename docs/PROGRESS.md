@@ -230,11 +230,30 @@ The app promises nothing about results. It builds on what YouTube itself says, a
 1. **Choosing without AI leans on a pause around a story.** With a pause of 1.1 seconds it got 19 of 24 written moments right, and without a pause 1 of 24. See [MOMENTS.md](MOMENTS.md#an-independent-measurement).
 2. Other patterns that often go wrong without AI: conversations in questions and answers, long stories that are cut at a quiet turning point, calm stories, jokes whose set-up sounds ordinary, and speech without punctuation.
 
+## Creating a video from a text
+
+Asked for by the owner on 2 January 2027, see [chapter 7.6](../SPECIFICATION.md#76-creating-a-video-from-a-text). Branch `claude/epic-mccarthy-jnh07k`.
+
+**Done**
+
+- **First the style:** four fixed styles (2D animation, block world, 90s, and modern), each with three example pictures that were drawn for the app. The user can have the examples made by their own model as well.
+- **A style made with AI:** an idea in a few words becomes a name and a description, by the AI that also chooses highlights, and then three examples. The user can change and delete it. Without an AI the words of the user count.
+- **Then the video:** a description, shape, length, and quality. ComfyUI makes it on another computer in the user's own network, with Wan 2.2 5B.
+- It becomes a project with one clip, for the user's own voice, text, logo, export, and posting, with a reminder to say that it was made with AI.
+- Nothing is made twice or lost when one of the two computers stops or restarts.
+
+**Tested on Linux:** with an imitation of ComfyUI, from the screen to the exported file, and what can go wrong in between. Also with the real ComfyUI 0.50.0, without a graphics card and with empty model files. It accepted both workflows, and the connection, fetching, an error, and cancelling worked.
+
+**Not tested:** the model itself. Nobody has made a real video or a real example with this app yet, so nothing is known about the quality, how well the styles come out, the speed, or whether it fits in the 16 GB of an AMD Radeon RX 6950 XT. Also not tested: macOS and Windows, a real AI that writes a style, and ComfyUI on another computer behind a firewall. See 4.10 to 4.16 in the [test plan](TESTPLAN.md).
+
 ## What the owner has to do
 
 **Now**
 
 - [ ] Have the installers built: **Actions**, **Desktop installers**, **Run workflow**. This is free, see [BUILDING.md](BUILDING.md#having-installers-built).
+
+- [ ] Set up ComfyUI on the computer with the graphics card, and make one video there first. The steps are in the [manual](MANUAL.md#connecting-your-graphics-card-once).
+- [ ] Then try it in TrendKnip: 4.10 to 4.16 in the [test plan](TESTPLAN.md)
 
 **Testing on a Mac and a Windows PC**
 

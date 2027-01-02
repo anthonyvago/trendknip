@@ -13,5 +13,7 @@ export const LINKS = {
   ollamaDownload: 'https://ollama.com/download',
   ollamaModels: 'https://ollama.com/search',
   youtubeStudio: 'https://studio.youtube.com/',
+  comfyui: 'https://github.com/Comfy-Org/ComfyUI/releases/latest',
+  comfyuiModel: 'https://docs.comfy.org/tutorials/video/wan/wan2_2',
   postiz: 'https://platform.postiz.com/settings',
 } as const

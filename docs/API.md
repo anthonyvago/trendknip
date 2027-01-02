@@ -34,6 +34,7 @@ interface Settings {
             logo_corner: 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right' }
   discover: { region: string; interval_hours: 2 | 3 | 4 | 6; hide_live: boolean; hide_shorter_than_s: number }
   imports: { youtube_enabled: boolean; youtube_consent_at: string | null; delete_sources_after_days: number | null }
+  generate: { comfyui_url: string }   // empty: not set up
   publish: { postiz_mode: 'cloud' | 'self_hosted'; postiz_url: string }
   appearance: { follow_system: boolean; theme: string; light_theme: string; dark_theme: string }
   updates: { auto_check: boolean; auto_download: boolean; channel: 'stable' | 'beta' }
@@ -53,6 +54,8 @@ type SecretName = 'anthropic' | 'openai' | 'gemini' | 'youtube_api_key' | 'posti
 **A key belongs to one server**: the scheme, host, and port it was entered for, such as `https://api.openai.com`. The app never sends it to another one. When the address changes, `keys_present` becomes false, `key_servers.stored` still names the server of the stored key, and the user is asked for a new key. Going back to the old address makes the stored key work again. A new key replaces the stored one. Keys stored by an older version belong to the address in the settings at that moment, or else to the service itself.
 
 **Addresses** in `providers.*.base_url` and `publish.postiz_url` are checked when they change: `422 bad_address {fields}` for anything but http or https, for a name or password in the address, and for IP addresses in another notation, `422 https_required {fields}` for http outside the user's own network. `503 keyring_unavailable` when an old key cannot be tied to its server first. An address without a scheme gets https.
+
+`generate.comfyui_url` is completed first: `192.168.1.20` becomes `http://192.168.1.20:8188`, and a path is dropped. `422 own_network_only {fields}` for an address on the internet, also with https.
 
 ## Sources, jobs, and clips (phase 2)
 
@@ -436,3 +439,38 @@ How they are heard, in the preview and in the export, in the time of the finishe
 - Words of the clip whose middle is within a recording have no caption. A word that reaches into one ends there, or starts after it.
 - The export brings the clip to the chosen loudness first, mixes the voice in at the same loudness, and then measures and corrects the whole.
 - The code is in `backend/trendknip/pipeline/voice.py` and `frontend/src/features/editor/voice/layout.ts`. `backend/tests/data/voice.json` holds both to the same answers.
+
+## Creating a video
+
+```ts
+interface Generation { id: string; style_id: string; prompt: string
+  ratio: '9:16' | '16:9' | '1:1'; seconds: number /* 2 to 5 */; quality: 'draft' | 'full'
+  status: 'queued' | 'running' | 'done' | 'failed' | 'cancelled'
+  stage: 'thinking' | 'sending' | 'waiting' | 'working' | 'silent' | 'fetching' | null  // null: waits for its turn here
+  error_code: string | null; created_at: string; started_at: string | null; finished_at: string | null
+  job_id: string | null                  // the project, once it is done
+  thumbnail_url: string | null }         // signed
+interface VideoStyle { id: string; fixed: boolean
+  name: string | null; idea: string | null  // null for the fixed ones: animation, blocks, nineties, modern
+  look: string                           // what the model is told. Empty: the AI still has to answer
+  written_by: 'ai' | 'user' | 'failed' | null  // failed: no usable answer, so the words of the user
+  pictures: string[]                     // signed. Made by the user's own model. Empty: show the drawings
+  work: Generation | null }              // pictures that are being made, or that failed
+```
+
+| Route | Purpose |
+|---|---|
+| `GET /generate` → `Generation[]` | The videos, the newest first. Not the pictures of styles |
+| `POST /generate` `{style_id, prompt, ratio?, seconds?, quality?}` → `201 Generation` | `409 comfyui_not_set`, `404 not_found` for the style, `409 generation_changed` while the AI still writes the style |
+| `POST /generate/{id}/cancel`, `POST /generate/{id}/retry`, `DELETE /generate/{id}` | `204`. `409 generation_changed` when it is not in a state for that. Only one that failed or was cancelled can be removed: a finished one goes away with its project. Also for the `work` of a style |
+| `POST /generate/test` → `{ok, code, version, device, missing: string[]}` | `code` is `ok` or one of the codes below. With `comfyui_files_missing`, `missing` has the names |
+| `GET /generate/styles` → `VideoStyle[]` | The fixed ones first |
+| `POST /generate/styles` `{idea, use_ai}` → `201 VideoStyle` | Also starts making its pictures. `409 comfyui_not_set`, `409 style_ai_not_ready` when there is no AI, or its server is not in `general.ai_notice_accepted` |
+| `PATCH /generate/styles/{id}` `{name?, look?}` → `VideoStyle`, `DELETE /generate/styles/{id}` → `204` | Only for styles of the user; `404` for a fixed one. `409 generation_changed` while it is being written, or, for deleting, while its pictures are being made |
+| `POST /generate/styles/{id}/pictures` → `201 VideoStyle` | New pictures, also for a fixed style. The old ones stay until these are there. `409 generation_changed` when they are already being made |
+| `DELETE /generate/styles/{id}/pictures` → `204` | Back to the drawings |
+| `/media/style/{id}/{name}` | Signed. JPEG |
+
+Error codes: `comfyui_unreachable`, `comfyui_odd` (something else answers there), `comfyui_too_old`, `comfyui_files_missing`, `comfyui_refused`, `comfyui_memory` (too little on the graphics card), `comfyui_failed`, `comfyui_lost` (ComfyUI was started again), `comfyui_stopped` (somebody cancelled it there), `comfyui_no_video`, `disk_full`, `internal`.
+
+A finished video is a source with a job that is `done`. The `provider` of that job and its only clip is `generated`. Its transcript has no words, and its clip runs from `start_word` 0 to `end_word` -1, so changing those gives `422 bad_range`. It has no score.

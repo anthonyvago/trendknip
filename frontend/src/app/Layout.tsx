@@ -8,6 +8,7 @@ import { useI18n, type MessageKey } from '../i18n'
 const ITEMS: { to: string; label: MessageKey }[] = [
   { to: '/discover', label: 'nav.discover' },
   { to: '/projects', label: 'nav.projects' },
+  { to: '/create', label: 'create.nav' },
   { to: '/publish', label: 'publish.nav' },
   { to: '/settings', label: 'nav.settings' },
 ]
@@ -33,7 +34,7 @@ export function Layout() {
     <div className="grid h-full grid-cols-[12rem_minmax(0,1fr)] max-[44rem]:grid-cols-1 max-[44rem]:grid-rows-[auto_minmax(0,1fr)]">
       <nav
         aria-label={t('nav.label')}
-        className="flex flex-col gap-1 border-r border-line bg-surface p-3 max-[44rem]:flex-row max-[44rem]:border-r-0 max-[44rem]:border-b max-[44rem]:p-1.5"
+        className="flex flex-col gap-1 border-r border-line bg-surface p-3 max-[44rem]:flex-row max-[44rem]:flex-wrap max-[44rem]:border-r-0 max-[44rem]:border-b max-[44rem]:p-1.5"
       >
         <p className="px-3 pt-2 pb-5 font-display text-lg font-bold max-[44rem]:hidden">
           {t('app.name')}
@@ -42,7 +43,7 @@ export function Layout() {
           <NavLink
             key={to}
             to={to}
-            className={`nav-link ${to === '/settings' ? 'mt-auto max-[44rem]:mt-0 max-[44rem]:ml-auto' : ''}`}
+            className={`nav-link max-[34rem]:px-1.5! ${to === '/settings' ? 'mt-auto max-[44rem]:mt-0 max-[44rem]:ml-auto' : ''}`}
           >
             {t(label)}
             {to === '/projects' && <FinishedBadge work={work} />}

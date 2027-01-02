@@ -10,7 +10,7 @@ import httpx2
 from google import genai
 from google.genai import errors, types
 
-from .base import ANSWER_SCHEMA, BadAnswer, LLMProvider, ModelChoice, ProviderError, is_redirect
+from .base import BadAnswer, LLMProvider, ModelChoice, ProviderError, is_redirect
 
 #: The SDK counts in milliseconds and has no limit of its own.
 TIMEOUT_MS = 600_000
@@ -55,7 +55,7 @@ class GeminiProvider(LLMProvider):
                     config=types.GenerateContentConfig(
                         system_instruction=system,
                         response_mime_type="application/json",
-                        response_json_schema=ANSWER_SCHEMA,
+                        response_json_schema=self.answer_schema,
                     ),
                 )
         except (errors.APIError, *_NETWORK_ERRORS) as exc:

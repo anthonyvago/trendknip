@@ -227,6 +227,34 @@ const errors = {
     'Een opname van je stem is weg. Haal die uit de clip of neem hem opnieuw op.',
   'error.voice_words_failed': 'Het lukte niet om op te schrijven wat je zei.',
   'error.voice_stopped': 'Dit stopte omdat de app sloot. Neem het opnieuw op.',
+  'error.comfyui_not_set':
+    'Vul eerst bij de instellingen het adres van ComfyUI in.',
+  'error.comfyui_unreachable':
+    'De app kan ComfyUI niet bereiken. Controleer of de andere computer aanstaat, of ComfyUI met --listen is gestart, en of de firewall de verbinding toelaat.',
+  'error.comfyui_odd':
+    'Op dit adres geeft iets anders dan ComfyUI antwoord. Controleer het adres en de poort.',
+  'error.comfyui_too_old':
+    'Deze versie van ComfyUI is te oud. Werk ComfyUI bij en probeer het opnieuw.',
+  'error.comfyui_files_missing':
+    'ComfyUI mist bestanden van het model. Test de verbinding bij de instellingen om te zien welke.',
+  'error.comfyui_refused':
+    'ComfyUI weigerde de opdracht. Werk ComfyUI bij en test de verbinding bij de instellingen.',
+  'error.comfyui_memory':
+    'De grafische kaart heeft te weinig geheugen. Kies Proef of een kortere video, en sluit andere programma’s op die computer.',
+  'error.comfyui_failed':
+    'ComfyUI kon dit niet maken. Kijk in het venster van ComfyUI wat er misging, en probeer daar het sjabloon Wan 2.2 5B.',
+  'error.comfyui_lost':
+    'ComfyUI is opnieuw gestart en weet niets meer van deze opdracht. Probeer het opnieuw.',
+  'error.comfyui_stopped':
+    'Deze opdracht is in ComfyUI zelf gestopt.',
+  'error.comfyui_no_video':
+    'ComfyUI was klaar, maar gaf geen bruikbaar bestand. Probeer het opnieuw.',
+  'error.style_ai_not_ready':
+    'De AI is niet klaar voor gebruik. Kies er een bij de instellingen, of maak de stijl met je eigen woorden.',
+  'error.generation_changed':
+    'Dit is intussen veranderd. Kijk nog eens en probeer het opnieuw.',
+  'error.own_network_only':
+    'Alleen een adres in je eigen netwerk werkt hier.',
 }
 
 export default errors

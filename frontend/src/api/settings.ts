@@ -58,6 +58,8 @@ export interface Settings {
     youtube_consent_at: string | null
     delete_sources_after_days: number | null
   }
+  /** Server of ComfyUI, or empty. The backend completes what the user typed. */
+  generate: { comfyui_url: string }
   publish: { postiz_mode: 'cloud' | 'self_hosted'; postiz_url: string }
   appearance: { follow_system: boolean; theme: string; light_theme: string; dark_theme: string }
   updates: { auto_check: boolean; auto_download: boolean; channel: 'stable' | 'beta' }

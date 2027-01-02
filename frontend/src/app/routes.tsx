@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 
 import { useSettings } from '../api/settings'
+import { Create } from '../pages/Create'
 import { Discover } from '../pages/Discover'
 import { Onboarding } from '../pages/Onboarding'
 import { Project } from '../pages/Project'
@@ -28,6 +29,7 @@ export function AppRoutes() {
         <Route path="/discover/:videoId" element={<VideoDetail />} />
         <Route path="/projects" element={<Projects />} />
         <Route path="/projects/:jobId" element={<Project />} />
+        <Route path="/create" element={<Create />} />
         <Route path="/publish" element={<Publish />} />
         <Route path="/settings/:section?" element={<Settings />} />
         <Route path="*" element={<Navigate to="/discover" replace />} />

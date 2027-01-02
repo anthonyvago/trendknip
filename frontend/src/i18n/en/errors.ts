@@ -217,6 +217,34 @@ const errors: Record<keyof typeof nl, string> = {
     'A recording of your voice is gone. Remove it from the clip or record it again.',
   'error.voice_words_failed': 'Writing down what you said did not work.',
   'error.voice_stopped': 'This stopped because the app closed. Record it again.',
+  'error.comfyui_not_set':
+    'First fill in the address of ComfyUI in the settings.',
+  'error.comfyui_unreachable':
+    'The app cannot reach ComfyUI. Check that the other computer is on, that ComfyUI was started with --listen, and that the firewall allows the connection.',
+  'error.comfyui_odd':
+    'Something else than ComfyUI answers at this address. Check the address and the port.',
+  'error.comfyui_too_old':
+    'This version of ComfyUI is too old. Update ComfyUI and try again.',
+  'error.comfyui_files_missing':
+    'ComfyUI misses files of the model. Test the connection in the settings to see which ones.',
+  'error.comfyui_refused':
+    'ComfyUI refused the job. Update ComfyUI and test the connection in the settings.',
+  'error.comfyui_memory':
+    'The graphics card has too little memory. Choose Draft or a shorter video, and close other programs on that computer.',
+  'error.comfyui_failed':
+    'ComfyUI could not make this. Look in the window of ComfyUI to see what went wrong, and try the template Wan 2.2 5B there.',
+  'error.comfyui_lost':
+    'ComfyUI was started again and no longer knows this job. Try again.',
+  'error.comfyui_stopped':
+    'This job was stopped in ComfyUI itself.',
+  'error.comfyui_no_video':
+    'ComfyUI finished, but gave no usable file. Try again.',
+  'error.style_ai_not_ready':
+    'The AI is not ready for use. Choose one in the settings, or create the style with your own words.',
+  'error.generation_changed':
+    'This has changed in the meantime. Look again and try once more.',
+  'error.own_network_only':
+    'Only an address in your own network works here.',
 }
 
 export default errors

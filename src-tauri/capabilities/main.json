@@ -25,6 +25,8 @@
         { "url": "https://platform.openai.com/*" },
         { "url": "https://aistudio.google.com/*" },
         { "url": "https://ollama.com/*" },
+        { "url": "https://github.com/Comfy-Org/ComfyUI/*" },
+        { "url": "https://docs.comfy.org/*" },
         { "url": "https://platform.postiz.com/*" },
         { "url": "https://www.anthropic.com/*" },
         { "url": "https://openai.com/*" },

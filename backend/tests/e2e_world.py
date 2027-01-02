@@ -271,6 +271,9 @@ def _gemini(request: Request) -> Reply:
     return Reply(body={"candidates": [{"content": content, "finishReason": "STOP"}]})
 
 
+STYLE = {"name": "Waterverf", "look": "loose watercolour on rough paper, soft edges, pale colours"}
+
+
 def _ollama(request: Request) -> Reply:
     if request.path.endswith("/api/tags"):
         listed = [{"name": name} for name in _ollama_models]
@@ -278,6 +281,9 @@ def _ollama(request: Request) -> Reply:
         return Reply(body={"models": [*listed, cloud]})
     if request.path.endswith("/api/pull"):
         return Reply(body=_pull(request.body["model"]))
+    if "look" in request.body["format"]["properties"]:  # a style for a video
+        answer = {"message": {"content": json.dumps(STYLE)}, "done_reason": "stop"}
+        return Reply(body=answer)
     text = _clips(request.body["messages"][-1]["content"])
     message = {"role": "assistant", "content": text}
     return Reply(body={"message": message, "done_reason": "stop"})

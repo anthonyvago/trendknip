@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 
+import { GENERATED } from '../../api/generate'
 import { isActive, useCancelJob, usePutFirst, type Job, type Source } from '../../api/projects'
 import { formatDateTime, formatDuration } from '../../app/format'
 import { useFocusAfterChange } from '../../app/useFocusAfterChange'
@@ -67,7 +68,7 @@ export function ProjectRow({
             {t('projects.start')}
           </Button>
         )}
-        {job?.status === 'done' && (
+        {job?.status === 'done' && job.provider !== GENERATED && (
           <Button
             variant="quiet"
             onClick={onAgain}
@@ -133,6 +134,7 @@ function JobStatus({ job }: { job: Job }) {
     return (
       <p className="flex flex-wrap gap-x-3">
         <span className="text-good">{t('projects.clips', { count: job.clip_count })}</span>
+        {job.provider === GENERATED && <span className="text-muted">{t('create.made')}</span>}
         {job.source?.file_state === 'removed' && (
           <span className="text-muted">{t('projects.file_removed')}</span>
         )}

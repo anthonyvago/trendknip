@@ -1,6 +1,6 @@
 # Decisions
 
-Updated on 31 December 2026. The background is in [SPECIFICATION.md, chapter 15](../SPECIFICATION.md#15-decisions).
+Updated on 2 January 2027. The background is in [SPECIFICATION.md, chapter 15](../SPECIFICATION.md#15-decisions).
 
 For your own use you can go on with these decisions. **Before a public release you first have to settle the [open points](#to-settle-before-a-public-release).**
 
@@ -13,6 +13,7 @@ For your own use you can go on with these decisions. **Before a public release y
 | **B3** | No signing by Apple or Microsoft. | 30 December 2026 | Following the advice in 15.2; the owner can still change this | For your own use this is enough, and it costs nothing. Consequence: both systems give a warning at the first start. Some Windows 11 PCs block the app completely, see [chapter 4.3](../SPECIFICATION.md#43-signing). |
 | **B4** | Postiz Cloud is the default choice. Your own server is possible too. | 30 December 2026 | Following the advice in 15.2; the owner can still change this | With your own server you need your own apps at TikTok and Google. As long as TikTok has not reviewed yours, posts stay private. |
 | **B5** | The name is TrendKnip. | 30 December 2026 | Owner | A search for the name found no GitHub repositories. Domains and trademarks have not been checked. |
+| **B6** | The app can create a video from a text, with ComfyUI on a computer in the user's own network. First the user chooses one of four fixed styles, or makes one with AI. | 2 January 2027 | Owner | Free per video, and nothing goes to a service. How fast and how good it is on the card of the owner (AMD Radeon RX 6950 XT) has not been measured yet. |
 
 **B3 and B4 are still open in chapter 15.2 of the specification.** They follow its advice, and the owner can still change them. B3 costs money as soon as you do sign. B4 is a setting in the app, so every user can choose. You take out a Postiz subscription yourself. Check the price first.
 
@@ -23,6 +24,8 @@ For your own use you can go on with these decisions. **Before a public release y
 | An own app on a small base, instead of using or forking AutoClip Desktop | 30 December 2026 | Clear and fully adaptable. See [chapter 1.1](../SPECIFICATION.md#11-existing-alternatives). |
 | The code is under the MIT licence | 30 December 2026 | This was the proposal in the README. The code taken from others is MIT too. |
 | Figures from YouTube Studio are typed in by hand | 31 December 2026 | The useful percentages need a login with Google, and the rules of YouTube forbid new figures made from API data. See [chapter 9.7](../SPECIFICATION.md#97-learning-from-results). |
+| The style with blocks is called "Block world" and not "Roblox" | 2 January 2027 | The owner asked for a Roblox style. Roblox is a trademark of another company `[unverified]`, so the app describes the look without the name. |
+| The examples of the fixed styles are drawings made with code | 2 January 2027 | They are there before ComfyUI is connected, and need no licence of others. A paid service for pictures would have cost credit. |
 
 ## To settle before a public release
 

@@ -9,13 +9,13 @@ local LM Studio server.
 from __future__ import annotations
 
 import logging
+from typing import Any
 
 import openai
 from openai.types.chat.completion_create_params import ResponseFormat
 
 from ..addresses import is_private
 from .base import (
-    ANSWER_SCHEMA,
     BadAnswer,
     LLMProvider,
     ModelChoice,
@@ -30,16 +30,19 @@ logging.getLogger("openai").setLevel(logging.WARNING)
 
 LIST_TIMEOUT_S = 10.0
 
+
 #: Not every compatible server knows every format, so weaker ones follow. The
 #: answer is validated either way.
-_FORMATS: tuple[ResponseFormat | openai.Omit, ...] = (
-    {
-        "type": "json_schema",
-        "json_schema": {"name": "clips", "strict": True, "schema": ANSWER_SCHEMA},
-    },
-    {"type": "json_object"},
-    openai.omit,
-)
+def _formats(schema: dict[str, Any]) -> tuple[ResponseFormat | openai.Omit, ...]:
+    return (
+        {
+            "type": "json_schema",
+            "json_schema": {"name": "clips", "strict": True, "schema": schema},
+        },
+        {"type": "json_object"},
+        openai.omit,
+    )
+
 
 #: The model list says nothing about what a model can do, so other kinds of
 #: models are recognised by these words in their ID.
@@ -92,7 +95,8 @@ class OpenAIProvider(LLMProvider):
     async def _create(
         self, client: openai.AsyncOpenAI, system: str, user: str
     ) -> openai.types.chat.ChatCompletion:
-        for index, response_format in enumerate(_FORMATS):
+        formats = _formats(self.answer_schema)
+        for index, response_format in enumerate(formats):
             try:
                 return await client.chat.completions.create(
                     model=self.model,
@@ -103,7 +107,7 @@ class OpenAIProvider(LLMProvider):
                     response_format=response_format,
                 )
             except (openai.BadRequestError, openai.UnprocessableEntityError):
-                if index == len(_FORMATS) - 1:
+                if index == len(formats) - 1:
                     raise
                 log.debug("The endpoint rejected a response format; trying a simpler one.")
         raise AssertionError("unreachable")

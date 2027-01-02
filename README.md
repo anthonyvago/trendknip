@@ -24,6 +24,7 @@ TrendKnip keeps a feed of popular YouTube videos, finds the strongest moments in
 |---|---|
 | **Discover** | Look at popular videos by country, category, or topics of your own. The feed updates itself. |
 | **Analyse** | Click a video, confirm your rights, and have the best moments found, with a score and an explanation for each. |
+| **Create** | Choose a style, describe a video, and have your own graphics card make it. |
 | **Edit** | Trim clips, adjust the frame, correct captions, and choose a style. |
 | **Publish** | Save clips as a file, or prepare them as a draft or schedule them through Postiz. |
 | **Customise** | Manage themes, colours, caption styles, language, and updates from the settings. |
