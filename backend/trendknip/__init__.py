@@ -5,6 +5,6 @@ from .privacy import turn_off_telemetry
 # Before any other import: the libraries read these switches when they load.
 turn_off_telemetry()
 
-__version__ = "0.2.1"
+__version__ = "0.3.0"
 
 __all__ = ["__version__"]
